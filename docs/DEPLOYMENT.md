@@ -75,6 +75,12 @@ Then check, in a browser:
 2. A simulated run completes in New Run, with a SIMULATED notice, the run graph and downloads.
 3. Settings and Health shows the expected mode, and the Live mode section matches your secrets.
 
+### Renaming the repository or moving the entry point
+
+Community Cloud identifies an app by its GitHub coordinates: owner, repository, branch and entry-point path. If one of them changes, the app can become view-only, which means no reboot, settings or delete, only analytics. Streamlit's fix is to delete the app, make the change, then deploy it again with the same subdomain ([Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/rename-your-app)). Copy the app's secrets first: deleting the app deletes them.
+
+The public demo was deployed from `Multi-Agent-Workflow`, which was renamed `Campaign-Forge` in December 2026. A check on 2026-12-08 found the app still working: it woke from sleep, loaded its code through GitHub's redirect, and still offered Reboot, Settings and Delete. If those options disappear, or a push stops reaching the app, deploy it again from `syed-waleed-ahmed/Campaign-Forge`.
+
 ### Free-plan limitations
 
 | Limitation | Effect on Campaign Forge | Mitigation |
@@ -91,8 +97,8 @@ Then check, in a browser:
 ## 2. Your machine
 
 ```bash
-git clone https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow.git
-cd Multi-Agent-Workflow
+git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
+cd Campaign-Forge
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e ".[ui,api]"
 cp .env.example .env                                  # add GROQ_API_KEY for live runs

@@ -56,11 +56,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow"
-Repository = "https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow"
-Issues = "https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/issues"
-Changelog = "https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/tree/main/docs"
+Homepage = "https://github.com/syed-waleed-ahmed/Campaign-Forge"
+Repository = "https://github.com/syed-waleed-ahmed/Campaign-Forge"
+Issues = "https://github.com/syed-waleed-ahmed/Campaign-Forge/issues"
+Changelog = "https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/syed-waleed-ahmed/Campaign-Forge/tree/main/docs"
 Demo = "https://campaign-forge.streamlit.app/"
 
 [project.scripts]

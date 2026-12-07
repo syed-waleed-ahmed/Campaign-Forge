@@ -2,7 +2,7 @@
 
 **A multi-agent marketing platform that turns a product brief into a reviewed, evidence-backed campaign, and runs entirely on free tiers.**
 
-[![CI](https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/actions/workflows/ci.yml)
+[![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
 [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://campaign-forge.streamlit.app/)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![Types: mypy strict](https://img.shields.io/badge/types-mypy%20strict-blue)](https://mypy-lang.org/)
@@ -364,8 +364,8 @@ You need **no paid account, and no card**.
 Requires Python 3.10 or newer.
 
 ```bash
-git clone https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow.git
-cd Multi-Agent-Workflow
+git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
+cd Campaign-Forge
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -e ".[ui,api]"             # core + web app + API ("[dev]" adds the test tools)

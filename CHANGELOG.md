@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The GitHub repository is renamed from `Multi-Agent-Workflow` to `Campaign-Forge`**, the product's name. The README, the docs, the package metadata, the changelog links and the research fetcher's User-Agent now use the new URL. GitHub redirects the old URLs, so existing clones and links keep working.
+- `docs/DEPLOYMENT.md` explains what a rename means for the Streamlit app, which Community Cloud tracks by its repository name, and how to deploy it again if it loses its admin options.
+
 ## [2.0.1] - 2026-11-11
 
 ### Fixed
@@ -258,12 +263,12 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/compare/v2.0.1...HEAD
-[2.0.1]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v2.0.1
-[2.0.0]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v2.0.0
-[2.0.0rc1]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v2.0.0rc1
-[2.0.0b1]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v2.0.0b1
-[1.1.0]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v1.1.0
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.1
+[2.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0
+[2.0.0rc1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0rc1
+[2.0.0b1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0b1
+[1.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v1.1.0
 
 ## [1.0.0] - 2026-07-05
 
@@ -303,4 +308,4 @@ installable package (`campaign_forge`).
 - Configuration no longer raises at import time; a missing key is reported only
   when a model call is attempted.
 
-[1.0.0]: https://github.com/syed-waleed-ahmed/Multi-Agent-Workflow/releases/tag/v1.0.0
+[1.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v1.0.0
