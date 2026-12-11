@@ -1,27 +1,19 @@
 # Monthly dependency updates, grouped so the repository gets a few PRs a month.
-# Minor and patch bumps share one PR per ecosystem, and CI must pass before
-# anything is merged. Security updates do not wait for this schedule: Dependabot
-# opens them as soon as an advisory is published.
+# Package minor and patch bumps share one PR per ecosystem. GitHub Actions share
+# one PR, majors included, because CI runs every action it updates. CI must
+# pass before anything is merged. Security updates are separate (repository
+# settings): Dependabot opens one whenever an advisory has a fixed version.
 version: 2
 updates:
-  - package-ecosystem: pip
-    directories: ["/", "/app"]
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 5
-    groups:
-      python-minor-and-patch:
-        update-types: ["minor", "patch"]
+  # No pip entry: pyproject.toml gives lower bounds (>=), so every CI run
+  # already installs the newest releases, and the CI dependency audit
+  # (pip-audit) fails on a known vulnerability.
+  # The two exact pins, ruff and mypy, match the hook revisions in
+  # .pre-commit-config.yaml and move by hand together with them.
 
-  # The image's base (python:3.12-slim). A new Python minor is a deliberate
-  # upgrade, made together with the python-version CI tests on.
-  - package-ecosystem: docker
-    directory: "/"
-    schedule:
-      interval: monthly
-    ignore:
-      - dependency-name: "python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  # No docker entry: the base image tag (python:3.12-slim) follows the 3.12
+  # line, so every image build already gets the newest patch release, and a new
+  # Python minor is a deliberate upgrade made together with CI's python-version.
 
   - package-ecosystem: github-actions
     directory: "/"
