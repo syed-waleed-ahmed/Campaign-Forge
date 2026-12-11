@@ -3,6 +3,7 @@
 **A multi-agent marketing platform that turns a product brief into a reviewed, evidence-backed campaign, and runs entirely on free tiers.**
 
 [![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge/graph/badge.svg)](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge)
 [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://campaign-forge.streamlit.app/)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![Types: mypy strict](https://img.shields.io/badge/types-mypy%20strict-blue)](https://mypy-lang.org/)

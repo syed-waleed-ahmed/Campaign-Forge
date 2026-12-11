@@ -1,0 +1,32 @@
+# Monthly dependency updates, grouped so the repository gets a few PRs a month.
+# Minor and patch bumps share one PR per ecosystem, and CI must pass before
+# anything is merged. Security updates do not wait for this schedule: Dependabot
+# opens them as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/", "/app"]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # The image's base (python:3.12-slim). A new Python minor is a deliberate
+  # upgrade, made together with the python-version CI tests on.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

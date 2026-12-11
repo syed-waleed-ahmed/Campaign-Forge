@@ -47,7 +47,18 @@ jobs:
         run: mypy src
 
       - name: Pytest
-        run: pytest --cov=campaign_forge --cov-report=term-missing --cov-fail-under=90
+        run: pytest --cov=campaign_forge --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+
+      # Coverage goes to Codecov once, from Python 3.12, for the PR comment and
+      # the badge. A public repository uploads without a token, and a Codecov
+      # outage never fails CI.
+      - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.12'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: coverage.xml
+          disable_search: true
+          fail_ci_if_error: false
 
       - name: Evaluation (offline smoke)
         run: python evals/run_eval.py --offline --min-pass-rate 1.0
