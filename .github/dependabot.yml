@@ -1,0 +1,24 @@
+# Monthly dependency updates, grouped so the repository gets a few PRs a month.
+# Package minor and patch bumps share one PR per ecosystem. GitHub Actions share
+# one PR, majors included, because CI runs every action it updates. CI must
+# pass before anything is merged. Security updates are separate (repository
+# settings): Dependabot opens one whenever an advisory has a fixed version.
+version: 2
+updates:
+  # No pip entry: pyproject.toml gives lower bounds (>=), so every CI run
+  # already installs the newest releases, and the CI dependency audit
+  # (pip-audit) fails on a known vulnerability.
+  # The two exact pins, ruff and mypy, match the hook revisions in
+  # .pre-commit-config.yaml and move by hand together with them.
+
+  # No docker entry: the base image tag (python:3.12-slim) follows the 3.12
+  # line, so every image build already gets the newest patch release, and a new
+  # Python minor is a deliberate upgrade made together with CI's python-version.
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
