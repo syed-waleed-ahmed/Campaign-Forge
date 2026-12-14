@@ -5,7 +5,7 @@ criteria for each session.
 
 - **Granular tasks:** [TASK_BOARD.md](TASK_BOARD.md)
 - **Live progress:** [BUILD_STATUS.md](BUILD_STATUS.md)
-- **Status:** All sessions (S0-S10) are done and all three milestones are complete: `2.0.0` is released, and `2.0.1` is the current patch. The live acceptance runs, S3-05 included, passed on 2026-11-11 (see [BUILD_STATUS.md](BUILD_STATUS.md)).
+- **Status:** All sessions (S0-S10) are done and all three milestones are complete: `2.0.0` is released, and later patches are listed in the [CHANGELOG](../CHANGELOG.md). The live acceptance runs, S3-05 included, passed on 2026-11-11 (see [BUILD_STATUS.md](BUILD_STATUS.md)).
 
 ## 1. Milestones
 
