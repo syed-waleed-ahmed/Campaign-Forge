@@ -31,24 +31,24 @@ Dependency policy (ADR-007):
 
 | Concern | Choice | Extra | Introduced | Status |
 | --- | --- | --- | --- | --- |
-| LLM providers | One `OpenAICompatibleProvider` (existing `openai` SDK) with vendor profiles: Groq, Gemini, Mistral, Cloudflare Workers AI | core | S1 | Planned |
-| Deterministic test and demo provider | `FakeProvider` (own code) | core | S1 | Planned |
-| Orchestration | Own engine: declarative DAG, thread pool, budgets | core | S2 | Planned |
-| Workflow definitions | JSON (stdlib) + Python templates | core | S2 | Planned |
-| Checkpoints (zero-dependency) | JSON files (stdlib) | core | S2 | Planned |
-| HTTP for tools | `httpx` (already installed; to be declared explicitly) | core | S4 | Planned |
-| HTML to text | stdlib `html.parser` first; `trafilatura` only if quality demands it | `[research]` | S4 | Planned |
-| `robots.txt` | stdlib `urllib.robotparser` | core | S4 | Planned |
-| Persistence | SQLite (stdlib `sqlite3` or SQLAlchemy Core; decided in S5) | core / `[db]` | S5 | Decision pending |
-| Optional cloud database | Supabase Postgres through a Postgres driver | `[db]` | S5 | Optional |
-| Full-text search | SQLite FTS5 / Postgres full-text | - | S5 | Planned |
+| LLM providers | One `OpenAICompatibleProvider` (existing `openai` SDK) with vendor profiles: Groq, Gemini, Mistral, Cloudflare Workers AI | core | S1 | **Implemented** |
+| Deterministic test and demo provider | `FakeProvider` (own code) | core | S1 | **Implemented** |
+| Orchestration | Own engine: declarative DAG, thread pool, budgets | core | S2 | **Implemented** |
+| Workflow definitions | JSON (stdlib) + Python templates | core | S2 | **Implemented** |
+| Checkpoints (zero-dependency) | JSON files (stdlib) | core | S2 | **Implemented** |
+| HTTP for tools | `httpx` (declared explicitly in the core dependencies) | core | S4 | **Implemented** |
+| HTML to text | stdlib `html.parser` first; `trafilatura` only if quality demands it | core | S4 | **Implemented** (stdlib) |
+| `robots.txt` | stdlib `urllib.robotparser` | core | S4 | **Implemented** |
+| Persistence | SQLite (stdlib `sqlite3`, decided in S5; ADR-031) | core | S5 | **Implemented** |
+| Optional cloud database | Supabase Postgres through a Postgres driver | `[db]` | S5 | Deferred (ADR-031) |
+| Full-text search | SQLite FTS5 (LIKE fallback); Postgres full-text is deferred | - | S5 | **Implemented** |
 | User interface | Streamlit (`>=1.40,<2`; tested with 1.65) | `[ui]` | S6 | **Implemented** |
-| Workflow visualisation | `st.graphviz_chart` (rendered in the browser, so no system Graphviz needed) | `[ui]` | S6 | Planned |
-| API | FastAPI + Uvicorn | `[api]` | S7 | Planned |
-| Container | Docker (development and self-hosting only) | - | S7 | Planned |
-| Tracing | OpenTelemetry SDK, console or OTLP exporter | `[otel]` | S9 | Optional |
-| Dependency audit | `pip-audit` (in CI) | dev | S9 | Planned |
-| Architecture rules | Own test using stdlib `ast` | dev | S1 | Planned |
+| Workflow visualisation | `st.graphviz_chart` (rendered in the browser, so no system Graphviz needed) | `[ui]` | S6 | **Implemented** |
+| API | FastAPI + Uvicorn | `[api]` | S7 | **Implemented** |
+| Container | Docker (development and self-hosting only) | - | S7 | **Implemented** |
+| Tracing | OpenTelemetry SDK, console or OTLP exporter | `[otel]` | S9 | Not implemented (ADR-037) |
+| Dependency audit | `pip-audit` (in CI) | dev | S9 | **Implemented** |
+| Architecture rules | Own test using stdlib `ast` | dev | S1 | **Implemented** |
 
 Python floor: **3.10** stays (ADR-016). Streamlit Community Cloud defaults to 3.12 and
 supports every Python version that still receives security updates. Session 1 adds
@@ -82,7 +82,7 @@ supports every Python version that still receives security updates. Session 1 ad
 ## 5. Packaging plan
 
 ```text
-pip install campaign-forge              # core: library + CLI (current 5 deps + httpx)
+pip install campaign-forge              # core: library + CLI (7 runtime dependencies)
 pip install "campaign-forge[ui]"        # + Streamlit app
 pip install "campaign-forge[api]"       # + FastAPI service
 pip install "campaign-forge[db]"        # + SQLAlchemy / Postgres driver (if chosen)
@@ -90,6 +90,9 @@ pip install "campaign-forge[research]"  # + optional extraction helpers
 pip install "campaign-forge[all]"       # everything
 pip install -e ".[dev]"                 # contributors
 ```
+
+Shipped extras: `[ui]`, `[api]` and `[dev]`. `[db]`, `[research]` and `[all]` do not exist yet
+(ADR-031, and the stdlib HTML parser has been enough).
 
 Streamlit Community Cloud installs from a `requirements.txt`. The exact way to install
 the local package with the `[ui]` extra there is verified in Session 6 before the first

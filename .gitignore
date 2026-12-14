@@ -33,7 +33,7 @@ outputs/
 evals/*_report.json
 
 # Stray tool output (not part of this project)
-graphify-out/cache/
+graphify-out/
 .claude/
 
 # IDE / OS
