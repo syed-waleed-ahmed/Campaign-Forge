@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-14
+
 ### Added
 
 - **`CLAUDE.md`, a guide for AI coding agents**: setup, commands, an architecture map and the conventions and pitfalls that are easy to miss.
@@ -275,7 +277,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.2
 [2.0.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.1
 [2.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0
 [2.0.0rc1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0rc1
