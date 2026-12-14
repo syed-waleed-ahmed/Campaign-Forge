@@ -5,7 +5,7 @@ how agents are defined, which ones are built in which order, and how the 37 agen
 names requested in the master prompt map onto a smaller set of agents. Each agent in
 that set has a distinct, testable output.
 
-- **Status:** wave 1 is **implemented** (Session 3, 2026-11-10): all 11 agents are in `campaign_forge.agents.library` and their output contracts in `campaign_forge.agents.schemas`. Wave 2 is still planned.
+- **Status:** wave 1 is **implemented** (Session 3, 2026-11-10): all 11 agents are in `campaign_forge.agents.library` and their output contracts in `campaign_forge.agents.schemas`. Wave 2 is **implemented** too (Sessions 4, 5 and 8): the library has 28 agents (see section 1c).
 - **Delivery order:** Wave 1 is Session 3; wave 2 is spread across Sessions 4, 5 and 8.
   See [ROADMAP.md](ROADMAP.md).
 
