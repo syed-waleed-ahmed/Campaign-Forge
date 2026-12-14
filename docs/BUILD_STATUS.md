@@ -1,7 +1,7 @@
 # Build Status
 
-- **Last updated:** 2026-11-11, end of Session 10
-- **Version:** **`2.0.1`**, tagged `v2.0.1` at `0c8a94b`: a patch release with one fix, the Run Inspector's picker label. `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
+- **Last updated:** 2026-12-14, release 2.0.2
+- **Version:** **`2.0.2`**, tagged `v2.0.2`: a maintenance release (the repository renamed to Campaign-Forge, status docs that match the code, SHA-pinned CI actions and an agent guide). `2.0.1` is tagged at `0c8a94b` (the Run Inspector's picker label) and `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
   - **Tag `v2.0.0`** at `74dd7f2`, with a published GitHub release marked as the latest.
   - **Earlier releases:** `v2.0.0rc1` (`4c8b726`) is published as a pre-release. `v2.0.0b1` (`94af144`) is published as a pre-release. Tags `v1.0.0` (`69e5814`) and `v1.1.0` (`808e7d5`) were added on 2026-11-11, so the changelog's links to them resolve.
   - **Repository page:**

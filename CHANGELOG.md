@@ -6,12 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-14
+
 ### Added
 
 - **`CLAUDE.md`, a guide for AI coding agents**: setup, commands, an architecture map and the conventions and pitfalls that are easy to miss.
+- **`ACCESSIBILITY.md`**: what is in place, the known limitations and how to report a barrier.
+- Test coverage is reported to Codecov, with a badge in the README, and Dependabot opens monthly grouped updates (#3).
 
 ### Changed
 
+- The README matches the code (#2).
 - **The GitHub repository is renamed from `Multi-Agent-Workflow` to `Campaign-Forge`**, the product's name. The README, the docs, the package metadata, the changelog links and the research fetcher's User-Agent now use the new URL. GitHub redirects the old URLs, so existing clones and links keep working.
 - `docs/DEPLOYMENT.md` explains what a rename means for the Streamlit app, which Community Cloud tracks by its repository name, and how to deploy it again if it loses its admin options.
 
@@ -21,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- The workflow token has read-only repository access (#1).
 - CI pins every action to a full commit SHA, with a version comment that Dependabot updates, and `actions/checkout` no longer leaves the job token in the local git config (`persist-credentials: false`).
 
 ## [2.0.1] - 2026-11-11
@@ -275,7 +281,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.2
 [2.0.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.1
 [2.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0
 [2.0.0rc1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0rc1
