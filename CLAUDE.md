@@ -13,9 +13,9 @@ https://campaign-forge.streamlit.app/), a FastAPI service in a Docker image, and
 
 ## Environment
 
-Python 3.11 virtualenv in `.venv/`, made with uv:
+Python 3.12 virtualenv in `.venv/`, made with uv:
 
-    uv venv --seed --python 3.11 .venv
+    uv venv --seed --python 3.12 .venv
     uv pip install --python .venv/Scripts/python.exe -e ".[dev,ui,api]"
 
 Run tools through the venv, not a global Python.
