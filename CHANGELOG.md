@@ -6,10 +6,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`CLAUDE.md`, a guide for AI coding agents**: setup, commands, an architecture map and the conventions and pitfalls that are easy to miss.
+
 ### Changed
 
 - **The GitHub repository is renamed from `Multi-Agent-Workflow` to `Campaign-Forge`**, the product's name. The README, the docs, the package metadata, the changelog links and the research fetcher's User-Agent now use the new URL. GitHub redirects the old URLs, so existing clones and links keep working.
 - `docs/DEPLOYMENT.md` explains what a rename means for the Streamlit app, which Community Cloud tracks by its repository name, and how to deploy it again if it loses its admin options.
+
+### Fixed
+
+- `docs/ROADMAP.md`, `docs/AGENT_CATALOG.md` and `docs/TECH_STACK.md` described shipped work as planned. The roadmap now says sessions S0 to S10 are done with `2.0.1` current, the agent catalog says wave 2 is implemented (28 agents), and the tech stack marks the built components as implemented, Supabase as deferred (ADR-031) and OpenTelemetry as not implemented (ADR-037).
+
+### Security
+
+- CI pins every action to a full commit SHA, with a version comment that Dependabot updates, and `actions/checkout` no longer leaves the job token in the local git config (`persist-credentials: false`).
 
 ## [2.0.1] - 2026-11-11
 
