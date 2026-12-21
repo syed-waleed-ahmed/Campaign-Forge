@@ -195,7 +195,7 @@ architecture, roadmap, ADRs, agent catalog, security model and progress tracking
 
 ### S7 - FastAPI service and developer experience (Size: M)
 
-- The `/api/v1` endpoints from the master prompt, with typed models.
+- The `/api/v1` endpoints from the project brief, with typed models.
 - Background execution in-process.
 - API-key authentication and request limits.
 - A Dockerfile and `docker compose` for the API with SQLite.
@@ -245,10 +245,10 @@ architecture, roadmap, ADRs, agent catalog, security model and progress tracking
 
 **Acceptance criteria**
 
-- The master prompt's definition of done, sections A-E, is met. Any gap is listed explicitly with its blocker.
+- The project brief's definition of done, sections A-E, is met. Any gap is listed explicitly with its blocker.
 - No fictional metrics.
 
-## 4. Changes from the master prompt's session plan
+## 4. Changes from the project brief's session plan
 
 | Change | Why | ADR |
 | --- | --- | --- |

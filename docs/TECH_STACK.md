@@ -1,7 +1,7 @@
 # Technology Stack
 
 This document lists the current stack and the planned 2.0 stack. It also justifies
-every new dependency before it is added, as the master prompt requires.
+every new dependency before it is added, as the project brief requires.
 
 Dependency policy (ADR-007):
 
@@ -74,7 +74,7 @@ supports every Python version that still receives security updates. Session 1 ad
 | LangChain / LangGraph / CrewAI / AutoGen | All free and open source, but each brings a large dependency tree and frequent API churn. The engine Campaign Forge needs (a bounded DAG with typed artifacts) is small, and owning it is part of the portfolio value. Revisit only if a needed feature would cost more than a week to build. |
 | Native vendor SDKs (`google-genai`, `mistralai`, ...) | Every target vendor exposes an OpenAI-compatible endpoint. A native SDK is added only when a needed feature is missing there (ADR-003). |
 | PyYAML for workflow files | JSON is in the stdlib and enough for machine-edited definitions (ADR-015) |
-| Vector databases (Chroma, Qdrant, pgvector as a requirement) | Not needed for the first memory version. Full-text search comes first, and semantic search stays optional (master prompt rule). |
+| Vector databases (Chroma, Qdrant, pgvector as a requirement) | Not needed for the first memory version. Full-text search comes first, and semantic search stays optional (project brief rule). |
 | asyncio rewrite | The work is I/O-bound, the sync client is thread-safe, and Streamlit is synchronous. Threads keep the code simpler (ADR-009). |
 | Hugging Face Spaces, Cloudflare Workers for hosting | No longer free for Docker or Streamlit (HF), or a 10 ms CPU limit (Cloudflare). See [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md). |
 | Brave Search, Google Custom Search, Bing, DuckDuckGo scraping | Need a card, closed to new customers, retired, or unclear terms ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)) |

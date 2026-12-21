@@ -55,7 +55,7 @@ Sources:
 
 ### Consequences for the design
 
-- **Groq is the default provider for the public live mode** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. The master prompt suggested Gemini as primary, but two of Google's own terms make that unsuitable for an open public demo:
+- **Groq is the default provider for the public live mode** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. The project brief suggested Gemini as primary, but two of Google's own terms make that unsuitable for an open public demo:
   - visitor data could be used to improve Google products and read by human reviewers;
   - free services may not be offered to users in the EEA, Switzerland or the UK.
 

@@ -2,7 +2,7 @@
 
 This is the planned catalog of specialised agents for Campaign Forge 2.0. It covers
 how agents are defined, which ones are built in which order, and how the 37 agent
-names requested in the master prompt map onto a smaller set of agents. Each agent in
+names requested in the project brief map onto a smaller set of agents. Each agent in
 that set has a distinct, testable output.
 
 - **Status:** wave 1 is **implemented** (Session 3, 2026-11-10): all 11 agents are in `campaign_forge.agents.library` and their output contracts in `campaign_forge.agents.schemas`. Wave 2 is **implemented** too (Sessions 4, 5 and 8): the library has 28 agents (see section 1c).
@@ -179,7 +179,7 @@ the agent lands.
 
 | ID | Output artifact | Purpose | Tools | Wave | Replaces / absorbs |
 | --- | --- | --- | --- | --- | --- |
-| `critic` | `quality.review@1` | Rubric scores per criterion, issues and revision instructions. Deterministic checks run first, then the LLM judge. Drives the bounded revision loop. | - | W1 | ContentQualityAgent, CreativeReviewAgent, the master prompt's "Reviewer Agent" |
+| `critic` | `quality.review@1` | Rubric scores per criterion, issues and revision instructions. Deterministic checks run first, then the LLM judge. Drives the bounded revision loop. | - | W1 | ContentQualityAgent, CreativeReviewAgent, the project brief's "Reviewer Agent" |
 | `fact_checker` | `quality.fact_check@1` | Checks claims against the run's evidence store and marks each one supported, unsupported or contradicted | evidence store | S4 | FactCheckingAgent |
 | `brand_consistency` | `quality.brand_check@1` | Checks content against brand guidelines: deterministic term and vocabulary checks, plus an LLM tone check | memory | **S5, implemented** | BrandConsistencyAgent; brand consistency checking |
 | `safety_reviewer` | `quality.safety@1` | Flags regulated or risky claims (health, finance, environmental "green" claims, unproven superlatives, discriminatory targeting). It raises flags only and gives no legal advice. | - | **S8, implemented** | SafetyReviewAgent |

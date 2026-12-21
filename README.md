@@ -563,7 +563,6 @@ Stated plainly, with the reasons:
 2.0.0 completes the planned build (Sessions 0-10). The record of what was built, and why, is in:
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): the sessions and their acceptance criteria;
 - [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md): the final status, including the definition-of-done audit;
-- [`docs/SESSION_LOG.md`](docs/SESSION_LOG.md): every session, including the defects found and fixed;
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): the architecture decisions.
 
 Possible next steps. These are not commitments:

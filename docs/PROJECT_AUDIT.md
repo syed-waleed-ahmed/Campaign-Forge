@@ -89,7 +89,7 @@ The probe script is not part of the repository. Each defect gets a regression te
 
 ## 5. Validation of previously reported weaknesses
 
-The master prompt asked for every known weakness to be re-checked against the code, not assumed.
+The project brief asked for every known weakness to be re-checked against the code, not assumed.
 
 | Reported weakness | Status | Notes |
 | --- | --- | --- |

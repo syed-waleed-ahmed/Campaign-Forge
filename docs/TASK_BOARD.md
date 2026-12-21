@@ -6,7 +6,7 @@ Granular tasks for each session.
   - `[x]` done (verified)
   - `[ ]` to do
   - `[~]` in progress
-  - `[-]` dropped (the reason is recorded in [SESSION_LOG.md](SESSION_LOG.md))
+  - `[-]` dropped (the reason is given on the task)
 - **Level of detail:** tasks for the next two sessions are detailed. Later sessions are refined at their start, against the actual repository state.
 
 ## Session 0 - Audit and architectural planning
@@ -14,11 +14,11 @@ Granular tasks for each session.
 - [x] S0-01 Inspect the full source tree, tests, evals, CI, docs and packaging
 - [x] S0-02 Measure the baseline: lint, format, types, tests, coverage, offline eval, build, CLI
 - [x] S0-03 Reproduce each suspected defect with an offline probe (D1-D7 reproduced; D8 recorded as a risk; D9 found by code reading)
-- [x] S0-04 Validate the master prompt's list of 14 known weaknesses against the code
+- [x] S0-04 Validate the project brief's list of 14 known weaknesses against the code
 - [x] S0-05 Verify the free-tier terms of LLM providers, hosting and research sources (official sources, dated)
 - [x] S0-06 Design the target architecture (ARCHITECTURE.md Part II, with Mermaid diagrams)
 - [x] S0-07 Write the ADRs, the agent catalog, the security model, the tech stack, the free-tier policy and the roadmap
-- [x] S0-08 Create the progress-tracking files (BUILD_STATUS, SESSION_LOG, TASK_BOARD)
+- [x] S0-08 Create the progress-tracking files (BUILD_STATUS, TASK_BOARD)
 - [x] S0-09 Owner review: the plan and ADR-012, 013, 018 and 019 were approved (instruction to continue), 2026-11-10
 
 ## Session 1 - Core foundation, providers, defect fixes
@@ -65,7 +65,7 @@ Granular tasks for each session.
 ### Wrap-up
 
 - [x] S1-25 Add Python 3.13 to the CI matrix
-- [x] S1-26 Update the docs (ARCHITECTURE status markers, CHANGELOG `Unreleased`, BUILD_STATUS, SESSION_LOG)
+- [x] S1-26 Update the docs (ARCHITECTURE status markers, CHANGELOG `Unreleased`, BUILD_STATUS)
 
 ## Session 2 - Orchestration engine
 
@@ -108,7 +108,7 @@ Granular tasks for each session.
 - [x] S4-09 Optional workflow inputs (`sources`); `competitor-report` template; research templates accept user sources
 - [x] S4-10 CLI `--sources`; the reporter renders a code-built Sources section
 - [x] S4-11 Tests: SSRF, robots, caps, fabricated citations, evidence and assumptions modes, new agents; offline responder; evals
-- [x] S4-12 Docs: ARCHITECTURE status, SECURITY (T2-T4), AGENT_CATALOG, FREE_TIER_POLICY, ADRs, CHANGELOG, BUILD_STATUS, SESSION_LOG
+- [x] S4-12 Docs: ARCHITECTURE status, SECURITY (T2-T4), AGENT_CATALOG, FREE_TIER_POLICY, ADRs, CHANGELOG, BUILD_STATUS
 
 ## Session 5 - Memory and persistence
 
@@ -149,7 +149,7 @@ Granular tasks for each session.
 - [x] S6-10 Tests: view models and exports (unit), plus Streamlit `AppTest` smoke tests for every page and a full demo run (skipped when Streamlit is not installed; CI installs `[ui]`)
 - [x] S6-11 Packaging: the `[ui]` extra; `app/requirements.txt` for Streamlit Community Cloud; `.streamlit/config.toml`
 - [x] S6-12 Deploy demo mode to Streamlit Community Cloud: **live at https://campaign-forge.streamlit.app/** (deployed and smoke-tested 2026-11-11). **Needs the owner:** deploying requires their Streamlit account connected to GitHub. Until it is deployed and smoke-tested, nothing claims a live URL.
-- [x] S6-13 Docs: README (running the app), ARCHITECTURE status, ADR, CHANGELOG, BUILD_STATUS, SESSION_LOG
+- [x] S6-13 Docs: README (running the app), ARCHITECTURE status, ADR, CHANGELOG, BUILD_STATUS
 
 ## Session 7 - FastAPI service and developer experience
 
@@ -158,7 +158,7 @@ Granular tasks for each session.
   - `Platform` covers agents, workflows (built-in plus per-tenant custom), runs, providers and status.
 
   The app's session delegates to it, so background execution exists in one place.
-- [x] S7-02 `api/` (layer 6): the 13 endpoints from the master prompt (`/health`, plus `/api/v1` agents, campaigns, workflows, executions, providers, system status), plus execution approval and a workflow list; typed request and response models
+- [x] S7-02 `api/` (layer 6): the 13 endpoints from the project brief (`/health`, plus `/api/v1` agents, campaigns, workflows, executions, providers, system status), plus execution approval and a workflow list; typed request and response models
 - [x] S7-03 API-key authentication (`X-API-Key`, `CF_API_KEYS`, constant-time comparison). Each key is its own tenant scope, so clients cannot see each other's runs. `/health` is open.
 - [x] S7-04 Limits: requests per minute per key, run starts per minute per key, active background runs per instance. A limited request gets 429 with `Retry-After`.
 - [x] S7-05 Errors: one JSON error shape, mapped from the package's exceptions (400/403/404/409/422/429/503). Unexpected errors return a generic 500 with no internals, and messages are redacted.
@@ -166,7 +166,7 @@ Granular tasks for each session.
 - [x] S7-07 Dockerfile (non-root, healthcheck) and `compose.yaml` (SQLite on a volume). A CI job builds the image and checks `/health` and an authenticated call in the container.
 - [x] S7-08 The OpenAPI schema is published as `docs/openapi.json`; a test fails if it drifts. Plus `docs/API.md` and `examples/api_client.py`.
 - [x] S7-09 Tests with `TestClient`: every endpoint, auth, tenant isolation, limits, errors, background runs to completion
-- [x] S7-10 Docs: ADR-034, README, ARCHITECTURE status, SECURITY, CHANGELOG, BUILD_STATUS, SESSION_LOG
+- [x] S7-10 Docs: ADR-034, README, ARCHITECTURE status, SECURITY, CHANGELOG, BUILD_STATUS
 
 - [x] S7-11 D19 (found by live run 4): cap-aware routing sends long answers to the provider's strong model instead of truncating them (ADR-035)
 
@@ -233,7 +233,7 @@ Granular tasks for each session.
   - the offline baseline is refreshed.
 - [x] S9-07 `pip-audit` in CI (T13)
 - [x] S9-08 Tests: caps enforced, concurrency across sessions, visitor-key handling, secrets kept out of logs, injection framing
-- [x] S9-09 Docs: SECURITY (section 5 and the threat table), an ADR, deployment secrets, `.env.example`, README, CHANGELOG, status and session log
+- [x] S9-09 Docs: SECURITY (section 5 and the threat table), an ADR, deployment secrets, `.env.example`, README, CHANGELOG and status
 - [x] S9-10 Push, reboot the public demo, and verify demo mode and the live-mode controls in the browser. A live run on the owner's key needs the owner to add the key to the app's Streamlit secrets (verified locally on the owner's key; on the public app, waiting on the owner).
 - [-] S9-11 OpenTelemetry (optional in the roadmap): not added. It needs new dependencies and an exporter with nowhere free to send it; the event stream and per-call usage already trace runs (ADR-037)
 
@@ -244,10 +244,10 @@ Granular tasks for each session.
 - [x] S10-03 Community files: issue templates and a pull-request template, `CODE_OF_CONDUCT.md`, a root `SECURITY.md` (vulnerability reporting), an updated `CONTRIBUTING.md`
 - [x] S10-04 Deployment documentation (`docs/DEPLOYMENT.md`): Streamlit Community Cloud step by step, secrets, the reboot after a code push, free-plan limitations, and the local and Docker alternatives
 - [x] S10-05 Final live smoke test: a live `full-campaign` run on Groq's free tier, and the public demo checked in a browser
-- [x] S10-06 Definition-of-done audit (master prompt, sections A-E): each criterion with its evidence, and any gap with its blocker
+- [x] S10-06 Definition-of-done audit (project brief, sections A-E): each criterion with its evidence, and any gap with its blocker
 - [x] S10-07 Release `2.0.0`: version, classifier, changelog. The tag and the GitHub release need the owner's click (the session's permission policy blocks public surfaces).
 - [x] S10-08 Owner actions prepared in the browser: Streamlit secrets for the demo's key (the owner pastes the key), and the release pages for `v2.0.0b1`, `v2.0.0rc1` and `v2.0.0`
-- [x] S10-09 Status docs, session log, and the final gates
+- [x] S10-09 Status docs and the final gates
 - [x] S10-10 The planner reaches the CLI (`campaign-forge plan`, `execute auto`), closing the definition-of-done item "Planner assigns tasks"; verified live on two briefs
 - [x] S10-11 D21 (found by the live smoke test): the CLI no longer crashes on characters a Windows console cannot encode
 - [x] S10-12 Live runs on the public app with the owner's key (`ad-pack`, `email-sequence`), and the Run Inspector's stale "running" label fixed (found there)
