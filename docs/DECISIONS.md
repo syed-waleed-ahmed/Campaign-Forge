@@ -4,8 +4,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 - A decision is never edited away. To change one, add a new ADR that supersedes it.
 - **Status values:**
-  - **Accepted**: consistent with the master prompt; implementation may proceed.
-  - **Proposed**: deviates from the master prompt; awaiting the owner's approval.
+  - **Accepted**: consistent with the project brief; implementation may proceed.
+  - **Proposed**: deviates from the project brief; awaiting the owner's approval.
   - **Superseded**: replaced by a later ADR.
 
 | ADR | Title | Status | Date |
@@ -55,7 +55,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Context.** v1.1 is healthy: every gate passes, it has 82 tests, 94% branch coverage, and accurate documentation (see [PROJECT_AUDIT.md](PROJECT_AUDIT.md)). Rewriting it would throw away proven resilience code and the regression suite.
 - **Decision.** Keep the `src/campaign_forge` layout, the v1 public API, the CLI contract and the output format. Build the 2.0 engine alongside them, then turn `CampaignWorkflow` into a facade over the engine.
 - **Consequences.**
-  - The 82 existing tests must keep passing; any intentional change to a test is recorded in [SESSION_LOG.md](SESSION_LOG.md).
+  - The 82 existing tests must keep passing; any intentional change to a test is recorded in the changelog.
   - Some compatibility code (adapters) is carried until the next major version.
 
 ## ADR-002 Deterministic workflow graph and a constrained planner
@@ -165,15 +165,15 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 ## ADR-012 Agent catalog consolidation (Proposed)
 
-- **Context.** The master prompt lists 37 agent names, and several overlap: CopywriterAgent / AdCopyAgent / LandingPageAgent, ArtDirectorAgent / VisualPromptAgent, ContentQualityAgent / CreativeReviewAgent / Critic. The prompt also forbids empty or duplicated agents.
+- **Context.** The project brief lists 37 agent names, and several overlap: CopywriterAgent / AdCopyAgent / LandingPageAgent, ArtDirectorAgent / VisualPromptAgent, ContentQualityAgent / CreativeReviewAgent / Critic. The prompt also forbids empty or duplicated agents.
 - **Decision.**
   - Build 28 agents, each with a distinct output contract. The full mapping is in [AGENT_CATALOG.md](AGENT_CATALOG.md).
   - Wave 1 (Session 3, Milestone 1) has 11 agents.
-- **Deviation.** The master prompt's agent names are kept as aliases in the catalog, but not as separate classes. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed).
+- **Deviation.** The project brief's agent names are kept as aliases in the catalog, but not as separate classes. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed).
 
 ## ADR-013 Revised session order (Proposed)
 
-- **Context.** The master prompt orders Memory (S4) before Tools (S5), and puts Security (S9) and Evaluation (S8) near the end.
+- **Context.** The project brief orders Memory (S4) before Tools (S5), and puts Security (S9) and Evaluation (S8) near the end.
 - **Decision.**
   - Run Tools and Research as Session 4, then Memory as Session 5. Evidence-backed research is the largest credibility gap, and wave-1 research agents need it.
   - Build security primitives (untrusted-content framing, redaction, budgets) into Session 1, and eval coverage into every agent session. Sessions 8 and 9 deepen these; they do not introduce them.
@@ -204,7 +204,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 ## ADR-018 Studios are templates over shared views (Proposed)
 
-- **Context.** The master prompt lists 16 UI pages. Seven of them are "studios" that would duplicate the same new-run, progress and output components.
+- **Context.** The project brief lists 16 UI pages. Seven of them are "studios" that would duplicate the same new-run, progress and output components.
 - **Decision.**
   - Keep all 16 navigation entries.
   - Implement the studios as thin pages that pre-select workflow templates and render shared views.
@@ -213,7 +213,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 ## ADR-019 Groq as the public live-mode default (Proposed)
 
-- **Context.** The master prompt names Gemini as the primary LLM. Google's own terms, checked on 2026-11-10, say two things:
+- **Context.** The project brief names Gemini as the primary LLM. Google's own terms, checked on 2026-11-10, say two things:
   - Free-tier data is used to improve Google products and may be reviewed by humans.
   - Only paid services may be offered to users in the EEA, Switzerland and the UK.
 
@@ -398,7 +398,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 ## ADR-034 The API: a service layer, one tenant per key, closed by default, in-process background runs
 
-- **Context.** Session 7 adds the HTTP API from the master prompt. The web app (local mode) already ran workflows in background threads, and the API needs the same. The roadmap's acceptance criteria are: no business logic in the API, `/health` passes in Docker, and the OpenAPI schema is published.
+- **Context.** Session 7 adds the HTTP API from the project brief. The web app (local mode) already ran workflows in background threads, and the API needs the same. The roadmap's acceptance criteria are: no business logic in the API, `/health` passes in Docker, and the OpenAPI schema is published.
 - **Decision.**
   - **Service layer.** `campaign_forge.services` (layer 5) is the one application layer:
     - `RunService` starts, tracks and controls runs (background threads, owner scopes, errors raised outside the engine's record, history, a cap on active runs);

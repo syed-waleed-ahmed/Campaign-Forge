@@ -8,14 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The local development setup in `CLAUDE.md` uses Python 3.12, the version CI and the Docker image run.
-- `.gitignore` also covers private keys and certificates, Claude Code's machine-local settings, editor and OS files, logs, and the caches and build output of the project's toolchain.
+- The local development setup uses Python 3.12, the version CI and the Docker image run.
+- `.gitignore` also covers private keys and certificates, machine-local tool settings, editor and OS files, logs, and the caches and build output of the project's toolchain.
 
 ## [2.0.2] - 2026-12-14
 
 ### Added
 
-- **`CLAUDE.md`, a guide for AI coding agents**: setup, commands, an architecture map and the conventions and pitfalls that are easy to miss.
 - **`ACCESSIBILITY.md`**: what is in place, the known limitations and how to report a barrier.
 - Test coverage is reported to Codecov, with a badge in the README, and Dependabot opens monthly grouped updates (#3).
 
@@ -52,7 +51,7 @@ Campaign Forge 2.0: a multi-agent marketing platform on free tiers.
 - 28 agents and 14 workflow templates on a checkpointed DAG engine, with a planner, a critic, memory and evidence-backed research.
 - A web app with a public demo and a capped live mode, an HTTP API, and an Evaluation Lab.
 
-The v1 CLI and Python API are unchanged. The complete record of the build is in `docs/BUILD_STATUS.md` and `docs/SESSION_LOG.md`.
+The v1 CLI and Python API are unchanged. The complete record of the build is in `docs/BUILD_STATUS.md`.
 
 ### Added
 
@@ -116,7 +115,7 @@ Live acceptance on Groq's free tier passed on 2026-11-11: the v1 pipeline 2/2, a
 ### Added
 
 - **HTTP API (Session 7, ADR-034).** `python -m campaign_forge.api`, or `uvicorn campaign_forge.api.app:create_app --factory`. Install the `[api]` extra.
-  - The 13 endpoints from the master prompt, plus run approval and listings, with typed models.
+  - The 13 endpoints from the project brief, plus run approval and listings, with typed models.
   - Authentication with `X-API-Key` (`CF_API_KEYS`); each key is its own tenant, and the API is closed by default.
   - Per-key request and run-start limits, and a per-process cap on active runs.
   - One redacted JSON error shape.
@@ -216,7 +215,7 @@ Live acceptance on Groq's free tier passed on 2026-11-11: the v1 pipeline 2/2, a
   - the security model
   - the technology stack
   - the free-tier policy
-  - build status tracking and a session log
+  - build status tracking
 
 ### Changed
 

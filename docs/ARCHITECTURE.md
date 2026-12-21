@@ -647,7 +647,7 @@ stateDiagram-v2
 Step states: `PENDING`, `READY`, `RUNNING`, `SUCCEEDED`, `FAILED`, `SKIPPED`,
 `WAITING_FOR_APPROVAL`, `CANCELLED`.
 
-A **run** (the "execution session" of the master prompt) records: run ID; scope
+A **run** (the "execution session" of the project brief) records: run ID; scope
 (`org_id`, `user_id`); campaign ID; workflow ID and version; status and current stage;
 step states with assigned agents and dependencies; artifacts; the event history;
 errors; usage totals against limits; and timestamps. Run records and checkpoints go to
@@ -755,11 +755,11 @@ Rules:
   - `workflows list`, `workflows show` and `workflows validate`
   - `execute <workflow>`
   - `runs show`, `runs resume`, `runs approve` and `runs cancel`
-- **Streamlit app.** Navigation covers every studio requested in the master prompt.
+- **Streamlit app.** Navigation covers every studio requested in the project brief.
   The studios are workflow templates rendered by shared views, so the 16 navigation
   entries map onto about 9 underlying views (ADR-018). Users can inspect each step's
   inputs, output, evidence, usage and errors. Private chain-of-thought is never shown.
-- **FastAPI.** The `/api/v1` endpoints from the master prompt, with typed request and
+- **FastAPI.** The `/api/v1` endpoints from the project brief, with typed request and
   response models. Runs execute in background threads inside one process (single
   node). API-key authentication and request limits apply.
 - **Settings.** Every long-lived entry point builds `Settings` explicitly, per session
@@ -824,7 +824,7 @@ Hosting constraints, verified in Session 0, are recorded in
   `classic-campaign` template on the engine and maps the artifacts back to a
   `CampaignResult`.
 - The 82 v1 tests are the regression suite. They may change only intentionally, with
-  the reason recorded in [SESSION_LOG.md](SESSION_LOG.md). Objects shaped like
+  the reason recorded in the changelog. Objects shaped like
   `LLMClient` (including the test `FakeLLM`) keep working through a provider adapter.
 - Deprecations are announced in `CHANGELOG.md` and removed no earlier than the next
   major version.
