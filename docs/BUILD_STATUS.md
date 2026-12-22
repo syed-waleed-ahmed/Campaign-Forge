@@ -1,7 +1,7 @@
 # Build Status
 
-- **Last updated:** 2026-12-22, release 2.1.0
-- **Version:** **`2.1.0`**, tagged `v2.1.0`: the web app's blueline-proof redesign, with new screenshots and a fix to how the Run Inspector shifts deliverable headings. `2.0.2` (`ddf3b99`) was a maintenance release (the repository renamed to Campaign-Forge, status docs that match the code and SHA-pinned CI actions). `2.0.1` is tagged at `0c8a94b` (the Run Inspector's picker label) and `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
+- **Last updated:** 2026-12-22, release 2.1.1
+- **Version:** **`2.1.1`**, tagged `v2.1.1`: the public demo loads a new release without a reboot, and the development tools are current. `2.1.0` was the web app's blueline-proof redesign, with new screenshots and a fix to how the Run Inspector shifts deliverable headings; `2.0.2` (`ddf3b99`) was a maintenance release (the repository renamed to Campaign-Forge, status docs that match the code and SHA-pinned CI actions). `2.0.1` is tagged at `0c8a94b` (the Run Inspector's picker label) and `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
   - **Tag `v2.0.0`** at `74dd7f2`, with a published GitHub release marked as the latest.
   - **Earlier releases:** `v2.0.0rc1` (`4c8b726`) is published as a pre-release. `v2.0.0b1` (`94af144`) is published as a pre-release. Tags `v1.0.0` (`69e5814`) and `v1.1.0` (`808e7d5`) were added on 2026-11-11, so the changelog's links to them resolve.
   - **Repository page:**
@@ -34,7 +34,7 @@
 | --- | --- |
 | `ruff check .` and `ruff format --check .` | Pass |
 | `mypy src` (strict, 104 files) | Pass |
-| `pytest` (including the Streamlit AppTest suite and the live-mode tests) | 794 passed, 0 skipped |
+| `pytest` (including the Streamlit AppTest suite and the live-mode tests) | 801 passed, 0 skipped |
 | Branch coverage | 97% (floor: 90%) |
 | Offline benchmarks against their baselines | `full-campaign` corpus 10/10, injection 14/14; `seo-content-pack` corpus 10/10 |
 | `pip-audit` (CI, pinned runtime dependencies of every extra) | No known vulnerabilities found (2026-11-11) |
@@ -98,7 +98,7 @@ A run uses about 27,000 tokens of the 200,000-token daily quota. The v1 harness 
 | Users can manage brand profiles | Yes | Brand Memory page, `memory brand` CLI |
 | Demo mode requires no API key | Yes | Public demo, `CF_PROVIDER=fake` |
 | **D. Quality** | | |
-| Offline tests pass | Yes | 794 passed, 97% branch coverage |
+| Offline tests pass | Yes | 801 passed, 97% branch coverage |
 | Evaluation suite passes | Yes | Offline 10/10 (v1 and `full-campaign`); Lab baselines 10/10, 14/14 (injection), 10/10 |
 | Security checks pass | Yes | `tests/security`, no-leak tests for keys, `pip-audit` with no known vulnerabilities |
 | CI passes | Yes | Green at `74dd7f2` |
