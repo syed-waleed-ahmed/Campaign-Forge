@@ -47,7 +47,7 @@ The planner can only choose a registered template and switch off optional steps.
 
 ## Screenshots
 
-All screenshots are of the public demo (https://campaign-forge.streamlit.app/), in demo mode, taken 2026-11-11.
+All screenshots are of the public demo (https://campaign-forge.streamlit.app/), in demo mode, taken 2026-12-22.
 
 ### Dashboard
 

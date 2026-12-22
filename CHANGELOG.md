@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The app needs Streamlit 1.65 or later (was 1.40), the first release that reads every key of the theme and gives the graph a text alternative.
 - The local development setup uses Python 3.12, the version CI and the Docker image run.
 - `.gitignore` also covers private keys and certificates, machine-local tool settings, editor and OS files, logs, and the caches and build output of the project's toolchain.
+- The screenshots in the README and `docs/EXAMPLES.md` and the repository's social preview show the new design, taken from the public demo.
+
+### Fixed
+
+- When the Run Inspector moves a deliverable's headings below the page's own, a heading keeps its indentation and any quote or list marker before it, and a code fence inside a longer fence no longer ends the longer one early.
 
 ## [2.0.2] - 2026-12-14
 
