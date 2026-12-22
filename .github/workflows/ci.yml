@@ -98,9 +98,14 @@ jobs:
           cat /tmp/requirements.txt
 
       - name: Audit them for known vulnerabilities
+        # One accepted exception, reviewed in docs/SECURITY.md (section 7): the Pillow
+        # ImageMath advisory has no fixed release, and nothing here calls ImageMath.
+        # Every other advisory fails CI.
         run: |
           python -m pip install "pip-audit>=2.7,<3"
-          pip-audit -r /tmp/requirements.txt --no-deps --disable-pip --progress-spinner off
+          pip-audit -r /tmp/requirements.txt --no-deps --disable-pip --progress-spinner off \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
+            --ignore-vuln CVE-2026-137940
 
   docker:
     name: Docker image (API health and smoke test)
