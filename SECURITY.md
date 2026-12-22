@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 2.0.x | Yes |
-| 2.0 pre-releases (`2.0.0b1`, `2.0.0rc1`) | No: upgrade to 2.0.x |
+| 2.1.x | Yes |
+| 2.0.x and its pre-releases (`2.0.0b1`, `2.0.0rc1`) | No: upgrade to 2.1.x |
 | 1.x | No |
 
 ## Reporting a vulnerability
@@ -35,7 +35,7 @@ In scope:
 - the public demo at https://campaign-forge.streamlit.app/.
 
 Out of scope:
-- vulnerabilities in model providers (Groq, Gemini, Mistral, Cloudflare), in Streamlit Community Cloud, or in third-party dependencies. Report those to their maintainers. `pip-audit` runs in CI against the pinned dependencies.
+- vulnerabilities in model providers (Groq, Gemini, Mistral, Cloudflare), in Streamlit Community Cloud, or in third-party dependencies. Report those to their maintainers. `pip-audit` runs in CI against the runtime dependencies of every extra, on every push and once a week.
 - prompt injection that only changes the wording of generated marketing text. No defence makes a model immune, and the design limits what a successful injection can do (see below).
 - denial of service against the free-tier demo. It is capped by design.
 
