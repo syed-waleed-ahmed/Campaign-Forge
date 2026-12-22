@@ -14,8 +14,6 @@ import sys
 import threading
 from pathlib import Path
 
-import streamlit as st
-
 _PACKAGE = "campaign_forge"
 _lock = threading.Lock()
 
@@ -23,8 +21,9 @@ _lock = threading.Lock()
 def reload_if_stale(source: Path) -> bool:
     """Forget the package if it was imported from an older version of ``source``.
 
-    True if it did. Only a checkout can be refreshed this way: a copy installed in
-    site-packages stays as it is, because only reinstalling changes it.
+    True if it did; the caller then clears what it cached from the old classes. Only a
+    checkout can be refreshed this way: a copy installed in site-packages stays as it is,
+    because only reinstalling changes it.
     """
     with _lock:
         package = sys.modules.get(_PACKAGE)
@@ -41,8 +40,4 @@ def reload_if_stale(source: Path) -> bool:
             if name.partition(".")[0] == _PACKAGE:
                 del sys.modules[name]
         importlib.invalidate_caches()
-    # The shared deployment is an instance of a class just forgotten. Its daily live-run
-    # count starts again, as it does after a reboot.
-    st.cache_resource.clear()
-    st.cache_data.clear()
     return True
