@@ -42,7 +42,7 @@ dependencies = [
 
 [project.optional-dependencies]
 ui = [
-    "streamlit>=1.40,<2",  # the Streamlit app in app/ (Session 6)
+    "streamlit>=1.65,<2",  # the Streamlit app in app/; 1.65 for its theme keys and graph alt text
 ]
 api = [
     "fastapi>=0.115,<1",  # the HTTP API in campaign_forge.api (Session 7)

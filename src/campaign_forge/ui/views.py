@@ -9,6 +9,8 @@ only whether a key is set.
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -30,18 +32,62 @@ from ..providers.base import ModelClass
 from ..providers.router import ProviderRouter
 from ..services.plans import customize as customize
 
-#: Node fill colours by step status (readable on light and dark themes).
-STATUS_COLORS: Mapping[str, str] = {
-    "planned": "#e3f2fd",
-    "disabled": "#eeeeee",
-    "pending": "#eceff1",
-    "running": "#90caf9",
-    "succeeded": "#a5d6a7",
-    "waiting_for_approval": "#ffe082",
-    "skipped": "#e0e0e0",
-    "failed": "#ef9a9a",
-    "cancelled": "#bcaaa4",
+# The workflow graph is drawn like a blueline, the one-colour proof a client signs before
+# a job goes to press: ultramarine on white, steps filled in as they finish, red only for
+# a failure. It sits on its own paper in both app themes. Every text colour holds at
+# least 4.5:1 on its fill, and every outline and arrow at least 3:1 on the sheet.
+PAPER = "#FFFFFF"
+SHEET = "#F7F8FD"
+INK = "#141A35"
+ULTRAMARINE = "#2337C6"
+WASH = "#DDE2FA"
+MUTED = "#5C6280"
+RULE = "#7D85A8"
+CORRECTION = "#B4141E"
+#: Edges from the run's inputs: most steps read the brief, so they are drawn in the
+#: grey rule, thinner, and the order of the steps stands out.
+INPUT_EDGE = RULE
+GRAPH_FONT = "Archivo, Helvetica, sans-serif"
+
+
+@dataclass(frozen=True)
+class NodeStyle:
+    """How one step status is drawn: fill, outline, text, DOT style and line width."""
+
+    fill: str
+    line: str
+    text: str
+    style: str = "filled"
+    width: float = 1.2
+    #: 2 draws a double outline: the step waits for someone to sign it off.
+    peripheries: int = 1
+
+
+#: Step status -> node style. The status is also written in the node, so colour is
+#: never the only signal.
+STATUS_STYLES: Mapping[str, NodeStyle] = {
+    "planned": NodeStyle(PAPER, ULTRAMARINE, INK),
+    "disabled": NodeStyle(SHEET, RULE, MUTED, "filled,dashed", 1.0),
+    "pending": NodeStyle(PAPER, ULTRAMARINE, INK, "filled,dashed"),
+    "running": NodeStyle(WASH, ULTRAMARINE, INK, width=2.6),
+    "succeeded": NodeStyle(ULTRAMARINE, ULTRAMARINE, PAPER),
+    "waiting_for_approval": NodeStyle(PAPER, ULTRAMARINE, INK, width=1.6, peripheries=2),
+    "skipped": NodeStyle(SHEET, RULE, MUTED, "filled,dashed", 1.0),
+    "failed": NodeStyle(PAPER, CORRECTION, CORRECTION, width=2.6),
+    "cancelled": NodeStyle(SHEET, CORRECTION, MUTED, "filled,dashed"),
 }
+
+#: What the graph's marks mean, for the caption under it.
+PLAN_LEGEND = (
+    "Each box is a step, with its agent and whether a critic reviews it. Arrows show what "
+    "each step reads; the thin grey ones come from the brief and your other inputs. Steps "
+    "you skip are dashed."
+)
+RUN_LEGEND = (
+    "Filled boxes have finished. A thick outline is running, a double outline waits for your "
+    "approval, and a red outline failed or was cancelled. Dashed boxes were skipped or have "
+    "not started."
+)
 
 #: An example brief, so a first-time visitor can run something immediately.
 EXAMPLE_BRIEF = CampaignBrief(
@@ -137,16 +183,35 @@ def _quote(text: str) -> str:
     return f'"{escaped}"'
 
 
-def dag_dot(definition: WorkflowDefinition, steps: Mapping[str, StepState] | None = None) -> str:
-    """Graphviz DOT for a workflow: inputs as ellipses, steps coloured by status.
+def _html(text: str) -> str:
+    """Text for a Graphviz HTML-like label, with markup characters escaped."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-    Without ``steps`` (a plan preview) steps are "planned" or "disabled".
+
+def _step_label(step_id: str, agent: str, extras: Sequence[str], status: str | None) -> str:
+    """A step's HTML-like label: the step id in bold, its agent, flags and written status."""
+    rows = [f"<B>{_html(step_id)}</B>", _html(agent)]
+    if extras:
+        rows.append(f"({_html(', '.join(extras))})")
+    if status is not None:
+        rows.append(f"[{_html(status.replace('_', ' '))}]")
+    return "<" + "<BR/>".join(rows) + ">"
+
+
+def dag_dot(definition: WorkflowDefinition, steps: Mapping[str, StepState] | None = None) -> str:
+    """Graphviz DOT for a workflow, top to bottom: inputs as sheets, steps styled by status.
+
+    Without ``steps`` (a plan preview) steps are "planned" or "disabled"; "planned" is
+    not written in the node, since every step of a plan is.
     """
     lines = [
         "digraph workflow {",
-        "  rankdir=LR;",
-        '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];',
-        '  edge [color="#78909c"];',
+        "  rankdir=TB;",
+        f'  bgcolor="{SHEET}"; pad="0.3"; nodesep="0.3"; ranksep="0.45";',
+        f'  node [shape=box, style="filled", fontname="{GRAPH_FONT}", fontsize=12, '
+        f'fontcolor="{INK}", color="{ULTRAMARINE}", fillcolor="{PAPER}", margin="0.16,0.07"];',
+        f'  edge [color="{ULTRAMARINE}", arrowsize=0.6, penwidth=0.9, '
+        f'fontname="{GRAPH_FONT}", fontsize=11, fontcolor="{ULTRAMARINE}"];',
     ]
     referenced = {
         ref
@@ -158,14 +223,17 @@ def dag_dot(definition: WorkflowDefinition, steps: Mapping[str, StepState] | Non
         {ref.split(":", 1)[1] for ref in referenced}
         & (set(definition.inputs) | set(definition.optional_inputs))
     )
-    for name in bound_inputs:
+    # The brief and the other inputs head the sheet, like the brief on top of a job bag.
+    heads = [_quote("input:" + name) for name in bound_inputs]
+    for name, node in zip(bound_inputs, heads, strict=True):
         optional = name in definition.optional_inputs
         label = f"{name}{' (optional)' if optional else ''}"
-        style = "dashed" if optional else "solid"
+        style = "filled,dashed" if optional else "filled"
         lines.append(
-            f"  {_quote('input:' + name)} [label={_quote(label)}, shape=ellipse, "
-            f'style={style}, fillcolor="#ffffff"];'
+            f'  {node} [label={_quote(label)}, shape=note, style="{style}", fillcolor="{PAPER}"];'
         )
+    if heads:
+        lines.append(f"  {{ rank=source; {'; '.join(heads)}; }}")
     for step in definition.steps:
         if steps is not None and step.id in steps:
             status = steps[step.id].status.value
@@ -176,14 +244,13 @@ def dag_dot(definition: WorkflowDefinition, steps: Mapping[str, StepState] | Non
             for name, present in (("review", step.review), ("optional", step.optional))
             if present
         ]
-        label = "\n".join(
-            [step.id, step.agent]
-            + ([f"({', '.join(extras)})"] if extras else [])
-            + [f"[{status.replace('_', ' ')}]"]
-        )
-        color = STATUS_COLORS.get(status, "#ffffff")
+        written = None if status == "planned" else status
+        label = _step_label(step.id, step.agent, extras, written)
+        look = STATUS_STYLES.get(status, STATUS_STYLES["planned"])
         lines.append(
-            f"  {_quote('step:' + step.id)} [label={_quote(label)}, fillcolor={_quote(color)}];"
+            f"  {_quote('step:' + step.id)} [label={label}, "
+            f'fillcolor="{look.fill}", color="{look.line}", fontcolor="{look.text}", '
+            f'style="{look.style}", penwidth={look.width}, peripheries={look.peripheries}];'
         )
     for step in definition.steps:
         data = set(step.inputs.values())
@@ -196,13 +263,78 @@ def dag_dot(definition: WorkflowDefinition, steps: Mapping[str, StepState] | Non
             if only_condition:
                 attrs = ' [style=dashed, label="if"]'
             elif source.startswith("input:"):
-                # Most steps read the brief: keep input edges light so step order stands out.
-                attrs = ' [color="#cfd8dc"]'
+                # Most steps read the brief: input edges stay quiet, so the order of the
+                # steps stands out.
+                attrs = f' [color="{INPUT_EDGE}", penwidth=0.7]'
             else:
                 attrs = ""
             lines.append(f"  {_quote(source)} -> {_quote('step:' + step.id)}{attrs};")
     lines.append("}")
     return "\n".join(lines)
+
+
+def graph_alt(definition: WorkflowDefinition, steps: Mapping[str, StepState] | None = None) -> str:
+    """The workflow graph's text alternative: its steps in order and, for a run, their status.
+
+    The table next to the graph carries every detail; this says what the picture shows.
+    """
+    order = ", ".join(s.id for s in definition.steps)
+    text = f"Workflow graph of {definition.name}: {len(definition.steps)} steps, {order}."
+    if steps is None:
+        skipped = [s.id for s in definition.steps if not s.enabled]
+        if skipped:
+            text += f" Skipped: {', '.join(skipped)}."
+    else:
+        counts = Counter(
+            steps[s.id].status.value if s.id in steps else "pending" for s in definition.steps
+        )
+        tally = ", ".join(f"{n} {status.replace('_', ' ')}" for status, n in counts.items())
+        text += f" {tally}."
+    return text + " The table below lists the same steps."
+
+
+#: A code fence: three or more backticks or tildes, then the info string.
+_FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
+#: An ATX heading after any block quote or list markers that hold it.
+_HEADING = re.compile(r"((?:>[ \t]?|[-*+][ \t]+|\d{1,9}[.)][ \t]+)*)(#{1,6})(?=[ \t]|$)")
+
+
+def shift_headings(markdown: str, levels: int) -> str:
+    """Markdown with every ATX heading moved ``levels`` deeper (at most ``######``).
+
+    A deliverable's own ``# Title`` would otherwise be as large as the page's title.
+    A heading keeps its indentation and the quote or list markers before it. Fenced
+    code is left alone (a fence closes only on a run of the same character at least as
+    long as the one that opened it), and so is ``#tag`` text, which is not a heading.
+    """
+    out = []
+    fence = ""
+    for line in markdown.split("\n"):
+        stripped = line.lstrip()
+        indent = line[: len(line) - len(stripped)]
+        found = _FENCE.match(stripped)
+        if fence:
+            if (
+                found
+                and found.group(1)[0] == fence[0]
+                and len(found.group(1)) >= len(fence)
+                and not found.group(2).strip()
+            ):
+                fence = ""
+        elif found and not (found.group(1)[0] == "`" and "`" in found.group(2)):
+            fence = found.group(1)
+        elif len(indent.expandtabs(4)) < 4:
+            heading = _HEADING.match(stripped)
+            if heading:
+                hashes = len(heading.group(2))
+                line = (
+                    indent
+                    + heading.group(1)
+                    + "#" * min(hashes + levels, 6)
+                    + stripped[heading.end(2) :]
+                )
+        out.append(line)
+    return "\n".join(out)
 
 
 # --------------------------------------------------------------------------- #

@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The web app has a design of its own: a blueline proof.** Ultramarine ink on white paper for the plan and its sign-off, red only for failures and errors, and the Archivo typeface, which the app serves itself (no font is fetched from a third party). There is a light and a dark theme, and the app follows the system setting. Every text colour the theme sets holds at least 4.5:1 on its surface in both themes, and control borders and the focus colour at least 3:1 (two colours Streamlit fixes itself fall short; `ACCESSIBILITY.md` lists them).
+- **The workflow graph reads top to bottom like a proof sheet.** The brief and your other inputs head it, and each step is drawn by its status: filled in when it has finished, a thick outline while it runs, a double outline while it waits for your approval, a red outline if it failed, dashed if it was skipped. A caption under the graph says what the marks mean, and the graph has a text alternative.
+- **New Run ends in a sign-off box** (4. Approve) that sums up the plan, its steps and its budget next to "Approve and run". The Run Inspector puts approval, resume and cancel above the metrics, keeps step notes and errors with the step table, and shows each deliverable on its own sheet, with headings below the page's own.
+- The Dashboard shows this session's figures and runs only once there is a run, and lists the workflows with what each one delivers. Tables are tall enough to show their rows without scrolling inside them, and wide tables in a deliverable scroll on their own on a phone instead of widening the page.
+- The app needs Streamlit 1.65 or later (was 1.40), the first release that reads every key of the theme and gives the graph a text alternative.
 - The local development setup uses Python 3.12, the version CI and the Docker image run.
 - `.gitignore` also covers private keys and certificates, machine-local tool settings, editor and OS files, logs, and the caches and build output of the project's toolchain.
 

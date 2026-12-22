@@ -460,7 +460,7 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 
 1. **New Run.** The example brief is pre-filled; edit it or upload a JSON brief. Pick a workflow, or open a studio (Content, SEO, Analytics, ...) for its templates.
 2. **Read the plan.** You see the workflow graph, which steps are optional (you can skip them), and the budget.
-3. **Approve and run.** The Run Inspector shows the graph coloured by step status, the calls and tokens, and each output in its own tab. Provenance shows where every claim came from.
+3. **Approve and run.** The Run Inspector shows the workflow graph with each step drawn by its status (filled when finished, a double outline while it waits for your approval, a red outline if it failed), the calls and tokens, and each output in its own tab. Provenance shows where every claim came from.
 4. **Download** the campaign as Markdown, JSON or HTML.
 5. **Brand Memory.** Edit the sample brand, or add your own, then run `full-campaign` with it to get a brand check.
 6. **Evaluation Lab.** Run the corpus or the injection set and compare the result with the baseline.

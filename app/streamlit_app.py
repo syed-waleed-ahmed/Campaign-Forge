@@ -20,6 +20,8 @@ import streamlit as st  # noqa: E402
 from campaign_forge.ui.pages import navigation, render_sidebar  # noqa: E402
 
 st.set_page_config(page_title="Campaign Forge", layout="wide")
+# A CSS file only: Streamlit puts it in a <style> tag that takes no space on the page.
+st.html(Path(__file__).with_name("style.css"))
 page = navigation()
 render_sidebar()
 page.run()

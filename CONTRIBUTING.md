@@ -67,7 +67,11 @@ in the pull request.
 **The web app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
 CI runs Python 3.11+ with a newer Streamlit than 3.10 can install, so type-check UI
-changes on 3.11 too if you can.
+changes on 3.11 too if you can. The look lives in `.streamlit/config.toml` (colours,
+type, and the Archivo font the app serves from `app/static/fonts/`), in `app/style.css`
+(the one rule the theme cannot express) and, for the workflow graph, in
+`src/campaign_forge/ui/views.py`. Keep text at 4.5:1 and control borders at 3:1 in both
+themes ([`ACCESSIBILITY.md`](ACCESSIBILITY.md)).
 
 The `pytest` suite is fully mocked and proves the plumbing; the eval harness in
 `evals/` measures real-world behaviour on a diverse, adversarial brief corpus

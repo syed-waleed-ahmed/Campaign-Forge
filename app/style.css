@@ -1,0 +1,9 @@
+/* The one rule the theme in .streamlit/config.toml cannot express. */
+
+/* A deliverable's wide table (an ad set, a social calendar) scrolls sideways inside its
+   own box on a narrow screen, instead of making the whole page scroll sideways. */
+[data-testid="stMarkdownContainer"] table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}

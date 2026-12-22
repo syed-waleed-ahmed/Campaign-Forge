@@ -42,7 +42,7 @@ Dependency policy (ADR-007):
 | Persistence | SQLite (stdlib `sqlite3`, decided in S5; ADR-031) | core | S5 | **Implemented** |
 | Optional cloud database | Supabase Postgres through a Postgres driver | `[db]` | S5 | Deferred (ADR-031) |
 | Full-text search | SQLite FTS5 (LIKE fallback); Postgres full-text is deferred | - | S5 | **Implemented** |
-| User interface | Streamlit (`>=1.40,<2`; tested with 1.65) | `[ui]` | S6 | **Implemented** |
+| User interface | Streamlit (`>=1.65,<2`: the theme in `.streamlit/config.toml` and the graph's text alternative need it; tested with 1.65 and 1.68) | `[ui]` | S6 | **Implemented** |
 | Workflow visualisation | `st.graphviz_chart` (rendered in the browser, so no system Graphviz needed) | `[ui]` | S6 | **Implemented** |
 | API | FastAPI + Uvicorn | `[api]` | S7 | **Implemented** |
 | Container | Docker (development and self-hosting only) | - | S7 | **Implemented** |

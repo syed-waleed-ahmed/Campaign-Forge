@@ -30,6 +30,7 @@ from campaign_forge.exports import (
 from campaign_forge.orchestration import (
     InMemoryRunStore,
     RunStatus,
+    StepDefinition,
     WorkflowEngine,
     default_registry,
     get_template,
@@ -154,17 +155,79 @@ def test_dag_dot_shows_inputs_steps_conditions_and_status(demo: AppSession) -> N
     planned = views.dag_dot(definition)
     assert planned.startswith("digraph workflow {") and planned.rstrip().endswith("}")
     assert '"input:brand" [label="brand (optional)"' in planned
-    assert '"step:email" [label="email\\nemail_marketing\\n(optional)\\n[planned]"' in planned
-    assert '"input:brief" -> "step:audience" [color="#cfd8dc"];' in planned
+    assert '{ rank=source; "input:brand"; "input:brief"; "input:sources"; }' in planned
+    # A plan's steps are all planned, so the status is not written in them.
+    assert '"step:email" [label=<<B>email</B><BR/>email_marketing<BR/>(optional)>' in planned
+    assert "[planned]" not in planned
+    assert f'"input:brief" -> "step:audience" [color="{views.INPUT_EDGE}"' in planned
     assert '"step:copy" -> "step:ads";' in planned
     skipped = views.dag_dot(definition.with_disabled({"visuals"}))
-    assert "[disabled]" in skipped and views.STATUS_COLORS["disabled"] in skipped
+    disabled = views.STATUS_STYLES["disabled"]
+    visuals = next(line for line in skipped.splitlines() if line.startswith('  "step:visuals"'))
+    assert "[disabled]" in visuals and f'color="{disabled.line}"' in visuals
+    assert f'style="{disabled.style}"' in visuals
 
     record = _run(demo)
     done = views.dag_dot(record.definition, record.steps)
     assert "[succeeded]" in done and "[skipped]" in done  # brand_check skipped without a brand
+    succeeded = views.STATUS_STYLES["succeeded"]
+    assert f'fillcolor="{succeeded.fill}", color="{succeeded.line}"' in done
+    # Step ids are validated, but a definition built without validation still yields a
+    # well-formed HTML-like label.
+    tricky = workflow(StepDefinition.model_construct(id="a<b>&c", agent="x"))
+    assert "<B>a&lt;b&gt;&amp;c</B>" in views.dag_dot(tricky)
     gated = workflow(step("a", "x", when=({"source": "input:topic", "op": "exists"},)))
     assert '[style=dashed, label="if"]' in views.dag_dot(gated)
+
+
+def test_graph_alt_names_the_steps_and_their_status(demo: AppSession) -> None:
+    definition = get_template("full-campaign")
+    plan = views.graph_alt(definition.with_disabled({"visuals"}))
+    assert plan.startswith(f"Workflow graph of {definition.name}: 11 steps, audience, market,")
+    assert "Skipped: visuals." in plan and plan.endswith("The table below lists the same steps.")
+    record = _run(demo)
+    done = views.graph_alt(record.definition, record.steps)
+    assert "10 succeeded, 1 skipped." in done and "Skipped:" not in done
+
+
+def test_shift_headings_moves_headings_but_not_code_or_tags() -> None:
+    text = "# Title\n##Not a heading\n#tag\n```\n# code\n```\n    # indented code\n###### Deep"
+    assert views.shift_headings(text, 3).split("\n") == [
+        "#### Title",
+        "##Not a heading",
+        "#tag",
+        "```",
+        "# code",
+        "```",
+        "    # indented code",
+        "###### Deep",
+    ]
+
+
+def test_shift_headings_keeps_nested_fences_closed_only_by_their_own() -> None:
+    text = "````md\n```\n# inside the outer fence\n```\n````\n# After"
+    assert views.shift_headings(text, 3).split("\n") == [
+        "````md",
+        "```",
+        "# inside the outer fence",
+        "```",
+        "````",
+        "#### After",
+    ]
+
+
+def test_shift_headings_keeps_indentation_and_container_markers() -> None:
+    text = "- Campaign\n\n  ## Email\n\n> # Quoted\n- # Listed\n1. ## Numbered\n- #1 tag"
+    assert views.shift_headings(text, 3).split("\n") == [
+        "- Campaign",
+        "",
+        "  ##### Email",
+        "",
+        "> #### Quoted",
+        "- #### Listed",
+        "1. ##### Numbered",
+        "- #1 tag",
+    ]
 
 
 def test_table_rows(demo: AppSession) -> None:

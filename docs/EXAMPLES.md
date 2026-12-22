@@ -63,13 +63,13 @@ The workflow graph, the steps (optional ones can be skipped), and the budget. No
 
 ### Run Inspector
 
-The run's status, calls, tokens and steps, with the workflow graph coloured by step status. The SIMULATED notice appears because this run used the offline responder.
+The run's status, steps, calls and tokens, with the workflow graph drawn by step status. The SIMULATED notice appears because this run used the offline responder.
 
 ![Run Inspector](images/run-inspector.jpg)
 
 ### Outputs
 
-Each artifact in its own tab: the report, plan, copy, ads, social calendar, emails and visuals. Provenance, step notes and downloads are below them.
+Each artifact in its own tab: the report, plan, copy, ads, social calendar, emails and visuals. Provenance and downloads are below them.
 
 ![Run report](images/run-report.jpg)
 
