@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
 ### Changed
 
 - **The web app has a design of its own: a blueline proof.** Ultramarine ink on white paper for the plan and its sign-off, red only for failures and errors, and the Archivo typeface, which the app serves itself (no font is fetched from a third party). There is a light and a dark theme, and the app follows the system setting. Every text colour the theme sets holds at least 4.5:1 on its surface in both themes, and control borders and the focus colour at least 3:1 (two colours Streamlit fixes itself fall short; `ACCESSIBILITY.md` lists them).
@@ -15,6 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The app needs Streamlit 1.65 or later (was 1.40), the first release that reads every key of the theme and gives the graph a text alternative.
 - The local development setup uses Python 3.12, the version CI and the Docker image run.
 - `.gitignore` also covers private keys and certificates, machine-local tool settings, editor and OS files, logs, and the caches and build output of the project's toolchain.
+- The screenshots in the README and `docs/EXAMPLES.md` and the repository's social preview show the new design, taken from the public demo.
+
+### Fixed
+
+- When the Run Inspector moves a deliverable's headings below the page's own, a heading keeps its indentation and any quote or list marker before it, and a code fence inside a longer fence no longer ends the longer one early.
 
 ## [2.0.2] - 2026-12-14
 
@@ -290,7 +297,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.2
 [2.0.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.1
 [2.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.0
