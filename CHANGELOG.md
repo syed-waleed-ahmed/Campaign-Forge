@@ -6,9 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-22
+
 ### Fixed
 
-- The public demo could keep running the previous release after an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code.
+- An app on Streamlit Community Cloud could keep running the previous release after it had pulled an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code. The public demo still needs a reboot after a release, because it was deployed under the repository's former name (`docs/DEPLOYMENT.md`).
 
 ### Changed
 
@@ -305,7 +307,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.2
 [2.0.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.1
