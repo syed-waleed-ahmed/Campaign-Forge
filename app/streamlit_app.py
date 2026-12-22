@@ -17,6 +17,15 @@ if _SRC.is_dir() and str(_SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
+from campaign_forge.ui.reload import reload_if_stale  # noqa: E402
+
+# Before anything below imports the rest of the package.
+if reload_if_stale(_SRC):
+    # The shared deployment was made by the old code. Its daily live-run count starts
+    # again, as it does after a reboot.
+    st.cache_resource.clear()
+    st.cache_data.clear()
+
 from campaign_forge.ui.pages import navigation, render_sidebar  # noqa: E402
 
 st.set_page_config(page_title="Campaign Forge", layout="wide")

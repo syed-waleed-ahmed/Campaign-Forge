@@ -13,7 +13,7 @@ The hosting choices and their limits were checked against each provider's own do
 ```mermaid
 flowchart LR
     GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>Docker smoke test, pip-audit"]
-    GH -->|"pulls on push<br/>(reboot to reload src/)"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
+    GH -->|"pulls on push<br/>(a new version loads on the next visit)"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
     LIVE --> GROQ[("Groq free tier")]
@@ -64,11 +64,11 @@ Then reboot the app (see below).
 
 To turn visitor keys off, add `CF_LIVE_VISITOR_KEYS = "false"`.
 
-### After every code push: reboot
+### After a code push
 
-A push to `main` makes Streamlit pull the new code within a minute or so. **Modules imported from `src/` stay cached in the running process**, so the app keeps running the old package until it restarts.
+A push to `main` makes Streamlit pull the new code within a minute or so. Streamlit forgets modules it imported from `src/` only while a session is open to notice the change, so `campaign_forge/ui/reload.py` compares versions when a page loads and reads the current code after a release.
 
-To reboot: open the app, choose **Manage app** (bottom right), then the menu, then **Reboot app**. Do the same after changing secrets.
+Between releases the version stays the same, so reboot the app if a change in `src/` must show at once. To reboot: open the app, choose **Manage app** (bottom right), then the menu, then **Reboot app**. Do the same after changing secrets.
 
 Then check, in a browser:
 1. The dashboard loads.

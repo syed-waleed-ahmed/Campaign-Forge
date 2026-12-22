@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The public demo could keep running the previous release after an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code.
+
 ### Changed
 
 - The development tools move to their current releases: Ruff 0.17.8 (was 0.15.20) and mypy 2.5.0 (was 2.1.0), pinned alike in `pyproject.toml` and the pre-commit hooks, and pre-commit-hooks v6.0.0 (was v5.0.0). Ruff 0.17 also formats Python code blocks in Markdown, which moved one comment in the README's library example.
