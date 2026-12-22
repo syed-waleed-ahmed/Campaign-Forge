@@ -19,7 +19,7 @@ Rules every page follows:
 from __future__ import annotations
 
 import zlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from typing import Any
 
@@ -37,7 +37,7 @@ from ..logging_config import configure_logging
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition, load_definition
 from ..orchestration.factory import simulated_engine
-from ..orchestration.state import RunRecord, RunStatus, StepStatus
+from ..orchestration.state import RunRecord, RunStatus, StepState, StepStatus
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
 from ..services.lab import (
     BUNDLED_DATASETS,
@@ -50,6 +50,8 @@ from ..services.lab import (
 from .session import AppSession, Deployment
 from .views import (
     EXAMPLE_BRIEF,
+    PLAN_LEGEND,
+    RUN_LEGEND,
     STUDIOS,
     STUDIOS_BY_ID,
     Studio,
@@ -59,12 +61,14 @@ from .views import (
     dag_dot,
     errors_of,
     evidence_rows,
+    graph_alt,
     health_rows,
     parse_brand_json,
     parse_brief_json,
     plan_rows,
     provenance,
     run_rows,
+    shift_headings,
     split_terms,
     step_rows,
     template_ids,
@@ -165,6 +169,28 @@ def _open_run(run_id: str) -> None:
     st.switch_page(f"{VIEWS}/inspector.py")
 
 
+def _table(rows: Sequence[Mapping[str, Any]], *, max_rows: int = 16) -> None:
+    """A data grid tall enough to show up to ``max_rows`` rows without scrolling inside it."""
+    # Streamlit draws 35 px rows; the header is one more row, plus the frame.
+    st.dataframe(list(rows), hide_index=True, height=(min(len(rows), max_rows) + 1) * 35 + 3)
+
+
+def _proof(definition: WorkflowDefinition, steps: Mapping[str, StepState] | None = None) -> None:
+    """The workflow graph with its legend, then the table that carries the same facts."""
+    st.graphviz_chart(dag_dot(definition, steps), alt=graph_alt(definition, steps))
+    st.caption(PLAN_LEGEND if steps is None else RUN_LEGEND)
+    if steps is None:
+        _table(plan_rows(definition))
+
+
+def _downloads(files: Sequence[tuple[str, str, str, str, str]]) -> None:
+    """Download buttons side by side: (label, data, file name, MIME type, key)."""
+    for column, (label, data, name, mime, key) in zip(
+        st.columns(len(files) + 2), files, strict=False
+    ):
+        column.download_button(label, data, name, mime, key=key)
+
+
 # --------------------------------------------------------------------------- #
 # Navigation and sidebar
 # --------------------------------------------------------------------------- #
@@ -228,8 +254,9 @@ def render_dashboard() -> None:
     session = current_session()
     st.title("Campaign Forge")
     st.write(
-        "A multi-agent marketing workflow platform: research, strategy, copy, channel content "
-        "and a final campaign brief, with every claim labeled and every step inspectable."
+        "Turn a product brief into a reviewed marketing campaign: research, strategy, copy, "
+        "channel content and a final campaign brief. You approve the plan before anything "
+        "runs, every claim is labeled, and every step can be inspected."
     )
     if session.simulated:
         st.info(
@@ -248,23 +275,32 @@ def render_dashboard() -> None:
             f"Live mode on {_live_label(session)}: runs call Groq for real, each capped at "
             f"{session.quota.limits.describe() if session.quota else 'the plan budget'}."
         )
-    runs = session.runs()
-    needs_action = (RunStatus.PAUSED, RunStatus.WAITING_FOR_APPROVAL)
-    cols = st.columns(4)
-    cols[0].metric("Runs this session", len(runs))
-    cols[1].metric("Completed", sum(r.status is RunStatus.COMPLETED for r in runs))
-    cols[2].metric("Need action", sum(r.status in needs_action for r in runs))
-    cols[3].metric("Tokens used", sum(r.usage.total_tokens for r in runs))
     st.page_link(f"{VIEWS}/new_run.py", label="Start a new run", icon=":material/play_circle:")
-    st.subheader("Workflows")
-    catalog = [
-        {"workflow": i.id, "name": i.name, "what it produces": i.description}
-        for i in BUILTIN_TEMPLATES.values()
-    ]
-    st.dataframe(catalog, hide_index=True)
+
+    st.subheader("This session")
+    runs = session.runs()
     if runs:
-        st.subheader("Recent runs")
-        st.dataframe(run_rows(runs[:5]), hide_index=True)
+        needs_action = (RunStatus.PAUSED, RunStatus.WAITING_FOR_APPROVAL)
+        cols = st.columns(4)
+        cols[0].metric("Runs", len(runs))
+        cols[1].metric("Completed", sum(r.status is RunStatus.COMPLETED for r in runs))
+        cols[2].metric("Need action", sum(r.status in needs_action for r in runs))
+        cols[3].metric("Tokens used", f"{sum(r.usage.total_tokens for r in runs):,}")
+        _table(run_rows(runs[:5]))
+        st.page_link(f"{VIEWS}/history.py", label="All runs and notes", icon=":material/history:")
+    else:
+        st.write(
+            "No runs yet. New Run opens with an example brief, the EcoSip bottle, already "
+            "filled in: check the plan and approve it to see a whole campaign."
+        )
+
+    st.subheader("Workflows")
+    st.write("Each workflow is a plan of agent steps. This is what each one delivers.")
+    st.markdown(
+        "\n".join(
+            f"- **{t.name}** :gray[{t.id}]  \n  {t.description}" for t in BUILTIN_TEMPLATES.values()
+        )
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -292,8 +328,9 @@ def _brief_input(prefix: str) -> CampaignBrief | None:
         audience = st.text_input(
             "Target audience", EXAMPLE_BRIEF.target_audience, key=f"{prefix}-audience"
         )
-        goal = st.text_input("Goal", EXAMPLE_BRIEF.goal, key=f"{prefix}-goal")
-        tone = st.text_input("Tone", EXAMPLE_BRIEF.tone, key=f"{prefix}-tone")
+        left, right = st.columns(2)
+        goal = left.text_input("Goal", EXAMPLE_BRIEF.goal, key=f"{prefix}-goal")
+        tone = right.text_input("Tone", EXAMPLE_BRIEF.tone, key=f"{prefix}-tone")
         channels = st.text_input(
             "Channels (comma-separated)",
             ", ".join(EXAMPLE_BRIEF.channels),
@@ -390,6 +427,8 @@ def render_new_run(studio: Studio | None = None) -> None:
         if studio.planned:
             st.info(studio.planned)
             return
+    else:
+        st.write("Fill in the brief, check the plan, then approve it. Nothing runs until you do.")
     options = template_ids(studio)
     custom = None if studio else _custom_definition()
     if custom is not None:
@@ -407,12 +446,14 @@ def render_new_run(studio: Studio | None = None) -> None:
     definition = session.capped(chosen)
     st.caption(definition.description)
 
-    st.subheader("1. Brief")
+    # A real sequence, so the sections are numbered: brief, context (when the workflow
+    # takes any), plan, approval.
+    number = iter(range(1, 5))
+    st.subheader(f"{next(number)}. Brief")
     brief = _brief_input(prefix)
     inputs: dict[str, Any] = {}
-    extras = definition.input_kind("brand") or definition.input_kind("sources")
-    if extras:
-        st.subheader("2. Context")
+    if definition.input_kind("brand") or definition.input_kind("sources"):
+        st.subheader(f"{next(number)}. Context")
     if definition.input_kind("brand"):
         brand = _brand_input(session, prefix)
         if brand is not None:
@@ -422,11 +463,11 @@ def render_new_run(studio: Studio | None = None) -> None:
         if sources is not None:
             inputs["sources"] = sources
 
-    st.subheader("3. Plan" if extras else "2. Plan")
+    st.subheader(f"{next(number)}. Plan")
     # Live caps lower the maximums, so live mode has its own widgets.
     plan = _plan_controls(definition, f"{prefix}-live" if session.mode == "live" else prefix)
-    st.graphviz_chart(dag_dot(plan))
-    st.dataframe(plan_rows(plan), hide_index=True)
+    _proof(plan)
+
     if session.simulated:
         note = "Simulated: no provider is called and nothing is stored on the server."
     elif session.mode == "live":
@@ -441,23 +482,30 @@ def render_new_run(studio: Studio | None = None) -> None:
             f"Runs on {session.engine.router.global_provider}; free tiers may pause on rate "
             "limits, and the run resumes from its checkpoint."
         )
-    st.caption(
-        f"Budget: up to {plan.limits.max_llm_calls} model calls and "
-        f"{plan.limits.max_total_tokens:,} tokens. {note}"
-    )
-    approved = st.button(
-        "Approve and run", type="primary", disabled=brief is None, key=f"{prefix}-run"
-    )
-    if approved and brief is not None:
-        try:
-            run_id = session.start(plan, {"brief": brief, **inputs})
-        except WorkflowValidationError as exc:
-            st.error("The plan is not valid:\n\n" + "\n".join(f"- {p}" for p in exc.problems))
-            return
-        except CampaignForgeError as exc:
-            st.error(str(exc))
-            return
-        _open_run(run_id)
+    st.subheader(f"{next(number)}. Approve")
+    with st.container(border=True):
+        limits = plan.limits
+        steps = sum(s.enabled for s in plan.steps)
+        st.markdown(
+            f"**{plan.name}**: {steps} steps, within {limits.max_llm_calls} model calls, "
+            f"{limits.max_total_tokens:,} tokens and {limits.max_wall_seconds / 60:g} minutes."
+        )
+        st.caption(note)
+        if brief is None:
+            st.caption("Fix the brief above to approve the plan.")
+        approved = st.button(
+            "Approve and run", type="primary", disabled=brief is None, key=f"{prefix}-run"
+        )
+        if approved and brief is not None:
+            try:
+                run_id = session.start(plan, {"brief": brief, **inputs})
+            except WorkflowValidationError as exc:
+                st.error("The plan is not valid:\n\n" + "\n".join(f"- {p}" for p in exc.problems))
+                return
+            except CampaignForgeError as exc:
+                st.error(str(exc))
+                return
+            _open_run(run_id)
 
 
 def render_studio(studio_id: str) -> None:
@@ -520,45 +568,58 @@ def _live_progress(session: AppSession, run_id: str) -> None:
     record = session.record(run_id)
     st.info("Running. This view refreshes every two seconds.")
     if record is not None:
-        st.markdown(f"**Status:** {_status(record.status.value)}")
-        st.graphviz_chart(dag_dot(record.definition, record.steps))
-        st.dataframe(step_rows(record), hide_index=True)
+        st.markdown(f"**{record.definition.name}**: {_status(record.status.value)}")
+        _proof(record.definition, record.steps)
+        _table(step_rows(record), max_rows=20)
 
 
 def _render_record(session: AppSession, record: RunRecord) -> None:
     run_id = record.run_id
     if is_simulated(record):
         st.warning(SIMULATED_NOTICE)
-    st.markdown(f"**{record.definition.name}** - status {_status(record.status.value)}")
+    st.markdown(
+        f"**{record.definition.name}**: {_status(record.status.value)}  \n"
+        f":gray[Workflow {record.definition.id}, run {run_id}]"
+    )
     if record.status_reason:
         st.text(record.status_reason)
     if record.resume_after:
         st.caption(f"The provider suggests resuming after about {record.resume_after:.0f} s.")
-    usage = usage_summary(record)
-    cols = st.columns(4)
-    cols[0].metric("Model calls", usage["model calls"])
-    cols[1].metric("Tokens", usage["total tokens"])
-    cols[2].metric("Steps finished", usage["steps finished"])
-    cols[3].metric("Workflow", record.definition.id)
-
-    st.graphviz_chart(dag_dot(record.definition, record.steps))
-    st.dataframe(step_rows(record), hide_index=True)
     _render_actions(session, record)
+    usage = usage_summary(record)
+    cols = st.columns(3)
+    cols[0].metric("Steps finished", usage["steps finished"])
+    cols[1].metric("Model calls", usage["model calls"])
+    cols[2].metric("Tokens", f"{usage['total tokens']:,}")
+
+    st.subheader("Workflow")
+    _proof(record.definition, record.steps)
+    _table(step_rows(record), max_rows=20)
+    with st.expander("Step notes and errors"):
+        for step in record.definition.steps:
+            state = record.steps[step.id]
+            lines = [*state.notes, *([f"error: {state.error}"] if state.error else [])]
+            if lines:
+                st.markdown(f"**{step.id}**")
+                st.text("\n".join(lines))
 
     outputs = record.outputs()
     if outputs:
-        st.subheader("Outputs")
+        st.subheader("Deliverables")
         for tab, (name, artifact) in zip(
             st.tabs([n.replace("_", " ").title() for n in outputs]), outputs.items(), strict=True
         ):
             with tab:
-                st.markdown(artifact_markdown(artifact))
+                # Each deliverable is a sheet of its own. Its headings start below the
+                # page's, so a report's title does not outrank the page.
+                with st.container(border=True):
+                    st.markdown(shift_headings(artifact_markdown(artifact), 3))
                 if artifact.claims:
                     with st.expander(f"Claims ({len(artifact.claims)})"):
-                        st.dataframe(claim_rows(artifact), hide_index=True)
+                        _table(claim_rows(artifact))
                 if artifact.evidence:
                     with st.expander(f"Evidence ({len(artifact.evidence)})"):
-                        st.dataframe(evidence_rows(artifact), hide_index=True)
+                        _table(evidence_rows(artifact))
                 with st.expander("Provenance"):
                     st.json(provenance(artifact))
                 is_brand = name == "brand" and artifact.kind == BRAND_KIND
@@ -570,24 +631,13 @@ def _render_record(session: AppSession, record: RunRecord) -> None:
                     )
                     st.success(f"Saved brand {stored.name}.")
 
-    with st.expander("Step notes and errors"):
-        for step in record.definition.steps:
-            state = record.steps[step.id]
-            lines = [*state.notes, *([f"error: {state.error}"] if state.error else [])]
-            if lines:
-                st.markdown(f"**{step.id}**")
-                st.text("\n".join(lines))
-
     st.subheader("Download")
-    downloads = st.columns(3)
-    downloads[0].download_button(
-        "Markdown", export_markdown(record), f"{run_id}.md", "text/markdown", key=f"md-{run_id}"
-    )
-    downloads[1].download_button(
-        "JSON", run_json(record), f"{run_id}.json", "application/json", key=f"json-{run_id}"
-    )
-    downloads[2].download_button(
-        "HTML", run_html(record), f"{run_id}.html", "text/html", key=f"html-{run_id}"
+    _downloads(
+        [
+            ("Markdown", export_markdown(record), f"{run_id}.md", "text/markdown", f"md-{run_id}"),
+            ("JSON", run_json(record), f"{run_id}.json", "application/json", f"json-{run_id}"),
+            ("HTML", run_html(record), f"{run_id}.html", "text/html", f"html-{run_id}"),
+        ]
     )
 
 
@@ -602,17 +652,18 @@ def _render_actions(session: AppSession, record: RunRecord) -> None:
         step_id = step.id
         st.warning(f"Step **{step_id}** is waiting for your approval.")
         comment = st.text_input("Comment (optional)", key=f"comment-{run_id}-{step_id}")
-        cols = st.columns(2)
+        cols = st.columns(3)
         if cols[0].button("Approve", type="primary", key=f"approve-{run_id}-{step_id}"):
             _act(partial(session.approve, run_id, step_id, approved=True, comment=comment))
         if cols[1].button("Reject (cancels the run)", key=f"reject-{run_id}-{step_id}"):
             _act(partial(session.approve, run_id, step_id, approved=False, comment=comment))
-    cols = st.columns(2)
-    if record.status in (RunStatus.PAUSED, RunStatus.FAILED) and cols[0].button(
-        "Resume from checkpoint", key=f"resume-{run_id}"
-    ):
-        _act(lambda: session.resume(run_id))
+    resumable = record.status in (RunStatus.PAUSED, RunStatus.FAILED)
     active = (RunStatus.PAUSED, RunStatus.WAITING_FOR_APPROVAL, RunStatus.FAILED)
+    if not (resumable or record.status in active):
+        return  # no empty row of columns: stacked on a phone, it leaves a gap
+    cols = st.columns(3)
+    if resumable and cols[0].button("Resume from checkpoint", key=f"resume-{run_id}"):
+        _act(lambda: session.resume(run_id))
     if record.status in active and cols[1].button("Cancel run", key=f"cancel-{run_id}"):
         _act(lambda: session.cancel(run_id))
 
@@ -640,7 +691,7 @@ def render_history() -> None:
         if not runs:
             st.info("No runs yet.")
         else:
-            st.dataframe(run_rows(runs), hide_index=True)
+            _table(run_rows(runs))
             run_id = _choose("Run", [r.run_id for r in runs], key="history-run")
             if st.button("Open in Run Inspector", key="history-open") and run_id:
                 _open_run(run_id)
@@ -686,8 +737,9 @@ def render_brand_memory() -> None:
     if brands:
         name = _choose("Stored brands", [b.name for b in brands], key="brand-selected")
         brand = next((b for b in brands if b.name == name), brands[0])
-        st.markdown(brand.to_markdown())
-        cols = st.columns(2)
+        with st.container(border=True):
+            st.markdown(brand.to_markdown())
+        cols = st.columns(4)
         cols[0].download_button(
             "Download JSON",
             brand.model_dump_json(indent=2),
@@ -702,7 +754,10 @@ def render_brand_memory() -> None:
                 st.error(str(exc))
             st.rerun()
     else:
-        st.info("No brands stored yet.")
+        st.info(
+            "No brands stored yet. Write one below, upload a JSON profile, or save one from "
+            "a brand-kit run."
+        )
 
     st.subheader("Add a brand")
     form_tab, upload_tab, run_tab = st.tabs(["Write one", "Upload JSON", "From a run"])
@@ -763,7 +818,7 @@ def render_agents() -> None:
     session = current_session()
     registry = session.engine.registry
     st.title("Agents")
-    st.dataframe(agent_rows(registry), hide_index=True)
+    _table(agent_rows(registry))
     for spec in registry.specs():
         with st.expander(f"{spec.name} ({spec.id})"):
             st.write(spec.description)
@@ -814,10 +869,9 @@ def render_workflow_builder() -> None:
         st.error("Not valid:\n\n" + "\n".join(f"- {p}" for p in exc.problems))
         return
     st.success(f"Valid: {definition.id}@{definition.version}, {len(definition.steps)} steps.")
-    st.graphviz_chart(dag_dot(definition))
-    st.dataframe(plan_rows(definition), hide_index=True)
+    _proof(definition)
     payload = definition.model_dump_json(indent=2)
-    cols = st.columns(2)
+    cols = st.columns(4)
     cols[0].download_button(
         "Download JSON", payload, f"{definition.id}.json", "application/json", key="builder-dl"
     )
@@ -932,16 +986,17 @@ def _render_benchmark(report: BenchmarkReport) -> None:
         else:
             st.success(f"No regressions against the baseline from {baseline.started_at:%Y-%m-%d}.")
     stem = f"{report.workflow.split('@')[0]}-{report.dataset}"
-    downloads = st.columns(2)
-    downloads[0].download_button(
-        "Report (JSON)",
-        report.model_dump_json(indent=2),
-        f"{stem}.json",
-        "application/json",
-        key="lab-json",
-    )
-    downloads[1].download_button(
-        "Report (Markdown)", report.to_markdown(), f"{stem}.md", "text/markdown", key="lab-md"
+    _downloads(
+        [
+            (
+                "Report (JSON)",
+                report.model_dump_json(indent=2),
+                f"{stem}.json",
+                "application/json",
+                "lab-json",
+            ),
+            ("Report (Markdown)", report.to_markdown(), f"{stem}.md", "text/markdown", "lab-md"),
+        ]
     )
 
 

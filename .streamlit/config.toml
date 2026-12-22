@@ -2,9 +2,125 @@
 [server]
 # Uploads are briefs, brand profiles, workflow definitions and text sources: keep them small.
 maxUploadSize = 2
+# Serves app/static/ (the self-hosted typeface) at app/static/. Nothing else lives there.
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
 
 [client]
 showErrorDetails = false
+
+# The look: a blueline proof. Ultramarine ink on white paper for the plan and its
+# sign-off, red only for corrections (failures and errors). Every text colour below holds
+# at least 4.5:1 on the surfaces it sits on, and control borders and the focus colour at
+# least 3:1, in both themes (ACCESSIBILITY.md). The workflow graph's colours are in
+# src/campaign_forge/ui/views.py.
+[theme]
+font = "Archivo, sans-serif"
+codeFont = "monospace"
+baseFontSize = 16
+baseRadius = "0.25rem"
+buttonRadius = "0.25rem"
+showWidgetBorder = true
+headingFontSizes = ["2.5rem", "1.75rem", "1.375rem", "1.125rem", "1rem", "0.875rem"]
+headingFontWeights = [800, 700, 700, 700, 650, 650]
+metricValueFontSize = "2rem"
+
+# Archivo by Omnibus-Type (SIL Open Font License, app/static/fonts/OFL.txt), served by the app
+# itself: no font is fetched from a third party at runtime.
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin-ext-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+unicodeRange = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin-wght-italic.woff2"
+weight = "100 900"
+style = "italic"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin-ext-wght-italic.woff2"
+weight = "100 900"
+style = "italic"
+unicodeRange = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"
+
+# Light: white paper, ink text, an ultramarine for actions, links and the plan.
+[theme.light]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF0F8"
+textColor = "#0B1029"
+primaryColor = "#2337C6"
+linkColor = "#2337C6"
+borderColor = "#767E9F"
+dataframeBorderColor = "#D3D7E8"
+dataframeHeaderBackgroundColor = "#EEF0F8"
+codeBackgroundColor = "#EEF0F8"
+blueColor = "#2337C6"
+blueTextColor = "#2337C6"
+blueBackgroundColor = "#E6E9FA"
+greenColor = "#1F8A4C"
+greenTextColor = "#0F6B3A"
+greenBackgroundColor = "#E3F2E8"
+orangeColor = "#C25E00"
+orangeTextColor = "#9A4A00"
+orangeBackgroundColor = "#FBEBDD"
+yellowColor = "#B88A00"
+yellowTextColor = "#7A5A00"
+yellowBackgroundColor = "#FBF3D6"
+redColor = "#C8202A"
+redTextColor = "#B4141E"
+redBackgroundColor = "#FBE5E6"
+grayColor = "#8C93B5"
+grayTextColor = "#4A5070"
+grayBackgroundColor = "#EEF0F8"
+
+[theme.light.sidebar]
+backgroundColor = "#EEF0F8"
+secondaryBackgroundColor = "#FFFFFF"
+
+# Dark: the ink becomes the surface; the ultramarine is lifted so it still reads.
+[theme.dark]
+backgroundColor = "#12152B"
+secondaryBackgroundColor = "#1C2140"
+textColor = "#E8EAF5"
+primaryColor = "#5466F2"
+linkColor = "#A9B3FF"
+borderColor = "#7A82AD"
+dataframeBorderColor = "#363C63"
+dataframeHeaderBackgroundColor = "#1C2140"
+codeBackgroundColor = "#1C2140"
+blueColor = "#5466F2"
+blueTextColor = "#A9B3FF"
+blueBackgroundColor = "#1F2754"
+greenColor = "#3FAE6E"
+greenTextColor = "#7FD6A0"
+greenBackgroundColor = "#15302A"
+orangeColor = "#E08A2E"
+orangeTextColor = "#F2B36B"
+orangeBackgroundColor = "#3A2A1A"
+yellowColor = "#D9B23C"
+yellowTextColor = "#F0D27A"
+yellowBackgroundColor = "#36301A"
+redColor = "#E5484D"
+redTextColor = "#FF8A8A"
+redBackgroundColor = "#3D1C24"
+grayColor = "#6B7299"
+grayTextColor = "#A6ABC6"
+grayBackgroundColor = "#1C2140"
+
+[theme.dark.sidebar]
+backgroundColor = "#1C2140"
+secondaryBackgroundColor = "#12152B"

@@ -12,15 +12,18 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 - **Charts are never the only source.** Every workflow graph (the plan preview and the Run Inspector) has a table next to it that lists every step, its agent, status, tries, review score and timing.
 - **Text in text form.** Results are Markdown text, and download as Markdown, JSON or HTML. None of the content is an image.
-- **Status is never colour alone.** Run and step states are written out ("succeeded", "failed", "waiting for approval"), not only coloured.
+- **Status is never colour alone.** Run and step states are written out ("succeeded", "failed", "waiting for approval"), not only coloured. In the workflow graph each state also has its own mark: filled when finished, a thick outline while running, a double outline while waiting for approval, a red outline when failed, dashed when skipped. A caption under the graph says what the marks mean.
+- **Contrast.** The app has a light and a dark theme and follows the system setting (the app menu at the top right switches it). In both, every text colour the theme sets holds at least 4.5:1 against the surface it sits on, and control borders and the focus colour at least 3:1; the two exceptions Streamlit imposes are listed below. The workflow graph is drawn on its own light sheet in both themes: its text holds at least 4.5:1, and its outlines and arrows at least 3:1.
 - **Read-only alternatives.** Everything the web app does is also available from the CLI and the API.
 
 ## Known limitations
 
-- **The workflow graphs** are rendered images, without detailed text alternatives. The adjacent step tables carry the same information.
+- **The workflow graphs** are drawn pictures. Each has a short text alternative (the workflow, its steps in order and, for a run, how many finished or were skipped), and the step table next to it carries the detail. On a phone the graph is scaled to the screen width and its labels are small; the full-screen button enlarges it, and the table reads at full size.
 - **Data tables** are Streamlit's interactive grid, which can be hard to navigate with a screen reader. The downloads (Markdown, JSON, HTML) contain the same data.
 - **The live progress view** refreshes every two seconds while a run executes, which some assistive technology announces repeatedly. The completed run's page does not refresh.
-- **The theme** is Streamlit's dark theme, with no separate high-contrast mode.
+- **Two colours are Streamlit's, not the theme's.** In the dark theme the selected tab's label is 3.9:1 against the page: Streamlit draws it in the primary colour, which also fills the primary buttons under white text, and on this background no colour gives both 4.5:1. In the light theme the numbers in the Provenance viewer are 3.7:1. The unselected tabs, the buttons and the downloads hold 4.5:1.
+- **Inline code is small.** Streamlit sets code inside a sentence (a workflow's image prompts, a file name) at 0.75 of the text size, 12 px.
+- **There is no separate high-contrast mode.** The light and dark themes are the only two.
 
 ## Reporting a barrier
 
