@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The development tools move to their current releases: Ruff 0.17.8 (was 0.15.20) and mypy 2.5.0 (was 2.1.0), pinned alike in `pyproject.toml` and the pre-commit hooks, and pre-commit-hooks v6.0.0 (was v5.0.0). Ruff 0.17 also formats Python code blocks in Markdown, which moved one comment in the README's library example.
+
 ## [2.1.0] - 2026-12-22
 
 ### Changed
