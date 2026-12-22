@@ -132,5 +132,5 @@ Done by the owner on 2026-11-11:
 1. Read this file, [DECISIONS.md](DECISIONS.md) and [TASK_BOARD.md](TASK_BOARD.md).
 2. Run `git status`, then the gates: `ruff check .`, `ruff format --check .`, `mypy src`, `pytest`, `python evals/run_eval.py --offline`, `python evals/run_eval.py --offline --workflow full-campaign`.
 3. If the Groq daily quota has refilled and code that runs live has changed, rerun one live workflow (CLI or the public app) and record it in [BENCHMARKS.md](BENCHMARKS.md).
-4. Check that https://campaign-forge.streamlit.app/ still loads. A push to `main` pulls the new code, but modules imported from `src/` stay cached until the app restarts. After a code push, reboot it (Manage app, then the menu, then Reboot app) and confirm the change is live.
+4. Check that https://campaign-forge.streamlit.app/ still loads. A push to `main` pulls the new code. After a release the app loads it by itself (`campaign_forge/ui/reload.py`); between releases, reboot it if a change in `src/` must show at once (Manage app, then the menu, then Reboot app). Confirm the change is live.
 5. All planned work is done. New work starts from the README's roadmap section, with its tasks written into [TASK_BOARD.md](TASK_BOARD.md) first.

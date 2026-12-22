@@ -1,7 +1,7 @@
 # Agent Catalog
 
-This is the planned catalog of specialised agents for Campaign Forge 2.0. It covers
-how agents are defined, which ones are built in which order, and how the 37 agent
+This is the catalog of specialised agents in Campaign Forge 2.0. It covers
+how agents are defined, which ones were built in which order, and how the 37 agent
 names requested in the project brief map onto a smaller set of agents. Each agent in
 that set has a distinct, testable output.
 
@@ -159,7 +159,7 @@ the agent lands.
 | --- | --- | --- | --- | --- | --- |
 | `keyword_research` | `seo.keywords@1` | Seed keywords, search intent and topic clusters. Search volumes come only from a user-supplied CSV; otherwise the field is empty and labeled. | user sources | **S8, implemented** | KeywordResearchAgent; keyword clustering |
 | `seo_content_planner` | `seo.content_plan@1` | Content briefs, outlines, internal-link ideas, an SEO calendar | - | **S8, implemented** | SEOContentPlannerAgent |
-| `seo_optimizer` | `seo.audit@1` | Deterministic on-page checks computed by code (title and meta length, headings, word count, keyword presence), plus LLM recommendations; input is a URL or text | URL fetch | **S8, implemented** | SEOAuditAgent, ContentOptimizationAgent |
+| `seo_optimizer` | `seo.audit@1` | Deterministic on-page checks computed by code (title and meta length, headings, word count, keyword presence), plus LLM recommendations; input is an article artifact or your own page as a source | user sources | **S8, implemented** | SEOAuditAgent, ContentOptimizationAgent |
 
 ### Creative
 
@@ -173,7 +173,7 @@ the agent lands.
 | --- | --- | --- | --- | --- | --- |
 | `performance_analyst` | `analytics.performance@1` | Code computes CTR, CVR, CPC, CPA and ROAS from user-supplied CSV; the LLM writes a narrative and recommendations citing only the computed numbers. Disabled when no data is given. | CSV ingestion | **S8, implemented** | CampaignAnalyticsAgent, PerformanceReviewAgent |
 | `experiment_designer` | `analytics.experiment_plan@1` | Hypotheses, variants, primary metric; code computes the sample size from baseline rate and minimum detectable effect | - | **S8, implemented** | A/BTestingAgent |
-| `cro_advisor` | `analytics.cro@1` | Conversion recommendations for a landing page (URL or text): a heuristic checklist computed by code, plus LLM reasoning | URL fetch | **S8, implemented** | ConversionOptimizationAgent |
+| `cro_advisor` | `analytics.cro@1` | Conversion recommendations for a landing-page artifact (from `landing_page`): a heuristic checklist computed by code, plus LLM reasoning | - | **S8, implemented** | ConversionOptimizationAgent |
 
 ### Quality
 
@@ -230,13 +230,13 @@ constrained and validated.
 | Template | Steps (each arrow is a dependency; `\|\|` means the steps run in parallel) | Session |
 | --- | --- | --- |
 | `classic-campaign` | v1 research -> copywriter -> art director -> manager (exact v1 parity; backs `CampaignWorkflow`) | S2 |
-| `full-campaign` | (`audience_research` \|\| `market_research`) -> `positioning` -> `marketing_strategist` [optional approval] -> `copywriter` -> (`ad_copy` \|\| `social_media` \|\| `email_marketing` \|\| `art_director`), each reviewed by `critic` -> `campaign_reporter` | S3 |
-| `ad-pack` | `positioning` -> `copywriter` -> `ad_copy` (reviewed) | S3 |
-| `social-calendar` | `audience_research` -> `social_media` (reviewed) | S3 |
-| `email-sequence` | `positioning` -> `email_marketing` (reviewed) | S3 |
-| `competitor-report` | `competitor_research` -> `fact_checker` -> `campaign_reporter` (report mode) | S4 |
+| `full-campaign` | (`audience_research` \|\| `market_research`) -> `positioning` -> (`marketing_strategist` \|\| `copywriter` (reviewed)) -> (`ad_copy` (reviewed) \|\| `social_media` \|\| `email_marketing` \|\| `art_director`) -> `brand_consistency` (if a brand is given) -> `campaign_reporter` | S3 |
+| `ad-pack` | `audience_research` -> `positioning` -> `copywriter` (reviewed) -> `ad_copy` (reviewed) | S3 |
+| `social-calendar` | `audience_research` -> `positioning` -> `copywriter` (reviewed) -> `social_media` (reviewed) | S3 |
+| `email-sequence` | `audience_research` -> `positioning` -> `copywriter` (reviewed) -> `email_marketing` (reviewed) | S3 |
+| `competitor-report` | (`competitor_research` \|\| `market_research`) -> `fact_checker` | S4 |
 | `brand-kit` | `audience_research` -> `brand_strategist`, `positioning` -> reviewed `copywriter` (on brand) -> `brand_consistency` | **S5, implemented** |
-| `seo-content-pack` | `keyword_research` -> `seo_content_planner` -> `blog_writer` -> `seo_optimizer` | **S8, implemented** |
+| `seo-content-pack` | `keyword_research` -> `seo_content_planner` -> `blog_writer` -> (`seo_optimizer` \|\| `safety_reviewer`) | **S8, implemented** |
 | `performance-review` | `performance_analyst` -> `experiment_designer` -> `growth_strategist` | **S8, implemented** |
 | `ecommerce-campaign`, `b2b-campaign`, `product-launch`, `content-repurpose`, `landing-page` | Variants composed from the agents above | **S8, implemented** |
 

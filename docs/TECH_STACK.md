@@ -1,7 +1,7 @@
 # Technology Stack
 
-This document lists the current stack and the planned 2.0 stack. It also justifies
-every new dependency before it is added, as the project brief requires.
+This document lists the v1.1.0 stack that 2.0 started from and the 2.0 stack. It also
+justifies every new dependency before it is added, as the project brief requires.
 
 Dependency policy (ADR-007):
 
@@ -10,7 +10,7 @@ Dependency policy (ADR-007):
   The record states why the dependency is needed, its licence, whether an existing
   dependency could do the job, and what it costs to maintain.
 
-## 1. Current stack (v1.1.0, measured 2026-11-10)
+## 1. Starting point (v1.1.0, measured 2026-11-10)
 
 | Layer | Technology | Installed version | Licence |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Dependency policy (ADR-007):
 | CI | GitHub Actions | - | free for public repositories |
 | Packaging | setuptools, `src/` layout, single-sourced version | - | MIT |
 
-## 2. Target stack (2.0)
+## 2. The 2.0 stack
 
 | Concern | Choice | Extra | Introduced | Status |
 | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ Dependency policy (ADR-007):
 | Persistence | SQLite (stdlib `sqlite3`, decided in S5; ADR-031) | core | S5 | **Implemented** |
 | Optional cloud database | Supabase Postgres through a Postgres driver | `[db]` | S5 | Deferred (ADR-031) |
 | Full-text search | SQLite FTS5 (LIKE fallback); Postgres full-text is deferred | - | S5 | **Implemented** |
-| User interface | Streamlit (`>=1.65,<2`: the theme in `.streamlit/config.toml` and the graph's text alternative need it; tested with 1.65 and 1.68) | `[ui]` | S6 | **Implemented** |
+| User interface | Streamlit (`>=1.65,<2`: the theme in `.streamlit/config.toml` and the graph's text alternative need it; CI tests 1.65 on Python 3.10 and the newest release on 3.11 and later) | `[ui]` | S6 | **Implemented** |
 | Workflow visualisation | `st.graphviz_chart` (rendered in the browser, so no system Graphviz needed) | `[ui]` | S6 | **Implemented** |
 | API | FastAPI + Uvicorn | `[api]` | S7 | **Implemented** |
 | Container | Docker (development and self-hosting only) | - | S7 | **Implemented** |
@@ -51,8 +51,8 @@ Dependency policy (ADR-007):
 | Architecture rules | Own test using stdlib `ast` | dev | S1 | **Implemented** |
 
 Python floor: **3.10** stays (ADR-016). Streamlit Community Cloud defaults to 3.12 and
-supports every Python version that still receives security updates. Session 1 adds
-3.13 to the CI matrix.
+supports every Python version that still receives security updates. CI runs 3.10 to
+3.13.
 
 ## 3. Dependency justifications
 
@@ -94,6 +94,6 @@ pip install -e ".[dev]"                 # contributors
 Shipped extras: `[ui]`, `[api]` and `[dev]`. `[db]`, `[research]` and `[all]` do not exist yet
 (ADR-031, and the stdlib HTML parser has been enough).
 
-Streamlit Community Cloud installs from a `requirements.txt`. The exact way to install
-the local package with the `[ui]` extra there is verified in Session 6 before the first
-deployment.
+Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies plus
+Streamlit. The package itself is not installed there, because the app imports it from
+`src/`.

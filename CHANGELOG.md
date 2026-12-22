@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The public demo could keep running the previous release after an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code.
+- The docs match the code again. The security policy supports 2.1.x, the threat table in `docs/SECURITY.md` no longer lists finished controls as partial, `docs/AGENT_CATALOG.md` lists the steps the workflow templates really run, and `docs/TECH_STACK.md` no longer describes the 2.0 stack as planned.
 
 ### Changed
 

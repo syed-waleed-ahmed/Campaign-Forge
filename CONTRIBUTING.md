@@ -57,7 +57,10 @@ campaign-forge bench full-campaign --offline --dataset injection \
 
 These are the same checks that run in continuous integration on Python 3.10,
 3.11, 3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
-of the dependencies. A pull request will not be merged unless all of them pass.
+of the dependencies. A pull request will not be merged unless all of them pass. They
+also run once a week, so a new advisory or a dependency release that breaks the build
+shows up without a push. Every action is pinned to a full commit SHA; the repository's
+settings refuse one that is not.
 
 **Baselines.** CI compares three offline benchmarks with the baselines in
 `src/campaign_forge/evaluation/baselines/`. If your change deliberately changes a
@@ -102,7 +105,7 @@ parsing, or the workflow.
 There are two paths. New agents should use the 2.0 contract; the workflow
 engine runs them (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), Part II).
 
-**v1 pipeline agent** (what the CLI runs today):
+**v1 pipeline agent** (what `campaign-forge run` and `batch` use):
 
 1. Subclass `BaseAgent` in `src/campaign_forge/agents/`.
 2. Set the `name` and `system_prompt` class attributes (the base class enforces
