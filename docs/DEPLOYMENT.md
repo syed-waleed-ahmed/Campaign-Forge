@@ -66,9 +66,11 @@ To turn visitor keys off, add `CF_LIVE_VISITOR_KEYS = "false"`.
 
 ### After a code push
 
-A push to `main` makes Streamlit pull the new code within a minute or so. Streamlit forgets modules it imported from `src/` only while a session is open to notice the change, so `campaign_forge/ui/reload.py` compares versions when a page loads and reads the current code after a release.
+**The public demo needs a reboot after each release.** It was deployed under the repository's former name, so pushes no longer reach it ([below](#renaming-the-repository-or-moving-the-entry-point)); a reboot clones the repository again.
 
-Between releases the version stays the same, so reboot the app if a change in `src/` must show at once. To reboot: open the app, choose **Manage app** (bottom right), then the menu, then **Reboot app**. Do the same after changing secrets.
+An app deployed under the repository's current name pulls a push to `main` within a minute or so. Streamlit forgets modules it imported from `src/` only while a session is open to notice the change, so `campaign_forge/ui/reload.py` compares versions when a page loads and reads the current code after a release.
+
+Between releases the version stays the same, so reboot such an app too if a change in `src/` must show at once. To reboot: open the app, choose **Manage app** (bottom right), then the menu, then **Reboot app**. Do the same after changing secrets.
 
 Then check, in a browser:
 1. The dashboard loads.
@@ -79,7 +81,7 @@ Then check, in a browser:
 
 Community Cloud identifies an app by its GitHub coordinates: owner, repository, branch and entry-point path. If one of them changes, the app can become view-only, which means no reboot, settings or delete, only analytics. Streamlit's fix is to delete the app, make the change, then deploy it again with the same subdomain ([Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/rename-your-app)). Copy the app's secrets first: deleting the app deletes them.
 
-The public demo was deployed from `Multi-Agent-Workflow`, which was renamed `Campaign-Forge` in December 2026. A check on 2026-12-08 found the app still working: it woke from sleep, loaded its code through GitHub's redirect, and still offered Reboot, Settings and Delete. If those options disappear, or a push stops reaching the app, deploy it again from `syed-waleed-ahmed/Campaign-Forge`.
+The public demo was deployed from `Multi-Agent-Workflow`, which was renamed `Campaign-Forge` in December 2026. A check on 2026-12-08 found the app still working: it woke from sleep, loaded its code through GitHub's redirect, and still offered Reboot, Settings and Delete. Pushes do not reach it, though: on 2026-12-22 its log showed no pull after six merges to `main`, and it still ran the code of its last reboot. Until it is deployed again from `syed-waleed-ahmed/Campaign-Forge`, reboot it after each release.
 
 ### Free-plan limitations
 
