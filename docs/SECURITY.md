@@ -109,6 +109,7 @@ All values are configurable (ADR-037). The Session 0 plan proposed 20,000 tokens
 
 - `tests/security/` (from Session 1): redaction, framing of untrusted content and the architecture rules are in place. SSRF blocking (S4), definition validation (S2) and tenant isolation (S5) are added as those features land.
 - An injection eval dataset (Session 8; 14 cases since Session 9). Live runs are opt-in; CI uses offline canaries and a baseline.
-- `pip-audit` in CI (Session 9).
+- `pip-audit` in CI (Session 9). Every advisory fails the build except one accepted and reviewed exception:
+  - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix; Dependabot opens that update.
 - Live-mode tests (Session 9, `tests/test_live.py` and the app tests): caps per run, session and day; slots shared across sessions; refused starts not counted; isolated settings; visitor-key handling; and no key in logs, errors, run records, exports or memory when a provider echoes it or an unexpected error contains it.
 - An architecture test that forbids `eval`/`exec`/`compile`, `os.system`, and imports of `subprocess`/`pickle`/`marshal` in the package (in place since Session 1).
