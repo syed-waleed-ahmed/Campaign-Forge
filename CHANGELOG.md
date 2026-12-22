@@ -10,7 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The public demo could keep running the previous release after an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code.
+- An app on Streamlit Community Cloud could keep running the previous release after it had pulled an update, until someone rebooted it. Streamlit notices changed files only while a session is open; the app now compares versions itself when a page loads and reads the current code. The public demo still needs a reboot after a release, because it was deployed under the repository's former name (`docs/DEPLOYMENT.md`).
 
 ### Changed
 

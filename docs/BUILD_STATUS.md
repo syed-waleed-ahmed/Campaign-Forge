@@ -1,7 +1,7 @@
 # Build Status
 
 - **Last updated:** 2026-12-22, release 2.1.1
-- **Version:** **`2.1.1`**, tagged `v2.1.1`: the public demo loads a new release without a reboot, and the development tools are current. `2.1.0` was the web app's blueline-proof redesign, with new screenshots and a fix to how the Run Inspector shifts deliverable headings; `2.0.2` (`ddf3b99`) was a maintenance release (the repository renamed to Campaign-Forge, status docs that match the code and SHA-pinned CI actions). `2.0.1` is tagged at `0c8a94b` (the Run Inspector's picker label) and `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
+- **Version:** **`2.1.1`**, tagged `v2.1.1`: an app on Community Cloud loads a new release as soon as it has pulled it, and the development tools are current. `2.1.0` was the web app's blueline-proof redesign, with new screenshots and a fix to how the Run Inspector shifts deliverable headings; `2.0.2` (`ddf3b99`) was a maintenance release (the repository renamed to Campaign-Forge, status docs that match the code and SHA-pinned CI actions). `2.0.1` is tagged at `0c8a94b` (the Run Inspector's picker label) and `2.0.0` is the release commit `74dd7f2`. CI is green on Python 3.10-3.13, the Docker job and the dependency audit.
   - **Tag `v2.0.0`** at `74dd7f2`, with a published GitHub release marked as the latest.
   - **Earlier releases:** `v2.0.0rc1` (`4c8b726`) is published as a pre-release. `v2.0.0b1` (`94af144`) is published as a pre-release. Tags `v1.0.0` (`69e5814`) and `v1.1.0` (`808e7d5`) were added on 2026-11-11, so the changelog's links to them resolve.
   - **Repository page:**
@@ -132,5 +132,5 @@ Done by the owner on 2026-11-11:
 1. Read this file, [DECISIONS.md](DECISIONS.md) and [TASK_BOARD.md](TASK_BOARD.md).
 2. Run `git status`, then the gates: `ruff check .`, `ruff format --check .`, `mypy src`, `pytest`, `python evals/run_eval.py --offline`, `python evals/run_eval.py --offline --workflow full-campaign`.
 3. If the Groq daily quota has refilled and code that runs live has changed, rerun one live workflow (CLI or the public app) and record it in [BENCHMARKS.md](BENCHMARKS.md).
-4. Check that https://campaign-forge.streamlit.app/ still loads. A push to `main` pulls the new code, but modules imported from `src/` stay cached until the app restarts. After a code push, reboot it (Manage app, then the menu, then Reboot app) and confirm the change is live.
+4. Check that https://campaign-forge.streamlit.app/ still loads. It was deployed under the repository's former name, so a push to `main` does not reach it ([DEPLOYMENT.md](DEPLOYMENT.md)). After a release, reboot it (Manage app, then the menu, then Reboot app) and confirm the change is live.
 5. All planned work is done. New work starts from the README's roadmap section, with its tasks written into [TASK_BOARD.md](TASK_BOARD.md) first.
