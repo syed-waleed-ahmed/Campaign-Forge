@@ -6,9 +6,11 @@ Every test runs in demo mode unless it injects its own session.
 
 from __future__ import annotations
 
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -40,6 +42,7 @@ from campaign_forge.ui.pages import (  # noqa: E402
     SESSION_KEY,
     deployment,
 )
+from campaign_forge.ui.reload import reload_if_stale  # noqa: E402
 from campaign_forge.ui.views import EXAMPLE_BRIEF  # noqa: E402
 
 from .orchestration_helpers import make_agent, make_engine, step, topic, workflow  # noqa: E402
@@ -504,3 +507,31 @@ def test_the_lab_stays_simulated_in_live_mode(app: AppTest) -> None:
     assert "Benchmarks are simulated in the public app" in _shown(app)
     _ok(app.switch_page("views/dashboard.py").run())
     assert "Live mode on your own Groq key" in _shown(app)
+
+
+def test_a_new_version_replaces_the_one_the_process_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An update pulled while no session was open reaches the next visitor without a reboot."""
+    init = tmp_path / "campaign_forge" / "__init__.py"
+    init.parent.mkdir()
+    init.write_text('__version__ = "2.0.0"\n', encoding="utf-8")
+
+    def hold(version: str, file: Path) -> None:
+        for name in [n for n in sys.modules if n.partition(".")[0] == "campaign_forge"]:
+            monkeypatch.delitem(sys.modules, name)
+        package = ModuleType("campaign_forge")
+        package.__file__ = str(file)
+        package.__version__ = version  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "campaign_forge", package)
+        monkeypatch.setitem(sys.modules, "campaign_forge.ui", ModuleType("campaign_forge.ui"))
+
+    hold("2.0.0", init)
+    assert reload_if_stale(tmp_path) is False  # current: nothing to do
+    hold("1.0.0", tmp_path / "site-packages" / "campaign_forge" / "__init__.py")
+    assert reload_if_stale(tmp_path) is False  # an installed copy needs reinstalling
+    assert "campaign_forge.ui" in sys.modules
+
+    hold("1.0.0", init)
+    assert reload_if_stale(tmp_path) is True
+    assert not {"campaign_forge", "campaign_forge.ui"} & set(sys.modules)
