@@ -446,7 +446,7 @@ brief = CampaignBrief(
     tone="fresh and practical",
     channels=["instagram", "email"],
 )
-engine = build_engine(Settings())                      # CF_PROVIDER=fake for a key-free run
+engine = build_engine(Settings())  # CF_PROVIDER=fake for a key-free run
 result = engine.start(get_template("ad-pack"), {"brief": brief})
 result = engine.run_until_settled(result, max_resumes=3)  # waits out rate-limit pauses
 print(result.record.status, result.record.usage.total_tokens)
