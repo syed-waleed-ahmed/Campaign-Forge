@@ -9,6 +9,7 @@ only whether a key is set.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -292,27 +293,46 @@ def graph_alt(definition: WorkflowDefinition, steps: Mapping[str, StepState] | N
     return text + " The table below lists the same steps."
 
 
+#: A code fence: three or more backticks or tildes, then the info string.
+_FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
+#: An ATX heading after any block quote or list markers that hold it.
+_HEADING = re.compile(r"((?:>[ \t]?|[-*+][ \t]+|\d{1,9}[.)][ \t]+)*)(#{1,6})(?=[ \t]|$)")
+
+
 def shift_headings(markdown: str, levels: int) -> str:
     """Markdown with every ATX heading moved ``levels`` deeper (at most ``######``).
 
     A deliverable's own ``# Title`` would otherwise be as large as the page's title.
-    Fenced code is left alone, and so is ``#tag`` text, which is not a heading.
+    A heading keeps its indentation and the quote or list markers before it. Fenced
+    code is left alone (a fence closes only on a run of the same character at least as
+    long as the one that opened it), and so is ``#tag`` text, which is not a heading.
     """
     out = []
     fence = ""
     for line in markdown.split("\n"):
         stripped = line.lstrip()
-        marker = stripped[:3]
-        if marker in ("```", "~~~"):
-            if not fence:
-                fence = marker
-            elif marker == fence:
+        indent = line[: len(line) - len(stripped)]
+        found = _FENCE.match(stripped)
+        if fence:
+            if (
+                found
+                and found.group(1)[0] == fence[0]
+                and len(found.group(1)) >= len(fence)
+                and not found.group(2).strip()
+            ):
                 fence = ""
-        elif not fence and len(line) - len(stripped) < 4:
-            hashes = len(stripped) - len(stripped.lstrip("#"))
-            rest = stripped[hashes:]
-            if 1 <= hashes <= 6 and (not rest or rest[0] in " \t"):
-                line = "#" * min(hashes + levels, 6) + rest
+        elif found and not (found.group(1)[0] == "`" and "`" in found.group(2)):
+            fence = found.group(1)
+        elif len(indent.expandtabs(4)) < 4:
+            heading = _HEADING.match(stripped)
+            if heading:
+                hashes = len(heading.group(2))
+                line = (
+                    indent
+                    + heading.group(1)
+                    + "#" * min(hashes + levels, 6)
+                    + stripped[heading.end(2) :]
+                )
         out.append(line)
     return "\n".join(out)
 

@@ -204,6 +204,32 @@ def test_shift_headings_moves_headings_but_not_code_or_tags() -> None:
     ]
 
 
+def test_shift_headings_keeps_nested_fences_closed_only_by_their_own() -> None:
+    text = "````md\n```\n# inside the outer fence\n```\n````\n# After"
+    assert views.shift_headings(text, 3).split("\n") == [
+        "````md",
+        "```",
+        "# inside the outer fence",
+        "```",
+        "````",
+        "#### After",
+    ]
+
+
+def test_shift_headings_keeps_indentation_and_container_markers() -> None:
+    text = "- Campaign\n\n  ## Email\n\n> # Quoted\n- # Listed\n1. ## Numbered\n- #1 tag"
+    assert views.shift_headings(text, 3).split("\n") == [
+        "- Campaign",
+        "",
+        "  ##### Email",
+        "",
+        "> #### Quoted",
+        "- #### Listed",
+        "1. ##### Numbered",
+        "- #1 tag",
+    ]
+
+
 def test_table_rows(demo: AppSession) -> None:
     record = _run(demo, "brand-kit")
     steps = views.step_rows(record)
