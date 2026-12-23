@@ -475,6 +475,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Context.** ADR-037 set five owner-key runs per UTC day, so that 5 x 30,000 tokens stay under Groq's 200,000 tokens per day. Requests did not matter then: the limit was 1,000 per day and model. Groq lowered it to 100 (read on 2026-12-22, `docs/FREE_TIER_POLICY.md`), and five runs of up to 25 calls can ask for 125.
 - **Decision.** The default of `CF_LIVE_DAILY_RUNS` is 4: 4 x 25 calls is 100 requests. The other caps stay. Lowering the calls per run instead was rejected, because the measured `full-campaign` uses 19-21 calls and must fit.
 - **Consequences.**
-  - A day of owner-key runs fits the free quota again, in requests and in tokens.
-  - Nothing is held back: four runs that all reach their cap use the whole day's requests, and anything else that uses the same key comes on top.
+  - The planned calls and tokens of a day's owner-key runs fit the free quota again.
+  - It is a plan, not a guarantee. A call that is retried after a transient failure sends more than one request (`CF_MAX_RETRIES`). Groq counts the last 24 hours, while the app counts UTC days, so runs before and after midnight add up. Four runs that all reach their cap leave nothing over.
+  - If the quota does run out, a run pauses and keeps its finished steps, as before.
   - `tests/test_live.py` checks the defaults against both limits.

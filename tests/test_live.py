@@ -116,6 +116,7 @@ def test_settings_defaults_are_the_documented_caps() -> None:
 def test_a_day_of_owner_key_runs_fits_groqs_free_quota() -> None:
     limits = LiveLimits.from_settings(Settings(_env_file=None))  # type: ignore[call-arg]
     # docs/FREE_TIER_POLICY.md, read on 2026-12-22: requests and tokens a day, per model.
+    # Planned calls only: a retry sends another request (ADR-038).
     assert limits.daily_runs * limits.run_calls <= 100
     assert limits.daily_runs * limits.run_tokens <= 200_000
     # The flagship workflow used 19 to 21 calls (docs/SECURITY.md, section 5).
