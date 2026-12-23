@@ -58,7 +58,7 @@ CF_LIVE_OWNER_KEY = "true"
 Then reboot the app (see below).
 
 - **Write the values as strings.** At startup Streamlit copies root-level secrets into environment variables, which is where the app's settings are read. It copies only strings, integers and floats, so a TOML `true` (a boolean) would be ignored.
-- **Caps** ([SECURITY.md](SECURITY.md), section 5): every live run is capped at 25 model calls, 30,000 tokens and 20 minutes, and at most 2 run at once. Your key also allows 3 runs per visit and 5 per UTC day. Change them with the `CF_LIVE_*` settings, written as strings (for example `CF_LIVE_DAILY_RUNS = "3"`).
+- **Caps** ([SECURITY.md](SECURITY.md), section 5): every live run is capped at 25 model calls, 30,000 tokens and 20 minutes, and at most 2 run at once. Your key also allows 3 runs per visit and 4 per UTC day. Change them with the `CF_LIVE_*` settings, written as strings (for example `CF_LIVE_DAILY_RUNS = "3"`).
 - **Isolation.** Live sessions never read your other secrets. A visitor's run cannot reach another provider key, a fallback provider or a routing override.
 - **No bill is possible.** Use a free Groq key with no card on file: the worst case is then a used-up daily quota.
 

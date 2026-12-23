@@ -63,7 +63,7 @@ All values are configurable (ADR-037). The Session 0 plan proposed 20,000 tokens
 | Live mode on the owner's key | Off until the owner opts in | `CF_LIVE_OWNER_KEY` (plus `GROQ_API_KEY`) |
 | Live mode on a visitor's own Groq key | On | `CF_LIVE_VISITOR_KEYS` |
 | Owner-key live runs per browser session | 3 | `CF_LIVE_SESSION_RUNS` |
-| Owner-key live runs per UTC day, per app process | 5 (5 x 30,000 tokens stays under Groq's free 200,000 per day) | `CF_LIVE_DAILY_RUNS` |
+| Owner-key live runs per UTC day, per app process | 4 (4 x 25 calls is Groq's free 100 requests per day; 4 x 30,000 tokens stays under its 200,000) (ADR-038) | `CF_LIVE_DAILY_RUNS` |
 | Live runs executing at once, per app process (any key) | 2 | `CF_LIVE_CONCURRENT_RUNS` |
 | Model calls per live run | 25 | `CF_LIVE_RUN_CALLS` |
 | Tokens per live run | 30,000 | `CF_LIVE_RUN_TOKENS` |

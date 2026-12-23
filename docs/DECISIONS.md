@@ -47,6 +47,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 035 | Cap-aware routing: long answers go to the provider's strong model instead of being truncated | Accepted | 2026-11-11 |
 | 036 | Wave 2 and the Evaluation Lab: code-computed numbers, no invented data, dated benchmarks with baselines | Accepted | 2026-11-11 |
 | 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Accepted | 2026-11-11 |
+| 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Accepted | 2026-12-23 |
 
 ---
 
@@ -468,3 +469,12 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The flagship workflow fits a live run. A day of owner-key runs fits the free quota.
   - Counters reset on restart and a reload starts a new session, so the daily and concurrency caps, and finally the free tier, are the real bounds.
   - Enabling the owner key is an owner action in the Streamlit Cloud settings, followed by a reboot.
+
+## ADR-038 Four owner-key live runs per day (changes one cap of ADR-037)
+
+- **Context.** ADR-037 set five owner-key runs per UTC day, so that 5 x 30,000 tokens stay under Groq's 200,000 tokens per day. Requests did not matter then: the limit was 1,000 per day and model. Groq lowered it to 100 (read on 2026-12-22, `docs/FREE_TIER_POLICY.md`), and five runs of up to 25 calls can ask for 125.
+- **Decision.** The default of `CF_LIVE_DAILY_RUNS` is 4: 4 x 25 calls is 100 requests. The other caps stay. Lowering the calls per run instead was rejected, because the measured `full-campaign` uses 19-21 calls and must fit.
+- **Consequences.**
+  - A day of owner-key runs fits the free quota again, in requests and in tokens.
+  - Nothing is held back: four runs that all reach their cap use the whole day's requests, and anything else that uses the same key comes on top.
+  - `tests/test_live.py` checks the defaults against both limits.

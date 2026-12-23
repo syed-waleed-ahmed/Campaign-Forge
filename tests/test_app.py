@@ -428,7 +428,7 @@ def test_live_mode_on_the_demo_key_is_capped(app: AppTest, monkeypatch: pytest.M
     _ok(app.run())
     demo = _session(app)
     _ok(app.switch_page("views/settings.py").run())
-    assert "1 runs per visit, 5 of 5 left today" in _shown(app)
+    assert "1 runs per visit, 4 of 4 left today" in _shown(app)
     _ok(_button(app, "Go live on the demo's key").click().run())
     live = _session(app)
     assert live.mode == "live" and live.owner_key

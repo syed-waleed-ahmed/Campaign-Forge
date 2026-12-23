@@ -48,7 +48,7 @@ EngineFactory = Callable[[Settings], WorkflowEngine]
 def _limits(**overrides: Any) -> LiveLimits:
     values: dict[str, Any] = {
         "session_runs": 3,
-        "daily_runs": 5,
+        "daily_runs": 4,
         "concurrent_runs": 2,
         "run_calls": 25,
         "run_tokens": 30_000,
@@ -111,6 +111,15 @@ def test_settings_defaults_are_the_documented_caps() -> None:
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert LiveLimits.from_settings(settings) == _limits()
     assert settings.live_owner_key is False and settings.live_visitor_keys is True
+
+
+def test_a_day_of_owner_key_runs_fits_groqs_free_quota() -> None:
+    limits = LiveLimits.from_settings(Settings(_env_file=None))  # type: ignore[call-arg]
+    # docs/FREE_TIER_POLICY.md, read on 2026-12-22: requests and tokens a day, per model.
+    assert limits.daily_runs * limits.run_calls <= 100
+    assert limits.daily_runs * limits.run_tokens <= 200_000
+    # The flagship workflow used 19 to 21 calls (docs/SECURITY.md, section 5).
+    assert limits.run_calls > 21
 
 
 def test_cap_tightens_a_plan_and_never_loosens_it() -> None:

@@ -147,7 +147,7 @@ flowchart TB
     TOOLS --> SEC
 ```
 
-The design and its decisions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (37 ADRs).
+The design and its decisions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (38 ADRs).
 
 ### Session lifecycle
 
@@ -392,7 +392,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for brands, campaign history and notes |
 | `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
-| `CF_LIVE_*` caps | 3 per session, 5 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md), section 5) |
+| `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md), section 5) |
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
@@ -464,7 +464,7 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 4. **Download** the campaign as Markdown, JSON or HTML.
 5. **Brand Memory.** Edit the sample brand, or add your own, then run `full-campaign` with it to get a brand check.
 6. **Evaluation Lab.** Run the corpus or the injection set and compare the result with the baseline.
-7. **Live mode** (Settings and Health). Run the same workflows on a real model. Use **Go live on the demo's key** (3 runs per visit, 5 per day for everyone), or paste your own free Groq key, which stays in your browser session's memory. Every run is capped.
+7. **Live mode** (Settings and Health). Run the same workflows on a real model. Use **Go live on the demo's key** (3 runs per visit, 4 per day for everyone), or paste your own free Groq key, which stays in your browser session's memory. Every run is capped.
 
 **What demo mode is, and is not.** Demo output comes from a deterministic responder. It shows the structure, the checks and the workflow, not the quality of a model, and every page says so. For real output, use live mode, or see the [example gallery](docs/EXAMPLES.md).
 
