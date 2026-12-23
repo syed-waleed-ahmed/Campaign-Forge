@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-23
+
 ### Changed
 
 - `docs/FREE_TIER_POLICY.md` and the README record Groq's lower free limits, read on 2026-12-22: 100 requests per day and model instead of 1,000.
@@ -317,7 +319,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.2...HEAD
+[2.1.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/releases/tag/v2.0.2
