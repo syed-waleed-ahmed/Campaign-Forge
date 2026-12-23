@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `docs/FREE_TIER_POLICY.md` and the README record Groq's lower free limits, read on 2026-12-22: 100 requests per day and model instead of 1,000.
+- `CF_LIVE_DAILY_RUNS`, the live runs per day on the deployment's own key, defaults to 4 instead of 5. Five runs of up to 25 calls could ask for 125 requests, more than Groq's lower limit (ADR-038).
 
 ### Fixed
 

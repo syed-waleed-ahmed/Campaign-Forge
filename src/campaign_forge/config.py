@@ -168,9 +168,9 @@ class Settings(BaseSettings):
     live_visitor_keys: bool = True
     #: Owner-key live runs one browser session may start.
     live_session_runs: int = Field(default=3, ge=0, le=100)
-    #: Owner-key live runs per UTC day in one app process (5 x 30,000 tokens stays
-    #: under Groq's free 200,000 tokens per day).
-    live_daily_runs: int = Field(default=5, ge=0, le=1_000)
+    #: Owner-key live runs per UTC day in one app process (4 x 25 calls is Groq's free
+    #: 100 requests per day, ADR-038; 4 x 30,000 tokens stays under its 200,000).
+    live_daily_runs: int = Field(default=4, ge=0, le=1_000)
     #: Live runs executing at once in one app process, whichever key they use.
     live_concurrent_runs: int = Field(default=2, ge=1, le=16)
     #: Per-run ceilings for every live run (the plan's own budget applies if lower).
