@@ -34,7 +34,7 @@ Since Session 2, `FREE_ONLY` covers every entry point, including the v1
 `campaign-forge run` and `batch` commands (ADR-023). Only code that constructs
 the legacy `LLMClient` directly bypasses the router.
 
-What it **cannot** do is see your provider account's billing status. If billing is enabled on the account behind your API key, the provider may bill usage above the free allowance. To stay strictly free, use keys from accounts **with no billing method attached**, or with a provider-side spend limit of zero where one exists. This limitation is stated in the README and in the app's settings page.
+What it **cannot** do is see your provider account's billing status. If billing is enabled on the account behind your API key, the provider may bill usage above the free allowance. To stay strictly free, use keys from accounts **with no billing method attached**, or with a provider-side spend limit of zero where one exists. The secrets checklist in [DEPLOYMENT.md](DEPLOYMENT.md) repeats this advice.
 
 ---
 

@@ -37,6 +37,7 @@ in an issue.
 4. (Optional but recommended) install the pre-commit hooks:
 
    ```bash
+   pip install pre-commit             # not part of the dev extra
    pre-commit install
    ```
 

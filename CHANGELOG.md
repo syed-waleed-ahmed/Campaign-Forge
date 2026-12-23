@@ -8,7 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- `docs/FREE_TIER_POLICY.md` records Groq's lower free limits, read on 2026-12-22: 100 requests per day and model instead of 1,000.
+- `docs/FREE_TIER_POLICY.md` and the README record Groq's lower free limits, read on 2026-12-22: 100 requests per day and model instead of 1,000.
+
+### Fixed
+
+- `CONTRIBUTING.md` says that `pre-commit` has to be installed first; the `dev` extra does not include it.
 
 ## [2.1.1] - 2026-12-22
 
