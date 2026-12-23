@@ -33,8 +33,8 @@
 | Gate | Result |
 | --- | --- |
 | `ruff check .` and `ruff format --check .` | Pass |
-| `mypy src` (strict, 104 files) | Pass |
-| `pytest` (including the Streamlit AppTest suite and the live-mode tests) | 801 passed, 0 skipped |
+| `mypy src` (strict, 105 files) | Pass (CI, 2026-12-22, release 2.1.1) |
+| `pytest` (including the Streamlit AppTest suite and the live-mode tests) | 801 passed, 0 skipped (CI, 2026-12-22, release 2.1.1) |
 | Branch coverage | 97% (floor: 90%) |
 | Offline benchmarks against their baselines | `full-campaign` corpus 10/10, injection 14/14; `seo-content-pack` corpus 10/10 |
 | `pip-audit` (CI, pinned runtime dependencies of every extra) | No known vulnerabilities found (2026-11-11) |

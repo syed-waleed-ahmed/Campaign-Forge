@@ -113,9 +113,9 @@ limits             max_tokens, max_calls, timeout_s, max_repairs
 rubric             evaluation criteria (deterministic checks + optional judge criteria)
 ```
 
-Agents register with a decorator inside the package, or through the
-`campaign_forge.agents` entry-point group for third-party packages. The orchestrator
-never changes when an agent is added.
+Built-in agents are listed in `campaign_forge/agents/library/__init__.py`, which
+registers them. Third-party packages use the `campaign_forge.agents` entry-point
+group. The orchestrator never changes when an agent is added.
 
 ## 3. The catalog
 
