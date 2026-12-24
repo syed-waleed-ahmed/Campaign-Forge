@@ -390,13 +390,15 @@ def _plan_controls(definition: WorkflowDefinition, prefix: str) -> WorkflowDefin
     optional = [s.id for s in definition.steps if s.optional]
     skip = st.multiselect("Skip optional steps", optional, key=f"{prefix}-skip")
     limits = definition.limits
+    # The field takes whole seconds; a workflow may set less than one.
+    longest = max(int(limits.max_wall_seconds), 1)
     cols = st.columns(3)
     calls = cols[0].number_input(
         "Max model calls", 1, limits.max_llm_calls, limits.max_llm_calls, key=f"{prefix}-calls"
     )
     tokens = cols[1].number_input(
         "Max tokens",
-        1_000,
+        min(1_000, limits.max_total_tokens),
         limits.max_total_tokens,
         limits.max_total_tokens,
         step=1_000,
@@ -404,9 +406,9 @@ def _plan_controls(definition: WorkflowDefinition, prefix: str) -> WorkflowDefin
     )
     seconds = cols[2].number_input(
         "Max seconds",
-        60,
-        int(limits.max_wall_seconds),
-        int(limits.max_wall_seconds),
+        min(60, longest),
+        longest,
+        longest,
         step=60,
         key=f"{prefix}-seconds",
     )
@@ -414,7 +416,7 @@ def _plan_controls(definition: WorkflowDefinition, prefix: str) -> WorkflowDefin
         update={
             "max_llm_calls": int(calls),
             "max_total_tokens": int(tokens),
-            "max_wall_seconds": float(seconds),
+            "max_wall_seconds": min(float(seconds), limits.max_wall_seconds),
         }
     )
     return customize(definition, skip=skip, limits=BudgetLimits.model_validate(budget))

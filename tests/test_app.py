@@ -215,6 +215,32 @@ def test_approval_gates_from_a_custom_workflow(app: AppTest) -> None:
     assert _session(app).runs()[0].status is RunStatus.COMPLETED
 
 
+@pytest.mark.parametrize(
+    ("small", "field", "shown"),
+    [
+        ({"max_total_tokens": 800}, "tokens", 800),
+        ({"max_wall_seconds": 45.5}, "seconds", 45),
+        ({"max_wall_seconds": 0.5}, "seconds", 1),
+    ],
+)
+def test_a_custom_workflow_with_a_small_limit_opens(
+    app: AppTest, small: dict[str, float], field: str, shown: int
+) -> None:
+    definition = get_template("ad-pack")
+    limits = definition.limits.model_copy(update=small)
+    app.session_state[CUSTOM_DEFINITION] = definition.model_copy(
+        update={"limits": limits}
+    ).model_dump_json()
+    _ok(app.run())
+    _ok(app.switch_page("views/new_run.py").run())
+    assert app.selectbox(key="new-template").value == "custom"
+    assert app.number_input(key=f"new-{field}").value == shown
+    _ok(app.button(key="new-run").click().run())
+    used = _session(app).runs()[0].definition.limits
+    assert used.max_total_tokens <= limits.max_total_tokens
+    assert 0 < used.max_wall_seconds <= limits.max_wall_seconds
+
+
 def test_a_paused_run_resumes_from_its_checkpoint(app: AppTest, tmp_path: Path) -> None:
     flaky = FakeProvider("ok", failures=[RateLimitedError("slow down", retry_after=30.0)])
     engine, _ = make_engine(make_agent("a"), make_agent("b"), provider=flaky)
