@@ -315,6 +315,53 @@ def test_one_post_over_the_limit_does_not_lose_the_calendar() -> None:
     assert any("2 left out" in note for note in output.notes)
 
 
+def test_the_artifact_names_the_model_whose_answer_was_kept() -> None:
+    from campaign_forge.providers.base import CompletionResponse
+    from campaign_forge.providers.structured import run_structured
+
+    good = _ads_with_headlines("Cold all day", "z" * 31)
+    request = CompletionRequest.from_prompts("s", "ads")
+    answers = iter(
+        [
+            CompletionResponse(text=good(request), model="first", provider="a"),
+            CompletionResponse(text="not json", model="second", provider="b"),
+        ]
+    )
+    result = run_structured(lambda _: next(answers), request, AdPack)
+    assert result.responses[-1].model == "first"
+    assert result.repairs == 1 and len(result.responses) == 2
+
+
+def test_left_out_lines_are_not_brand_content() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+    from campaign_forge.agents.library.brand import content_text
+
+    ctx, _ = _ctx(_ads_with_headlines("Cold all day", "z" * 31))
+    artifact = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact
+    assert "Google" not in content_text(artifact.data)
+
+
+def test_the_checks_survive_an_edited_left_out_value() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+    from campaign_forge.evaluation.checks import check_artifact
+
+    ctx, _ = _ctx(_ads_with_headlines("Cold all day", "Built for hikers"))
+    artifact = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact
+    edited = artifact.model_copy(update={"data": {**artifact.data, "left_out": 1}})
+    assert not {r.name: r for r in check_artifact(edited)}["schema"].passed
+
+
+def test_a_post_on_day_29_does_not_lose_the_calendar() -> None:
+    from campaign_forge.agents.library import SocialMediaAgent
+
+    post = {"format": "post", "visual_idea": "v", "platform": "Instagram", "caption": "Cold."}
+    posts = [{**post, "day": day} for day in (1, 8, 15, 29)]
+    ctx, _ = _ctx(json.dumps({"weeks": 4, "posts": posts}))
+    artifact = SocialMediaAgent().run(_inputs_for(SocialMediaAgent), ctx).artifact
+    calendar = artifact.as_model(SocialCalendar)
+    assert [p.day for p in calendar.posts] == [1, 8, 15] and len(calendar.left_out) == 1
+
+
 def test_the_model_hears_every_problem_of_a_post() -> None:
     post = {"format": "post", "visual_idea": "v", "platform": "X", "caption": "Cold."}
     posts = [{**post, "day": day} for day in (1, 3, 5)]

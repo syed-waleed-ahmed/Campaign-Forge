@@ -541,7 +541,7 @@ class AdPack(BaseModel):
 
 class SocialPost(BaseModel):
     platform: Short
-    day: int = Field(ge=1, le=28)
+    day: int = Field(ge=1)
     format: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
     caption: Long
     hashtags: list[str] = Field(default_factory=list, max_length=12)

@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- One ad over a hard platform limit, such as a Google headline of 31 characters, no longer removes all ads from the report. If the model does not shorten it when asked, the ads that fit are kept, and the report lists each one left out with the reason. The social calendar and the repurposed content work the same way (ADR-039).
+- One ad over a hard platform limit, such as a Google headline of 31 characters, no longer removes all ads from the report. If the model does not shorten it when asked, the ads that fit are kept, and each one left out is listed under them with the reason. The social calendar and the repurposed content work the same way (ADR-039).
 
 ### Added
 

@@ -489,7 +489,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The minimum sizes stay: 2 ads, 3 posts, 3 pieces. With fewer left, the step fails as before.
   - Only code fills `left_out`; anything a model writes there is ignored.
 - **Consequences.**
-  - Nothing over a hard limit is shipped. The report shows what is missing, so it can be shortened by hand.
+  - Nothing over a hard limit is shipped. The list follows the deliverable, in the campaign report or in the artifact of a workflow without one, so the text can be shortened by hand.
   - A channel can end up without ads when all of its variants were too long; the list says so.
   - The evaluation has a non-critical check, `nothing_left_out`.
   - Email sequences are unchanged: their limits are recommendations, and a sequence with a missing email would no longer make sense.

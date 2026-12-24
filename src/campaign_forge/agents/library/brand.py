@@ -53,7 +53,7 @@ CHECKED: tuple[tuple[str, str, bool], ...] = (
     ("email", EMAIL_KIND, False),
 )
 #: Data fields that hold values written by code (labels, numbers), not content.
-_SKIP_FIELDS = frozenset({"platform", "format", "warnings", "weeks", "day", "send_day"})
+_SKIP_FIELDS = frozenset({"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"})
 _MAX_REVIEW_CHARS = 5000
 
 

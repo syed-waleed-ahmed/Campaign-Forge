@@ -249,7 +249,8 @@ def check_artifact(artifact: Artifact, brief: CampaignBrief | None = None) -> li
         )
 
     if artifact.kind in (ADS_KIND, SOCIAL_KIND, REPURPOSED_KIND):
-        left_out = artifact.data.get("left_out") or []
+        value = artifact.data.get("left_out")
+        left_out = value if isinstance(value, list) else []
         results.append(
             CheckResult(
                 "nothing_left_out",

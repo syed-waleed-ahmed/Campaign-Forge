@@ -85,14 +85,16 @@ def run_structured(
             continue
         return StructuredResult(value=value, responses=tuple(responses))
 
-    for response in reversed(responses):
+    for index in reversed(range(len(responses))):
+        response = responses[index]
         try:
             value = schema.model_validate(
                 parse_json_object(response.text), context={**context, LEAVE_OUT: True}
             )
         except (ValueError, ValidationError):
             continue
-        return StructuredResult(value=value, responses=tuple(responses))
+        others = responses[:index] + responses[index + 1 :]
+        return StructuredResult(value=value, responses=(*others, response))
 
     raise OutputParsingError(
         agent,
