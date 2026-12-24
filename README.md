@@ -546,7 +546,7 @@ Stated plainly, with the reasons:
 
 - **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
 - **Model output still varies.**
-  - In the final smoke test, the optional ads step failed: a headline was over Google's 30-character limit even after one repair. Contracts refuse such output instead of shipping it, so an optional step can be missing from a run.
+  - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; the report lists each one left out, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
   - Targets the model proposes in a narrative (a sales lift, a CTR) are suggestions, not measurements.
 - **Prompt injection is mitigated, not solved.** The design limits what a successful injection can do. No defence makes a model immune.
 - **Evaluation scale.** Live benchmarks are one case per workflow, because a free daily quota cannot fund statistically meaningful samples.

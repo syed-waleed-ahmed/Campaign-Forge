@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- One ad over a hard platform limit, such as a Google headline of 31 characters, no longer removes all ads from the report. If the model does not shorten it when asked, the ads that fit are kept, and the report lists each one left out with the reason. The social calendar and the repurposed content work the same way (ADR-039).
+
+### Added
+
+- The evaluation check `nothing_left_out` reports, without failing the run, when items were left out.
+
 ## [2.1.2] - 2026-12-23
 
 ### Changed
