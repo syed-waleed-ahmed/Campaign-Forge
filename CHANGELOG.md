@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On the public demo, resuming a run on the deployment's key gave it a new budget each time. The per-run caps now hold for the whole run, also when a step is approved. Runs on a visitor's own key are not affected.
 - Resuming a run that is still executing is refused. It replaced the running one in the app's list and recorded an error for it.
 - An unreadable file, more than ten sources, or a very long note shows a message instead of breaking the page.
+- A custom workflow with a limit under 1,000 tokens or 60 seconds opens on the "New run" page. It broke the page.
 - A deliverable on the page or in the HTML export no longer loads images from other sites. They appear as links, and a linked image keeps the target of its link.
 
 ## [2.1.3] - 2026-12-24
