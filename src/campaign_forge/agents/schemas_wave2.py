@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from statistics import NormalDist
 from typing import Annotated, Any, Literal
@@ -311,11 +311,18 @@ _TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(].*)?", re.IGNORECASE)
 _MAYBE_TOTAL_RE = re.compile(r"(?:grand )?totals?\s*-.*", re.IGNORECASE)
 
 
-def parse_performance_csv(text: str) -> list[ChannelMetrics]:
+def parse_performance_csv(
+    text: str, notation: Iterable[tuple[int, str]] = ()
+) -> list[ChannelMetrics]:
     """Rows of channel metrics from a CSV with a header row. Revenue is optional.
 
     The separator and the way numbers are written are taken from the file, so
     ``12,50`` in a semicolon-separated export is 12.5. A final "Total" row is left out.
+
+    Args:
+        text: the CSV, or its first rows if the file was cut.
+        notation: numbers from the rows that were cut, as (column index, cell). They only
+            show how the file writes numbers.
 
     Raises:
         ValueError: with the missing columns, or the first malformed row.
@@ -338,6 +345,9 @@ def parse_performance_csv(text: str) -> list[ChannelMetrics]:
     ]
     whole = [r[field] for r in records for field in ("impressions", "clicks")]
     amounts = [r[field] for r in records for field in columns if field != "name"]
+    fields = {index: field for field, index in columns.items() if field != "name"}
+    whole += [cell for index, cell in notation if fields.get(index) in ("impressions", "clicks")]
+    amounts += [cell for index, cell in notation if index in fields]
     try:
         mark = decimal_mark(amounts, whole, separator)
     except ValueError as exc:

@@ -195,7 +195,7 @@ class PerformanceAnalystAgent:
         problems = []
         for document in bundle.documents:
             try:
-                rows = parse_performance_csv(document.content)
+                rows = parse_performance_csv(document.content, document.notation)
                 source = document.label
                 break
             except ValueError as exc:

@@ -194,6 +194,50 @@ def test_totals_of_a_cut_file_are_labelled_in_the_report() -> None:
     assert document.cut in report.to_markdown()
 
 
+def _long_semicolon_csv(last_rows: str, impressions: str = "900") -> bytes:
+    header = "channel;impressions;clicks;conversions;spend\n"
+    rows = "".join(f"Channel {n:04d};{impressions};50;5;1.234\n" for n in range(1000))
+    return (header + rows + last_rows).encode()
+
+
+@pytest.mark.parametrize(
+    ("last_row", "spend"),
+    [
+        ("Last;900;50;5;12.50\n", 1.234),  # a decimal point
+        ("Last;1,234;50;5;2.345\n", 1.234),  # a comma that can only separate thousands
+        ("Last;900;50;5;12,50\n", 1234.0),
+        ("Last;900;50;5;2.345\n", 1234.0),  # nothing shows it: the separator decides
+        ("Version 1.5;900;50;5;2.345\n", 1234.0),  # not a number of the table
+    ],
+)
+def test_the_rows_left_out_still_show_how_numbers_are_written(last_row: str, spend: float) -> None:
+    data = _long_semicolon_csv(last_row)
+    document = source_document("ads.csv", data)
+    assert document.cut
+    cut = parse_performance_csv(document.content, document.notation)
+    assert cut[0].spend == parse_performance_csv(data.decode())[0].spend == spend
+
+
+def test_a_long_file_that_mixes_two_notations_is_refused_as_a_short_one_is() -> None:
+    document = source_document("ads.csv", _long_semicolon_csv("A;9;5;5;12.50\nB;9;5;5;12,50\n"))
+    with pytest.raises(ValueError, match="two ways"):
+        parse_performance_csv(document.content, document.notation)
+
+
+def test_a_file_used_completely_needs_no_numbers_from_elsewhere() -> None:
+    assert source_document("ads.csv", _long_csv(400).encode()).notation == ()
+    # One example of each way to write numbers is enough, however long the file is.
+    assert len(source_document("ads.csv", _long_csv(5000).encode()).notation) == 2
+
+
+def test_the_analyst_reads_a_cut_file_with_the_notation_of_the_whole_file() -> None:
+    document = source_document("ads.csv", _long_semicolon_csv("Last;900;50;5;12.50\n"))
+    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = _ctx()
+    output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
+    assert output.artifact.as_model(PerformanceReport).rows[0].spend == 1.234
+
+
 def test_a_step_says_when_it_reads_only_the_start_of_the_sources() -> None:
     ctx, _ = _ctx()
     long, short = (_sources(("post.md", "word " * n)) for n in (3_000, 10))

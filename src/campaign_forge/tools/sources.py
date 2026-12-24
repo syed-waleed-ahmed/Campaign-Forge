@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ..domain.provenance import Evidence
 from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
-from ..domain.tables import read_table, table_line
+from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
 from .fetch import SafeFetcher
 
@@ -43,7 +43,11 @@ def text_document(name: str, text: str, origin: str = "user") -> SourceDocument:
 
 
 def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
-    """The table with its quotes kept, cut after a whole row if it is too long."""
+    """The table with its quotes kept, cut after a whole row if it is too long.
+
+    The rows left out can be the only ones that show how the file writes numbers, so
+    examples of them go along.
+    """
     separator, rows = read_table(raw)
     kept: list[str] = []
     size = 0
@@ -60,7 +64,10 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
     content = "".join(kept)
     if read_table(content)[0] != separator:  # only the file's own "sep=" line said so
         content = f"sep={separator}\n{content}"
-    return SourceDocument(name=name[:300], content=content, origin=origin, cut=cut)
+    notation = notation_examples(rows[len(kept) :], columns=len(rows[0]))
+    return SourceDocument(
+        name=name[:300], content=content, origin=origin, cut=cut, notation=notation
+    )
 
 
 def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocument:
