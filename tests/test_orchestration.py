@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from campaign_forge.config import Settings
 from campaign_forge.core import AgentRegistry, InputSpec
+from campaign_forge.core.budget import BudgetLimits
 from campaign_forge.core.events import Event, EventType
 from campaign_forge.domain import Artifact, ProducedBy, Scope
 from campaign_forge.exceptions import (
@@ -106,6 +107,12 @@ def test_parse_ref() -> None:
 def test_structural_validation(steps: tuple[Any, ...], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         workflow(*steps)
+
+
+@pytest.mark.parametrize("spent", ["max_llm_calls", "max_total_tokens"])
+def test_a_workflow_needs_a_budget(spent: str) -> None:
+    with pytest.raises(ValidationError, match="at least one model call"):
+        workflow(step("a", "x"), limits=BudgetLimits.model_validate({spent: 0}))
 
 
 def test_unknown_output_reference_rejected() -> None:

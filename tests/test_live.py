@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from datetime import date
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ import openai
 import pytest
 
 from campaign_forge.config import DEFAULT_MODEL, Settings, isolated_settings
+from campaign_forge.domain.scope import Scope
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
 from campaign_forge.exceptions import (
     CapacityError,
@@ -27,6 +29,7 @@ from campaign_forge.logging_config import configure_logging
 from campaign_forge.orchestration import (
     InMemoryRunStore,
     RunStatus,
+    WorkflowDefinition,
     WorkflowEngine,
     default_registry,
     get_template,
@@ -35,6 +38,7 @@ from campaign_forge.providers import FakeProvider, ProviderRouter
 from campaign_forge.providers.base import CompletionRequest, ModelClass
 from campaign_forge.providers.openai_compat import OpenAICompatibleProvider
 from campaign_forge.services import LiveLimits, LiveQuota, RunSlots
+from campaign_forge.services import runs as runs_module
 from campaign_forge.tools import ToolBox
 from campaign_forge.ui import AppSession, Deployment, demo_session, live_session, visitor_key
 from campaign_forge.ui import session as session_module
@@ -102,6 +106,12 @@ def _live(
 
 def _run(session: AppSession, template: str = "ad-pack") -> str:
     run_id = session.start(get_template(template), {"brief": EXAMPLE_BRIEF})
+    assert session.service.wait(30)
+    return run_id
+
+
+def _start(session: AppSession, definition: WorkflowDefinition) -> str:
+    run_id = session.start(definition, {"brief": EXAMPLE_BRIEF})
     assert session.service.wait(30)
     return run_id
 
@@ -351,6 +361,90 @@ def test_approving_a_step_does_not_renew_the_budget_either(sessions: list[AppSes
     assert owner.service.wait(30)
     record = owner.record(run_id)
     assert record is not None and record.llm_calls == 6 and record.status is RunStatus.PAUSED
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_approval_gives_no_call_when_none_is_left(sessions: list[AppSession]) -> None:
+    template = get_template("full-campaign")
+    first = template.topological_order()[0]
+    gated = template.model_copy(
+        update={
+            "steps": tuple(s.model_copy(update={"approval": s.id == first}) for s in template.steps)
+        }
+    )
+    probe = _live(sessions, LiveQuota(_limits()))
+    probed = probe.record(_start(probe, gated))
+    assert probed is not None
+    quota = LiveQuota(_limits(run_calls=probed.llm_calls))
+    owner = _live(sessions, quota)
+    run_id = _start(owner, gated)
+    waiting = owner.record(run_id)
+    assert waiting is not None and waiting.status is RunStatus.WAITING_FOR_APPROVAL
+    owner.approve(run_id, first, approved=True)
+    assert owner.service.wait(30)
+    record = owner.record(run_id)
+    assert record is not None and record.status is RunStatus.PAUSED
+    assert record.llm_calls == quota.limits.run_calls
+    with pytest.raises(LiveQuotaError, match="model calls"):
+        owner.resume(run_id)
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_what_is_left_is_counted_after_the_run_has_stopped(
+    sessions: list[AppSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    visitor = _live(sessions, LiveQuota(_limits(run_calls=5)), owner=False, key=VISITOR)
+    run_id = _run(visitor, "full-campaign")
+    order: list[str] = []
+    remaining = visitor._remaining_budget
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        order.append("counted")
+        return remaining(*args, **kwargs)
+
+    def finishing() -> None:
+        time.sleep(0.2)
+        order.append("stopped")
+
+    monkeypatch.setattr(visitor, "_remaining_budget", counted)
+    last = threading.Thread(target=finishing)
+    last.start()
+    visitor.service._threads[run_id] = last
+    visitor.resume(run_id)
+    assert order == ["stopped", "counted"]
+
+
+def test_two_requests_at_once_start_a_run_only_once(
+    sessions: list[AppSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class SlowToStart(threading.Thread):
+        def start(self) -> None:
+            time.sleep(0.2)
+            super().start()
+
+    service = _live(sessions, LiveQuota(_limits()), owner=False, key=VISITOR).service
+    gate = threading.Event()
+    outcomes: list[str] = []
+
+    def work(limits: Any) -> Any:
+        gate.wait(10)
+        raise RunStateError("over")
+
+    def request() -> None:
+        try:
+            service._dispatch("run-1", Scope.local(), work)
+            outcomes.append("started")
+        except Exception as exc:  # the type is what the test is about
+            outcomes.append(type(exc).__name__)
+
+    requests = [threading.Thread(target=request) for _ in range(2)]
+    monkeypatch.setattr(runs_module.threading, "Thread", SlowToStart)
+    for thread in requests:
+        thread.start()
+    for thread in requests:
+        thread.join(10)
+    gate.set()
+    assert sorted(outcomes) == ["RunStateError", "started"]
 
 
 @pytest.mark.usefixtures("offline_live")

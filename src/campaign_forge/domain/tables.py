@@ -20,12 +20,15 @@ SEPARATORS = ",;\t|"
 _SEP_LINE_RE = re.compile(r"sep=(.)", re.IGNORECASE)
 _NOISE_RE = re.compile(r"[\s$€£'’]|usd|eur|gbp", re.IGNORECASE)
 _SWAP = str.maketrans(",.", ".,")
-#: Numbers whose point can only be a decimal point: 12.5, 0.125, 1234.567, 1,234.50, 1,234,567.
+#: Numbers whose point can only be a decimal point: 12.5, 1.2e3, 0.125, 1234.567, 1,234.50,
+#: 1,234,567.
 _POINT_DECIMAL_RE = re.compile(
-    r"-?(?:\d*\.(?!\d{3}$)\d+|0\.\d{3}|\d{4,}\.\d{3}|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})"
+    r"[+-]?(?:\d*\.(?!\d{3}$)\d+(?:e[+-]?\d+)?|0\.\d{3}|\d{4,}\.\d{3}"
+    r"|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})",
+    re.IGNORECASE,
 )
 #: Groups of three: 1,234 (a thousands separator when the value is a whole number).
-_GROUPED_RE = re.compile(r"\d{1,3}(?:,\d{3})+")
+_GROUPED_RE = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+")
 
 
 def read_table(text: str) -> tuple[str, list[list[str]]]:

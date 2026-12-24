@@ -206,16 +206,23 @@ class SqliteMemoryStore:
     # ------------------------------------------------------------------ #
     @staticmethod
     def _brand_keys(conn: sqlite3.Connection, scope: Scope) -> dict[str, str]:
-        """Stored key by :func:`brand_slug` of the stored name.
-
-        They differ for brands that a version up to 2.1.3 stored, whose keys dropped
-        letters such as "ü"; looking brands up by name keeps those readable.
-        """
+        """The name of every stored brand by its key."""
         rows = conn.execute(
             "SELECT slug, name FROM brands WHERE org_id = ? AND user_id = ?",
             (scope.org_id, scope.user_id),
         ).fetchall()
-        return {brand_slug(row["name"]): row["slug"] for row in rows}
+        return {row["slug"]: row["name"] for row in rows}
+
+    @staticmethod
+    def _find_brand(stored: dict[str, str], name: str) -> str | None:
+        """The key of the stored brand called ``name``: this exact name, or one like it.
+
+        Names are compared, not keys: versions up to 2.1.3 dropped letters such as "ü"
+        from the key, and could store two spellings of a name as two brands.
+        """
+        slug = brand_slug(name)
+        alike = [key for key, other in stored.items() if brand_slug(other) == slug]
+        return next((key for key in alike if stored[key] == name), alike[0] if alike else None)
 
     def save_brand(self, scope: Scope, profile: BrandProfile) -> BrandProfile:
         """Create or replace the brand with this name. Returns the profile as stored."""
@@ -226,16 +233,17 @@ class SqliteMemoryStore:
             raise MemoryStoreError(f"Brand profile cannot be stored: {message}") from exc
         now = _now()
         with self._tx() as conn:
-            keys = self._brand_keys(conn, scope)
-            key = keys.get(clean.slug)
+            stored = self._brand_keys(conn, scope)
+            key = self._find_brand(stored, clean.name)
             if key is None:
-                if len(keys) >= MAX_BRANDS_PER_SCOPE:
+                if len(stored) >= MAX_BRANDS_PER_SCOPE:
                     raise MemoryStoreError(
-                        f"This scope already stores {len(keys)} brands (the limit); "
+                        f"This scope already stores {len(stored)} brands (the limit); "
                         "delete one first."
                     )
-                taken = clean.slug in keys.values()  # by another brand's old key
-                key = hashed_slug(clean.slug, clean.slug) if taken else clean.slug
+                key = clean.slug
+                while key in stored:  # another brand's old key
+                    key = hashed_slug(clean.slug, key)
             conn.execute(
                 "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
                 "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
@@ -255,7 +263,7 @@ class SqliteMemoryStore:
 
     def get_brand(self, scope: Scope, name: str) -> BrandProfile:
         with self._lock:
-            key = self._brand_keys(self._conn, scope).get(brand_slug(name))
+            key = self._find_brand(self._brand_keys(self._conn, scope), name)
             row = self._conn.execute(
                 "SELECT profile_json FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
                 (scope.org_id, scope.user_id, key),
@@ -275,9 +283,10 @@ class SqliteMemoryStore:
 
     def delete_brand(self, scope: Scope, name: str) -> None:
         with self._tx() as conn:
+            key = self._find_brand(self._brand_keys(conn, scope), name)
             deleted = conn.execute(
                 "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
-                (scope.org_id, scope.user_id, self._brand_keys(conn, scope).get(brand_slug(name))),
+                (scope.org_id, scope.user_id, key),
             ).rowcount
         if not deleted:
             raise MemoryNotFoundError(f"Brand {name!r} not found.")

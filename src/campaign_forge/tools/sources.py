@@ -57,7 +57,10 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
         return text_document(name, raw, origin)
     data_rows = len(rows) - 1
     cut = "" if len(kept) == len(rows) else f"first {len(kept) - 1:,} of {data_rows:,} rows"
-    return SourceDocument(name=name[:300], content="".join(kept), origin=origin, cut=cut)
+    content = "".join(kept)
+    if read_table(content)[0] != separator:  # only the file's own "sep=" line said so
+        content = f"sep={separator}\n{content}"
+    return SourceDocument(name=name[:300], content=content, origin=origin, cut=cut)
 
 
 def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocument:
@@ -84,7 +87,7 @@ def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocum
     if suffix == ".json":
         try:
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=1)
-        except json.JSONDecodeError as exc:
+        except (ValueError, RecursionError) as exc:  # also nested too deeply, or a huge number
             raise ConfigurationError(f"{name} is not valid JSON: {exc}") from exc
     return text_document(name, raw, origin)
 

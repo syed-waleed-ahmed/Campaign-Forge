@@ -277,7 +277,7 @@ def cmd_execute(args: argparse.Namespace, console: Console, settings: Settings) 
         for document in sources.documents:
             if document.cut:
                 # stderr: with --json, stdout holds the result only.
-                notice = f"{document.name} is too long: the run uses the {document.cut}."
+                notice = f"{document.name} is too long: the run gets only the {document.cut}."
                 print(notice, file=sys.stderr)
         inputs["sources"] = sources
     if args.brand:
@@ -374,6 +374,9 @@ def _render(console: Console, record: RunRecord, as_json: bool) -> None:
             step.id, step.agent, _styled(state.status.value), str(state.attempts), escape(detail)
         )
     console.print(table)
+    for step in record.definition.steps:
+        for note in record.steps[step.id].notes:
+            console.print(f"{step.id}: {note}", markup=False, style="dim")
     usage = record.usage
     tokens = f"{usage.total_tokens}" + ("" if usage.complete else "+ (partly unreported)")
     line = f"Status: {_styled(record.status.value)}"

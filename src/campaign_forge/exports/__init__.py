@@ -18,9 +18,13 @@ from __future__ import annotations
 
 import html
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
 
 from ..agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from ..domain.artifacts import Artifact
@@ -118,9 +122,24 @@ def run_json(record: RunRecord) -> str:
 
 def markdown_to_html(markdown: str) -> str:
     """Render Markdown to an HTML fragment with raw HTML disabled (safe for model text)."""
-    renderer = MarkdownIt("commonmark", {"html": False})
-    renderer.enable(["table", "strikethrough"]).disable("image")
+    renderer = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+    renderer.add_render_rule("image", _image_as_link)
     return str(renderer.render(markdown))
+
+
+def _image_as_link(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
+    """An image as a link to it, so the page loads nothing. In a link: only its text."""
+    text = renderer.renderInlineAsText(tokens[index].children, options, env)
+    if sum(t.nesting for t in tokens[:index] if t.type in ("link_open", "link_close")):
+        return html.escape(text)
+    source = str(tokens[index].attrGet("src") or "")
+    return f'<a href="{html.escape(source)}">{html.escape(text or source)}</a>'
 
 
 def run_html(record: RunRecord) -> str:

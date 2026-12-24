@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from markdown_it import MarkdownIt
 from pydantic import ValidationError
 
 from .. import __version__
@@ -300,6 +301,35 @@ _FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
 _HEADING = re.compile(r"((?:>[ \t]?|[-*+][ \t]+|\d{1,9}[.)][ \t]+)*)(#{1,6})(?=[ \t]|$)")
 
 
+_MARKDOWN = MarkdownIt("commonmark").enable(["table", "strikethrough"])
+_LINKED_IMAGE = re.compile(r"\[!\[([^\[\]]*)\]\([^()\n]*\)\]\(")
+_IMAGE = re.compile(r"(?<!\\)((?:\\\\)*)!\[")
+
+
+def link_images(markdown: str) -> str:
+    """Markdown whose images are links, so that showing it loads nothing from other sites.
+
+    Every ``![`` is escaped, except on lines that the parser reads as code or as text
+    without an image. What it does not recognise is escaped too. An image inside a link
+    leaves its text there, and the link keeps its target.
+    """
+    lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    harmless: set[int] = set()
+    images: set[int] = set()
+    for token in _MARKDOWN.parse("\n".join(lines)) if "![" in markdown else []:
+        if token.map is None or token.type not in ("fence", "code_block", "inline"):
+            continue
+        found = any(
+            child.type == "image" or (child.type == "text" and "![" in child.content)
+            for child in token.children or ()
+        )
+        (images if found else harmless).update(range(*token.map))
+    for number, line in enumerate(lines):
+        if number not in harmless - images:
+            lines[number] = _IMAGE.sub(r"\1\\![", _LINKED_IMAGE.sub(r"[\1](", line))
+    return "\n".join(lines)
+
+
 def shift_headings(markdown: str, levels: int) -> str:
     """Markdown with every ATX heading moved ``levels`` deeper (at most ``######``).
 
@@ -307,11 +337,11 @@ def shift_headings(markdown: str, levels: int) -> str:
     A heading keeps its indentation and the quote or list markers before it. Fenced
     code is left alone (a fence closes only on a run of the same character at least as
     long as the one that opened it), and so is ``#tag`` text, which is not a heading.
-    An image becomes a link: showing a deliverable loads nothing from other sites.
+    Images become links (:func:`link_images`).
     """
     out = []
     fence = ""
-    for line in markdown.split("\n"):
+    for line in link_images(markdown).split("\n"):
         stripped = line.lstrip()
         indent = line[: len(line) - len(stripped)]
         found = _FENCE.match(stripped)
@@ -335,8 +365,6 @@ def shift_headings(markdown: str, levels: int) -> str:
                     + "#" * min(hashes + levels, 6)
                     + stripped[heading.end(2) :]
                 )
-        if not fence:
-            line = line.replace("![", "\\![")
         out.append(line)
     return "\n".join(out)
 
@@ -496,7 +524,7 @@ def parse_brief_json(raw: bytes | str) -> CampaignBrief:
     """
     try:
         data = json.loads(raw)
-    except (ValueError, UnicodeDecodeError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
     if isinstance(data, list):
         if len(data) != 1:
@@ -514,7 +542,7 @@ def parse_brand_json(raw: bytes | str) -> BrandProfile:
     """
     try:
         data = json.loads(raw)
-    except (ValueError, UnicodeDecodeError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
     return BrandProfile.model_validate(data)
 
@@ -536,9 +564,11 @@ def user_sources(
             documents.append(source_document(name, data))
         except ConfigurationError as exc:
             messages.append(f"{exc} The run does not use this file.")
-    for document in documents:
+    for document in documents[:MAX_SOURCES]:
         if document.cut:
-            messages.insert(0, f"{document.name} is too long: the run uses the {document.cut}.")
+            messages.insert(
+                0, f"{document.name} is too long: the run gets only the {document.cut}."
+            )
     if len(documents) > MAX_SOURCES:
         unused = ", ".join(d.name for d in documents[MAX_SOURCES:])
         messages.append(f"A run takes {MAX_SOURCES} sources. Not used: {unused}.")

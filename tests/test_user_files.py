@@ -17,11 +17,16 @@ from campaign_forge.agents.schemas_wave2 import (
     totals,
 )
 from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES, SourceBundle
-from campaign_forge.exceptions import ConfigurationError
+from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
 from campaign_forge.loaders import load_briefs
 from campaign_forge.orchestration.factory import simulated_engine
 from campaign_forge.tools.sources import load_source_file, source_document
-from campaign_forge.ui.views import EXAMPLE_BRIEF, user_sources
+from campaign_forge.ui.views import (
+    EXAMPLE_BRIEF,
+    parse_brand_json,
+    parse_brief_json,
+    user_sources,
+)
 
 from .test_wave2 import BRIEF, _art, _ctx, _sources
 
@@ -96,10 +101,64 @@ def test_a_total_row_of_an_export_is_not_counted_twice() -> None:
     assert [row.name for row in kept] == ["Total Wine launch"]
 
 
+def test_a_channel_named_like_a_total_is_dropped_only_if_it_is_one() -> None:
+    rows = "Search,1000,100,1,100,\nSocial,500,50,1,50,\n"
+    kept = parse_performance_csv(HEADER + rows + "Total-Energies,700,70,1,70,\n")
+    assert [row.name for row in kept] == ["Search", "Social", "Total-Energies"]
+    summed = parse_performance_csv(HEADER + rows + "Total - all campaigns,1500,150,2,150,\n")
+    assert [row.name for row in summed] == ["Search", "Social"]
+
+
+def test_very_small_fractions_do_not_disappear_from_the_total() -> None:
+    rows = parse_performance_csv(HEADER + "Search,1000,100,0.00001,100,\n")
+    assert totals(rows).conversions == 0.00001
+    assert totals(rows).cpa == rows[0].cpa
+    noisy = parse_performance_csv(HEADER + "A,1,1,0.1,1,\nB,1,1,0.2,1,\n")
+    assert totals(noisy).conversions == 0.3
+
+
+@pytest.mark.parametrize(
+    ("conversions", "shown"),
+    [("1.999", "2"), ("0.001", "0"), ("12.50", "12.5"), ("1200.5", "1,200.5")],
+)
+def test_fractions_are_shown_without_a_bare_point(conversions: str, shown: str) -> None:
+    rows = parse_performance_csv(HEADER + f"Search,1000,100,{conversions},100,\n")
+    report = PerformanceReport(
+        source="ads.csv", rows=rows, total=totals(rows), summary="", insights=[], recommendations=[]
+    )
+    assert f"| 100 | {shown} | 100.00 |" in report.to_markdown()
+
+
+@pytest.mark.parametrize(
+    ("spend", "value"), [("+12.50", 12.5), ("1.2e3", 1200.0), ("+1.234,50", 1234.5)]
+)
+def test_signs_and_exponents_show_the_decimal_mark_too(spend: str, value: float) -> None:
+    text = f"channel;impressions;clicks;conversions;spend\nA;+1000;10;1;{spend}\n"
+    (row,) = parse_performance_csv(text)
+    assert (row.impressions, row.spend) == (1000, value)
+
+
+def test_keyword_volumes_use_the_notation_of_the_file() -> None:
+    assert keyword_volumes("keyword;volume\nA;1.200,0\nB;1,5\nC;300\n") == {"a": 1200, "c": 300}
+    assert keyword_volumes('keyword,volume\nA,"1,200.0"\nB,1.5\n') == {"a": 1200}
+    # Both notations in one file: only what means the same in either is used.
+    mixed = "keyword;volume\nA;1,5\nB;2.5\nC;1.200\nD;40\n"
+    assert keyword_volumes(mixed) == {"c": 1200, "d": 40}
+
+
 def test_keyword_volumes_of_a_semicolon_file() -> None:
     assert keyword_volumes("\ufeffKeyword;Volume\nTrinkflasche;1.200\nB;n/a\n") == {
         "trinkflasche": 1200
     }
+
+
+def test_a_stated_separator_is_kept_when_the_header_does_not_show_it() -> None:
+    text = (
+        'sep=;\n"metadata\nannotation";channel;impressions;clicks;conversions;spend\n'
+        "x;A;1000;10;1;12,50\n"
+    )
+    (row,) = parse_performance_csv(source_document("ads.csv", text.encode()).content)
+    assert (row.name, row.spend) == ("A", 12.5)
 
 
 # --------------------------------------------------------------------------- #
@@ -155,8 +214,21 @@ def test_the_command_line_says_what_it_cut(
     argv = ["execute", "performance-review", "--brief", str(tmp_path / "brief.json")]
     cli.main([*argv, "--sources", str(tmp_path / "ads.csv"), "--json"])
     captured = capsys.readouterr()
-    assert "ads.csv is too long: the run uses the first" in captured.err
+    assert "ads.csv is too long: the run gets only the first" in captured.err
     json.loads(captured.out)
+
+
+def test_the_command_line_shows_what_a_step_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
+    monkeypatch.setattr(cli_runs, "build_engine", lambda settings: simulated_engine())
+    (tmp_path / "post.md").write_text("word " * 3_000, encoding="utf-8")
+    (tmp_path / "brief.json").write_text(EXAMPLE_BRIEF.model_dump_json(), encoding="utf-8")
+    argv = ["execute", "content-repurpose", "--brief", str(tmp_path / "brief.json")]
+    cli.main([*argv, "--sources", str(tmp_path / "post.md")])
+    shown = " ".join(capsys.readouterr().out.split())
+    assert "read the first 6,000 of 15,009 characters of your sources" in shown
 
 
 # --------------------------------------------------------------------------- #
@@ -205,6 +277,22 @@ def test_more_files_than_a_run_takes_are_named_not_a_crash() -> None:
     assert bundle is not None and len(bundle.documents) == MAX_SOURCES
     (message,) = messages
     assert "n10.txt, n11.txt" in message
+
+
+def test_a_source_that_is_not_used_is_not_called_cut() -> None:
+    files = [(f"n{i}.txt", b"text") for i in range(MAX_SOURCES)]
+    _, messages = user_sources("", [*files, ("long.txt", b"x" * 25_000)])
+    assert messages == [f"A run takes {MAX_SOURCES} sources. Not used: long.txt."]
+
+
+@pytest.mark.parametrize("data", [b"[" * 100_000 + b"]" * 100_000, b"1" * 5_000])
+def test_json_that_python_refuses_is_a_message_not_a_crash(data: bytes) -> None:
+    with pytest.raises(ConfigurationError, match="not valid JSON"):
+        source_document("data.json", data)
+    with pytest.raises(CampaignForgeError, match="Not valid JSON"):
+        parse_brief_json(data)
+    with pytest.raises(CampaignForgeError, match="Not valid JSON"):
+        parse_brand_json(data)
 
 
 def test_unsupported_types_are_still_refused() -> None:
