@@ -235,6 +235,18 @@ def test_product_copy_limits_are_contract_rules() -> None:
         ProductDescriptions.model_validate(copy)
 
 
+def test_a_repurposed_piece_over_its_limit_does_not_lose_the_others() -> None:
+    content = _offline("repurposer")
+    content["pieces"].append({"format": "newsletter_blurb", "content": "n" * 1201})
+    ctx, fake = _ctx(json.dumps(content))
+    inputs = {"brief": _art(BRIEF_KIND, BRIEF), "sources": _sources(("post.md", "Our story."))}
+    output = RepurposerAgent().run(inputs, ctx)
+    kept = output.artifact.as_model(RepurposedContent)
+    assert len(kept.pieces) == 3 and len(fake.requests) == 2
+    assert kept.left_out == ["newsletter_blurb is 1201 characters; limit 1200"]
+    assert "newsletter_blurb is 1201 characters" in kept.to_markdown()
+
+
 def test_repurposed_content_respects_platform_limits() -> None:
     content = _offline("repurposer")
     assert len(RepurposedContent.model_validate(content).pieces) == 3

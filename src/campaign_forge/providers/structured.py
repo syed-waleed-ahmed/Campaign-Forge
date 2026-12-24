@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..exceptions import OutputParsingError
-from ..parsing import parse_json_object
+from ..parsing import LEAVE_OUT, parse_json_object
 from .base import ChatMessage, CompletionRequest, CompletionResponse, ModelT, StructuredResult
 
 MAX_REPAIRS_LIMIT = 3
@@ -48,6 +48,11 @@ def run_structured(
         validation_context: Passed to Pydantic validators (e.g. the evidence ids a
             response may cite).
 
+    A contract made of independent items (ads, posts) refuses an answer with one item over
+    a hard limit, so the model is asked to shorten it. When no repair is left, the answers
+    are validated once more, newest first, and such a contract keeps the items that fit
+    and lists the ones it left out. Every other contract fails again as before.
+
     Raises:
         OutputParsingError: if no attempt produced valid output.
     """
@@ -55,6 +60,7 @@ def run_structured(
         raise ValueError(f"max_repairs must be between 0 and {MAX_REPAIRS_LIMIT}.")
     agent = request.metadata.get("agent", "structured-output")
     current = request.model_copy(update={"json_mode": True})
+    context = {**(validation_context or {}), LEAVE_OUT: False}
     responses: list[CompletionResponse] = []
     last_error: Exception | None = None
 
@@ -64,9 +70,7 @@ def run_structured(
         response = call(current)
         responses.append(response)
         try:
-            value = schema.model_validate(
-                parse_json_object(response.text), context=validation_context
-            )
+            value = schema.model_validate(parse_json_object(response.text), context=context)
         except (ValueError, ValidationError) as exc:
             last_error = exc
             current = current.model_copy(
@@ -78,6 +82,15 @@ def run_structured(
                     )
                 }
             )
+            continue
+        return StructuredResult(value=value, responses=tuple(responses))
+
+    for response in reversed(responses):
+        try:
+            value = schema.model_validate(
+                parse_json_object(response.text), context={**context, LEAVE_OUT: True}
+            )
+        except (ValueError, ValidationError):
             continue
         return StructuredResult(value=value, responses=tuple(responses))
 

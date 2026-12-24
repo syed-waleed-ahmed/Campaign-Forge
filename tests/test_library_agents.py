@@ -271,6 +271,15 @@ def test_one_ad_over_the_limit_does_not_lose_the_others() -> None:
     assert len(fake.requests) == 2  # the model was asked to shorten it first
 
 
+def test_a_broken_repair_falls_back_to_the_answer_before_it() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+
+    first = _ads_with_headlines("Cold all day", "z" * 31)
+    ctx, _ = _ctx(lambda r: "Sorry, here you go." if len(r.messages) > 2 else first(r))
+    pack = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact.as_model(AdPack)
+    assert len(pack.variants) == 2 and len(pack.left_out) == 1
+
+
 def test_ads_are_refused_when_too_few_fit() -> None:
     from campaign_forge.agents.library import AdCopyAgent
 

@@ -11,7 +11,8 @@ The same rules as wave 1 (ADR-011, ADR-026):
   - Performance metrics come only from user data.
   - A model's safety flag is kept only if it quotes the content.
 * **Limits are contract rules.** A violation is an exact error that the repair
-  loop shows to the model.
+  loop shows to the model. If the repair fails too, repurposed pieces over a
+  limit are left out and listed; the pieces that fit are kept.
 """
 
 from __future__ import annotations
@@ -26,7 +27,17 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, model_validator
 
 from ..domain.provenance import Basis, Claim
-from .fields import Long, Short, Text, cell, clip, context_of
+from .fields import (
+    LeftOut,
+    Long,
+    Short,
+    Text,
+    cell,
+    clip,
+    context_of,
+    left_out_markdown,
+    may_leave_out,
+)
 
 FUNNEL_KIND = "strategy.funnel@1"
 GROWTH_KIND = "strategy.growth@1"
@@ -552,25 +563,40 @@ class RepurposedPiece(BaseModel):
     format: RepurposeFormat
     content: Long
 
-    @model_validator(mode="after")
-    def _fits(self) -> RepurposedPiece:
+    def problem(self) -> str:
+        """Why the platform would refuse this piece ("" when it fits)."""
         limit = REPURPOSE_LIMITS[self.format]
         if self.format == "x_thread":
             posts = [p.strip() for p in self.content.split("\n\n") if p.strip()]
             for number, post in enumerate(posts, start=1):
                 if len(post) > limit:
-                    raise ValueError(
+                    return (
                         f"x_thread post {number} is {len(post)} characters; X allows {limit}. "
                         "Separate posts with a blank line."
                     )
         elif len(self.content) > limit:
-            raise ValueError(f"{self.format} is {len(self.content)} characters; limit {limit}")
-        return self
+            return f"{self.format} is {len(self.content)} characters; limit {limit}"
+        return ""
+
+
+#: Fewer pieces than this are refused, also when others were left out.
+MIN_PIECES = 3
 
 
 class RepurposedContent(BaseModel):
     source: Short
-    pieces: list[RepurposedPiece] = Field(min_length=3, max_length=6)
+    pieces: list[RepurposedPiece] = Field(min_length=MIN_PIECES, max_length=6)
+    left_out: LeftOut = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _within_limits(self, info: ValidationInfo) -> RepurposedContent:
+        problems = [problem for p in self.pieces if (problem := p.problem())]
+        if problems:
+            kept = [p for p in self.pieces if not p.problem()]
+            if not may_leave_out(info) or len(kept) < MIN_PIECES:
+                raise ValueError("; ".join(problems))
+            self.pieces, self.left_out = kept, problems
+        return self
 
     @model_validator(mode="after")
     def _distinct_formats(self) -> RepurposedContent:
@@ -588,7 +614,7 @@ class RepurposedContent(BaseModel):
     def to_markdown(self) -> str:
         return "\n\n".join(
             f"**{p.format.replace('_', ' ').title()}:**\n\n{p.content}" for p in self.pieces
-        )
+        ) + left_out_markdown(self.left_out)
 
 
 class OutlineSection(BaseModel):

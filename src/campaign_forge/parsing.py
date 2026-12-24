@@ -11,6 +11,11 @@ import json
 import re
 from typing import Any
 
+#: Validation-context key that only the structured-output loop sets, so a contract can tell
+#: a fresh model answer from a stored artifact. False: a repair is still possible, refuse
+#: anything over a limit. True: no repair is left, keep what fits and list the rest.
+LEAVE_OUT = "leave_out_over_limit"
+
 # Bullet glyph models sometimes emit; built with chr() so this source stays ASCII.
 _BULLET = chr(0x2022)
 _ENUM_PREFIX_RE = re.compile(rf"^\s*(?:[-*{_BULLET}]|\d+[.)])\s*")
