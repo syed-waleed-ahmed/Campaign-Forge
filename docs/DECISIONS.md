@@ -457,6 +457,7 @@ This file is an append-only log of the significant decisions behind Campaign For
     - Per run: 25 calls, 30,000 tokens, 20 minutes, tightening the plan.
     - At once: 2 live runs per process, through one `RunSlots` shared by every browser session's `RunService`.
     - Owner key only: 3 runs per session and 5 per UTC day.
+    - On the owner's key, the per-run caps hold for the whole run. The engine gives every execution a new budget, so since 2.1.4 a resumed or approved run gets only what is left. A visitor's own key spends the visitor's quota, and a resumed run there gets a new budget.
     - The per-run caps were raised from the plan because the measured `full-campaign` (19-21 calls, about 27,000 tokens) would otherwise always stop.
   - **State.** Live runs are stored in session memory, as in demo mode (ADR-008). Leaving live mode drops the live session and its key; the demo session is restored.
   - **Redaction everywhere a message is recorded.**

@@ -163,7 +163,7 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
     else:
         path = Path(source)
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = path.read_text(encoding="utf-8-sig")
         except OSError as exc:
             known = ", ".join(BUNDLED_DATASETS)
             raise ConfigurationError(

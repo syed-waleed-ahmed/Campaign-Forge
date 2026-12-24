@@ -103,7 +103,7 @@ def test_load_source_files(tmp_path: Path) -> None:
     (tmp_path / "data.csv").write_text("name,price\nBrightFlask,30\n", encoding="utf-8")
     (tmp_path / "facts.json").write_text('{"rival": "BrightFlask"}', encoding="utf-8")
     docs = [load_source_file(tmp_path / n) for n in ("notes.md", "data.csv", "facts.json")]
-    assert docs[1].content.splitlines() == ["name, price", "BrightFlask, 30"]
+    assert docs[1].content.splitlines() == ["name,price", "BrightFlask,30"]
     assert '"rival": "BrightFlask"' in docs[2].content
     assert docs[0].origin == "file:notes.md"
     evidence = bundle_evidence(SourceBundle(documents=tuple(docs)))

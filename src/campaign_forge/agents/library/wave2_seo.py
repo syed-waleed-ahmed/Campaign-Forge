@@ -41,7 +41,7 @@ from .common import (
     make_spec,
     produced_by,
 )
-from .wave2_content import OPTIONAL_KEYWORDS, OPTIONAL_SOURCES, framed_sources
+from .wave2_content import OPTIONAL_KEYWORDS, OPTIONAL_SOURCES, framed_sources, source_notes
 
 KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND)
 OPTIONAL_ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
@@ -93,7 +93,7 @@ class KeywordResearchAgent(StructuredAgent):
             inputs,
             ctx,
             validation_context={"keyword_volumes": volumes, "volume_source": source},
-            notes=note,
+            notes=[*note, *source_notes(inputs, 3000)],
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

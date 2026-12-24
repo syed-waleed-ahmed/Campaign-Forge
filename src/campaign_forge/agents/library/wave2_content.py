@@ -67,13 +67,25 @@ _SECTION_WORDS = (150, 260)
 
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = _MAX_SOURCE_CHARS) -> str:
     """The user's own documents, framed as data, or "" when there are none."""
-    if "sources" not in inputs:
-        return ""
-    bundle = inputs["sources"].as_model(SourceBundle)
-    text = "\n\n".join(f"[{d.name}]\n{d.content}" for d in bundle.documents)
+    text = _source_text(inputs)
     if not text.strip():
         return ""
     return f"Your source material:\n{frame_untrusted(text[:limit], label='user sources')}\n\n"
+
+
+def source_notes(inputs: Mapping[str, Artifact], limit: int = _MAX_SOURCE_CHARS) -> tuple[str, ...]:
+    """A step note when :func:`framed_sources` shows the model only the start."""
+    size = len(_source_text(inputs))
+    if size <= limit:
+        return ()
+    return (f"read the first {limit:,} of {size:,} characters of your sources",)
+
+
+def _source_text(inputs: Mapping[str, Artifact]) -> str:
+    if "sources" not in inputs:
+        return ""
+    bundle = inputs["sources"].as_model(SourceBundle)
+    return "\n\n".join(f"[{d.name}]\n{d.content}" for d in bundle.documents)
 
 
 class LandingPageAgent(StructuredAgent):
@@ -193,7 +205,7 @@ class RepurposerAgent(StructuredAgent):
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         if "copy" not in inputs and "sources" not in inputs:
             raise AgentError(self.spec.id, "needs the core copy or your own text to repurpose")
-        return self.produce(inputs, ctx)
+        return self.produce(inputs, ctx, notes=source_notes(inputs))
 
     def notes(self, value: Any) -> tuple[str, ...]:
         return (value.digest(),)
@@ -282,4 +294,5 @@ class BlogWriterAgent:
             produced_by=produced_by(self.spec, tuple(responses)),
             usage=total_usage(tuple(responses)),
         )
-        return AgentOutput(artifact=artifact, notes=(article.digest(),))
+        notes = (*source_notes(inputs, 3000), article.digest())
+        return AgentOutput(artifact=artifact, notes=notes)

@@ -392,7 +392,7 @@ def load_definition(source: str | Path) -> WorkflowDefinition:
         WorkflowValidationError: if the JSON is unreadable or the definition is invalid.
     """
     try:
-        text = Path(source).read_text(encoding="utf-8") if isinstance(source, Path) else source
+        text = Path(source).read_text(encoding="utf-8-sig") if isinstance(source, Path) else source
         return WorkflowDefinition.model_validate_json(text)
     except OSError as exc:
         raise WorkflowValidationError([f"cannot read {source}: {exc}"]) from exc

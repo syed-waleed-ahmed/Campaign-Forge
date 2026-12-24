@@ -298,10 +298,12 @@ class WorkflowEngine:
         approved: bool = True,
         edited_data: Mapping[str, Any] | None = None,
         comment: str | None = None,
+        limits: BudgetLimits | None = None,
     ) -> RunResult:
         """Approve (optionally with edits) or reject a step that waits for a human.
 
-        Approval continues the run. Rejection cancels it.
+        Approval continues the run, within ``limits`` if given (a new budget for this
+        execution session, as in :meth:`resume`). Rejection cancels it.
         """
         scope = scope or Scope.local()
         record = self._store.load(run_id, scope)
@@ -329,6 +331,8 @@ class WorkflowEngine:
         state.status = StepStatus.SUCCEEDED
         state.detail = comment or "approved"
         self._publish_direct(record, EventType.STEP_FINISHED, f"{step_id} approved", step_id)
+        if limits is not None:
+            record.limits = limits
         if record.status is RunStatus.WAITING_FOR_APPROVAL:
             record.set_status(RunStatus.RUNNING, f"step {step_id} approved")
             self._store.save(record)

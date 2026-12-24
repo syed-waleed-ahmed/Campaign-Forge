@@ -30,6 +30,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..config import Settings, isolated_settings
+from ..core.budget import BudgetLimits
 from ..domain.artifacts import Artifact
 from ..domain.brand import BrandProfile
 from ..domain.scope import Scope
@@ -154,10 +155,50 @@ class AppSession:
         return run_id
 
     def resume(self, run_id: str) -> None:
-        self.service.resume(run_id, scope=self.scope)
+        """Continue a run. On the deployment's key it gets what is left of its caps.
+
+        Raises:
+            LiveQuotaError: if the run has used up its caps on the deployment's key.
+            RunStateError: if the run is executing already.
+        """
+        limits = self._remaining_budget(run_id, needs_calls=True)
+        self.service.resume(run_id, scope=self.scope, limits=limits)
 
     def approve(self, run_id: str, step_id: str, *, approved: bool, comment: str = "") -> None:
-        self.service.approve(run_id, step_id, scope=self.scope, approved=approved, comment=comment)
+        # A run may finish after its last approval without another model call.
+        limits = self._remaining_budget(run_id, needs_calls=False)
+        self.service.approve(
+            run_id,
+            step_id,
+            scope=self.scope,
+            approved=approved,
+            comment=comment,
+            limits=limits,
+        )
+
+    def _remaining_budget(self, run_id: str, *, needs_calls: bool) -> BudgetLimits | None:
+        """What an owner-key run may still spend of its caps.
+
+        The engine gives every execution of a run a new budget. On the owner's key that
+        would let a visitor go on without end by resuming, so the caps hold for the whole
+        run there. ``None``: not capped (demo and local mode, or the visitor's own key).
+        """
+        if self.quota is None or not self.owner_key:
+            return None
+        record = self.engine.get(run_id, scope=self.scope)
+        caps = record.definition.limits
+        calls = caps.max_llm_calls - record.llm_calls
+        tokens = caps.max_total_tokens - record.usage.total_tokens
+        if needs_calls and (calls < 1 or tokens < 1):
+            cap = f"{caps.max_llm_calls} model calls"
+            if calls >= 1:
+                cap = f"{caps.max_total_tokens:,} tokens"
+            raise LiveQuotaError(
+                f"This run has used its {cap} on the demo key. Start a new run, or add your "
+                "own free Groq key to keep going."
+            )
+        left = {"max_llm_calls": max(calls, 1), "max_total_tokens": max(tokens, 1)}
+        return caps.model_copy(update=left)
 
     def cancel(self, run_id: str) -> RunRecord:
         return self.service.cancel(run_id, scope=self.scope)

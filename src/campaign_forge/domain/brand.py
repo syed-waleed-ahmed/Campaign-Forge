@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from collections.abc import Iterable
 from typing import Annotated
 
@@ -29,13 +30,32 @@ MAX_TERMS = 25
 Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
+MAX_SLUG_CHARS = 60
+
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+#: Differences in these characters do not make another brand.
+_SEPARATORS_RE = re.compile(r"[\s\-_.,:;!?'\"()\u2018\u2019\u201c\u201d]+")
 
 
 def brand_slug(name: str) -> str:
-    """The storage key for a brand name: lower-case words joined by hyphens."""
-    slug = _SLUG_RE.sub("-", name.casefold()).strip("-")[:60].strip("-")
-    return slug or "brand-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    """The key of a brand name: lower-case words joined by hyphens.
+
+    Two names share a key only if they differ in case, spacing or sentence
+    punctuation. When the key cannot show a letter or sign of the name (Müller and
+    Möller, C++ and C#), or the name is long, it ends with a short hash of the name.
+    """
+    plain = unicodedata.normalize("NFKC", name).casefold()
+    identity = _SEPARATORS_RE.sub("-", plain).strip("-") or plain
+    slug = _SLUG_RE.sub("-", plain).strip("-")
+    if slug == identity and len(slug) <= MAX_SLUG_CHARS:
+        return slug
+    return hashed_slug(slug or "brand", identity)
+
+
+def hashed_slug(slug: str, identity: str) -> str:
+    """``slug``, shortened if needed, with a short hash of ``identity`` at the end."""
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:8]
+    return f"{slug[: MAX_SLUG_CHARS - 9].strip('-')}-{digest}"
 
 
 def _dedupe(values: list[str]) -> list[str]:

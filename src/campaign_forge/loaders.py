@@ -21,7 +21,7 @@ def load_briefs(path: Path) -> list[CampaignBrief]:
             a brief that fails validation.
     """
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = path.read_text(encoding="utf-8-sig")
     except OSError as exc:
         raise ConfigurationError(f"Could not read briefs file {path}: {exc}") from exc
 

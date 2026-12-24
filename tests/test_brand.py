@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -103,6 +104,18 @@ def _engine(responder: Any = offline_responder) -> WorkflowEngine:
 # --------------------------------------------------------------------------- #
 # Domain
 # --------------------------------------------------------------------------- #
+def test_brands_with_different_names_have_different_slugs() -> None:
+    different = ["Müller", "Möller", "C++", "C#", "C", "ミズノ", "アシックス", "A" * 61, "A" * 62]
+    slugs = [brand_slug(name) for name in different]
+    assert len(set(slugs)) == len(different)
+    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
+    assert max(map(len, slugs)) <= 60
+    # Case, spacing and sentence punctuation do not make another brand.
+    for variant in ("müller", " MÜLLER ", "Mu\u0308ller", brand_slug("Müller")):
+        assert brand_slug(variant) == brand_slug("Müller")
+    assert brand_slug("St. John's") == brand_slug("st john s") == "st-john-s"
+
+
 def test_brand_slug_and_term_counts() -> None:
     assert brand_slug("  EcoSip Bottle! ") == "ecosip-bottle"
     assert brand_slug("!!!").startswith("brand-")

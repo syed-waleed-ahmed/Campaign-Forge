@@ -22,8 +22,8 @@ from ..config import SECRET_FIELDS, Settings
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact
 from ..domain.brand import BrandProfile
-from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
-from ..exceptions import CampaignForgeError
+from ..domain.sources import MAX_SOURCES, SourceBundle, SourceDocument
+from ..exceptions import CampaignForgeError, ConfigurationError
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.state import RunRecord, StepState
@@ -31,6 +31,7 @@ from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.base import ModelClass
 from ..providers.router import ProviderRouter
 from ..services.plans import customize as customize
+from ..tools.sources import source_document, text_document
 
 # The workflow graph is drawn like a blueline, the one-colour proof a client signs before
 # a job goes to press: ultramarine on white, steps filled in as they finish, red only for
@@ -306,6 +307,7 @@ def shift_headings(markdown: str, levels: int) -> str:
     A heading keeps its indentation and the quote or list markers before it. Fenced
     code is left alone (a fence closes only on a run of the same character at least as
     long as the one that opened it), and so is ``#tag`` text, which is not a heading.
+    An image becomes a link: showing a deliverable loads nothing from other sites.
     """
     out = []
     fence = ""
@@ -333,6 +335,8 @@ def shift_headings(markdown: str, levels: int) -> str:
                     + "#" * min(hashes + levels, 6)
                     + stripped[heading.end(2) :]
                 )
+        if not fence:
+            line = line.replace("![", "\\![")
         out.append(line)
     return "\n".join(out)
 
@@ -515,14 +519,32 @@ def parse_brand_json(raw: bytes | str) -> BrandProfile:
     return BrandProfile.model_validate(data)
 
 
-def text_sources(items: Sequence[tuple[str, str]]) -> SourceBundle | None:
-    """User-supplied text (pasted notes, uploaded files) as a source bundle, capped in size."""
-    documents = [
-        SourceDocument(name=name[:300] or "notes", content=text.strip()[:MAX_SOURCE_CHARS])
-        for name, text in items
-        if text.strip()
-    ]
-    return SourceBundle(documents=tuple(documents)) if documents else None
+def user_sources(
+    notes: str, files: Sequence[tuple[str, bytes]]
+) -> tuple[SourceBundle | None, list[str]]:
+    """Pasted notes and uploaded files as a source bundle, and what to tell the user.
+
+    The messages name every file that could not be read and every source that is used
+    only in part.
+    """
+    documents: list[SourceDocument] = []
+    messages: list[str] = []
+    if notes.strip():
+        documents.append(text_document("notes", notes))
+    for name, data in files:
+        try:
+            documents.append(source_document(name, data))
+        except ConfigurationError as exc:
+            messages.append(f"{exc} The run does not use this file.")
+    for document in documents:
+        if document.cut:
+            messages.insert(0, f"{document.name} is too long: the run uses the {document.cut}.")
+    if len(documents) > MAX_SOURCES:
+        unused = ", ".join(d.name for d in documents[MAX_SOURCES:])
+        messages.append(f"A run takes {MAX_SOURCES} sources. Not used: {unused}.")
+    if not documents:
+        return None, messages
+    return SourceBundle(documents=tuple(documents[:MAX_SOURCES])), messages
 
 
 def split_terms(text: str) -> list[str]:

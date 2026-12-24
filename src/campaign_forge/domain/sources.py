@@ -24,6 +24,13 @@ class SourceDocument(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SOURCE_CHARS)
     ]
     origin: str = Field(default="user", max_length=2000)
+    #: Set when the original was over the limit: "first 412 of 1,000 rows".
+    cut: str = Field(default="", max_length=200)
+
+    @property
+    def label(self) -> str:
+        """The name, with what was used of it when it is only a part."""
+        return f"{self.name} ({self.cut})" if self.cut else self.name
 
 
 class SourceBundle(BaseModel):

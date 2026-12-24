@@ -17,16 +17,17 @@ The same rules as wave 1 (ADR-011, ADR-026):
 
 from __future__ import annotations
 
-import csv
-import io
 import math
 import re
+from collections.abc import Callable
+from contextlib import suppress
 from statistics import NormalDist
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, model_validator
 
 from ..domain.provenance import Basis, Claim
+from ..domain.tables import decimal_mark, parse_number, parse_whole_number, read_table
 from .fields import (
     LeftOut,
     Long,
@@ -276,7 +277,8 @@ class ChannelMetrics(BaseModel):
     name: str
     impressions: int = Field(ge=0)
     clicks: int = Field(ge=0)
-    conversions: int = Field(ge=0)
+    #: Attribution models report fractions of a conversion.
+    conversions: int | float = Field(ge=0)
     spend: float = Field(ge=0)
     revenue: float | None = Field(default=None, ge=0)
     ctr: float | None = None
@@ -303,47 +305,74 @@ _COLUMNS = {
     "spend": ("spend", "cost", "amount spent"),
     "revenue": ("revenue", "sales", "conversion value"),
 }
+#: The row that exports add below the data. Counting it would double every total.
+_TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(\-].*)?", re.IGNORECASE)
 
 
 def parse_performance_csv(text: str) -> list[ChannelMetrics]:
     """Rows of channel metrics from a CSV with a header row. Revenue is optional.
 
+    The separator and the way numbers are written are taken from the file, so
+    ``12,50`` in a semicolon-separated export is 12.5. A final "Total" row is left out.
+
     Raises:
         ValueError: with the missing columns, or the first malformed row.
     """
-    reader = csv.DictReader(io.StringIO(text.strip()))
-    headers = {h.strip().casefold(): h for h in reader.fieldnames or []}
-    found = {
-        field: next((headers[a] for a in aliases if a in headers), None)
+    separator, table = read_table(text)
+    if not table:
+        raise ValueError("performance CSV has no data rows")
+    headers = {name.casefold(): index for index, name in reversed([*enumerate(table[0])])}
+    columns = {
+        field: next(headers[a] for a in aliases if a in headers)
         for field, aliases in _COLUMNS.items()
+        if any(a in headers for a in aliases)
     }
-    missing = [f for f in ("name", "impressions", "clicks", "conversions", "spend") if not found[f]]
+    missing = [f for f in _COLUMNS if f not in columns and f != "revenue"]
     if missing:
         raise ValueError(f"performance CSV is missing column(s): {', '.join(missing)}")
-    columns = {field: header for field, header in found.items() if header}
+    records = [
+        {field: row[index] if index < len(row) else "" for field, index in columns.items()}
+        for row in table[1:]
+    ]
+    whole = [r[field] for r in records for field in ("impressions", "clicks")]
+    amounts = [r[field] for r in records for field in columns if field != "name"]
+    try:
+        mark = decimal_mark(amounts, whole, separator)
+    except ValueError as exc:
+        raise ValueError(f"performance CSV: {exc}") from exc
     rows = []
-    for number, row in enumerate(reader, start=2):
+    for number, record in enumerate(records, start=2):
         try:
-
-            def num(field: str, row: dict[str, str] = row) -> float:
-                return float(str(row[columns[field]]).replace(",", "").replace("$", "").strip())
-
-            revenue = columns.get("revenue")
-            rows.append(
-                ChannelMetrics(
-                    name=str(row[columns["name"]]).strip() or f"row {number}",
-                    impressions=int(num("impressions")),
-                    clicks=int(num("clicks")),
-                    conversions=int(num("conversions")),
-                    spend=num("spend"),
-                    revenue=num("revenue") if revenue and str(row[revenue]).strip() else None,
-                )
-            )
-        except (TypeError, ValueError) as exc:
+            rows.append(_metrics(record, mark, number))
+        except ValueError as exc:
             raise ValueError(f"performance CSV row {number} is not valid: {exc}") from exc
     if not rows:
         raise ValueError("performance CSV has no data rows")
-    return rows
+    return [r for r in rows if not _TOTAL_ROW_RE.fullmatch(r.name)] or rows
+
+
+def _metrics(record: dict[str, str], mark: str, number: int) -> ChannelMetrics:
+    def read(field: str, parse: Callable[[str, str], float]) -> float:
+        try:
+            return parse(record[field], mark)
+        except ValueError as exc:
+            raise ValueError(f"{field}: {exc}") from exc
+
+    conversions = read("conversions", parse_number)
+    return ChannelMetrics(
+        name=record["name"] or f"row {number}",
+        impressions=int(read("impressions", parse_whole_number)),
+        clicks=int(read("clicks", parse_whole_number)),
+        conversions=int(conversions) if conversions.is_integer() else conversions,
+        spend=read("spend", parse_number),
+        revenue=read("revenue", parse_number) if record.get("revenue") else None,
+    )
+
+
+def _tidy(value: float) -> int | float:
+    """``value`` without the noise of adding fractions: 19.5, and 19 instead of 19.0."""
+    rounded = round(value, 4)
+    return int(rounded) if float(rounded).is_integer() else rounded
 
 
 def totals(rows: list[ChannelMetrics]) -> ChannelMetrics:
@@ -352,7 +381,7 @@ def totals(rows: list[ChannelMetrics]) -> ChannelMetrics:
         name="Total",
         impressions=sum(r.impressions for r in rows),
         clicks=sum(r.clicks for r in rows),
-        conversions=sum(r.conversions for r in rows),
+        conversions=_tidy(sum(r.conversions for r in rows)),
         spend=round(sum(r.spend for r in rows), 2),
         revenue=round(sum(r.revenue or 0 for r in rows), 2) if has_revenue else None,
     )
@@ -383,7 +412,7 @@ class PerformanceReport(BaseModel):
     def to_markdown(self) -> str:
         def row(m: ChannelMetrics) -> str:
             return (
-                f"| {cell(m.name)} | {m.impressions:,} | {m.clicks:,} | {m.conversions:,} | "
+                f"| {cell(m.name)} | {m.impressions:,} | {m.clicks:,} | {_count(m.conversions)} | "
                 f"{_money(m.spend)} | {_pct(m.ctr)} | {_pct(m.cvr)} | {_money(m.cpc)} | "
                 f"{_money(m.cpa)} | {_x(m.roas)} |"
             )
@@ -398,6 +427,10 @@ class PerformanceReport(BaseModel):
             f"{table}\n\n{self.summary}\n\n**Insights:**\n{insights}\n\n"
             f"**Recommendations:**\n{actions}"
         )
+
+
+def _count(value: float) -> str:
+    return f"{value:,}" if float(value).is_integer() else f"{value:,.2f}".rstrip("0")
 
 
 def _pct(value: float | None) -> str:
@@ -718,18 +751,24 @@ class KeywordPlan(BaseModel):
 
 def keyword_volumes(text: str) -> dict[str, int]:
     """Keyword volumes from a user CSV with ``keyword`` and ``volume`` columns."""
-    reader = csv.DictReader(io.StringIO(text.strip()))
-    headers = {h.strip().casefold(): h for h in reader.fieldnames or []}
-    key = headers.get("keyword") or headers.get("query") or headers.get("term")
-    volume = headers.get("volume") or headers.get("search volume") or headers.get("monthly volume")
-    if not key or not volume:
+    try:
+        _, table = read_table(text)
+    except ValueError:
+        return {}
+    header = [name.casefold() for name in table[0]] if table else []
+    key = next((header.index(n) for n in ("keyword", "query", "term") if n in header), None)
+    names = ("volume", "search volume", "monthly volume")
+    volume = next((header.index(n) for n in names if n in header), None)
+    if key is None or volume is None:
         return {}
     volumes = {}
-    for row in reader:
-        word = str(row[key]).strip().casefold()
-        raw = str(row[volume]).replace(",", "").strip()
-        if word and raw.isdigit():
-            volumes[word] = int(raw)
+    for row in table[1:]:
+        if len(row) <= max(key, volume) or not row[key]:
+            continue
+        with suppress(ValueError):  # "n/a", or a range such as 1K-10K
+            count = parse_whole_number(row[volume])
+            if count >= 0:
+                volumes[row[key].casefold()] = count
     return volumes
 
 

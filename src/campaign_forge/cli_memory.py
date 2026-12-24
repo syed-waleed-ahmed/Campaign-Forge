@@ -41,7 +41,7 @@ def load_brand(value: str, settings: Settings) -> BrandProfile:
     path = Path(value)
     if value.endswith(".json") or path.is_file():
         try:
-            return BrandProfile.model_validate_json(path.read_text(encoding="utf-8"))
+            return BrandProfile.model_validate_json(path.read_text(encoding="utf-8-sig"))
         except OSError as exc:
             raise ConfigurationError(f"Cannot read brand file {value}: {exc}") from exc
         except ValidationError as exc:

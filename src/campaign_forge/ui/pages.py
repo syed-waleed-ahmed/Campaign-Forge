@@ -47,6 +47,7 @@ from ..services.lab import (
     load_dataset,
     run_benchmark,
 )
+from ..tools.sources import decode_text
 from .session import AppSession, Deployment
 from .views import (
     EXAMPLE_BRIEF,
@@ -72,8 +73,8 @@ from .views import (
     split_terms,
     step_rows,
     template_ids,
-    text_sources,
     usage_summary,
+    user_sources,
 )
 
 SESSION_KEY = "campaign_forge_session"
@@ -378,10 +379,10 @@ def _sources_input(prefix: str) -> Any:
         accept_multiple_files=True,
         key=f"{prefix}-sources",
     )
-    items = [("notes", notes)] + [
-        (f.name, f.getvalue().decode("utf-8", errors="replace")) for f in files or []
-    ]
-    return text_sources(items)
+    sources, messages = user_sources(notes, [(f.name, f.getvalue()) for f in files or []])
+    for message in messages:
+        st.warning(message)
+    return sources
 
 
 def _plan_controls(definition: WorkflowDefinition, prefix: str) -> WorkflowDefinition:
@@ -626,10 +627,7 @@ def _render_record(session: AppSession, record: RunRecord) -> None:
                 if is_brand and st.button(
                     "Save this brand to Brand Memory", key=f"save-brand-{run_id}"
                 ):
-                    stored = session.memory.save_brand(
-                        session.scope, artifact.as_model(BrandProfile)
-                    )
-                    st.success(f"Saved brand {stored.name}.")
+                    _save_brand(session, partial(artifact.as_model, BrandProfile))
 
     st.subheader("Download")
     _downloads(
@@ -712,9 +710,13 @@ def render_history() -> None:
     with notes_tab:
         text = st.text_area("New note", key="history-note")
         if st.button("Save note", key="history-save-note", disabled=not text.strip()):
-            title = " ".join(text.split()[:8])
-            session.memory.add_document(session.scope, "note", title, text)
-            st.success("Note saved.")
+            title = " ".join(text.split()[:8])[:80]
+            try:
+                session.memory.add_document(session.scope, "note", title, text)
+            except CampaignForgeError as exc:
+                st.error(str(exc))
+            else:
+                st.success("Note saved.")
         for document in session.memory.list_documents(session.scope, kind="note"):
             with st.expander(document.title):
                 st.text(document.text)
@@ -858,7 +860,7 @@ def render_workflow_builder() -> None:
         uploaded = st.file_uploader("Workflow definition (JSON)", type=["json"], key="builder-file")
         if uploaded is not None:
             try:
-                definition = load_definition(uploaded.getvalue().decode("utf-8", errors="replace"))
+                definition = load_definition(decode_text(uploaded.getvalue()))
                 st.caption(f"Using the uploaded definition: {uploaded.name}")
             except WorkflowValidationError as exc:
                 st.error("Invalid definition:\n\n" + "\n".join(f"- {p}" for p in exc.problems))

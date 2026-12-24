@@ -8,7 +8,8 @@
 * **HTML:** the Markdown rendered by ``markdown-it-py`` with **raw HTML
   disabled**, so model-written text cannot inject markup or scripts. Link
   targets are validated by markdown-it, which refuses ``javascript:`` and
-  similar schemes. The page has no external resources.
+  similar schemes. An image becomes a link, so opening the page loads nothing
+  from other sites.
 
 Simulated runs (the offline demo responder) are labeled SIMULATED in every format.
 """
@@ -117,7 +118,8 @@ def run_json(record: RunRecord) -> str:
 
 def markdown_to_html(markdown: str) -> str:
     """Render Markdown to an HTML fragment with raw HTML disabled (safe for model text)."""
-    renderer = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+    renderer = MarkdownIt("commonmark", {"html": False})
+    renderer.enable(["table", "strikethrough"]).disable("image")
     return str(renderer.render(markdown))
 
 

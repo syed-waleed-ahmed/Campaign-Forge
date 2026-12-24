@@ -1,64 +1,107 @@
-"""Loading user-supplied sources (files and URLs) and turning them into evidence."""
+"""Loading user-supplied sources (files and URLs) and turning them into evidence.
+
+The command line and the dashboard read files with the same function,
+:func:`source_document`. A document longer than the limit is shortened, and its
+``cut`` field says how much was used, so nobody takes a part for the whole.
+"""
 
 from __future__ import annotations
 
-import csv
-import io
+import codecs
 import json
 from collections.abc import Iterable
-from itertools import islice
 from pathlib import Path
 
 from ..domain.provenance import Evidence
 from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
+from ..domain.tables import read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
 from .fetch import SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
-CSV_MAX_ROWS = 200
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown"}
 
 
-def _clip(text: str) -> str:
-    return text if len(text) <= MAX_SOURCE_CHARS else text[: MAX_SOURCE_CHARS - 3] + "..."
+def decode_text(data: bytes) -> str:
+    """Text as editors and Excel save it: UTF-8 (with or without a mark), UTF-16 or Windows."""
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
 
 
-def _csv_text(raw: str) -> str:
-    reader = csv.reader(io.StringIO(raw))
-    rows = [", ".join(cell.strip() for cell in row) for row in islice(reader, CSV_MAX_ROWS)]
-    return "\n".join(rows)
+def text_document(name: str, text: str, origin: str = "user") -> SourceDocument:
+    """A source document from plain text, shortened to the limit if necessary."""
+    text = text.strip()
+    cut = ""
+    if len(text) > MAX_SOURCE_CHARS:
+        cut = f"first {MAX_SOURCE_CHARS:,} of {len(text):,} characters"
+        text = text[: MAX_SOURCE_CHARS - 3] + "..."
+    return SourceDocument(name=name[:300], content=text, origin=origin, cut=cut)
+
+
+def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
+    """The table with its quotes kept, cut after a whole row if it is too long."""
+    separator, rows = read_table(raw)
+    kept: list[str] = []
+    size = 0
+    for row in rows:
+        line = table_line(row, separator)
+        size += len(line)
+        if size > MAX_SOURCE_CHARS:
+            break
+        kept.append(line)
+    if len(kept) < 2 <= len(rows) or not kept:  # one row alone is over the limit
+        return text_document(name, raw, origin)
+    data_rows = len(rows) - 1
+    cut = "" if len(kept) == len(rows) else f"first {len(kept) - 1:,} of {data_rows:,} rows"
+    return SourceDocument(name=name[:300], content="".join(kept), origin=origin, cut=cut)
+
+
+def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocument:
+    """A source document from the bytes of a ``.txt``, ``.md``, ``.csv`` or ``.json`` file.
+
+    Raises:
+        ConfigurationError: if the file is empty, too large, or cannot be read as its type.
+    """
+    suffix = Path(name).suffix.lower()
+    if suffix not in _TEXT_SUFFIXES | {".csv", ".json"}:
+        raise ConfigurationError(
+            f"{name}: unsupported source type {suffix!r} (txt, md, csv, json)."
+        )
+    if len(data) > MAX_FILE_BYTES:
+        raise ConfigurationError(f"{name} is larger than {MAX_FILE_BYTES} bytes.")
+    raw = decode_text(data)
+    if not raw.strip():
+        raise ConfigurationError(f"{name} is empty.")
+    if suffix == ".csv":
+        try:
+            return _csv_document(name, raw, origin)
+        except ValueError as exc:
+            raise ConfigurationError(f"{name}: {exc}") from exc
+    if suffix == ".json":
+        try:
+            raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=1)
+        except json.JSONDecodeError as exc:
+            raise ConfigurationError(f"{name} is not valid JSON: {exc}") from exc
+    return text_document(name, raw, origin)
 
 
 def load_source_file(path: Path) -> SourceDocument:
-    """A source document from a ``.txt``, ``.md``, ``.csv`` or ``.json`` file.
+    """A source document from a ``.txt``, ``.md``, ``.csv`` or ``.json`` file on disk.
 
     Raises:
         ConfigurationError: if the file is missing, too large, or an unsupported type.
     """
-    suffix = path.suffix.lower()
-    if suffix not in _TEXT_SUFFIXES | {".csv", ".json"}:
-        raise ConfigurationError(
-            f"{path}: unsupported source type {suffix!r} (txt, md, csv, json)."
-        )
     try:
-        size = path.stat().st_size
-        if size > MAX_FILE_BYTES:
+        if path.stat().st_size > MAX_FILE_BYTES:
             raise ConfigurationError(f"{path} is larger than {MAX_FILE_BYTES} bytes.")
-        raw = path.read_text(encoding="utf-8", errors="replace")
+        data = path.read_bytes()
     except OSError as exc:
         raise ConfigurationError(f"Cannot read source {path}: {exc}") from exc
-    if suffix == ".csv":
-        text = _csv_text(raw)
-    elif suffix == ".json":
-        try:
-            text = json.dumps(json.loads(raw), ensure_ascii=False, indent=1)
-        except json.JSONDecodeError as exc:
-            raise ConfigurationError(f"{path} is not valid JSON: {exc}") from exc
-    else:
-        text = raw
-    if not text.strip():
-        raise ConfigurationError(f"{path} is empty.")
-    return SourceDocument(name=path.name, content=_clip(text), origin=f"file:{path.name}")
+    return source_document(path.name, data, origin=f"file:{path.name}")
 
 
 def load_source_url(url: str, fetcher: SafeFetcher) -> SourceDocument:
@@ -71,7 +114,7 @@ def load_source_url(url: str, fetcher: SafeFetcher) -> SourceDocument:
         final_url, title, text = fetcher.fetch_text(url)
     except ToolError as exc:
         raise ConfigurationError(f"Source {url}: {exc}") from exc
-    return SourceDocument(name=title[:300], content=_clip(text), origin=final_url)
+    return text_document(title, text, origin=final_url)
 
 
 def load_sources(items: Iterable[str], fetcher: SafeFetcher | None = None) -> SourceBundle:

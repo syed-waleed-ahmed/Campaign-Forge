@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -272,7 +273,13 @@ def cmd_execute(args: argparse.Namespace, console: Console, settings: Settings) 
     if args.sources:
         if definition.input_kind("sources") is None:
             raise ConfigurationError(f"Workflow {definition.id!r} does not accept --sources.")
-        inputs["sources"] = load_sources(args.sources)
+        sources = load_sources(args.sources)
+        for document in sources.documents:
+            if document.cut:
+                # stderr: with --json, stdout holds the result only.
+                notice = f"{document.name} is too long: the run uses the {document.cut}."
+                print(notice, file=sys.stderr)
+        inputs["sources"] = sources
     if args.brand:
         if definition.input_kind("brand") is None:
             raise ConfigurationError(f"Workflow {definition.id!r} does not accept --brand.")
