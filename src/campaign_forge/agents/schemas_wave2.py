@@ -306,7 +306,9 @@ _COLUMNS = {
     "revenue": ("revenue", "sales", "conversion value"),
 }
 #: The row that exports add below the data. Counting it would double every total.
-_TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(\-].*)?", re.IGNORECASE)
+_TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(].*)?", re.IGNORECASE)
+#: "Total - all campaigns" is such a row too, but "Total-Energies" is a name.
+_MAYBE_TOTAL_RE = re.compile(r"(?:grand )?totals?\s*-.*", re.IGNORECASE)
 
 
 def parse_performance_csv(text: str) -> list[ChannelMetrics]:
@@ -348,7 +350,18 @@ def parse_performance_csv(text: str) -> list[ChannelMetrics]:
             raise ValueError(f"performance CSV row {number} is not valid: {exc}") from exc
     if not rows:
         raise ValueError("performance CSV has no data rows")
-    return [r for r in rows if not _TOTAL_ROW_RE.fullmatch(r.name)] or rows
+    return _without_totals(rows) or rows
+
+
+def _without_totals(rows: list[ChannelMetrics]) -> list[ChannelMetrics]:
+    rows = [r for r in rows if not _TOTAL_ROW_RE.fullmatch(r.name)]
+    named = [r for r in rows if not _MAYBE_TOTAL_RE.fullmatch(r.name)]
+    sums = (sum(r.impressions for r in named), sum(r.clicks for r in named))
+    return [
+        r
+        for r in rows
+        if not (_MAYBE_TOTAL_RE.fullmatch(r.name) and (r.impressions, r.clicks) == sums)
+    ]
 
 
 def _metrics(record: dict[str, str], mark: str, number: int) -> ChannelMetrics:
@@ -371,8 +384,8 @@ def _metrics(record: dict[str, str], mark: str, number: int) -> ChannelMetrics:
 
 def _tidy(value: float) -> int | float:
     """``value`` without the noise of adding fractions: 19.5, and 19 instead of 19.0."""
-    rounded = round(value, 4)
-    return int(rounded) if float(rounded).is_integer() else rounded
+    rounded = float(f"{value:.12g}")
+    return int(rounded) if rounded.is_integer() else rounded
 
 
 def totals(rows: list[ChannelMetrics]) -> ChannelMetrics:
@@ -430,7 +443,7 @@ class PerformanceReport(BaseModel):
 
 
 def _count(value: float) -> str:
-    return f"{value:,}" if float(value).is_integer() else f"{value:,.2f}".rstrip("0")
+    return f"{value:,}" if float(value).is_integer() else f"{value:,.2f}".rstrip("0").rstrip(".")
 
 
 def _pct(value: float | None) -> str:
@@ -752,7 +765,7 @@ class KeywordPlan(BaseModel):
 def keyword_volumes(text: str) -> dict[str, int]:
     """Keyword volumes from a user CSV with ``keyword`` and ``volume`` columns."""
     try:
-        _, table = read_table(text)
+        separator, table = read_table(text)
     except ValueError:
         return {}
     header = [name.casefold() for name in table[0]] if table else []
@@ -761,14 +774,18 @@ def keyword_volumes(text: str) -> dict[str, int]:
     volume = next((header.index(n) for n in names if n in header), None)
     if key is None or volume is None:
         return {}
+    cells = [(row[key], row[volume]) for row in table[1:] if len(row) > max(key, volume)]
+    counts = [count for _, count in cells]
+    try:
+        marks = [decimal_mark(counts, counts, separator)]
+    except ValueError:  # written in two ways: use what means the same in both
+        marks = [".", ","]
     volumes = {}
-    for row in table[1:]:
-        if len(row) <= max(key, volume) or not row[key]:
-            continue
+    for keyword, cell_text in cells:
         with suppress(ValueError):  # "n/a", or a range such as 1K-10K
-            count = parse_whole_number(row[volume])
-            if count >= 0:
-                volumes[row[key].casefold()] = count
+            values = {parse_whole_number(cell_text, mark) for mark in marks}
+            if keyword and len(values) == 1 and min(values) >= 0:
+                volumes[keyword.casefold()] = min(values)
     return volumes
 
 

@@ -161,19 +161,21 @@ class AppSession:
             LiveQuotaError: if the run has used up its caps on the deployment's key.
             RunStateError: if the run is executing already.
         """
-        limits = self._remaining_budget(run_id, needs_calls=True)
-        self.service.resume(run_id, scope=self.scope, limits=limits)
+        self.service.resume(
+            run_id,
+            scope=self.scope,
+            limits=lambda: self._remaining_budget(run_id, needs_calls=True),
+        )
 
     def approve(self, run_id: str, step_id: str, *, approved: bool, comment: str = "") -> None:
-        # A run may finish after its last approval without another model call.
-        limits = self._remaining_budget(run_id, needs_calls=False)
         self.service.approve(
             run_id,
             step_id,
             scope=self.scope,
             approved=approved,
             comment=comment,
-            limits=limits,
+            # A run may finish after its last approval without another model call.
+            limits=lambda: self._remaining_budget(run_id, needs_calls=False),
         )
 
     def _remaining_budget(self, run_id: str, *, needs_calls: bool) -> BudgetLimits | None:
@@ -187,8 +189,8 @@ class AppSession:
             return None
         record = self.engine.get(run_id, scope=self.scope)
         caps = record.definition.limits
-        calls = caps.max_llm_calls - record.llm_calls
-        tokens = caps.max_total_tokens - record.usage.total_tokens
+        calls = max(caps.max_llm_calls - record.llm_calls, 0)
+        tokens = max(caps.max_total_tokens - record.usage.total_tokens, 0)
         if needs_calls and (calls < 1 or tokens < 1):
             cap = f"{caps.max_llm_calls} model calls"
             if calls >= 1:
@@ -197,7 +199,7 @@ class AppSession:
                 f"This run has used its {cap} on the demo key. Start a new run, or add your "
                 "own free Groq key to keep going."
             )
-        left = {"max_llm_calls": max(calls, 1), "max_total_tokens": max(tokens, 1)}
+        left = {"max_llm_calls": calls if tokens else 0, "max_total_tokens": tokens}
         return caps.model_copy(update=left)
 
     def cancel(self, run_id: str) -> RunRecord:

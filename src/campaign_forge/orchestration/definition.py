@@ -176,6 +176,8 @@ class WorkflowDefinition(BaseModel):
     @model_validator(mode="after")
     def _check_structure(self) -> WorkflowDefinition:
         problems: list[str] = []
+        if self.limits.max_llm_calls < 1 or self.limits.max_total_tokens < 1:
+            problems.append("limits must allow at least one model call and one token")
         ids = [s.id for s in self.steps]
         duplicates = sorted({i for i in ids if ids.count(i) > 1})
         if duplicates:

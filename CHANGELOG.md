@@ -9,15 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A quoted number with a thousands separator in a CSV source, such as `"10,000"`, became two cells: 10 impressions, and every later column moved by one. Quotes are now kept. The dashboard and the command line read files with the same code.
-- CSV files from other countries are read as written: cells separated by semicolons, tabs or bars, and `1.234,50` as 1234.5. Before, `12,50` was 1250. A file that mixes both ways to write numbers is refused.
-- Only the first 199 rows of a CSV were used, and nothing said so. Files are now used up to 20,000 characters, cut after a whole row, and the dashboard, the command line and the performance report say how much was used.
+- CSV files from other countries are read as written: cells separated by semicolons, tabs or bars, and `1.234,50` as 1234.5. Before, `12,50` was 1250. A file that mixes both ways to write numbers is refused. Keyword volumes follow the same rules.
+- Only the first 199 rows of a CSV were used, and nothing said so. Files are now used up to 20,000 characters, cut after a whole row, and the dashboard, the command line and the performance report say how much was used. The command line also shows each step's notes, such as how much of a source the step read.
 - Conversions keep their fractions (12.5 was 12), and the "Total" row of an export is no longer counted as a channel, which doubled every total.
 - Files saved by Excel as "CSV UTF-8", as Unicode text or in the Windows encoding keep their first column and their umlauts. JSON briefs, brands and workflow definitions with a byte order mark load too.
 - Brands whose names differ only in a special character (Müller and Möller, C++ and C#), or after the 60th character, no longer overwrite each other. Stored brands stay readable.
-- On the public demo, resuming a run on the deployment's key gave it a new budget each time. The per-run caps now hold for the whole run. Runs on a visitor's own key are not affected.
+- On the public demo, resuming a run on the deployment's key gave it a new budget each time. The per-run caps now hold for the whole run, also when a step is approved. Runs on a visitor's own key are not affected.
 - Resuming a run that is still executing is refused. It replaced the running one in the app's list and recorded an error for it.
 - An unreadable file, more than ten sources, or a very long note shows a message instead of breaking the page.
-- A deliverable on the page or in the HTML export no longer loads images from other sites. They appear as links.
+- A deliverable on the page or in the HTML export no longer loads images from other sites. They appear as links, and a linked image keeps the target of its link.
 
 ## [2.1.3] - 2026-12-24
 

@@ -221,6 +221,37 @@ def test_a_deliverable_on_the_page_loads_no_images_from_other_sites() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        (r"\![already text](https://t.test/p)", r"\![already text](https://t.test/p)"),
+        (r"\\![x](https://t.test/p)", r"\\\![x](https://t.test/p)"),
+        ("Write `![alt](url)` here", "Write `![alt](url)` here"),
+        ("Example:\n\n    ![alt](url)", "Example:\n\n    ![alt](url)"),
+        ("Text\n    ![x](https://t.test/p)", "Text\n    \\![x](https://t.test/p)"),
+        ("1. a\n   ```\n![x](https://t.test/p)", "1. a\n   ```\n\\![x](https://t.test/p)"),
+        ("| a |\n|---|\n| ![x](y) |", "| a |\n|---|\n| \\![x](y) |"),
+        (">" * 30 + " ![x](y)", ">" * 30 + " \\![x](y)"),
+        ("[" * 30 + "![x](y)", "[" * 30 + "\\![x](y)"),
+        ("[![Buy now](https://t.test/b.png)](https://shop.test)", "[Buy now](https://shop.test)"),
+        ("a\r![x](y)", "a\n\\![x](y)"),
+    ],
+)
+def test_only_real_images_are_changed(text: str, shown: str) -> None:
+    assert views.link_images(text) == shown
+
+
+def test_the_html_export_links_images_and_keeps_the_target_of_a_linked_one() -> None:
+    rendered = markdown_to_html(
+        "![a <b>](https://t.test/p?x=1&y=2)\n\n![](https://t.test/q)\n\n"
+        "[![Buy now](https://t.test/b.png)](https://shop.test/checkout)"
+    )
+    assert "<img" not in rendered
+    assert '<a href="https://t.test/p?x=1&amp;y=2">a &lt;b&gt;</a>' in rendered
+    assert '<a href="https://t.test/q">https://t.test/q</a>' in rendered
+    assert '<a href="https://shop.test/checkout">Buy now</a>' in rendered
+
+
 def test_shift_headings_keeps_nested_fences_closed_only_by_their_own() -> None:
     text = "````md\n```\n# inside the outer fence\n```\n````\n# After"
     assert views.shift_headings(text, 3).split("\n") == [

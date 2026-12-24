@@ -85,7 +85,7 @@ Every error has the same shape:
 | 401 | `unauthorized` | Missing or invalid `X-API-Key`, or no keys configured |
 | 403 | `provider_not_allowed` | `FREE_ONLY` refused the configured provider |
 | 404 | `not_found` | Unknown agent, workflow or run, including one owned by another key |
-| 409 | `conflict` | An illegal state change, such as cancelling a completed run |
+| 409 | `conflict` | An illegal state change, such as cancelling a completed run or resuming one that is still executing |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem) |
 | 429 | `rate_limited` | A per-key limit was hit |
 | 503 | `at_capacity` | Too many runs executing at once |

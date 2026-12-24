@@ -21,12 +21,16 @@ from ..exceptions import BudgetExceededError
 
 
 class BudgetLimits(BaseModel):
-    """Configurable ceilings for one run (defaults from docs/ARCHITECTURE.md T5)."""
+    """Configurable ceilings for one run (defaults from docs/ARCHITECTURE.md T5).
+
+    Zero calls or tokens is what a run gets that has used up its caps. A workflow
+    definition needs at least one of each.
+    """
 
     model_config = ConfigDict(frozen=True)
 
-    max_llm_calls: int = Field(default=40, ge=1, le=1000)
-    max_total_tokens: int = Field(default=60_000, ge=1, le=10_000_000)
+    max_llm_calls: int = Field(default=40, ge=0, le=1000)
+    max_total_tokens: int = Field(default=60_000, ge=0, le=10_000_000)
     max_wall_seconds: float = Field(default=600.0, gt=0.0, le=86_400.0)
     max_revisions: int = Field(default=10, ge=0, le=100)
     max_repairs: int = Field(default=10, ge=0, le=100)

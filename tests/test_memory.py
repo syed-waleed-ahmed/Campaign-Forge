@@ -107,6 +107,39 @@ def test_brands_stored_by_an_older_version_are_still_found(store: SqliteMemorySt
     assert [b.name for b in store.list_brands(ALICE)] == ["C"]
 
 
+def _older_brands(store: SqliteMemoryStore, *stored: tuple[str, str]) -> None:
+    """Brands (key, name) as earlier versions stored them."""
+    for number, (slug, name) in enumerate(stored):
+        store.save_brand(ALICE, _brand(f"Placeholder {number}", voice=f"The voice of {slug}."))
+        with store._tx() as conn:
+            conn.execute(
+                "UPDATE brands SET slug = ?, name = ?, "
+                "profile_json = json_set(profile_json, '$.name', ?) WHERE slug = ?",
+                (slug, name, name, f"placeholder-{number}"),
+            )
+
+
+def test_older_brands_whose_names_look_the_same_stay_apart(
+    store: SqliteMemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    composed, decomposed = "M\u00fcller", "Mu\u0308ller"  # one letter, or u and two dots
+    _older_brands(store, ("m-ller", composed), ("mu-ller", decomposed))
+    assert store.get_brand(ALICE, composed).voice == "The voice of m-ller."
+    assert store.get_brand(ALICE, decomposed).voice == "The voice of mu-ller."
+    monkeypatch.setattr(memory_sqlite, "MAX_BRANDS_PER_SCOPE", 2)
+    with pytest.raises(MemoryStoreError, match="already stores 2 brands"):
+        store.save_brand(ALICE, _brand("Aqua"))
+    store.delete_brand(ALICE, decomposed)
+    assert [b.voice for b in store.list_brands(ALICE)] == ["The voice of m-ller."]
+
+
+def test_a_new_brand_never_takes_a_key_in_use(store: SqliteMemoryStore) -> None:
+    _older_brands(store, ("c", "C++"))
+    store.save_brand(ALICE, _brand("C-2e7d2c03"))  # the key "C" would fall back to
+    store.save_brand(ALICE, _brand("C"))
+    assert [b.name for b in store.list_brands(ALICE)] == ["C", "C++", "C-2e7d2c03"]
+
+
 def test_brand_limit_and_unstorable_profiles(
     store: SqliteMemoryStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -64,6 +64,7 @@ from .views import (
     evidence_rows,
     graph_alt,
     health_rows,
+    link_images,
     parse_brand_json,
     parse_brief_json,
     plan_rows,
@@ -740,7 +741,7 @@ def render_brand_memory() -> None:
         name = _choose("Stored brands", [b.name for b in brands], key="brand-selected")
         brand = next((b for b in brands if b.name == name), brands[0])
         with st.container(border=True):
-            st.markdown(brand.to_markdown())
+            st.markdown(link_images(brand.to_markdown()))
         cols = st.columns(4)
         cols[0].download_button(
             "Download JSON",

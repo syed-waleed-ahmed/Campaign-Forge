@@ -71,7 +71,7 @@ All values are configurable (ADR-037). The Session 0 plan proposed 20,000 tokens
 | Input size | v1 brief bounds; uploads capped by size and type | - |
 | Visitor key handling | Session memory only; masked input; never logged | - |
 
-- **How the caps apply.** Per-run caps tighten the plan's budget and never loosen it, and they are applied again when the run starts, whatever the page sent. A run that reaches a cap pauses with its finished steps kept. Starts refused by a cap or a full slot are not counted.
+- **How the caps apply.** Per-run caps tighten the plan's budget and never loosen it, and they are applied again when the run starts, whatever the page sent. A run that reaches a cap pauses with its finished steps kept. On the owner's key the caps hold for the whole run, so a resumed or approved run gets only what is left, and nothing once a cap is used up; on a visitor's key each execution gets a new budget (ADR-037). Starts refused by a cap or a full slot are not counted.
 - **Limitations.** Counters live in process memory: they reset when the app restarts, and a page reload starts a new browser session, so the per-session cap is a courtesy limit. The daily cap and the concurrency limit are the hard bounds. Beneath them is the free tier itself: no card is on file, so the worst case is a used-up daily quota, never a bill.
 
 ### Implemented in Session 9

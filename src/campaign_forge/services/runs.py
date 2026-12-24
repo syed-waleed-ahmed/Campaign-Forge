@@ -39,6 +39,8 @@ from ..security.redaction import redact
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
+#: Returns the budget for the next execution of a run (``None``: the run's own limits).
+LimitsSource = Callable[[], BudgetLimits | None]
 
 
 class RunSlots:
@@ -132,19 +134,22 @@ class RunService:
         self._dispatch(
             run_id,
             scope,
-            lambda: self.engine.start(definition, inputs, scope=scope, run_id=run_id),
+            lambda _: self.engine.start(definition, inputs, scope=scope, run_id=run_id),
         )
         return run_id
 
-    def resume(self, run_id: str, *, scope: Scope, limits: BudgetLimits | None = None) -> None:
-        """Continue a paused or failed run, within ``limits`` if given.
+    def resume(self, run_id: str, *, scope: Scope, limits: LimitsSource | None = None) -> None:
+        """Continue a paused or failed run, within the budget that ``limits`` returns.
 
         Raises:
             RunStateError: if the run is executing already.
         """
         self.engine.get(run_id, scope=scope)  # 404 before any thread starts
         self._dispatch(
-            run_id, scope, lambda: self.engine.resume(run_id, scope=scope, limits=limits)
+            run_id,
+            scope,
+            lambda budget: self.engine.resume(run_id, scope=scope, limits=budget),
+            limits,
         )
 
     def approve(
@@ -155,20 +160,21 @@ class RunService:
         scope: Scope,
         approved: bool,
         comment: str = "",
-        limits: BudgetLimits | None = None,
+        limits: LimitsSource | None = None,
     ) -> None:
         self.engine.get(run_id, scope=scope)
         self._dispatch(
             run_id,
             scope,
-            lambda: self.engine.approve(
+            lambda budget: self.engine.approve(
                 run_id,
                 step_id,
                 scope=scope,
                 approved=approved,
                 comment=comment or None,
-                limits=limits,
+                limits=budget,
             ),
+            limits,
         )
 
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
@@ -218,12 +224,25 @@ class RunService:
     # ------------------------------------------------------------------ #
     # Internals
     # ------------------------------------------------------------------ #
-    def _dispatch(self, run_id: str, scope: Scope, work: Callable[[], RunResult]) -> None:
+    def _dispatch(
+        self,
+        run_id: str,
+        scope: Scope,
+        work: Callable[[BudgetLimits | None], RunResult],
+        limits: LimitsSource | None = None,
+    ) -> None:
+        """Do ``work`` for a run, with the budget ``limits`` returns once the run is still.
+
+        A run that has just stopped for an approval may be finishing other steps. What
+        is left of its budget is known only after that, so it is read here.
+        """
+        budget: BudgetLimits | None = None
         if not self.background:
+            budget = limits() if limits is not None else None
             if self.slots is not None:
                 self.slots.acquire()
             try:
-                self._remember(work().record)
+                self._remember(work(budget).record)
             finally:
                 if self.slots is not None:
                     self.slots.release()
@@ -231,7 +250,7 @@ class RunService:
 
         def target() -> None:
             try:
-                self._remember(work().record)
+                self._remember(work(budget).record)
             except CampaignForgeError as exc:
                 with self._lock:
                     self._errors[run_id] = redact(str(exc), self._secrets)
@@ -258,15 +277,22 @@ class RunService:
                     f"{active} runs are already executing (the limit is {self.max_active}). "
                     "Retry when one finishes."
                 )
+            budget = limits() if limits is not None else None
             if self.slots is not None:
                 self.slots.acquire()  # raises CapacityError before anything is registered
+            try:
+                # Under the lock: a second request must never see a thread that is not started.
+                thread.start()
+            except RuntimeError:  # the system gives no more threads
+                if self.slots is not None:
+                    self.slots.release()
+                raise
             self._errors.pop(run_id, None)
             self._threads[run_id] = thread
             self._owners[run_id] = scope
             # Forget finished threads so the registry stays bounded.
             for done in [k for k, t in self._threads.items() if not t.is_alive() and k != run_id]:
                 del self._threads[done]
-        thread.start()
 
     def _remember(self, record: RunRecord) -> None:
         if not self.history:
