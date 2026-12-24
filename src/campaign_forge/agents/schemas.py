@@ -571,11 +571,12 @@ class SocialCalendar(BaseModel):
 
     def _problem(self, post: SocialPost) -> str:
         """Why this post cannot be published as planned ("" when it can)."""
+        problems = []
         if post.day > self.weeks * 7:
-            return f"is outside the {self.weeks}-week calendar"
+            problems.append(f"is outside the {self.weeks}-week calendar")
         if platform_key(post.platform) == "x" and len(post.caption) > 280:
-            return f"is {len(post.caption)} characters; the limit is 280"
-        return ""
+            problems.append(f"is {len(post.caption)} characters; the limit is 280")
+        return " and ".join(problems)
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:

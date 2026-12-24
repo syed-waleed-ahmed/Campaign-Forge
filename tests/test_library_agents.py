@@ -315,6 +315,16 @@ def test_one_post_over_the_limit_does_not_lose_the_calendar() -> None:
     assert any("2 left out" in note for note in output.notes)
 
 
+def test_the_model_hears_every_problem_of_a_post() -> None:
+    post = {"format": "post", "visual_idea": "v", "platform": "X", "caption": "Cold."}
+    posts = [{**post, "day": day} for day in (1, 3, 5)]
+    posts.append({**post, "day": 9, "caption": "w" * 281})
+    with pytest.raises(ValidationError) as error:
+        SocialCalendar.model_validate({"weeks": 1, "posts": posts})
+    assert "outside the 1-week calendar" in str(error.value)
+    assert "281 characters; the limit is 280" in str(error.value)
+
+
 def test_the_checks_report_what_was_left_out() -> None:
     from campaign_forge.agents.library import AdCopyAgent
     from campaign_forge.evaluation.checks import check_artifact
