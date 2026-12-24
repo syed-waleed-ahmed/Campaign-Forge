@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-24
+
 ### Fixed
 
 - A quoted number with a thousands separator in a CSV source, such as `"10,000"`, became two cells: 10 impressions, and every later column moved by one. Quotes are now kept. The dashboard and the command line read files with the same code.

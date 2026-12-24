@@ -486,7 +486,7 @@ ruff check . && ruff format --check . && mypy src
 pytest --cov=campaign_forge          # offline: no keys, no network
 ```
 
-- **The suite is fully offline.** Providers are faked, HTTP is mocked, and the Streamlit pages are driven headlessly with `AppTest`. At 2.1.3 it has 814 tests with 97% branch coverage; CI's floor is 90%.
+- **The suite is fully offline.** Providers are faked, HTTP is mocked, and the Streamlit pages are driven headlessly with `AppTest`. At 2.1.4 it has 891 tests with 97% branch coverage; CI's floor is 90%.
 - **What it covers:**
   - the engine's state machine, budgets, review loops, approvals and resume;
   - every agent's contract;
