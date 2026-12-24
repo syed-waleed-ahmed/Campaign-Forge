@@ -249,6 +249,73 @@ def test_ad_agent_repairs_a_limit_violation() -> None:
     assert ctx.budget.snapshot().repairs == 1
 
 
+def _ads_with_headlines(*headlines: str) -> Callable[[CompletionRequest], str]:
+    """A model that writes these Google headlines plus one Meta ad, and never shortens them."""
+    ad = {"primary_text": "Cold for a day.", "description": "d", "call_to_action": "Shop"}
+    variants = [{**ad, "platform": "Google Search", "headline": h} for h in headlines]
+    variants.append({**ad, "platform": "Meta", "headline": "Cold all day"})
+    return lambda request: json.dumps({"variants": variants, "left_out": ["made up by the model"]})
+
+
+def test_one_ad_over_the_limit_does_not_lose_the_others() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+
+    ctx, fake = _ctx(_ads_with_headlines("Cold all day", "z" * 31))
+    output = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx)
+    pack = output.artifact.as_model(AdPack)
+    assert [v.headline for v in pack.variants] == ["Cold all day", "Cold all day"]
+    assert len(pack.left_out) == 1 and "z" * 31 in pack.left_out[0]
+    assert "headline is 31 characters; the limit is 30" in pack.left_out[0]
+    assert "z" * 31 in pack.to_markdown()
+    assert any("1 left out" in note for note in output.notes)
+    assert len(fake.requests) == 2  # the model was asked to shorten it first
+
+
+def test_ads_are_refused_when_too_few_fit() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+
+    ctx, _ = _ctx(_ads_with_headlines("z" * 31, "y" * 40))
+    with pytest.raises(OutputParsingError, match="shorten these fields"):
+        AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx)
+
+
+def test_a_valid_answer_leaves_nothing_out() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+
+    ctx, _ = _ctx(_ads_with_headlines("Cold all day", "Built for hikers"))
+    output = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx)
+    pack = output.artifact.as_model(AdPack)
+    assert len(pack.variants) == 3 and pack.left_out == []
+    assert "Left out" not in pack.to_markdown()
+
+
+def test_one_post_over_the_limit_does_not_lose_the_calendar() -> None:
+    from campaign_forge.agents.library import SocialMediaAgent
+
+    post = {"format": "post", "visual_idea": "v", "platform": "Instagram", "caption": "Cold."}
+    posts = [{**post, "day": day} for day in (1, 3, 5)]
+    posts.append({**post, "day": 2, "platform": "X", "caption": "w" * 281})
+    posts.append({**post, "day": 9})
+    ctx, _ = _ctx(json.dumps({"weeks": 1, "posts": posts}))
+    output = SocialMediaAgent().run(_inputs_for(SocialMediaAgent), ctx)
+    calendar = output.artifact.as_model(SocialCalendar)
+    assert [p.day for p in calendar.posts] == [1, 3, 5]
+    assert len(calendar.left_out) == 2
+    assert "281 characters; the limit is 280" in " ".join(calendar.left_out)
+    assert "outside the 1-week calendar" in " ".join(calendar.left_out)
+    assert any("2 left out" in note for note in output.notes)
+
+
+def test_the_checks_report_what_was_left_out() -> None:
+    from campaign_forge.agents.library import AdCopyAgent
+    from campaign_forge.evaluation.checks import check_artifact
+
+    ctx, _ = _ctx(_ads_with_headlines("Cold all day", "z" * 31))
+    artifact = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact
+    results = {r.name: r for r in check_artifact(artifact)}
+    assert not results["nothing_left_out"].passed and not results["nothing_left_out"].critical
+
+
 def test_repairs_are_bounded_by_the_run_budget() -> None:
     from campaign_forge.agents.library import CopywriterAgent
 
