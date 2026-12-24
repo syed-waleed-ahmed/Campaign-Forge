@@ -105,6 +105,12 @@ def test_html_export_never_passes_raw_html_or_script_links() -> None:
     assert "<table>" in markdown_to_html("| a | b |\n| - | - |\n| 1 | 2 |")
 
 
+def test_html_export_loads_nothing_from_other_sites() -> None:
+    rendered = markdown_to_html("![pixel](https://tracker.test/p.png) and [a link](https://x.test)")
+    assert "<img" not in rendered and "pixel" in rendered
+    assert '<a href="https://x.test">a link</a>' in rendered
+
+
 def test_markdown_export_falls_back_for_runs_without_a_report(demo: AppSession) -> None:
     classic = _run(demo, "classic-campaign")
     assert "# Campaign Brief" in run_markdown(classic)  # the v1 final brief
@@ -204,6 +210,17 @@ def test_shift_headings_moves_headings_but_not_code_or_tags() -> None:
     ]
 
 
+def test_a_deliverable_on_the_page_loads_no_images_from_other_sites() -> None:
+    text = "See ![pixel](https://tracker.test/p.png)\n```\n![code](x)\n```\n# ![h](y)"
+    assert views.shift_headings(text, 1).split("\n") == [
+        "See \\![pixel](https://tracker.test/p.png)",
+        "```",
+        "![code](x)",
+        "```",
+        "## \\![h](y)",
+    ]
+
+
 def test_shift_headings_keeps_nested_fences_closed_only_by_their_own() -> None:
     text = "````md\n```\n# inside the outer fence\n```\n````\n# After"
     assert views.shift_headings(text, 3).split("\n") == [
@@ -291,9 +308,6 @@ def test_input_parsers() -> None:
     with pytest.raises(CampaignForgeError, match="Not valid JSON"):
         views.parse_brand_json("nope")
 
-    bundle = views.text_sources([("notes", "  Hiking clubs  "), ("empty.md", "   ")])
-    assert bundle is not None and [d.name for d in bundle.documents] == ["notes"]
-    assert views.text_sources([("x", "")]) is None
     assert views.split_terms("a, b\n c,,") == ["a", "b", "c"]
 
 

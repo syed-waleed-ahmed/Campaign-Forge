@@ -7,7 +7,15 @@ from ..exceptions import ConfigurationError
 from .base import EvidenceStore, SearchTool, ToolBox, ToolSpec
 from .fetch import SafeFetcher
 from .search import TavilySearch, WikipediaSearch
-from .sources import bundle_evidence, load_source_file, load_source_url, load_sources
+from .sources import (
+    bundle_evidence,
+    decode_text,
+    load_source_file,
+    load_source_url,
+    load_sources,
+    source_document,
+    text_document,
+)
 
 KNOWN_TOOLS = ("wikipedia", "tavily")
 
@@ -44,7 +52,10 @@ __all__ = [
     "WikipediaSearch",
     "build_toolbox",
     "bundle_evidence",
+    "decode_text",
     "load_source_file",
     "load_source_url",
     "load_sources",
+    "source_document",
+    "text_document",
 ]

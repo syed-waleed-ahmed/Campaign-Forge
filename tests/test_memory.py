@@ -82,6 +82,31 @@ def test_brands_are_scoped_replaced_and_deleted(store: SqliteMemoryStore) -> Non
         store.delete_brand(ALICE, "EcoSip")
 
 
+def test_similar_names_never_overwrite_each_other(store: SqliteMemoryStore) -> None:
+    for name in ("Müller", "Möller", "C++", "C#", "C"):
+        store.save_brand(ALICE, _brand(name, voice=f"The voice of {name}."))
+    assert len(store.list_brands(ALICE)) == 5
+    for name in ("Müller", "Möller", "C++", "C#", "C"):
+        assert store.get_brand(ALICE, name).voice == f"The voice of {name}."
+    store.delete_brand(ALICE, "C#")
+    assert [b.name for b in store.list_brands(ALICE)] == ["C", "C++", "Möller", "Müller"]
+
+
+def test_brands_stored_by_an_older_version_are_still_found(store: SqliteMemoryStore) -> None:
+    store.save_brand(ALICE, _brand("C++", voice="Old voice."))
+    with store._tx() as conn:  # the key that versions up to 2.1.3 wrote
+        conn.execute("UPDATE brands SET slug = 'c'")
+    assert store.get_brand(ALICE, "c++").voice == "Old voice."
+    store.save_brand(ALICE, _brand("C++", voice="New voice."))
+    store.save_brand(ALICE, _brand("C", voice="Another brand."))
+    assert [(b.name, b.voice) for b in store.list_brands(ALICE)] == [
+        ("C", "Another brand."),
+        ("C++", "New voice."),
+    ]
+    store.delete_brand(ALICE, "C++")
+    assert [b.name for b in store.list_brands(ALICE)] == ["C"]
+
+
 def test_brand_limit_and_unstorable_profiles(
     store: SqliteMemoryStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

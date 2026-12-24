@@ -1,0 +1,123 @@
+"""Reading user CSV files: which separator they use, and how they write numbers.
+
+Exports differ by country. An English file writes ``"1,234.50"`` and separates cells
+with commas; a German or Italian one writes ``1.234,50`` and separates them with
+semicolons. Both are read here, so a wrong guess never turns 12,50 into 1250.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import math
+import re
+from collections.abc import Iterable, Sequence
+
+#: Ordered: the comma wins a tie.
+SEPARATORS = ",;\t|"
+
+#: The line Excel understands as "this file is separated by ...".
+_SEP_LINE_RE = re.compile(r"sep=(.)", re.IGNORECASE)
+_NOISE_RE = re.compile(r"[\s$€£'’]|usd|eur|gbp", re.IGNORECASE)
+_SWAP = str.maketrans(",.", ".,")
+#: Numbers whose point can only be a decimal point: 12.5, 0.125, 1234.567, 1,234.50, 1,234,567.
+_POINT_DECIMAL_RE = re.compile(
+    r"-?(?:\d*\.(?!\d{3}$)\d+|0\.\d{3}|\d{4,}\.\d{3}|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})"
+)
+#: Groups of three: 1,234 (a thousands separator when the value is a whole number).
+_GROUPED_RE = re.compile(r"\d{1,3}(?:,\d{3})+")
+
+
+def read_table(text: str) -> tuple[str, list[list[str]]]:
+    """The separator of a CSV text, and its non-empty rows with trimmed cells.
+
+    Raises:
+        ValueError: if the text is not readable as CSV (an unclosed quote, say).
+    """
+    text = text.lstrip("\ufeff").strip("\r\n")
+    first, _, rest = text.partition("\n")
+    declared = _SEP_LINE_RE.fullmatch(first.strip("\r "))
+    if declared:
+        separator, text = declared.group(1), rest
+    else:
+        separator = max(SEPARATORS, key=lambda s: len(_cells(first, s)))
+    try:
+        reader = csv.reader(
+            io.StringIO(text, newline=""), delimiter=separator, skipinitialspace=True
+        )
+        rows = [[cell.strip() for cell in row] for row in reader]
+    except csv.Error as exc:
+        raise ValueError(f"not a readable CSV: {exc}") from exc
+    return separator, [row for row in rows if any(row)]
+
+
+def _cells(line: str, separator: str) -> list[str]:
+    try:
+        return next(csv.reader([line], delimiter=separator), [])
+    except csv.Error:
+        return []
+
+
+def table_line(cells: Iterable[str], separator: str) -> str:
+    """One CSV line; a cell that contains the separator or a quote stays one cell."""
+    buffer = io.StringIO()
+    csv.writer(buffer, delimiter=separator, lineterminator="\n").writerow(cells)
+    return buffer.getvalue()
+
+
+def decimal_mark(numbers: Sequence[str], whole: Sequence[str], separator: str) -> str:
+    """The decimal mark of a file, ``"."`` or ``","``.
+
+    Args:
+        numbers: every numeric cell of the file.
+        whole: those that can only be whole numbers, where 1.234 is 1234.
+        separator: the file's cell separator. It decides when no number does.
+
+    Raises:
+        ValueError: if the file writes numbers in both ways.
+    """
+    seen: dict[str, str] = {}
+    for cells, pattern in ((numbers, _POINT_DECIMAL_RE), (whole, _GROUPED_RE)):
+        for cell in cells:
+            text = _NOISE_RE.sub("", cell)
+            for mark, candidate in ((".", text), (",", text.translate(_SWAP))):
+                if pattern.fullmatch(candidate):
+                    seen.setdefault(mark, cell)
+    if len(seen) == 2:
+        raise ValueError(f"numbers are written in two ways ({seen[',']} and {seen['.']}); use one")
+    if seen:
+        return next(iter(seen))
+    return "," if separator == ";" else "."
+
+
+def parse_number(cell: str, mark: str = ".") -> float:
+    """The value of a cell such as ``$1,234.50`` or, with ``mark=","``, ``1.234,50 €``.
+
+    Raises:
+        ValueError: if it is not a finite number.
+    """
+    text = _NOISE_RE.sub("", cell)
+    if mark == ",":
+        text = text.translate(_SWAP)
+    try:
+        value = float(text.replace(",", ""))
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        raise ValueError(f"{cell!r} is not a number")
+    return value
+
+
+def parse_whole_number(cell: str, mark: str = ".") -> int:
+    """A count such as ``1,234`` or ``1.234``; both are 1234, whatever the decimal mark.
+
+    Raises:
+        ValueError: if it is not a whole number.
+    """
+    text = _NOISE_RE.sub("", cell)
+    if _GROUPED_RE.fullmatch(text) or _GROUPED_RE.fullmatch(text.translate(_SWAP)):
+        return int(re.sub(r"[.,]", "", text))
+    value = parse_number(cell, mark)
+    if not value.is_integer():
+        raise ValueError(f"{cell!r} is not a whole number")
+    return int(value)

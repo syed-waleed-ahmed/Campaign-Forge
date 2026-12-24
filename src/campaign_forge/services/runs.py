@@ -19,15 +19,26 @@ from collections.abc import Callable, Iterable, Mapping
 
 from pydantic import BaseModel
 
+from ..core.budget import BudgetLimits
 from ..domain.artifacts import Artifact
 from ..domain.scope import Scope
-from ..exceptions import CampaignForgeError, CapacityError, MemoryStoreError, RunNotFoundError
+from ..exceptions import (
+    CampaignForgeError,
+    CapacityError,
+    MemoryStoreError,
+    RunNotFoundError,
+    RunStateError,
+)
 from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
 from ..orchestration.history import remember_run
 from ..orchestration.state import RunRecord
 from ..security.redaction import redact
+
+#: A run shows its final status a moment before its thread ends (it is still being added
+#: to the history), so resuming or approving it waits this long for the thread.
+_HANDOVER_SECONDS = 1.0
 
 
 class RunSlots:
@@ -125,19 +136,38 @@ class RunService:
         )
         return run_id
 
-    def resume(self, run_id: str, *, scope: Scope) -> None:
+    def resume(self, run_id: str, *, scope: Scope, limits: BudgetLimits | None = None) -> None:
+        """Continue a paused or failed run, within ``limits`` if given.
+
+        Raises:
+            RunStateError: if the run is executing already.
+        """
         self.engine.get(run_id, scope=scope)  # 404 before any thread starts
-        self._dispatch(run_id, scope, lambda: self.engine.resume(run_id, scope=scope))
+        self._dispatch(
+            run_id, scope, lambda: self.engine.resume(run_id, scope=scope, limits=limits)
+        )
 
     def approve(
-        self, run_id: str, step_id: str, *, scope: Scope, approved: bool, comment: str = ""
+        self,
+        run_id: str,
+        step_id: str,
+        *,
+        scope: Scope,
+        approved: bool,
+        comment: str = "",
+        limits: BudgetLimits | None = None,
     ) -> None:
         self.engine.get(run_id, scope=scope)
         self._dispatch(
             run_id,
             scope,
             lambda: self.engine.approve(
-                run_id, step_id, scope=scope, approved=approved, comment=comment or None
+                run_id,
+                step_id,
+                scope=scope,
+                approved=approved,
+                comment=comment or None,
+                limits=limits,
             ),
         )
 
@@ -213,8 +243,15 @@ class RunService:
                 if self.slots is not None:
                     self.slots.release()
 
+        with self._lock:
+            previous = self._threads.get(run_id)
+        if previous is not None:
+            previous.join(_HANDOVER_SECONDS)
         thread = threading.Thread(target=target, name=f"campaign-forge-{run_id}", daemon=True)
         with self._lock:
+            previous = self._threads.get(run_id)
+            if previous is not None and previous.is_alive():
+                raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
             active = sum(1 for t in self._threads.values() if t.is_alive())
             if self.max_active is not None and active >= self.max_active:
                 raise CapacityError(

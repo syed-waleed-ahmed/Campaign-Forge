@@ -345,6 +345,21 @@ def test_history_lists_runs_campaigns_and_notes(app: AppTest) -> None:
     assert _run_picker(app).value == run_id
 
 
+def test_a_note_without_spaces_or_over_the_limit_never_breaks_the_page(app: AppTest) -> None:
+    _ok(app.run())
+    _ok(app.switch_page("views/history.py").run())
+    session = _session(app)
+    app.text_area(key="history-note").set_value("https://x.test/" + "a" * 400)
+    _ok(app.run())
+    _ok(app.button(key="history-save-note").click().run())
+    (note,) = session.memory.list_documents(session.scope, kind="note")
+    assert len(note.title) <= 100 and note.text.endswith("a" * 400)
+    app.text_area(key="history-note").set_value("word " * 5_000)
+    _ok(app.run())
+    _ok(app.button(key="history-save-note").click().run())
+    assert "at most 20000 characters" in app.error[0].value
+
+
 def test_workflow_builder_validates_and_hands_over_to_new_run(app: AppTest) -> None:
     _ok(app.run())
     _ok(app.switch_page("views/workflow_builder.py").run())

@@ -2814,6 +2814,12 @@
             "maxLength": 2000,
             "title": "Origin",
             "default": "user"
+          },
+          "cut": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Cut",
+            "default": ""
           }
         },
         "type": "object",

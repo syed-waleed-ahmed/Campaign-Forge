@@ -18,6 +18,8 @@ from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
     LiveQuotaError,
+    RateLimitedError,
+    RunStateError,
     WorkflowValidationError,
 )
 from campaign_forge.exports import run_json, run_markdown
@@ -30,7 +32,7 @@ from campaign_forge.orchestration import (
     get_template,
 )
 from campaign_forge.providers import FakeProvider, ProviderRouter
-from campaign_forge.providers.base import ModelClass
+from campaign_forge.providers.base import CompletionRequest, ModelClass
 from campaign_forge.providers.openai_compat import OpenAICompatibleProvider
 from campaign_forge.services import LiveLimits, LiveQuota, RunSlots
 from campaign_forge.tools import ToolBox
@@ -281,6 +283,116 @@ def test_live_plans_are_capped_whatever_the_page_sends(sessions: list[AppSession
     assert record.definition.limits.max_llm_calls == 25
     assert record.definition.limits.max_total_tokens == 30_000
     assert record.status is RunStatus.COMPLETED  # an offline full campaign fits the caps
+
+
+def _paused(session: AppSession, quota: LiveQuota) -> str:
+    """A live run of the owner's key that stopped at its call limit."""
+    run_id = _run(session, "full-campaign")
+    record = session.record(run_id)
+    assert record is not None and record.status is RunStatus.PAUSED
+    assert record.llm_calls == quota.limits.run_calls
+    return run_id
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_resuming_never_renews_the_owner_keys_budget(sessions: list[AppSession]) -> None:
+    quota = LiveQuota(_limits(run_calls=5))
+    owner = _live(sessions, quota)
+    run_id = _paused(owner, quota)
+    with pytest.raises(LiveQuotaError, match="used its 5 model calls"):
+        owner.resume(run_id)
+    record = owner.record(run_id)
+    assert record is not None and record.llm_calls == 5 and record.status is RunStatus.PAUSED
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_a_resumed_live_run_gets_what_is_left(sessions: list[AppSession]) -> None:
+    quota = LiveQuota(_limits(run_calls=8))
+    owner = _live(sessions, quota)
+    responder, calls = offline_responder, 0
+
+    def flaky(request: CompletionRequest) -> str:
+        nonlocal calls
+        calls += 1
+        if calls == 4:
+            raise RateLimitedError("slow down", retry_after=600.0)
+        return responder(request)
+
+    owner.engine._router = ProviderRouter(  # the provider refuses once, midway
+        owner.settings, providers={"groq": FakeProvider(flaky)}
+    )
+    run_id = _run(owner, "full-campaign")
+    paused = owner.record(run_id)
+    assert paused is not None and paused.status is RunStatus.PAUSED and paused.llm_calls < 8
+    owner.resume(run_id)
+    assert owner.service.wait(30)
+    record = owner.record(run_id)
+    assert record is not None and record.llm_calls == 8
+    assert owner.live_runs == 1 and quota.owner_runs_today() == 1  # still the same run
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_approving_a_step_does_not_renew_the_budget_either(sessions: list[AppSession]) -> None:
+    quota = LiveQuota(_limits(run_calls=6))
+    owner = _live(sessions, quota)
+    template = get_template("full-campaign")
+    first = template.topological_order()[0]
+    gated = template.model_copy(
+        update={
+            "steps": tuple(s.model_copy(update={"approval": s.id == first}) for s in template.steps)
+        }
+    )
+    run_id = owner.start(gated, {"brief": EXAMPLE_BRIEF})
+    assert owner.service.wait(30)
+    waiting = owner.record(run_id)
+    assert waiting is not None and waiting.status is RunStatus.WAITING_FOR_APPROVAL
+    assert waiting.llm_calls > 0
+    owner.approve(run_id, first, approved=True)
+    assert owner.service.wait(30)
+    record = owner.record(run_id)
+    assert record is not None and record.llm_calls == 6 and record.status is RunStatus.PAUSED
+
+
+@pytest.mark.usefixtures("offline_live")
+def test_a_visitors_own_key_may_go_on_after_a_pause(sessions: list[AppSession]) -> None:
+    quota = LiveQuota(_limits(run_calls=5))
+    visitor = _live(sessions, quota, owner=False, key=VISITOR)
+    run_id = _paused(visitor, quota)
+    visitor.resume(run_id)
+    assert visitor.service.wait(30)
+    record = visitor.record(run_id)
+    assert record is not None and record.llm_calls == 10
+
+
+def test_a_running_run_cannot_be_resumed_or_lost(
+    sessions: list[AppSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def blocked(request: CompletionRequest) -> str:
+        entered.set()
+        gate.wait(10)
+        return offline_responder(request)
+
+    def engine(settings: Settings) -> WorkflowEngine:
+        router = ProviderRouter(settings, providers={"groq": FakeProvider(blocked)})
+        return WorkflowEngine(default_registry(), router, store=InMemoryRunStore())
+
+    monkeypatch.setattr(session_module, "live_engine", engine)
+    visitor = _live(sessions, LiveQuota(_limits()), owner=False, key=VISITOR)
+    run_id = visitor.start(get_template("ad-pack"), {"brief": EXAMPLE_BRIEF})
+    try:
+        assert entered.wait(10)
+        with pytest.raises(RunStateError, match="executing"):
+            visitor.resume(run_id)
+        assert visitor.is_running(run_id)
+        assert visitor.error(run_id) is None
+    finally:
+        gate.set()
+    assert visitor.service.wait(30)
+    record = visitor.record(run_id)
+    assert record is not None and record.status is RunStatus.COMPLETED
 
 
 def test_live_runs_share_slots_across_sessions(
