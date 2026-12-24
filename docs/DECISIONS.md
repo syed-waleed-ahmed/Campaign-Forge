@@ -302,7 +302,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - hard: Google Search headline 30 and description 90; X post 280;
   - recommended: Meta, LinkedIn and TikTok guidance.
 
-  Hard limits are enforced by the contract. Recommended limits only produce warnings on the artifact.
+  Hard limits are enforced by the contract (ADR-039 says what happens when a repair does not help). Recommended limits only produce warnings on the artifact.
 - **Consequences.**
   - Platforms change their rules, so the values are documented as commonly published limits, to verify before publishing.
   - Updating one is a one-line change, covered by tests.
@@ -479,3 +479,17 @@ This file is an append-only log of the significant decisions behind Campaign For
   - It is a plan, not a guarantee. A call that is retried after a transient failure sends more than one request (`CF_MAX_RETRIES`). Groq counts the last 24 hours, while the app counts UTC days, so runs before and after midnight add up. Four runs that all reach their cap leave nothing over.
   - If the quota does run out, a run pauses and keeps its finished steps, as before.
   - `tests/test_live.py` checks the defaults against both limits.
+
+## ADR-039 Items over a hard limit are left out when the repair fails (extends ADR-027)
+
+- **Context.** One Google headline of 31 characters refused a whole pack of ads. When the one repair did not shorten it, the step failed and the report lost every ad, including those within their limits. The social calendar and the repurposed content had the same rule.
+- **Decision.**
+  - The first answer is still refused as a whole, so the model is asked to shorten what is too long.
+  - When no repair is left, the answers are validated once more, newest first. `AdPack`, `SocialCalendar` and `RepurposedContent` then keep the items that fit and list the others in `left_out`, with the reason.
+  - The minimum sizes stay: 2 ads, 3 posts, 3 pieces. With fewer left, the step fails as before.
+  - Only code fills `left_out`; anything a model writes there is ignored.
+- **Consequences.**
+  - Nothing over a hard limit is shipped. The list follows the deliverable, in the campaign report or in the artifact of a workflow without one, so the text can be shortened by hand.
+  - A channel can end up without ads when all of its variants were too long; the list says so.
+  - The evaluation has a non-critical check, `nothing_left_out`.
+  - Email sequences are unchanged: their limits are recommendations, and a sequence with a missing email would no longer make sense.

@@ -247,6 +247,18 @@ def check_artifact(artifact: Artifact, brief: CampaignBrief | None = None) -> li
                 f"{len(warnings)} recommended-limit warning(s)" if warnings else "",
             )
         )
+
+    if artifact.kind in (ADS_KIND, SOCIAL_KIND, REPURPOSED_KIND):
+        value = artifact.data.get("left_out")
+        left_out = value if isinstance(value, list) else []
+        results.append(
+            CheckResult(
+                "nothing_left_out",
+                not left_out,
+                False,
+                f"{len(left_out)} item(s) over a limit were left out" if left_out else "",
+            )
+        )
     return results
 
 

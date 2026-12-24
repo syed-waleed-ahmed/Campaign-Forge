@@ -31,7 +31,17 @@ from ..domain.provenance import Basis, Claim
 from ..domain.review import REVIEW_KIND, ReviewResult
 from ..domain.sources import SOURCES_KIND, SourceBundle
 from ..models import MAX_CHANNELS, CampaignBrief
-from .fields import Long, Short, Text, cell, clip, context_of
+from .fields import (
+    LeftOut,
+    Long,
+    Short,
+    Text,
+    cell,
+    clip,
+    context_of,
+    left_out_markdown,
+    may_leave_out,
+)
 from .schemas_wave2 import WAVE2_MODELS
 
 BRIEF_KIND = "input.brief@1"
@@ -449,6 +459,9 @@ def platform_key(name: str) -> str | None:
     return None
 
 
+#: A pack with fewer ads than this is refused, also when others were left out.
+MIN_ADS = 2
+
 #: At most this many channels get ads (2 variants each fits the 12-variant pack).
 MAX_AD_CHANNELS = 6
 
@@ -471,30 +484,44 @@ class AdVariant(BaseModel):
     call_to_action: Short
     warnings: list[str] = Field(default_factory=list)
 
+    def over(self, kind: Literal["hard", "recommended"]) -> list[str]:
+        """The fields over a limit of this kind, as "headline is 31 characters; ..."."""
+        limits = PLATFORM_LIMITS.get(platform_key(self.platform) or "", {})
+        return [
+            f"{field} is {length} characters; the limit is {limit}"
+            for field, (limit, limit_kind) in limits.items()
+            if limit_kind == kind and (length := len(str(getattr(self, field)))) > limit
+        ]
+
 
 class AdPack(BaseModel):
-    variants: list[AdVariant] = Field(min_length=2, max_length=12)
+    variants: list[AdVariant] = Field(min_length=MIN_ADS, max_length=12)
+    left_out: LeftOut = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _check_limits(self) -> AdPack:
-        violations: list[str] = []
-        for number, variant in enumerate(self.variants, 1):
-            variant.warnings = []
-            key = platform_key(variant.platform)
-            for field, (limit, kind) in PLATFORM_LIMITS.get(key or "", {}).items():
-                length = len(str(getattr(variant, field)))
-                if length <= limit:
-                    continue
-                message = (
-                    f"variant {number} ({variant.platform}) {field} is {length} characters; "
-                    f"the limit is {limit}"
+    def _check_limits(self, info: ValidationInfo) -> AdPack:
+        kept = [v for v in self.variants if not v.over("hard")]
+        if len(kept) < len(self.variants):
+            if not may_leave_out(info) or len(kept) < MIN_ADS:
+                raise ValueError(
+                    "shorten these fields: "
+                    + "; ".join(
+                        f"variant {number} ({v.platform}) {problem}"
+                        for number, v in enumerate(self.variants, 1)
+                        for problem in v.over("hard")
+                    )
                 )
-                if kind == "hard":
-                    violations.append(message)
-                else:
-                    variant.warnings.append(message + " (recommended)")
-        if violations:
-            raise ValueError("shorten these fields: " + "; ".join(violations))
+            self.left_out = [
+                f'{v.platform} ad "{_clip(v.headline, 80)}": {"; ".join(problems)}'
+                for v in self.variants
+                if (problems := v.over("hard"))
+            ]
+            self.variants = kept
+        for number, variant in enumerate(self.variants, 1):
+            variant.warnings = [
+                f"variant {number} ({variant.platform}) {problem} (recommended)"
+                for problem in variant.over("recommended")
+            ]
         return self
 
     def digest(self) -> str:
@@ -508,13 +535,13 @@ class AdPack(BaseModel):
         )
         return (
             "| Platform | Headline | Primary text | CTA | Notes |\n"
-            "| --- | --- | --- | --- | --- |\n" + rows
+            "| --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
         )
 
 
 class SocialPost(BaseModel):
     platform: Short
-    day: int = Field(ge=1, le=28)
+    day: int = Field(ge=1)
     format: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
     caption: Long
     hashtags: list[str] = Field(default_factory=list, max_length=12)
@@ -533,24 +560,38 @@ class SocialPost(BaseModel):
         return tags
 
 
+#: A calendar with fewer posts than this is refused, also when others were left out.
+MIN_POSTS = 3
+
+
 class SocialCalendar(BaseModel):
     weeks: int = Field(ge=1, le=4)
-    posts: list[SocialPost] = Field(min_length=3, max_length=20)
+    posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
+    left_out: LeftOut = Field(default_factory=list)
+
+    def _problem(self, post: SocialPost) -> str:
+        """Why this post cannot be published as planned ("" when it can)."""
+        problems = []
+        if post.day > self.weeks * 7:
+            problems.append(f"is outside the {self.weeks}-week calendar")
+        if platform_key(post.platform) == "x" and len(post.caption) > 280:
+            problems.append(f"is {len(post.caption)} characters; the limit is 280")
+        return " and ".join(problems)
 
     @model_validator(mode="after")
-    def _derive(self) -> SocialCalendar:
-        problems = [
-            f"post on day {p.day} is outside the {self.weeks}-week calendar"
-            for p in self.posts
-            if p.day > self.weeks * 7
-        ]
-        problems.extend(
-            f"post on day {p.day} for {p.platform} is {len(p.caption)} characters; the limit is 280"
-            for p in self.posts
-            if platform_key(p.platform) == "x" and len(p.caption) > 280
-        )
-        if problems:
-            raise ValueError("; ".join(problems))
+    def _derive(self, info: ValidationInfo) -> SocialCalendar:
+        refused = [(p, problem) for p in self.posts if (problem := self._problem(p))]
+        if refused:
+            kept = [p for p in self.posts if not self._problem(p)]
+            if not may_leave_out(info) or len(kept) < MIN_POSTS:
+                raise ValueError(
+                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused)
+                )
+            self.left_out = [
+                f'{p.platform} post on day {p.day} "{_clip(p.caption, 80)}": {why}'
+                for p, why in refused
+            ]
+            self.posts = kept
         for post in self.posts:
             post.week = (post.day - 1) // 7 + 1
         self.posts.sort(key=lambda p: (p.day, p.platform.casefold()))
@@ -569,7 +610,7 @@ class SocialCalendar(BaseModel):
         )
         return (
             "| Week | Day | Platform | Format | Caption | Hashtags |\n"
-            "| --- | --- | --- | --- | --- | --- |\n" + rows
+            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
         )
 
 

@@ -116,7 +116,10 @@ class ModelInfo(BaseModel):
 
 @dataclass(frozen=True)
 class StructuredResult(Generic[ModelT]):
-    """A validated structured output plus every response it took to get there."""
+    """A validated structured output plus every response it took to get there.
+
+    The response that ``value`` comes from is the last one, so provenance can name its model.
+    """
 
     value: ModelT
     responses: tuple[CompletionResponse, ...]

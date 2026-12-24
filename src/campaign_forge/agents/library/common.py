@@ -203,6 +203,8 @@ class StructuredAgent(ABC):
         claims: tuple[Claim, ...] = claims_fn() if callable(claims_fn) else ()
         cited = {eid for claim in claims for eid in claim.evidence_ids}
         all_notes = [*notes, *self.notes(value)]
+        if left_out := getattr(value, "left_out", []):
+            all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         artifact = Artifact.from_model(
