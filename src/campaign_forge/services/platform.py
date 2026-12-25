@@ -91,6 +91,7 @@ class Platform:
             background=background,
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
+            secrets=settings.secret_values(),
         )
         self.workflows = WorkflowCatalog(self.engine.registry)
 

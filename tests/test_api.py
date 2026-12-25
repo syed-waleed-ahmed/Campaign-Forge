@@ -653,7 +653,7 @@ def test_background_errors_and_unexpected_failures_are_safe(
     _done(platform)
     failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
     assert failed["status"] == "failed" and failed["running"] is False
-    assert failed["error"].startswith("Unexpected RuntimeError")
+    assert failed["error"].startswith("Unexpected RuntimeError") and ALPHA not in failed["error"]
 
     monkeypatch.setattr(platform, "agents", explode)
     with _client(platform, raise_server_exceptions=False) as raw:
