@@ -1,4 +1,4 @@
-"""Session 6: run exports, reasoning stripping, and the app's view models and session.
+"""Run exports, reasoning stripping, and the app's view models and session.
 
 None of these tests need Streamlit: the app's logic lives in plain modules.
 """

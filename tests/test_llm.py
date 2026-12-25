@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -10,9 +11,14 @@ import httpx
 import pytest
 from openai import APIConnectionError, OpenAIError
 
-from campaign_forge.config import Settings
+from campaign_forge.agents import ManagerAgent
+from campaign_forge.config import AgentRoute, Settings
 from campaign_forge.exceptions import LLMError
-from campaign_forge.llm import LLMClient, _retry_after_seconds
+from campaign_forge.llm import LLMClient
+from campaign_forge.models import CampaignBrief, CopyContent
+from campaign_forge.providers.retry import retry_after_seconds
+
+from .conftest import MANAGER_TEXT
 
 
 class _Message:
@@ -153,14 +159,49 @@ class _FakeResponse:
 def test_retry_after_from_header() -> None:
     exc = OpenAIError("rate limited")
     exc.response = _FakeResponse({"retry-after": "7"})  # type: ignore[attr-defined]
-    assert _retry_after_seconds(exc) == 7.0
+    assert retry_after_seconds(exc) == 7.0
 
 
 def test_retry_after_parsed_from_message() -> None:
     exc = Exception("Rate limit reached. Please try again in 5.66s. Upgrade for more.")
-    assert _retry_after_seconds(exc) == 5.66
+    assert retry_after_seconds(exc) == 5.66
 
 
 def test_retry_after_absent_returns_none() -> None:
-    assert _retry_after_seconds(Exception("generic failure")) is None
-    assert _retry_after_seconds(None) is None
+    assert retry_after_seconds(Exception("generic failure")) is None
+    assert retry_after_seconds(None) is None
+
+
+def test_per_agent_overrides_reach_the_request(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    route = AgentRoute(max_tokens=1500, model="big-model", temperature=0.2)
+    requests: list[dict[str, Any]] = []
+
+    def responder(kwargs: dict[str, Any]) -> _Response:
+        requests.append(kwargs)
+        return _Response(MANAGER_TEXT)
+
+    llm = LLMClient(_settings(agent_overrides={"manager": route}), client=FakeOpenAI(responder))  # type: ignore[arg-type]
+    ManagerAgent(llm).run(sample_brief, "research", sample_copy, ["p1"])
+    sent = requests[0]
+    assert (sent["max_tokens"], sent["model"], sent["temperature"]) == (1500, "big-model", 0.2)
+    assert llm.for_agent("manager").model == "big-model"
+    assert llm.for_agent("research") is llm  # no override -> same client
+    assert llm.complete_with_usage("s", "u").usage.complete is False
+    assert llm.provider.name == "groq"
+
+
+def test_provider_overrides_are_ignored_with_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    settings = _settings(agent_overrides={"manager": AgentRoute(provider="gemini")})
+    llm = LLMClient(settings, client=FakeOpenAI(lambda _kwargs: _Response("x")))  # type: ignore[arg-type]
+    logger = logging.getLogger("campaign_forge")
+    logger.addHandler(caplog.handler)
+    try:
+        view = llm.for_agent("manager")
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert view is not llm and view.model == settings.model
+    assert "ignores provider overrides" in caplog.text

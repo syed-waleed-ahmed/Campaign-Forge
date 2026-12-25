@@ -419,7 +419,7 @@ def test_llm_planner_falls_back_on_provider_errors() -> None:
 def test_file_store_waits_out_a_brief_windows_file_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D20: a scanner or indexer briefly holding the checkpoint must not fail the run."""
+    """A scanner or indexer briefly holding the checkpoint must not fail the run."""
     import os
 
     from campaign_forge.orchestration import store as store_module

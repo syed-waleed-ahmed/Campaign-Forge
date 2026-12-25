@@ -1,4 +1,4 @@
-"""Tests for the 2.0 core: agent specs, registry, budget, events, run context, structured output."""
+"""Tests for the core: agent specs, registry, budget, events, run context, structured output."""
 
 from __future__ import annotations
 

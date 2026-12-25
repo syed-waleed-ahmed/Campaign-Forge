@@ -1,4 +1,4 @@
-"""Session 5 brand features: profiles, term checks, brand agents, templates, history and CLI."""
+"""Brand features: profiles, term checks, brand agents, templates, history and CLI."""
 
 from __future__ import annotations
 

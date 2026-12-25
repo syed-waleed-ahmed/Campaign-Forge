@@ -1,6 +1,6 @@
 """Architecture rules, enforced in CI with the stdlib ``ast`` module (no extra dependency).
 
-1. Imports point downward only (docs/ARCHITECTURE.md, T3). A module may import
+1. Imports point downward only (docs/ARCHITECTURE.md, "Layers"). A module may import
    from its own layer or a lower one, never a higher one.
 2. The package never evaluates code or spawns processes: no ``eval``/``exec``/
    ``compile``/``__import__`` calls, no ``os.system``/``os.popen``, and no imports

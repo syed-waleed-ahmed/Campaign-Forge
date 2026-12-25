@@ -218,7 +218,7 @@ def test_custom_endpoint_uses_v1_key_when_allowed() -> None:
 
 
 def test_long_answers_route_past_a_per_request_output_cap() -> None:
-    """D19: on Groq, qwen3.8 allows 1,000 output tokens per request; gpt-oss-120b has no cap."""
+    """On Groq, qwen3.8 allows 1,000 output tokens per request; gpt-oss-120b has no cap."""
     from campaign_forge.providers import ModelClass
 
     settings = Settings(_env_file=None, groq_api_key="gsk_" + "k" * 30)  # type: ignore[call-arg]

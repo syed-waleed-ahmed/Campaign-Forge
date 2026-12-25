@@ -5,7 +5,14 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from campaign_forge.config import DEFAULT_BASE_URL, DEFAULT_MODEL, Settings, get_settings
+from campaign_forge.config import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    Settings,
+    apply_overrides,
+    get_settings,
+    reload_settings,
+)
 from campaign_forge.exceptions import ConfigurationError
 
 
@@ -62,3 +69,25 @@ def test_out_of_range_values_rejected(field: str, value: object) -> None:
 
 def test_get_settings_is_cached() -> None:
     assert get_settings() is get_settings()
+
+
+def test_reload_settings_picks_up_environment_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CF_MODEL", "model-a")
+    assert get_settings().model == "model-a"
+    monkeypatch.setenv("CF_MODEL", "model-b")
+    assert get_settings().model == "model-a"  # cached by design (CLI)
+    assert reload_settings().model == "model-b"
+
+
+def test_apply_overrides_validates_and_preserves_explicit_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CF_MODEL", raising=False)
+    settings = Settings(_env_file=None, groq_api_key="k")  # type: ignore[call-arg]
+    with pytest.raises(ConfigurationError, match="Invalid setting override"):
+        apply_overrides(settings, {"max_workers": 0})
+    updated = apply_overrides(settings, {"max_workers": 8})
+    assert updated.max_workers == 8
+    assert "max_workers" in updated.model_fields_set
+    assert "model" not in updated.model_fields_set
+    assert apply_overrides(settings, {}) is settings

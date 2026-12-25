@@ -1,4 +1,4 @@
-"""Behavioural tests for the workflow engine (every rule in docs/ARCHITECTURE.md T5 / T6)."""
+"""Behavioural tests for the workflow engine (the rules in docs/ARCHITECTURE.md)."""
 
 from __future__ import annotations
 
@@ -561,7 +561,7 @@ def test_run_until_settled_never_resumes_budget_pauses() -> None:
 
 
 def test_run_until_settled_never_resumes_an_exhausted_quota() -> None:
-    """D18: a daily quota's short hint frees room for about one call; resuming only crawls."""
+    """A daily quota's short hint frees room for about one call; resuming only crawls."""
     fake = FakeProvider("ok", failures=[QuotaExhaustedError("tokens per day", resume_after=77.0)])
     engine, _ = make_engine(make_agent("a"), provider=fake)
     paused = engine.start(workflow(step("a", "a")), topic())

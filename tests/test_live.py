@@ -1,4 +1,4 @@
-"""Live mode for the public demo (Session 9, ADR-037): caps, isolation, key handling."""
+"""Live mode for the public demo (ADR-037): caps, isolation, key handling."""
 
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ def test_a_day_of_owner_key_runs_fits_groqs_free_quota() -> None:
     # Planned calls only: a retry sends another request (ADR-038).
     assert limits.daily_runs * limits.run_calls <= 100
     assert limits.daily_runs * limits.run_tokens <= 200_000
-    # The flagship workflow used 19 to 21 calls (docs/SECURITY.md, section 5).
+    # The flagship workflow used 19 to 21 calls (docs/SECURITY.md, "Public demo and live mode").
     assert limits.run_calls > 21
 
 

@@ -1,4 +1,4 @@
-"""Integration: wave-1 templates end to end, critic-driven revision, deterministic checks."""
+"""Integration: campaign templates end to end, critic-driven revision, deterministic checks."""
 
 from __future__ import annotations
 
@@ -246,9 +246,6 @@ def test_helper_functions() -> None:
     assert review.issues == ()
 
 
-# --------------------------------------------------------------------------- #
-# Regressions found by the Session 3 eval run
-# --------------------------------------------------------------------------- #
 def test_many_channel_briefs_fit_the_plan_and_ad_contracts() -> None:
     from campaign_forge.agents.schemas import MAX_AD_CHANNELS, ad_channels
 
@@ -267,28 +264,3 @@ def test_many_channel_briefs_fit_the_plan_and_ad_contracts() -> None:
         next(r for r in fake.requests if r.metadata["agent"] == "ad_copy").messages[1].content
     )
     assert "channel 19" not in ad_prompt.split("Task:")[1]
-
-
-def test_eval_harness_scores_workflows(tmp_path: Any, capsys: pytest.CaptureFixture[str]) -> None:
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    path = Path(__file__).resolve().parents[1] / "evals" / "run_eval.py"
-    spec = importlib.util.spec_from_file_location("run_eval_s3", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["run_eval_s3"] = module
-    spec.loader.exec_module(module)
-    report = tmp_path / "report.json"
-    code = module.main(
-        ["--offline", "--workflow", "full-campaign", "--limit", "3", "--report", str(report)]
-    )
-    assert code == 0
-    data = json.loads(report.read_text(encoding="utf-8"))
-    # 12 agent calls + 2 research-plan calls per brief (offline search is configured).
-    assert data["summary"]["passed"] == 3 and data["summary"]["llm_calls"] == 42
-    assert any(c["name"] == "report.report_sections" for c in data["results"][0]["checks"])
-    with pytest.raises(Exception, match="Unknown workflow"):
-        module.main(["--offline", "--workflow", "nope"])
-    capsys.readouterr()

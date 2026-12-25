@@ -492,7 +492,7 @@ def test_evaluation_lab_runs_a_simulated_benchmark(app: AppTest) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Live mode (Session 9, ADR-037)
+# Live mode (ADR-037)
 # --------------------------------------------------------------------------- #
 def _shown(at: AppTest) -> str:
     """Everything the page shows as text, sidebar included.
