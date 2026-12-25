@@ -7,7 +7,6 @@ The command line and the dashboard read files with the same function,
 
 from __future__ import annotations
 
-import codecs
 import json
 from collections.abc import Iterable
 from pathlib import Path
@@ -16,20 +15,11 @@ from ..domain.provenance import Evidence
 from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
 from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
+from ..loaders import decode_text as decode_text  # importable from here too
 from .fetch import SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown"}
-
-
-def decode_text(data: bytes) -> str:
-    """Text as editors and Excel save it: UTF-8 (with or without a mark), UTF-16 or Windows."""
-    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return data.decode("utf-16", errors="replace")
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
 
 
 def text_document(

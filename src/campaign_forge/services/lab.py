@@ -30,6 +30,7 @@ from ..domain.brand import BrandProfile
 from ..domain.sources import SourceBundle, SourceDocument
 from ..evaluation.checks import check_artifact
 from ..exceptions import CampaignForgeError, ConfigurationError
+from ..loaders import decode_text
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
@@ -163,7 +164,7 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
     else:
         path = Path(source)
         try:
-            raw = path.read_text(encoding="utf-8-sig")
+            raw = decode_text(path.read_bytes())
         except OSError as exc:
             known = ", ".join(BUNDLED_DATASETS)
             raise ConfigurationError(
@@ -173,7 +174,7 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
     try:
         data = json.loads(raw)
         cases = [LabCase.model_validate(item) for item in data]
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, RecursionError) as exc:
         raise ConfigurationError(f"Dataset {name!r} is not valid: {exc}") from exc
     return name, cases
 

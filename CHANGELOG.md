@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A CSV that needs its own `sep=;` line to be read was refused with an internal message when its rows came within a few characters of the 20,000-character limit. The line now counts for the limit, so the file is shortened after a whole row like any other. The last line break of a CSV no longer counts.
+- A brief, brand, workflow definition or benchmark dataset saved in the Windows encoding or as UTF-16 ended the command line in a traceback. This included a brand exported on Windows with `memory brand show NAME --json > export.json`. These files are now read like CSV and text sources, and one that is not JSON gives the normal `Configuration error` with the name of the file.
 
 ## [2.1.5] - 2026-12-25
 

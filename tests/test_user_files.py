@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from campaign_forge.agents.schemas_wave2 import (
     parse_performance_csv,
     totals,
 )
+from campaign_forge.cli_memory import load_brand
+from campaign_forge.config import Settings
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.sources import (
     MAX_SOURCE_CHARS,
     MAX_SOURCES,
@@ -26,7 +30,9 @@ from campaign_forge.domain.sources import (
 from campaign_forge.domain.tables import read_table
 from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
 from campaign_forge.loaders import load_briefs
+from campaign_forge.orchestration import get_template, load_definition
 from campaign_forge.orchestration.factory import simulated_engine
+from campaign_forge.services.lab import load_dataset
 from campaign_forge.tools.sources import load_source_file, source_document
 from campaign_forge.ui.views import (
     EXAMPLE_BRIEF,
@@ -359,6 +365,93 @@ def test_a_brief_saved_with_a_byte_order_mark_loads(tmp_path: Path) -> None:
     path = tmp_path / "brief.json"
     path.write_text(EXAMPLE_BRIEF.model_dump_json(), encoding="utf-8-sig")
     assert load_briefs(path) == [EXAMPLE_BRIEF]
+
+
+UMLAUT_BRIEF = EXAMPLE_BRIEF.model_copy(update={"product_name": "M\u00fcller Flasche"})
+UMLAUT_BRAND = BrandProfile(name="M\u00fcller", voice="Klar und freundlich")
+#: As editors, Excel and a redirected Windows command line save text.
+FILE_ENCODINGS = ["utf-8", "utf-8-sig", "utf-16", "cp1252"]
+
+
+@pytest.mark.parametrize("encoding", FILE_ENCODINGS)
+def test_json_files_load_in_every_usual_encoding(tmp_path: Path, encoding: str) -> None:
+    def saved(name: str, text: str) -> Path:
+        path = tmp_path / name
+        path.write_text(text, encoding=encoding)
+        return path
+
+    brief = saved("brief.json", UMLAUT_BRIEF.model_dump_json(indent=2))
+    assert load_briefs(brief) == [UMLAUT_BRIEF]
+    brand = saved("brand.json", UMLAUT_BRAND.model_dump_json(indent=2))
+    assert load_brand(str(brand), Settings(_env_file=None)) == UMLAUT_BRAND  # type: ignore[call-arg]
+    definition = get_template("ad-pack").model_copy(
+        update={"name": "Anzeigen f\u00fcr M\u00fcller"}
+    )
+    workflow = saved("workflow.json", definition.model_dump_json(indent=2))
+    assert load_definition(workflow) == definition
+    case = {"id": "one", "brief": UMLAUT_BRIEF.model_dump(mode="json")}
+    dataset = saved("cases.json", json.dumps([case], ensure_ascii=False))
+    assert load_dataset(dataset)[1][0].brief == UMLAUT_BRIEF
+
+
+def test_utf_16_in_the_other_byte_order_loads_too(tmp_path: Path) -> None:
+    path = tmp_path / "brief.json"
+    path.write_bytes(codecs.BOM_UTF16_BE + UMLAUT_BRIEF.model_dump_json().encode("utf-16-be"))
+    assert load_briefs(path) == [UMLAUT_BRIEF]
+
+
+def test_a_brand_exported_on_a_windows_command_line_can_be_saved_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
+    (tmp_path / "brand.json").write_text(UMLAUT_BRAND.model_dump_json(), encoding="utf-8")
+    assert cli.main(["memory", "brand", "save", str(tmp_path / "brand.json"), "--json"]) == 0
+    capsys.readouterr()
+    assert cli.main(["memory", "brand", "show", UMLAUT_BRAND.name, "--json"]) == 0
+    export = tmp_path / "export.json"
+    export.write_bytes(capsys.readouterr().out.encode("cp1252"))  # what "> export.json" writes
+    assert cli.main(["memory", "brand", "save", str(export), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["name"] == UMLAUT_BRAND.name
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["plan", "--rules", "--brief"],
+        ["memory", "brand", "save"],
+        ["workflows", "validate"],
+        ["bench", "ad-pack", "--offline", "--dataset"],
+    ],
+    ids=lambda command: " ".join(command[:2]),
+)
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"not JSON",
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x81\x8d",
+        codecs.BOM_UTF16_LE + b"{\x00}",  # ends in the middle of a character
+        codecs.BOM_UTF16_LE + b"\x00\xd8{\x00",  # half of a surrogate pair
+        "{}".encode("utf-32"),
+        b"[" * 100_000,
+        b"1" * 5_000,
+    ],
+    ids=["empty", "text", "image", "utf-16 cut", "utf-16 broken", "utf-32", "nested", "number"],
+)
+def test_a_file_that_is_not_json_is_a_message_not_a_traceback(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    command: list[str],
+    data: bytes,
+) -> None:
+    monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
+    path = tmp_path / "odd-file.json"
+    path.write_bytes(data)
+    assert cli.main([*command, str(path)]) == 2
+    captured = capsys.readouterr()
+    assert "Configuration error:" in captured.out and "Traceback" not in captured.err
+    assert "odd-file" in "".join(captured.out.split())  # long lines are wrapped
 
 
 # --------------------------------------------------------------------------- #
