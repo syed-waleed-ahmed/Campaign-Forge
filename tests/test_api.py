@@ -475,6 +475,51 @@ def test_one_of_two_approvals_at_the_same_moment_is_refused(
     assert run.error is None
 
 
+def test_a_slow_check_of_one_run_does_not_hold_up_the_others(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slow, other = _gated_run(client, platform), _gated_run(client, platform)
+    scope = _scope_for(ALPHA)
+    check = platform.engine.check_approval
+    in_time: list[bool] = []
+
+    def approve_other() -> None:
+        platform.approve(scope, other, "ads", approved=True)
+
+    def checked(run_id: str, *args: Any, **kwargs: Any) -> Any:
+        """While the first run is being checked, the second one is approved."""
+        if run_id == slow and not in_time:
+            request = threading.Thread(target=approve_other)
+            in_time.append(False)
+            request.start()
+            request.join(5)
+            in_time[0] = not request.is_alive()
+        return check(run_id, *args, **kwargs)
+
+    monkeypatch.setattr(platform.engine, "check_approval", checked)
+    platform.approve(scope, slow, "ads", approved=True)
+    _done(platform)
+    assert in_time == [True]
+    for run_id in (slow, other):
+        record = platform.engine.get(run_id, scope=scope)
+        assert record.status is RunStatus.COMPLETED
+
+
+def test_a_refused_request_does_not_block_the_next_one(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = _gated_run(client, platform)
+    run = f"/api/v1/executions/{run_id}"
+    _refused(client, platform, run_id, "adds")
+    limit, platform.runs.max_active = platform.runs.max_active, 0
+    full = client.post(f"{run}/approve", json={"step_id": "ads"}, headers=A)
+    _error(full, 503, "at_capacity")
+    platform.runs.max_active = limit
+    assert client.post(f"{run}/approve", json={"step_id": "ads"}, headers=A).status_code == 202
+    _done(platform)
+    assert client.get(run, headers=A).json()["status"] == "completed"
+
+
 @pytest.mark.parametrize("action", ["resume", "approve"])
 def test_a_cancel_that_comes_first_after_all_is_no_error_of_the_run(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, action: str

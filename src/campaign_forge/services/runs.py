@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 
 from pydantic import BaseModel
 
@@ -113,7 +113,9 @@ class RunService:
         self._threads: dict[str, threading.Thread] = {}
         self._errors: dict[str, str] = {}
         self._owners: dict[str, Scope] = {}
+        self._claims: set[str] = set()
         self._lock = threading.Lock()
+        self._released = threading.Condition(self._lock)
 
     # ------------------------------------------------------------------ #
     # Commands
@@ -242,6 +244,19 @@ class RunService:
     # ------------------------------------------------------------------ #
     # Internals
     # ------------------------------------------------------------------ #
+    @contextlib.contextmanager
+    def _claim(self, run_id: str) -> Iterator[None]:
+        """One request at a time for a run, while requests for other runs go on."""
+        with self._released:
+            self._released.wait_for(lambda: run_id not in self._claims)
+            self._claims.add(run_id)
+        try:
+            yield
+        finally:
+            with self._released:
+                self._claims.remove(run_id)
+                self._released.notify_all()
+
     def _dispatch(
         self,
         run_id: str,
@@ -294,34 +309,43 @@ class RunService:
         if previous is not None:
             previous.join(_HANDOVER_SECONDS)
         thread = threading.Thread(target=target, name=f"campaign-forge-{run_id}", daemon=True)
-        with self._lock:
-            previous = self._threads.get(run_id)
-            if previous is not None and previous.is_alive():
+        with self._claim(run_id):  # of two requests at once, the second sees the first
+            if self.is_running(run_id):
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
+            # Both load the run, so not under the lock that every run shares.
             if check is not None:
-                check()  # under the lock: of two requests at once, the second sees the first
-            active = sum(1 for t in self._threads.values() if t.is_alive())
-            if self.max_active is not None and active >= self.max_active:
-                raise CapacityError(
-                    f"{active} runs are already executing (the limit is {self.max_active}). "
-                    "Retry when one finishes."
-                )
+                check()
             budget = limits() if limits is not None else None
+            with self._lock:
+                self._launch(run_id, scope, thread)
+
+    def _launch(self, run_id: str, scope: Scope, thread: threading.Thread) -> None:
+        """Start and register the thread of a run, if there is room. Needs the lock.
+
+        Raises:
+            CapacityError: if there is no room; nothing is registered then.
+        """
+        active = sum(1 for t in self._threads.values() if t.is_alive())
+        if self.max_active is not None and active >= self.max_active:
+            raise CapacityError(
+                f"{active} runs are already executing (the limit is {self.max_active}). "
+                "Retry when one finishes."
+            )
+        if self.slots is not None:
+            self.slots.acquire()
+        try:
+            # Under the lock: a second request must never see a thread that is not started.
+            thread.start()
+        except RuntimeError:  # the system gives no more threads
             if self.slots is not None:
-                self.slots.acquire()  # raises CapacityError before anything is registered
-            try:
-                # Under the lock: a second request must never see a thread that is not started.
-                thread.start()
-            except RuntimeError:  # the system gives no more threads
-                if self.slots is not None:
-                    self.slots.release()
-                raise
-            self._errors.pop(run_id, None)
-            self._threads[run_id] = thread
-            self._owners[run_id] = scope
-            # Forget finished threads so the registry stays bounded.
-            for done in [k for k, t in self._threads.items() if not t.is_alive() and k != run_id]:
-                del self._threads[done]
+                self.slots.release()
+            raise
+        self._errors.pop(run_id, None)
+        self._threads[run_id] = thread
+        self._owners[run_id] = scope
+        # Forget finished threads so the registry stays bounded.
+        for done in [k for k, t in self._threads.items() if not t.is_alive() and k != run_id]:
+            del self._threads[done]
 
     def _remember(self, record: RunRecord) -> None:
         if not self.history:
