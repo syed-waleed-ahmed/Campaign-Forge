@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The accessibility statement is now `docs/ACCESSIBILITY.md`. The finished build plans (build status, task board, roadmap and the first audit) left `docs/`; they stay readable in the tag `v2.1.6`.
+
 ### Fixed
 
 - A tab-separated file whose first header cell is empty, such as an export with an unnamed index column, lost that cell, so every column name moved to the wrong column. An empty last cell of the last row was lost too. Outer tabs of sources are now kept.
