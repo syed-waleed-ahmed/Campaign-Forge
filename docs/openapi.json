@@ -2837,7 +2837,7 @@
               "minItems": 2
             },
             "type": "array",
-            "maxItems": 80000,
+            "maxItems": 400,
             "title": "Notation",
             "default": []
           }

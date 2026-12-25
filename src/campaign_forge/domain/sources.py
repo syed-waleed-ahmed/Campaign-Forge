@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from .tables import MAX_NUMBER_CHARS
+from .tables import MAX_NOTATION_EXAMPLES, MAX_NUMBER_CHARS
 
 SOURCES_KIND = "input.sources@1"
 MAX_SOURCE_CHARS = 20_000
@@ -31,7 +31,7 @@ class SourceDocument(BaseModel):
     #: Numbers in the rows left out of a table, as (column index, cell). They show whether
     #: 1.234 in the rows that are used means 1234.
     notation: tuple[tuple[int, Annotated[str, Field(max_length=MAX_NUMBER_CHARS)]], ...] = Field(
-        default=(), max_length=4 * MAX_SOURCE_CHARS
+        default=(), max_length=MAX_NOTATION_EXAMPLES
     )
 
     @property

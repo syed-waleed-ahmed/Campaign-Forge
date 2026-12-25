@@ -31,6 +31,8 @@ _POINT_DECIMAL_RE = re.compile(
 _GROUPED_RE = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+")
 #: No amount or count is longer than this.
 MAX_NUMBER_CHARS = 40
+#: Enough for a table with a hundred columns of numbers, each written in every way.
+MAX_NOTATION_EXAMPLES = 400
 
 
 def read_table(text: str) -> tuple[str, list[list[str]]]:
@@ -79,7 +81,8 @@ def _marks(cell: str, pattern: re.Pattern[str]) -> list[str]:
 def notation_examples(rows: Iterable[Sequence[str]], columns: int) -> tuple[tuple[int, str], ...]:
     """The cells that show how ``rows`` write numbers, as (column index, cell).
 
-    Only the first cell of each kind per column, so the result stays small. Which columns
+    Only the first cell of each kind per column, and never more than
+    :data:`MAX_NOTATION_EXAMPLES`, so the result stays small. Which columns
     hold numbers, and which of them only whole ones, is known to the caller of
     :func:`decimal_mark`.
     """
@@ -91,7 +94,8 @@ def notation_examples(rows: Iterable[Sequence[str]], columns: int) -> tuple[tupl
             for kind, pattern in enumerate((_POINT_DECIMAL_RE, _GROUPED_RE)):
                 for mark in _marks(cell, pattern):
                     found.setdefault((column, kind, mark), cell)
-    return tuple(dict.fromkeys((key[0], cell) for key, cell in found.items()))
+    examples = dict.fromkeys((key[0], cell) for key, cell in found.items())
+    return tuple(examples)[:MAX_NOTATION_EXAMPLES]
 
 
 def decimal_mark(numbers: Sequence[str], whole: Sequence[str], separator: str) -> str:
