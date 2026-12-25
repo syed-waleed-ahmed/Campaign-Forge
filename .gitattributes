@@ -1,0 +1,7 @@
+# Text files have LF in the repository and on every platform.
+* text=auto eol=lf
+
+# Never converted or shown as text.
+*.jpg binary
+*.png binary
+*.woff2 binary
