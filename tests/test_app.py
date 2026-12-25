@@ -6,6 +6,7 @@ Every test runs in demo mode unless it injects its own session.
 
 from __future__ import annotations
 
+import io
 import sys
 import threading
 from collections.abc import Iterator
@@ -34,6 +35,7 @@ from campaign_forge.providers import FakeProvider, ProviderRouter  # noqa: E402
 from campaign_forge.services import LiveLimits, LiveQuota  # noqa: E402
 from campaign_forge.tools import ToolBox  # noqa: E402
 from campaign_forge.ui import AppSession, demo_session, live_session  # noqa: E402
+from campaign_forge.ui import pages as pages_module  # noqa: E402
 from campaign_forge.ui import session as session_module  # noqa: E402
 from campaign_forge.ui.pages import (  # noqa: E402
     CUSTOM_DEFINITION,
@@ -384,6 +386,48 @@ def test_a_note_without_spaces_or_over_the_limit_never_breaks_the_page(app: AppT
     _ok(app.run())
     _ok(app.button(key="history-save-note").click().run())
     assert "at most 20000 characters" in app.error[0].value
+
+
+@pytest.mark.parametrize(
+    ("letter", "shown"), [(b"\xfc", ""), (b"\x81", "mine.json"), (b'"', "Invalid definition")]
+)
+def test_an_uploaded_workflow_is_read_as_written_or_refused(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch, letter: bytes, shown: str
+) -> None:
+    definition = get_template("ad-pack").model_copy(update={"name": "M?ller"})
+    upload = io.BytesIO(
+        definition.model_dump_json().encode().replace(b"M?ller", b"M%bller" % letter)
+    )
+    upload.name = "mine.json"
+    monkeypatch.setattr(pages_module.st, "file_uploader", lambda *args, **kwargs: upload)
+    _ok(app.switch_page("views/workflow_builder.py").run())
+    errors = [e.value for e in app.error]
+    assert [shown in e for e in errors] == ([True] if shown else [])
+    assert bool(app.success) == (not shown)
+
+
+@pytest.mark.parametrize("letter", [b"\xfc", b"\x81"])
+@pytest.mark.parametrize("page", ["new_run", "brand_memory"])
+def test_an_uploaded_brief_or_brand_is_read_as_written_or_refused(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch, page: str, letter: bytes
+) -> None:
+    brief = EXAMPLE_BRIEF.model_copy(update={"product_name": "M?ller"})
+    text = brief.model_dump_json() if page == "new_run" else '{"name":"M?ller","voice":"calm"}'
+    upload = io.BytesIO(text.encode().replace(b"M?ller", b"M%bller" % letter))
+    upload.name = "mine.json"
+
+    def uploader(*args: Any, key: str, **kwargs: Any) -> io.BytesIO | None:
+        return upload if key in ("new-brief-file", "brand-upload") else None
+
+    monkeypatch.setattr(pages_module.st, "file_uploader", uploader)
+    _ok(app.switch_page(f"views/{page}.py").run())
+    if page == "brand_memory":
+        _ok(app.button(key="brand-save-upload").click().run())
+        saved = {brand.name for brand in _session(app).memory.list_brands(_session(app).scope)}
+        assert (f"M{chr(0xFC)}ller" in saved) == (letter == b"\xfc")
+    errors = [e.value for e in app.error]
+    refused = ["mine.json cannot be read as text" in e for e in errors]
+    assert refused == ([] if letter == b"\xfc" else [True])
 
 
 def test_workflow_builder_validates_and_hands_over_to_new_run(app: AppTest) -> None:

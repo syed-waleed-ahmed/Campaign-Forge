@@ -16,6 +16,7 @@ from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
 from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
 from ..loaders import decode_text as decode_text  # importable from here too
+from ..loaders import json_text
 from .fetch import SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
@@ -78,7 +79,7 @@ def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocum
         )
     if len(data) > MAX_FILE_BYTES:
         raise ConfigurationError(f"{name} is larger than {MAX_FILE_BYTES} bytes.")
-    raw = decode_text(data)
+    raw = json_text(data, name) if suffix == ".json" else decode_text(data)
     if not raw.strip():
         raise ConfigurationError(f"{name} is empty.")
     if suffix == ".csv":

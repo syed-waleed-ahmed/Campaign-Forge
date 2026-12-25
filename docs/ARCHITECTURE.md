@@ -120,7 +120,7 @@ flowchart TB
 | `agents/*` | One pipeline stage each: prompt construction and output parsing. | `base`, `parsing`, `models` |
 | `parsing.py` | Recover JSON objects and prompt lists from imperfect model text. | (none) |
 | `workflow.py` | Sequence agents for one brief; run many briefs concurrently. | `agents`, `models` |
-| `loaders.py` | Read and validate briefs from a JSON file; decode user files (UTF-8, UTF-16, Windows). | `models` |
+| `loaders.py` | Read and validate briefs from a JSON file; decode user files (UTF-8, UTF-16, Windows), and refuse JSON with bytes that fit none of these. | `models` |
 | `logging_config.py` | Configure a Rich handler on the package logger (stderr). | `rich` |
 | `exceptions.py` | Typed exception hierarchy for precise error handling. | (none) |
 

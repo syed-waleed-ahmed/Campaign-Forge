@@ -25,7 +25,7 @@ from .config import Settings
 from .domain.brand import BRAND_KIND, BrandProfile
 from .domain.scope import Scope
 from .exceptions import ConfigurationError, MemoryNotFoundError
-from .loaders import decode_text
+from .loaders import json_text
 from .memory.base import MEMORY_KINDS
 from .memory.sqlite import SqliteMemoryStore
 
@@ -42,7 +42,7 @@ def load_brand(value: str, settings: Settings) -> BrandProfile:
     path = Path(value)
     if value.endswith(".json") or path.is_file():
         try:
-            return BrandProfile.model_validate_json(decode_text(path.read_bytes()))
+            return BrandProfile.model_validate_json(json_text(path.read_bytes(), value))
         except OSError as exc:
             raise ConfigurationError(f"Cannot read brand file {value}: {exc}") from exc
         except ValidationError as exc:

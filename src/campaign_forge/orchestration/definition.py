@@ -40,8 +40,8 @@ from ..core.budget import BudgetLimits
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import ARTIFACT_KIND_PATTERN, Artifact
 from ..domain.review import REVIEW_FEEDBACK_INPUT, REVIEW_KIND
-from ..exceptions import RegistryError, WorkflowValidationError
-from ..loaders import decode_text
+from ..exceptions import ConfigurationError, RegistryError, WorkflowValidationError
+from ..loaders import json_text
 
 IDENTIFIER_PATTERN = r"^[a-z][a-z0-9_]*$"
 _REF_RE = re.compile(r"^(input|step):([a-z][a-z0-9_]*)$")
@@ -395,10 +395,12 @@ def load_definition(source: str | Path) -> WorkflowDefinition:
         WorkflowValidationError: if the JSON is unreadable or the definition is invalid.
     """
     try:
-        text = decode_text(source.read_bytes()) if isinstance(source, Path) else source
+        text = json_text(source.read_bytes(), str(source)) if isinstance(source, Path) else source
         return WorkflowDefinition.model_validate_json(text)
     except OSError as exc:
         raise WorkflowValidationError([f"cannot read {source}: {exc}"]) from exc
+    except ConfigurationError as exc:
+        raise WorkflowValidationError([str(exc)]) from exc
     except ValidationError as exc:
         whole = str(source) if isinstance(source, Path) else "workflow"
         problems = [

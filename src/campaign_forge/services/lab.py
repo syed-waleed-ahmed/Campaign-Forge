@@ -30,7 +30,7 @@ from ..domain.brand import BrandProfile
 from ..domain.sources import SourceBundle, SourceDocument
 from ..evaluation.checks import check_artifact
 from ..exceptions import CampaignForgeError, ConfigurationError
-from ..loaders import decode_text
+from ..loaders import json_text
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
@@ -164,7 +164,7 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
     else:
         path = Path(source)
         try:
-            raw = decode_text(path.read_bytes())
+            raw = json_text(path.read_bytes(), name)
         except OSError as exc:
             known = ", ".join(BUNDLED_DATASETS)
             raise ConfigurationError(

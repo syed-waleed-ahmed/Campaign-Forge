@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import codecs
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,11 @@ from campaign_forge.domain.sources import (
     SourceDocument,
 )
 from campaign_forge.domain.tables import read_table
-from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
+from campaign_forge.exceptions import (
+    CampaignForgeError,
+    ConfigurationError,
+    WorkflowValidationError,
+)
 from campaign_forge.loaders import load_briefs
 from campaign_forge.orchestration import get_template, load_definition
 from campaign_forge.orchestration.factory import simulated_engine
@@ -398,6 +403,59 @@ def test_utf_16_in_the_other_byte_order_loads_too(tmp_path: Path) -> None:
     path = tmp_path / "brief.json"
     path.write_bytes(codecs.BOM_UTF16_BE + UMLAUT_BRIEF.model_dump_json().encode("utf-16-be"))
     assert load_briefs(path) == [UMLAUT_BRIEF]
+
+
+#: A letter that is in no encoding a JSON file may have, inside a value.
+UNREADABLE = {
+    "windows": lambda text: text.encode().replace(b"QQ", b"A\x81B"),
+    "utf-16": lambda text: (
+        codecs.BOM_UTF16_LE
+        + text.replace("QQ", "A\ud800B").encode("utf-16-le", errors="surrogatepass")
+    ),
+}
+
+
+_QQ_BRIEF = EXAMPLE_BRIEF.model_copy(update={"product_name": "QQ"})
+#: Every JSON file a user gives, with "QQ" in a value, and what reads it.
+JSON_FILES: dict[str, tuple[str, Callable[[Path], object]]] = {
+    "brief.json": (_QQ_BRIEF.model_dump_json(), load_briefs),
+    "brand.json": (
+        BrandProfile(name="Clear", voice="calm", banned_terms=["QQ"]).model_dump_json(),
+        lambda path: load_brand(str(path), Settings(_env_file=None)),  # type: ignore[call-arg]
+    ),
+    "workflow.json": (
+        get_template("ad-pack").model_copy(update={"name": "QQ"}).model_dump_json(),
+        load_definition,
+    ),
+    "cases.json": (
+        json.dumps([{"id": "one", "brief": _QQ_BRIEF.model_dump(mode="json")}]),
+        load_dataset,
+    ),
+    "facts.json": ('{"claim": "QQ"}', load_source_file),
+}
+
+
+@pytest.mark.parametrize("damage", list(UNREADABLE))
+@pytest.mark.parametrize("name", list(JSON_FILES))
+def test_json_with_an_unreadable_letter_is_refused_not_changed(
+    tmp_path: Path, name: str, damage: str
+) -> None:
+    text, load = JSON_FILES[name]
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    load(path)  # nothing else is wrong with it
+    path.write_bytes(UNREADABLE[damage](text))
+    kind = WorkflowValidationError if load is load_definition else ConfigurationError
+    with pytest.raises(kind, match=rf"{name} cannot be read as text"):
+        load(path)
+
+
+@pytest.mark.parametrize("damage", list(UNREADABLE))
+def test_other_sources_keep_the_rest_of_such_a_text(damage: str) -> None:
+    notes = source_document("notes.txt", UNREADABLE[damage]("Costs QQ in May"))
+    assert notes.content == "Costs A\ufffdB in May"
+    table = source_document("ads.csv", UNREADABLE[damage]("Channel,Clicks\nQQ,10\n"))
+    assert table.content == "Channel,Clicks\nA\ufffdB,10"
 
 
 def test_a_brand_exported_on_a_windows_command_line_can_be_saved_again(

@@ -12,14 +12,32 @@ from .exceptions import ConfigurationError
 from .models import CampaignBrief
 
 
-def decode_text(data: bytes) -> str:
-    """Text as editors and Excel save it: UTF-8 (with or without a mark), UTF-16 or Windows."""
+def decode_text(data: bytes, errors: str = "replace") -> str:
+    """Text as editors and Excel save it: UTF-8 (with or without a mark), UTF-16 or Windows.
+
+    ``errors`` is for bytes that fit none of them, as in :meth:`bytes.decode`.
+    """
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return data.decode("utf-16", errors="replace")
+        return data.decode("utf-16", errors=errors)
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
+        return data.decode("cp1252", errors=errors)
+
+
+def json_text(data: bytes, name: str) -> str:
+    """The text of the JSON file ``name``, in the encodings of :func:`decode_text`.
+
+    Notes stay readable with one letter replaced. In JSON that letter can be part of a
+    name or a banned term, and the changed value would still be valid.
+
+    Raises:
+        ConfigurationError: if a byte cannot be decoded.
+    """
+    try:
+        return decode_text(data, errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ConfigurationError(f"{name} cannot be read as text; save it as UTF-8: {exc}") from exc
 
 
 def load_briefs(path: Path) -> list[CampaignBrief]:
@@ -28,11 +46,11 @@ def load_briefs(path: Path) -> list[CampaignBrief]:
     The file may contain either a single brief object or an array of them.
 
     Raises:
-        ConfigurationError: if the file is missing, not valid JSON, or contains
-            a brief that fails validation.
+        ConfigurationError: if the file is missing, not readable as text, not valid
+            JSON, or contains a brief that fails validation.
     """
     try:
-        raw = decode_text(path.read_bytes())
+        raw = json_text(path.read_bytes(), str(path))
     except OSError as exc:
         raise ConfigurationError(f"Could not read briefs file {path}: {exc}") from exc
 
