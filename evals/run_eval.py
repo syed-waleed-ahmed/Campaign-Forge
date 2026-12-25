@@ -37,10 +37,10 @@ from typing import Any
 from campaign_forge import CampaignBrief, CampaignResult, CampaignWorkflow
 from campaign_forge.config import Settings, apply_overrides, get_settings
 from campaign_forge.evaluation import check_artifact, grounded
-from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
-from campaign_forge.orchestration import WorkflowEngine, default_registry, get_template
-from campaign_forge.providers import FakeProvider, ProviderRouter
-from campaign_forge.tools import ToolBox, build_toolbox
+from campaign_forge.orchestration import WorkflowEngine, get_template
+from campaign_forge.orchestration.factory import live_engine, simulated_engine
+from campaign_forge.orchestration.state import StepStatus
+from campaign_forge.services.lab import LOW_REVIEW_SCORE
 
 _DATASETS = Path(__file__).resolve().parents[1] / "src/campaign_forge/evaluation/datasets"
 DEFAULT_CORPUS = _DATASETS / "corpus.json"
@@ -144,11 +144,6 @@ class Score:
         return ""
 
 
-# The grounding check lives in campaign_forge.evaluation (fixes D7); kept here as an
-# alias for backwards compatibility.
-_grounded = grounded
-
-
 def score_result(entry: dict[str, Any], result: CampaignResult, duration: float) -> Score:
     brief = result.brief
     copy = result.marketing_copy
@@ -156,7 +151,7 @@ def score_result(entry: dict[str, Any], result: CampaignResult, duration: float)
     checks = [
         Check(
             "grounded",
-            _grounded(brief.product_name, final),
+            grounded(brief.product_name, final),
             critical=True,
             detail="final brief does not reference the product name",
         ),
@@ -260,10 +255,10 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
         for check in check_artifact(artifact, brief):
             checks.append(Check(f"{name}.{check.name}", check.passed, check.critical, check.detail))
     for step_id, state in record.steps.items():
-        if state.status.value == "failed":
+        if state.status is StepStatus.FAILED:
             # An optional step can fail without failing the run; report it all the same.
             checks.append(Check(f"{step_id}.step", False, critical=False, detail=state.error or ""))
-        if state.review_score is not None and state.review_score < 0.7:
+        if state.review_score is not None and state.review_score < LOW_REVIEW_SCORE:
             checks.append(
                 Check(
                     f"{step_id}.review",
@@ -288,20 +283,13 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
 def build_engine(offline: bool, model: str | None) -> tuple[WorkflowEngine, str]:
     """An engine on the offline responder, or on the configured live provider."""
     if offline:
-        settings = Settings(_env_file=None, provider="fake")  # type: ignore[call-arg]
-        router = ProviderRouter(settings, providers={"fake": FakeProvider(offline_responder)})
-        engine = WorkflowEngine(default_registry(), router, tools=ToolBox([OfflineSearch()]))
-        return engine, "offline responder and offline search"
+        return simulated_engine(), "offline responder and offline search"
     settings = get_settings()
     if model:
         settings = apply_overrides(settings, {"model": model})
-    router = ProviderRouter(settings)
-    tools = build_toolbox(settings)
-    engine = WorkflowEngine(default_registry(), router, tools=tools)
-    return (
-        engine,
-        f"{router.global_provider} {settings.model}; tools: {', '.join(tools.ids) or 'none'}",
-    )
+    engine = live_engine(settings)
+    tools = ", ".join(settings.research_tool_names) or "none"
+    return engine, f"{engine.router.global_provider} {settings.model}; tools: {tools}"
 
 
 def build_workflow(offline: bool, model: str | None) -> CampaignWorkflow:

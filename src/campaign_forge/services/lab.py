@@ -35,13 +35,15 @@ from ..loaders import json_text
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
-from ..orchestration.state import RunRecord
+from ..orchestration.state import RunRecord, StepStatus
 from ..providers.base import ModelClass
 from ..security.redaction import redact
 
 #: Price per 1,000 tokens by provider. Every supported provider is used on its free
 #: tier, so the estimate is $0.00; a paid tier would need its own price here.
 PRICE_PER_1K_TOKENS: dict[str, float] = {"fake": 0.0, "groq": 0.0, "gemini": 0.0}
+#: A review score below this is reported as a warning.
+LOW_REVIEW_SCORE = 0.7
 #: Relative growth in calls or tokens per case that counts as a regression.
 GROWTH_TOLERANCE = 0.2
 BUNDLED_DATASETS = ("corpus", "injection")
@@ -226,7 +228,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseR
             )
     scores = []
     for step_id, state in record.steps.items():
-        if state.status.value == "failed":
+        if state.status is StepStatus.FAILED:
             checks.append(
                 CheckView(
                     name=f"{step_id}.step", passed=False, critical=False, detail=state.error or ""
@@ -234,7 +236,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseR
             )
         if state.review_score is not None:
             scores.append(state.review_score)
-            if state.review_score < 0.7:
+            if state.review_score < LOW_REVIEW_SCORE:
                 checks.append(
                     CheckView(
                         name=f"{step_id}.review",
@@ -345,7 +347,7 @@ def run_benchmark(
     return BenchmarkReport(
         workflow=f"{definition.id}@{definition.version}",
         dataset=dataset,
-        mode="simulated" if provider == "fake" else "live",
+        mode="simulated" if engine.router.simulated else "live",
         provider=provider,
         models=_models(engine),
         version=version,

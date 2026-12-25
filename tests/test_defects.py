@@ -23,6 +23,7 @@ from campaign_forge.config import (
     get_settings,
     reload_settings,
 )
+from campaign_forge.evaluation import grounded
 from campaign_forge.exceptions import ConfigurationError, OutputParsingError
 from campaign_forge.llm import LLMClient
 from campaign_forge.models import CampaignBrief, CopyContent
@@ -248,8 +249,7 @@ def run_eval() -> ModuleType:
     return module
 
 
-def test_d7_grounding_ignores_generic_words(run_eval: ModuleType) -> None:
-    grounded = run_eval._grounded
+def test_d7_grounding_ignores_generic_words() -> None:
     assert grounded("The Bottle", "the plan is great") is False
     assert grounded("The Bottle", "A plan for the bottle launch") is True
     assert grounded("EcoSip Reusable Bottle", "Introducing ECOSIP to the world") is True
