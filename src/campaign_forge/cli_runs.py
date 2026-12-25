@@ -32,11 +32,12 @@ from rich.table import Table
 from .cli_memory import build_memory, load_brand
 from .config import Settings
 from .exceptions import ConfigurationError, MemoryStoreError
+from .exports import is_simulated
 from .loaders import load_briefs
 from .models import CampaignBrief
 from .orchestration.definition import WorkflowDefinition, load_definition, validate_definition
 from .orchestration.engine import RunResult
-from .orchestration.factory import build_engine as build_engine  # patched by tests
+from .orchestration.factory import build_engine
 from .orchestration.history import remember_run
 from .orchestration.planner import ExecutionPlan, LLMPlanner, RuleBasedPlanner
 from .orchestration.state import RunRecord, RunStatus
@@ -410,7 +411,7 @@ def _report(console: Console, result: RunResult, as_json: bool, settings: Settin
     _render(console, record, as_json)
     _remember(console, record, settings, quiet=as_json)
     if not as_json:
-        if any(e.data.get("provider") == "fake" for e in record.events):
+        if is_simulated(record):
             console.print("[yellow]SIMULATED: offline responder output, not a real model.[/yellow]")
         outputs = record.outputs()
         final = outputs.get("final_brief") or outputs.get("report")

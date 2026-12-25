@@ -28,7 +28,6 @@ from campaign_forge.agents.schemas import (
     CampaignReport,
     CoreCopy,
 )
-from campaign_forge.cli_runs import build_engine
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
 from campaign_forge.domain import (
@@ -53,6 +52,7 @@ from campaign_forge.orchestration import (
     get_template,
     validate_definition,
 )
+from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.history import history_document, remember_run
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 

@@ -28,6 +28,7 @@ from .exceptions import ConfigurationError, MemoryNotFoundError
 from .loaders import json_text
 from .memory.base import MEMORY_KINDS
 from .memory.sqlite import SqliteMemoryStore
+from .orchestration.factory import build_engine
 
 _SCOPE = Scope.local()
 
@@ -115,8 +116,6 @@ def add_memory_commands(subparsers: Any, common: Any) -> None:
 # --------------------------------------------------------------------------- #
 def cmd_brand_save(args: argparse.Namespace, console: Console, settings: Settings) -> int:
     if args.run_id:
-        from .cli_runs import build_engine
-
         record = build_engine(settings).get(args.run_id)
         found = [a for a in record.outputs().values() if a.kind == BRAND_KIND]
         if not found:
@@ -231,8 +230,6 @@ def cmd_list(args: argparse.Namespace, console: Console, settings: Settings) -> 
 
 
 def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    from .cli_runs import build_engine
-
     with build_memory(settings) as memory:
         counts = memory.counts(_SCOPE)
         engine = build_engine(settings) if args.runs else None

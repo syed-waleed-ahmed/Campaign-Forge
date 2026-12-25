@@ -412,12 +412,10 @@ def test_build_session_picks_the_mode(tmp_path: Path) -> None:
 def test_local_session_closes_its_memory_when_the_engine_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import campaign_forge.cli_runs as cli_runs
-
     def broken(settings: Settings) -> WorkflowEngine:
         raise CampaignForgeError("no engine")
 
-    monkeypatch.setattr(cli_runs, "build_engine", broken)
+    monkeypatch.setattr("campaign_forge.ui.session.build_engine", broken)
     settings = Settings(_env_file=None, ui_mode="local", memory_db=tmp_path / "m.db")  # type: ignore[call-arg]
     with pytest.raises(CampaignForgeError, match="no engine"):
         local_session(settings)  # the autouse leak check proves the memory was closed
