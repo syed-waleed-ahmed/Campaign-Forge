@@ -293,7 +293,7 @@ class WorkflowEngine:
         ``max_resumes``, on any other pause reason, or when the hint is longer than
         ``max_wait_s``. Budget pauses and exhausted quotas are never auto-resumed: a
         daily quota is a rolling window, so its short hint frees room for about one
-        call, and resuming would only crawl (D18, measured live).
+        call, and resuming would only crawl (ADR-032).
         """
         for _ in range(max_resumes):
             record = result.record
@@ -549,11 +549,10 @@ class WorkflowEngine:
                 save()
 
             if cancel_token.cancelled:
-                for step_id in list(attempts):
-                    attempts.pop(step_id).token.cancel()
-                    record.steps[step_id].status = StepStatus.CANCELLED
-                    record.steps[step_id].finished_at = _now()
-                self._finish_cancelled(record)
+                for attempt in attempts.values():
+                    attempt.token.cancel()
+                self._cancel_open_steps(record)
+                record.set_status(RunStatus.CANCELLED, "cancelled by user")
             elif pause is not None:
                 record.set_status(RunStatus.PAUSED, pause[0])
                 record.resume_after = pause[1]
@@ -586,7 +585,7 @@ class WorkflowEngine:
                 continue
             # Conditions first: a step whose condition is false (e.g. no brand was given)
             # is skipped for that reason, not reported as missing an input.
-            if not all(c.evaluate(self._condition_artifact(record, c.source)) for c in step.when):
+            if not all(c.evaluate(self._artifact(record, c.source)) for c in step.when):
                 self._skip(state, SkipReason.CONDITION, "condition not met")
                 continue
             spec = self._registry.spec(step.agent)
@@ -656,34 +655,48 @@ class WorkflowEngine:
     ) -> tuple[str, float | None] | None:
         """Apply one finished attempt to the record. Returns a pause hint, if any."""
         step = record.definition.step(step_id)
-        state = record.steps[step_id]
         exc: BaseException | None
         if timed_out:
             exc = StepTimeoutError(step.agent, f"step {step_id!r} exceeded its time limit")
         else:
             exc = attempt.future.exception()
-        state.finished_at = _now()
-
+        record.steps[step_id].finished_at = _now()
         if exc is None:
-            outcome = attempt.future.result()
-            record.artifacts[outcome.artifact.id] = outcome.artifact
-            state.artifact_id = outcome.artifact.id
-            if outcome.review is not None:
-                record.artifacts[outcome.review.id] = outcome.review
-                state.review_artifact_id = outcome.review.id
-            state.review_score = outcome.score
-            state.revisions = outcome.revisions
-            state.notes = outcome.notes
-            state.error = state.error_type = None
-            if step.approval:
-                state.status = StepStatus.WAITING_FOR_APPROVAL
-                emit(EventType.APPROVAL_REQUESTED, f"{step_id} awaits approval", step_id)
-            else:
-                state.status = StepStatus.SUCCEEDED
-                emit(EventType.STEP_FINISHED, f"{step_id} succeeded", step_id, status="succeeded")
+            self._apply_outcome(record, step, attempt.future.result(), emit)
             return None
-
         errors[step_id] = exc
+        return self._apply_error(record, step, exc, emit)
+
+    @staticmethod
+    def _apply_outcome(
+        record: RunRecord, step: StepDefinition, outcome: _StepOutcome, emit: Callable[..., None]
+    ) -> None:
+        state = record.steps[step.id]
+        record.artifacts[outcome.artifact.id] = outcome.artifact
+        state.artifact_id = outcome.artifact.id
+        if outcome.review is not None:
+            record.artifacts[outcome.review.id] = outcome.review
+            state.review_artifact_id = outcome.review.id
+        state.review_score = outcome.score
+        state.revisions = outcome.revisions
+        state.notes = outcome.notes
+        state.error = state.error_type = None
+        if step.approval:
+            state.status = StepStatus.WAITING_FOR_APPROVAL
+            emit(EventType.APPROVAL_REQUESTED, f"{step.id} awaits approval", step.id)
+        else:
+            state.status = StepStatus.SUCCEEDED
+            emit(EventType.STEP_FINISHED, f"{step.id} succeeded", step.id, status="succeeded")
+
+    def _apply_error(
+        self,
+        record: RunRecord,
+        step: StepDefinition,
+        exc: BaseException,
+        emit: Callable[..., None],
+    ) -> tuple[str, float | None] | None:
+        """Pause, retry or fail a step. Returns the pause hint when the run must pause."""
+        state = record.steps[step.id]
         if isinstance(exc, RunCancelledError):
             state.status = StepStatus.CANCELLED
             return None
@@ -693,7 +706,7 @@ class WorkflowEngine:
         if isinstance(exc, _PAUSE_ERRORS):
             state.reset()
             state.detail = f"paused: {type(exc).__name__}: {message}"
-            emit(EventType.WARNING, f"{step_id} paused: {message}", step_id)
+            emit(EventType.WARNING, f"{step.id} paused: {message}", step.id)
             if isinstance(exc, QuotaExhaustedError):
                 return ("quota exhausted", exc.resume_after)
             if isinstance(exc, RateLimitedError):
@@ -702,12 +715,12 @@ class WorkflowEngine:
         if state.attempts <= step.retries:
             state.status = StepStatus.PENDING
             state.detail = f"retrying after {type(exc).__name__}"
-            emit(EventType.WARNING, f"{step_id} failed, retrying: {message}", step_id)
+            emit(EventType.WARNING, f"{step.id} failed, retrying: {message}", step.id)
             return None
         state.status = StepStatus.FAILED
         state.error = message
         state.error_type = type(exc).__name__
-        emit(EventType.STEP_FINISHED, f"{step_id} failed: {message}", step_id, status="failed")
+        emit(EventType.STEP_FINISHED, f"{step.id} failed: {message}", step.id, status="failed")
         return None
 
     def _run_step(
@@ -794,13 +807,13 @@ class WorkflowEngine:
             return name in record.inputs
         return record.steps[name].status is StepStatus.SUCCEEDED
 
-    def _condition_artifact(self, record: RunRecord, ref: str) -> Artifact | None:
+    def _artifact(self, record: RunRecord, ref: str) -> Artifact | None:
         return record.resolve(ref) if self._available(record, ref) else None
 
     def _step_inputs(self, record: RunRecord, step: StepDefinition) -> dict[str, Artifact]:
         inputs: dict[str, Artifact] = {}
         for name, ref in step.inputs.items():
-            artifact = record.resolve(ref) if self._available(record, ref) else None
+            artifact = self._artifact(record, ref)
             if artifact is not None:
                 inputs[name] = artifact
         return inputs
@@ -813,12 +826,10 @@ class WorkflowEngine:
         state.finished_at = _now()
 
     def _finish(self, record: RunRecord) -> None:
-        if any(s.status is StepStatus.WAITING_FOR_APPROVAL for s in record.steps.values()):
-            waiting = [
-                s.step_id
-                for s in record.steps.values()
-                if s.status is StepStatus.WAITING_FOR_APPROVAL
-            ]
+        waiting = [
+            s.step_id for s in record.steps.values() if s.status is StepStatus.WAITING_FOR_APPROVAL
+        ]
+        if waiting:
             record.set_status(
                 RunStatus.WAITING_FOR_APPROVAL, "awaiting approval: " + ", ".join(waiting)
             )
@@ -840,18 +851,14 @@ class WorkflowEngine:
             record.set_status(RunStatus.COMPLETED)
 
     @staticmethod
-    def _finish_cancelled(record: RunRecord) -> None:
-        for state in record.steps.values():
-            if not state.terminal:
-                state.status = StepStatus.CANCELLED
-                state.finished_at = state.finished_at or _now()
-        record.set_status(RunStatus.CANCELLED, "cancelled by user")
-
-    def _cancel_record(self, record: RunRecord, reason: str) -> None:
+    def _cancel_open_steps(record: RunRecord) -> None:
         for state in record.steps.values():
             if not state.terminal:
                 state.status = StepStatus.CANCELLED
                 state.finished_at = _now()
+
+    def _cancel_record(self, record: RunRecord, reason: str) -> None:
+        self._cancel_open_steps(record)
         record.set_status(RunStatus.CANCELLED, reason)
         self._publish_direct(record, EventType.RUN_FINISHED, f"Run cancelled: {reason}")
         self._store.save(record)
