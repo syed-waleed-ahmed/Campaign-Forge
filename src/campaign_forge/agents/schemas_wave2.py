@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from statistics import NormalDist
 from typing import Annotated, Any, Literal
@@ -312,7 +312,7 @@ _MAYBE_TOTAL_RE = re.compile(r"(?:grand )?totals?\s*-.*", re.IGNORECASE)
 
 
 def parse_performance_csv(
-    text: str, notation: Iterable[tuple[int, str]] = ()
+    text: str, notation: Sequence[tuple[int, str]] = ()
 ) -> list[ChannelMetrics]:
     """Rows of channel metrics from a CSV with a header row. Revenue is optional.
 

@@ -224,6 +224,17 @@ def test_a_long_file_that_mixes_two_notations_is_refused_as_a_short_one_is() -> 
         parse_performance_csv(document.content, document.notation)
 
 
+def test_the_notation_goes_along_when_the_first_row_alone_is_too_long() -> None:
+    text = (
+        "channel;impressions;clicks;conversions;spend;notes\n"
+        f"A;900;50;5;1.234;{'word ' * 5000}\nB;900;50;5;12.50;short\n"
+    )
+    document = source_document("ads.csv", text.encode())
+    assert document.cut.endswith("characters")
+    (row,) = parse_performance_csv(document.content, document.notation)
+    assert row.spend == parse_performance_csv(text)[0].spend == 1.234
+
+
 def test_a_file_used_completely_needs_no_numbers_from_elsewhere() -> None:
     assert source_document("ads.csv", _long_csv(400).encode()).notation == ()
     # One example of each way to write numbers is enough, however long the file is.
