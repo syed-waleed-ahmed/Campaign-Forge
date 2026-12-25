@@ -36,7 +36,7 @@ from ..exceptions import (
 from ..logging_config import get_logger
 from .base import CompletionRequest, CompletionResponse, ModelClass, Provider
 from .openai_compat import OpenAICompatibleProvider
-from .profiles import ProviderProfile, custom_profile, get_profile, profile_for_base_url
+from .profiles import FAKE, ProviderProfile, custom_profile, get_profile, profile_for_base_url
 
 ProviderFactory = Callable[[ProviderProfile, "ResolvedRoute"], Provider]
 
@@ -90,6 +90,11 @@ class ProviderRouter:
     @property
     def global_provider(self) -> str:
         return self._global_profile.name
+
+    @property
+    def simulated(self) -> bool:
+        """Whether the configured provider is the simulated one (``CF_PROVIDER=fake``)."""
+        return self._global_profile is FAKE
 
     @property
     def secret_values(self) -> tuple[str, ...]:
@@ -324,7 +329,7 @@ class ProviderRouter:
 
     def _default_factory(self, profile: ProviderProfile, route: ResolvedRoute) -> Provider:
         settings = self._settings
-        if profile.name == "fake":
+        if profile is FAKE:
             from .fake import FakeProvider
 
             return FakeProvider(model=route.model)

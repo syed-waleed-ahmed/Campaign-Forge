@@ -15,8 +15,7 @@ from ..domain.provenance import Evidence
 from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument, trim
 from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
-from ..loaders import decode_text as decode_text  # importable from here too
-from ..loaders import json_text
+from ..loaders import decode_text, json_text
 from .fetch import SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000

@@ -20,7 +20,7 @@ from .templates import default_registry
 def build_engine(settings: Settings) -> WorkflowEngine:
     """Built-in plus plugin agents, the configured provider, and the configured run store."""
     router = ProviderRouter(settings)
-    if router.global_provider == "fake":
+    if router.simulated:
         router.add_provider("fake", FakeProvider(offline_responder))
         tools = ToolBox([OfflineSearch()])
     else:

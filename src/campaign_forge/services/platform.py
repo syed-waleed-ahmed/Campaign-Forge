@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from pydantic import BaseModel
 
@@ -24,6 +23,7 @@ from ..exceptions import (
 )
 from ..memory.base import MemoryStore
 from ..memory.sqlite import SqliteMemoryStore
+from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
 from ..orchestration.factory import build_engine
 from ..orchestration.state import RunRecord
@@ -45,6 +45,19 @@ class ProviderInfo:
     default_model: str | None
     models: Mapping[str, str]
     data_use_notice: str
+
+
+@dataclass(frozen=True)
+class PlatformStatus:
+    """The provider, the policy and the load of this process."""
+
+    simulated: bool
+    provider: str
+    free_only: bool
+    run_store: str
+    research_tools: list[str]
+    active_runs: int
+    max_active_runs: int
 
 
 @dataclass(frozen=True)
@@ -97,7 +110,7 @@ class Platform:
 
     @property
     def simulated(self) -> bool:
-        return self.engine.router.global_provider == "fake"
+        return self.engine.router.simulated
 
     # ------------------------------------------------------------------ #
     # Agents
@@ -123,7 +136,7 @@ class Platform:
     def list_workflows(self, scope: Scope) -> list[CatalogEntry]:
         return self.workflows.entries(scope)
 
-    def save_workflow(self, scope: Scope, definition: Any) -> CatalogEntry:
+    def save_workflow(self, scope: Scope, definition: WorkflowDefinition) -> CatalogEntry:
         return self.workflows.save(scope, definition)
 
     def run_workflow(
@@ -228,20 +241,20 @@ class Platform:
             )
         return infos
 
-    def status(self) -> dict[str, Any]:
+    def status(self) -> PlatformStatus:
         settings = self.settings
-        return {
-            "simulated": self.simulated,
-            "provider": self.engine.router.global_provider,
-            "free_only": settings.free_only,
-            "run_store": settings.run_store,
+        return PlatformStatus(
+            simulated=self.simulated,
+            provider=self.engine.router.global_provider,
+            free_only=settings.free_only,
+            run_store=settings.run_store,
             # In simulated mode research uses the offline search, whatever is configured.
-            "research_tools": (
+            research_tools=(
                 ["offline_search"] if self.simulated else list(settings.research_tool_names)
             ),
-            "active_runs": self.runs.active_count(),
-            "max_active_runs": settings.api_max_active_runs,
-        }
+            active_runs=self.runs.active_count(),
+            max_active_runs=settings.api_max_active_runs,
+        )
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
