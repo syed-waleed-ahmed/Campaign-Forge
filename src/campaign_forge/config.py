@@ -50,6 +50,11 @@ SECRET_FIELDS: tuple[str, ...] = (
 )
 
 
+def _comma_list(raw: str) -> tuple[str, ...]:
+    """The parts of a comma-separated setting: trimmed, no blanks, no repeats, in order."""
+    return tuple(dict.fromkeys(part.strip() for part in raw.split(",") if part.strip()))
+
+
 class AgentRoute(BaseModel):
     """Per-agent (or per-run) provider overrides. Unset fields fall through to defaults."""
 
@@ -223,9 +228,8 @@ class Settings(BaseSettings):
 
     @property
     def api_key_values(self) -> tuple[str, ...]:
-        """``CF_API_KEYS`` parsed (comma-separated, blanks dropped, de-duplicated)."""
-        raw = self.secret("api_keys") or ""
-        return tuple(dict.fromkeys(k.strip() for k in raw.split(",") if k.strip()))
+        """The keys in ``CF_API_KEYS``."""
+        return _comma_list(self.secret("api_keys") or "")
 
     @property
     def runs_location(self) -> Path:
@@ -234,23 +238,13 @@ class Settings(BaseSettings):
 
     @property
     def research_tool_names(self) -> tuple[str, ...]:
-        """``CF_RESEARCH_TOOLS`` parsed (comma-separated; empty disables research tools)."""
-        names: list[str] = []
-        for raw in self.research_tools.split(","):
-            name = raw.strip().lower()
-            if name and name not in names:
-                names.append(name)
-        return tuple(names)
+        """The tools in ``CF_RESEARCH_TOOLS``. None of them: research tools are off."""
+        return _comma_list(self.research_tools.lower())
 
     @property
     def fallback_provider_names(self) -> tuple[str, ...]:
-        """``CF_FALLBACK_PROVIDERS`` parsed into an ordered, de-duplicated tuple."""
-        names: list[str] = []
-        for raw in self.fallback_providers.split(","):
-            name = raw.strip().lower()
-            if name and name not in names:
-                names.append(name)
-        return tuple(names)
+        """The providers in ``CF_FALLBACK_PROVIDERS``, in the order they are tried."""
+        return _comma_list(self.fallback_providers.lower())
 
 
 class _IsolatedSettings(Settings):
