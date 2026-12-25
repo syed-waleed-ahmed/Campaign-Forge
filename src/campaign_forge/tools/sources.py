@@ -43,7 +43,9 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
     """
     separator, rows = read_table(raw)
     sep_line = ""
-    if rows and read_table(table_line(rows[0], separator))[0] != separator:
+    header = table_line(rows[0], separator) if rows else ""
+    # A longer header is not used as a table, and csv can refuse it in the wrong reading.
+    if 0 < len(header) <= MAX_SOURCE_CHARS + 1 and read_table(header)[0] != separator:
         sep_line = f"sep={separator}\n"  # only the file's own "sep=" line said so
     kept: list[str] = []
     size = len(sep_line) - 1  # the document does not keep the last line break

@@ -235,6 +235,14 @@ def test_a_clear_header_needs_no_such_line_and_no_room_for_it(size: int, cut: st
     assert document.content == (table if not cut else "Keyword;Volume\nshoe;10\n").strip()
 
 
+def test_a_header_too_long_for_a_csv_cell_in_the_wrong_reading_is_cut_as_text() -> None:
+    # Two cells of 70,000 characters. Split at commas they are one, which csv refuses.
+    raw = 'sep=;\n"a\n' + "x" * 70_000 + '";' + "y" * 70_000 + "\nshoe;10\n"
+    document = source_document("keywords.csv", raw.encode())
+    assert document.content == raw[: MAX_SOURCE_CHARS - 3] + "..."
+    assert document.cut == f"first 20,000 of {len(raw) - 1:,} characters"
+
+
 def test_a_file_with_nothing_but_separators_is_kept_as_text() -> None:
     assert source_document("keywords.csv", b"sep=;\n;;;\n").content == "sep=;\n;;;"
 
