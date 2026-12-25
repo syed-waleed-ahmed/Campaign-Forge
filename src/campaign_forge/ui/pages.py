@@ -433,9 +433,6 @@ def render_new_run(studio: Studio | None = None) -> None:
     st.title(studio.title if studio else "New Run")
     if studio:
         st.write(studio.description)
-        if studio.planned:
-            st.info(studio.planned)
-            return
     else:
         st.write("Fill in the brief, check the plan, then approve it. Nothing runs until you do.")
     options = template_ids(studio)

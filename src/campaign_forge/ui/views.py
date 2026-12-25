@@ -114,8 +114,6 @@ class Studio:
     title: str
     description: str
     templates: tuple[str, ...]
-    #: Set when the studio's own agents are not built yet.
-    planned: str | None = None
 
 
 STUDIOS: tuple[Studio, ...] = (
@@ -515,6 +513,13 @@ def errors_of(exc: ValidationError) -> list[str]:
     return [f"{'.'.join(str(p) for p in e['loc']) or 'value'}: {e['msg']}" for e in exc.errors()]
 
 
+def _parse_json(raw: bytes | str) -> Any:
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError) as exc:
+        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
+
+
 def parse_brief_json(raw: bytes | str) -> CampaignBrief:
     """One brief from uploaded JSON (an object, or a list with exactly one object).
 
@@ -522,10 +527,7 @@ def parse_brief_json(raw: bytes | str) -> CampaignBrief:
         CampaignForgeError: for invalid JSON or more than one brief.
         ValidationError: for an invalid brief.
     """
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError) as exc:
-        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
+    data = _parse_json(raw)
     if isinstance(data, list):
         if len(data) != 1:
             raise CampaignForgeError(f"The file holds {len(data)} briefs; upload exactly one.")
@@ -540,11 +542,7 @@ def parse_brand_json(raw: bytes | str) -> BrandProfile:
         CampaignForgeError: for invalid JSON.
         ValidationError: for an invalid profile.
     """
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError) as exc:
-        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
-    return BrandProfile.model_validate(data)
+    return BrandProfile.model_validate(_parse_json(raw))
 
 
 def user_sources(
