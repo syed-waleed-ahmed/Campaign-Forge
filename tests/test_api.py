@@ -19,10 +19,11 @@ from campaign_forge.api.__main__ import main as api_main  # noqa: E402
 from campaign_forge.api.app import _scope_for  # noqa: E402
 from campaign_forge.config import Settings  # noqa: E402
 from campaign_forge.evaluation.offline import offline_responder  # noqa: E402
-from campaign_forge.exceptions import RateLimitedError  # noqa: E402
+from campaign_forge.exceptions import RateLimitedError, RunStateError  # noqa: E402
 from campaign_forge.memory import SqliteMemoryStore  # noqa: E402
 from campaign_forge.orchestration import (  # noqa: E402
     InMemoryRunStore,
+    RunStatus,
     WorkflowEngine,
     default_registry,
     get_template,
@@ -327,6 +328,152 @@ def test_paused_runs_resume_from_their_checkpoint(tmp_path: Path) -> None:
             _error(client.post("/api/v1/executions/run-ghost/resume", headers=A), 404, "not_found")
     finally:
         memory.close()
+
+
+def _gated_run(client: TestClient, platform: Platform) -> str:
+    """A run that waits for the approval of its step ``ads``."""
+    gated = _custom("gated-ads", ads={"approval": True})
+    assert client.post("/api/v1/workflows", json=gated, headers=A).status_code == 201
+    run = client.post("/api/v1/workflows/gated-ads/run", json={"brief": BRIEF}, headers=A)
+    _done(platform)
+    return str(run.json()["id"])
+
+
+def _refused(client: TestClient, platform: Platform, run_id: str, step_id: str | None) -> str:
+    """The message of a refused resume (no step) or approval, which leaves the run as it was."""
+    run = f"/api/v1/executions/{run_id}"
+    before = client.get(run, headers=A).json()
+    answer = (
+        client.post(f"{run}/resume", headers=A)
+        if step_id is None
+        else client.post(f"{run}/approve", json={"step_id": step_id}, headers=A)
+    )
+    body = _error(answer, 409, "conflict")
+    _done(platform)
+    after = client.get(run, headers=A).json()
+    assert after == before and after["error"] is None
+    return str(body["message"])
+
+
+def test_a_completed_run_refuses_a_resume_and_an_approval(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = client.post(
+        "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
+    ).json()["id"]
+    _done(platform)
+    assert "is completed" in _refused(client, platform, run_id, None)
+    assert "not waiting for approval" in _refused(client, platform, run_id, "ads")
+    # The state decides, not the free places: trying again later would not help.
+    platform.runs.max_active = 0
+    assert "is completed" in _refused(client, platform, run_id, None)
+
+
+def test_a_waiting_run_refuses_everything_but_its_own_step(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = _gated_run(client, platform)
+    assert "'adds'" in _refused(client, platform, run_id, "adds")  # a typing error
+    finished = platform.execution(_scope_for(ALPHA), run_id).record
+    assert finished is not None and finished.steps["copy"].status.value == "succeeded"
+    assert "'copy'" in _refused(client, platform, run_id, "copy")
+    assert "is waiting for approval" in _refused(client, platform, run_id, None)
+    run = f"/api/v1/executions/{run_id}"
+    _error(client.post(f"{run}/approve", json={"step_id": "ads"}, headers=B), 404, "not_found")
+    assert client.post(f"{run}/approve", json={"step_id": "ads"}, headers=A).status_code == 202
+    _done(platform)
+    done = client.get(run, headers=A).json()
+    assert done["status"] == "completed" and done["error"] is None
+
+
+def test_a_cancelled_run_refuses_a_resume_and_an_approval(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = _gated_run(client, platform)
+    assert client.post(f"/api/v1/executions/{run_id}/cancel", headers=A).status_code == 200
+    assert "is cancelled" in _refused(client, platform, run_id, None)
+    assert "not waiting for approval" in _refused(client, platform, run_id, "ads")
+
+
+def test_a_run_whose_workflow_is_no_longer_valid_refuses_a_resume(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = _gated_run(client, platform)
+    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    record.status = RunStatus.PAUSED
+    first, *others = record.definition.steps
+    gone = first.model_copy(update={"agent": "an_agent_of_an_older_version"})
+    record.definition = record.definition.model_copy(update={"steps": (gone, *others)})
+    platform.engine.store.save(record)
+    run = f"/api/v1/executions/{run_id}"
+    body = _error(client.post(f"{run}/resume", headers=A), 422, "invalid_workflow")
+    assert any("an_agent_of_an_older_version" in problem for problem in body["details"])
+    _done(platform)
+    assert client.get(run, headers=A).json()["error"] is None
+
+
+def test_one_of_two_approvals_at_the_same_moment_is_refused(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = _gated_run(client, platform)
+    scope = _scope_for(ALPHA)
+    outcomes: list[str] = []
+
+    def approve() -> None:
+        try:
+            platform.approve(scope, run_id, "ads", approved=True)
+            outcomes.append("accepted")
+        except RunStateError:
+            outcomes.append("refused")
+
+    second = threading.Thread(target=approve)
+    check = platform.engine.check_approval
+
+    def slow_check(*args: Any, **kwargs: Any) -> Any:
+        """The second request comes in just after the first one was found to be possible."""
+        record = check(*args, **kwargs)
+        if second.ident is None:
+            second.start()
+            second.join(0.5)
+            if not second.is_alive():  # it did not wait for the first: let its run finish
+                for thread in list(platform.runs._threads.values()):
+                    thread.join(10)
+        return record
+
+    monkeypatch.setattr(platform.engine, "check_approval", slow_check)
+    approve()
+    second.join(30)
+    _done(platform)
+    assert sorted(outcomes) == ["accepted", "refused"]
+    run = platform.execution(scope, run_id)
+    assert run.record is not None and run.record.status.value == "completed"
+    assert run.error is None
+
+
+@pytest.mark.parametrize("action", ["resume", "approve"])
+def test_a_cancel_that_comes_first_after_all_is_no_error_of_the_run(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    run_id = _gated_run(client, platform)
+    scope = _scope_for(ALPHA)
+    if action == "resume":
+        record = platform.engine.get(run_id, scope=scope)
+        record.status = RunStatus.PAUSED
+        platform.engine.store.save(record)
+    original = getattr(platform.engine, action)
+
+    def overtaken(*args: Any, **kwargs: Any) -> Any:
+        """The request was accepted, and a cancel reaches the run before the engine does."""
+        platform.cancel(scope, run_id)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(platform.engine, action, overtaken)
+    body = {"step_id": "ads"} if action == "approve" else None
+    run = f"/api/v1/executions/{run_id}"
+    assert client.post(f"{run}/{action}", json=body, headers=A).status_code == 202
+    _done(platform)
+    view = client.get(run, headers=A).json()
+    assert view["status"] == "cancelled" and view["error"] is None
 
 
 # --------------------------------------------------------------------------- #

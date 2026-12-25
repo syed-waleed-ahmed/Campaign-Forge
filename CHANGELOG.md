@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A CSV that needs its own `sep=;` line to be read was refused with an internal message when its rows came within a few characters of the 20,000-character limit. The line now counts for the limit, so the file is shortened after a whole row like any other. The last line break of a CSV no longer counts.
 - A brief, brand, workflow definition or benchmark dataset saved in the Windows encoding or as UTF-16 ended the command line in a traceback. This included a brand exported on Windows with `memory brand show NAME --json > export.json`. These files are now read like CSV and text sources, and one that is not JSON gives the normal `Configuration error` with the name of the file.
+- The API answered 202 to a resume or an approval that was not possible: the run was completed, cancelled or waiting for an approval, or the step id was wrong. The refusal then stood in the `error` field of a run that had no error. The answer is now 409, or 422 if the run's workflow is no longer valid, and the run stays as it is. Of two requests at the same moment, only one is accepted. The dashboard shows the refusal at once too.
 
 ## [2.1.5] - 2026-12-25
 

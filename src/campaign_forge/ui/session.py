@@ -159,7 +159,7 @@ class AppSession:
 
         Raises:
             LiveQuotaError: if the run has used up its caps on the deployment's key.
-            RunStateError: if the run is executing already.
+            RunStateError: if the run is executing already, or its state forbids it.
         """
         self.service.resume(
             run_id,

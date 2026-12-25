@@ -29,6 +29,7 @@ from ..exceptions import (
     RunNotFoundError,
     RunStateError,
 )
+from ..logging_config import get_logger
 from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
@@ -41,6 +42,8 @@ from ..security.redaction import redact
 _HANDOVER_SECONDS = 1.0
 #: Returns the budget for the next execution of a run (``None``: the run's own limits).
 LimitsSource = Callable[[], BudgetLimits | None]
+
+_log = get_logger("runs")
 
 
 class RunSlots:
@@ -142,7 +145,8 @@ class RunService:
         """Continue a paused or failed run, within the budget that ``limits`` returns.
 
         Raises:
-            RunStateError: if the run is executing already.
+            RunStateError: if the run is executing already, or its state forbids it. The
+                run stays as it is.
         """
         self.engine.get(run_id, scope=scope)  # 404 before any thread starts
         self._dispatch(
@@ -150,6 +154,7 @@ class RunService:
             scope,
             lambda budget: self.engine.resume(run_id, scope=scope, limits=budget),
             limits,
+            check=lambda: self.engine.check_resume(run_id, scope=scope),
         )
 
     def approve(
@@ -162,6 +167,12 @@ class RunService:
         comment: str = "",
         limits: LimitsSource | None = None,
     ) -> None:
+        """Approve a step that waits for a human, or reject it, which cancels the run.
+
+        Raises:
+            RunStateError: if the run is executing already, or the step does not wait for
+                an approval. The run stays as it is.
+        """
         self.engine.get(run_id, scope=scope)
         self._dispatch(
             run_id,
@@ -175,6 +186,7 @@ class RunService:
                 limits=budget,
             ),
             limits,
+            check=lambda: self.engine.check_approval(run_id, step_id, scope=scope),
         )
 
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
@@ -230,11 +242,15 @@ class RunService:
         scope: Scope,
         work: Callable[[BudgetLimits | None], RunResult],
         limits: LimitsSource | None = None,
+        check: Callable[[], object] | None = None,
     ) -> None:
         """Do ``work`` for a run, with the budget ``limits`` returns once the run is still.
 
         A run that has just stopped for an approval may be finishing other steps. What
         is left of its budget is known only after that, so it is read here.
+
+        ``work`` in a thread can refuse the run only after the caller has its answer, so
+        ``check`` raises first if the run's state does not allow it.
         """
         budget: BudgetLimits | None = None
         if not self.background:
@@ -252,6 +268,11 @@ class RunService:
             try:
                 self._remember(work(budget).record)
             except CampaignForgeError as exc:
+                if check is not None and isinstance(exc, RunStateError):
+                    # The run changed after the check (a cancel came first). Its status
+                    # says so; nothing went wrong with it.
+                    _log.info("%s", exc)
+                    return
                 with self._lock:
                     self._errors[run_id] = redact(str(exc), self._secrets)
             except Exception as exc:  # noqa: BLE001 - a worker thread must report, not die silently
@@ -271,6 +292,8 @@ class RunService:
             previous = self._threads.get(run_id)
             if previous is not None and previous.is_alive():
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
+            if check is not None:
+                check()  # under the lock: of two requests at once, the second sees the first
             active = sum(1 for t in self._threads.values() if t.is_alive())
             if self.max_active is not None and active >= self.max_active:
                 raise CapacityError(
