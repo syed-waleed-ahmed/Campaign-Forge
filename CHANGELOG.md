@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-25
+
 ### Fixed
 
 - A CSV that needs its own `sep=;` line to be read was refused with an internal message when its rows came within a few characters of the 20,000-character limit. The line now counts for the limit, so the file is shortened after a whole row like any other. The last line break of a CSV no longer counts.
@@ -358,7 +360,11 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.6...HEAD
+[2.1.6]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.5...v2.1.6
+[2.1.5]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.4...v2.1.5
+[2.1.4]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.3...v2.1.4
+[2.1.3]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.0.2...v2.1.0
