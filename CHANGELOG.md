@@ -11,6 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A tab-separated file whose first header cell is empty, such as an export with an unnamed index column, lost that cell, so every column name moved to the wrong column. An empty last cell of the last row was lost too. Outer tabs of sources are now kept.
 - A run cancelled in the moment it started or resumed could go on and end as completed, although the answer said that it was cancelled. The API answered 404 if the run had no checkpoint yet. Both cancels now take effect. A cancel that comes after the last step reports the run as it is.
 - The API redacts every configured secret in the `error` field of a run that stopped unexpectedly. Until now only text shaped like a key was removed there, so an API key of another shape could stay.
+- The retries in a benchmark report count every resume after a rate-limit pause. Several pauses in one case counted as one, and none if the case was still paused at the end.
 
 ## [2.1.6] - 2026-12-25
 

@@ -26,6 +26,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..core.events import EventType
 from ..domain.brand import BrandProfile
 from ..domain.sources import SourceBundle, SourceDocument
 from ..evaluation.checks import check_artifact
@@ -196,13 +197,15 @@ def _inputs(definition: WorkflowDefinition, case: LabCase) -> dict[str, BaseMode
 # --------------------------------------------------------------------------- #
 # Running
 # --------------------------------------------------------------------------- #
-def _retries(record: RunRecord, resumes: int) -> int:
+def _retries(record: RunRecord) -> int:
+    """Extra attempts of steps, answers asked for again, and resumes after a pause."""
     attempts = sum(max(0, s.attempts - 1) for s in record.steps.values())
     truncations = sum(1 for e in record.events if "truncated" in e.message)
-    return attempts + truncations + resumes
+    executions = sum(1 for e in record.events if e.type is EventType.RUN_STARTED)
+    return attempts + truncations + max(0, executions - 1)
 
 
-def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes: int) -> CaseResult:
+def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseResult:
     checks = [
         CheckView(
             name="completed",
@@ -250,7 +253,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes:
         duration_s=round(duration, 2),
         llm_calls=record.llm_calls,
         tokens=record.usage.total_tokens,
-        retries=_retries(record, resumes),
+        retries=_retries(record),
         review_score=round(sum(scores) / len(scores), 3) if scores else None,
         models_used=sorted(
             {a.produced_by.model for a in record.artifacts.values() if a.produced_by.model}
@@ -270,10 +273,8 @@ def run_case(
     start = clock()
     try:
         result = engine.start(definition, _inputs(definition, case))
-        first = result.record.status
         result = engine.run_until_settled(result, max_resumes=max_resumes)
-        resumes = 0 if result.record.status is first else 1
-        return _score(case, result.record, result.ok, clock() - start, resumes)
+        return _score(case, result.record, result.ok, clock() - start)
     except Exception as exc:  # noqa: BLE001 - one broken case must not end the benchmark
         return CaseResult(
             id=case.id,
