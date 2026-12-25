@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A run cancelled in the moment it started or resumed could go on and end as completed, although the answer said that it was cancelled. The API answered 404 if the run had no checkpoint yet. Both cancels now take effect. A cancel that comes after the last step reports the run as it is.
 - The API redacts every configured secret in the `error` field of a run that stopped unexpectedly. Until now only text shaped like a key was removed there, so an API key of another shape could stay.
 - The retries in a benchmark report count every resume after a rate-limit pause. Several pauses in one case counted as one, and none if the case was still paused at the end.
+- Demo mode and offline benchmarks ignore the routing settings of the environment. An agent with a provider in `CF_AGENT_OVERRIDES` was sent to that provider, although these modes never call one.
 
 ## [2.1.6] - 2026-12-25
 

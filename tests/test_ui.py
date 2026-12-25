@@ -378,6 +378,17 @@ def test_demo_session_is_simulated_in_memory_and_seeded(demo: AppSession) -> Non
     assert len(demo.runs()) == 1
 
 
+def test_the_demo_stays_simulated_whatever_the_deployment_routes_elsewhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CF_AGENT_OVERRIDES", '{"copywriter": {"provider": "groq"}}')
+    session = demo_session()
+    try:
+        assert session.engine.router.resolve("copywriter").provider == "fake"
+    finally:
+        session.close()
+
+
 def test_build_session_picks_the_mode(tmp_path: Path) -> None:
     demo = build_session(Settings(_env_file=None))  # type: ignore[call-arg]
     assert demo.mode == "demo"
