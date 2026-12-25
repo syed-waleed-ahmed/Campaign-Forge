@@ -7,7 +7,6 @@ The command line and the dashboard read files with the same function,
 
 from __future__ import annotations
 
-import codecs
 import json
 from collections.abc import Iterable
 from pathlib import Path
@@ -16,20 +15,12 @@ from ..domain.provenance import Evidence
 from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
 from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
+from ..loaders import decode_text as decode_text  # importable from here too
+from ..loaders import json_text
 from .fetch import SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown"}
-
-
-def decode_text(data: bytes) -> str:
-    """Text as editors and Excel save it: UTF-8 (with or without a mark), UTF-16 or Windows."""
-    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return data.decode("utf-16", errors="replace")
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
 
 
 def text_document(
@@ -51,8 +42,13 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
     examples of them go along.
     """
     separator, rows = read_table(raw)
+    sep_line = ""
+    header = table_line(rows[0], separator) if rows else ""
+    # A longer header is not used as a table, and csv can refuse it in the wrong reading.
+    if 0 < len(header) <= MAX_SOURCE_CHARS + 1 and read_table(header)[0] != separator:
+        sep_line = f"sep={separator}\n"  # only the file's own "sep=" line said so
     kept: list[str] = []
-    size = 0
+    size = len(sep_line) - 1  # the document does not keep the last line break
     for row in rows:
         line = table_line(row, separator)
         size += len(line)
@@ -66,9 +62,7 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
         return text_document(name, raw, origin, notation)
     data_rows = len(rows) - 1
     cut = "" if len(kept) == len(rows) else f"first {len(kept) - 1:,} of {data_rows:,} rows"
-    content = "".join(kept)
-    if read_table(content)[0] != separator:  # only the file's own "sep=" line said so
-        content = f"sep={separator}\n{content}"
+    content = sep_line + "".join(kept)
     return SourceDocument(
         name=name[:300], content=content, origin=origin, cut=cut, notation=notation
     )
@@ -87,7 +81,7 @@ def source_document(name: str, data: bytes, origin: str = "user") -> SourceDocum
         )
     if len(data) > MAX_FILE_BYTES:
         raise ConfigurationError(f"{name} is larger than {MAX_FILE_BYTES} bytes.")
-    raw = decode_text(data)
+    raw = json_text(data, name) if suffix == ".json" else decode_text(data)
     if not raw.strip():
         raise ConfigurationError(f"{name} is empty.")
     if suffix == ".csv":

@@ -30,9 +30,15 @@ from .. import __version__
 from ..config import Settings
 from ..core.budget import BudgetLimits
 from ..domain.brand import BRAND_KIND, BrandProfile
-from ..exceptions import CampaignForgeError, MemoryNotFoundError, WorkflowValidationError
+from ..exceptions import (
+    CampaignForgeError,
+    ConfigurationError,
+    MemoryNotFoundError,
+    WorkflowValidationError,
+)
 from ..exports import SIMULATED_NOTICE, artifact_markdown, is_simulated, run_html, run_json
 from ..exports import run_markdown as export_markdown
+from ..loaders import json_text
 from ..logging_config import configure_logging
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition, load_definition
@@ -47,7 +53,6 @@ from ..services.lab import (
     load_dataset,
     run_benchmark,
 )
-from ..tools.sources import decode_text
 from .session import AppSession, Deployment
 from .views import (
     EXAMPLE_BRIEF,
@@ -341,7 +346,7 @@ def _brief_input(prefix: str) -> CampaignBrief | None:
     try:
         if uploaded is not None:
             st.caption(f"Using the uploaded brief: {uploaded.name}")
-            return parse_brief_json(uploaded.getvalue())
+            return parse_brief_json(json_text(uploaded.getvalue(), uploaded.name))
         return CampaignBrief(
             product_name=name,
             product_description=description,
@@ -789,7 +794,9 @@ def render_brand_memory() -> None:
     with upload_tab:
         uploaded = st.file_uploader("Brand profile (JSON)", type=["json"], key="brand-upload")
         if uploaded is not None and st.button("Save uploaded brand", key="brand-save-upload"):
-            _save_brand(session, lambda: parse_brand_json(uploaded.getvalue()))
+            _save_brand(
+                session, lambda: parse_brand_json(json_text(uploaded.getvalue(), uploaded.name))
+            )
     with run_tab:
         candidates = [
             r for r in session.runs() if any(a.kind == BRAND_KIND for a in r.outputs().values())
@@ -863,10 +870,13 @@ def render_workflow_builder() -> None:
         uploaded = st.file_uploader("Workflow definition (JSON)", type=["json"], key="builder-file")
         if uploaded is not None:
             try:
-                definition = load_definition(decode_text(uploaded.getvalue()))
+                definition = load_definition(json_text(uploaded.getvalue(), uploaded.name))
                 st.caption(f"Using the uploaded definition: {uploaded.name}")
             except WorkflowValidationError as exc:
                 st.error("Invalid definition:\n\n" + "\n".join(f"- {p}" for p in exc.problems))
+                return
+            except ConfigurationError as exc:
+                st.error(str(exc))
                 return
     try:
         session.engine.validate(definition)

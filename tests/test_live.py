@@ -489,6 +489,20 @@ def test_a_running_run_cannot_be_resumed_or_lost(
     assert record is not None and record.status is RunStatus.COMPLETED
 
 
+@pytest.mark.usefixtures("offline_live")
+def test_a_completed_run_is_refused_at_once_whatever_is_left_of_its_budget(
+    sessions: list[AppSession],
+) -> None:
+    probe = _live(sessions, LiveQuota(_limits()))
+    probed = probe.record(_run(probe))
+    assert probed is not None
+    owner = _live(sessions, LiveQuota(_limits(run_calls=probed.llm_calls)))
+    run_id = _run(owner)
+    with pytest.raises(RunStateError, match="is completed; start a new run"):
+        owner.resume(run_id)
+    assert owner.service.wait(30) and owner.error(run_id) is None
+
+
 def test_live_runs_share_slots_across_sessions(
     sessions: list[AppSession], monkeypatch: pytest.MonkeyPatch
 ) -> None:

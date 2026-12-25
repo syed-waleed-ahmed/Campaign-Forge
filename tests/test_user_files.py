@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import codecs
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,15 +19,25 @@ from campaign_forge.agents.schemas_wave2 import (
     parse_performance_csv,
     totals,
 )
+from campaign_forge.cli_memory import load_brand
+from campaign_forge.config import Settings
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.sources import (
     MAX_SOURCE_CHARS,
     MAX_SOURCES,
     SourceBundle,
     SourceDocument,
 )
-from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
+from campaign_forge.domain.tables import read_table
+from campaign_forge.exceptions import (
+    CampaignForgeError,
+    ConfigurationError,
+    WorkflowValidationError,
+)
 from campaign_forge.loaders import load_briefs
+from campaign_forge.orchestration import get_template, load_definition
 from campaign_forge.orchestration.factory import simulated_engine
+from campaign_forge.services.lab import load_dataset
 from campaign_forge.tools.sources import load_source_file, source_document
 from campaign_forge.ui.views import (
     EXAMPLE_BRIEF,
@@ -184,6 +196,57 @@ def test_a_long_csv_ends_after_a_whole_row_and_says_so() -> None:
     assert document.cut == f"first {len(rows)} of 1,000 rows"
 
 
+#: As many commas as semicolons: only the file's own "sep=;" line tells the separator.
+UNCLEAR_HEADER = "Keyword;Volume, monthly\n"
+
+
+@pytest.mark.parametrize("word", ["shoes", "running shoes", "a", "ab", "abc", "abcd", "abcde"])
+def test_the_line_that_names_the_separator_counts_for_the_limit(word: str) -> None:
+    rows = "".join(f"{word} {n:04d};{n % 90 + 10}\n" for n in range(4000))
+    document = source_document("keywords.csv", ("sep=;\n" + UNCLEAR_HEADER + rows).encode())
+    separator, (_, *kept) = read_table(document.content)
+    assert (separator, kept[-1][0]) == (";", f"{word} {len(kept) - 1:04d}")
+    assert document.cut == f"first {len(kept):,} of 4,000 rows"
+    # No room for one more row, and never over the limit.
+    assert MAX_SOURCE_CHARS - len(f"\n{word} 0000;10") < len(document.content) <= MAX_SOURCE_CHARS
+
+
+@pytest.mark.parametrize("size", [19_994, 19_995, 19_996, 20_000])
+@pytest.mark.parametrize("rows", [1, 2])
+def test_a_table_with_such_a_line_is_whole_or_cut_but_never_refused(size: int, rows: int) -> None:
+    first = "shoe;10\n" * (rows - 1)
+    table = UNCLEAR_HEADER + first
+    table += "x" * (size - len(table) - 4) + ";10\n"
+    document = source_document("keywords.csv", ("sep=;\n" + table).encode())
+    assert len(document.content) <= MAX_SOURCE_CHARS
+    assert document.content.startswith(("sep=;\n" + UNCLEAR_HEADER + first).strip())
+    # The last line break is not part of the content: 6 + 19,995 - 1 characters still fit.
+    assert (document.cut == "") == (size <= 19_995)
+    if rows == 2 and document.cut:
+        assert document.cut == "first 1 of 2 rows"
+
+
+@pytest.mark.parametrize(("size", "cut"), [(20_001, ""), (20_002, "first 1 of 2 rows")])
+def test_a_clear_header_needs_no_such_line_and_no_room_for_it(size: int, cut: str) -> None:
+    table = "Keyword;Volume\nshoe;10\n"
+    table += "x" * (size - len(table) - 4) + ";10\n"
+    document = source_document("keywords.csv", ("sep=;\n" + table).encode())
+    assert document.cut == cut
+    assert document.content == (table if not cut else "Keyword;Volume\nshoe;10\n").strip()
+
+
+def test_a_header_too_long_for_a_csv_cell_in_the_wrong_reading_is_cut_as_text() -> None:
+    # Two cells of 70,000 characters. Split at commas they are one, which csv refuses.
+    raw = 'sep=;\n"a\n' + "x" * 70_000 + '";' + "y" * 70_000 + "\nshoe;10\n"
+    document = source_document("keywords.csv", raw.encode())
+    assert document.content == raw[: MAX_SOURCE_CHARS - 3] + "..."
+    assert document.cut == f"first 20,000 of {len(raw) - 1:,} characters"
+
+
+def test_a_file_with_nothing_but_separators_is_kept_as_text() -> None:
+    assert source_document("keywords.csv", b"sep=;\n;;;\n").content == "sep=;\n;;;"
+
+
 def test_long_text_says_how_much_was_used() -> None:
     document = source_document("notes.txt", b"x" * 25_000)
     assert len(document.content) == MAX_SOURCE_CHARS
@@ -315,6 +378,146 @@ def test_a_brief_saved_with_a_byte_order_mark_loads(tmp_path: Path) -> None:
     path = tmp_path / "brief.json"
     path.write_text(EXAMPLE_BRIEF.model_dump_json(), encoding="utf-8-sig")
     assert load_briefs(path) == [EXAMPLE_BRIEF]
+
+
+UMLAUT_BRIEF = EXAMPLE_BRIEF.model_copy(update={"product_name": "M\u00fcller Flasche"})
+UMLAUT_BRAND = BrandProfile(name="M\u00fcller", voice="Klar und freundlich")
+#: As editors, Excel and a redirected Windows command line save text.
+FILE_ENCODINGS = ["utf-8", "utf-8-sig", "utf-16", "cp1252"]
+
+
+@pytest.mark.parametrize("encoding", FILE_ENCODINGS)
+def test_json_files_load_in_every_usual_encoding(tmp_path: Path, encoding: str) -> None:
+    def saved(name: str, text: str) -> Path:
+        path = tmp_path / name
+        path.write_text(text, encoding=encoding)
+        return path
+
+    brief = saved("brief.json", UMLAUT_BRIEF.model_dump_json(indent=2))
+    assert load_briefs(brief) == [UMLAUT_BRIEF]
+    brand = saved("brand.json", UMLAUT_BRAND.model_dump_json(indent=2))
+    assert load_brand(str(brand), Settings(_env_file=None)) == UMLAUT_BRAND  # type: ignore[call-arg]
+    definition = get_template("ad-pack").model_copy(
+        update={"name": "Anzeigen f\u00fcr M\u00fcller"}
+    )
+    workflow = saved("workflow.json", definition.model_dump_json(indent=2))
+    assert load_definition(workflow) == definition
+    case = {"id": "one", "brief": UMLAUT_BRIEF.model_dump(mode="json")}
+    dataset = saved("cases.json", json.dumps([case], ensure_ascii=False))
+    assert load_dataset(dataset)[1][0].brief == UMLAUT_BRIEF
+
+
+def test_utf_16_in_the_other_byte_order_loads_too(tmp_path: Path) -> None:
+    path = tmp_path / "brief.json"
+    path.write_bytes(codecs.BOM_UTF16_BE + UMLAUT_BRIEF.model_dump_json().encode("utf-16-be"))
+    assert load_briefs(path) == [UMLAUT_BRIEF]
+
+
+#: A letter that is in no encoding a JSON file may have, inside a value.
+UNREADABLE = {
+    "windows": lambda text: text.encode().replace(b"QQ", b"A\x81B"),
+    "utf-16": lambda text: (
+        codecs.BOM_UTF16_LE
+        + text.replace("QQ", "A\ud800B").encode("utf-16-le", errors="surrogatepass")
+    ),
+}
+
+
+_QQ_BRIEF = EXAMPLE_BRIEF.model_copy(update={"product_name": "QQ"})
+#: Every JSON file a user gives, with "QQ" in a value, and what reads it.
+JSON_FILES: dict[str, tuple[str, Callable[[Path], object]]] = {
+    "brief.json": (_QQ_BRIEF.model_dump_json(), load_briefs),
+    "brand.json": (
+        BrandProfile(name="Clear", voice="calm", banned_terms=["QQ"]).model_dump_json(),
+        lambda path: load_brand(str(path), Settings(_env_file=None)),  # type: ignore[call-arg]
+    ),
+    "workflow.json": (
+        get_template("ad-pack").model_copy(update={"name": "QQ"}).model_dump_json(),
+        load_definition,
+    ),
+    "cases.json": (
+        json.dumps([{"id": "one", "brief": _QQ_BRIEF.model_dump(mode="json")}]),
+        load_dataset,
+    ),
+    "facts.json": ('{"claim": "QQ"}', load_source_file),
+}
+
+
+@pytest.mark.parametrize("damage", list(UNREADABLE))
+@pytest.mark.parametrize("name", list(JSON_FILES))
+def test_json_with_an_unreadable_letter_is_refused_not_changed(
+    tmp_path: Path, name: str, damage: str
+) -> None:
+    text, load = JSON_FILES[name]
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    load(path)  # nothing else is wrong with it
+    path.write_bytes(UNREADABLE[damage](text))
+    kind = WorkflowValidationError if load is load_definition else ConfigurationError
+    with pytest.raises(kind, match=rf"{name} cannot be read as text"):
+        load(path)
+
+
+@pytest.mark.parametrize("damage", list(UNREADABLE))
+def test_other_sources_keep_the_rest_of_such_a_text(damage: str) -> None:
+    notes = source_document("notes.txt", UNREADABLE[damage]("Costs QQ in May"))
+    assert notes.content == "Costs A\ufffdB in May"
+    table = source_document("ads.csv", UNREADABLE[damage]("Channel,Clicks\nQQ,10\n"))
+    assert table.content == "Channel,Clicks\nA\ufffdB,10"
+
+
+def test_a_brand_exported_on_a_windows_command_line_can_be_saved_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
+    (tmp_path / "brand.json").write_text(UMLAUT_BRAND.model_dump_json(), encoding="utf-8")
+    assert cli.main(["memory", "brand", "save", str(tmp_path / "brand.json"), "--json"]) == 0
+    capsys.readouterr()
+    assert cli.main(["memory", "brand", "show", UMLAUT_BRAND.name, "--json"]) == 0
+    export = tmp_path / "export.json"
+    export.write_bytes(capsys.readouterr().out.encode("cp1252"))  # what "> export.json" writes
+    assert cli.main(["memory", "brand", "save", str(export), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["name"] == UMLAUT_BRAND.name
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["plan", "--rules", "--brief"],
+        ["memory", "brand", "save"],
+        ["workflows", "validate"],
+        ["bench", "ad-pack", "--offline", "--dataset"],
+    ],
+    ids=lambda command: " ".join(command[:2]),
+)
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"not JSON",
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x81\x8d",
+        codecs.BOM_UTF16_LE + b"{\x00}",  # ends in the middle of a character
+        codecs.BOM_UTF16_LE + b"\x00\xd8{\x00",  # half of a surrogate pair
+        "{}".encode("utf-32"),
+        b"[" * 100_000,
+        b"1" * 5_000,
+    ],
+    ids=["empty", "text", "image", "utf-16 cut", "utf-16 broken", "utf-32", "nested", "number"],
+)
+def test_a_file_that_is_not_json_is_a_message_not_a_traceback(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    command: list[str],
+    data: bytes,
+) -> None:
+    monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
+    path = tmp_path / "odd-file.json"
+    path.write_bytes(data)
+    assert cli.main([*command, str(path)]) == 2
+    captured = capsys.readouterr()
+    assert "Configuration error:" in captured.out and "Traceback" not in captured.err
+    assert "odd-file" in "".join(captured.out.split())  # long lines are wrapped
 
 
 # --------------------------------------------------------------------------- #
