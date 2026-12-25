@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A tab-separated file whose first header cell is empty, such as an export with an unnamed index column, lost that cell, so every column name moved to the wrong column. An empty last cell of the last row was lost too. Outer tabs of sources are now kept.
+- A run cancelled in the moment it started or resumed could go on and end as completed, although the answer said that it was cancelled. The API answered 404 if the run had no checkpoint yet. Both cancels now take effect. A cancel that comes after the last step reports the run as it is.
 
 ## [2.1.6] - 2026-12-25
 

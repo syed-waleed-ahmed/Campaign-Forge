@@ -18,11 +18,13 @@ from campaign_forge.api import create_app  # noqa: E402
 from campaign_forge.api.__main__ import main as api_main  # noqa: E402
 from campaign_forge.api.app import _scope_for  # noqa: E402
 from campaign_forge.config import Settings  # noqa: E402
+from campaign_forge.domain import Scope  # noqa: E402
 from campaign_forge.evaluation.offline import offline_responder  # noqa: E402
 from campaign_forge.exceptions import RateLimitedError, RunStateError  # noqa: E402
 from campaign_forge.memory import SqliteMemoryStore  # noqa: E402
 from campaign_forge.orchestration import (  # noqa: E402
     InMemoryRunStore,
+    RunRecord,
     RunStatus,
     WorkflowEngine,
     default_registry,
@@ -607,6 +609,35 @@ def test_capacity_and_runs_that_are_still_starting(tmp_path: Path) -> None:
     finally:
         gate.set()
         capped.close()
+
+
+def test_a_run_that_is_still_starting_can_be_cancelled(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = platform.engine.store
+    save, load = store.save, store.load
+    asked_for = threading.Event()
+
+    def save_late(record: RunRecord) -> None:
+        asked_for.wait(10)
+        save(record)
+
+    def load_seen(run_id: str, scope: Scope) -> RunRecord:
+        try:
+            return load(run_id, scope)
+        finally:
+            asked_for.set()
+
+    monkeypatch.setattr(store, "save", save_late)
+    run_id = client.post(
+        "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
+    ).json()["id"]
+    monkeypatch.setattr(store, "load", load_seen)
+    answer = client.post(f"/api/v1/executions/{run_id}/cancel", headers=A)
+    _done(platform)
+    assert answer.status_code == 200
+    view = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
+    assert view["status"] == "cancelled" and view["error"] is None
 
 
 def test_background_errors_and_unexpected_failures_are_safe(

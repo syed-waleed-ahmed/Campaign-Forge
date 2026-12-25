@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 
 from pydantic import BaseModel
@@ -40,6 +41,10 @@ from ..security.redaction import redact
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
+#: The first checkpoint of a run follows a moment after the run was accepted, so cancelling
+#: it waits this long for the checkpoint.
+_FIRST_SAVE_SECONDS = 1.0
+_POLL_SECONDS = 0.01
 #: Returns the budget for the next execution of a run (``None``: the run's own limits).
 LimitsSource = Callable[[], BudgetLimits | None]
 
@@ -198,6 +203,19 @@ class RunService:
         )
 
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
+        """Cancel a run. One that is executing stops at its next safe point.
+
+        Raises:
+            RunNotFoundError: if the run is unknown in this scope.
+            RunStateError: if the run is over.
+        """
+        give_up = time.monotonic() + _FIRST_SAVE_SECONDS
+        while (
+            self.is_running(run_id, scope=scope)
+            and self.record(run_id, scope=scope) is None
+            and time.monotonic() < give_up
+        ):
+            time.sleep(_POLL_SECONDS)
         return self.engine.cancel(run_id, scope=scope)
 
     # ------------------------------------------------------------------ #
