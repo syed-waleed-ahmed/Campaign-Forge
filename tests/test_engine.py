@@ -277,7 +277,7 @@ def test_wall_clock_budget_pauses_between_steps() -> None:
         return "x"
 
     engine, _ = make_engine(make_agent("a", behaviour=advance), make_agent("b", behaviour=advance))
-    engine._clock = lambda: clock["now"]  # noqa: SLF001
+    engine._clock = lambda: clock["now"]
     definition = workflow(
         step("a", "a"), step("b", "b", after=("a",)), limits=BudgetLimits(max_wall_seconds=50)
     )

@@ -31,11 +31,11 @@ def call(base: str, path: str, key: str | None = None, body: Any = None) -> tupl
     if key:
         headers["X-API-Key"] = key
     data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(  # noqa: S310 - the URL is the caller's own server
+    request = urllib.request.Request(  # the URL is the caller's own server
         base + path, data=data, headers=headers, method="POST" if data else "GET"
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read() or b"null")
     except urllib.error.HTTPError as exc:
         return exc.code, json.loads(exc.read() or b"null")

@@ -200,7 +200,7 @@ class CampaignWorkflow:
         try:
             result = self.run(brief)
             return BatchItemResult(index=index, brief=brief, result=result)
-        except Exception as exc:  # noqa: BLE001 - deliberate: isolate batch failures
+        except Exception as exc:  # one failed brief must not end the batch
             self._log.error(
                 "Campaign %d (%r) failed: %s", index, brief.product_name, exc, exc_info=True
             )

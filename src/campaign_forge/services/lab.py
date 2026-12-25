@@ -277,7 +277,7 @@ def run_case(
         result = engine.start(definition, _inputs(definition, case))
         result = engine.run_until_settled(result, max_resumes=max_resumes)
         return _score(case, result.record, result.ok, clock() - start)
-    except Exception as exc:  # noqa: BLE001 - one broken case must not end the benchmark
+    except Exception as exc:  # one broken case must not end the benchmark
         return CaseResult(
             id=case.id,
             category=case.category,

@@ -314,7 +314,7 @@ class RunService:
                     return
                 with self._lock:
                     self._errors[run_id] = redact(str(exc), self._secrets)
-            except Exception as exc:  # noqa: BLE001 - a worker thread must report, not die silently
+            except Exception as exc:  # a worker thread must report, not die silently
                 message = redact(f"Unexpected {type(exc).__name__}: {exc}", self._secrets)
                 with self._lock:
                     self._errors[run_id] = message

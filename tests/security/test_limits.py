@@ -36,7 +36,7 @@ def test_idle_keys_are_pruned_and_bad_settings_refused(monkeypatch: pytest.Monke
         limiter.check(key)
     clock.now += 11
     limiter.check("d")  # four keys: the three idle ones are dropped
-    assert set(limiter._events) == {"d"}  # noqa: SLF001
+    assert set(limiter._events) == {"d"}
     for limit, window in ((0, 60.0), (1, 0.0)):
         with pytest.raises(ValueError):
             SlidingWindowLimiter(limit, window)

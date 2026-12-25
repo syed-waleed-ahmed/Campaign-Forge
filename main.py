@@ -13,7 +13,7 @@ import sys
 # Allow running from a source checkout without installing the package first.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
-from campaign_forge.cli import main  # noqa: E402
+from campaign_forge.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())
