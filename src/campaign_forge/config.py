@@ -228,6 +228,11 @@ class Settings(BaseSettings):
         return tuple(dict.fromkeys(k.strip() for k in raw.split(",") if k.strip()))
 
     @property
+    def runs_location(self) -> Path:
+        """Where runs are stored: the SQLite file, or the folder with one JSON file per run."""
+        return self.memory_db if self.run_store == "sqlite" else self.runs_dir
+
+    @property
     def research_tool_names(self) -> tuple[str, ...]:
         """``CF_RESEARCH_TOOLS`` parsed (comma-separated; empty disables research tools)."""
         names: list[str] = []

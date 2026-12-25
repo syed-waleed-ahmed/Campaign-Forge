@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API redacts every configured secret in the `error` field of a run that stopped unexpectedly. Until now only text shaped like a key was removed there, so an API key of another shape could stay.
 - The retries in a benchmark report count every resume after a rate-limit pause. Several pauses in one case counted as one, and none if the case was still paused at the end.
 - Demo mode and offline benchmarks ignore the routing settings of the environment. An agent with a provider in `CF_AGENT_OVERRIDES` was sent to that provider, although these modes never call one.
+- With `CF_RUN_STORE=sqlite`, `execute` and `runs list` name the database as the place of the runs. They named the folder for JSON files.
 
 ## [2.1.6] - 2026-12-25
 

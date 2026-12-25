@@ -609,12 +609,8 @@ def health_rows(settings: Settings, router: ProviderRouter, *, mode: str) -> lis
         where = "this browser session only (nothing on the server)"
         rows.append({"setting": "Storage", "value": where})
     else:
-        store = (
-            f"SQLite ({settings.memory_db})"
-            if settings.run_store == "sqlite"
-            else f"JSON ({settings.runs_dir})"
-        )
-        rows.append({"setting": "Run store", "value": store})
+        kind = "SQLite" if settings.run_store == "sqlite" else "JSON"
+        rows.append({"setting": "Run store", "value": f"{kind} ({settings.runs_location})"})
         rows.append({"setting": "Memory database", "value": str(settings.memory_db)})
     for name in SECRET_FIELDS:
         rows.append(

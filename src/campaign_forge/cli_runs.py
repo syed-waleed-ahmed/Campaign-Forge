@@ -295,7 +295,7 @@ def cmd_runs_list(args: argparse.Namespace, console: Console, settings: Settings
     if args.json:
         print(json.dumps([r.summary() for r in records], indent=2))
         return 0
-    table = Table(title=f"Runs in {settings.runs_dir}")
+    table = Table(title=f"Runs in {settings.runs_location}")
     table.add_column("Run", no_wrap=True)
     table.add_column("Workflow", overflow="fold")
     table.add_column("Status", no_wrap=True)
@@ -417,7 +417,7 @@ def _report(console: Console, result: RunResult, as_json: bool, settings: Settin
         text = (final.data.get("text") or final.data.get("markdown")) if final else None
         if isinstance(text, str):
             console.print(Panel(Markdown(text), title="Final brief", border_style="cyan"))
-        console.print(f"[dim]Checkpoint: {settings.runs_dir} (run {record.run_id})[/dim]")
+        console.print(f"[dim]Checkpoint: {settings.runs_location} (run {record.run_id})[/dim]")
         if record.status is RunStatus.PAUSED:
             console.print(f"Resume with: campaign-forge runs resume {record.run_id}")
         if record.status is RunStatus.WAITING_FOR_APPROVAL:
