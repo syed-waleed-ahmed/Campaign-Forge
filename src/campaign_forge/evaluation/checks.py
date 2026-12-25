@@ -9,7 +9,6 @@ ship as is.
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
@@ -284,9 +283,3 @@ def _first_error(exc: ValidationError) -> str:
     where = ".".join(str(p) for p in first["loc"]) or "payload"
     more = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
     return f"{where}: {first['msg']}{more}"
-
-
-def dumps_compact(data: Any, limit: int = 3000) -> str:
-    """Compact JSON for prompts, clipped to ``limit`` characters."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return text if len(text) <= limit else text[: limit - 3] + "..."

@@ -173,12 +173,10 @@ class OpenAICompatibleProvider(BaseProvider):
             kwargs["extra_body"] = extra
 
         attempts = 0
-        lock = threading.Lock()
 
         def attempt() -> CompletionResponse:
             nonlocal attempts
-            with lock:
-                attempts += 1
+            attempts += 1
             if self._slots is None:
                 return self._create_once(kwargs)
             with self._slots:
@@ -271,7 +269,7 @@ class OpenAICompatibleProvider(BaseProvider):
             raise ContentFilteredError(
                 "The provider withheld the response (content filter).", provider=self.name
             )
-        if not content or not content.strip():
+        if not content:
             raise EmptyResponseError("Model returned an empty response.", provider=self.name)
         # A ``length`` finish reason means the model was cut off at the token
         # limit. The text looks fine but is truncated (and any JSON is likely
@@ -283,7 +281,7 @@ class OpenAICompatibleProvider(BaseProvider):
                 provider=self.name,
             )
         return CompletionResponse(
-            text=content.strip(),
+            text=content,
             provider=self.name,
             model=str(getattr(response, "model", None) or kwargs["model"]),
             finish_reason=finish_reason,

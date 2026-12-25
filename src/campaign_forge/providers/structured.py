@@ -10,8 +10,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from pydantic import ValidationError
-
 from ..exceptions import OutputParsingError
 from ..parsing import LEAVE_OUT, parse_json_object
 from .base import ChatMessage, CompletionRequest, CompletionResponse, ModelT, StructuredResult
@@ -71,7 +69,7 @@ def run_structured(
         responses.append(response)
         try:
             value = schema.model_validate(parse_json_object(response.text), context=context)
-        except (ValueError, ValidationError) as exc:
+        except ValueError as exc:  # includes Pydantic's ValidationError
             last_error = exc
             current = current.model_copy(
                 update={
@@ -91,7 +89,7 @@ def run_structured(
             value = schema.model_validate(
                 parse_json_object(response.text), context={**context, LEAVE_OUT: True}
             )
-        except (ValueError, ValidationError):
+        except ValueError:
             continue
         others = responses[:index] + responses[index + 1 :]
         return StructuredResult(value=value, responses=(*others, response))

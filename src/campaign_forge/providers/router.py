@@ -138,7 +138,7 @@ class ProviderRouter:
         ``output_tokens`` is how long the answer may be. When the model would come
         from the profile's defaults and its per-request output cap is lower, the
         profile's strong model is used instead (same provider and tier), rather
-        than truncating the answer (D19). Explicitly configured models never change.
+        than truncating the answer (ADR-035). Explicitly configured models never change.
 
         Raises:
             ProviderNotAllowedError: if policy refuses the provider.
@@ -242,7 +242,6 @@ class ProviderRouter:
             f"No model configured for provider {profile.name!r}. Set CF_PROVIDER_MODELS "
             f'(e.g. {{"{profile.name}": "<model-id>"}}) or a per-agent override.'
         )
-        return model
 
     # ------------------------------------------------------------------ #
     # Calls

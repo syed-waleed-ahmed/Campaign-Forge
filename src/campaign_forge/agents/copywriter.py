@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import ValidationError
-
 from ..exceptions import OutputParsingError
 from ..models import CampaignBrief, CopyContent
 from ..parsing import parse_json_object
@@ -59,7 +57,7 @@ class CopywriterAgent(BaseAgent):
             raw = self._generate(prompt, json_mode=True)
             try:
                 return CopyContent.model_validate(parse_json_object(raw))
-            except (ValueError, ValidationError) as exc:
+            except ValueError as exc:  # includes Pydantic's ValidationError
                 last_error = exc
                 self._log.warning(
                     "Copywriter output invalid (attempt %d/%d): %s",
