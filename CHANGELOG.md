@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A tab-separated file whose first header cell is empty, such as an export with an unnamed index column, lost that cell, so every column name moved to the wrong column. An empty last cell of the last row was lost too. Outer tabs of sources are now kept.
+
 ## [2.1.6] - 2026-12-25
 
 ### Fixed

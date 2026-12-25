@@ -7,15 +7,26 @@ and are labeled ``user_provided`` in provenance.
 
 from __future__ import annotations
 
+import string
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 from .tables import MAX_NOTATION_EXAMPLES, MAX_NUMBER_CHARS
 
 SOURCES_KIND = "input.sources@1"
 MAX_SOURCE_CHARS = 20_000
 MAX_SOURCES = 10
+_BLANKS = string.whitespace.replace("\t", "")
+
+
+def trim(text: str) -> str:
+    """``text`` without the spaces and line breaks around it; ``""`` if there is nothing else.
+
+    Outer tabs stay: in a tab-separated table each one is an empty cell, and without it
+    every other cell of its row moves to the wrong column.
+    """
+    return text.strip(_BLANKS) if text.strip() else ""
 
 
 class SourceDocument(BaseModel):
@@ -23,7 +34,9 @@ class SourceDocument(BaseModel):
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     content: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SOURCE_CHARS)
+        str,
+        BeforeValidator(lambda value: trim(value) if isinstance(value, str) else value),
+        StringConstraints(min_length=1, max_length=MAX_SOURCE_CHARS),
     ]
     origin: str = Field(default="user", max_length=2000)
     #: Set when the original was over the limit: "first 412 of 1,000 rows".

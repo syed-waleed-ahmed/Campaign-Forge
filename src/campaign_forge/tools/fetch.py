@@ -19,6 +19,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
+from ..domain.sources import trim
 from ..exceptions import ToolError
 from ..security.url_safety import Resolver, check_url
 from .html_text import html_to_text
@@ -98,7 +99,7 @@ class SafeFetcher:
         if content_type in ("text/html", "application/xhtml+xml"):
             title, text = html_to_text(body)
         else:
-            title, text = "", body.strip()
+            title, text = "", trim(body)
         if not text:
             raise ToolError(f"{final_url} contains no readable text.")
         return final_url, title or final_url, text

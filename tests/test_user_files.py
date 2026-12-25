@@ -179,6 +179,31 @@ def test_a_stated_separator_is_kept_when_the_header_does_not_show_it() -> None:
     assert (row.name, row.spend) == ("A", 12.5)
 
 
+def test_a_tab_separated_table_keeps_its_empty_outer_cells() -> None:
+    """An export with an unnamed first column, and a last column that is empty at the end."""
+    text = (
+        "\tchannel\timpressions\tclicks\tconversions\tspend\trevenue\n"
+        "1\tSearch\t1000\t100\t10\t50.00\t90.00\n"
+        "2\tSocial\t2000\t150\t5\t40.00\t\n"
+    )
+    for document in (
+        source_document("ads.csv", text.encode()),
+        source_document("ads.txt", b"\n" + text.encode()),
+        SourceDocument(name="ads", content=f"\n{text}  \n"),
+    ):
+        _, table = read_table(document.content)
+        assert [len(row) for row in table] == [7, 7, 7]
+        search, social = parse_performance_csv(document.content)
+        assert (search.name, search.impressions, search.revenue) == ("Search", 1000, 90.0)
+        assert (social.name, social.spend, social.revenue) == ("Social", 40.0, None)
+
+
+@pytest.mark.parametrize("content", ["", "  \n ", "\t\t\n\t"])
+def test_a_source_without_any_text_is_refused(content: str) -> None:
+    with pytest.raises(ValidationError, match="content"):
+        SourceDocument(name="notes", content=content)
+
+
 # --------------------------------------------------------------------------- #
 # Long files: whole rows, and the reader is told
 # --------------------------------------------------------------------------- #

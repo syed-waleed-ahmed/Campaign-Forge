@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from ..domain.provenance import Evidence
-from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
+from ..domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument, trim
 from ..domain.tables import notation_examples, read_table, table_line
 from ..exceptions import ConfigurationError, ToolError
 from ..loaders import decode_text as decode_text  # importable from here too
@@ -27,7 +27,7 @@ def text_document(
     name: str, text: str, origin: str = "user", notation: tuple[tuple[int, str], ...] = ()
 ) -> SourceDocument:
     """A source document from plain text, shortened to the limit if necessary."""
-    text = text.strip()
+    text = trim(text)
     cut = ""
     if len(text) > MAX_SOURCE_CHARS:
         cut = f"first {MAX_SOURCE_CHARS:,} of {len(text):,} characters"
