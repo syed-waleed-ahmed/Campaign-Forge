@@ -32,7 +32,8 @@ def main() -> None:
         finally:
             platform.close()
     target = ROOT / "docs" / "openapi.json"
-    target.write_text(json.dumps(schema, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    text = json.dumps(schema, indent=2, ensure_ascii=True) + "\n"
+    target.write_text(text, encoding="utf-8", newline="\n")
     print(f"Wrote {target.relative_to(ROOT)} ({len(schema['paths'])} paths).")
 
 
