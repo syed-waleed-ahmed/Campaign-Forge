@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.7] - 2026-12-25
+
 ### Changed
 
 - The accessibility statement is now `docs/ACCESSIBILITY.md`. The finished build plans (build status, task board, roadmap and the first audit) left `docs/`; they stay readable in the tag `v2.1.6`.
@@ -373,7 +375,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.6...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...HEAD
+[2.1.7]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.6...v2.1.7
 [2.1.6]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.5...v2.1.6
 [2.1.5]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.4...v2.1.5
 [2.1.4]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.3...v2.1.4
