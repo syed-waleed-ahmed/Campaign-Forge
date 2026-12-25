@@ -37,6 +37,7 @@ from campaign_forge.orchestration import (
 )
 from campaign_forge.parsing import strip_reasoning
 from campaign_forge.providers import FakeProvider, ProviderRouter
+from campaign_forge.services import customize
 from campaign_forge.ui import (
     SAMPLE_BRAND,
     AppSession,
@@ -306,12 +307,12 @@ def test_table_rows(demo: AppSession) -> None:
 def test_customize_skips_optional_steps_and_sets_limits() -> None:
     definition = get_template("full-campaign")
     limits = definition.limits.model_copy(update={"max_llm_calls": 12})
-    custom = views.customize(definition, skip=["visuals", "social"], limits=limits)
+    custom = customize(definition, skip=["visuals", "social"], limits=limits)
     assert {s.id for s in custom.steps if not s.enabled} == {"visuals", "social"}
     assert custom.limits.max_llm_calls == 12
-    assert views.customize(definition) == definition
+    assert customize(definition) == definition
     with pytest.raises(CampaignForgeError, match="Only optional steps"):
-        views.customize(definition, skip=["copy"])
+        customize(definition, skip=["copy"])
     assert isinstance(BudgetLimits.model_validate(custom.limits), BudgetLimits)
 
 

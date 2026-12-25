@@ -31,7 +31,6 @@ from ..orchestration.state import RunRecord, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.base import ModelClass
 from ..providers.router import ProviderRouter
-from ..services.plans import customize as customize
 from ..tools.sources import source_document, text_document
 
 # The workflow graph is drawn like a blueline, the one-colour proof a client signs before

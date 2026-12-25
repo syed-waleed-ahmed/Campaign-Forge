@@ -15,12 +15,12 @@ from ...loaders import json_text
 from ...models import CampaignBrief
 from ...orchestration.definition import WorkflowDefinition, load_definition
 from ...orchestration.templates import get_template
+from ...services.plans import customize
 from ..session import AppSession
 from ..views import (
     EXAMPLE_BRIEF,
     STUDIOS_BY_ID,
     Studio,
-    customize,
     errors_of,
     parse_brief_json,
     template_ids,
