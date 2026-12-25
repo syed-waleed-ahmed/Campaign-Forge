@@ -1,12 +1,13 @@
 # Architecture Decision Records
 
-This file is an append-only log of the significant decisions behind Campaign Forge 2.0.
+This file is an append-only log of the significant decisions behind Campaign Forge.
 
 - A decision is never edited away. To change one, add a new ADR that supersedes it.
 - **Status values:**
   - **Accepted**: consistent with the project brief; implementation may proceed.
   - **Proposed**: deviates from the project brief; awaiting the owner's approval.
   - **Superseded**: replaced by a later ADR.
+- The records of November 2026 speak of the ten numbered sessions in which 2.0 was built, and of defects D1 to D21. The [plan](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/ROADMAP.md) and the [audit](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/PROJECT_AUDIT.md) they refer to are kept in the documentation of release 2.1.6.
 
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
@@ -48,12 +49,13 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 036 | Wave 2 and the Evaluation Lab: code-computed numbers, no invented data, dated benchmarks with baselines | Accepted | 2026-11-11 |
 | 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Accepted | 2026-11-11 |
 | 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Accepted | 2026-12-23 |
+| 039 | Items over a hard limit are left out when the repair fails (extends ADR-027) | Accepted | 2026-12-24 |
 
 ---
 
 ## ADR-001 Evolve v1.1 in place
 
-- **Context.** v1.1 is healthy: every gate passes, it has 82 tests, 94% branch coverage, and accurate documentation (see [PROJECT_AUDIT.md](PROJECT_AUDIT.md)). Rewriting it would throw away proven resilience code and the regression suite.
+- **Context.** v1.1 is healthy: every gate passes, it has 82 tests, 94% branch coverage, and accurate documentation (see [PROJECT_AUDIT.md](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/PROJECT_AUDIT.md)). Rewriting it would throw away proven resilience code and the regression suite.
 - **Decision.** Keep the `src/campaign_forge` layout, the v1 public API, the CLI contract and the output format. Build the 2.0 engine alongside them, then turn `CampaignWorkflow` into a facade over the engine.
 - **Consequences.**
   - The 82 existing tests must keep passing; any intentional change to a test is recorded in the changelog.
@@ -164,7 +166,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   Models supply qualitative judgments and explanations.
 - **Consequences.** Analytics outputs are verifiable and testable.
 
-## ADR-012 Agent catalog consolidation (Proposed)
+## ADR-012 Agent catalog consolidation
 
 - **Context.** The project brief lists 37 agent names, and several overlap: CopywriterAgent / AdCopyAgent / LandingPageAgent, ArtDirectorAgent / VisualPromptAgent, ContentQualityAgent / CreativeReviewAgent / Critic. The prompt also forbids empty or duplicated agents.
 - **Decision.**
@@ -172,14 +174,14 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Wave 1 (Session 3, Milestone 1) has 11 agents.
 - **Deviation.** The project brief's agent names are kept as aliases in the catalog, but not as separate classes. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed).
 
-## ADR-013 Revised session order (Proposed)
+## ADR-013 Revised session order
 
 - **Context.** The project brief orders Memory (S4) before Tools (S5), and puts Security (S9) and Evaluation (S8) near the end.
 - **Decision.**
   - Run Tools and Research as Session 4, then Memory as Session 5. Evidence-backed research is the largest credibility gap, and wave-1 research agents need it.
   - Build security primitives (untrusted-content framing, redaction, budgets) into Session 1, and eval coverage into every agent session. Sessions 8 and 9 deepen these; they do not introduce them.
   - Deploy demo mode as early as Session 6, to surface hosting constraints before Session 10.
-- **Deviation.** Session numbering stays 0-10, but the content of Sessions 4 and 5 is swapped. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed). See [ROADMAP.md](ROADMAP.md).
+- **Deviation.** Session numbering stays 0-10, but the content of Sessions 4 and 5 is swapped. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed). See [ROADMAP.md](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/ROADMAP.md).
 
 ## ADR-014 One architecture document during migration
 
@@ -203,7 +205,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 
 - **Decision.** CI uses `FakeProvider` and the offline eval only. Live evals are manual, or run as an opt-in scheduled workflow using repository secrets. Their results are recorded with date, provider and model, and never invented.
 
-## ADR-018 Studios are templates over shared views (Proposed)
+## ADR-018 Studios are templates over shared views
 
 - **Context.** The project brief lists 16 UI pages. Seven of them are "studios" that would duplicate the same new-run, progress and output components.
 - **Decision.**
@@ -212,7 +214,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The real view set is about 9: Dashboard, New Run, Run Inspector, History, Brand Memory, Agents, Workflow Builder, Evaluation Lab, and Settings and Health.
 - **Deviation.** Same navigation as requested, less duplicated code. **Accepted by the owner on 2026-11-10** (instruction to continue with the plan as proposed).
 
-## ADR-019 Groq as the public live-mode default (Proposed)
+## ADR-019 Groq as the public live-mode default
 
 - **Context.** The project brief names Gemini as the primary LLM. Google's own terms, checked on 2026-11-10, say two things:
   - Free-tier data is used to improve Google products and may be reviewed by humans.
