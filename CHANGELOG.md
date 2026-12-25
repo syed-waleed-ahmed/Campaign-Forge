@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.5] - 2026-12-25
+
 ### Fixed
 
 - In a CSV longer than 20,000 characters, only the rows that were used decided how its numbers are written. In a semicolon-separated file whose first `12.50` came after them, a spend of `1.234` was read as 1234. The rows left out now count for this too, and a file that mixes both ways to write numbers is refused however long it is.
