@@ -104,7 +104,7 @@ jobs:
           cat /tmp/requirements.txt
 
       - name: Audit them for known vulnerabilities
-        # One accepted exception, reviewed in docs/SECURITY.md (section 7): the Pillow
+        # One accepted exception, reviewed in docs/SECURITY.md (Security testing): the Pillow
         # ImageMath advisory has no fixed release, and nothing here calls ImageMath.
         # Every other advisory fails CI.
         run: |
