@@ -508,6 +508,10 @@ def template_ids(studio: Studio | None = None) -> list[str]:
     return list(BUILTIN_TEMPLATES)
 
 
+def template_label(template_id: str) -> str:
+    return f"{BUILTIN_TEMPLATES[template_id].name} ({template_id})"
+
+
 def errors_of(exc: ValidationError) -> list[str]:
     """Readable messages from a validation error (field: message)."""
     return [f"{'.'.join(str(p) for p in e['loc']) or 'value'}: {e['msg']}" for e in exc.errors()]

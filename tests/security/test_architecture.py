@@ -144,13 +144,13 @@ def test_no_code_execution_or_process_spawning(path: Path) -> None:
     assert problems == []
 
 
-#: Optional-extra libraries and the only modules allowed to import them, so the core
-#: package (library and CLI) works without the extra installed.
-EXTRA_IMPORTS: dict[str, set[str]] = {
-    "streamlit": {"campaign_forge.ui.pages"},
-    "fastapi": {"campaign_forge.api.app"},
-    "starlette": {"campaign_forge.api.app"},
-    "uvicorn": {"campaign_forge.api.__main__"},
+#: Optional-extra libraries and the only module or package allowed to import each, so the
+#: core (library and CLI) works without the extra installed.
+EXTRA_IMPORTS: dict[str, str] = {
+    "streamlit": "campaign_forge.ui.pages",
+    "fastapi": "campaign_forge.api.app",
+    "starlette": "campaign_forge.api.app",
+    "uvicorn": "campaign_forge.api.__main__",
 }
 
 
@@ -167,7 +167,9 @@ def test_optional_extras_stay_out_of_the_core() -> None:
             for name in names:
                 if name in importers:
                     importers[name].add(_module_name(path))
-    assert importers == EXTRA_IMPORTS
+    for extra, home in EXTRA_IMPORTS.items():
+        assert importers[extra], f"nothing imports {extra}"
+        assert all(m == home or m.startswith(f"{home}.") for m in importers[extra]), extra
 
 
 #: What the API layer may import: the service layer and plain types, never the engine,

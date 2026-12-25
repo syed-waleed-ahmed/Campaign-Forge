@@ -18,6 +18,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from campaign_forge.config import Settings
@@ -35,9 +36,8 @@ from campaign_forge.providers import FakeProvider, ProviderRouter
 from campaign_forge.services import LiveLimits, LiveQuota
 from campaign_forge.tools import ToolBox
 from campaign_forge.ui import AppSession, demo_session, live_session
-from campaign_forge.ui import pages as pages_module
 from campaign_forge.ui import session as session_module
-from campaign_forge.ui.pages import (
+from campaign_forge.ui.pages.common import (
     CUSTOM_DEFINITION,
     DEMO_SESSION_KEY,
     SELECTED_RUN,
@@ -399,7 +399,7 @@ def test_an_uploaded_workflow_is_read_as_written_or_refused(
         definition.model_dump_json().encode().replace(b"M?ller", b"M%bller" % letter)
     )
     upload.name = "mine.json"
-    monkeypatch.setattr(pages_module.st, "file_uploader", lambda *args, **kwargs: upload)
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
     _ok(app.switch_page("views/workflow_builder.py").run())
     errors = [e.value for e in app.error]
     assert [shown in e for e in errors] == ([True] if shown else [])
@@ -419,7 +419,7 @@ def test_an_uploaded_brief_or_brand_is_read_as_written_or_refused(
     def uploader(*args: Any, key: str, **kwargs: Any) -> io.BytesIO | None:
         return upload if key in ("new-brief-file", "brand-upload") else None
 
-    monkeypatch.setattr(pages_module.st, "file_uploader", uploader)
+    monkeypatch.setattr(st, "file_uploader", uploader)
     _ok(app.switch_page(f"views/{page}.py").run())
     if page == "brand_memory":
         _ok(app.button(key="brand-save-upload").click().run())
