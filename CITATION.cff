@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "Campaign Forge: a multi-agent marketing platform"
+abstract: >-
+  A platform in which AI agents turn a product brief into a reviewed marketing
+  campaign: research, strategy, copy and channel content, with every claim labeled with
+  where it came from. It has a Streamlit app, a CLI and a REST API.
+authors:
+  - given-names: Syed Waleed
+    family-names: Ahmed
+license: MIT
+repository-code: "https://github.com/syed-waleed-ahmed/Campaign-Forge"
+url: "https://campaign-forge.streamlit.app/"
+keywords:
+  - ai-agents
+  - multi-agent systems
+  - marketing automation
+  - workflow engine
