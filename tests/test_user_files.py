@@ -23,6 +23,7 @@ from campaign_forge.domain.sources import (
     SourceBundle,
     SourceDocument,
 )
+from campaign_forge.domain.tables import read_table
 from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
 from campaign_forge.loaders import load_briefs
 from campaign_forge.orchestration.factory import simulated_engine
@@ -182,6 +183,49 @@ def test_a_long_csv_ends_after_a_whole_row_and_says_so() -> None:
     assert len(document.content) <= MAX_SOURCE_CHARS
     assert 200 < len(rows) < 1000
     assert document.cut == f"first {len(rows)} of 1,000 rows"
+
+
+#: As many commas as semicolons: only the file's own "sep=;" line tells the separator.
+UNCLEAR_HEADER = "Keyword;Volume, monthly\n"
+
+
+@pytest.mark.parametrize("word", ["shoes", "running shoes", "a", "ab", "abc", "abcd", "abcde"])
+def test_the_line_that_names_the_separator_counts_for_the_limit(word: str) -> None:
+    rows = "".join(f"{word} {n:04d};{n % 90 + 10}\n" for n in range(4000))
+    document = source_document("keywords.csv", ("sep=;\n" + UNCLEAR_HEADER + rows).encode())
+    separator, (_, *kept) = read_table(document.content)
+    assert (separator, kept[-1][0]) == (";", f"{word} {len(kept) - 1:04d}")
+    assert document.cut == f"first {len(kept):,} of 4,000 rows"
+    # No room for one more row, and never over the limit.
+    assert MAX_SOURCE_CHARS - len(f"\n{word} 0000;10") < len(document.content) <= MAX_SOURCE_CHARS
+
+
+@pytest.mark.parametrize("size", [19_994, 19_995, 19_996, 20_000])
+@pytest.mark.parametrize("rows", [1, 2])
+def test_a_table_with_such_a_line_is_whole_or_cut_but_never_refused(size: int, rows: int) -> None:
+    first = "shoe;10\n" * (rows - 1)
+    table = UNCLEAR_HEADER + first
+    table += "x" * (size - len(table) - 4) + ";10\n"
+    document = source_document("keywords.csv", ("sep=;\n" + table).encode())
+    assert len(document.content) <= MAX_SOURCE_CHARS
+    assert document.content.startswith(("sep=;\n" + UNCLEAR_HEADER + first).strip())
+    # The last line break is not part of the content: 6 + 19,995 - 1 characters still fit.
+    assert (document.cut == "") == (size <= 19_995)
+    if rows == 2 and document.cut:
+        assert document.cut == "first 1 of 2 rows"
+
+
+@pytest.mark.parametrize(("size", "cut"), [(20_001, ""), (20_002, "first 1 of 2 rows")])
+def test_a_clear_header_needs_no_such_line_and_no_room_for_it(size: int, cut: str) -> None:
+    table = "Keyword;Volume\nshoe;10\n"
+    table += "x" * (size - len(table) - 4) + ";10\n"
+    document = source_document("keywords.csv", ("sep=;\n" + table).encode())
+    assert document.cut == cut
+    assert document.content == (table if not cut else "Keyword;Volume\nshoe;10\n").strip()
+
+
+def test_a_file_with_nothing_but_separators_is_kept_as_text() -> None:
+    assert source_document("keywords.csv", b"sep=;\n;;;\n").content == "sep=;\n;;;"
 
 
 def test_long_text_says_how_much_was_used() -> None:

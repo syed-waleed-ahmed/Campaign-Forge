@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A CSV that needs its own `sep=;` line to be read was refused with an internal message when its rows came within a few characters of the 20,000-character limit. The line now counts for the limit, so the file is shortened after a whole row like any other. The last line break of a CSV no longer counts.
+
 ## [2.1.5] - 2026-12-25
 
 ### Fixed

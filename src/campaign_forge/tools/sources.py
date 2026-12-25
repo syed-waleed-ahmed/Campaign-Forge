@@ -51,8 +51,11 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
     examples of them go along.
     """
     separator, rows = read_table(raw)
+    sep_line = ""
+    if rows and read_table(table_line(rows[0], separator))[0] != separator:
+        sep_line = f"sep={separator}\n"  # only the file's own "sep=" line said so
     kept: list[str] = []
-    size = 0
+    size = len(sep_line) - 1  # the document does not keep the last line break
     for row in rows:
         line = table_line(row, separator)
         size += len(line)
@@ -66,9 +69,7 @@ def _csv_document(name: str, raw: str, origin: str) -> SourceDocument:
         return text_document(name, raw, origin, notation)
     data_rows = len(rows) - 1
     cut = "" if len(kept) == len(rows) else f"first {len(kept) - 1:,} of {data_rows:,} rows"
-    content = "".join(kept)
-    if read_table(content)[0] != separator:  # only the file's own "sep=" line said so
-        content = f"sep={separator}\n{content}"
+    content = sep_line + "".join(kept)
     return SourceDocument(
         name=name[:300], content=content, origin=origin, cut=cut, notation=notation
     )
