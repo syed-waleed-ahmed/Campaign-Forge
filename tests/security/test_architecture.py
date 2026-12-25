@@ -5,6 +5,8 @@
 2. The package never evaluates code or spawns processes: no ``eval``/``exec``/
    ``compile``/``__import__`` calls, no ``os.system``/``os.popen``, and no imports
    of ``subprocess``, ``pickle`` or ``marshal`` (docs/SECURITY.md, T10).
+3. Python files are ASCII only (CONTRIBUTING.md), so an invisible or look-alike
+   character cannot hide in them.
 """
 
 from __future__ import annotations
@@ -14,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[2] / "src" / "campaign_forge"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_ROOT = REPO_ROOT / "src" / "campaign_forge"
 
 # Lower number = lower layer. Longest matching prefix wins.
 LAYERS: dict[str, int] = {
@@ -142,6 +145,14 @@ def test_no_code_execution_or_process_spawning(path: Path) -> None:
             names = [node.module.split(".")[0]]
         problems.extend(f"import of {n}" for n in names if n in FORBIDDEN_MODULES)
     assert problems == []
+
+
+def test_python_files_are_ascii_only() -> None:
+    files = [REPO_ROOT / "main.py"]
+    for folder in ("app", "evals", "examples", "scripts", "src", "tests"):
+        files += (REPO_ROOT / folder).rglob("*.py")
+    assert len(files) > 100
+    assert [str(path) for path in files if not path.read_bytes().isascii()] == []
 
 
 #: Optional-extra libraries and the only module or package allowed to import each, so the

@@ -395,9 +395,9 @@ def test_the_command_line_shows_what_a_step_read(
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 def test_every_usual_encoding_keeps_header_and_umlauts(encoding: str) -> None:
-    text = "channel,impressions,clicks,conversions,spend\nTürkei-Köln,1000,10,1,5\n"
+    text = "channel,impressions,clicks,conversions,spend\nT\u00fcrkei-K\u00f6ln,1000,10,1,5\n"
     (row,) = parse_performance_csv(source_document("ads.csv", text.encode(encoding)).content)
-    assert row.name == "Türkei-Köln"
+    assert row.name == "T\u00fcrkei-K\u00f6ln"
 
 
 def test_a_brief_saved_with_a_byte_order_mark_loads(tmp_path: Path) -> None:

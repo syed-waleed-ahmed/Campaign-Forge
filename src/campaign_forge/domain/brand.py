@@ -41,8 +41,8 @@ def brand_slug(name: str) -> str:
     """The key of a brand name: lower-case words joined by hyphens.
 
     Two names share a key only if they differ in case, spacing or sentence
-    punctuation. When the key cannot show a letter or sign of the name (Müller and
-    Möller, C++ and C#), or the name is long, it ends with a short hash of the name.
+    punctuation. When the key cannot show a letter or sign of the name (an umlaut, or
+    the signs in C++ and C#), or the name is long, it ends with a short hash of the name.
     """
     plain = unicodedata.normalize("NFKC", name).casefold()
     identity = _SEPARATORS_RE.sub("-", plain).strip("-") or plain

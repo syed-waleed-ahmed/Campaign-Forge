@@ -167,7 +167,7 @@ class TestCampaignResult:
     ) -> None:
         # A non-Latin name slugifies to the constant fallback; saving must still
         # succeed, and a string output dir must be accepted.
-        brief = sample_result.brief.model_copy(update={"product_name": "水瓶"})
+        brief = sample_result.brief.model_copy(update={"product_name": "\u6c34\u74f6"})
         result = sample_result.model_copy(update={"brief": brief})
         md_path = result.save(str(tmp_path))
         assert md_path.exists()
