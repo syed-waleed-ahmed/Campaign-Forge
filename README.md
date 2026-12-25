@@ -1,6 +1,6 @@
 # Campaign Forge
 
-**A multi-agent marketing platform that turns a product brief into a reviewed, evidence-backed campaign, and runs entirely on free tiers.**
+Campaign Forge turns a product brief into a reviewed marketing campaign: research, positioning, copy, ads, a social calendar, emails and image prompts. Specialised agents write it on free model tiers, a critic reviews it, and every claim says where it came from.
 
 [![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge/graph/badge.svg)](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge)
@@ -10,38 +10,34 @@
 [![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Try it now:** [campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/). Demo mode needs no key and is labeled SIMULATED. Live mode runs on Groq's free tier, on the demo's own key (a few runs per day) or on your own free key.
+[Live demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
 ![The Run Inspector: a full campaign's workflow graph and metrics](docs/images/run-inspector.jpg)
 
----
-
 ## Contents
 
-1. [Project overview](#1-project-overview)
-2. [Product vision](#2-product-vision)
-3. [Features](#3-features)
-4. [Architecture](#4-architecture)
-5. [Agent architecture](#5-agent-architecture)
-6. [Workflow examples](#6-workflow-examples)
-7. [Technology stack](#7-technology-stack)
-8. [Free-tier setup](#8-free-tier-setup)
-9. [Local installation](#9-local-installation)
-10. [Environment variables](#10-environment-variables)
-11. [Running the application](#11-running-the-application)
-12. [Demo instructions](#12-demo-instructions)
-13. [Screenshots](#13-screenshots)
-14. [Testing](#14-testing)
-15. [Evaluation methodology](#15-evaluation-methodology)
-16. [Security model](#16-security-model)
-17. [Limitations](#17-limitations)
-18. [Roadmap](#18-roadmap)
-19. [Contributing](#19-contributing)
-20. [License](#20-license)
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Agents](#agents)
+- [Workflows](#workflows)
+- [Technology](#technology)
+- [Free-tier setup](#free-tier-setup)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [Live demo](#live-demo)
+- [Screenshots](#screenshots)
+- [Testing](#testing)
+- [Evaluation](#evaluation)
+- [Limitations](#limitations)
+- [Possible next steps](#possible-next-steps)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
----
-
-## 1. Project overview
+## Overview
 
 Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four share one engine.
 
@@ -58,13 +54,8 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 - every claim labeled with where it came from;
 - downloads in Markdown, JSON and HTML.
 
-**Where it started.** Version 1 was a four-agent sequential pipeline (research, copywriter, art director, manager). Version 2.0 generalises it into a platform: 28 agents, 14 workflow templates, memory, an evaluation lab, a web app and an API. The v1 commands and Python API still work, and now run on the 2.0 engine.
-
-## 2. Product vision
-
-An autonomous marketing team in one platform that a small business or a single marketer can run **without paying for anything**:
-
-- **Free to run, always.** Every default is a free tier (Groq, Wikipedia, Streamlit Community Cloud, GitHub Actions). `FREE_ONLY` mode refuses paid providers, and nothing switches to one silently ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)).
+**What it holds to:**
+- **Free to run.** Every default is a free tier (Groq, Wikipedia, Streamlit Community Cloud, GitHub Actions). `FREE_ONLY` mode refuses paid providers, and nothing switches to one silently ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)).
 - **Honest output.**
   - Research cites evidence that tools actually retrieved, and anything else is labeled as a model assumption.
   - Numbers (budget shares, sample sizes, metrics, scores) are computed by code, never invented by a model.
@@ -72,22 +63,22 @@ An autonomous marketing team in one platform that a small business or a single m
 - **Inspectable.** Every step's inputs, outputs, review scores, tokens and errors are visible, and every run can be resumed.
 - **Extensible.** A new agent is a class with a spec. A new workflow is a JSON file. Neither needs the orchestrator to change.
 
-## 3. Features
+## Features
 
 | Area | What is there |
 | --- | --- |
-| **Agents** | 28 agents in 8 groups (research, strategy, content, SEO, creative, analytics, quality, synthesis), plus the four v1 agents ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
-| **Workflows** | 14 templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
+| **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the 1.x pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
+| **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
 | **Engine** | Parallel DAG execution, declarative conditions, bounded critic review and revision, human approval gates, budgets (calls, tokens, time), checkpoints, pause and resume on rate limits and quotas, cancellation |
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
-| **Web app** | 16 pages: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
+| **Web app** | Plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
 | **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |
-| **Evaluation** | Deterministic checks shared with the critic, a 10-brief corpus, a 14-case injection set, regression baselines in CI, and dated live benchmarks |
+| **Evaluation** | Deterministic checks shared with the critic, a corpus of briefs, an injection set, regression baselines in CI, and dated live benchmarks |
 
-## 4. Architecture
+## Architecture
 
 The code is layered, and an architecture test enforces it: a module may import only from its own layer or a lower one. Interfaces hold no business logic; they call the service layer.
 
@@ -113,7 +104,7 @@ flowchart TB
         STORE[("Run store<br/>memory, JSON, SQLite")]
     end
     subgraph AG["Agents and evaluation"]
-        AGENTS["28 agents<br/>typed contracts"]
+        AGENTS["Agent library<br/>typed contracts"]
         CHECKS["Deterministic checks<br/>critic rubric"]
     end
     subgraph CORE["Core"]
@@ -147,11 +138,11 @@ flowchart TB
     TOOLS --> SEC
 ```
 
-The design and its decisions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) (38 ADRs).
+The design and its decisions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
-### Session lifecycle
+### Run lifecycle
 
-A run (an execution session) moves through these states. Every transition is checkpointed, and illegal ones are refused.
+A run moves through these states. Every transition is checkpointed, and illegal ones are refused.
 
 ```mermaid
 stateDiagram-v2
@@ -164,20 +155,20 @@ stateDiagram-v2
     running --> paused: rate limit, quota or budget
     running --> completed
     running --> failed
-    waiting_for_approval --> running: approve or reject
+    waiting_for_approval --> running: approve
     paused --> running: resume (finished steps are kept)
     failed --> running: resume or rerun steps
     pending --> cancelled
     planning --> cancelled
     running --> cancelled
-    waiting_for_approval --> cancelled
+    waiting_for_approval --> cancelled: reject
     paused --> cancelled
     failed --> cancelled
     completed --> [*]
     cancelled --> [*]
 ```
 
-### Provider architecture
+### Provider routing
 
 ```mermaid
 flowchart LR
@@ -196,7 +187,7 @@ flowchart LR
     R --> FAKE["Simulated provider<br/>offline responder"]
 ```
 
-### Deployment architecture
+### Deployment
 
 ```mermaid
 flowchart LR
@@ -213,7 +204,7 @@ flowchart LR
 
 Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-## 5. Agent architecture
+## Agents
 
 **What an agent is.** A class with a declarative `AgentSpec` and one method, `run(inputs, ctx) -> AgentOutput`. The spec declares:
 - its typed inputs and output artifact kind;
@@ -235,7 +226,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | Analytics | `performance_analyst`, `experiment_designer`, `cro_advisor` |
 | Quality | `critic`, `fact_checker`, `brand_consistency`, `safety_reviewer` |
 | Synthesis | `campaign_reporter` |
-| v1 pipeline | `legacy.research`, `legacy.copywriter`, `legacy.art_director`, `legacy.manager` |
+| 1.x pipeline | `legacy.research`, `legacy.copywriter`, `legacy.art_director`, `legacy.manager` |
 
 **What code decides, not the model:**
 - budget shares and calendar dates;
@@ -279,7 +270,7 @@ flowchart LR
 
 Steps whose inputs are ready run in parallel. If an optional step fails, the run still completes, and the report says what was not produced.
 
-## 6. Workflow examples
+## Workflows
 
 | Workflow | What it produces |
 | --- | --- |
@@ -296,7 +287,7 @@ Steps whose inputs are ready run in parallel. If an optional step fails, the run
 | `content-repurpose` | Your own text, adapted to other formats within platform limits |
 | `ecommerce-campaign` | Copy, product-page copy, ads, a social calendar, emails |
 | `b2b-campaign` | Research, a channel plan, copy, a landing page, nurture emails, a funnel |
-| `classic-campaign` | The v1 four-agent pipeline |
+| `classic-campaign` | The four-agent pipeline of version 1 |
 
 **Real output.** The [example gallery](docs/EXAMPLES.md) has a full campaign brief written by Groq's free tier. It is unedited, including the step that failed its checks. Next to it is the simulated version of the same brief.
 
@@ -333,7 +324,7 @@ sequenceDiagram
     end
 ```
 
-## 7. Technology stack
+## Technology
 
 | Layer | Choice | Why |
 | --- | --- | --- |
@@ -350,7 +341,7 @@ sequenceDiagram
 
 The full rationale for each choice is in [`docs/TECH_STACK.md`](docs/TECH_STACK.md).
 
-## 8. Free-tier setup
+## Free-tier setup
 
 You need **no paid account, and no card**.
 
@@ -360,7 +351,7 @@ You need **no paid account, and no card**.
 
 `CF_FREE_ONLY=true` is the default: a provider that is not free-tier eligible is refused, not silently used.
 
-## 9. Local installation
+## Installation
 
 Requires Python 3.10 or newer.
 
@@ -373,7 +364,7 @@ pip install -e ".[ui,api]"             # core + web app + API ("[dev]" adds the 
 cp .env.example .env                   # then add GROQ_API_KEY for live runs
 ```
 
-## 10. Environment variables
+## Configuration
 
 Every setting is optional and has a safe default. Keys keep their conventional names; everything else uses the `CF_` prefix. The full list, with comments, is in [`.env.example`](.env.example).
 
@@ -392,12 +383,12 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for brands, campaign history and notes |
 | `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
-| `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md), section 5) |
+| `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md#public-demo-and-live-mode)) |
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
 
-## 11. Running the application
+## Usage
 
 ### Web app
 
@@ -415,7 +406,7 @@ campaign-forge execute full-campaign --brief brief.json --brand "EcoSip" --sourc
 campaign-forge runs list                                   # also: runs show, resume, approve, cancel
 campaign-forge memory search "summer launch"               # also: memory brand list, memory note
 campaign-forge workflows validate my_flow.json             # also: workflows list, agents list
-campaign-forge run --product-name "EcoSip" ...             # the v1 pipeline, unchanged
+campaign-forge run --product-name "EcoSip" ...             # the 1.x pipeline
 campaign-forge batch examples/batch_campaigns.json --workers 8
 ```
 
@@ -452,9 +443,9 @@ result = engine.run_until_settled(result, max_resumes=3)  # waits out rate-limit
 print(result.record.status, result.record.usage.total_tokens)
 ```
 
-The v1 API (`CampaignWorkflow().run(brief)` and `run_batch(...)`) is unchanged.
+The API of version 1 (`CampaignWorkflow().run(brief)` and `run_batch(...)`) still works and runs on the same engine.
 
-## 12. Demo instructions
+## Live demo
 
 Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It starts in demo mode, with no key and nothing stored on the server.
 
@@ -468,7 +459,7 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 
 **What demo mode is, and is not.** Demo output comes from a deterministic responder. It shows the structure, the checks and the workflow, not the quality of a model, and every page says so. For real output, use live mode, or see the [example gallery](docs/EXAMPLES.md).
 
-## 13. Screenshots
+## Screenshots
 
 | | |
 | --- | --- |
@@ -478,7 +469,7 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 
 More, with captions: [`docs/EXAMPLES.md`](docs/EXAMPLES.md).
 
-## 14. Testing
+## Testing
 
 ```bash
 pip install -e ".[dev,ui,api]"
@@ -486,7 +477,7 @@ ruff check . && ruff format --check . && mypy src
 pytest --cov=campaign_forge          # offline: no keys, no network
 ```
 
-- **The suite is fully offline.** Providers are faked, HTTP is mocked, and the Streamlit pages are driven headlessly with `AppTest`. At 2.1.6 it has 989 tests with 97% branch coverage; CI's floor is 90%.
+- **The suite is fully offline.** Providers are faked, HTTP is mocked, and the Streamlit pages are driven headlessly with `AppTest`. CI fails below 90% branch coverage.
 - **What it covers:**
   - the engine's state machine, budgets, review loops, approvals and resume;
   - every agent's contract;
@@ -495,9 +486,9 @@ pytest --cov=campaign_forge          # offline: no keys, no network
   - the API, live-mode caps, and secrets kept out of logs, errors, records and exports.
 - **CI** runs every gate on Python 3.10-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
 
-## 15. Evaluation methodology
+## Evaluation
 
-Tests prove the plumbing. The evaluation suite measures behaviour.
+Tests check the code. The evaluation suite checks what the workflows produce.
 
 - **Deterministic checks**, shared by the critic, the eval harness and the Lab:
   - schema validity;
@@ -508,8 +499,8 @@ Tests prove the plumbing. The evaluation suite measures behaviour.
 
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:
-  - a 10-brief corpus (minimal, non-Latin, oversized, many channels, ambiguous, ...);
-  - a 14-case injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile.
+  - a corpus of briefs (minimal, non-Latin, oversized, many channels, ambiguous, ...);
+  - an injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile.
 - **Regression baselines.** CI compares calls, tokens and pass rate per case with stored offline baselines, so an accidental change to a workflow fails the build.
 - **Live benchmarks** are recorded only from real runs. Each records its date, provider, models, calls, tokens and duration ([`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)). They are acceptance runs on a free tier, one case per workflow, not statistical comparisons. Simulated runs are never reported as benchmarks.
 
@@ -519,9 +510,53 @@ campaign-forge bench full-campaign --offline --dataset injection --baseline src/
 campaign-forge bench landing-page --only baseline-ecommerce      # live, on your quota
 ```
 
-## 16. Security model
+## Limitations
 
-Summary below. The full threat model (15 threats, each with its controls and status) is in [`docs/SECURITY.md`](docs/SECURITY.md). To report a vulnerability, see [`SECURITY.md`](SECURITY.md).
+- **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
+- **Model output still varies.**
+  - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; each one left out is listed under them, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
+  - Targets the model proposes in a narrative (a sales lift, a CTR) are suggestions, not measurements.
+- **Prompt injection is mitigated, not solved.** The design limits what a successful injection can do. No defence makes a model immune.
+- **Evaluation scale.** Live benchmarks are one case per workflow, because a free daily quota cannot fund statistically meaningful samples.
+- **Public demo.**
+  - Runs live in the browser session, and are gone when it ends.
+  - Live-mode counters reset when the app restarts.
+  - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
+  - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
+- **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
+- **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
+
+## Possible next steps
+
+Ideas, not commitments:
+- a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
+- OpenTelemetry export, mapped from the existing event stream;
+- the planner as an option in the web app's New Run;
+- more datasets, and repeated live benchmarks when a larger free quota allows.
+
+## Documentation
+
+| Document | What is in it |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Layers, the engine's rules, the state machine and the data model |
+| [Decisions](docs/DECISIONS.md) | Why it is built this way, one record per decision |
+| [Agent catalog](docs/AGENT_CATALOG.md) | Every agent, its contract, and the workflow templates |
+| [HTTP API](docs/API.md) | Endpoints, authentication, limits and errors |
+| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, secrets |
+| [Security](docs/SECURITY.md) | Threat model, controls and live-mode limits |
+| [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
+| [Benchmarks](docs/BENCHMARKS.md) | Dated results of live runs |
+| [Examples](docs/EXAMPLES.md) | Real and simulated output, and every screenshot |
+| [Technology](docs/TECH_STACK.md) | Each dependency and the alternatives |
+| [Accessibility](docs/ACCESSIBILITY.md) | What is supported, and the known barriers |
+
+## Contributing
+
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, the quality gates, the ground rules (free to run, honest numbers, no secrets), and how to add an agent or a workflow. Issues use templates for bugs and features. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+To report a vulnerability, see [`SECURITY.md`](SECURITY.md). The threat model, with the controls for each threat, is in [`docs/SECURITY.md`](docs/SECURITY.md). In short:
 
 - **Least capability.**
   - Agents produce text and structured data only. No tool publishes, sends, pays or deletes.
@@ -540,41 +575,6 @@ Summary below. The full threat model (15 threats, each with its controls and sta
   - The API is closed by default, gives each key its own tenant, and enforces per-key rate limits.
   - The public demo caps live runs per run, per session, per day and in concurrency, and stores nothing on the server.
 
-## 17. Limitations
+## License
 
-Stated plainly, with the reasons:
-
-- **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
-- **Model output still varies.**
-  - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; each one left out is listed under them, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
-  - Targets the model proposes in a narrative (a sales lift, a CTR) are suggestions, not measurements.
-- **Prompt injection is mitigated, not solved.** The design limits what a successful injection can do. No defence makes a model immune.
-- **Evaluation scale.** Live benchmarks are one case per workflow, because a free daily quota cannot fund statistically meaningful samples.
-- **Public demo.**
-  - Runs live in the browser session, and are gone when it ends.
-  - Live-mode counters reset when the app restarts.
-  - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
-  - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
-- **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
-
-## 18. Roadmap
-
-2.0.0 completes the planned build (Sessions 0-10). The record of what was built, and why, is in:
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): the sessions and their acceptance criteria;
-- [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md): the final status, including the definition-of-done audit;
-- [`docs/DECISIONS.md`](docs/DECISIONS.md): the architecture decisions.
-
-Possible next steps. These are not commitments:
-- a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
-- OpenTelemetry export, mapped from the existing event stream;
-- the planner as an option in the web app's New Run;
-- more datasets, and repeated live benchmarks when a larger free quota allows.
-
-## 19. Contributing
-
-Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, the quality gates, the ground rules (free to run, honest numbers, no secrets), and how to add an agent or a workflow. Issues use templates for bugs and features. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Accessibility support and known barriers are in [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
-
-## 20. License
-
-Released under the [MIT License](LICENSE). Created by **Syed Waleed Ahmed**.
+Released under the [MIT License](LICENSE). Created by Syed Waleed Ahmed.
