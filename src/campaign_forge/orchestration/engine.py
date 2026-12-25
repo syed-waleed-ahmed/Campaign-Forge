@@ -201,8 +201,12 @@ class WorkflowEngine:
         run_id: str | None = None,
         limits: BudgetLimits | None = None,
         overrides: Mapping[str, AgentRoute] | None = None,
+        cancel_token: CancellationToken | None = None,
     ) -> RunResult:
         """Validate and run a workflow to completion, a pause, or an approval gate.
+
+        ``cancel_token`` lets the caller cancel the run before it has a checkpoint, which
+        :meth:`cancel` needs.
 
         Raises:
             WorkflowValidationError: if the definition or inputs are invalid. No run
@@ -217,7 +221,7 @@ class WorkflowEngine:
             limits=limits or definition.limits,
             overrides=dict(overrides or {}),
         )
-        with self._claim(record.run_id, record.scope) as cancel_token:
+        with self._claim(record.run_id, record.scope, cancel_token) as cancel_token:
             record.set_status(RunStatus.PLANNING, "definition validated")
             record.set_status(RunStatus.RUNNING)
             self._store.save(record)
@@ -445,7 +449,9 @@ class WorkflowEngine:
             del self._active[(scope, run_id)]
 
     @contextmanager
-    def _claim(self, run_id: str, scope: Scope) -> Iterator[CancellationToken]:
+    def _claim(
+        self, run_id: str, scope: Scope, token: CancellationToken | None = None
+    ) -> Iterator[CancellationToken]:
         """Hold a run from before its first save until after its last one.
 
         A cancel in between reaches the run through the token. Without the claim it would
@@ -454,7 +460,7 @@ class WorkflowEngine:
         Raises:
             RunStateError: if the run is executing already.
         """
-        token = CancellationToken()
+        token = token or CancellationToken()
         if self._hold(run_id, scope, token) is not token:
             raise self._executing(run_id)
         try:

@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from pydantic import BaseModel
 
 from ..core.budget import BudgetLimits
+from ..core.context import CancellationToken
 from ..domain.artifacts import Artifact
 from ..domain.scope import Scope
 from ..exceptions import (
@@ -41,9 +42,7 @@ from ..security.redaction import redact
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
-#: The first checkpoint of a run follows a moment after the run was accepted, so cancelling
-#: it waits this long for the checkpoint.
-_FIRST_SAVE_SECONDS = 1.0
+#: How often a cancel looks for the first checkpoint of a run that was just accepted.
 _POLL_SECONDS = 0.01
 #: Returns the budget for the next execution of a run (``None``: the run's own limits).
 LimitsSource = Callable[[], BudgetLimits | None]
@@ -119,6 +118,8 @@ class RunService:
         self._errors: dict[str, str] = {}
         self._owners: dict[str, Scope] = {}
         self._claims: set[str] = set()
+        #: Cancels a run from the moment it is accepted, before the engine knows it.
+        self._start_tokens: dict[str, CancellationToken] = {}
         self._lock = threading.Lock()
         self._released = threading.Condition(self._lock)
 
@@ -141,12 +142,28 @@ class RunService:
         """
         self.engine.validate(definition)
         run_id = new_run_id()
-        self._dispatch(
-            run_id,
-            scope,
-            lambda _: self.engine.start(definition, inputs, scope=scope, run_id=run_id),
-        )
+        token = CancellationToken()
+
+        def work(_: BudgetLimits | None) -> RunResult:
+            try:
+                return self.engine.start(
+                    definition, inputs, scope=scope, run_id=run_id, cancel_token=token
+                )
+            finally:
+                self._forget_start(run_id)
+
+        with self._lock:
+            self._start_tokens[run_id] = token
+        try:
+            self._dispatch(run_id, scope, work)
+        except Exception:  # no room, or no thread: ``work`` never ran
+            self._forget_start(run_id)
+            raise
         return run_id
+
+    def _forget_start(self, run_id: str) -> None:
+        with self._lock:
+            self._start_tokens.pop(run_id, None)
 
     def resume(self, run_id: str, *, scope: Scope, limits: LimitsSource | None = None) -> None:
         """Continue a paused or failed run, within the budget that ``limits`` returns.
@@ -209,14 +226,31 @@ class RunService:
             RunNotFoundError: if the run is unknown in this scope.
             RunStateError: if the run is over.
         """
-        give_up = time.monotonic() + _FIRST_SAVE_SECONDS
-        while (
-            self.is_running(run_id, scope=scope)
-            and self.record(run_id, scope=scope) is None
-            and time.monotonic() < give_up
-        ):
-            time.sleep(_POLL_SECONDS)
+        if self.is_running(run_id, scope=scope) and self.record(run_id, scope=scope) is None:
+            record = self._cancel_start(run_id, scope)
+            if record is not None:
+                return record
         return self.engine.cancel(run_id, scope=scope)
+
+    def _cancel_start(self, run_id: str, scope: Scope) -> RunRecord | None:
+        """Cancel a run that has no checkpoint yet, and return its first one.
+
+        The token comes first: a short run could be over before a cancel that waits for
+        the checkpoint. ``None`` if the run could not start.
+        """
+        with self._lock:
+            token = self._start_tokens.get(run_id)
+        if token is None:
+            return None
+        token.cancel()
+        running = True
+        record = None
+        while record is None and running:
+            time.sleep(_POLL_SECONDS)
+            # In this order: a run that has ended made its last checkpoint before.
+            running = self.is_running(run_id, scope=scope)
+            record = self.record(run_id, scope=scope)
+        return record
 
     # ------------------------------------------------------------------ #
     # Queries

@@ -611,33 +611,46 @@ def test_capacity_and_runs_that_are_still_starting(tmp_path: Path) -> None:
         capped.close()
 
 
+@pytest.mark.parametrize("held", ["before the engine has it", "before its first checkpoint"])
 def test_a_run_that_is_still_starting_can_be_cancelled(
-    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, held: str
 ) -> None:
-    store = platform.engine.store
-    save, load = store.save, store.load
-    asked_for = threading.Event()
+    engine, store = platform.engine, platform.engine.store
+    start, save, load = engine.start, store.save, store.load
+    go = threading.Event()
+    loads: list[str] = []
 
-    def save_late(record: RunRecord) -> None:
-        asked_for.wait(10)
+    def late_start(*args: Any, **kwargs: Any) -> Any:
+        go.wait(10)
+        return start(*args, **kwargs)
+
+    def late_save(record: RunRecord) -> None:
+        go.wait(10)
         save(record)
 
-    def load_seen(run_id: str, scope: Scope) -> RunRecord:
-        try:
-            return load(run_id, scope)
-        finally:
-            asked_for.set()
+    def load_after_the_run(run_id: str, scope: Scope) -> RunRecord:
+        loads.append(run_id)
+        if len(loads) == 2:  # the cancel has seen no checkpoint: now the whole run may pass
+            go.set()
+            _done(platform)
+        return load(run_id, scope)
 
-    monkeypatch.setattr(store, "save", save_late)
+    if held == "before the engine has it":
+        monkeypatch.setattr(engine, "start", late_start)
+    else:
+        monkeypatch.setattr(store, "save", late_save)
     run_id = client.post(
         "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
     ).json()["id"]
-    monkeypatch.setattr(store, "load", load_seen)
+    _error(client.post(f"/api/v1/executions/{run_id}/cancel", headers=B), 404, "not_found")
+    monkeypatch.setattr(store, "load", load_after_the_run)
     answer = client.post(f"/api/v1/executions/{run_id}/cancel", headers=A)
+    go.set()
     _done(platform)
-    assert answer.status_code == 200
+    assert answer.status_code == 200, answer.text
     view = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
     assert view["status"] == "cancelled" and view["error"] is None
+    assert view["usage"]["llm_calls"] == 0
 
 
 def test_background_errors_and_unexpected_failures_are_safe(
