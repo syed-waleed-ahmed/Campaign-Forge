@@ -400,6 +400,18 @@ def test_rejection_cancels_the_run() -> None:
     assert rejected.record.steps["publish"].status is StepStatus.CANCELLED
 
 
+def test_a_step_is_only_approved_if_the_rest_can_still_run() -> None:
+    engine, _, definition = _approval_flow()  # type: ignore[misc]
+    run_id = engine.start(definition, topic()).record.run_id
+    engine.registry.disable("publish")
+    before = engine.get(run_id)
+    with pytest.raises(WorkflowValidationError, match="'publish' is disabled"):
+        engine.approve(run_id, "draft")
+    assert engine.get(run_id) == before
+    rejected = engine.approve(run_id, "draft", approved=False)
+    assert rejected.status is RunStatus.CANCELLED
+
+
 # --------------------------------------------------------------------------- #
 # Review loop
 # --------------------------------------------------------------------------- #

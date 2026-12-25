@@ -330,9 +330,9 @@ def test_paused_runs_resume_from_their_checkpoint(tmp_path: Path) -> None:
         memory.close()
 
 
-def _gated_run(client: TestClient, platform: Platform) -> str:
-    """A run that waits for the approval of its step ``ads``."""
-    gated = _custom("gated-ads", ads={"approval": True})
+def _gated_run(client: TestClient, platform: Platform, step_id: str = "ads") -> str:
+    """A run that waits for the approval of its step ``step_id``."""
+    gated = _custom("gated-ads", **{step_id: {"approval": True}})
     assert client.post("/api/v1/workflows", json=gated, headers=A).status_code == 201
     run = client.post("/api/v1/workflows/gated-ads/run", json={"brief": BRIEF}, headers=A)
     _done(platform)
@@ -410,6 +410,31 @@ def test_a_run_whose_workflow_is_no_longer_valid_refuses_a_resume(
     assert any("an_agent_of_an_older_version" in problem for problem in body["details"])
     _done(platform)
     assert client.get(run, headers=A).json()["error"] is None
+
+
+def test_a_step_of_such_a_run_can_be_rejected_but_not_approved(
+    client: TestClient, platform: Platform
+) -> None:
+    run_id = _gated_run(client, platform, "copy")
+    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    *done, ads = record.definition.steps
+    assert ads.id == "ads" and record.steps["ads"].status.value == "pending"
+    gone = ads.model_copy(update={"agent": "an_agent_of_an_older_version"})
+    record.definition = record.definition.model_copy(update={"steps": (*done, gone)})
+    platform.engine.store.save(record)
+    run = f"/api/v1/executions/{run_id}"
+    before = client.get(run, headers=A).json()
+    answer = client.post(f"{run}/approve", json={"step_id": "copy"}, headers=A)
+    body = _error(answer, 422, "invalid_workflow")
+    assert any("an_agent_of_an_older_version" in problem for problem in body["details"])
+    _done(platform)
+    assert client.get(run, headers=A).json() == before and before["error"] is None
+    # A rejection runs nothing: it only cancels the run.
+    rejection = {"step_id": "copy", "approved": False, "comment": "Out of date"}
+    assert client.post(f"{run}/approve", json=rejection, headers=A).status_code == 202
+    _done(platform)
+    after = client.get(run, headers=A).json()
+    assert after["status"] == "cancelled" and after["error"] is None
 
 
 def test_one_of_two_approvals_at_the_same_moment_is_refused(

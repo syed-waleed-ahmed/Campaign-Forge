@@ -147,6 +147,8 @@ class RunService:
         Raises:
             RunStateError: if the run is executing already, or its state forbids it. The
                 run stays as it is.
+            WorkflowValidationError: if the run's workflow is no longer valid. The run stays
+                as it is.
         """
         self.engine.get(run_id, scope=scope)  # 404 before any thread starts
         self._dispatch(
@@ -172,6 +174,8 @@ class RunService:
         Raises:
             RunStateError: if the run is executing already, or the step does not wait for
                 an approval. The run stays as it is.
+            WorkflowValidationError: if an approved run's workflow is no longer valid. The
+                run stays as it is, and the step can still be rejected.
         """
         self.engine.get(run_id, scope=scope)
         self._dispatch(
@@ -186,7 +190,9 @@ class RunService:
                 limits=budget,
             ),
             limits,
-            check=lambda: self.engine.check_approval(run_id, step_id, scope=scope),
+            check=lambda: self.engine.check_approval(
+                run_id, step_id, scope=scope, approved=approved
+            ),
         )
 
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:

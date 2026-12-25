@@ -316,7 +316,7 @@ class WorkflowEngine:
         Approval continues the run, within ``limits`` if given (a new budget for this
         execution session, as in :meth:`resume`). Rejection cancels it.
         """
-        record = self.check_approval(run_id, step_id, scope=scope)
+        record = self.check_approval(run_id, step_id, scope=scope, approved=approved)
         state = record.steps[step_id]
         if not approved:
             state.status = StepStatus.FAILED
@@ -347,17 +347,23 @@ class WorkflowEngine:
         self._store.save(record)
         return RunResult(record)
 
-    def check_approval(self, run_id: str, step_id: str, *, scope: Scope | None = None) -> RunRecord:
-        """The run, if :meth:`approve` accepts an answer for ``step_id`` as the run is now.
+    def check_approval(
+        self, run_id: str, step_id: str, *, scope: Scope | None = None, approved: bool = True
+    ) -> RunRecord:
+        """The run, if :meth:`approve` accepts this answer for ``step_id`` as the run is now.
 
         Raises:
             RunStateError: if the run is executing, or the step does not wait for a human.
+            WorkflowValidationError: if the step is approved, but the definition of the run
+                is no longer valid. A rejection only cancels the run, so it is accepted.
         """
         record = self.get(run_id, scope=scope)
         self._ensure_inactive(record)
         state = record.steps.get(step_id)
         if state is None or state.status is not StepStatus.WAITING_FOR_APPROVAL:
             raise RunStateError(f"Step {step_id!r} of run {run_id} is not waiting for approval.")
+        if approved:
+            self.validate(record.definition)
         return record
 
     def cancel(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
