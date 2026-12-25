@@ -12,8 +12,9 @@ from pydantic import ValidationError
 
 from campaign_forge import cli, cli_runs
 from campaign_forge.agents.library import PerformanceAnalystAgent, RepurposerAgent
-from campaign_forge.agents.schemas import BRIEF_KIND, SOURCES_KIND
-from campaign_forge.agents.schemas_wave2 import (
+from campaign_forge.agents.schemas import (
+    BRIEF_KIND,
+    SOURCES_KIND,
     PerformanceReport,
     keyword_volumes,
     parse_performance_csv,
@@ -46,7 +47,7 @@ from campaign_forge.ui.views import (
     user_sources,
 )
 
-from .test_wave2 import BRIEF, _art, _ctx, _sources
+from .agent_helpers import BRIEF, artifact, run_context, sources_of
 
 HEADER = "channel,impressions,clicks,conversions,spend,revenue\n"
 
@@ -280,8 +281,8 @@ def test_long_text_says_how_much_was_used() -> None:
 
 def test_totals_of_a_cut_file_are_labelled_in_the_report() -> None:
     document = source_document("ads.csv", _long_csv(1000).encode())
-    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
-    ctx, _ = _ctx()
+    sources = artifact(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = run_context()
     output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
     report = output.artifact.as_model(PerformanceReport)
     assert report.source == f"ads.csv ({document.cut})"
@@ -346,16 +347,16 @@ def test_the_examples_stay_small_whoever_sends_them() -> None:
 
 def test_the_analyst_reads_a_cut_file_with_the_notation_of_the_whole_file() -> None:
     document = source_document("ads.csv", _long_semicolon_csv("Last;900;50;5;12.50\n"))
-    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
-    ctx, _ = _ctx()
+    sources = artifact(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = run_context()
     output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
     assert output.artifact.as_model(PerformanceReport).rows[0].spend == 1.234
 
 
 def test_a_step_says_when_it_reads_only_the_start_of_the_sources() -> None:
-    ctx, _ = _ctx()
-    long, short = (_sources(("post.md", "word " * n)) for n in (3_000, 10))
-    brief = _art(BRIEF_KIND, BRIEF)
+    ctx, _ = run_context()
+    long, short = (sources_of(("post.md", "word " * n)) for n in (3_000, 10))
+    brief = artifact(BRIEF_KIND, BRIEF)
     notes = RepurposerAgent().run({"brief": brief, "sources": long}, ctx).notes
     assert "read the first 6,000 of 15,009 characters of your sources" in notes
     notes = RepurposerAgent().run({"brief": brief, "sources": short}, ctx).notes

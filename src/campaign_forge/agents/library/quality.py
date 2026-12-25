@@ -1,4 +1,4 @@
-"""Quality agents (wave 1): the critic that drives the engine's bounded review loop.
+"""Quality agents: the critic, which drives the engine's bounded review loop, and the fact checker.
 
 The critic combines two layers:
 
@@ -15,11 +15,11 @@ The review is returned as ``quality.review@1`` (:class:`ReviewResult`).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.provenance import Basis, Evidence
@@ -29,8 +29,6 @@ from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
-    AUDIENCE_KIND,
-    BRIEF_KIND,
     COMPETITORS_KIND,
     FACT_CHECK_KIND,
     MARKET_KIND,
@@ -38,10 +36,21 @@ from ..schemas import (
     FactCheck,
     FactCheckVerdicts,
 )
-from .common import OPTIONAL_BRAND, AgentCategory, digest, framed_brand, make_spec, produced_by
+from .common import (
+    OPTIONAL_AUDIENCE,
+    OPTIONAL_BRAND,
+    OPTIONAL_BRIEF,
+    agent_output,
+    digest,
+    framed_brand,
+    framed_brief,
+    make_spec,
+    rendered,
+)
 
 #: Score ceiling when a deterministic critical check fails.
 CRITICAL_FAILURE_CAP = 0.4
+_MAX_REVIEW_CHARS = 4000
 
 
 class JudgeVerdict(BaseModel):
@@ -73,7 +82,7 @@ class CriticAgent:
         "Critic",
         "Reviews any artifact against deterministic checks and a kind-specific rubric.",
         category=AgentCategory.QUALITY,
-        inputs=(InputSpec(name="brief", kind=BRIEF_KIND, required=False), OPTIONAL_BRAND),
+        inputs=(OPTIONAL_BRIEF, OPTIONAL_BRAND),
         output_kind=REVIEW_KIND,
         capabilities=("review", "quality_assurance"),
         rubric=("calibration",),
@@ -91,21 +100,17 @@ class CriticAgent:
         checks = check_artifact(subject, brief)
         failures = critical_failures(checks)
         criteria = rubric_for(subject.kind)
-        brief_block = (
-            "Campaign brief:\n"
-            f"{frame_untrusted(brief.as_prompt_context(), label='campaign brief')}\n\n"
-            if brief
-            else ""
-        )
+        brief_block = f"Campaign brief:\n{framed_brief(inputs)}\n\n" if brief else ""
         automated = (
             "\n".join(
                 f"- {c.name}: {'FAILED' if not c.passed else 'ok'} {c.detail}" for c in checks
             )
             or "- none"
         )
+        work = rendered(subject) or digest(subject)
         user = (
             f"{brief_block}{framed_brand(inputs)}Work under review ({subject.kind}):\n"
-            f"{frame_untrusted(_render(subject), label='work under review')}\n\n"
+            f"{frame_untrusted(work[:_MAX_REVIEW_CHARS], label='work under review')}\n\n"
             f"Automated checks:\n{automated}\n\n"
             f"Score each criterion from 1 (poor) to 5 (excellent): {', '.join(criteria)}. "
             "List the most important issues and one paragraph of revision instructions.\n\n"
@@ -127,32 +132,13 @@ class CriticAgent:
             instructions=verdict.instructions,
         )
         notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)"]
-        artifact = Artifact.from_model(
-            REVIEW_KIND,
-            review,
-            produced_by=produced_by(self.spec, result.responses),
-            usage=result.usage,
-        )
-        return AgentOutput(artifact=artifact, notes=tuple(notes))
-
-
-def _render(artifact: Artifact) -> str:
-    """The reviewed work: its digest plus its full Markdown when the model offers it."""
-    from ..schemas import MODELS_BY_KIND
-
-    model = MODELS_BY_KIND.get(artifact.kind)
-    if model is not None:
-        value: Any = artifact.as_model(model)
-        to_markdown = getattr(value, "to_markdown", None)
-        if callable(to_markdown):
-            return str(to_markdown())[:4000]
-    return digest(artifact)[:4000]
+        return agent_output(self.spec, review, result.responses, notes=notes)
 
 
 _CHECKABLE = (
     InputSpec(name="competitors", kind=COMPETITORS_KIND, required=False),
     InputSpec(name="market", kind=MARKET_KIND, required=False),
-    InputSpec(name="audience", kind=AUDIENCE_KIND, required=False),
+    OPTIONAL_AUDIENCE,
 )
 
 
@@ -190,12 +176,11 @@ class FactCheckerAgent:
                 if claim.basis is Basis.EXTERNAL_SOURCE and entry not in claims:
                     claims.append(entry)
         if not claims:
-            result = FactCheck(claims=[])
-            artifact = Artifact.from_model(
-                FACT_CHECK_KIND, result, produced_by=produced_by(self.spec, ())
-            )
-            return AgentOutput(
-                artifact=artifact, notes=("nothing to check: no externally sourced claims",)
+            return agent_output(
+                self.spec,
+                FactCheck(claims=[]),
+                (),
+                notes=("nothing to check: no externally sourced claims",),
             )
 
         blocks = []
@@ -238,11 +223,10 @@ class FactCheckerAgent:
         ]
         result = FactCheck(claims=checked)
         cited_ids = {eid for _, ids in claims for eid in ids}
-        artifact = Artifact.from_model(
-            FACT_CHECK_KIND,
+        return agent_output(
+            self.spec,
             result,
-            produced_by=produced_by(self.spec, response.responses),
-            usage=response.usage,
+            response.responses,
+            notes=(result.digest(),),
             evidence=tuple(e for eid, e in evidence.items() if eid in cited_ids),
         )
-        return AgentOutput(artifact=artifact, notes=(result.digest(),))

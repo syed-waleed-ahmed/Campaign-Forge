@@ -1,4 +1,4 @@
-"""Unit tests for the wave-1 agent library: contracts, code-computed numbers, repair paths."""
+"""Unit tests for the agent library: contracts, code-computed numbers, repair paths."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ BRIEF = CampaignBrief(
 )
 
 
-#: Wave-2 agents whose offline answer is not their artifact (several calls, or code
+#: Agents whose offline answer is not their artifact (several calls, or code
 #: assembles the result), and those that need user data or a deliverable to review.
 MULTI_STEP = (
     "performance_analyst",

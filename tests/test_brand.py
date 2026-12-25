@@ -17,7 +17,7 @@ from campaign_forge.agents.library import (
     CopywriterAgent,
     CriticAgent,
 )
-from campaign_forge.agents.library.brand import content_text
+from campaign_forge.agents.library.common import content_text
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     BRAND_CHECK_KIND,

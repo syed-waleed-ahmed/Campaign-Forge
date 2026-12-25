@@ -1,4 +1,4 @@
-"""Synthesis agent (wave 1): the final campaign report.
+"""The campaign reporter: the final hand-off document.
 
 The model writes only the **narrative**: six required sections, validated, with
 one repair attempt. Code then appends the **exact deliverables**, rendered from
@@ -9,14 +9,14 @@ the upstream artifacts:
 * a list of what this run did not produce.
 
 The hand-off document therefore never paraphrases or invents the actual
-deliverables (defect D4, 2.0 contract).
+deliverables.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND
@@ -32,7 +32,6 @@ from ..schemas import (
     CORE_COPY_KIND,
     EMAIL_KIND,
     MARKET_KIND,
-    MODELS_BY_KIND,
     PLAN_KIND,
     POSITIONING_KIND,
     REPORT_DIVIDER,
@@ -43,13 +42,12 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
-    AgentCategory,
+    agent_output,
     brief_of,
     context,
     framed_brief,
     make_spec,
-    produced_by,
-    total_usage,
+    rendered,
 )
 
 MIN_NARRATIVE_WORDS = 120
@@ -74,12 +72,6 @@ _REQUIRED = {"copy"}
 _EXTRAS = {"brand", "brand_check"}
 
 
-def _render(artifact: Artifact) -> str | None:
-    model = MODELS_BY_KIND[artifact.kind]
-    to_markdown = getattr(artifact.as_model(model), "to_markdown", None)
-    return str(to_markdown()) if callable(to_markdown) else None
-
-
 class CampaignReporterAgent:
     spec = make_spec(
         "campaign_reporter",
@@ -97,7 +89,7 @@ class CampaignReporterAgent:
         capabilities=("reporting", "synthesis"),
         rubric=("on_brief", "completeness", "actionability", "clarity"),
         max_tokens=1600,
-        # A 350-600 word narrative does not fit a 1,000 output-token cap (D17, ADR-032).
+        # A 350-600 word narrative does not fit a 1,000 output-token cap (ADR-032).
         model_class=ModelClass.STRONG,
     )
 
@@ -114,9 +106,8 @@ class CampaignReporterAgent:
             f"Task: write the narrative of the campaign brief for {brief.product_name} using "
             f"exactly these Markdown headings, in this order:\n{sections}\n\n"
             "Explain the reasoning and how the pieces fit together in 350-600 words. Do not "
-            "restate every "
-            "deliverable: the full copy, ads, calendar, emails and prompts are appended "
-            "automatically. Write plain Markdown, not JSON."
+            "restate every deliverable: the full copy, ads, calendar, emails and prompts are "
+            "appended automatically. Write plain Markdown, not JSON."
         )
         responses: list[CompletionResponse] = []
         request = CompletionRequest.from_prompts(system, user)
@@ -141,16 +132,10 @@ class CampaignReporterAgent:
             )
 
         report = self._assemble(brief.product_name, narrative, inputs)
-        artifact = Artifact.from_model(
-            REPORT_KIND,
-            report,
-            produced_by=produced_by(self.spec, tuple(responses)),
-            usage=total_usage(tuple(responses)),
-        )
         notes = [f"{len(report.assumptions)} labeled assumption(s) listed"]
         if report.missing_inputs:
             notes.append("not produced in this run: " + ", ".join(report.missing_inputs))
-        return AgentOutput(artifact=artifact, notes=tuple(notes))
+        return agent_output(self.spec, report, responses, notes=notes)
 
     @staticmethod
     def _problems(narrative: str) -> list[str]:
@@ -167,15 +152,15 @@ class CampaignReporterAgent:
     def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
         parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
         missing: list[str] = []
-        for name, kind, title in _SOURCES:
+        for name, _, title in _SOURCES:
             artifact = inputs.get(name)
             if artifact is None:
                 if name not in _EXTRAS:
                     missing.append(title)
                 continue
-            rendered = _render(artifact) if kind not in (AUDIENCE_KIND, MARKET_KIND) else None
-            if rendered:
-                parts.append(f"## {title}\n\n{rendered}")
+            markdown = rendered(artifact)
+            if markdown:
+                parts.append(f"## {title}\n\n{markdown}")
         assumptions: list[str] = []
         for name, _, _ in _SOURCES:
             source = inputs.get(name)

@@ -19,18 +19,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentOutput
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.provenance import Evidence
-from ...domain.sources import SOURCES_KIND, SourceBundle
+from ...domain.sources import SourceBundle
 from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ...tools.sources import bundle_evidence
 from ..schemas import ResearchPlan
-from .common import StructuredAgent, brief_of
+from .common import StructuredAgent, framed_brief
 
-SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
 #: Search tools research agents may use, if configured.
 RESEARCH_TOOLS = ("wikipedia", "tavily", "offline_search")
 MAX_QUERIES = 2
@@ -86,14 +85,12 @@ class EvidenceResearchAgent(StructuredAgent):
         return list(unique.values())[:MAX_EVIDENCE], user_ids
 
     def _plan(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> ResearchPlan:
-        brief = brief_of(inputs)
         system = with_untrusted_policy(
             "You are a research planner. You turn a research goal into short web-search "
             "queries. Respond with a single valid JSON object."
         )
         user = (
-            "Campaign brief:\n"
-            f"{frame_untrusted(brief.as_prompt_context(), label='campaign brief')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"Research goal: {self.research_goal}\n"
             f"Task: propose 1-{MAX_QUERIES} concise search queries (3-8 words each) that would "
             "find factual background. Do not include URLs.\n\n"

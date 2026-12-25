@@ -19,25 +19,23 @@ from pydantic import ValidationError
 
 from ..agents.schemas import (
     ADS_KIND,
+    ARTICLE_KIND,
     AUDIENCE_KIND,
     COMPETITORS_KIND,
     CORE_COPY_KIND,
     EMAIL_KIND,
     FACT_CHECK_KIND,
-    MARKET_KIND,
-    MODELS_BY_KIND,
-    POSITIONING_KIND,
-    REPORT_DIVIDER,
-    REPORT_KIND,
-    SOCIAL_KIND,
-)
-from ..agents.schemas_wave2 import (
-    ARTICLE_KIND,
     FUNNEL_KIND,
     GROWTH_KIND,
     LANDING_KIND,
+    MARKET_KIND,
+    MODELS_BY_KIND,
+    POSITIONING_KIND,
     PRODUCT_COPY_KIND,
+    REPORT_DIVIDER,
+    REPORT_KIND,
     REPURPOSED_KIND,
+    SOCIAL_KIND,
 )
 from ..domain.artifacts import Artifact
 from ..domain.brand import BRAND_KIND

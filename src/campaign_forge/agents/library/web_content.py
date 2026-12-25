@@ -1,12 +1,12 @@
-"""Content agents, wave 2: landing page, product descriptions, repurposing, long-form articles.
+"""Content for pages and other channels: landing page, product copy, repurposing, articles.
 
-* ``landing_page`` may use testimonials and statistics only as bracketed
-  placeholders. The contract rejects invented ones.
-* ``product_description`` limits are contract rules (the SEO title stays within 60
-  characters, and so on).
+* ``landing_page`` may use testimonials and statistics only as bracketed placeholders. The
+  contract rejects invented ones.
+* ``product_description`` limits are contract rules (the SEO title stays within 60 characters,
+  and so on).
 * ``repurposer`` works from the campaign's core copy or from the user's own text.
-* ``blog_writer`` writes outline-first, then one section per call, so each call
-  fits a free tier's per-request output cap.
+* ``blog_writer`` writes outline-first, then one section per call, so each call fits a free
+  tier's per-request output cap.
 """
 
 from __future__ import annotations
@@ -14,17 +14,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
-from ...domain.sources import SOURCES_KIND, SourceBundle
 from ...exceptions import AgentError, OutputParsingError
-from ...providers.base import CompletionRequest, CompletionResponse
-from ...security.untrusted import frame_untrusted, with_untrusted_policy
-from ..schemas import AUDIENCE_KIND, CORE_COPY_KIND, POSITIONING_KIND
-from ..schemas_wave2 import (
+from ...models import CampaignBrief
+from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
+from ...security.untrusted import with_untrusted_policy
+from ..schemas import (
     ARTICLE_KIND,
-    KEYWORDS_KIND,
     LANDING_KIND,
     PRODUCT_COPY_KIND,
     REPURPOSE_LIMITS,
@@ -35,57 +33,38 @@ from ..schemas_wave2 import (
     ArticleSection,
     KeywordPlan,
     LandingPage,
+    OutlineSection,
     ProductDescriptions,
     RepurposedContent,
     SeoContentPlan,
 )
 from .common import (
     BRIEF,
+    COPY,
     JSON_ONLY,
+    OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
-    AgentCategory,
+    OPTIONAL_COPY,
+    OPTIONAL_KEYWORDS,
+    OPTIONAL_POSITIONING,
+    OPTIONAL_SOURCES,
     StructuredAgent,
+    agent_output,
     brief_of,
     context,
     framed_brand,
     framed_brief,
+    framed_sources,
     make_spec,
-    produced_by,
-    total_usage,
+    source_notes,
 )
 
-COPY = InputSpec(name="copy", kind=CORE_COPY_KIND)
-OPTIONAL_COPY = InputSpec(name="copy", kind=CORE_COPY_KIND, required=False)
-OPTIONAL_POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND, required=False)
-OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
-OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
-OPTIONAL_KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND, required=False)
-OPTIONAL_SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
-_MAX_SOURCE_CHARS = 6000
+_SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
+#: Characters of the user's sources in every request for an article: they are sent each time.
+_ARTICLE_SOURCE_CHARS = 3000
+#: The length asked for, in words, and the length below which an answer is refused.
 _SECTION_WORDS = (150, 260)
-
-
-def framed_sources(inputs: Mapping[str, Artifact], limit: int = _MAX_SOURCE_CHARS) -> str:
-    """The user's own documents, framed as data, or "" when there are none."""
-    text = _source_text(inputs)
-    if not text.strip():
-        return ""
-    return f"Your source material:\n{frame_untrusted(text[:limit], label='user sources')}\n\n"
-
-
-def source_notes(inputs: Mapping[str, Artifact], limit: int = _MAX_SOURCE_CHARS) -> tuple[str, ...]:
-    """A step note when :func:`framed_sources` shows the model only the start."""
-    size = len(_source_text(inputs))
-    if size <= limit:
-        return ()
-    return (f"read the first {limit:,} of {size:,} characters of your sources",)
-
-
-def _source_text(inputs: Mapping[str, Artifact]) -> str:
-    if "sources" not in inputs:
-        return ""
-    bundle = inputs["sources"].as_model(SourceBundle)
-    return "\n\n".join(f"[{d.name}]\n{d.content}" for d in bundle.documents)
+_MIN_SECTION_WORDS = 40
 
 
 class LandingPageAgent(StructuredAgent):
@@ -219,7 +198,7 @@ class BlogWriterAgent:
         "Blog writer",
         "Long-form article written outline-first, then section by section.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_KEYWORDS, OPTIONAL_SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(BRIEF, OPTIONAL_KEYWORDS, _SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
         output_kind=ARTICLE_KIND,
         capabilities=("blog_posts", "long_form", "articles"),
         rubric=("on_brief", "clarity", "depth", "structure"),
@@ -228,71 +207,75 @@ class BlogWriterAgent:
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
-        brief = brief_of(inputs)
-        keyword = None
-        if "keywords" in inputs:
-            keyword = inputs["keywords"].as_model(KeywordPlan).primary_keyword
-        topic = ""
-        if "plan" in inputs:
-            first = inputs["plan"].as_model(SeoContentPlan).pieces[0]
-            planned = "; ".join(first.outline)
-            topic = f"Write the planned piece {first.title!r} (outline: {planned})."
-            keyword = first.target_keyword
+        keyword, topic = _assignment(inputs)
+        focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
         material = (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{framed_sources(inputs, 3000)}"
+            f"{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
         )
-        system = with_untrusted_policy(
-            "You are a senior content writer. You write useful, specific articles for real "
-            f"readers, not filler. {JSON_ONLY}"
-        )
-        focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
-        outline = ctx.complete_structured(
-            self.spec,
-            CompletionRequest.from_prompts(
-                system,
-                f"{material}Task: outline a helpful blog article related to "
-                f"{brief.product_name} for {brief.target_audience}. {topic}{focus} Give a title "
-                "(max 70 characters), a meta description (max 160) and 3-5 sections, each with "
-                'a heading and 1-4 points.\n\nReturn ONLY a JSON object: {"title": "...", '
-                '"meta_description": "...", "sections": [{"heading": "...", "points": ["..."]}]}',
-            ),
-            ArticleOutline,
-        )
+        outline = self._outline(ctx, brief_of(inputs), material, f"{topic}{focus}")
         plan = outline.value
         responses: list[CompletionResponse] = list(outline.responses)
         sections = []
-        writer = with_untrusted_policy(
-            "You are a senior content writer. Write plain Markdown paragraphs (no headings, no "
-            "JSON). Be specific and only claim what the brief and sources support."
-        )
-        low, high = _SECTION_WORDS
         for section in plan.sections:
-            request = CompletionRequest.from_prompts(
-                writer,
-                f"{material}Article: {plan.title}\nSection: {section.heading}\nPoints to cover: "
-                f"{'; '.join(section.points)}.{focus}\n\nWrite this section only, in {low}-{high} "
-                "words.",
-            )
-            response = ctx.complete(self.spec, request)
+            response = self._write_section(ctx, material, plan.title, section, focus)
             responses.append(response)
-            body = response.text.strip()
-            if len(body.split()) < 40:
-                raise OutputParsingError(
-                    self.spec.id, f"section {section.heading!r} came back too short"
-                )
-            sections.append(ArticleSection(heading=section.heading, body=body))
+            sections.append(ArticleSection(heading=section.heading, body=response.text.strip()))
         article = Article(
             title=plan.title,
             meta_description=plan.meta_description,
             target_keyword=keyword,
             sections=sections,
         )
-        artifact = Artifact.from_model(
-            ARTICLE_KIND,
-            article,
-            produced_by=produced_by(self.spec, tuple(responses)),
-            usage=total_usage(tuple(responses)),
+        notes = (*source_notes(inputs, _ARTICLE_SOURCE_CHARS), article.digest())
+        return agent_output(self.spec, article, responses, notes=notes)
+
+    def _outline(
+        self, ctx: RunContext, brief: CampaignBrief, material: str, focus: str
+    ) -> StructuredResult[ArticleOutline]:
+        system = with_untrusted_policy(
+            "You are a senior content writer. You write useful, specific articles for real "
+            f"readers, not filler. {JSON_ONLY}"
         )
-        notes = (*source_notes(inputs, 3000), article.digest())
-        return AgentOutput(artifact=artifact, notes=notes)
+        user = (
+            f"{material}Task: outline a helpful blog article related to "
+            f"{brief.product_name} for {brief.target_audience}. {focus} Give a title "
+            "(max 70 characters), a meta description (max 160) and 3-5 sections, each with "
+            'a heading and 1-4 points.\n\nReturn ONLY a JSON object: {"title": "...", '
+            '"meta_description": "...", "sections": [{"heading": "...", "points": ["..."]}]}'
+        )
+        return ctx.complete_structured(
+            self.spec, CompletionRequest.from_prompts(system, user), ArticleOutline
+        )
+
+    def _write_section(
+        self, ctx: RunContext, material: str, title: str, section: OutlineSection, focus: str
+    ) -> CompletionResponse:
+        system = with_untrusted_policy(
+            "You are a senior content writer. Write plain Markdown paragraphs (no headings, no "
+            "JSON). Be specific and only claim what the brief and sources support."
+        )
+        low, high = _SECTION_WORDS
+        user = (
+            f"{material}Article: {title}\nSection: {section.heading}\nPoints to cover: "
+            f"{'; '.join(section.points)}.{focus}\n\nWrite this section only, in {low}-{high} "
+            "words."
+        )
+        response = ctx.complete(self.spec, CompletionRequest.from_prompts(system, user))
+        if len(response.text.split()) < _MIN_SECTION_WORDS:
+            raise OutputParsingError(
+                self.spec.id, f"section {section.heading!r} came back too short"
+            )
+        return response
+
+
+def _assignment(inputs: Mapping[str, Artifact]) -> tuple[str | None, str]:
+    """The keyword to target and the planned piece to write, as far as the inputs name them."""
+    if "plan" in inputs:
+        first = inputs["plan"].as_model(SeoContentPlan).pieces[0]
+        planned = "; ".join(first.outline)
+        topic = f"Write the planned piece {first.title!r} (outline: {planned})."
+        return first.target_keyword, topic
+    if "keywords" in inputs:
+        return inputs["keywords"].as_model(KeywordPlan).primary_keyword, ""
+    return None, ""
