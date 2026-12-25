@@ -29,6 +29,10 @@ _POINT_DECIMAL_RE = re.compile(
 )
 #: Groups of three: 1,234 (a thousands separator when the value is a whole number).
 _GROUPED_RE = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+")
+#: No amount or count is longer than this.
+MAX_NUMBER_CHARS = 40
+#: Enough for a table with a hundred columns of numbers, each written in every way.
+MAX_NOTATION_EXAMPLES = 400
 
 
 def read_table(text: str) -> tuple[str, list[list[str]]]:
@@ -68,6 +72,32 @@ def table_line(cells: Iterable[str], separator: str) -> str:
     return buffer.getvalue()
 
 
+def _marks(cell: str, pattern: re.Pattern[str]) -> list[str]:
+    """The decimal marks with which ``cell`` fits ``pattern``."""
+    text = _NOISE_RE.sub("", cell)
+    return [m for m, t in ((".", text), (",", text.translate(_SWAP))) if pattern.fullmatch(t)]
+
+
+def notation_examples(rows: Iterable[Sequence[str]], columns: int) -> tuple[tuple[int, str], ...]:
+    """The cells that show how ``rows`` write numbers, as (column index, cell).
+
+    Only the first cell of each kind per column, and never more than
+    :data:`MAX_NOTATION_EXAMPLES`, so the result stays small. Which columns
+    hold numbers, and which of them only whole ones, is known to the caller of
+    :func:`decimal_mark`.
+    """
+    found: dict[tuple[int, int, str], str] = {}
+    for row in rows:
+        for column, cell in enumerate(row[:columns]):
+            if len(cell) > MAX_NUMBER_CHARS or ("." not in cell and "," not in cell):
+                continue
+            for kind, pattern in enumerate((_POINT_DECIMAL_RE, _GROUPED_RE)):
+                for mark in _marks(cell, pattern):
+                    found.setdefault((column, kind, mark), cell)
+    examples = dict.fromkeys((key[0], cell) for key, cell in found.items())
+    return tuple(examples)[:MAX_NOTATION_EXAMPLES]
+
+
 def decimal_mark(numbers: Sequence[str], whole: Sequence[str], separator: str) -> str:
     """The decimal mark of a file, ``"."`` or ``","``.
 
@@ -82,10 +112,8 @@ def decimal_mark(numbers: Sequence[str], whole: Sequence[str], separator: str) -
     seen: dict[str, str] = {}
     for cells, pattern in ((numbers, _POINT_DECIMAL_RE), (whole, _GROUPED_RE)):
         for cell in cells:
-            text = _NOISE_RE.sub("", cell)
-            for mark, candidate in ((".", text), (",", text.translate(_SWAP))):
-                if pattern.fullmatch(candidate):
-                    seen.setdefault(mark, cell)
+            for mark in _marks(cell, pattern):
+                seen.setdefault(mark, cell)
     if len(seen) == 2:
         raise ValueError(f"numbers are written in two ways ({seen[',']} and {seen['.']}); use one")
     if seen:

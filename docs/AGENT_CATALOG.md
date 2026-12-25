@@ -89,7 +89,7 @@ Decisions made while building wave 1 are recorded in ADR-026 and ADR-027:
 - **Nothing is invented.**
   - Landing-page testimonials and statistics must be bracketed placeholders.
   - Keyword volumes come only from a user CSV (`keyword`, `volume`); without one the field is empty and the artifact says so.
-  - `performance_analyst` refuses to run without a performance CSV. It reads the separator and the way numbers are written (`1,234.50` or `1.234,50`) from the file, and names the part it used when a file is over 20,000 characters.
+  - `performance_analyst` refuses to run without a performance CSV. It reads the separator and the way numbers are written (`1,234.50` or `1.234,50`) from the whole file, and names the part it used when a file is over 20,000 characters.
   - Experiment baselines are labeled assumptions unless code sets them from the user's measured rates.
   - A model's safety flag is kept only when its quote appears in the deliverable it names.
 - **`blog_writer` is outline-first.** One outline call, then one call per section, so every call fits a free tier's per-request output cap.

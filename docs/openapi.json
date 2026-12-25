@@ -2820,6 +2820,26 @@
             "maxLength": 200,
             "title": "Cut",
             "default": ""
+          },
+          "notation": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 400,
+            "title": "Notation",
+            "default": []
           }
         },
         "type": "object",

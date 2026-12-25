@@ -11,6 +11,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .tables import MAX_NOTATION_EXAMPLES, MAX_NUMBER_CHARS
+
 SOURCES_KIND = "input.sources@1"
 MAX_SOURCE_CHARS = 20_000
 MAX_SOURCES = 10
@@ -26,6 +28,11 @@ class SourceDocument(BaseModel):
     origin: str = Field(default="user", max_length=2000)
     #: Set when the original was over the limit: "first 412 of 1,000 rows".
     cut: str = Field(default="", max_length=200)
+    #: Numbers in the rows left out of a table, as (column index, cell). They show whether
+    #: 1.234 in the rows that are used means 1234.
+    notation: tuple[tuple[int, Annotated[str, Field(max_length=MAX_NUMBER_CHARS)]], ...] = Field(
+        default=(), max_length=MAX_NOTATION_EXAMPLES
+    )
 
     @property
     def label(self) -> str:

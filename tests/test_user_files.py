@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from campaign_forge import cli, cli_runs
 from campaign_forge.agents.library import PerformanceAnalystAgent, RepurposerAgent
@@ -16,7 +17,12 @@ from campaign_forge.agents.schemas_wave2 import (
     parse_performance_csv,
     totals,
 )
-from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES, SourceBundle
+from campaign_forge.domain.sources import (
+    MAX_SOURCE_CHARS,
+    MAX_SOURCES,
+    SourceBundle,
+    SourceDocument,
+)
 from campaign_forge.exceptions import CampaignForgeError, ConfigurationError
 from campaign_forge.loaders import load_briefs
 from campaign_forge.orchestration.factory import simulated_engine
@@ -192,6 +198,70 @@ def test_totals_of_a_cut_file_are_labelled_in_the_report() -> None:
     report = output.artifact.as_model(PerformanceReport)
     assert report.source == f"ads.csv ({document.cut})"
     assert document.cut in report.to_markdown()
+
+
+def _long_semicolon_csv(last_rows: str, impressions: str = "900") -> bytes:
+    header = "channel;impressions;clicks;conversions;spend\n"
+    rows = "".join(f"Channel {n:04d};{impressions};50;5;1.234\n" for n in range(1000))
+    return (header + rows + last_rows).encode()
+
+
+@pytest.mark.parametrize(
+    ("last_row", "spend"),
+    [
+        ("Last;900;50;5;12.50\n", 1.234),  # a decimal point
+        ("Last;1,234;50;5;2.345\n", 1.234),  # a comma that can only separate thousands
+        ("Last;900;50;5;12,50\n", 1234.0),
+        ("Last;900;50;5;2.345\n", 1234.0),  # nothing shows it: the separator decides
+        ("Version 1.5;900;50;5;2.345\n", 1234.0),  # not a number of the table
+    ],
+)
+def test_the_rows_left_out_still_show_how_numbers_are_written(last_row: str, spend: float) -> None:
+    data = _long_semicolon_csv(last_row)
+    document = source_document("ads.csv", data)
+    assert document.cut
+    cut = parse_performance_csv(document.content, document.notation)
+    assert cut[0].spend == parse_performance_csv(data.decode())[0].spend == spend
+
+
+def test_a_long_file_that_mixes_two_notations_is_refused_as_a_short_one_is() -> None:
+    document = source_document("ads.csv", _long_semicolon_csv("A;9;5;5;12.50\nB;9;5;5;12,50\n"))
+    with pytest.raises(ValueError, match="two ways"):
+        parse_performance_csv(document.content, document.notation)
+
+
+def test_the_notation_goes_along_when_the_first_row_alone_is_too_long() -> None:
+    text = (
+        "channel;impressions;clicks;conversions;spend;notes\n"
+        f"A;900;50;5;1.234;{'word ' * 5000}\nB;900;50;5;12.50;short\n"
+    )
+    document = source_document("ads.csv", text.encode())
+    assert document.cut.endswith("characters")
+    (row,) = parse_performance_csv(document.content, document.notation)
+    assert row.spend == parse_performance_csv(text)[0].spend == 1.234
+
+
+def test_a_file_used_completely_needs_no_numbers_from_elsewhere() -> None:
+    assert source_document("ads.csv", _long_csv(400).encode()).notation == ()
+    # One example of each way to write numbers is enough, however long the file is.
+    assert len(source_document("ads.csv", _long_csv(5000).encode()).notation) == 2
+
+
+def test_the_examples_stay_small_whoever_sends_them() -> None:
+    # A caller of the API can fill the field too, and a run stores its sources.
+    with pytest.raises(ValidationError, match="at most 400"):
+        SourceDocument(name="a.csv", content="x", notation=((0, "1.5"),) * 401)
+    header = ",".join(f"c{n}" for n in range(1000))
+    wide = "\n".join([header, *[",".join(["1.5"] * 1000)] * 10])
+    assert len(source_document("wide.csv", wide.encode()).notation) == 400
+
+
+def test_the_analyst_reads_a_cut_file_with_the_notation_of_the_whole_file() -> None:
+    document = source_document("ads.csv", _long_semicolon_csv("Last;900;50;5;12.50\n"))
+    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = _ctx()
+    output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
+    assert output.artifact.as_model(PerformanceReport).rows[0].spend == 1.234
 
 
 def test_a_step_says_when_it_reads_only_the_start_of_the_sources() -> None:
