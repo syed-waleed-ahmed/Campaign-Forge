@@ -2016,7 +2016,7 @@
         },
         "type": "object",
         "title": "BudgetLimits",
-        "description": "Configurable ceilings for one run (defaults from docs/ARCHITECTURE.md T5).\n\nZero calls or tokens is what a run gets that has used up its caps. A workflow\ndefinition needs at least one of each."
+        "description": "Configurable ceilings for one run.\n\nZero calls or tokens is what a run gets that has used up its caps. A workflow\ndefinition needs at least one of each."
       },
       "CampaignBrief": {
         "properties": {

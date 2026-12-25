@@ -1,11 +1,9 @@
 """End-to-end evaluation harness for Campaign Forge.
 
-The unit-test suite is fully mocked: it proves the *plumbing* is correct but says
-nothing about whether a real model, fed a weird / huge / non-English / adversarial
-brief, actually produces a usable campaign. This harness closes that gap. It runs
-a corpus of diverse and deliberately hostile briefs end-to-end and scores every
-result on measurable dimensions, so "does it work on all kinds of inputs?" becomes
-a number you can track and gate on.
+The tests use fake providers, so they cannot show whether a real model turns a huge,
+non-English or adversarial brief into a usable campaign. This harness runs a corpus of
+such briefs from end to end and scores every result, so that the pass rate can be
+tracked and used as a gate.
 
 Usage
 -----
@@ -15,13 +13,12 @@ Real model (needs GROQ_API_KEY / OPENAI_API_KEY in the environment or .env)::
     python evals/run_eval.py --report report.json  # also write a JSON report
     python evals/run_eval.py --min-pass-rate 0.9   # fail the process below 90%
 
-Offline (no key, no network - deterministic fake model; verifies the harness
-itself and gives a green baseline)::
+Offline (no key, no network: a deterministic responder; checks the workflows and the
+harness itself)::
 
     python evals/run_eval.py --offline
 
-Exit code is non-zero when the pass rate falls below ``--min-pass-rate``, so this
-can run as a nightly / pre-release gate.
+The exit code is non-zero when the pass rate falls below ``--min-pass-rate``.
 """
 
 from __future__ import annotations
@@ -226,7 +223,7 @@ def run_entry(workflow: CampaignWorkflow, entry: dict[str, Any]) -> Score:
 
 
 def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str, Any]) -> Score:
-    """Run one brief through a 2.0 workflow; score every output with deterministic checks."""
+    """Run one brief through a workflow; score every output with deterministic checks."""
     start = time.perf_counter()
     category = entry.get("category", "?")
     try:
@@ -377,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--workflow",
         default="classic",
-        help="'classic' (v1 CampaignWorkflow, default) or a 2.0 template id, e.g. full-campaign.",
+        help="'classic' (CampaignWorkflow, default) or a template id, e.g. full-campaign.",
     )
     args = parser.parse_args(argv)
 

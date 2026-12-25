@@ -79,8 +79,8 @@ class ManagerAgent(BaseAgent):
     ) -> str:
         """Return the final campaign brief as Markdown.
 
-        The output is checked for structure (defect D4). A response with problems
-        is re-requested once, with the problems listed. If the second answer is
+        The output is checked for structure. A response with problems is
+        re-requested once, with the problems listed. If the second answer is
         still degenerate (no headings, or too short to be a brief), the step
         fails. If it is merely missing a section, it is accepted and a warning is
         logged.

@@ -2,22 +2,21 @@
 
 Templates:
 
-* ``classic-campaign``: exact parity with the v1 four-step pipeline (it backs the
-  v1 ``CampaignWorkflow`` API).
-* ``full-campaign``: the wave-1 agent library end to end, with critic review.
+* ``classic-campaign``: the four steps of version 1 (it backs ``CampaignWorkflow``).
+* ``full-campaign``: from research to the final report, with critic review.
 * ``ad-pack``, ``social-calendar``, ``email-sequence``: focused deliverables.
 * ``competitor-report``: evidence-backed competitor research, fact-checked.
 * ``brand-kit``: a brand profile, on-brand core copy, and a brand check.
-* Wave 2 (Session 8): ``seo-content-pack``, ``performance-review``,
-  ``product-launch``, ``landing-page``, ``content-repurpose``,
-  ``ecommerce-campaign`` and ``b2b-campaign``. Every content template ends with a
-  safety review, which flags risky claims for a human.
+* ``seo-content-pack``, ``product-launch``, ``landing-page``, ``content-repurpose``,
+  ``ecommerce-campaign``, ``b2b-campaign``: longer content. Each ends with a safety
+  review, which flags risky claims for a human.
+* ``performance-review``: measured results, experiments and growth ideas.
 
 Every content template accepts an optional ``brand`` input (``brand.profile@1``,
 e.g. ``execute --brand <name>``): the copywriter writes in its voice, banned terms
 become contract violations, and ``full-campaign`` adds a brand check.
 
-See docs/AGENT_CATALOG.md, section 5.
+docs/AGENT_CATALOG.md lists the steps of each.
 """
 
 from __future__ import annotations
@@ -87,7 +86,7 @@ def classic_campaign() -> WorkflowDefinition:
             "image_prompts": "step:visuals",
             "final_brief": "step:report",
         },
-        # v1 had no wall-clock limit and retries can wait out rate limits, so this
+        # Version 1 had no time limit and retries can wait out rate limits, so this
         # template is generous on time and tight on calls (4 steps, at most 7 calls).
         limits=BudgetLimits(max_llm_calls=20, max_total_tokens=100_000, max_wall_seconds=1800),
         max_parallel=1,
@@ -95,7 +94,7 @@ def classic_campaign() -> WorkflowDefinition:
 
 
 # --------------------------------------------------------------------------- #
-# Wave-1 agent library templates
+# Campaigns, focused deliverables, research and brand
 # --------------------------------------------------------------------------- #
 _BRIEF = "input:brief"
 _SOURCES = "input:sources"
@@ -387,7 +386,7 @@ def brand_kit() -> WorkflowDefinition:
 
 
 # --------------------------------------------------------------------------- #
-# Wave-2 templates (Session 8)
+# SEO, performance, and content that ends with a safety review
 # --------------------------------------------------------------------------- #
 def _safety(*deliverables: str) -> StepDefinition:
     return StepDefinition(

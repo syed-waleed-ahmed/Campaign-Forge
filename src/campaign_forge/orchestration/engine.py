@@ -1,6 +1,6 @@
 """The workflow engine: deterministic, bounded, resumable multi-agent execution.
 
-Rules (docs/ARCHITECTURE.md, T5):
+Rules (docs/ARCHITECTURE.md, "Orchestration engine"):
 
 * **Ready-set scheduling.** A step runs when every step it depends on has
   finished. Independent ready steps run in parallel, up to ``max_parallel``.

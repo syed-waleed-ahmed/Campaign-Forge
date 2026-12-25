@@ -1,4 +1,4 @@
-"""Run exports: Markdown, JSON and HTML downloads (Session 6).
+"""Run exports: Markdown, JSON and HTML downloads.
 
 * **Markdown:** the run's final report when it has one, otherwise every output
   rendered in turn, followed by the run's metadata.

@@ -1,4 +1,4 @@
-"""The HTTP API (Session 7, ADR-034). Requires the ``[api]`` extra."""
+"""The HTTP API (ADR-034). Requires the ``[api]`` extra."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The 2.0 agent contract: a declarative :class:`AgentSpec` plus a stateless ``run``.
+"""The agent contract: a declarative :class:`AgentSpec` plus a stateless ``run``.
 
 An agent declares what it needs and what it produces as data, so the registry,
 the planner, the UI and the eval harness can all reason about it without running

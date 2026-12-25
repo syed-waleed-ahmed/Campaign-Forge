@@ -32,7 +32,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from .exceptions import ConfigurationError
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-# Verified live on 2026-11-10; llama-3.1-8b-instant was retired by Groq (D11, ADR-028).
+# Verified live on 2026-11-10 (ADR-028).
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
 MAX_WORKERS = 64
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
@@ -150,12 +150,12 @@ class Settings(BaseSettings):
     #: Remember completed CLI runs as searchable campaign history.
     memory_history: bool = True
 
-    # --- Streamlit app (Session 6) ------------------------------------------
+    # --- Streamlit app ------------------------------------------------------
     #: ``demo``: simulated output, nothing stored on the server (the public default,
     #: ADR-008). ``local``: your configured provider, run store and memory.
     ui_mode: Literal["demo", "local"] = "demo"
 
-    # --- API (Session 7, ADR-034) -------------------------------------------
+    # --- API (ADR-034) ------------------------------------------------------
     #: Comma-separated API keys. Each key is its own tenant. Without keys, every
     #: protected endpoint answers 401: the API is closed by default.
     api_keys: SecretStr | None = None
@@ -165,7 +165,7 @@ class Settings(BaseSettings):
     #: Background runs executing at once in one API process.
     api_max_active_runs: int = Field(default=4, ge=1, le=64)
 
-    # --- Public demo: live mode (Session 9, ADR-037) ------------------------
+    # --- Public demo: live mode (ADR-037) -----------------------------------
     #: Offer live runs on the deployment's own Groq key (the owner's). Off by
     #: default: the owner opts in, and every cap below applies.
     live_owner_key: bool = False

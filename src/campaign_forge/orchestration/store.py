@@ -8,7 +8,6 @@ tenant can never read another tenant's runs.
 * :class:`JsonFileRunStore`: zero-dependency local persistence for the CLI.
   Writes are atomic (write to a temporary file, then ``os.replace``), and path
   components are encoded so ids cannot escape the root directory.
-
 * :class:`SqliteRunStore`: one SQLite file (stdlib ``sqlite3``) that can be shared
   with the memory store (``CF_RUN_STORE=sqlite``). It passes the same contract
   tests as the other stores.
@@ -85,17 +84,16 @@ class InMemoryRunStore:
                 raise RunNotFoundError(f"Run {run_id!r} not found.")
 
 
-#: Attempts to replace a checkpoint file (D20).
+#: Attempts to replace a checkpoint file.
 REPLACE_ATTEMPTS = 8
 
 
 def _replace(source: str, target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
-    """``os.replace`` that waits out a brief lock on Windows (D20).
+    """``os.replace`` that waits out a brief lock on Windows.
 
     A virus scanner or the search indexer can hold a freshly written file open for
-    a moment, and Windows then refuses the replace with "Access is denied". Measured
-    on a live benchmark run, 2026-11-11. The replace stays atomic: it is retried,
-    never emulated.
+    a moment, and Windows then refuses the replace with "Access is denied". The
+    replace stays atomic: it is retried, never emulated.
     """
     for attempt in range(REPLACE_ATTEMPTS):
         try:

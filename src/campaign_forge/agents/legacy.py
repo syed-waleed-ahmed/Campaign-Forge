@@ -1,4 +1,4 @@
-"""The four v1 agents, wrapped as registered 2.0 agents (``legacy.*``).
+"""The four v1 agents, wrapped as registered agents (``legacy.*``).
 
 Each wrapper reuses the v1 agent unchanged: the same prompts, parsing and repair
 logic. It swaps the v1 chat client for :class:`ContextChatClient`, so every call
@@ -135,7 +135,7 @@ class LegacyResearchAgent:
         (_BRIEF,),
         RESEARCH_KIND,
         # Measured live (2026-11-11): the research answer can overflow 1,000 tokens even
-        # when asked to be concise. 1,500 routes it past qwen3.8's per-request cap (D19).
+        # when asked to be concise. 1,500 routes it past qwen3.8's per-request cap (ADR-035).
         max_tokens=1500,
     )
 
@@ -190,7 +190,7 @@ class LegacyManagerAgent:
         FINAL_BRIEF_KIND,
         # Measured live: the final brief overflows 1,000 tokens even when asked to be
         # concise, and qwen3.8 is capped at 1,000 output tokens a minute on the free tier.
-        # The strong class (gpt-oss-120b on Groq) returned 2,500 in one request (D17).
+        # The strong class (gpt-oss-120b on Groq) returned 2,500 in one request (ADR-032).
         max_tokens=2000,
         model_class=ModelClass.STRONG,
     )

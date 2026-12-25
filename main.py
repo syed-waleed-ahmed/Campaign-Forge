@@ -1,8 +1,7 @@
-"""Backwards-compatible entry point.
+"""Run the command line from a source checkout: ``python main.py ...``.
 
-The application now lives in the installable ``campaign_forge`` package. This
-thin shim keeps ``python main.py ...`` working. Prefer the installed console
-script (``campaign-forge``) or ``python -m campaign_forge``.
+Kept for scripts written for version 1. With the package installed, use
+``campaign-forge`` or ``python -m campaign_forge``.
 """
 
 from __future__ import annotations

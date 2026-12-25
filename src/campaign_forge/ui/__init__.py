@@ -1,4 +1,4 @@
-"""The Streamlit app's Python side (Session 6, ADR-033).
+"""The Streamlit app's Python side (ADR-033).
 
 * :mod:`.session` and :mod:`.views` hold the app's state and view models. They
   do not import Streamlit, so they are unit-tested like the rest of the package.

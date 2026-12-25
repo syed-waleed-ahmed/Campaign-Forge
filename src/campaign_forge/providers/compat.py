@@ -1,9 +1,9 @@
-"""Adapter that lets a v1-style chat client act as a 2.0 :class:`Provider`.
+"""Adapter that lets a v1-style chat client act as a :class:`Provider`.
 
 The v1 API accepts any object with ``complete(system, user, *, json_mode) -> str``
 (``CampaignWorkflow(llm=...)``). That includes the test suite's ``FakeLLM`` and a
 real :class:`~campaign_forge.llm.LLMClient`. Wrapping it as a provider lets those
-objects drive the 2.0 engine unchanged.
+objects drive the engine unchanged.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The application service layer (Session 7, ADR-034): one place for what interfaces do.
+"""The application service layer (ADR-034): one place for what interfaces do.
 
 * :class:`RunService` starts, tracks and controls runs (background threads, run
   history, a cap on active runs). :class:`RunSlots` caps runs across services.

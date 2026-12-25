@@ -1,4 +1,4 @@
-"""The Evaluation Lab (Session 8): datasets through workflows, scored, compared, recorded.
+"""The Evaluation Lab (ADR-036): datasets through workflows, scored, compared, recorded.
 
 * **Datasets** are JSON lists of cases. Each case has an ``id``, a ``category``,
   a ``brief``, and optionally ``sources`` (the user's own documents) and a

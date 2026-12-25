@@ -14,7 +14,7 @@ Each block's delimiters carry a tag derived from the block's content hash. A
 payload therefore cannot contain a matching end marker: forging one would require
 knowing the hash of the payload that contains it.
 
-Before framing, the payload is neutralised (Session 9, D6 hardening):
+Before framing, the payload is neutralised:
 
 * **Invisible characters are removed:** zero-width and bidirectional controls,
   the soft hyphen, and Unicode "tag" characters, which some models read as ASCII

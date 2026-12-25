@@ -1,4 +1,4 @@
-"""The 2.0 core: agent contract, registry, budgets, events and the run context."""
+"""The core: agent contract, registry, budgets, events and the run context."""
 
 from __future__ import annotations
 

@@ -13,7 +13,7 @@ IPv6 and IPv4-mapped IPv6 forms.
 
 The fetcher re-checks each redirect target. Known limitation (documented in
 SECURITY.md): a DNS answer can change between this check and the connection
-(DNS rebinding). Session 9 hardens this.
+(DNS rebinding).
 """
 
 from __future__ import annotations

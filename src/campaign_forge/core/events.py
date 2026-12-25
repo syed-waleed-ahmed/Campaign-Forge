@@ -8,7 +8,7 @@ Events feed:
 * the run history.
 
 A subscriber that raises is logged and skipped. It can never break the run that
-published the event (the lesson of defect D5).
+published the event.
 """
 
 from __future__ import annotations

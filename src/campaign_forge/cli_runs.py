@@ -1,4 +1,4 @@
-"""CLI commands for the 2.0 engine: agents, workflows, execute and run management.
+"""CLI commands for the workflow engine: plan, agents, workflows, execute and run management.
 
 Runs started with ``execute`` are checkpointed after every step: to JSON files in
 ``CF_RUNS_DIR`` (default ``outputs/runs``), or to the SQLite file ``CF_MEMORY_DB``
@@ -63,7 +63,7 @@ AUTO_WORKFLOW = "auto"
 
 
 def add_engine_commands(subparsers: Any, common: Any) -> None:
-    """Register the 2.0 subcommands. ``common`` adds the shared flags to a parser."""
+    """Register the workflow commands. ``common`` adds the shared flags to a parser."""
     agents = subparsers.add_parser("agents", help="Inspect registered agents")
     agents_sub = agents.add_subparsers(dest="agents_command", required=True)
     agents_list = agents_sub.add_parser("list", help="List registered agents")
