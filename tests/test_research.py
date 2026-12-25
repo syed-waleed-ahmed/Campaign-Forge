@@ -1,4 +1,4 @@
-"""Session 4: research tools, user sources, evidence-backed agents, fact checking."""
+"""Research tools, user sources, evidence-backed agents, fact checking."""
 
 from __future__ import annotations
 

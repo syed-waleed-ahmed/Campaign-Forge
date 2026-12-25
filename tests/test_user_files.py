@@ -12,8 +12,9 @@ from pydantic import ValidationError
 
 from campaign_forge import cli, cli_runs
 from campaign_forge.agents.library import PerformanceAnalystAgent, RepurposerAgent
-from campaign_forge.agents.schemas import BRIEF_KIND, SOURCES_KIND
-from campaign_forge.agents.schemas_wave2 import (
+from campaign_forge.agents.schemas import (
+    BRIEF_KIND,
+    SOURCES_KIND,
     PerformanceReport,
     keyword_volumes,
     parse_performance_csv,
@@ -46,7 +47,7 @@ from campaign_forge.ui.views import (
     user_sources,
 )
 
-from .test_wave2 import BRIEF, _art, _ctx, _sources
+from .agent_helpers import BRIEF, artifact, run_context, sources_of
 
 HEADER = "channel,impressions,clicks,conversions,spend,revenue\n"
 
@@ -179,6 +180,31 @@ def test_a_stated_separator_is_kept_when_the_header_does_not_show_it() -> None:
     assert (row.name, row.spend) == ("A", 12.5)
 
 
+def test_a_tab_separated_table_keeps_its_empty_outer_cells() -> None:
+    """An export with an unnamed first column, and a last column that is empty at the end."""
+    text = (
+        "\tchannel\timpressions\tclicks\tconversions\tspend\trevenue\n"
+        "1\tSearch\t1000\t100\t10\t50.00\t90.00\n"
+        "2\tSocial\t2000\t150\t5\t40.00\t\n"
+    )
+    for document in (
+        source_document("ads.csv", text.encode()),
+        source_document("ads.txt", b"\n" + text.encode()),
+        SourceDocument(name="ads", content=f"\n{text}  \n"),
+    ):
+        _, table = read_table(document.content)
+        assert [len(row) for row in table] == [7, 7, 7]
+        search, social = parse_performance_csv(document.content)
+        assert (search.name, search.impressions, search.revenue) == ("Search", 1000, 90.0)
+        assert (social.name, social.spend, social.revenue) == ("Social", 40.0, None)
+
+
+@pytest.mark.parametrize("content", ["", "  \n ", "\t\t\n\t"])
+def test_a_source_without_any_text_is_refused(content: str) -> None:
+    with pytest.raises(ValidationError, match="content"):
+        SourceDocument(name="notes", content=content)
+
+
 # --------------------------------------------------------------------------- #
 # Long files: whole rows, and the reader is told
 # --------------------------------------------------------------------------- #
@@ -255,8 +281,8 @@ def test_long_text_says_how_much_was_used() -> None:
 
 def test_totals_of_a_cut_file_are_labelled_in_the_report() -> None:
     document = source_document("ads.csv", _long_csv(1000).encode())
-    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
-    ctx, _ = _ctx()
+    sources = artifact(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = run_context()
     output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
     report = output.artifact.as_model(PerformanceReport)
     assert report.source == f"ads.csv ({document.cut})"
@@ -321,16 +347,16 @@ def test_the_examples_stay_small_whoever_sends_them() -> None:
 
 def test_the_analyst_reads_a_cut_file_with_the_notation_of_the_whole_file() -> None:
     document = source_document("ads.csv", _long_semicolon_csv("Last;900;50;5;12.50\n"))
-    sources = _art(SOURCES_KIND, SourceBundle(documents=(document,)))
-    ctx, _ = _ctx()
+    sources = artifact(SOURCES_KIND, SourceBundle(documents=(document,)))
+    ctx, _ = run_context()
     output = PerformanceAnalystAgent().run({"sources": sources}, ctx)
     assert output.artifact.as_model(PerformanceReport).rows[0].spend == 1.234
 
 
 def test_a_step_says_when_it_reads_only_the_start_of_the_sources() -> None:
-    ctx, _ = _ctx()
-    long, short = (_sources(("post.md", "word " * n)) for n in (3_000, 10))
-    brief = _art(BRIEF_KIND, BRIEF)
+    ctx, _ = run_context()
+    long, short = (sources_of(("post.md", "word " * n)) for n in (3_000, 10))
+    brief = artifact(BRIEF_KIND, BRIEF)
     notes = RepurposerAgent().run({"brief": brief, "sources": long}, ctx).notes
     assert "read the first 6,000 of 15,009 characters of your sources" in notes
     notes = RepurposerAgent().run({"brief": brief, "sources": short}, ctx).notes
@@ -369,9 +395,9 @@ def test_the_command_line_shows_what_a_step_read(
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 def test_every_usual_encoding_keeps_header_and_umlauts(encoding: str) -> None:
-    text = "channel,impressions,clicks,conversions,spend\nTürkei-Köln,1000,10,1,5\n"
+    text = "channel,impressions,clicks,conversions,spend\nT\u00fcrkei-K\u00f6ln,1000,10,1,5\n"
     (row,) = parse_performance_csv(source_document("ads.csv", text.encode(encoding)).content)
-    assert row.name == "Türkei-Köln"
+    assert row.name == "T\u00fcrkei-K\u00f6ln"
 
 
 def test_a_brief_saved_with_a_byte_order_mark_loads(tmp_path: Path) -> None:

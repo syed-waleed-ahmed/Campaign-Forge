@@ -1,4 +1,4 @@
-"""Brand agents (Session 5): the brand strategist and the brand consistency check.
+"""Brand agents: the brand strategist and the brand consistency check.
 
 * ``brand_strategist`` writes a :class:`~campaign_forge.domain.brand.BrandProfile`
   (``brand.profile@1``) from the brief, plus audience research when present.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND, BrandProfile, term_counts
@@ -21,11 +21,9 @@ from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
     ADS_KIND,
-    AUDIENCE_KIND,
     BRAND_CHECK_KIND,
     CORE_COPY_KIND,
     EMAIL_KIND,
-    MODELS_BY_KIND,
     SOCIAL_KIND,
     BrandCheck,
     TermHit,
@@ -33,56 +31,27 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
-    AgentCategory,
+    OPTIONAL_AUDIENCE,
     StructuredAgent,
+    agent_output,
     brief_of,
+    content_text,
     context,
     framed_brief,
     make_spec,
-    produced_by,
+    rendered,
 )
 
-BRAND = InputSpec(name="brand", kind=BRAND_KIND)
-_OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
+_BRAND = InputSpec(name="brand", kind=BRAND_KIND)
 
 #: Deliverables a brand check reads: (input name, kind, required).
-CHECKED: tuple[tuple[str, str, bool], ...] = (
+_CHECKED: tuple[tuple[str, str, bool], ...] = (
     ("copy", CORE_COPY_KIND, True),
     ("ads", ADS_KIND, False),
     ("social", SOCIAL_KIND, False),
     ("email", EMAIL_KIND, False),
 )
-#: Data fields that hold values written by code (labels, numbers), not content.
-_SKIP_FIELDS = frozenset({"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"})
 _MAX_REVIEW_CHARS = 5000
-
-
-def content_text(data: Any) -> str:
-    """Every content string in an artifact's data, skipping fields written by code."""
-    parts: list[str] = []
-
-    def walk(value: Any) -> None:
-        if isinstance(value, str):
-            parts.append(value)
-        elif isinstance(value, Mapping):
-            for key, item in value.items():
-                if key not in _SKIP_FIELDS:
-                    walk(item)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                walk(item)
-
-    walk(data)
-    return "\n".join(parts)
-
-
-def _rendered(artifact: Artifact) -> str:
-    model = MODELS_BY_KIND.get(artifact.kind)
-    if model is not None:
-        to_markdown = getattr(artifact.as_model(model), "to_markdown", None)
-        if callable(to_markdown):
-            return str(to_markdown())
-    return content_text(artifact.data)
 
 
 class BrandStrategistAgent(StructuredAgent):
@@ -92,7 +61,7 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, _OPTIONAL_AUDIENCE),
+        inputs=(BRIEF, OPTIONAL_AUDIENCE),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
@@ -144,8 +113,8 @@ class BrandConsistencyAgent:
         "tone scored by a model judge.",
         category=AgentCategory.QUALITY,
         inputs=(
-            BRAND,
-            *(InputSpec(name=name, kind=kind, required=req) for name, kind, req in CHECKED),
+            _BRAND,
+            *(InputSpec(name=name, kind=kind, required=req) for name, kind, req in _CHECKED),
         ),
         output_kind=BRAND_CHECK_KIND,
         capabilities=("brand_consistency", "brand_safety", "quality_assurance"),
@@ -156,7 +125,7 @@ class BrandConsistencyAgent:
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         brand = inputs["brand"].as_model(BrandProfile)
-        texts = {name: content_text(inputs[name].data) for name, _, _ in CHECKED if name in inputs}
+        texts = {name: content_text(inputs[name].data) for name, _, _ in _CHECKED if name in inputs}
         hits = [
             TermHit(term=term, deliverable=name, count=count)
             for name, text in texts.items()
@@ -164,7 +133,9 @@ class BrandConsistencyAgent:
             if count
         ]
         used = term_counts("\n".join(texts.values()), brand.preferred_terms)
-        work = "\n\n".join(f"{name}:\n{_rendered(inputs[name])}" for name in texts)
+        work = "\n\n".join(
+            f"{name}:\n{rendered(inputs[name]) or text}" for name, text in texts.items()
+        )
         system = with_untrusted_policy(
             "You are a brand guardian. You judge only whether the work sounds the way the brand "
             "profile describes. Respond with one JSON object."
@@ -189,10 +160,4 @@ class BrandConsistencyAgent:
             tone_score=round((result.value.score - 1) / 4, 3),
             tone_notes=list(result.value.notes),
         )
-        artifact = Artifact.from_model(
-            BRAND_CHECK_KIND,
-            check,
-            produced_by=produced_by(self.spec, result.responses),
-            usage=result.usage,
-        )
-        return AgentOutput(artifact=artifact, notes=(check.digest(),))
+        return agent_output(self.spec, check, result.responses, notes=(check.digest(),))

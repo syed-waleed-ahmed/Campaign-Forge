@@ -1,4 +1,4 @@
-"""Tests for the 2.0 domain models: usage, scope, provenance and artifacts."""
+"""Tests for the domain models: usage, scope, provenance and artifacts."""
 
 from __future__ import annotations
 

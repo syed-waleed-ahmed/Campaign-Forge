@@ -1,4 +1,4 @@
-"""Campaign Forge - a production-grade multi-agent marketing campaign generator.
+"""Campaign Forge: a multi-agent platform that turns a product brief into a campaign.
 
 Typical library usage::
 
@@ -15,10 +15,9 @@ Typical library usage::
     result = CampaignWorkflow().run(brief)
     print(result.final_brief)
 
-The 2.0 foundation (agent registry, providers, budgets, artifacts) lives in the
-:mod:`campaign_forge.core`, :mod:`campaign_forge.providers`,
-:mod:`campaign_forge.domain` and :mod:`campaign_forge.security` subpackages.
-The most useful names are re-exported here.
+``CampaignWorkflow`` is the fixed pipeline of version 1. Every other workflow runs
+on :class:`campaign_forge.orchestration.WorkflowEngine`. The most useful names of
+the subpackages are re-exported here.
 """
 
 from __future__ import annotations

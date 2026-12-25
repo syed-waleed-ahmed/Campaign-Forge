@@ -1,6 +1,6 @@
-"""The v1 ``LLMClient``, kept as a thin compatibility facade over the 2.0 provider layer.
+"""The v1 ``LLMClient``, kept as a thin compatibility facade over the provider layer.
 
-All transport behaviour now lives in
+The transport behaviour is that of
 :class:`~campaign_forge.providers.openai_compat.OpenAICompatibleProvider`:
 bounded retries on transient errors only, honouring ``Retry-After``, a hard
 timeout, and fail-loud empty or truncated responses. This class keeps the v1
@@ -8,8 +8,8 @@ signature (``complete(system, user, *, json_mode) -> str``) so existing callers
 and the v1 agents work unchanged.
 
 Not covered by ``FREE_ONLY`` policy: the facade keeps v1 behaviour and calls
-whatever ``CF_BASE_URL`` points at. The 2.0 router enforces the policy; see
-ADR-020 in ``docs/DECISIONS.md``.
+whatever ``CF_BASE_URL`` points at. The provider router enforces the policy, and
+``CampaignWorkflow`` goes through it (ADR-023).
 """
 
 from __future__ import annotations
@@ -23,9 +23,8 @@ from .logging_config import get_logger
 from .providers.base import CompletionRequest, CompletionResponse
 from .providers.openai_compat import OpenAICompatibleProvider
 from .providers.profiles import custom_profile, profile_for_base_url
-from .providers.retry import retry_after_seconds as _retry_after_seconds
 
-__all__ = ["LLMClient", "_retry_after_seconds"]
+__all__ = ["LLMClient"]
 
 
 class LLMClient:
@@ -63,14 +62,14 @@ class LLMClient:
 
     @property
     def provider(self) -> OpenAICompatibleProvider:
-        """The underlying 2.0 provider."""
+        """The underlying provider."""
         return self._provider
 
     def for_agent(self, agent_name: str) -> LLMClient:
         """Return a view of this client that applies ``CF_AGENT_OVERRIDES[agent_name]``.
 
         Model, temperature and max_tokens overrides apply here. A ``provider``
-        override needs the 2.0 router and is ignored by this facade, with a warning.
+        override needs the provider router and is ignored by this facade, with a warning.
         """
         route = self._settings.agent_overrides.get(agent_name)
         if route is None:
@@ -78,7 +77,7 @@ class LLMClient:
         if route.provider:
             self._log.warning(
                 "Agent override for %r names provider %r; the v1 pipeline ignores provider "
-                "overrides (use the 2.0 router).",
+                "overrides (use ProviderRouter).",
                 agent_name,
                 route.provider,
             )

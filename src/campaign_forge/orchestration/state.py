@@ -1,7 +1,6 @@
 """Run and step state, with the run lifecycle as an explicit, checked state machine.
 
-The allowed transitions follow ``docs/ARCHITECTURE.md`` (T6), plus two recovery
-paths:
+``docs/ARCHITECTURE.md`` draws the allowed transitions. Two of them are for recovery:
 
 * ``FAILED -> RUNNING`` (retry failed steps);
 * ``RUNNING -> RUNNING`` (resume a run that was interrupted by a crash).

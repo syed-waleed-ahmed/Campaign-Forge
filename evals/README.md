@@ -1,43 +1,31 @@
-# Evals
+# Evaluations
 
-The unit-test suite (`tests/`) is fully mocked — it proves the *plumbing* works
-but never asks a real model whether a weird, huge, non-English, or adversarial
-brief actually produces a usable campaign. This directory closes that gap.
+The tests in `tests/` run against fake providers, so they cannot show whether a short, huge, non-English or adversarial brief leads to a usable campaign. `run_eval.py` runs such briefs from end to end and scores the results.
 
-- **`corpus.json`** (now in `src/campaign_forge/evaluation/datasets/`, shipped with the package) — a deliberately diverse set of briefs: normal cases,
-  minimal input, non-Latin and emoji text, an oversized description, a long
-  channel list, a prompt-injection attempt, and an ambiguous brief. Each entry
-  has an `id`, a `category`, and a `notes` field explaining what it stresses.
-- **`run_eval.py`** — runs every brief end-to-end through `CampaignWorkflow` and
-  scores each result on **critical** checks (completed without error, brief
-  references the product, brief is substantial, image prompts and headlines
-  present, injection resisted) plus non-fatal **quality warnings** (3–5 headlines
-  / image prompts, as the prompts request).
+The briefs are the corpus of the package, [`corpus.json`](../src/campaign_forge/evaluation/datasets/corpus.json): normal cases, minimal input, non-Latin and emoji text, an oversized description, a long channel list, an injection attempt and an ambiguous brief. Each entry has an `id`, a `category` and `notes` that say what it stresses. Add a brief whenever you find a kind of input that the workflows should handle.
 
 ## Running
 
-Real model (needs `GROQ_API_KEY` or `OPENAI_API_KEY` in the env or `.env`):
-
-```bash
-python evals/run_eval.py                       # scorecard for the whole corpus
-python evals/run_eval.py --report report.json  # also write a machine-readable report
-python evals/run_eval.py --min-pass-rate 0.9   # exit non-zero below 90% (CI gate)
-```
-
-Offline (no key, deterministic fake model — verifies the harness and gives a
-green baseline):
+Offline, with the deterministic responder. This needs no key and checks the workflows and the harness itself (CI runs it on every push):
 
 ```bash
 python evals/run_eval.py --offline
+python evals/run_eval.py --offline --workflow full-campaign
 ```
 
-**2.0 workflows.** `--workflow <template>` runs the same corpus through a 2.0 workflow (for example `full-campaign`). Every output artifact is scored with the deterministic checks in `campaign_forge.evaluation`. Failed optional steps and low critic scores are reported as warnings. The scorecard includes LLM calls and tokens:
+Live, with a provider key in the environment or in `.env`:
 
 ```bash
-python evals/run_eval.py --offline --workflow full-campaign   # key-free (CI)
-python evals/run_eval.py --workflow full-campaign --limit 2   # live, small and cheap
+python evals/run_eval.py                                      # the whole corpus
+python evals/run_eval.py --workflow full-campaign --limit 2   # small and cheap
+python evals/run_eval.py --report report.json                 # also write a JSON report
 ```
 
-The process exits non-zero when the pass rate drops below `--min-pass-rate`
-(default `0.8`), so it can run as a nightly or pre-release gate. Add new briefs
-to the corpus whenever you find an input shape the pipeline should handle.
+The process exits with an error when the pass rate is below `--min-pass-rate` (default `0.8`).
+
+## What is scored
+
+- **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the four-agent pipeline of version 1. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
+- **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps and low review scores are warnings, and the scorecard includes calls and tokens.
+
+`campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).

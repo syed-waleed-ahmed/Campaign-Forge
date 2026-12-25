@@ -2,9 +2,9 @@
 
 Free-tier facts change often, so they live here as data instead of being spread
 through the code. The values were verified on 2026-11-10; see
-``docs/FREE_TIER_POLICY.md`` for sources and the re-verification schedule.
+``docs/FREE_TIER_POLICY.md`` for the sources.
 
-Default model ids are set only where they are known to work (Groq's v1 default).
+Default model ids are set only where they are known to work (Groq).
 For the other vendors, configure a model with ``CF_PROVIDER_MODELS`` or a
 per-agent override. That is safer than shipping guessed model ids that may
 already be retired.
@@ -107,9 +107,9 @@ GROQ = ProviderProfile(
     base_url="https://api.groq.com/openai/v1",
     api_key_field="groq_api_key",
     api_key_env="GROQ_API_KEY",
-    # Verified live on 2026-11-10 (scripts/provider_smoke.py --live --models). The v1 default
-    # llama-3.1-8b-instant no longer exists on Groq. qwen3.8-27b answers without hidden
-    # reasoning tokens, which matters under the free tier's 8,000 tokens-per-minute limit.
+    # Verified live on 2026-11-10 (scripts/provider_smoke.py --live --models). qwen3.8-27b
+    # answers without hidden reasoning tokens, which matters under the free tier's 8,000
+    # tokens-per-minute limit (ADR-028).
     default_model="qwen/qwen3.8-27b",
     model_aliases={
         ModelClass.SMALL.value: "qwen/qwen3.8-27b",

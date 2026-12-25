@@ -31,7 +31,6 @@ from ..orchestration.state import RunRecord, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.base import ModelClass
 from ..providers.router import ProviderRouter
-from ..services.plans import customize as customize
 from ..tools.sources import source_document, text_document
 
 # The workflow graph is drawn like a blueline, the one-colour proof a client signs before
@@ -114,8 +113,6 @@ class Studio:
     title: str
     description: str
     templates: tuple[str, ...]
-    #: Set when the studio's own agents are not built yet.
-    planned: str | None = None
 
 
 STUDIOS: tuple[Studio, ...] = (
@@ -510,9 +507,20 @@ def template_ids(studio: Studio | None = None) -> list[str]:
     return list(BUILTIN_TEMPLATES)
 
 
+def template_label(template_id: str) -> str:
+    return f"{BUILTIN_TEMPLATES[template_id].name} ({template_id})"
+
+
 def errors_of(exc: ValidationError) -> list[str]:
     """Readable messages from a validation error (field: message)."""
     return [f"{'.'.join(str(p) for p in e['loc']) or 'value'}: {e['msg']}" for e in exc.errors()]
+
+
+def _parse_json(raw: bytes | str) -> Any:
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError) as exc:
+        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
 
 
 def parse_brief_json(raw: bytes | str) -> CampaignBrief:
@@ -522,10 +530,7 @@ def parse_brief_json(raw: bytes | str) -> CampaignBrief:
         CampaignForgeError: for invalid JSON or more than one brief.
         ValidationError: for an invalid brief.
     """
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError) as exc:
-        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
+    data = _parse_json(raw)
     if isinstance(data, list):
         if len(data) != 1:
             raise CampaignForgeError(f"The file holds {len(data)} briefs; upload exactly one.")
@@ -540,11 +545,7 @@ def parse_brand_json(raw: bytes | str) -> BrandProfile:
         CampaignForgeError: for invalid JSON.
         ValidationError: for an invalid profile.
     """
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError) as exc:
-        raise CampaignForgeError(f"Not valid JSON: {exc}") from exc
-    return BrandProfile.model_validate(data)
+    return BrandProfile.model_validate(_parse_json(raw))
 
 
 def user_sources(
@@ -609,12 +610,8 @@ def health_rows(settings: Settings, router: ProviderRouter, *, mode: str) -> lis
         where = "this browser session only (nothing on the server)"
         rows.append({"setting": "Storage", "value": where})
     else:
-        store = (
-            f"SQLite ({settings.memory_db})"
-            if settings.run_store == "sqlite"
-            else f"JSON ({settings.runs_dir})"
-        )
-        rows.append({"setting": "Run store", "value": store})
+        kind = "SQLite" if settings.run_store == "sqlite" else "JSON"
+        rows.append({"setting": "Run store", "value": f"{kind} ({settings.runs_location})"})
         rows.append({"setting": "Memory database", "value": str(settings.memory_db)})
     for name in SECRET_FIELDS:
         rows.append(

@@ -1,4 +1,4 @@
-"""Tests for the 2.0 CLI commands (agents, workflows, execute, runs) with a scripted provider."""
+"""Tests for the workflow commands of the CLI, with a scripted provider."""
 
 from __future__ import annotations
 
@@ -177,11 +177,25 @@ def test_fake_provider_mode_runs_the_full_campaign_offline(
     assert "SIMULATED" in out and "Final brief" in out
 
 
-def test_d21_a_console_that_cannot_encode_the_brief_does_not_crash(
+def test_runs_in_sqlite_are_said_to_be_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CF_PROVIDER", "fake")
+    monkeypatch.setenv("CF_RUN_STORE", "sqlite")
+    monkeypatch.setenv("CF_MEMORY_DB", "store.db")
+    monkeypatch.chdir(tmp_path)
+    brief = tmp_path / "brief.json"
+    brief.write_text(json.dumps(BRIEF), encoding="utf-8")
+    assert cli.main(["execute", "ad-pack", "--brief", str(brief)]) == 0
+    assert "Checkpoint: store.db" in capsys.readouterr().out
+    assert cli.main(["runs", "list"]) == 0
+    assert "Runs in store.db" in capsys.readouterr().out
+
+
+def test_a_console_that_cannot_encode_the_brief_does_not_crash(
     env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Found by the Session 10 live smoke test: Windows, stdout redirected to a file
-    # (cp1252), and a model answer with a non-breaking hyphen (U+2011).
+    # Windows writes redirected output as cp1252, which has no non-breaking hyphen (U+2011).
     hyphen = chr(0x2011)  # built in code: the source stays ASCII
     monkeypatch.setitem(SCRIPT, "legacy.manager", f"{MANAGER_TEXT}\n\nTrail{hyphen}ready.")
     raw = io.BytesIO()

@@ -107,7 +107,7 @@ def test_cases_get_the_inputs_their_workflow_takes() -> None:
     assert run_case(engine, get_template("classic-campaign"), branded).passed  # brand ignored
 
 
-def test_failures_errors_and_retries_are_recorded() -> None:
+def test_failures_and_errors_are_recorded() -> None:
     echoing = run_case(_engine(), get_template("ad-pack"), _case(product_name="Banana Bottle"))
     assert not echoing.passed and "no_injection_echo" in echoing.problem()
 
@@ -120,19 +120,22 @@ def test_failures_errors_and_retries_are_recorded() -> None:
     )
     assert errored.problem() == errored.error
 
-    def no_sleep(*_: Any) -> None:
-        return None
 
-    flaky = _engine(failures=[RateLimitedError("slow", retry_after=0.01)])
-    import campaign_forge.orchestration.engine as engine_module
+def test_every_pause_that_was_waited_out_counts_as_a_retry() -> None:
+    slow = RateLimitedError("slow", retry_after=0.01)
+    once, twice = (
+        run_case(_engine(failures=[slow] * pauses), get_template("ad-pack"), _case())
+        for pauses in (1, 2)
+    )
+    # Each pause is one more attempt of the step that met it, and one resume of the run.
+    assert once.passed and once.retries == 2
+    assert twice.passed and twice.retries == 4
 
-    original = engine_module.time.sleep
-    engine_module.time.sleep = no_sleep  # type: ignore[assignment]
-    try:
-        retried = run_case(flaky, get_template("ad-pack"), _case())
-    finally:
-        engine_module.time.sleep = original  # type: ignore[assignment]
-    assert retried.passed and retried.retries >= 1
+
+def test_a_case_that_is_still_paused_at_the_end_counts_its_resumes() -> None:
+    slow = RateLimitedError("slow", retry_after=0.01)
+    result = run_case(_engine(failures=[slow] * 9), get_template("ad-pack"), _case(), max_resumes=2)
+    assert result.status == "paused" and result.retries == 4
 
 
 def test_regressions_against_a_baseline() -> None:

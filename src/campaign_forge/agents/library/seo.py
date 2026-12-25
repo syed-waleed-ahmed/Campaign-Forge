@@ -1,10 +1,10 @@
-"""SEO agents, wave 2: keyword research, content planning, on-page optimisation.
+"""SEO agents: keyword research, content planning and on-page optimisation.
 
-* ``keyword_research`` never states a search volume itself. Volumes come only
-  from a CSV the user supplies (``keyword`` and ``volume`` columns). Without
-  one the field stays empty, and the artifact says so.
-* ``seo_optimizer`` scores a page with deterministic on-page checks computed by
-  code. The model only turns the failed checks into recommendations.
+* ``keyword_research`` never states a search volume itself. Volumes come only from a CSV the
+  user supplies (``keyword`` and ``volume`` columns). Without one the field stays empty, and
+  the artifact says so.
+* ``seo_optimizer`` scores a page with on-page checks computed by code. The model only turns
+  the failed checks into recommendations.
 """
 
 from __future__ import annotations
@@ -12,14 +12,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.sources import SourceBundle
 from ...exceptions import AgentError
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
-from ..schemas_wave2 import (
+from ..schemas import (
     ARTICLE_KIND,
     KEYWORDS_KIND,
     SEO_AUDIT_KIND,
@@ -34,17 +34,19 @@ from ..schemas_wave2 import (
 )
 from .common import (
     BRIEF,
-    AgentCategory,
+    KEYWORDS,
+    OPTIONAL_KEYWORDS,
+    OPTIONAL_SOURCES,
     StructuredAgent,
+    agent_output,
     context,
     framed_brief,
+    framed_sources,
     make_spec,
-    produced_by,
+    source_notes,
 )
-from .wave2_content import OPTIONAL_KEYWORDS, OPTIONAL_SOURCES, framed_sources, source_notes
 
-KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND)
-OPTIONAL_ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
+_ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
 
 
 class KeywordResearchAgent(StructuredAgent):
@@ -143,7 +145,7 @@ class SeoOptimizerAgent:
         "Deterministic on-page checks (title, meta, headings, length, keyword use) plus "
         "recommendations; audits an article or your own page text.",
         category=AgentCategory.SEO,
-        inputs=(OPTIONAL_ARTICLE, OPTIONAL_SOURCES, OPTIONAL_KEYWORDS),
+        inputs=(_ARTICLE, OPTIONAL_SOURCES, OPTIONAL_KEYWORDS),
         output_kind=SEO_AUDIT_KIND,
         capabilities=("seo_audit", "content_optimization"),
         rubric=("accuracy", "actionability"),
@@ -198,12 +200,9 @@ class SeoOptimizerAgent:
             score=score,
             recommendations=list(result.value.recommendations),
         )
-        artifact = Artifact.from_model(
-            SEO_AUDIT_KIND,
+        return agent_output(
+            self.spec,
             audit,
-            produced_by=produced_by(self.spec, result.responses),
-            usage=result.usage,
-        )
-        return AgentOutput(
-            artifact=artifact, notes=(f"{len(failed)} of {len(checks)} checks failed",)
+            result.responses,
+            notes=(f"{len(failed)} of {len(checks)} checks failed",),
         )

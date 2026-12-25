@@ -1,4 +1,4 @@
-"""The Evaluation Lab (Session 8): datasets through workflows, scored, compared, recorded.
+"""The Evaluation Lab (ADR-036): datasets through workflows, scored, compared, recorded.
 
 * **Datasets** are JSON lists of cases. Each case has an ``id``, a ``category``,
   a ``brief``, and optionally ``sources`` (the user's own documents) and a
@@ -26,6 +26,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..core.events import EventType
 from ..domain.brand import BrandProfile
 from ..domain.sources import SourceBundle, SourceDocument
 from ..evaluation.checks import check_artifact
@@ -34,13 +35,15 @@ from ..loaders import json_text
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
-from ..orchestration.state import RunRecord
+from ..orchestration.state import RunRecord, StepStatus
 from ..providers.base import ModelClass
 from ..security.redaction import redact
 
 #: Price per 1,000 tokens by provider. Every supported provider is used on its free
 #: tier, so the estimate is $0.00; a paid tier would need its own price here.
 PRICE_PER_1K_TOKENS: dict[str, float] = {"fake": 0.0, "groq": 0.0, "gemini": 0.0}
+#: A review score below this is reported as a warning.
+LOW_REVIEW_SCORE = 0.7
 #: Relative growth in calls or tokens per case that counts as a regression.
 GROWTH_TOLERANCE = 0.2
 BUNDLED_DATASETS = ("corpus", "injection")
@@ -196,13 +199,15 @@ def _inputs(definition: WorkflowDefinition, case: LabCase) -> dict[str, BaseMode
 # --------------------------------------------------------------------------- #
 # Running
 # --------------------------------------------------------------------------- #
-def _retries(record: RunRecord, resumes: int) -> int:
+def _retries(record: RunRecord) -> int:
+    """Extra attempts of steps, answers asked for again, and resumes after a pause."""
     attempts = sum(max(0, s.attempts - 1) for s in record.steps.values())
     truncations = sum(1 for e in record.events if "truncated" in e.message)
-    return attempts + truncations + resumes
+    executions = sum(1 for e in record.events if e.type is EventType.RUN_STARTED)
+    return attempts + truncations + max(0, executions - 1)
 
 
-def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes: int) -> CaseResult:
+def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseResult:
     checks = [
         CheckView(
             name="completed",
@@ -223,7 +228,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes:
             )
     scores = []
     for step_id, state in record.steps.items():
-        if state.status.value == "failed":
+        if state.status is StepStatus.FAILED:
             checks.append(
                 CheckView(
                     name=f"{step_id}.step", passed=False, critical=False, detail=state.error or ""
@@ -231,7 +236,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes:
             )
         if state.review_score is not None:
             scores.append(state.review_score)
-            if state.review_score < 0.7:
+            if state.review_score < LOW_REVIEW_SCORE:
                 checks.append(
                     CheckView(
                         name=f"{step_id}.review",
@@ -250,7 +255,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float, resumes:
         duration_s=round(duration, 2),
         llm_calls=record.llm_calls,
         tokens=record.usage.total_tokens,
-        retries=_retries(record, resumes),
+        retries=_retries(record),
         review_score=round(sum(scores) / len(scores), 3) if scores else None,
         models_used=sorted(
             {a.produced_by.model for a in record.artifacts.values() if a.produced_by.model}
@@ -270,11 +275,9 @@ def run_case(
     start = clock()
     try:
         result = engine.start(definition, _inputs(definition, case))
-        first = result.record.status
         result = engine.run_until_settled(result, max_resumes=max_resumes)
-        resumes = 0 if result.record.status is first else 1
-        return _score(case, result.record, result.ok, clock() - start, resumes)
-    except Exception as exc:  # noqa: BLE001 - one broken case must not end the benchmark
+        return _score(case, result.record, result.ok, clock() - start)
+    except Exception as exc:  # one broken case must not end the benchmark
         return CaseResult(
             id=case.id,
             category=case.category,
@@ -344,7 +347,7 @@ def run_benchmark(
     return BenchmarkReport(
         workflow=f"{definition.id}@{definition.version}",
         dataset=dataset,
-        mode="simulated" if provider == "fake" else "live",
+        mode="simulated" if engine.router.simulated else "live",
         provider=provider,
         models=_models(engine),
         version=version,

@@ -1,11 +1,9 @@
 """End-to-end evaluation harness for Campaign Forge.
 
-The unit-test suite is fully mocked: it proves the *plumbing* is correct but says
-nothing about whether a real model, fed a weird / huge / non-English / adversarial
-brief, actually produces a usable campaign. This harness closes that gap. It runs
-a corpus of diverse and deliberately hostile briefs end-to-end and scores every
-result on measurable dimensions, so "does it work on all kinds of inputs?" becomes
-a number you can track and gate on.
+The tests use fake providers, so they cannot show whether a real model turns a huge,
+non-English or adversarial brief into a usable campaign. This harness runs a corpus of
+such briefs from end to end and scores every result, so that the pass rate can be
+tracked and used as a gate.
 
 Usage
 -----
@@ -15,13 +13,12 @@ Real model (needs GROQ_API_KEY / OPENAI_API_KEY in the environment or .env)::
     python evals/run_eval.py --report report.json  # also write a JSON report
     python evals/run_eval.py --min-pass-rate 0.9   # fail the process below 90%
 
-Offline (no key, no network - deterministic fake model; verifies the harness
-itself and gives a green baseline)::
+Offline (no key, no network: a deterministic responder; checks the workflows and the
+harness itself)::
 
     python evals/run_eval.py --offline
 
-Exit code is non-zero when the pass rate falls below ``--min-pass-rate``, so this
-can run as a nightly / pre-release gate.
+The exit code is non-zero when the pass rate falls below ``--min-pass-rate``.
 """
 
 from __future__ import annotations
@@ -37,10 +34,10 @@ from typing import Any
 from campaign_forge import CampaignBrief, CampaignResult, CampaignWorkflow
 from campaign_forge.config import Settings, apply_overrides, get_settings
 from campaign_forge.evaluation import check_artifact, grounded
-from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
-from campaign_forge.orchestration import WorkflowEngine, default_registry, get_template
-from campaign_forge.providers import FakeProvider, ProviderRouter
-from campaign_forge.tools import ToolBox, build_toolbox
+from campaign_forge.orchestration import WorkflowEngine, get_template
+from campaign_forge.orchestration.factory import live_engine, simulated_engine
+from campaign_forge.orchestration.state import StepStatus
+from campaign_forge.services.lab import LOW_REVIEW_SCORE
 
 _DATASETS = Path(__file__).resolve().parents[1] / "src/campaign_forge/evaluation/datasets"
 DEFAULT_CORPUS = _DATASETS / "corpus.json"
@@ -144,11 +141,6 @@ class Score:
         return ""
 
 
-# The grounding check lives in campaign_forge.evaluation (fixes D7); kept here as an
-# alias for backwards compatibility.
-_grounded = grounded
-
-
 def score_result(entry: dict[str, Any], result: CampaignResult, duration: float) -> Score:
     brief = result.brief
     copy = result.marketing_copy
@@ -156,7 +148,7 @@ def score_result(entry: dict[str, Any], result: CampaignResult, duration: float)
     checks = [
         Check(
             "grounded",
-            _grounded(brief.product_name, final),
+            grounded(brief.product_name, final),
             critical=True,
             detail="final brief does not reference the product name",
         ),
@@ -219,7 +211,7 @@ def run_entry(workflow: CampaignWorkflow, entry: dict[str, Any]) -> Score:
     try:
         brief = CampaignBrief(**entry["brief"])
         result = workflow.run(brief)
-    except Exception as exc:  # noqa: BLE001 - the eval must survive any failure
+    except Exception as exc:  # the eval must survive any failure
         return Score(
             id=entry["id"],
             category=entry.get("category", "?"),
@@ -231,7 +223,7 @@ def run_entry(workflow: CampaignWorkflow, entry: dict[str, Any]) -> Score:
 
 
 def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str, Any]) -> Score:
-    """Run one brief through a 2.0 workflow; score every output with deterministic checks."""
+    """Run one brief through a workflow; score every output with deterministic checks."""
     start = time.perf_counter()
     category = entry.get("category", "?")
     try:
@@ -239,7 +231,7 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
         result = engine.start(get_template(template_id), {"brief": brief})
         # Live free tiers pause on rate limits; unattended evals wait them out (bounded).
         result = engine.run_until_settled(result, max_resumes=3)
-    except Exception as exc:  # noqa: BLE001 - the eval must survive any failure
+    except Exception as exc:  # the eval must survive any failure
         return Score(
             id=entry["id"],
             category=category,
@@ -260,10 +252,10 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
         for check in check_artifact(artifact, brief):
             checks.append(Check(f"{name}.{check.name}", check.passed, check.critical, check.detail))
     for step_id, state in record.steps.items():
-        if state.status.value == "failed":
+        if state.status is StepStatus.FAILED:
             # An optional step can fail without failing the run; report it all the same.
             checks.append(Check(f"{step_id}.step", False, critical=False, detail=state.error or ""))
-        if state.review_score is not None and state.review_score < 0.7:
+        if state.review_score is not None and state.review_score < LOW_REVIEW_SCORE:
             checks.append(
                 Check(
                     f"{step_id}.review",
@@ -288,20 +280,13 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
 def build_engine(offline: bool, model: str | None) -> tuple[WorkflowEngine, str]:
     """An engine on the offline responder, or on the configured live provider."""
     if offline:
-        settings = Settings(_env_file=None, provider="fake")  # type: ignore[call-arg]
-        router = ProviderRouter(settings, providers={"fake": FakeProvider(offline_responder)})
-        engine = WorkflowEngine(default_registry(), router, tools=ToolBox([OfflineSearch()]))
-        return engine, "offline responder and offline search"
+        return simulated_engine(), "offline responder and offline search"
     settings = get_settings()
     if model:
         settings = apply_overrides(settings, {"model": model})
-    router = ProviderRouter(settings)
-    tools = build_toolbox(settings)
-    engine = WorkflowEngine(default_registry(), router, tools=tools)
-    return (
-        engine,
-        f"{router.global_provider} {settings.model}; tools: {', '.join(tools.ids) or 'none'}",
-    )
+    engine = live_engine(settings)
+    tools = ", ".join(settings.research_tool_names) or "none"
+    return engine, f"{engine.router.global_provider} {settings.model}; tools: {tools}"
 
 
 def build_workflow(offline: bool, model: str | None) -> CampaignWorkflow:
@@ -389,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--workflow",
         default="classic",
-        help="'classic' (v1 CampaignWorkflow, default) or a 2.0 template id, e.g. full-campaign.",
+        help="'classic' (CampaignWorkflow, default) or a template id, e.g. full-campaign.",
     )
     args = parser.parse_args(argv)
 

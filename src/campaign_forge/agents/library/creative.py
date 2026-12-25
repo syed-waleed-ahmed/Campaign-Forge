@@ -1,14 +1,22 @@
-"""Creative agents (wave 1): art direction (visual concepts and image prompts)."""
+"""The art director: visual concepts and image prompts."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import ClassVar
 
-from ...core.agent import InputSpec
+from ...core.agent import AgentCategory
 from ...domain.artifacts import Artifact
-from ..schemas import CORE_COPY_KIND, POSITIONING_KIND, VISUALS_KIND, VisualConcepts
-from .common import BRIEF, AgentCategory, StructuredAgent, context, framed_brief, make_spec
+from ..schemas import VISUALS_KIND, VisualConcepts
+from .common import (
+    BRIEF,
+    COPY,
+    OPTIONAL_POSITIONING,
+    StructuredAgent,
+    context,
+    framed_brief,
+    make_spec,
+)
 
 
 class ArtDirectionAgent(StructuredAgent):
@@ -17,11 +25,7 @@ class ArtDirectionAgent(StructuredAgent):
         "Art director",
         "Three to five visual concepts, each with a specific single-line image prompt.",
         category=AgentCategory.CREATIVE,
-        inputs=(
-            BRIEF,
-            InputSpec(name="copy", kind=CORE_COPY_KIND),
-            InputSpec(name="positioning", kind=POSITIONING_KIND, required=False),
-        ),
+        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING),
         output_kind=VISUALS_KIND,
         capabilities=("creative_direction", "image_prompts"),
         rubric=("on_brief", "specificity", "variety"),

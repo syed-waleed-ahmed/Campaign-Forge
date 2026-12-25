@@ -1,6 +1,6 @@
 """The workflow engine: deterministic, bounded, resumable multi-agent execution.
 
-Rules (docs/ARCHITECTURE.md, T5):
+Rules (docs/ARCHITECTURE.md, "Orchestration engine"):
 
 * **Ready-set scheduling.** A step runs when every step it depends on has
   finished. Independent ready steps run in parallel, up to ``max_parallel``.
@@ -33,8 +33,9 @@ import json
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, TypeVar
@@ -200,8 +201,12 @@ class WorkflowEngine:
         run_id: str | None = None,
         limits: BudgetLimits | None = None,
         overrides: Mapping[str, AgentRoute] | None = None,
+        cancel_token: CancellationToken | None = None,
     ) -> RunResult:
         """Validate and run a workflow to completion, a pause, or an approval gate.
+
+        ``cancel_token`` lets the caller cancel the run before it has a checkpoint, which
+        :meth:`cancel` needs.
 
         Raises:
             WorkflowValidationError: if the definition or inputs are invalid. No run
@@ -216,10 +221,11 @@ class WorkflowEngine:
             limits=limits or definition.limits,
             overrides=dict(overrides or {}),
         )
-        record.set_status(RunStatus.PLANNING, "definition validated")
-        record.set_status(RunStatus.RUNNING)
-        self._store.save(record)
-        return self._execute(record, started=True)
+        with self._claim(record.run_id, record.scope, cancel_token) as cancel_token:
+            record.set_status(RunStatus.PLANNING, "definition validated")
+            record.set_status(RunStatus.RUNNING)
+            self._store.save(record)
+            return self._execute(record, cancel_token, started=True)
 
     def resume(
         self,
@@ -235,18 +241,25 @@ class WorkflowEngine:
             rerun: Step ids to run again even though they succeeded. Their
                 dependants are re-run as well.
             limits: A new budget for this execution session.
+
+        Raises:
+            RunStateError: if the run is executing, is over, or waits for an approval, or
+                a step in ``rerun`` is unknown.
+            WorkflowValidationError: if its definition is no longer valid.
         """
-        record = self.check_resume(run_id, scope=scope)
-        forced = set(rerun)
-        unknown = forced - set(record.steps)
-        if unknown:
-            raise RunStateError(f"Unknown step(s) to re-run: {', '.join(sorted(unknown))}.")
-        if limits is not None:
-            record.limits = limits
-        self._prepare_resume(record, forced)
-        record.set_status(RunStatus.RUNNING, "resumed")
-        self._store.save(record)
-        return self._execute(record)
+        scope = scope or Scope.local()
+        with self._claim(run_id, scope) as cancel_token:
+            record = self._resumable(run_id, scope)
+            forced = set(rerun)
+            unknown = forced - set(record.steps)
+            if unknown:
+                raise RunStateError(f"Unknown step(s) to re-run: {', '.join(sorted(unknown))}.")
+            if limits is not None:
+                record.limits = limits
+            self._prepare_resume(record, forced)
+            record.set_status(RunStatus.RUNNING, "resumed")
+            self._store.save(record)
+            return self._execute(record, cancel_token)
 
     def check_resume(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
         """The run, if :meth:`resume` accepts it as it is now.
@@ -257,8 +270,12 @@ class WorkflowEngine:
             RunStateError: if the run is executing, is over, or waits for an approval.
             WorkflowValidationError: if its definition is no longer valid.
         """
-        record = self.get(run_id, scope=scope)
-        self._ensure_inactive(record)
+        scope = scope or Scope.local()
+        self._ensure_idle(run_id, scope)
+        return self._resumable(run_id, scope)
+
+    def _resumable(self, run_id: str, scope: Scope) -> RunRecord:
+        record = self._store.load(run_id, scope)
         if record.status in (RunStatus.COMPLETED, RunStatus.CANCELLED):
             raise RunStateError(f"Run {run_id} is {record.status.value}; start a new run instead.")
         if record.status is RunStatus.WAITING_FOR_APPROVAL:
@@ -280,7 +297,7 @@ class WorkflowEngine:
         ``max_resumes``, on any other pause reason, or when the hint is longer than
         ``max_wait_s``. Budget pauses and exhausted quotas are never auto-resumed: a
         daily quota is a rolling window, so its short hint frees room for about one
-        call, and resuming would only crawl (D18, measured live).
+        call, and resuming would only crawl (ADR-032).
         """
         for _ in range(max_resumes):
             record = result.record
@@ -315,16 +332,44 @@ class WorkflowEngine:
 
         Approval continues the run, within ``limits`` if given (a new budget for this
         execution session, as in :meth:`resume`). Rejection cancels it.
+
+        Raises:
+            RunStateError: if the run is executing, or the step does not wait for a human.
+            WorkflowValidationError: if the step is approved, but the definition of the run
+                is no longer valid.
         """
-        record = self.check_approval(run_id, step_id, scope=scope, approved=approved)
+        scope = scope or Scope.local()
+        with self._claim(run_id, scope) as cancel_token:
+            record = self._awaiting_approval(run_id, step_id, scope, approved=approved)
+            if not approved:
+                self._reject(record, step_id, comment or "Rejected by reviewer.")
+                return RunResult(record)
+            self._accept(record, step_id, edited_data, comment or "approved")
+            if limits is not None:
+                record.limits = limits
+            if record.status is not RunStatus.WAITING_FOR_APPROVAL:
+                self._store.save(record)
+                return RunResult(record)
+            record.set_status(RunStatus.RUNNING, f"step {step_id} approved")
+            self._store.save(record)
+            return self._execute(record, cancel_token)
+
+    def _reject(self, record: RunRecord, step_id: str, reason: str) -> None:
         state = record.steps[step_id]
-        if not approved:
-            state.status = StepStatus.FAILED
-            state.error = comment or "Rejected by reviewer."
-            state.error_type = "Rejected"
-            state.finished_at = _now()
-            self._cancel_record(record, f"step {step_id} rejected")
-            return RunResult(record)
+        state.status = StepStatus.FAILED
+        state.error = reason
+        state.error_type = "Rejected"
+        state.finished_at = _now()
+        self._cancel_record(record, f"step {step_id} rejected")
+
+    def _accept(
+        self,
+        record: RunRecord,
+        step_id: str,
+        edited_data: Mapping[str, Any] | None,
+        comment: str,
+    ) -> None:
+        state = record.steps[step_id]
         if edited_data is not None and state.artifact_id is not None:
             original = record.artifacts[state.artifact_id]
             edited = Artifact(
@@ -336,16 +381,8 @@ class WorkflowEngine:
             state.artifact_id = edited.id
             state.notes = (*state.notes, "edited by reviewer")
         state.status = StepStatus.SUCCEEDED
-        state.detail = comment or "approved"
+        state.detail = comment
         self._publish_direct(record, EventType.STEP_FINISHED, f"{step_id} approved", step_id)
-        if limits is not None:
-            record.limits = limits
-        if record.status is RunStatus.WAITING_FOR_APPROVAL:
-            record.set_status(RunStatus.RUNNING, f"step {step_id} approved")
-            self._store.save(record)
-            return self._execute(record)
-        self._store.save(record)
-        return RunResult(record)
 
     def check_approval(
         self, run_id: str, step_id: str, *, scope: Scope | None = None, approved: bool = True
@@ -357,8 +394,14 @@ class WorkflowEngine:
             WorkflowValidationError: if the step is approved, but the definition of the run
                 is no longer valid. A rejection only cancels the run, so it is accepted.
         """
-        record = self.get(run_id, scope=scope)
-        self._ensure_inactive(record)
+        scope = scope or Scope.local()
+        self._ensure_idle(run_id, scope)
+        return self._awaiting_approval(run_id, step_id, scope, approved=approved)
+
+    def _awaiting_approval(
+        self, run_id: str, step_id: str, scope: Scope, *, approved: bool
+    ) -> RunRecord:
+        record = self._store.load(run_id, scope)
         state = record.steps.get(step_id)
         if state is None or state.status is not StepStatus.WAITING_FOR_APPROVAL:
             raise RunStateError(f"Step {step_id!r} of run {run_id} is not waiting for approval.")
@@ -367,18 +410,25 @@ class WorkflowEngine:
         return record
 
     def cancel(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
-        """Cancel a run. A run executing in this process stops at its next safe point."""
+        """Cancel a run. A run executing in this process stops at its next safe point.
+
+        Raises:
+            RunStateError: if the run is over.
+        """
         scope = scope or Scope.local()
-        with self._lock:
-            token = self._active.get((scope, run_id))
-        if token is not None:
-            token.cancel()
+        own = CancellationToken()
+        holder = self._hold(run_id, scope, own)
+        if holder is not own:
+            holder.cancel()
             return self._store.load(run_id, scope)
-        record = self._store.load(run_id, scope)
-        if record.status in (RunStatus.COMPLETED, RunStatus.CANCELLED):
-            raise RunStateError(f"Run {run_id} is already {record.status.value}.")
-        self._cancel_record(record, "cancelled by user")
-        return record
+        try:
+            record = self._store.load(run_id, scope)
+            if record.status in (RunStatus.COMPLETED, RunStatus.CANCELLED):
+                raise RunStateError(f"Run {run_id} is already {record.status.value}.")
+            self._cancel_record(record, "cancelled by user")
+            return record
+        finally:
+            self._release(run_id, scope)
 
     def get(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
         return self._store.load(run_id, scope or Scope.local())
@@ -387,11 +437,53 @@ class WorkflowEngine:
         return self._store.list_runs(scope or Scope.local())
 
     # ------------------------------------------------------------------ #
+    # One holder per run
+    # ------------------------------------------------------------------ #
+    def _hold(self, run_id: str, scope: Scope, token: CancellationToken) -> CancellationToken:
+        """Hold a run with ``token``. Returns the token that holds it, maybe an earlier one."""
+        with self._lock:
+            return self._active.setdefault((scope, run_id), token)
+
+    def _release(self, run_id: str, scope: Scope) -> None:
+        with self._lock:
+            del self._active[(scope, run_id)]
+
+    @contextmanager
+    def _claim(
+        self, run_id: str, scope: Scope, token: CancellationToken | None = None
+    ) -> Iterator[CancellationToken]:
+        """Hold a run from before its first save until after its last one.
+
+        A cancel in between reaches the run through the token. Without the claim it would
+        change the stored record, and the next save of the run would undo that.
+
+        Raises:
+            RunStateError: if the run is executing already.
+        """
+        token = token or CancellationToken()
+        if self._hold(run_id, scope, token) is not token:
+            raise self._executing(run_id)
+        try:
+            yield token
+        finally:
+            self._release(run_id, scope)
+
+    def _ensure_idle(self, run_id: str, scope: Scope) -> None:
+        with self._lock:
+            if (scope, run_id) in self._active:
+                raise self._executing(run_id)
+
+    @staticmethod
+    def _executing(run_id: str) -> RunStateError:
+        return RunStateError(f"Run {run_id} is executing; wait or cancel it.")
+
+    # ------------------------------------------------------------------ #
     # Execution
     # ------------------------------------------------------------------ #
-    def _execute(self, record: RunRecord, *, started: bool = False) -> RunResult:
+    def _execute(
+        self, record: RunRecord, cancel_token: CancellationToken, *, started: bool = False
+    ) -> RunResult:
         definition = record.definition
-        key = (record.scope, record.run_id)
         budget = Budget(record.limits, clock=self._clock)
         bus = EventBus()
         record_lock = threading.Lock()
@@ -408,6 +500,7 @@ class WorkflowEngine:
             scope=record.scope,
             budget=budget,
             events=bus,
+            cancel_token=cancel_token,
             overrides=dict(record.overrides),
             tools=self._tools,
         )
@@ -426,11 +519,6 @@ class WorkflowEngine:
                 Event(type=kind, run_id=record.run_id, step_id=step_id, message=message, data=data)
             )
 
-        with self._lock:
-            if key in self._active:
-                raise RunStateError(f"Run {record.run_id} is already executing.")
-            self._active[key] = ctx.cancel_token
-
         errors: dict[str, BaseException] = {}
         attempts: dict[str, _Attempt] = {}
         pause: tuple[str, float | None] | None = None
@@ -443,7 +531,7 @@ class WorkflowEngine:
         )
         try:
             while True:
-                if ctx.cancel_token.cancelled:
+                if cancel_token.cancelled:
                     break
                 if pause is None:
                     try:
@@ -466,12 +554,11 @@ class WorkflowEngine:
                         pause = hint
                 save()
 
-            if ctx.cancel_token.cancelled:
-                for step_id in list(attempts):
-                    attempts.pop(step_id).token.cancel()
-                    record.steps[step_id].status = StepStatus.CANCELLED
-                    record.steps[step_id].finished_at = _now()
-                self._finish_cancelled(record)
+            if cancel_token.cancelled:
+                for attempt in attempts.values():
+                    attempt.token.cancel()
+                self._cancel_open_steps(record)
+                record.set_status(RunStatus.CANCELLED, "cancelled by user")
             elif pause is not None:
                 record.set_status(RunStatus.PAUSED, pause[0])
                 record.resume_after = pause[1]
@@ -479,8 +566,6 @@ class WorkflowEngine:
                 self._finish(record)
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
-            with self._lock:
-                self._active.pop(key, None)
         emit(
             EventType.RUN_FINISHED,
             f"Run {record.status.value}"
@@ -506,7 +591,7 @@ class WorkflowEngine:
                 continue
             # Conditions first: a step whose condition is false (e.g. no brand was given)
             # is skipped for that reason, not reported as missing an input.
-            if not all(c.evaluate(self._condition_artifact(record, c.source)) for c in step.when):
+            if not all(c.evaluate(self._artifact(record, c.source)) for c in step.when):
                 self._skip(state, SkipReason.CONDITION, "condition not met")
                 continue
             spec = self._registry.spec(step.agent)
@@ -576,34 +661,48 @@ class WorkflowEngine:
     ) -> tuple[str, float | None] | None:
         """Apply one finished attempt to the record. Returns a pause hint, if any."""
         step = record.definition.step(step_id)
-        state = record.steps[step_id]
         exc: BaseException | None
         if timed_out:
             exc = StepTimeoutError(step.agent, f"step {step_id!r} exceeded its time limit")
         else:
             exc = attempt.future.exception()
-        state.finished_at = _now()
-
+        record.steps[step_id].finished_at = _now()
         if exc is None:
-            outcome = attempt.future.result()
-            record.artifacts[outcome.artifact.id] = outcome.artifact
-            state.artifact_id = outcome.artifact.id
-            if outcome.review is not None:
-                record.artifacts[outcome.review.id] = outcome.review
-                state.review_artifact_id = outcome.review.id
-            state.review_score = outcome.score
-            state.revisions = outcome.revisions
-            state.notes = outcome.notes
-            state.error = state.error_type = None
-            if step.approval:
-                state.status = StepStatus.WAITING_FOR_APPROVAL
-                emit(EventType.APPROVAL_REQUESTED, f"{step_id} awaits approval", step_id)
-            else:
-                state.status = StepStatus.SUCCEEDED
-                emit(EventType.STEP_FINISHED, f"{step_id} succeeded", step_id, status="succeeded")
+            self._apply_outcome(record, step, attempt.future.result(), emit)
             return None
-
         errors[step_id] = exc
+        return self._apply_error(record, step, exc, emit)
+
+    @staticmethod
+    def _apply_outcome(
+        record: RunRecord, step: StepDefinition, outcome: _StepOutcome, emit: Callable[..., None]
+    ) -> None:
+        state = record.steps[step.id]
+        record.artifacts[outcome.artifact.id] = outcome.artifact
+        state.artifact_id = outcome.artifact.id
+        if outcome.review is not None:
+            record.artifacts[outcome.review.id] = outcome.review
+            state.review_artifact_id = outcome.review.id
+        state.review_score = outcome.score
+        state.revisions = outcome.revisions
+        state.notes = outcome.notes
+        state.error = state.error_type = None
+        if step.approval:
+            state.status = StepStatus.WAITING_FOR_APPROVAL
+            emit(EventType.APPROVAL_REQUESTED, f"{step.id} awaits approval", step.id)
+        else:
+            state.status = StepStatus.SUCCEEDED
+            emit(EventType.STEP_FINISHED, f"{step.id} succeeded", step.id, status="succeeded")
+
+    def _apply_error(
+        self,
+        record: RunRecord,
+        step: StepDefinition,
+        exc: BaseException,
+        emit: Callable[..., None],
+    ) -> tuple[str, float | None] | None:
+        """Pause, retry or fail a step. Returns the pause hint when the run must pause."""
+        state = record.steps[step.id]
         if isinstance(exc, RunCancelledError):
             state.status = StepStatus.CANCELLED
             return None
@@ -613,7 +712,7 @@ class WorkflowEngine:
         if isinstance(exc, _PAUSE_ERRORS):
             state.reset()
             state.detail = f"paused: {type(exc).__name__}: {message}"
-            emit(EventType.WARNING, f"{step_id} paused: {message}", step_id)
+            emit(EventType.WARNING, f"{step.id} paused: {message}", step.id)
             if isinstance(exc, QuotaExhaustedError):
                 return ("quota exhausted", exc.resume_after)
             if isinstance(exc, RateLimitedError):
@@ -622,12 +721,12 @@ class WorkflowEngine:
         if state.attempts <= step.retries:
             state.status = StepStatus.PENDING
             state.detail = f"retrying after {type(exc).__name__}"
-            emit(EventType.WARNING, f"{step_id} failed, retrying: {message}", step_id)
+            emit(EventType.WARNING, f"{step.id} failed, retrying: {message}", step.id)
             return None
         state.status = StepStatus.FAILED
         state.error = message
         state.error_type = type(exc).__name__
-        emit(EventType.STEP_FINISHED, f"{step_id} failed: {message}", step_id, status="failed")
+        emit(EventType.STEP_FINISHED, f"{step.id} failed: {message}", step.id, status="failed")
         return None
 
     def _run_step(
@@ -714,13 +813,13 @@ class WorkflowEngine:
             return name in record.inputs
         return record.steps[name].status is StepStatus.SUCCEEDED
 
-    def _condition_artifact(self, record: RunRecord, ref: str) -> Artifact | None:
+    def _artifact(self, record: RunRecord, ref: str) -> Artifact | None:
         return record.resolve(ref) if self._available(record, ref) else None
 
     def _step_inputs(self, record: RunRecord, step: StepDefinition) -> dict[str, Artifact]:
         inputs: dict[str, Artifact] = {}
         for name, ref in step.inputs.items():
-            artifact = record.resolve(ref) if self._available(record, ref) else None
+            artifact = self._artifact(record, ref)
             if artifact is not None:
                 inputs[name] = artifact
         return inputs
@@ -733,12 +832,10 @@ class WorkflowEngine:
         state.finished_at = _now()
 
     def _finish(self, record: RunRecord) -> None:
-        if any(s.status is StepStatus.WAITING_FOR_APPROVAL for s in record.steps.values()):
-            waiting = [
-                s.step_id
-                for s in record.steps.values()
-                if s.status is StepStatus.WAITING_FOR_APPROVAL
-            ]
+        waiting = [
+            s.step_id for s in record.steps.values() if s.status is StepStatus.WAITING_FOR_APPROVAL
+        ]
+        if waiting:
             record.set_status(
                 RunStatus.WAITING_FOR_APPROVAL, "awaiting approval: " + ", ".join(waiting)
             )
@@ -760,18 +857,14 @@ class WorkflowEngine:
             record.set_status(RunStatus.COMPLETED)
 
     @staticmethod
-    def _finish_cancelled(record: RunRecord) -> None:
-        for state in record.steps.values():
-            if not state.terminal:
-                state.status = StepStatus.CANCELLED
-                state.finished_at = state.finished_at or _now()
-        record.set_status(RunStatus.CANCELLED, "cancelled by user")
-
-    def _cancel_record(self, record: RunRecord, reason: str) -> None:
+    def _cancel_open_steps(record: RunRecord) -> None:
         for state in record.steps.values():
             if not state.terminal:
                 state.status = StepStatus.CANCELLED
                 state.finished_at = _now()
+
+    def _cancel_record(self, record: RunRecord, reason: str) -> None:
+        self._cancel_open_steps(record)
         record.set_status(RunStatus.CANCELLED, reason)
         self._publish_direct(record, EventType.RUN_FINISHED, f"Run cancelled: {reason}")
         self._store.save(record)
@@ -782,11 +875,6 @@ class WorkflowEngine:
         event = Event(type=kind, run_id=record.run_id, step_id=step_id, message=message)
         record.add_event(event)
         self._events.publish(event)
-
-    def _ensure_inactive(self, record: RunRecord) -> None:
-        with self._lock:
-            if (record.scope, record.run_id) in self._active:
-                raise RunStateError(f"Run {record.run_id} is executing; wait or cancel it.")
 
     def _prepare_resume(self, record: RunRecord, forced: set[str]) -> None:
         """Reset what must run again; keep every result whose fingerprint still matches."""

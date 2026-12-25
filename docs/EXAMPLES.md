@@ -1,4 +1,4 @@
-# Example Gallery
+# Example gallery
 
 What Campaign Forge produces, from real runs. Each example says whether a real model or the simulated responder wrote it. Nothing here is edited for effect.
 
@@ -22,7 +22,7 @@ Both examples use the same brief, through the same `full-campaign` workflow (11 
 | [Live campaign brief](examples/full-campaign-live.md) | **Groq's free tier**: `qwen/qwen3.8-27b`, plus `openai/gpt-oss-120b` for long answers. Run on 2026-11-11: 18 model calls, 28,592 tokens, 234 s. | The final campaign brief. It includes audience and market research grounded in cited Wikipedia evidence, positioning, a channel plan with code-computed shares, reviewed core copy, a social calendar, an email sequence, image prompts, and the sources. |
 | [Simulated campaign brief](examples/full-campaign-simulated.md) | The deterministic offline responder (the public demo's default) | The same structure with illustrative text. This is what a visitor sees without a key. |
 
-**What the live example also shows.** The optional ads step failed. The model wrote a Google Ads headline of 37 characters (the limit is 30), and again after one repair, so the contract refused it. The run still completed, and the report lists the ads under "Not produced in this run". Platform limits are enforced by code, not left to the model.
+**What the live example also shows.** The optional ads step failed. The model wrote a Google Ads headline of 37 characters (the limit is 30), and again after one repair, so the contract refused it. The run still completed, and the report lists the ads under "Not produced in this run". Platform limits are enforced by code, not left to the model. Since release 2.1.3 one ad over its limit no longer refuses the others: those that fit are kept, and the report lists the rest with the reason (ADR-039).
 
 To produce your own:
 

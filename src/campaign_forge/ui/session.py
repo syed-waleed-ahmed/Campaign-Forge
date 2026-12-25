@@ -38,7 +38,7 @@ from ..exceptions import ConfigurationError, LiveQuotaError
 from ..memory.sqlite import IN_MEMORY, SqliteMemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
-from ..orchestration.factory import live_engine, simulated_engine
+from ..orchestration.factory import build_engine, live_engine, simulated_engine
 from ..orchestration.state import RunRecord
 from ..providers.router import ProviderRouter
 from ..services.live import LiveLimits, LiveQuota
@@ -288,8 +288,6 @@ def demo_session() -> AppSession:
 
 def local_session(settings: Settings) -> AppSession:
     """Your configured provider, run store and memory database (the CLI's)."""
-    from ..cli_runs import build_engine
-
     memory = SqliteMemoryStore(settings.memory_db, secrets=settings.secret_values())
     try:
         engine = build_engine(settings)

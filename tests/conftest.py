@@ -30,8 +30,7 @@ ART_PAYLOAD = {
         "Studio product shot of the bottle with condensation, minimalist white background",
     ]
 }
-# A realistic six-section brief: the manager now rejects degenerate output (defect D4),
-# so the fixture must look like what the prompt asks for.
+# A realistic six-section brief: the manager rejects a brief without its sections.
 MANAGER_TEXT = (
     "# Campaign Brief\n\n"
     "## Overview\nA fresh summer push for the EcoSip bottle across Instagram and email.\n\n"

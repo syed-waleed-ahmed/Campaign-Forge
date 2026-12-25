@@ -1,16 +1,31 @@
-"""Field types and small helpers shared by every output contract (waves 1 and 2)."""
+"""Field types and small helpers shared by the output contracts."""
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from typing import Annotated, Any
 
-from pydantic import BeforeValidator, StringConstraints, ValidationInfo
+from pydantic import BaseModel, BeforeValidator, StringConstraints, ValidationInfo
 
 from ..parsing import LEAVE_OUT
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
 Long = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+# Texts with a limit of their own, because a page, a shop or a search engine cuts them off.
+ButtonText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+SearchTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+PageTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=70)]
+Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+ProductTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)
+]
+MetaDescription = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
+]
+Bullet = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 def clip(text: str, limit: int = 160) -> str:
@@ -22,6 +37,42 @@ def clip(text: str, limit: int = 160) -> str:
 def cell(text: str) -> str:
     """Escape a value for a Markdown table cell."""
     return " ".join(str(text).split()).replace("|", "\\|")
+
+
+def word_count(text: str) -> int:
+    return len(re.findall(r"[\w'-]+", text))
+
+
+class ChecklistItem(BaseModel):
+    """One check of a page, computed by code."""
+
+    name: str
+    passed: bool
+    detail: str
+
+
+def checklist_score(items: Sequence[ChecklistItem]) -> float:
+    """The share of checks that passed (0-1)."""
+    return round(sum(item.passed for item in items) / len(items), 3)
+
+
+def failed_checks(items: Sequence[ChecklistItem]) -> str:
+    """The names of the failed checks, for a digest."""
+    return ", ".join(item.name for item in items if not item.passed) or "none"
+
+
+def checklist_text(items: Sequence[ChecklistItem]) -> str:
+    """The checks as a list for a prompt."""
+    return "\n".join(
+        f"- {item.name}: {'ok' if item.passed else 'FAILED'} ({item.detail})" for item in items
+    )
+
+
+def checklist_markdown(items: Sequence[ChecklistItem]) -> str:
+    """The checks as a Markdown task list."""
+    return "\n".join(
+        f"- [{'x' if item.passed else ' '}] {item.name}: {item.detail}" for item in items
+    )
 
 
 def context_of(info: ValidationInfo) -> dict[str, Any]:

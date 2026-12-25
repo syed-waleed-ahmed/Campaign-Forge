@@ -1,4 +1,4 @@
-"""Scoped memory: brand profiles, remembered campaigns and notes (Session 5, ADR-031).
+"""Scoped memory: brand profiles, remembered campaigns and notes (ADR-031).
 
 * :class:`MemoryStore` is the contract. Every call takes a scope.
 * :class:`SqliteMemoryStore` implements it with the stdlib ``sqlite3`` module:

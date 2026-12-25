@@ -1,4 +1,4 @@
-"""Session 6: run exports, reasoning stripping, and the app's view models and session.
+"""Run exports, reasoning stripping, and the app's view models and session.
 
 None of these tests need Streamlit: the app's logic lives in plain modules.
 """
@@ -37,6 +37,7 @@ from campaign_forge.orchestration import (
 )
 from campaign_forge.parsing import strip_reasoning
 from campaign_forge.providers import FakeProvider, ProviderRouter
+from campaign_forge.services import customize
 from campaign_forge.ui import (
     SAMPLE_BRAND,
     AppSession,
@@ -306,19 +307,18 @@ def test_table_rows(demo: AppSession) -> None:
 def test_customize_skips_optional_steps_and_sets_limits() -> None:
     definition = get_template("full-campaign")
     limits = definition.limits.model_copy(update={"max_llm_calls": 12})
-    custom = views.customize(definition, skip=["visuals", "social"], limits=limits)
+    custom = customize(definition, skip=["visuals", "social"], limits=limits)
     assert {s.id for s in custom.steps if not s.enabled} == {"visuals", "social"}
     assert custom.limits.max_llm_calls == 12
-    assert views.customize(definition) == definition
+    assert customize(definition) == definition
     with pytest.raises(CampaignForgeError, match="Only optional steps"):
-        views.customize(definition, skip=["copy"])
+        customize(definition, skip=["copy"])
     assert isinstance(BudgetLimits.model_validate(custom.limits), BudgetLimits)
 
 
 def test_studios_map_onto_real_templates() -> None:
     assert len(views.STUDIOS) == 7
     for studio in views.STUDIOS:
-        assert studio.planned is None  # every studio has templates since Session 8
         assert views.template_ids(studio) == list(studio.templates)
     assert "full-campaign" in views.template_ids()
 
@@ -378,6 +378,17 @@ def test_demo_session_is_simulated_in_memory_and_seeded(demo: AppSession) -> Non
     assert len(demo.runs()) == 1
 
 
+def test_the_demo_stays_simulated_whatever_the_deployment_routes_elsewhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CF_AGENT_OVERRIDES", '{"copywriter": {"provider": "groq"}}')
+    session = demo_session()
+    try:
+        assert session.engine.router.resolve("copywriter").provider == "fake"
+    finally:
+        session.close()
+
+
 def test_build_session_picks_the_mode(tmp_path: Path) -> None:
     demo = build_session(Settings(_env_file=None))  # type: ignore[call-arg]
     assert demo.mode == "demo"
@@ -401,12 +412,10 @@ def test_build_session_picks_the_mode(tmp_path: Path) -> None:
 def test_local_session_closes_its_memory_when_the_engine_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import campaign_forge.cli_runs as cli_runs
-
     def broken(settings: Settings) -> WorkflowEngine:
         raise CampaignForgeError("no engine")
 
-    monkeypatch.setattr(cli_runs, "build_engine", broken)
+    monkeypatch.setattr("campaign_forge.ui.session.build_engine", broken)
     settings = Settings(_env_file=None, ui_mode="local", memory_db=tmp_path / "m.db")  # type: ignore[call-arg]
     with pytest.raises(CampaignForgeError, match="no engine"):
         local_session(settings)  # the autouse leak check proves the memory was closed

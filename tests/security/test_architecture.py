@@ -1,10 +1,12 @@
 """Architecture rules, enforced in CI with the stdlib ``ast`` module (no extra dependency).
 
-1. Imports point downward only (docs/ARCHITECTURE.md, T3). A module may import
+1. Imports point downward only (docs/ARCHITECTURE.md, "Layers"). A module may import
    from its own layer or a lower one, never a higher one.
 2. The package never evaluates code or spawns processes: no ``eval``/``exec``/
    ``compile``/``__import__`` calls, no ``os.system``/``os.popen``, and no imports
    of ``subprocess``, ``pickle`` or ``marshal`` (docs/SECURITY.md, T10).
+3. Python files are ASCII only (CONTRIBUTING.md), so an invisible or look-alike
+   character cannot hide in them.
 """
 
 from __future__ import annotations
@@ -14,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[2] / "src" / "campaign_forge"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_ROOT = REPO_ROOT / "src" / "campaign_forge"
 
 # Lower number = lower layer. Longest matching prefix wins.
 LAYERS: dict[str, int] = {
@@ -144,13 +147,21 @@ def test_no_code_execution_or_process_spawning(path: Path) -> None:
     assert problems == []
 
 
-#: Optional-extra libraries and the only modules allowed to import them, so the core
-#: package (library and CLI) works without the extra installed.
-EXTRA_IMPORTS: dict[str, set[str]] = {
-    "streamlit": {"campaign_forge.ui.pages"},
-    "fastapi": {"campaign_forge.api.app"},
-    "starlette": {"campaign_forge.api.app"},
-    "uvicorn": {"campaign_forge.api.__main__"},
+def test_python_files_are_ascii_only() -> None:
+    files = [REPO_ROOT / "main.py"]
+    for folder in ("app", "evals", "examples", "scripts", "src", "tests"):
+        files += (REPO_ROOT / folder).rglob("*.py")
+    assert len(files) > 100
+    assert [str(path) for path in files if not path.read_bytes().isascii()] == []
+
+
+#: Optional-extra libraries and the only module or package allowed to import each, so the
+#: core (library and CLI) works without the extra installed.
+EXTRA_IMPORTS: dict[str, str] = {
+    "streamlit": "campaign_forge.ui.pages",
+    "fastapi": "campaign_forge.api.app",
+    "starlette": "campaign_forge.api.app",
+    "uvicorn": "campaign_forge.api.__main__",
 }
 
 
@@ -167,7 +178,9 @@ def test_optional_extras_stay_out_of_the_core() -> None:
             for name in names:
                 if name in importers:
                     importers[name].add(_module_name(path))
-    assert importers == EXTRA_IMPORTS
+    for extra, home in EXTRA_IMPORTS.items():
+        assert importers[extra], f"nothing imports {extra}"
+        assert all(m == home or m.startswith(f"{home}.") for m in importers[extra]), extra
 
 
 #: What the API layer may import: the service layer and plain types, never the engine,

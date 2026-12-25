@@ -87,7 +87,7 @@ def test_v1_override_keys_apply_to_legacy_agents(sample_brief: CampaignBrief) ->
     assert result.ok
     by_agent = {r.metadata["agent"]: r.max_tokens for r in fake.requests}
     assert by_agent["legacy.manager"] == 1500
-    assert by_agent["legacy.research"] == 1500  # D19: room for the full answer
+    assert by_agent["legacy.research"] == 1500  # room for the full answer
 
 
 def test_legacy_client_provider_adapts_v1_clients() -> None:
@@ -147,7 +147,7 @@ def test_unexpected_engine_state_becomes_a_clear_error(
 
 @pytest.mark.usefixtures("no_keys")
 def test_long_output_agents_route_to_the_strong_model() -> None:
-    """D17: the final briefs overflow qwen3.8's 1,000-token output cap; gpt-oss-120b does not."""
+    """The final briefs overflow qwen3.8's 1,000-token output cap; gpt-oss-120b does not."""
     from campaign_forge.agents.legacy import LegacyManagerAgent, LegacyResearchAgent
     from campaign_forge.agents.library import CampaignReporterAgent
 

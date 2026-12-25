@@ -1,4 +1,4 @@
-"""Run exports: Markdown, JSON and HTML downloads (Session 6).
+"""Run exports: Markdown, JSON and HTML downloads.
 
 * **Markdown:** the run's final report when it has one, otherwise every output
   rendered in turn, followed by the run's metadata.
@@ -26,9 +26,9 @@ from markdown_it.renderer import RendererHTML
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 
-from ..agents.schemas import MODELS_BY_KIND, REPORT_KIND
-from ..domain.artifacts import Artifact
-from ..orchestration.state import RunRecord
+from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
+from .domain.artifacts import Artifact
+from .orchestration.state import RunRecord
 
 SIMULATED_NOTICE = (
     "SIMULATED: this run used the offline demo responder, not a real model. The content is "

@@ -1,99 +1,65 @@
-# Technology Stack
+# Technology stack
 
-This document lists the v1.1.0 stack that 2.0 started from and the 2.0 stack. It also
-justifies every new dependency before it is added, as the project brief requires.
+What Campaign Forge is built with, why each dependency is there, and what was considered and rejected.
 
-Dependency policy (ADR-007):
+The policy is ADR-007: the core package stays light, and everything heavy sits behind an optional extra. A new dependency needs a reason, a licence that fits, a check that nothing already installed does the job, and a record in [DECISIONS.md](DECISIONS.md).
 
-- The **core package stays light.** Everything heavy sits behind an optional extra.
-- **Each new dependency** is approved here and recorded in [DECISIONS.md](DECISIONS.md).
-  The record states why the dependency is needed, its licence, whether an existing
-  dependency could do the job, and what it costs to maintain.
+## The stack
 
-## 1. Starting point (v1.1.0, measured 2026-11-10)
+| Concern | Choice | Installed with |
+| --- | --- | --- |
+| Language | Python 3.10 or newer (ADR-016); CI tests 3.10 to 3.13 | - |
+| Models and validation | `pydantic`, `pydantic-settings` | core |
+| Model providers | One client on the `openai` SDK, with profiles for Groq, Gemini, Mistral and Cloudflare Workers AI (ADR-003) | core |
+| Tests and demo mode | `FakeProvider` with a deterministic offline responder (own code) | core |
+| Retries | `tenacity` | core |
+| Orchestration | Own engine: a declarative DAG, a thread pool, budgets | core |
+| Workflow definitions | JSON, and templates in Python (ADR-015) | core |
+| Fetching for research | `httpx`, with the standard library's `html.parser` and `urllib.robotparser` | core |
+| Persistence and search | SQLite with FTS5 through the standard library; JSON files for checkpoints (ADR-031) | core |
+| Terminal output | `rich` | core |
+| HTML export | `markdown-it-py`, with raw HTML disabled | core |
+| Web app | Streamlit, with workflow graphs drawn by `st.graphviz_chart` in the browser | `[ui]` |
+| HTTP API | FastAPI and Uvicorn; Docker for self-hosting | `[api]` |
+| Lint and format | `ruff` | `[dev]` |
+| Types | `mypy --strict` with the pydantic plugin | `[dev]` |
+| Tests | `pytest`, `pytest-cov`; the architecture rules are a test of their own, on the standard library's `ast` | `[dev]` |
+| CI | GitHub Actions, with `pip-audit` for known vulnerabilities | - |
 
-| Layer | Technology | Installed version | Licence |
+The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>=1.65,<2`, because the theme in `.streamlit/config.toml` and the text alternative of the graph need 1.65. CI tests that release on Python 3.10 and the newest one on 3.11 and later.
+
+```bash
+pip install -e .                 # core: library and CLI
+pip install -e ".[ui]"           # + the web app
+pip install -e ".[api]"          # + the HTTP API
+pip install -e ".[dev,ui,api]"   # everything, for contributors
+```
+
+Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies plus Streamlit. The package itself is not installed there, because the app imports it from `src/`.
+
+## Why these dependencies
+
+| Dependency | Why it is needed | Licence | Could something already installed do it? |
 | --- | --- | --- | --- |
-| Language | Python | 3.10.11 (CI: 3.10, 3.11, 3.12) | PSF |
-| LLM transport | `openai` SDK, used as a generic OpenAI-compatible client | 2.44.0 | Apache-2.0 |
-| Validation and models | `pydantic` | 2.13.4 | MIT |
-| Configuration | `pydantic-settings` | 2.14.2 | MIT |
-| Retries | `tenacity` | 9.1.4 | Apache-2.0 |
-| Terminal output and logging | `rich` | 15.0.0 | MIT |
-| HTTP (transitive, via `openai`) | `httpx` | 0.28.1 | BSD-3-Clause |
-| Lint and format (dev) | `ruff` | - | MIT |
-| Types (dev) | `mypy --strict` + the pydantic plugin | - | MIT |
-| Tests (dev) | `pytest`, `pytest-cov` | - | MIT |
-| CI | GitHub Actions | - | free for public repositories |
-| Packaging | setuptools, `src/` layout, single-sourced version | - | MIT |
+| `openai` | A maintained client for every OpenAI-compatible endpoint, with typed errors and timeouts | Apache-2.0 | No |
+| `pydantic`, `pydantic-settings` | Contracts for inputs, model output, artifacts and settings | MIT | No |
+| `tenacity` | Bounded retries with backoff | Apache-2.0 | The SDK's own retries do not follow each provider's error messages |
+| `rich` | Progress, tables and Markdown in the terminal | MIT | No |
+| `httpx` | Bounded fetching for research tools | BSD-3-Clause | It comes with `openai` 2.x; declaring it makes the contract explicit |
+| `markdown-it-py` | Safe HTML export | MIT | It comes with `rich`; declared for the same reason |
+| `streamlit` | A public web app with little front-end code and free hosting | Apache-2.0 | No |
+| `fastapi`, `uvicorn` | A typed API that reuses the Pydantic models | MIT, BSD-3-Clause | The standard library's `http.server` is not meant for production |
 
-## 2. The 2.0 stack
-
-| Concern | Choice | Extra | Introduced | Status |
-| --- | --- | --- | --- | --- |
-| LLM providers | One `OpenAICompatibleProvider` (existing `openai` SDK) with vendor profiles: Groq, Gemini, Mistral, Cloudflare Workers AI | core | S1 | **Implemented** |
-| Deterministic test and demo provider | `FakeProvider` (own code) | core | S1 | **Implemented** |
-| Orchestration | Own engine: declarative DAG, thread pool, budgets | core | S2 | **Implemented** |
-| Workflow definitions | JSON (stdlib) + Python templates | core | S2 | **Implemented** |
-| Checkpoints (zero-dependency) | JSON files (stdlib) | core | S2 | **Implemented** |
-| HTTP for tools | `httpx` (declared explicitly in the core dependencies) | core | S4 | **Implemented** |
-| HTML to text | stdlib `html.parser` first; `trafilatura` only if quality demands it | core | S4 | **Implemented** (stdlib) |
-| `robots.txt` | stdlib `urllib.robotparser` | core | S4 | **Implemented** |
-| Persistence | SQLite (stdlib `sqlite3`, decided in S5; ADR-031) | core | S5 | **Implemented** |
-| Optional cloud database | Supabase Postgres through a Postgres driver | `[db]` | S5 | Deferred (ADR-031) |
-| Full-text search | SQLite FTS5 (LIKE fallback); Postgres full-text is deferred | - | S5 | **Implemented** |
-| User interface | Streamlit (`>=1.65,<2`: the theme in `.streamlit/config.toml` and the graph's text alternative need it; CI tests 1.65 on Python 3.10 and the newest release on 3.11 and later) | `[ui]` | S6 | **Implemented** |
-| Workflow visualisation | `st.graphviz_chart` (rendered in the browser, so no system Graphviz needed) | `[ui]` | S6 | **Implemented** |
-| API | FastAPI + Uvicorn | `[api]` | S7 | **Implemented** |
-| Container | Docker (development and self-hosting only) | - | S7 | **Implemented** |
-| Tracing | OpenTelemetry SDK, console or OTLP exporter | `[otel]` | S9 | Not implemented (ADR-037) |
-| Dependency audit | `pip-audit` (in CI) | dev | S9 | **Implemented** |
-| Architecture rules | Own test using stdlib `ast` | dev | S1 | **Implemented** |
-
-Python floor: **3.10** stays (ADR-016). Streamlit Community Cloud defaults to 3.12 and
-supports every Python version that still receives security updates. CI runs 3.10 to
-3.13.
-
-## 3. Dependency justifications
-
-| Dependency | Why it is needed | Licence | Could an existing dependency do it? | Maintenance |
-| --- | --- | --- | --- | --- |
-| `httpx` (made explicit) | Bounded, timeout-controlled fetching for research tools | BSD-3-Clause | It already ships with `openai`; declaring it only pins the contract | None new |
-| `streamlit` | The public demo UI with the least front-end code, plus free hosting | Apache-2.0 | No | Large tree but well maintained; isolated in `[ui]` |
-| `fastapi` + `uvicorn` | Typed REST API that reuses the Pydantic models | MIT / BSD-3-Clause | The stdlib `http.server` is not suitable for production | Popular, stable; isolated in `[api]` |
-| `sqlalchemy` (if chosen in S5) | One code path for SQLite and Postgres | MIT | Stdlib `sqlite3` covers SQLite only and would mean duplicate SQL for Postgres | Mature; isolated in `[db]` |
-| Postgres driver (`psycopg`) | Supabase connectivity | LGPL-3.0 | No | Optional, self-hosters only |
-| `trafilatura` (only if needed) | Better main-content extraction than a simple HTML parser | Apache-2.0 | Partly: the stdlib `html.parser` handles simple pages | Added only if S4 evals show a quality gap |
-| `opentelemetry-sdk` | Standard tracing for operators who want it | Apache-2.0 | Logs and events cover the basics | Optional |
-| `pip-audit` (dev) | Known-vulnerability scan in CI | Apache-2.0 | No | Dev only |
-
-## 4. Considered and rejected
+## Considered and rejected
 
 | Option | Reason |
 | --- | --- |
-| LangChain / LangGraph / CrewAI / AutoGen | All free and open source, but each brings a large dependency tree and frequent API churn. The engine Campaign Forge needs (a bounded DAG with typed artifacts) is small, and owning it is part of the portfolio value. Revisit only if a needed feature would cost more than a week to build. |
-| Native vendor SDKs (`google-genai`, `mistralai`, ...) | Every target vendor exposes an OpenAI-compatible endpoint. A native SDK is added only when a needed feature is missing there (ADR-003). |
-| PyYAML for workflow files | JSON is in the stdlib and enough for machine-edited definitions (ADR-015) |
-| Vector databases (Chroma, Qdrant, pgvector as a requirement) | Not needed for the first memory version. Full-text search comes first, and semantic search stays optional (project brief rule). |
-| asyncio rewrite | The work is I/O-bound, the sync client is thread-safe, and Streamlit is synchronous. Threads keep the code simpler (ADR-009). |
-| Hugging Face Spaces, Cloudflare Workers for hosting | No longer free for Docker or Streamlit (HF), or a 10 ms CPU limit (Cloudflare). See [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md). |
-| Brave Search, Google Custom Search, Bing, DuckDuckGo scraping | Need a card, closed to new customers, retired, or unclear terms ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)) |
-
-## 5. Packaging plan
-
-```text
-pip install campaign-forge              # core: library + CLI (7 runtime dependencies)
-pip install "campaign-forge[ui]"        # + Streamlit app
-pip install "campaign-forge[api]"       # + FastAPI service
-pip install "campaign-forge[db]"        # + SQLAlchemy / Postgres driver (if chosen)
-pip install "campaign-forge[research]"  # + optional extraction helpers
-pip install "campaign-forge[all]"       # everything
-pip install -e ".[dev]"                 # contributors
-```
-
-Shipped extras: `[ui]`, `[api]` and `[dev]`. `[db]`, `[research]` and `[all]` do not exist yet
-(ADR-031, and the stdlib HTML parser has been enough).
-
-Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies plus
-Streamlit. The package itself is not installed there, because the app imports it from
-`src/`.
+| LangChain, LangGraph, CrewAI, AutoGen | Each brings a large dependency tree and frequent API changes. The engine needed here, a bounded DAG with typed artifacts, is small. |
+| Native vendor SDKs (`google-genai`, `mistralai`, ...) | Every target vendor has an OpenAI-compatible endpoint. A native SDK is added only when a needed feature is missing there (ADR-003). |
+| PyYAML for workflow files | JSON is in the standard library, and enough for definitions that a program edits (ADR-015) |
+| Vector databases (Chroma, Qdrant, pgvector) | Full-text search is enough for brand profiles, notes and campaign history |
+| A Postgres or Supabase store | Deferred until it can be tested against a real database (ADR-031) |
+| `asyncio` | The work waits on the network, the synchronous client is thread-safe, and Streamlit is synchronous. Threads keep the code simpler (ADR-009). |
+| OpenTelemetry | Logs and events cover the current needs (ADR-037) |
+| Hugging Face Spaces, Cloudflare Workers for hosting | Not free for Docker or Streamlit (Hugging Face), or a limit of 10 ms CPU per request (Cloudflare). See [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting). |
+| Brave Search, Google Custom Search, Bing, scraping DuckDuckGo | They need a card, are closed to new customers, are retired, or have unclear terms ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#research-sources)) |

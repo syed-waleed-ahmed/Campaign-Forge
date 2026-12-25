@@ -7,7 +7,7 @@ construction and output parsing. Subclasses declare their identity through the
 ``name`` and ``system_prompt`` class attributes, which ``__init_subclass__``
 enforces.
 
-Prompt hygiene (2.0 security primitives):
+Prompt hygiene:
 
 * every system prompt carries the untrusted-data policy;
 * user-supplied and model-generated content is wrapped with :meth:`_data`,

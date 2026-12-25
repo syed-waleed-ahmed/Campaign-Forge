@@ -1,4 +1,4 @@
-"""Session 5 brand features: profiles, term checks, brand agents, templates, history and CLI."""
+"""Brand features: profiles, term checks, brand agents, templates, history and CLI."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from campaign_forge.agents.library import (
     CopywriterAgent,
     CriticAgent,
 )
-from campaign_forge.agents.library.brand import content_text
+from campaign_forge.agents.library.common import content_text
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     BRAND_CHECK_KIND,
@@ -28,7 +28,6 @@ from campaign_forge.agents.schemas import (
     CampaignReport,
     CoreCopy,
 )
-from campaign_forge.cli_runs import build_engine
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
 from campaign_forge.domain import (
@@ -53,6 +52,7 @@ from campaign_forge.orchestration import (
     get_template,
     validate_definition,
 )
+from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.history import history_document, remember_run
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 
@@ -105,14 +105,24 @@ def _engine(responder: Any = offline_responder) -> WorkflowEngine:
 # Domain
 # --------------------------------------------------------------------------- #
 def test_brands_with_different_names_have_different_slugs() -> None:
-    different = ["Müller", "Möller", "C++", "C#", "C", "ミズノ", "アシックス", "A" * 61, "A" * 62]
+    different = [
+        "M\u00fcller",
+        "M\u00f6ller",
+        "C++",
+        "C#",
+        "C",
+        "\u30df\u30ba\u30ce",
+        "\u30a2\u30b7\u30c3\u30af\u30b9",
+        "A" * 61,
+        "A" * 62,
+    ]
     slugs = [brand_slug(name) for name in different]
     assert len(set(slugs)) == len(different)
     assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
     assert max(map(len, slugs)) <= 60
     # Case, spacing and sentence punctuation do not make another brand.
-    for variant in ("müller", " MÜLLER ", "Mu\u0308ller", brand_slug("Müller")):
-        assert brand_slug(variant) == brand_slug("Müller")
+    for variant in ("m\u00fcller", " M\u00dcLLER ", "Mu\u0308ller", brand_slug("M\u00fcller")):
+        assert brand_slug(variant) == brand_slug("M\u00fcller")
     assert brand_slug("St. John's") == brand_slug("st john s") == "st-john-s"
 
 

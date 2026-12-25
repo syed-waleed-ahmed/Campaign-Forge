@@ -201,7 +201,7 @@ def test_default_factory_resolves_cloudflare_account_url() -> None:
     )
     provider = ProviderRouter(settings).provider("cloudflare")
     assert isinstance(provider, OpenAICompatibleProvider)
-    assert "/accounts/acc-9/" in str(provider._client.base_url)  # noqa: SLF001
+    assert "/accounts/acc-9/" in str(provider._client.base_url)
 
 
 def test_fake_profile_builds_fake_provider() -> None:
@@ -214,11 +214,11 @@ def test_custom_endpoint_uses_v1_key_when_allowed() -> None:
     router = ProviderRouter(_settings(base_url="https://llm.example/v1", free_only=False))
     provider = router.provider("custom")
     assert isinstance(provider, OpenAICompatibleProvider)
-    assert str(provider._client.base_url).startswith("https://llm.example/v1")  # noqa: SLF001
+    assert str(provider._client.base_url).startswith("https://llm.example/v1")
 
 
 def test_long_answers_route_past_a_per_request_output_cap() -> None:
-    """D19: on Groq, qwen3.8 allows 1,000 output tokens per request; gpt-oss-120b has no cap."""
+    """On Groq, qwen3.8 allows 1,000 output tokens per request; gpt-oss-120b has no cap."""
     from campaign_forge.providers import ModelClass
 
     settings = Settings(_env_file=None, groq_api_key="gsk_" + "k" * 30)  # type: ignore[call-arg]

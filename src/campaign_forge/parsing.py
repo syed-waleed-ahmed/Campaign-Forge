@@ -21,7 +21,6 @@ _BULLET = chr(0x2022)
 _ENUM_PREFIX_RE = re.compile(rf"^\s*(?:[-*{_BULLET}]|\d+[.)])\s*")
 _MARKDOWN_EMPHASIS = "*_`#"
 
-
 _REASONING_TAGS = "think|thinking|reasoning"
 _REASONING_BLOCK_RE = re.compile(rf"<({_REASONING_TAGS})>.*?</\1>\s*", re.IGNORECASE | re.DOTALL)
 _UNCLOSED_REASONING_RE = re.compile(rf"<({_REASONING_TAGS})>.*\Z", re.IGNORECASE | re.DOTALL)
@@ -52,11 +51,11 @@ def strip_code_fences(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def _extract_braced(text: str, open_char: str, close_char: str) -> str:
-    start = text.find(open_char)
-    end = text.rfind(close_char)
-    if start == -1 or end == -1 or end < start:
-        raise ValueError(f"No JSON {open_char}...{close_char} block found in model output.")
+def _outermost_braces(text: str) -> str:
+    start = text.find("{")
+    end = text.rfind("}")
+    if start == -1 or end < start:
+        raise ValueError("No JSON {...} block found in model output.")
     return text[start : end + 1]
 
 
@@ -70,7 +69,7 @@ def parse_json_object(text: str) -> dict[str, Any]:
     try:
         data: Any = json.loads(candidate)
     except json.JSONDecodeError:
-        data = json.loads(_extract_braced(candidate, "{", "}"))
+        data = json.loads(_outermost_braces(candidate))
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON object at the top level of the model output.")
     return data

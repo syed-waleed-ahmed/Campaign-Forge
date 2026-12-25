@@ -1,19 +1,14 @@
 """Command-line interface for Campaign Forge.
 
-v1 subcommands:
+* ``run`` and ``batch``: the four-agent pipeline of version 1, for one brief or for
+  a JSON file of briefs.
+* ``plan``, ``execute``, ``runs``, ``workflows``, ``agents``: any workflow, with
+  checkpoints (:mod:`campaign_forge.cli_runs`).
+* ``memory``: brand profiles, notes and history (:mod:`campaign_forge.cli_memory`).
+* ``bench``: a workflow over a dataset (:mod:`campaign_forge.cli_bench`).
 
-* ``run``: generate a single campaign (flags or interactive prompts).
-* ``batch``: generate many campaigns concurrently from a JSON file.
-
-2.0 subcommands (see :mod:`campaign_forge.cli_runs`):
-
-* ``agents list``
-* ``workflows list|show|validate``
-* ``execute``
-* ``runs list|show|resume|approve|cancel``
-
-If no subcommand is given, ``run`` is assumed, preserving the original
-``python main.py`` interactive experience.
+Without a subcommand, ``run`` is assumed, so ``python main.py`` starts the
+interactive prompts.
 """
 
 from __future__ import annotations
@@ -80,7 +75,7 @@ def _add_brief_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def _worker_count(value: str) -> int:
-    """argparse type for ``--workers``: an integer within the Settings bounds (D1)."""
+    """argparse type for ``--workers``: an integer within the Settings bounds."""
     try:
         count = int(value)
     except ValueError:
@@ -135,7 +130,7 @@ def _resolve_settings(args: argparse.Namespace) -> Settings:
         overrides["max_workers"] = args.workers
     if getattr(args, "verbose", False):
         overrides["log_level"] = "DEBUG"
-    # apply_overrides re-validates; model_copy(update=...) silently skipped validation (D1).
+    # Not model_copy(update=...), which skips validation.
     return apply_overrides(get_settings(), overrides)
 
 
@@ -261,7 +256,7 @@ def cmd_batch(args: argparse.Namespace, console: Console) -> int:
     save_errors: dict[int, str] = {}
 
     def on_result(item: BatchItemResult) -> None:
-        # Save each campaign as soon as it finishes (D9): an interrupted or crashed
+        # Save each campaign as soon as it finishes: an interrupted or crashed
         # batch keeps every result that was already complete.
         nonlocal completed
         with lock:
@@ -309,11 +304,11 @@ def cmd_batch(args: argparse.Namespace, console: Console) -> int:
 # Entry point
 # --------------------------------------------------------------------------- #
 def _tolerant_streams() -> None:
-    """Replace characters the console cannot encode instead of crashing (D21).
+    """Replace characters the console cannot encode instead of crashing.
 
     On Windows a redirected stdout uses the ANSI code page (cp1252), which cannot
     encode characters models often write (a non-breaking hyphen, emoji). Printing
-    the final brief then raised ``UnicodeEncodeError`` after the run had completed.
+    the final brief would then raise ``UnicodeEncodeError`` after the run completed.
     Only the terminal copy is affected: run records and exports keep the exact text.
     """
     for stream in (sys.stdout, sys.stderr):

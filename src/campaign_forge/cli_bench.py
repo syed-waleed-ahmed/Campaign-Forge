@@ -81,7 +81,7 @@ def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) ->
             console.print(f"  {mark} {escape(result.id)} ({result.duration_s:.1f} s)")
 
     if not args.json:
-        mode = "simulated" if engine.router.global_provider == "fake" else "live"
+        mode = "simulated" if engine.router.simulated else "live"
         console.print(f"Benchmark: {definition.id} on {name} ({len(cases)} cases, {mode})")
     report = run_benchmark(
         engine, definition, cases, dataset=name, version=__version__, on_case=progress

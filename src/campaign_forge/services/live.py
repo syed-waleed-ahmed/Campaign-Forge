@@ -1,4 +1,4 @@
-"""Live mode for the public demo (Session 9, ADR-037): caps that protect a free quota.
+"""Live mode for the public demo (ADR-037): caps that protect a free quota.
 
 The public app answers with a simulated responder by default. Live mode calls
 Groq instead, with the owner's key (offered only when the owner opts in) or a

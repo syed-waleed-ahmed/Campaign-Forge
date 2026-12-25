@@ -1,118 +1,101 @@
-"""The 2.0 agent library (docs/AGENT_CATALOG.md): 28 agents.
+"""The agent library: one module per subject, one output contract per agent.
 
-Wave 2 (Session 8) adds 13: funnel, growth, experiments, performance, landing page,
-product descriptions, repurposing, blog, keywords, SEO planning and optimisation,
-safety review and CRO (``WAVE2_AGENTS``). The first fifteen, each with a distinct
-output contract (11 from wave 1, the Session 4
-evidence agents ``competitor_research`` and ``fact_checker``, and the Session 5 brand
-agents ``brand_strategist`` and ``brand_consistency``):
-
-* research: ``audience_research``, ``market_research``, ``competitor_research``
-* strategy: ``positioning``, ``marketing_strategist``, ``brand_strategist``
-* content: ``copywriter``, ``ad_copy``, ``social_media``, ``email_marketing``
-* creative: ``art_director``
-* quality: ``critic``, ``fact_checker``, ``brand_consistency``
-* synthesis: ``campaign_reporter``
+``docs/AGENT_CATALOG.md`` describes each agent. ``LIBRARY_AGENTS`` is what the registry gets.
 """
 
 from __future__ import annotations
 
 from ...core.registry import AgentRegistry
+from .analytics import CroAdvisorAgent, ExperimentDesignerAgent, PerformanceAnalystAgent
 from .brand import BrandConsistencyAgent, BrandStrategistAgent
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
 from .creative import ArtDirectionAgent
 from .quality import CriticAgent, FactCheckerAgent, JudgeVerdict, rubric_score
 from .reporting import CampaignReporterAgent
 from .research import AudienceResearchAgent, CompetitorResearchAgent, MarketResearchAgent
-from .strategy import MarketingStrategistAgent, PositioningAgent
-from .wave2_content import (
+from .safety import SafetyReviewerAgent
+from .seo import KeywordResearchAgent, SeoContentPlannerAgent, SeoOptimizerAgent
+from .strategy import (
+    FunnelStrategistAgent,
+    GrowthStrategistAgent,
+    MarketingStrategistAgent,
+    PositioningAgent,
+)
+from .web_content import (
     BlogWriterAgent,
     LandingPageAgent,
     ProductDescriptionAgent,
     RepurposerAgent,
-)
-from .wave2_quality import CroAdvisorAgent, SafetyReviewerAgent
-from .wave2_seo import KeywordResearchAgent, SeoContentPlannerAgent, SeoOptimizerAgent
-from .wave2_strategy import (
-    ExperimentDesignerAgent,
-    FunnelStrategistAgent,
-    GrowthStrategistAgent,
-    PerformanceAnalystAgent,
 )
 
 LIBRARY_AGENTS: tuple[type, ...] = (
     AudienceResearchAgent,
     MarketResearchAgent,
+    CompetitorResearchAgent,
     PositioningAgent,
     MarketingStrategistAgent,
+    FunnelStrategistAgent,
+    GrowthStrategistAgent,
+    BrandStrategistAgent,
     CopywriterAgent,
     AdCopyAgent,
     SocialMediaAgent,
     EmailMarketingAgent,
-    ArtDirectionAgent,
-    CriticAgent,
-    CampaignReporterAgent,
-    CompetitorResearchAgent,
-    FactCheckerAgent,
-    BrandStrategistAgent,
-    BrandConsistencyAgent,
-)
-#: Wave 2 (Session 8): the remaining catalog agents.
-WAVE2_AGENTS: tuple[type, ...] = (
-    FunnelStrategistAgent,
-    GrowthStrategistAgent,
-    ExperimentDesignerAgent,
-    PerformanceAnalystAgent,
     LandingPageAgent,
     ProductDescriptionAgent,
     RepurposerAgent,
     BlogWriterAgent,
+    ArtDirectionAgent,
     KeywordResearchAgent,
     SeoContentPlannerAgent,
     SeoOptimizerAgent,
-    SafetyReviewerAgent,
+    ExperimentDesignerAgent,
+    PerformanceAnalystAgent,
     CroAdvisorAgent,
+    CriticAgent,
+    FactCheckerAgent,
+    BrandConsistencyAgent,
+    SafetyReviewerAgent,
+    CampaignReporterAgent,
 )
-LIBRARY_AGENTS = LIBRARY_AGENTS + WAVE2_AGENTS
 
 
 def register_library_agents(registry: AgentRegistry) -> None:
-    """Register the wave-1 agent library."""
+    """Register every agent of the library."""
     for agent_cls in LIBRARY_AGENTS:
         registry.register(agent_cls)
 
 
 __all__ = [
-    "BlogWriterAgent",
-    "CroAdvisorAgent",
-    "ExperimentDesignerAgent",
-    "FunnelStrategistAgent",
-    "GrowthStrategistAgent",
-    "KeywordResearchAgent",
-    "LandingPageAgent",
-    "PerformanceAnalystAgent",
-    "ProductDescriptionAgent",
-    "RepurposerAgent",
-    "SafetyReviewerAgent",
-    "SeoContentPlannerAgent",
-    "SeoOptimizerAgent",
-    "WAVE2_AGENTS",
     "LIBRARY_AGENTS",
     "AdCopyAgent",
     "ArtDirectionAgent",
     "AudienceResearchAgent",
+    "BlogWriterAgent",
     "BrandConsistencyAgent",
     "BrandStrategistAgent",
     "CampaignReporterAgent",
     "CompetitorResearchAgent",
     "CopywriterAgent",
     "CriticAgent",
+    "CroAdvisorAgent",
     "EmailMarketingAgent",
+    "ExperimentDesignerAgent",
     "FactCheckerAgent",
+    "FunnelStrategistAgent",
+    "GrowthStrategistAgent",
     "JudgeVerdict",
+    "KeywordResearchAgent",
+    "LandingPageAgent",
     "MarketResearchAgent",
     "MarketingStrategistAgent",
+    "PerformanceAnalystAgent",
     "PositioningAgent",
+    "ProductDescriptionAgent",
+    "RepurposerAgent",
+    "SafetyReviewerAgent",
+    "SeoContentPlannerAgent",
+    "SeoOptimizerAgent",
     "SocialMediaAgent",
     "register_library_agents",
     "rubric_score",

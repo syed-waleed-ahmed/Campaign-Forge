@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The accessibility statement is now `docs/ACCESSIBILITY.md`. The finished build plans (build status, task board, roadmap and the first audit) left `docs/`; they stay readable in the tag `v2.1.6`.
+
+### Fixed
+
+- A tab-separated file whose first header cell is empty, such as an export with an unnamed index column, lost that cell, so every column name moved to the wrong column. An empty last cell of the last row was lost too. Outer tabs of sources are now kept.
+- A run cancelled in the moment it started or resumed could go on and end as completed, although the answer said that it was cancelled. The API answered 404 if the run had no checkpoint yet. Both cancels now take effect. A cancel that comes after the last step reports the run as it is.
+- The API redacts every configured secret in the `error` field of a run that stopped unexpectedly. Until now only text shaped like a key was removed there, so an API key of another shape could stay.
+- The retries in a benchmark report count every resume after a rate-limit pause. Several pauses in one case counted as one, and none if the case was still paused at the end.
+- Demo mode and offline benchmarks ignore the routing settings of the environment. An agent with a provider in `CF_AGENT_OVERRIDES` was sent to that provider, although these modes never call one.
+- With `CF_RUN_STORE=sqlite`, `execute` and `runs list` name the database as the place of the runs. They named the folder for JSON files.
+
 ## [2.1.6] - 2026-12-25
 
 ### Fixed

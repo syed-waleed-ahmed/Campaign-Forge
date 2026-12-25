@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from campaign_forge import cli
 from campaign_forge.config import Settings
+from campaign_forge.models import CampaignResult
 from campaign_forge.workflow import CampaignWorkflow
 
 from .conftest import FakeLLM
@@ -168,3 +170,50 @@ def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
         cli.main(["--version"])
     assert excinfo.value.code == 0
     assert "campaign-forge" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("workers", ["-1", "0", "500", "lots"])
+def test_invalid_worker_counts_exit_cleanly_with_code_2(
+    workers: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["batch", "briefs.json", "--workers", workers])
+    assert excinfo.value.code == 2
+    assert "--workers" in capsys.readouterr().err
+
+
+def test_batch_saves_each_result_as_it_completes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    briefs = [{**_VALID_BRIEF, "product_name": name} for name in ("Alpha", "Broken Disk", "Gamma")]
+    path = tmp_path / "briefs.json"
+    path.write_text(json.dumps(briefs), encoding="utf-8")
+    saved_before_batch_returned: list[str] = []
+    real_save = CampaignResult.save
+
+    def save(self: CampaignResult, output_dir: Path | str) -> Path:
+        if self.brief.product_name == "Broken Disk":
+            raise OSError("disk full")
+        saved_before_batch_returned.append(self.brief.product_name)
+        return real_save(self, output_dir)
+
+    class _CheckedWorkflow(_FakeWorkflow):
+        def run_batch(self, *args: Any, **kwargs: Any) -> Any:
+            saved_before_batch_returned.clear()
+            results = super().run_batch(*args, **kwargs)
+            # Saving happened inside on_result, i.e. before run_batch returned.
+            assert sorted(saved_before_batch_returned) == ["Alpha", "Gamma"]
+            return results
+
+    monkeypatch.setattr(CampaignResult, "save", save)
+    monkeypatch.setattr(cli, "CampaignWorkflow", _CheckedWorkflow)
+    code = cli.main(["batch", str(path), "--output-dir", str(tmp_path / "out"), "--json"])
+    assert code == 1  # a result that could not be saved is a failure
+    payload = json.loads(capsys.readouterr().out)
+    by_name = {item["product_name"]: item for item in payload}
+    assert by_name["Broken Disk"]["error"] == "could not save: disk full"
+    assert by_name["Alpha"]["saved_path"] and by_name["Gamma"]["saved_path"]
+
+    code = cli.main(["batch", str(path), "--output-dir", str(tmp_path / "out2")])
+    assert code == 1
+    assert "could not save: disk full" in capsys.readouterr().out

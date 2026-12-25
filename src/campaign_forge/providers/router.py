@@ -36,7 +36,7 @@ from ..exceptions import (
 from ..logging_config import get_logger
 from .base import CompletionRequest, CompletionResponse, ModelClass, Provider
 from .openai_compat import OpenAICompatibleProvider
-from .profiles import ProviderProfile, custom_profile, get_profile, profile_for_base_url
+from .profiles import FAKE, ProviderProfile, custom_profile, get_profile, profile_for_base_url
 
 ProviderFactory = Callable[[ProviderProfile, "ResolvedRoute"], Provider]
 
@@ -92,6 +92,11 @@ class ProviderRouter:
         return self._global_profile.name
 
     @property
+    def simulated(self) -> bool:
+        """Whether the configured provider is the simulated one (``CF_PROVIDER=fake``)."""
+        return self._global_profile is FAKE
+
+    @property
     def secret_values(self) -> tuple[str, ...]:
         """The configured secrets, for redacting messages (never for display)."""
         return self._settings.secret_values()
@@ -138,7 +143,7 @@ class ProviderRouter:
         ``output_tokens`` is how long the answer may be. When the model would come
         from the profile's defaults and its per-request output cap is lower, the
         profile's strong model is used instead (same provider and tier), rather
-        than truncating the answer (D19). Explicitly configured models never change.
+        than truncating the answer (ADR-035). Explicitly configured models never change.
 
         Raises:
             ProviderNotAllowedError: if policy refuses the provider.
@@ -242,7 +247,6 @@ class ProviderRouter:
             f"No model configured for provider {profile.name!r}. Set CF_PROVIDER_MODELS "
             f'(e.g. {{"{profile.name}": "<model-id>"}}) or a per-agent override.'
         )
-        return model
 
     # ------------------------------------------------------------------ #
     # Calls
@@ -325,7 +329,7 @@ class ProviderRouter:
 
     def _default_factory(self, profile: ProviderProfile, route: ResolvedRoute) -> Provider:
         settings = self._settings
-        if profile.name == "fake":
+        if profile is FAKE:
             from .fake import FakeProvider
 
             return FakeProvider(model=route.model)

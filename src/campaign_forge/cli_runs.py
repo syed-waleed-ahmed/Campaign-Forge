@@ -1,4 +1,4 @@
-"""CLI commands for the 2.0 engine: agents, workflows, execute and run management.
+"""CLI commands for the workflow engine: plan, agents, workflows, execute and run management.
 
 Runs started with ``execute`` are checkpointed after every step: to JSON files in
 ``CF_RUNS_DIR`` (default ``outputs/runs``), or to the SQLite file ``CF_MEMORY_DB``
@@ -32,11 +32,12 @@ from rich.table import Table
 from .cli_memory import build_memory, load_brand
 from .config import Settings
 from .exceptions import ConfigurationError, MemoryStoreError
+from .exports import is_simulated
 from .loaders import load_briefs
 from .models import CampaignBrief
 from .orchestration.definition import WorkflowDefinition, load_definition, validate_definition
 from .orchestration.engine import RunResult
-from .orchestration.factory import build_engine as build_engine  # patched by tests
+from .orchestration.factory import build_engine
 from .orchestration.history import remember_run
 from .orchestration.planner import ExecutionPlan, LLMPlanner, RuleBasedPlanner
 from .orchestration.state import RunRecord, RunStatus
@@ -62,7 +63,7 @@ AUTO_WORKFLOW = "auto"
 
 
 def add_engine_commands(subparsers: Any, common: Any) -> None:
-    """Register the 2.0 subcommands. ``common`` adds the shared flags to a parser."""
+    """Register the workflow commands. ``common`` adds the shared flags to a parser."""
     agents = subparsers.add_parser("agents", help="Inspect registered agents")
     agents_sub = agents.add_subparsers(dest="agents_command", required=True)
     agents_list = agents_sub.add_parser("list", help="List registered agents")
@@ -295,7 +296,7 @@ def cmd_runs_list(args: argparse.Namespace, console: Console, settings: Settings
     if args.json:
         print(json.dumps([r.summary() for r in records], indent=2))
         return 0
-    table = Table(title=f"Runs in {settings.runs_dir}")
+    table = Table(title=f"Runs in {settings.runs_location}")
     table.add_column("Run", no_wrap=True)
     table.add_column("Workflow", overflow="fold")
     table.add_column("Status", no_wrap=True)
@@ -410,14 +411,14 @@ def _report(console: Console, result: RunResult, as_json: bool, settings: Settin
     _render(console, record, as_json)
     _remember(console, record, settings, quiet=as_json)
     if not as_json:
-        if any(e.data.get("provider") == "fake" for e in record.events):
+        if is_simulated(record):
             console.print("[yellow]SIMULATED: offline responder output, not a real model.[/yellow]")
         outputs = record.outputs()
         final = outputs.get("final_brief") or outputs.get("report")
         text = (final.data.get("text") or final.data.get("markdown")) if final else None
         if isinstance(text, str):
             console.print(Panel(Markdown(text), title="Final brief", border_style="cyan"))
-        console.print(f"[dim]Checkpoint: {settings.runs_dir} (run {record.run_id})[/dim]")
+        console.print(f"[dim]Checkpoint: {settings.runs_location} (run {record.run_id})[/dim]")
         if record.status is RunStatus.PAUSED:
             console.print(f"Resume with: campaign-forge runs resume {record.run_id}")
         if record.status is RunStatus.WAITING_FOR_APPROVAL:

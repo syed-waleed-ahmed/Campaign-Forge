@@ -32,7 +32,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from .exceptions import ConfigurationError
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-# Verified live on 2026-11-10; llama-3.1-8b-instant was retired by Groq (D11, ADR-028).
+# Verified live on 2026-11-10 (ADR-028).
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
 MAX_WORKERS = 64
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
@@ -48,6 +48,11 @@ SECRET_FIELDS: tuple[str, ...] = (
     "tavily_api_key",
     "api_keys",
 )
+
+
+def _comma_list(raw: str) -> tuple[str, ...]:
+    """The parts of a comma-separated setting: trimmed, no blanks, no repeats, in order."""
+    return tuple(dict.fromkeys(part.strip() for part in raw.split(",") if part.strip()))
 
 
 class AgentRoute(BaseModel):
@@ -145,12 +150,12 @@ class Settings(BaseSettings):
     #: Remember completed CLI runs as searchable campaign history.
     memory_history: bool = True
 
-    # --- Streamlit app (Session 6) ------------------------------------------
+    # --- Streamlit app ------------------------------------------------------
     #: ``demo``: simulated output, nothing stored on the server (the public default,
     #: ADR-008). ``local``: your configured provider, run store and memory.
     ui_mode: Literal["demo", "local"] = "demo"
 
-    # --- API (Session 7, ADR-034) -------------------------------------------
+    # --- API (ADR-034) ------------------------------------------------------
     #: Comma-separated API keys. Each key is its own tenant. Without keys, every
     #: protected endpoint answers 401: the API is closed by default.
     api_keys: SecretStr | None = None
@@ -160,7 +165,7 @@ class Settings(BaseSettings):
     #: Background runs executing at once in one API process.
     api_max_active_runs: int = Field(default=4, ge=1, le=64)
 
-    # --- Public demo: live mode (Session 9, ADR-037) ------------------------
+    # --- Public demo: live mode (ADR-037) -----------------------------------
     #: Offer live runs on the deployment's own Groq key (the owner's). Off by
     #: default: the owner opts in, and every cap below applies.
     live_owner_key: bool = False
@@ -223,29 +228,23 @@ class Settings(BaseSettings):
 
     @property
     def api_key_values(self) -> tuple[str, ...]:
-        """``CF_API_KEYS`` parsed (comma-separated, blanks dropped, de-duplicated)."""
-        raw = self.secret("api_keys") or ""
-        return tuple(dict.fromkeys(k.strip() for k in raw.split(",") if k.strip()))
+        """The keys in ``CF_API_KEYS``."""
+        return _comma_list(self.secret("api_keys") or "")
+
+    @property
+    def runs_location(self) -> Path:
+        """Where runs are stored: the SQLite file, or the folder with one JSON file per run."""
+        return self.memory_db if self.run_store == "sqlite" else self.runs_dir
 
     @property
     def research_tool_names(self) -> tuple[str, ...]:
-        """``CF_RESEARCH_TOOLS`` parsed (comma-separated; empty disables research tools)."""
-        names: list[str] = []
-        for raw in self.research_tools.split(","):
-            name = raw.strip().lower()
-            if name and name not in names:
-                names.append(name)
-        return tuple(names)
+        """The tools in ``CF_RESEARCH_TOOLS``. None of them: research tools are off."""
+        return _comma_list(self.research_tools.lower())
 
     @property
     def fallback_provider_names(self) -> tuple[str, ...]:
-        """``CF_FALLBACK_PROVIDERS`` parsed into an ordered, de-duplicated tuple."""
-        names: list[str] = []
-        for raw in self.fallback_providers.split(","):
-            name = raw.strip().lower()
-            if name and name not in names:
-                names.append(name)
-        return tuple(names)
+        """The providers in ``CF_FALLBACK_PROVIDERS``, in the order they are tried."""
+        return _comma_list(self.fallback_providers.lower())
 
 
 class _IsolatedSettings(Settings):

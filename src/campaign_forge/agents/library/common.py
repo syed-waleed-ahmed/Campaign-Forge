@@ -1,4 +1,4 @@
-"""Shared machinery for the 2.0 agent library.
+"""Shared machinery of the agent library.
 
 :class:`StructuredAgent` implements the whole agent contract once:
 
@@ -28,15 +28,40 @@ from ...domain.artifacts import Artifact, ProducedBy
 from ...domain.brand import BRAND_KIND, BrandProfile
 from ...domain.provenance import Claim, Evidence
 from ...domain.review import REVIEW_FEEDBACK_INPUT, REVIEW_KIND, ReviewResult
+from ...domain.sources import SOURCES_KIND, SourceBundle
 from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
-from ..schemas import BRIEF_KIND, MODELS_BY_KIND
+from ..schemas import (
+    AUDIENCE_KIND,
+    BRIEF_KIND,
+    CORE_COPY_KIND,
+    KEYWORDS_KIND,
+    MODELS_BY_KIND,
+    POSITIONING_KIND,
+)
 
-FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
 BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
+OPTIONAL_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, required=False)
+AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND)
+OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
+POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
+OPTIONAL_POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND, required=False)
+COPY = InputSpec(name="copy", kind=CORE_COPY_KIND)
+OPTIONAL_COPY = InputSpec(name="copy", kind=CORE_COPY_KIND, required=False)
+KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND)
+OPTIONAL_KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND, required=False)
 OPTIONAL_BRAND = InputSpec(name="brand", kind=BRAND_KIND, required=False)
+OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
+_FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
+
+#: Characters of the user's own documents that go into one request.
+MAX_SOURCE_CHARS = 6000
+#: Data fields that hold values written by code (labels, numbers), not content.
+_WRITTEN_BY_CODE = frozenset(
+    {"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"}
+)
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
 
@@ -64,7 +89,7 @@ def make_spec(
         description=description,
         category=category,
         capabilities=capabilities,
-        inputs=inputs + ((FEEDBACK,) if reviewable else ()),
+        inputs=inputs + ((_FEEDBACK,) if reviewable else ()),
         output_kind=output_kind,
         model_class=model_class,
         allowed_tools=allowed_tools,
@@ -98,15 +123,64 @@ def framed_brand(inputs: Mapping[str, Artifact]) -> str:
     return f"Brand profile:\n{frame_untrusted(brand.digest(), label='brand profile')}\n\n"
 
 
+def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
+    """The user's own documents, framed as data, or "" when there are none."""
+    text = _source_text(inputs)
+    if not text.strip():
+        return ""
+    return f"Your source material:\n{frame_untrusted(text[:limit], label='user sources')}\n\n"
+
+
+def source_notes(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> tuple[str, ...]:
+    """A step note when :func:`framed_sources` shows the model only the start."""
+    size = len(_source_text(inputs))
+    if size <= limit:
+        return ()
+    return (f"read the first {limit:,} of {size:,} characters of your sources",)
+
+
+def _source_text(inputs: Mapping[str, Artifact]) -> str:
+    if "sources" not in inputs:
+        return ""
+    bundle = inputs["sources"].as_model(SourceBundle)
+    return "\n\n".join(f"[{d.name}]\n{d.content}" for d in bundle.documents)
+
+
+def content_of(artifact: Artifact) -> Any:
+    """The payload as its output contract (``None`` for a kind without one)."""
+    model = MODELS_BY_KIND.get(artifact.kind)
+    return artifact.as_model(model) if model is not None else None
+
+
 def digest(artifact: Artifact) -> str:
     """A compact text summary of any library artifact (falls back to its JSON keys)."""
-    model = MODELS_BY_KIND.get(artifact.kind)
-    if model is not None:
-        value = artifact.as_model(model)
-        summary = getattr(value, "digest", None)
-        if callable(summary):
-            return str(summary())
-    return ", ".join(sorted(artifact.data))
+    summary = getattr(content_of(artifact), "digest", None)
+    return str(summary()) if callable(summary) else ", ".join(sorted(artifact.data))
+
+
+def rendered(artifact: Artifact) -> str | None:
+    """The deliverable in Markdown (``None`` when its contract does not render one)."""
+    to_markdown = getattr(content_of(artifact), "to_markdown", None)
+    return str(to_markdown()) if callable(to_markdown) else None
+
+
+def content_text(data: Any) -> str:
+    """Every content string in an artifact's data, skipping fields written by code."""
+    parts: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, Mapping):
+            for key, item in value.items():
+                if key not in _WRITTEN_BY_CODE:
+                    walk(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+
+    walk(data)
+    return "\n".join(parts)
 
 
 def context(inputs: Mapping[str, Artifact], *names: str) -> str:
@@ -136,23 +210,36 @@ def feedback_section(inputs: Mapping[str, Artifact]) -> str:
     )
 
 
-def produced_by(spec: AgentSpec, responses: tuple[CompletionResponse, ...]) -> ProducedBy:
+def agent_output(
+    spec: AgentSpec,
+    value: BaseModel,
+    responses: Sequence[CompletionResponse],
+    *,
+    notes: Sequence[str] = (),
+    claims: tuple[Claim, ...] = (),
+    evidence: tuple[Evidence, ...] = (),
+) -> AgentOutput:
+    """``value`` as the agent's artifact, with the model calls behind it as provenance."""
     last = responses[-1] if responses else None
-    return ProducedBy(
-        agent_id=spec.id,
-        agent_version=spec.version,
-        prompt_version=spec.prompt_version,
-        provider=last.provider if last else None,
-        model=last.model if last else None,
-        fallback_from=next((r.fallback_from for r in responses if r.fallback_from), None),
-    )
-
-
-def total_usage(responses: tuple[CompletionResponse, ...]) -> TokenUsage:
     usage = TokenUsage()
     for response in responses:
         usage = usage + response.usage
-    return usage
+    artifact = Artifact.from_model(
+        spec.output_kind,
+        value,
+        produced_by=ProducedBy(
+            agent_id=spec.id,
+            agent_version=spec.version,
+            prompt_version=spec.prompt_version,
+            provider=last.provider if last else None,
+            model=last.model if last else None,
+            fallback_from=next((r.fallback_from for r in responses if r.fallback_from), None),
+        ),
+        claims=claims,
+        usage=usage,
+        evidence=evidence,
+    )
+    return AgentOutput(artifact=artifact, notes=tuple(notes))
 
 
 class StructuredAgent(ABC):
@@ -207,32 +294,11 @@ class StructuredAgent(ABC):
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
-        artifact = Artifact.from_model(
-            self.spec.output_kind,
+        return agent_output(
+            self.spec,
             value,
-            produced_by=produced_by(self.spec, result.responses),
+            result.responses,
+            notes=all_notes,
             claims=claims,
-            usage=result.usage,
             evidence=tuple(e for e in evidence if e.id in cited),
         )
-        return AgentOutput(artifact=artifact, notes=tuple(all_notes))
-
-
-__all__ = [
-    "BRIEF",
-    "FEEDBACK",
-    "OPTIONAL_BRAND",
-    "AgentCategory",
-    "InputSpec",
-    "StructuredAgent",
-    "brand_of",
-    "brief_of",
-    "context",
-    "digest",
-    "feedback_section",
-    "framed_brand",
-    "framed_brief",
-    "make_spec",
-    "produced_by",
-    "total_usage",
-]

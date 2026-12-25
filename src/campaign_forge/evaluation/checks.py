@@ -9,7 +9,6 @@ ship as is.
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
@@ -20,25 +19,23 @@ from pydantic import ValidationError
 
 from ..agents.schemas import (
     ADS_KIND,
+    ARTICLE_KIND,
     AUDIENCE_KIND,
     COMPETITORS_KIND,
     CORE_COPY_KIND,
     EMAIL_KIND,
     FACT_CHECK_KIND,
-    MARKET_KIND,
-    MODELS_BY_KIND,
-    POSITIONING_KIND,
-    REPORT_DIVIDER,
-    REPORT_KIND,
-    SOCIAL_KIND,
-)
-from ..agents.schemas_wave2 import (
-    ARTICLE_KIND,
     FUNNEL_KIND,
     GROWTH_KIND,
     LANDING_KIND,
+    MARKET_KIND,
+    MODELS_BY_KIND,
+    POSITIONING_KIND,
     PRODUCT_COPY_KIND,
+    REPORT_DIVIDER,
+    REPORT_KIND,
     REPURPOSED_KIND,
+    SOCIAL_KIND,
 )
 from ..domain.artifacts import Artifact
 from ..domain.brand import BRAND_KIND
@@ -284,9 +281,3 @@ def _first_error(exc: ValidationError) -> str:
     where = ".".join(str(p) for p in first["loc"]) or "payload"
     more = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
     return f"{where}: {first['msg']}{more}"
-
-
-def dumps_compact(data: Any, limit: int = 3000) -> str:
-    """Compact JSON for prompts, clipped to ``limit`` characters."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return text if len(text) <= limit else text[: limit - 3] + "..."

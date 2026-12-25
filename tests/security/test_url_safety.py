@@ -178,12 +178,10 @@ def test_size_type_status_and_network_limits() -> None:
         _fetcher(blank, respect_robots=False).fetch_text("https://site.test/")
 
     def plain(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text="plain notes", headers={"content-type": "text/plain"})
+        return httpx.Response(200, text="\n\ta\tb \n", headers={"content-type": "text/plain"})
 
-    assert (
-        _fetcher(plain, respect_robots=False).fetch_text("https://site.test/n.txt")[2]
-        == "plain notes"
-    )
+    _, _, text = _fetcher(plain, respect_robots=False).fetch_text("https://site.test/n.txt")
+    assert text == "\ta\tb"  # an outer tab is an empty cell of a table
 
 
 def test_html_to_text_handles_structure() -> None:

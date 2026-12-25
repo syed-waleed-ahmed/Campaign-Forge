@@ -1,10 +1,10 @@
-"""Behavioural tests for the workflow engine (every rule in docs/ARCHITECTURE.md T5 / T6)."""
+"""Behavioural tests for the workflow engine (the rules in docs/ARCHITECTURE.md)."""
 
 from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import pytest
 
@@ -12,6 +12,7 @@ from campaign_forge.core import (
     AgentLimits,
     AgentOutput,
     BudgetLimits,
+    Event,
     EventType,
     InputSpec,
     RunContext,
@@ -28,7 +29,9 @@ from campaign_forge.exceptions import (
 )
 from campaign_forge.orchestration import (
     Condition,
+    InMemoryRunStore,
     ReviewSpec,
+    RunRecord,
     RunStatus,
     SkipReason,
     StepStatus,
@@ -274,7 +277,7 @@ def test_wall_clock_budget_pauses_between_steps() -> None:
         return "x"
 
     engine, _ = make_engine(make_agent("a", behaviour=advance), make_agent("b", behaviour=advance))
-    engine._clock = lambda: clock["now"]  # noqa: SLF001
+    engine._clock = lambda: clock["now"]
     definition = workflow(
         step("a", "a"), step("b", "b", after=("a",)), limits=BudgetLimits(max_wall_seconds=50)
     )
@@ -352,6 +355,79 @@ def test_cancelling_stored_runs() -> None:
     assert cancelled.status is RunStatus.CANCELLED
     with pytest.raises(RunStateError, match="already cancelled"):
         engine.cancel(paused.record.run_id)
+
+
+class _WatchedStore(InMemoryRunStore):
+    """Calls ``before_save`` first, like a request that arrives at that moment."""
+
+    before_save: Callable[[RunRecord], None] | None = None
+
+    def save(self, record: RunRecord) -> None:
+        hook, self.before_save = self.before_save, None
+        if hook is not None:
+            hook(record)
+        super().save(record)
+
+
+def test_a_cancel_right_after_the_first_checkpoint_is_not_lost() -> None:
+    agent = make_agent("a")
+    store = _WatchedStore()
+    engine, _ = make_engine(agent, store=store)
+
+    def on_first_save(record: RunRecord) -> None:
+        InMemoryRunStore.save(store, record)
+        engine.cancel(record.run_id)
+
+    store.before_save = on_first_save
+    result = engine.start(workflow(step("a", "a")), topic())
+    assert result.status is RunStatus.CANCELLED and agent.calls == []
+    assert engine.get(result.record.run_id).status is RunStatus.CANCELLED
+
+
+def test_a_cancel_right_after_a_resume_is_not_lost() -> None:
+    fake = FakeProvider("ok", failures=[QuotaExhaustedError("tokens per day")])
+    store = _WatchedStore()
+    engine, _ = make_engine(make_agent("a"), provider=fake, store=store)
+    run_id = engine.start(workflow(step("a", "a")), topic()).record.run_id
+
+    def on_first_save(record: RunRecord) -> None:
+        InMemoryRunStore.save(store, record)
+        engine.cancel(record.run_id)
+
+    store.before_save = on_first_save
+    assert engine.resume(run_id).status is RunStatus.CANCELLED
+    assert engine.get(run_id).status is RunStatus.CANCELLED
+
+
+def test_a_cancel_that_comes_too_late_does_not_report_a_cancelled_run() -> None:
+    engine, _ = make_engine(make_agent("a"))
+    asked: list[str] = []
+    answers: list[RunStatus] = []
+
+    def cancel_when_finished(event: Event) -> None:
+        if event.type is EventType.RUN_FINISHED and not asked:
+            asked.append(event.run_id)
+            answers.append(engine.cancel(event.run_id).status)
+
+    engine.events.subscribe(cancel_when_finished)
+    result = engine.start(workflow(step("a", "a")), topic())
+    assert answers == [RunStatus.RUNNING]  # the last checkpoint is not written yet
+    assert result.status is engine.get(result.record.run_id).status is RunStatus.COMPLETED
+
+
+def test_a_run_cannot_continue_while_it_is_being_cancelled() -> None:
+    fake = FakeProvider("ok", failures=[QuotaExhaustedError("tokens per day")])
+    store = _WatchedStore()
+    engine, _ = make_engine(make_agent("a"), provider=fake, store=store)
+    run_id = engine.start(workflow(step("a", "a")), topic()).record.run_id
+
+    def resume_too(record: RunRecord) -> None:
+        with pytest.raises(RunStateError):
+            engine.resume(run_id)
+
+    store.before_save = resume_too
+    assert engine.cancel(run_id).status is RunStatus.CANCELLED
+    assert engine.get(run_id).status is RunStatus.CANCELLED
 
 
 # --------------------------------------------------------------------------- #
@@ -485,7 +561,7 @@ def test_run_until_settled_never_resumes_budget_pauses() -> None:
 
 
 def test_run_until_settled_never_resumes_an_exhausted_quota() -> None:
-    """D18: a daily quota's short hint frees room for about one call; resuming only crawls."""
+    """A daily quota's short hint frees room for about one call; resuming only crawls."""
     fake = FakeProvider("ok", failures=[QuotaExhaustedError("tokens per day", resume_after=77.0)])
     engine, _ = make_engine(make_agent("a"), provider=fake)
     paused = engine.start(workflow(step("a", "a")), topic())

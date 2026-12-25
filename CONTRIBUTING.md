@@ -75,13 +75,12 @@ changes on 3.11 too if you can. The look lives in `.streamlit/config.toml` (colo
 type, and the Archivo font the app serves from `app/static/fonts/`), in `app/style.css`
 (the one rule the theme cannot express) and, for the workflow graph, in
 `src/campaign_forge/ui/views.py`. Keep text at 4.5:1 and control borders at 3:1 in both
-themes ([`ACCESSIBILITY.md`](ACCESSIBILITY.md)).
+themes ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)).
 
-The `pytest` suite is fully mocked and proves the plumbing; the eval harness in
-`evals/` measures real-world behaviour on a diverse, adversarial brief corpus
-(see [`evals/README.md`](evals/README.md)). Run the offline smoke on every
-change, and a live run (`python evals/run_eval.py`) when you touch prompts,
-parsing, or the workflow.
+The `pytest` suite uses fake providers; the eval harness in `evals/` runs whole
+workflows on unusual and adversarial briefs (see [`evals/README.md`](evals/README.md)).
+Run it offline on every change, and live (`python evals/run_eval.py`) when you touch
+prompts, parsing or a workflow.
 
 ## Coding standards
 
@@ -103,32 +102,23 @@ parsing, or the workflow.
 
 ## Adding a new agent
 
-There are two paths. New agents should use the 2.0 contract; the workflow
-engine runs them (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), Part II).
-
-**v1 pipeline agent** (what `campaign-forge run` and `batch` use):
-
-1. Subclass `BaseAgent` in `src/campaign_forge/agents/`.
-2. Set the `name` and `system_prompt` class attributes (the base class enforces
-   this at class-creation time).
-3. Implement `run(...)`, using `self._generate(...)` for model calls and the
-   helpers in `parsing.py` for structured output. Wrap user-supplied or
-   model-generated content with `self._data(content, label)` so it is framed
-   as untrusted data.
-4. Wire the agent into `CampaignWorkflow` and add tests using `FakeLLM`.
-
-**2.0 agent** (registry-based):
-
 1. Define a class with a `spec: ClassVar[AgentSpec]` and a
-   `run(inputs, ctx) -> AgentOutput` method.
+   `run(inputs, ctx) -> AgentOutput` method. `StructuredAgent` in
+   `src/campaign_forge/agents/library/common.py` does most of this for an agent that
+   returns one JSON payload.
 2. Make every model call through `ctx.complete(...)` or
-   `ctx.complete_structured(...)`. These are budgeted, routed and recorded.
-3. Register the class with `registry.register`, or ship it from another
-   package through the `campaign_forge.agents` entry-point group.
+   `ctx.complete_structured(...)`. These are budgeted, routed and recorded. Frame
+   text from users, tools or models with `frame_untrusted(...)`.
+3. Put its output contract in `src/campaign_forge/agents/schemas/` and add the class to
+   `LIBRARY_AGENTS`, or ship it from another package through the
+   `campaign_forge.agents` entry-point group.
 4. Use it in a `WorkflowDefinition` (a built-in template, or a JSON file
    checked with `campaign-forge workflows validate`).
-5. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md),
-   section 1, and test it with `FakeProvider` (see `tests/orchestration_helpers.py`).
+5. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
+   and test it with `FakeProvider` (see `tests/agent_helpers.py`).
+
+The four agents of version 1 (`BaseAgent` and its subclasses) are kept for the
+`run` and `batch` commands and the 1.x Python API. New agents do not use them.
 
 The import layers in `tests/security/test_architecture.py` apply to all code: a
 module may import only from its own layer or a lower one.

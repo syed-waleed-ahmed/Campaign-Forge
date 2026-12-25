@@ -7,7 +7,7 @@ demonstration whose output is labeled simulated wherever it is shown.
 
 from __future__ import annotations
 
-from ..config import Settings
+from ..config import Settings, isolated_settings
 from ..evaluation.offline import OfflineSearch, offline_responder
 from ..providers.fake import FakeProvider
 from ..providers.router import ProviderRouter
@@ -20,7 +20,7 @@ from .templates import default_registry
 def build_engine(settings: Settings) -> WorkflowEngine:
     """Built-in plus plugin agents, the configured provider, and the configured run store."""
     router = ProviderRouter(settings)
-    if router.global_provider == "fake":
+    if router.simulated:
         router.add_provider("fake", FakeProvider(offline_responder))
         tools = ToolBox([OfflineSearch()])
     else:
@@ -47,7 +47,9 @@ def live_engine(settings: Settings) -> WorkflowEngine:
 def simulated_engine() -> WorkflowEngine:
     """A key-free, network-free engine: the offline responder, simulated search, runs kept
     in memory (the web app's demo mode and offline benchmarks)."""
-    settings = Settings(_env_file=None, provider="fake")
+    # Isolated: an override in the environment (CF_AGENT_OVERRIDES) could route an agent
+    # to a real provider, with the deployment's key.
+    settings = isolated_settings(provider="fake")
     router = ProviderRouter(settings)
     router.add_provider("fake", FakeProvider(offline_responder))
     return WorkflowEngine(

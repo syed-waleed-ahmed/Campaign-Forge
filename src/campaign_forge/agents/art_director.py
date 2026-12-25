@@ -37,8 +37,7 @@ class ArtDirectorAgent(BaseAgent):
         The model is asked for JSON (``{"image_prompts": [...]}``). If it ignores
         that, a numbered or bulleted list is parsed instead, so a formatting slip
         never loses the whole result. A response with no usable prompt at all is
-        re-requested once, then raises. Before 2.0 it was silently accepted as
-        success (defect D3).
+        re-requested once, then raises.
 
         Raises:
             OutputParsingError: if no usable prompt is produced after one repair attempt.

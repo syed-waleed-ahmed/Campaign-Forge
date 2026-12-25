@@ -217,8 +217,8 @@ class SqliteMemoryStore:
     def _find_brand(stored: dict[str, str], name: str) -> str | None:
         """The key of the stored brand called ``name``: this exact name, or one like it.
 
-        Names are compared, not keys: versions up to 2.1.3 dropped letters such as "ü"
-        from the key, and could store two spellings of a name as two brands.
+        Names are compared, not keys: versions up to 2.1.3 dropped letters such as an
+        umlaut from the key, and could store two spellings of a name as two brands.
         """
         slug = brand_slug(name)
         alike = [key for key, other in stored.items() if brand_slug(other) == slug]

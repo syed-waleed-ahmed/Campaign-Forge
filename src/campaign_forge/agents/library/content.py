@@ -1,20 +1,18 @@
-"""Content agents (wave 1): core copy, ads, social calendar and email sequence."""
+"""Content agents of a campaign: core copy, ads, social calendar and email sequence."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ..schemas import (
     ADS_KIND,
-    AUDIENCE_KIND,
     CORE_COPY_KIND,
     EMAIL_KIND,
     PLATFORM_LIMITS,
-    POSITIONING_KIND,
     SOCIAL_KIND,
     AdPack,
     CoreCopy,
@@ -25,8 +23,11 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
+    COPY,
+    OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
-    AgentCategory,
+    OPTIONAL_POSITIONING,
+    POSITIONING,
     StructuredAgent,
     brand_of,
     brief_of,
@@ -35,11 +36,6 @@ from .common import (
     framed_brief,
     make_spec,
 )
-
-POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
-OPTIONAL_POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND, required=False)
-OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
-COPY = InputSpec(name="copy", kind=CORE_COPY_KIND)
 
 
 def _limits_text(channels: list[str]) -> str:

@@ -13,10 +13,23 @@ from campaign_forge.agents import (
     ManagerAgent,
     ResearchAgent,
 )
+from campaign_forge.agents.manager import MIN_BRIEF_WORDS, check_brief
 from campaign_forge.exceptions import OutputParsingError
 from campaign_forge.models import CampaignBrief, CopyContent
 
-from .conftest import COPY_PAYLOAD, FakeLLM
+from .conftest import COPY_PAYLOAD, MANAGER_TEXT, FakeLLM
+
+
+class _ScriptedLLM(FakeLLM):
+    """Returns scripted answers in order, recording every prompt."""
+
+    def __init__(self, *answers: str) -> None:
+        super().__init__()
+        self._answers = list(answers)
+
+    def complete(self, system_prompt: str, user_prompt: str, *, json_mode: bool = False) -> str:
+        self.calls.append((system_prompt, user_prompt, json_mode))
+        return self._answers.pop(0)
 
 
 def test_research_agent_returns_text(sample_brief: CampaignBrief, fake_llm: FakeLLM) -> None:
@@ -107,3 +120,59 @@ def test_base_agent_requires_name_and_prompt() -> None:
 
         class BrokenAgent(BaseAgent):
             pass
+
+
+def test_empty_image_prompts_are_repaired_once_then_fail(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    llm = _ScriptedLLM('{"image_prompts": []}', '{"image_prompts": []}')
+    with pytest.raises(OutputParsingError, match="no usable image prompts"):
+        ArtDirectorAgent(llm).run(sample_brief, "research", sample_copy)  # type: ignore[arg-type]
+    assert len(llm.calls) == 2
+
+
+def test_repair_recovers_image_prompts(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    good = '{"image_prompts": ["A teal bottle on a sunlit beach, vibrant mood"]}'
+    llm = _ScriptedLLM("{}", good)
+    prompts = ArtDirectorAgent(llm).run(sample_brief, "research", sample_copy)  # type: ignore[arg-type]
+    assert prompts == ["A teal bottle on a sunlit beach, vibrant mood"]
+    assert "no usable image prompts" in llm.calls[1][1]
+
+
+def test_check_brief_tells_a_degenerate_brief_from_a_partial_one() -> None:
+    assert check_brief("ok").degenerate
+    good = check_brief(MANAGER_TEXT)
+    assert not good.degenerate and good.missing_sections == ()
+    partial = check_brief("# Brief\n\n## Overview\n" + "word " * MIN_BRIEF_WORDS)
+    assert not partial.degenerate
+    assert "Deliverables" in partial.missing_sections
+    assert any("missing" in p for p in partial.problems())
+
+
+def test_degenerate_brief_is_repaired_once_then_fails(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    llm = _ScriptedLLM("ok", "still ok")
+    with pytest.raises(OutputParsingError, match="unusable"):
+        ManagerAgent(llm).run(sample_brief, "research", sample_copy, ["p1"])  # type: ignore[arg-type]
+    assert "no Markdown section headings" in llm.calls[1][1]
+
+
+def test_repair_recovers_a_full_brief(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    llm = _ScriptedLLM("ok", MANAGER_TEXT)
+    result = ManagerAgent(llm).run(sample_brief, "research", sample_copy, ["p1"])  # type: ignore[arg-type]
+    assert result == MANAGER_TEXT
+
+
+def test_brief_missing_a_section_is_accepted_after_repair(
+    sample_brief: CampaignBrief, sample_copy: CopyContent
+) -> None:
+    partial = "# Brief\n\n## Overview\n" + "word " * MIN_BRIEF_WORDS
+    llm = _ScriptedLLM(partial, partial)
+    result = ManagerAgent(llm).run(sample_brief, "research", sample_copy, [])  # type: ignore[arg-type]
+    assert result == partial
+    assert len(llm.calls) == 2

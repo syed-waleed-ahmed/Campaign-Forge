@@ -6,7 +6,7 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 - **Web app** (the public demo and `streamlit run app/streamlit_app.py`): current desktop versions of Chrome, Edge, Firefox and Safari. The app is built on [Streamlit](https://streamlit.io/), so keyboard navigation, focus handling and screen-reader support are largely Streamlit's own.
 - **CLI:** any terminal. Output is plain text and Markdown. `--json` gives machine-readable output for other tools, including screen-reader workflows.
-- **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`docs/openapi.json`](docs/openapi.json).
+- **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`openapi.json`](openapi.json).
 
 ## What is in place
 

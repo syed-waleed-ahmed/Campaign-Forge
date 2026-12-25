@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import logging
+
+import pytest
+
 from campaign_forge.config import Settings
+from campaign_forge.exceptions import ConfigurationError
 from campaign_forge.models import CampaignBrief, CampaignResult
 from campaign_forge.workflow import BatchItemResult, CampaignWorkflow
 
@@ -83,3 +88,27 @@ def test_empty_batch_returns_empty_list(settings: Settings, fake_llm: FakeLLM) -
 def test_batch_item_result_ok_property() -> None:
     ok_item = BatchItemResult(index=0, brief=_brief("X"), result=None, error="boom")
     assert ok_item.ok is False
+
+
+def test_batch_rejects_invalid_worker_counts(settings: Settings) -> None:
+    workflow = CampaignWorkflow(settings, llm=FakeLLM())  # type: ignore[arg-type]
+    for workers in (0, 65):
+        with pytest.raises(ConfigurationError, match="max_workers"):
+            workflow.run_batch([], max_workers=workers)
+
+
+def test_failing_callback_does_not_lose_batch_results(
+    settings: Settings, sample_brief: CampaignBrief, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken_progress(_item: object) -> None:
+        raise RuntimeError("progress UI crashed")
+
+    workflow = CampaignWorkflow(settings, llm=FakeLLM())  # type: ignore[arg-type]
+    logger = logging.getLogger("campaign_forge")
+    logger.addHandler(caplog.handler)
+    try:
+        results = workflow.run_batch([sample_brief, sample_brief], on_result=broken_progress)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert [item.ok for item in results] == [True, True]
+    assert "on_result callback failed" in caplog.text

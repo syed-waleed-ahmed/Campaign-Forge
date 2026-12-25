@@ -1,0 +1,305 @@
+"""Contracts of the campaign content: core copy, ads, social calendar and email sequence."""
+
+from __future__ import annotations
+
+import re
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+
+from ...domain.brand import term_counts
+from ..fields import (
+    LeftOut,
+    Long,
+    Short,
+    Text,
+    cell,
+    clip,
+    context_of,
+    left_out_markdown,
+    may_leave_out,
+)
+
+CORE_COPY_KIND = "content.core_copy@1"
+ADS_KIND = "content.ads@1"
+SOCIAL_KIND = "content.social@1"
+EMAIL_KIND = "content.email_sequence@1"
+_HASHTAG_RE = re.compile(r"[^\w]+", re.UNICODE)
+
+
+class CoreCopy(BaseModel):
+    tagline: Short
+    primary_message: Long
+    headlines: list[Short] = Field(min_length=3, max_length=5)
+    body_copy: Long
+    call_to_action: Short
+
+    @model_validator(mode="after")
+    def _no_banned_terms(self, info: ValidationInfo) -> CoreCopy:
+        """With a brand in play (validation context ``banned_terms``), banned terms are errors."""
+        banned = context_of(info).get("banned_terms") or ()
+        used = sorted(term for term, n in term_counts(self.text(), banned).items() if n)
+        if used:
+            raise ValueError(
+                f"the copy uses the brand's banned term(s) {', '.join(map(repr, used))}; "
+                "rewrite it without them"
+            )
+        return self
+
+    def text(self) -> str:
+        """Every line of copy, for vocabulary checks."""
+        parts = [self.tagline, self.primary_message, *self.headlines, self.body_copy]
+        return "\n".join([*parts, self.call_to_action])
+
+    def digest(self) -> str:
+        return (
+            f"Tagline: {self.tagline}\nPrimary message: {clip(self.primary_message, 300)}\n"
+            f"Headlines: {' | '.join(self.headlines)}\nCall to action: {self.call_to_action}"
+        )
+
+    def to_markdown(self) -> str:
+        headlines = "\n".join(f"- {h}" for h in self.headlines)
+        return (
+            f"**Tagline:** {self.tagline}\n\n**Primary message:** {self.primary_message}\n\n"
+            f"**Headlines:**\n{headlines}\n\n**Body copy:** {self.body_copy}\n\n"
+            f"**Call to action:** {self.call_to_action}"
+        )
+
+
+#: X refuses a longer post.
+X_POST_LIMIT = 280
+
+#: Character limits by platform. "hard" limits are enforced (the repair loop asks
+#: the model to shorten); "recommended" limits only produce warnings. These are the
+#: commonly documented limits; verify a platform's current rules before publishing.
+PLATFORM_LIMITS: dict[str, dict[str, tuple[int, Literal["hard", "recommended"]]]] = {
+    "google_search": {"headline": (30, "hard"), "description": (90, "hard")},
+    "meta": {"headline": (40, "recommended"), "primary_text": (125, "recommended")},
+    "linkedin": {"headline": (70, "recommended"), "primary_text": (150, "recommended")},
+    "x": {"primary_text": (X_POST_LIMIT, "hard")},
+    "tiktok": {"primary_text": (100, "recommended")},
+}
+
+
+def platform_key(name: str) -> str | None:
+    """Map a free-form platform or channel name to a key in :data:`PLATFORM_LIMITS`."""
+    value = name.casefold()
+    if "google" in value or value in {"search", "sem", "ppc"}:
+        return "google_search"
+    if any(k in value for k in ("facebook", "instagram", "meta")):
+        return "meta"
+    if "linkedin" in value:
+        return "linkedin"
+    if value in {"x", "twitter", "x (twitter)"} or "twitter" in value:
+        return "x"
+    if "tiktok" in value:
+        return "tiktok"
+    return None
+
+
+#: A pack with fewer ads than this is refused, also when others were left out.
+MIN_ADS = 2
+#: At most this many channels get ads (2 variants each fits the 12-variant pack).
+MAX_AD_CHANNELS = 6
+
+
+def ad_channels(channels: list[str]) -> list[str]:
+    """The channels that get ads: ad-capable platforms first, at most :data:`MAX_AD_CHANNELS`.
+
+    Chosen by code so the prompt and the output contract can never disagree.
+    """
+    capable = [c for c in channels if platform_key(c) is not None]
+    others = [c for c in channels if platform_key(c) is None]
+    return (capable + others)[:MAX_AD_CHANNELS]
+
+
+class AdVariant(BaseModel):
+    platform: Short
+    headline: Text
+    primary_text: Long
+    description: str = Field(default="", max_length=800)
+    call_to_action: Short
+    warnings: list[str] = Field(default_factory=list)
+
+    def over(self, kind: Literal["hard", "recommended"]) -> list[str]:
+        """The fields over a limit of this kind, as "headline is 31 characters; ..."."""
+        limits = PLATFORM_LIMITS.get(platform_key(self.platform) or "", {})
+        return [
+            f"{field} is {length} characters; the limit is {limit}"
+            for field, (limit, limit_kind) in limits.items()
+            if limit_kind == kind and (length := len(str(getattr(self, field)))) > limit
+        ]
+
+
+class AdPack(BaseModel):
+    variants: list[AdVariant] = Field(min_length=MIN_ADS, max_length=12)
+    left_out: LeftOut = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_limits(self, info: ValidationInfo) -> AdPack:
+        kept = [v for v in self.variants if not v.over("hard")]
+        if len(kept) < len(self.variants):
+            if not may_leave_out(info) or len(kept) < MIN_ADS:
+                raise ValueError(
+                    "shorten these fields: "
+                    + "; ".join(
+                        f"variant {number} ({v.platform}) {problem}"
+                        for number, v in enumerate(self.variants, 1)
+                        for problem in v.over("hard")
+                    )
+                )
+            self.left_out = [
+                f'{v.platform} ad "{clip(v.headline, 80)}": {"; ".join(problems)}'
+                for v in self.variants
+                if (problems := v.over("hard"))
+            ]
+            self.variants = kept
+        for number, variant in enumerate(self.variants, 1):
+            variant.warnings = [
+                f"variant {number} ({variant.platform}) {problem} (recommended)"
+                for problem in variant.over("recommended")
+            ]
+        return self
+
+    def digest(self) -> str:
+        return "\n".join(f"- {v.platform}: {clip(v.headline, 80)}" for v in self.variants)
+
+    def to_markdown(self) -> str:
+        rows = "\n".join(
+            f"| {cell(v.platform)} | {cell(v.headline)} | {cell(v.primary_text)} | "
+            f"{cell(v.call_to_action)} | {cell('; '.join(v.warnings)) or '-'} |"
+            for v in self.variants
+        )
+        return (
+            "| Platform | Headline | Primary text | CTA | Notes |\n"
+            "| --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+        )
+
+
+class SocialPost(BaseModel):
+    platform: Short
+    day: int = Field(ge=1)
+    format: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+    caption: Long
+    hashtags: list[str] = Field(default_factory=list, max_length=12)
+    visual_idea: Text
+    week: int | None = None
+
+    @field_validator("hashtags", mode="before")
+    @classmethod
+    def _normalise_hashtags(cls, value: Any) -> list[str]:
+        items = value.split() if isinstance(value, str) else list(value or [])
+        tags: list[str] = []
+        for item in items:
+            tag = _HASHTAG_RE.sub("", str(item))
+            if tag and f"#{tag}".casefold() not in {t.casefold() for t in tags}:
+                tags.append(f"#{tag}")
+        return tags
+
+
+#: A calendar with fewer posts than this is refused, also when others were left out.
+MIN_POSTS = 3
+
+
+class SocialCalendar(BaseModel):
+    weeks: int = Field(ge=1, le=4)
+    posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
+    left_out: LeftOut = Field(default_factory=list)
+
+    def _problem(self, post: SocialPost) -> str:
+        """Why this post cannot be published as planned ("" when it can)."""
+        problems = []
+        if post.day > self.weeks * 7:
+            problems.append(f"is outside the {self.weeks}-week calendar")
+        if platform_key(post.platform) == "x" and len(post.caption) > X_POST_LIMIT:
+            problems.append(f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}")
+        return " and ".join(problems)
+
+    @model_validator(mode="after")
+    def _derive(self, info: ValidationInfo) -> SocialCalendar:
+        refused = [(p, problem) for p in self.posts if (problem := self._problem(p))]
+        if refused:
+            kept = [p for p in self.posts if not self._problem(p)]
+            if not may_leave_out(info) or len(kept) < MIN_POSTS:
+                raise ValueError(
+                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused)
+                )
+            self.left_out = [
+                f'{p.platform} post on day {p.day} "{clip(p.caption, 80)}": {why}'
+                for p, why in refused
+            ]
+            self.posts = kept
+        for post in self.posts:
+            post.week = (post.day - 1) // 7 + 1
+        self.posts.sort(key=lambda p: (p.day, p.platform.casefold()))
+        return self
+
+    def digest(self) -> str:
+        platforms = sorted({p.platform for p in self.posts})
+        return f"{len(self.posts)} posts over {self.weeks} week(s) on {', '.join(platforms)}"
+
+    def to_markdown(self) -> str:
+        rows = "\n".join(
+            f"| {p.week} | {p.day} | {cell(p.platform)} | {cell(p.format)} | "
+            f"{cell(p.caption)} | "
+            f"{cell(' '.join(p.hashtags)) or '-'} |"
+            for p in self.posts
+        )
+        return (
+            "| Week | Day | Platform | Format | Caption | Hashtags |\n"
+            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+        )
+
+
+class Email(BaseModel):
+    send_day: int = Field(ge=0, le=60)
+    purpose: Text
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    preview_text: str = Field(default="", max_length=200)
+    body: Long
+    call_to_action: Short
+    warnings: list[str] = Field(default_factory=list)
+
+
+class EmailSequence(BaseModel):
+    name: Short
+    emails: list[Email] = Field(min_length=3, max_length=6)
+
+    @model_validator(mode="after")
+    def _derive(self) -> EmailSequence:
+        self.emails.sort(key=lambda e: e.send_day)
+        for email in self.emails:
+            email.warnings = []
+            if len(email.subject) > 60:
+                email.warnings.append(
+                    f"subject is {len(email.subject)} characters (60 recommended)"
+                )
+            if len(email.preview_text) > 90:
+                email.warnings.append(
+                    f"preview text is {len(email.preview_text)} characters (90 recommended)"
+                )
+        return self
+
+    def digest(self) -> str:
+        return f"{self.name}: " + "; ".join(
+            f"day {e.send_day} '{clip(e.subject, 60)}'" for e in self.emails
+        )
+
+    def to_markdown(self) -> str:
+        rows = "\n".join(
+            f"| {e.send_day} | {cell(e.purpose)} | {cell(e.subject)} | "
+            f"{cell(e.preview_text) or '-'} | "
+            f"{cell(e.call_to_action)} |"
+            for e in self.emails
+        )
+        return (
+            f"**{cell(self.name)}**\n\n| Day | Purpose | Subject | Preview | CTA |\n"
+            "| --- | --- | --- | --- | --- |\n" + rows
+        )

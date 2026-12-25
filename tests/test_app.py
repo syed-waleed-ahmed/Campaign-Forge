@@ -18,36 +18,36 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-from streamlit.testing.v1 import AppTest  # noqa: E402
+import streamlit as st
+from streamlit.testing.v1 import AppTest
 
-from campaign_forge.config import Settings  # noqa: E402
-from campaign_forge.evaluation.offline import OfflineSearch, offline_responder  # noqa: E402
-from campaign_forge.exceptions import RateLimitedError  # noqa: E402
-from campaign_forge.memory import SqliteMemoryStore  # noqa: E402
-from campaign_forge.orchestration import (  # noqa: E402
+from campaign_forge.config import Settings
+from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
+from campaign_forge.exceptions import RateLimitedError
+from campaign_forge.memory import SqliteMemoryStore
+from campaign_forge.orchestration import (
     InMemoryRunStore,
     RunStatus,
     WorkflowEngine,
     default_registry,
     get_template,
 )
-from campaign_forge.providers import FakeProvider, ProviderRouter  # noqa: E402
-from campaign_forge.services import LiveLimits, LiveQuota  # noqa: E402
-from campaign_forge.tools import ToolBox  # noqa: E402
-from campaign_forge.ui import AppSession, demo_session, live_session  # noqa: E402
-from campaign_forge.ui import pages as pages_module  # noqa: E402
-from campaign_forge.ui import session as session_module  # noqa: E402
-from campaign_forge.ui.pages import (  # noqa: E402
+from campaign_forge.providers import FakeProvider, ProviderRouter
+from campaign_forge.services import LiveLimits, LiveQuota
+from campaign_forge.tools import ToolBox
+from campaign_forge.ui import AppSession, demo_session, live_session
+from campaign_forge.ui import session as session_module
+from campaign_forge.ui.pages.common import (
     CUSTOM_DEFINITION,
     DEMO_SESSION_KEY,
     SELECTED_RUN,
     SESSION_KEY,
     deployment,
 )
-from campaign_forge.ui.reload import reload_if_stale  # noqa: E402
-from campaign_forge.ui.views import EXAMPLE_BRIEF  # noqa: E402
+from campaign_forge.ui.reload import reload_if_stale
+from campaign_forge.ui.views import EXAMPLE_BRIEF
 
-from .orchestration_helpers import make_agent, make_engine, step, topic, workflow  # noqa: E402
+from .orchestration_helpers import make_agent, make_engine, step, topic, workflow
 
 APP = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
 PAGES = sorted(p.name for p in (APP.parent / "views").glob("*.py"))
@@ -399,7 +399,7 @@ def test_an_uploaded_workflow_is_read_as_written_or_refused(
         definition.model_dump_json().encode().replace(b"M?ller", b"M%bller" % letter)
     )
     upload.name = "mine.json"
-    monkeypatch.setattr(pages_module.st, "file_uploader", lambda *args, **kwargs: upload)
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
     _ok(app.switch_page("views/workflow_builder.py").run())
     errors = [e.value for e in app.error]
     assert [shown in e for e in errors] == ([True] if shown else [])
@@ -419,7 +419,7 @@ def test_an_uploaded_brief_or_brand_is_read_as_written_or_refused(
     def uploader(*args: Any, key: str, **kwargs: Any) -> io.BytesIO | None:
         return upload if key in ("new-brief-file", "brand-upload") else None
 
-    monkeypatch.setattr(pages_module.st, "file_uploader", uploader)
+    monkeypatch.setattr(st, "file_uploader", uploader)
     _ok(app.switch_page(f"views/{page}.py").run())
     if page == "brand_memory":
         _ok(app.button(key="brand-save-upload").click().run())
@@ -492,7 +492,7 @@ def test_evaluation_lab_runs_a_simulated_benchmark(app: AppTest) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Live mode (Session 9, ADR-037)
+# Live mode (ADR-037)
 # --------------------------------------------------------------------------- #
 def _shown(at: AppTest) -> str:
     """Everything the page shows as text, sidebar included.

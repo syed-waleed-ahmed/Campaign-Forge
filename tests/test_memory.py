@@ -83,13 +83,13 @@ def test_brands_are_scoped_replaced_and_deleted(store: SqliteMemoryStore) -> Non
 
 
 def test_similar_names_never_overwrite_each_other(store: SqliteMemoryStore) -> None:
-    for name in ("Müller", "Möller", "C++", "C#", "C"):
+    for name in ("M\u00fcller", "M\u00f6ller", "C++", "C#", "C"):
         store.save_brand(ALICE, _brand(name, voice=f"The voice of {name}."))
     assert len(store.list_brands(ALICE)) == 5
-    for name in ("Müller", "Möller", "C++", "C#", "C"):
+    for name in ("M\u00fcller", "M\u00f6ller", "C++", "C#", "C"):
         assert store.get_brand(ALICE, name).voice == f"The voice of {name}."
     store.delete_brand(ALICE, "C#")
-    assert [b.name for b in store.list_brands(ALICE)] == ["C", "C++", "Möller", "Müller"]
+    assert [b.name for b in store.list_brands(ALICE)] == ["C", "C++", "M\u00f6ller", "M\u00fcller"]
 
 
 def test_brands_stored_by_an_older_version_are_still_found(store: SqliteMemoryStore) -> None:

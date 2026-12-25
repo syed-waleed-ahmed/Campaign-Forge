@@ -32,20 +32,10 @@ outputs/
 # Eval run reports (regenerated each run)
 evals/*_report.json
 
-# Stray tool output (not part of this project)
-graphify-out/
-.claude/
-
-# IDE / OS
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
 # Streamlit secrets (owner keys for a deployed live mode) must never be committed
 .streamlit/secrets.toml
 
-# Secrets, keys and machine-local settings: never commit them (.env.example documents the variables)
+# Keys and certificates
 *.pem
 *.key
 *.p12
@@ -53,10 +43,12 @@ Thumbs.db
 id_rsa*
 id_ed25519*
 
-# OS, editor and log files
+# Operating system, editor and log files
+.DS_Store
+Thumbs.db
 desktop.ini
 *.swp
 *.log
 
-# Python environments and caches
+# Notebooks
 .ipynb_checkpoints/

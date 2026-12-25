@@ -12,25 +12,27 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from campaign_forge.api import create_app  # noqa: E402
-from campaign_forge.api.__main__ import main as api_main  # noqa: E402
-from campaign_forge.api.app import _scope_for  # noqa: E402
-from campaign_forge.config import Settings  # noqa: E402
-from campaign_forge.evaluation.offline import offline_responder  # noqa: E402
-from campaign_forge.exceptions import RateLimitedError, RunStateError  # noqa: E402
-from campaign_forge.memory import SqliteMemoryStore  # noqa: E402
-from campaign_forge.orchestration import (  # noqa: E402
+from campaign_forge.api import create_app
+from campaign_forge.api.__main__ import main as api_main
+from campaign_forge.api.app import _scope_for
+from campaign_forge.config import Settings
+from campaign_forge.domain import Scope
+from campaign_forge.evaluation.offline import offline_responder
+from campaign_forge.exceptions import RateLimitedError, RunStateError
+from campaign_forge.memory import SqliteMemoryStore
+from campaign_forge.orchestration import (
     InMemoryRunStore,
+    RunRecord,
     RunStatus,
     WorkflowEngine,
     default_registry,
     get_template,
 )
-from campaign_forge.providers import FakeProvider, ProviderRouter  # noqa: E402
-from campaign_forge.services import Platform  # noqa: E402
-from campaign_forge.ui.views import EXAMPLE_BRIEF  # noqa: E402
+from campaign_forge.providers import FakeProvider, ProviderRouter
+from campaign_forge.services import Platform
+from campaign_forge.ui.views import EXAMPLE_BRIEF
 
 ALPHA = "key-alpha-0123456789"
 BETA = "key-beta-0123456789"
@@ -609,6 +611,48 @@ def test_capacity_and_runs_that_are_still_starting(tmp_path: Path) -> None:
         capped.close()
 
 
+@pytest.mark.parametrize("held", ["before the engine has it", "before its first checkpoint"])
+def test_a_run_that_is_still_starting_can_be_cancelled(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, held: str
+) -> None:
+    engine, store = platform.engine, platform.engine.store
+    start, save, load = engine.start, store.save, store.load
+    go = threading.Event()
+    loads: list[str] = []
+
+    def late_start(*args: Any, **kwargs: Any) -> Any:
+        go.wait(10)
+        return start(*args, **kwargs)
+
+    def late_save(record: RunRecord) -> None:
+        go.wait(10)
+        save(record)
+
+    def load_after_the_run(run_id: str, scope: Scope) -> RunRecord:
+        loads.append(run_id)
+        if len(loads) == 2:  # the cancel has seen no checkpoint: now the whole run may pass
+            go.set()
+            _done(platform)
+        return load(run_id, scope)
+
+    if held == "before the engine has it":
+        monkeypatch.setattr(engine, "start", late_start)
+    else:
+        monkeypatch.setattr(store, "save", late_save)
+    run_id = client.post(
+        "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
+    ).json()["id"]
+    _error(client.post(f"/api/v1/executions/{run_id}/cancel", headers=B), 404, "not_found")
+    monkeypatch.setattr(store, "load", load_after_the_run)
+    answer = client.post(f"/api/v1/executions/{run_id}/cancel", headers=A)
+    go.set()
+    _done(platform)
+    assert answer.status_code == 200, answer.text
+    view = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
+    assert view["status"] == "cancelled" and view["error"] is None
+    assert view["usage"]["llm_calls"] == 0
+
+
 def test_background_errors_and_unexpected_failures_are_safe(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -622,7 +666,7 @@ def test_background_errors_and_unexpected_failures_are_safe(
     _done(platform)
     failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
     assert failed["status"] == "failed" and failed["running"] is False
-    assert failed["error"].startswith("Unexpected RuntimeError")
+    assert failed["error"].startswith("Unexpected RuntimeError") and ALPHA not in failed["error"]
 
     monkeypatch.setattr(platform, "agents", explode)
     with _client(platform, raise_server_exceptions=False) as raw:

@@ -1,4 +1,4 @@
-"""The v1 ``CampaignWorkflow`` API, now a facade over the 2.0 workflow engine.
+"""The v1 ``CampaignWorkflow`` API, a facade over the workflow engine.
 
 :class:`CampaignWorkflow` runs the ``classic-campaign`` template (research, then
 copy, then art direction, then the final brief) for one brief, and returns the v1
@@ -7,13 +7,9 @@ copy, then art direction, then the final brief) for one brief, and returns the v
 :meth:`run_batch` fans many briefs across a thread pool with **per-item error
 isolation**: one failing campaign never aborts the rest of the batch.
 
-Running on the engine means every v1 call is now:
-
-* budgeted;
-* routed under ``FREE_ONLY`` policy (ADR-020);
-* recorded with token usage.
-
-The signature, the results and the error types are unchanged (ADR-001).
+The engine budgets every call, routes it under the ``FREE_ONLY`` policy and records
+its tokens (ADR-023). The signature, the results and the error types are those of
+version 1 (ADR-001).
 """
 
 from __future__ import annotations
@@ -90,7 +86,7 @@ class CampaignWorkflow:
 
     @property
     def engine(self) -> WorkflowEngine:
-        """The underlying 2.0 engine."""
+        """The underlying engine."""
         return self._engine
 
     def run(self, brief: CampaignBrief) -> CampaignResult:
@@ -200,7 +196,7 @@ class CampaignWorkflow:
         try:
             result = self.run(brief)
             return BatchItemResult(index=index, brief=brief, result=result)
-        except Exception as exc:  # noqa: BLE001 - deliberate: isolate batch failures
+        except Exception as exc:  # one failed brief must not end the batch
             self._log.error(
                 "Campaign %d (%r) failed: %s", index, brief.product_name, exc, exc_info=True
             )

@@ -14,7 +14,7 @@ showErrorDetails = false
 # The look: a blueline proof. Ultramarine ink on white paper for the plan and its
 # sign-off, red only for corrections (failures and errors). Every text colour below holds
 # at least 4.5:1 on the surfaces it sits on, and control borders and the focus colour at
-# least 3:1, in both themes (ACCESSIBILITY.md). The workflow graph's colours are in
+# least 3:1, in both themes (docs/ACCESSIBILITY.md). The workflow graph's colours are in
 # src/campaign_forge/ui/views.py.
 [theme]
 font = "Archivo, sans-serif"

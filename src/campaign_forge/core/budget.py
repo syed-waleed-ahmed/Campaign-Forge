@@ -21,7 +21,7 @@ from ..exceptions import BudgetExceededError
 
 
 class BudgetLimits(BaseModel):
-    """Configurable ceilings for one run (defaults from docs/ARCHITECTURE.md T5).
+    """Configurable ceilings for one run.
 
     Zero calls or tokens is what a run gets that has used up its caps. A workflow
     definition needs at least one of each.

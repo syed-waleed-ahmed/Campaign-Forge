@@ -23,6 +23,7 @@ import hmac
 import math
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response, Security, status
@@ -358,7 +359,7 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
             keys_configured=len(scopes),
             rate_limit_per_minute=settings.api_rate_limit,
             run_limit_per_minute=settings.api_run_limit,
-            **platform.status(),
+            **asdict(platform.status()),
         )
 
     app.include_router(v1)

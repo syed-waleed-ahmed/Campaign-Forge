@@ -1,6 +1,6 @@
 """The run context: the single gateway through which agents reach a model.
 
-Every agent LLM call in 2.0 goes through :meth:`RunContext.complete`, which:
+Every LLM call of an engine run goes through :meth:`RunContext.complete`, which:
 
 1. checks cancellation;
 2. reserves the call against the run budget;
@@ -151,8 +151,6 @@ class RunContext:
         """Perform one budgeted, routed, observable LLM call on behalf of an agent."""
         step_id = step_id or self.step_id
         self.cancel_token.raise_if_cancelled()
-        if self.call_counter is not None:
-            self.call_counter.charge(spec)
         override = self.overrides.get(spec.id)
         # Precedence: request > run override > configured agent override > spec default.
         max_tokens = (
@@ -160,80 +158,70 @@ class RunContext:
             or self.router.configured_max_tokens(spec.id, override)
             or spec.limits.max_tokens
         )
-        self.budget.reserve_call(max_tokens)
         metadata = {**request.metadata, "agent": spec.id, "run_id": self.run_id}
         routed = request.model_copy(update={"max_tokens": max_tokens, "metadata": metadata})
-        try:
-            response = self.router.complete(
+
+        def reserve() -> None:
+            if self.call_counter is not None:
+                self.call_counter.charge(spec)
+            self.budget.reserve_call(max_tokens)
+
+        def call(prepared: CompletionRequest) -> CompletionResponse:
+            return self.router.complete(
                 spec.id,
-                routed,
+                prepared,
                 model_class=spec.model_class,
                 provider_preference=spec.provider,
                 override=override,
             )
+
+        reserve()
+        try:
+            response = call(routed)
         except TruncatedResponseError:
             # One bounded recovery: ask again for a shorter, complete answer.
             self.budget.charge_repair()
-            if self.call_counter is not None:
-                self.call_counter.charge(spec)
-            self.budget.reserve_call(max_tokens)
+            reserve()
             _log.warning(
                 "%s: answer truncated at %d tokens; asking once for a concise version",
                 spec.id,
                 max_tokens,
             )
-            self.events.publish(
-                Event(
-                    type=EventType.WARNING,
-                    run_id=self.run_id,
-                    step_id=step_id,
-                    message=f"{spec.id}: answer was truncated; asking once for a concise version",
-                )
+            self._publish(
+                EventType.WARNING,
+                f"{spec.id}: answer was truncated; asking once for a concise version",
+                step_id,
             )
-            response = self.router.complete(
-                spec.id,
-                _concise(routed, max_tokens),
-                model_class=spec.model_class,
-                provider_preference=spec.provider,
-                override=override,
-            )
+            response = call(_concise(routed, max_tokens))
         self.budget.record_usage(response.usage)
-        self.events.publish(
-            Event(
-                type=EventType.LLM_CALL_FINISHED,
-                run_id=self.run_id,
-                step_id=step_id,
-                message=f"{spec.id}: {response.provider}/{response.model}",
-                data={
-                    "agent": spec.id,
-                    "provider": response.provider,
-                    "model": response.model,
-                    "prompt_tokens": response.usage.prompt_tokens,
-                    "completion_tokens": response.usage.completion_tokens,
-                    "usage_complete": response.usage.complete,
-                    "latency_s": round(response.latency_s, 3),
-                    "attempts": response.attempts,
-                },
-            )
+        self._publish(
+            EventType.LLM_CALL_FINISHED,
+            f"{spec.id}: {response.provider}/{response.model}",
+            step_id,
+            agent=spec.id,
+            provider=response.provider,
+            model=response.model,
+            prompt_tokens=response.usage.prompt_tokens,
+            completion_tokens=response.usage.completion_tokens,
+            usage_complete=response.usage.complete,
+            latency_s=round(response.latency_s, 3),
+            attempts=response.attempts,
         )
         if response.fallback_from:
-            self.events.publish(
-                Event(
-                    type=EventType.PROVIDER_FALLBACK,
-                    run_id=self.run_id,
-                    step_id=step_id,
-                    message=(
-                        f"{spec.id}: {response.fallback_from} unavailable; "
-                        f"used fallback {response.provider}/{response.model}"
-                    ),
-                    data={
-                        "agent": spec.id,
-                        "from": response.fallback_from,
-                        "to": response.provider,
-                    },
-                )
+            self._publish(
+                EventType.PROVIDER_FALLBACK,
+                f"{spec.id}: {response.fallback_from} unavailable; "
+                f"used fallback {response.provider}/{response.model}",
+                step_id,
+                agent=spec.id,
+                **{"from": response.fallback_from, "to": response.provider},
             )
         return response
+
+    def _publish(self, kind: EventType, message: str, step_id: str | None, **data: Any) -> None:
+        self.events.publish(
+            Event(type=kind, run_id=self.run_id, step_id=step_id, message=message, data=data)
+        )
 
     def complete_structured(
         self,
@@ -277,24 +265,20 @@ class RunContext:
             try:
                 results = tool.search(query, limit=limit)
             except ToolError as exc:
-                self.events.publish(
-                    Event(
-                        type=EventType.WARNING,
-                        run_id=self.run_id,
-                        step_id=self.step_id,
-                        message=redact(f"{spec.id}: {tool.spec.id} search failed: {exc}"),
-                    )
+                self._publish(
+                    EventType.WARNING,
+                    redact(f"{spec.id}: {tool.spec.id} search failed: {exc}"),
+                    self.step_id,
                 )
                 continue
             self.evidence.add(results)
             found.extend(results)
-            self.events.publish(
-                Event(
-                    type=EventType.TOOL_CALL_FINISHED,
-                    run_id=self.run_id,
-                    step_id=self.step_id,
-                    message=f"{spec.id}: {tool.spec.id} returned {len(results)} result(s)",
-                    data={"agent": spec.id, "tool": tool.spec.id, "results": len(results)},
-                )
+            self._publish(
+                EventType.TOOL_CALL_FINISHED,
+                f"{spec.id}: {tool.spec.id} returned {len(results)} result(s)",
+                self.step_id,
+                agent=spec.id,
+                tool=tool.spec.id,
+                results=len(results),
             )
         return found

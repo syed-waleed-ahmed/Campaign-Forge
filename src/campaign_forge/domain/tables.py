@@ -18,7 +18,7 @@ SEPARATORS = ",;\t|"
 
 #: The line Excel understands as "this file is separated by ...".
 _SEP_LINE_RE = re.compile(r"sep=(.)", re.IGNORECASE)
-_NOISE_RE = re.compile(r"[\s$€£'’]|usd|eur|gbp", re.IGNORECASE)
+_NOISE_RE = re.compile(r"[\s$\u20ac\u00a3'\u2019]|usd|eur|gbp", re.IGNORECASE)
 _SWAP = str.maketrans(",.", ".,")
 #: Numbers whose point can only be a decimal point: 12.5, 1.2e3, 0.125, 1234.567, 1,234.50,
 #: 1,234,567.
@@ -122,7 +122,7 @@ def decimal_mark(numbers: Sequence[str], whole: Sequence[str], separator: str) -
 
 
 def parse_number(cell: str, mark: str = ".") -> float:
-    """The value of a cell such as ``$1,234.50`` or, with ``mark=","``, ``1.234,50 €``.
+    """The value of a cell such as ``$1,234.50`` or, with ``mark=","``, ``1.234,50 EUR``.
 
     Raises:
         ValueError: if it is not a finite number.

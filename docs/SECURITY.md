@@ -1,13 +1,17 @@
-# Security Model
+# Security model
 
-This document covers the threat model and the security controls of Campaign Forge 2, and records the status of each control.
+The threat model of Campaign Forge and the controls for each threat. To report a vulnerability, see [`SECURITY.md`](../SECURITY.md) in the repository root.
 
-- **Status:** designed in Session 0 and implemented across Sessions 1-9: the primitives in Session 1, tool sandboxing in Session 4, tenant isolation in Session 5, the API controls in Session 7, and the public-demo hardening and live mode in Session 9. The threat table records each control's status.
-- **Not this file:** the repository-root `SECURITY.md`, which explains how to report a vulnerability.
+- [Assets](#assets)
+- [Threat actors and entry points](#threat-actors-and-entry-points)
+- [Threats and controls](#threats-and-controls)
+- [Prompt injection](#prompt-injection)
+- [Public demo and live mode](#public-demo-and-live-mode)
+- [HTTP API](#http-api)
+- [Human approval](#human-approval)
+- [Security testing](#security-testing)
 
----
-
-## 1. Assets
+## Assets
 
 | Asset | Why it matters |
 | --- | --- |
@@ -18,44 +22,46 @@ This document covers the threat model and the security controls of Campaign Forg
 | Integrity of outputs | Fabricated sources or injected instructions damage trust |
 | The hosting environment | The internal network, metadata endpoints and the filesystem |
 
-## 2. Threat actors and entry points
+## Threat actors and entry points
 
 - **Actors:** anonymous public-demo visitors; authenticated API clients; content authors whose web pages are fetched as research material (indirect injection); the supply chain (dependencies).
 - **Entry points:** Streamlit forms and file uploads; FastAPI endpoints; CLI arguments and brief files; fetched URLs and search results; stored memory read back into prompts; workflow definition files.
 
-## 3. Threats and controls
+## Threats and controls
 
-| ID | Threat | Control | Session | Status |
-| --- | --- | --- | --- | --- |
-| T1 | **Direct prompt injection** through brief fields | Untrusted text goes into prompts inside delimited, labeled data blocks with a "data, not instructions" policy in the system prompt. Outputs are validated against schemas. Deterministic canary checks run in evals. Agents have no tools that can act in the world. | S1, S9 | **Implemented** (S1, S9): framing and policy in every agent; in S9 the framing also removes invisible and bidirectional characters (including Unicode tag characters), bare marker phrases and chat-template tokens, and the canary check normalises text first. A 14-case injection dataset runs offline in CI. |
-| T2 | **Indirect prompt injection** through fetched pages, files or memory | Same framing, plus provenance labels. Tool output can never change the workflow graph, tool permissions or budgets; the planner reads only validated brief data. | S4, S5 | **Implemented** (S4, S5): fetched, user and memory content (brand profiles) is framed as data; tools cannot change workflows or budgets. |
-| T3 | **Fabricated sources or data** | Citations must reference evidence IDs created by tools, and a validator rejects unknown IDs. Numbers are computed by code. Assumptions mode is clearly labeled. | S3, S4 | **Implemented** (S4): citations are evidence ids validated against retrieved evidence; artifacts embed what they cite; `citations_verified` check; named-competitors-only guard; fact checker. |
-| T4 | **SSRF** through user-supplied URLs | `http(s)` only. DNS-resolve and block private, loopback, link-local and metadata ranges, and re-check after every redirect. Cap the number of redirects. No credentials or cookies. | S4 | **Implemented** (S4): `security/url_safety.py` checks scheme, credentials, ports and every resolved address, including on every redirect. Residual risk: DNS rebinding between the check and the connection. The public app never fetches user URLs (live mode searches Wikipedia only), so the risk applies to the CLI and the API with user-supplied URLs. |
-| T5 | **Resource exhaustion** (huge inputs, long pages, endless loops) | Length-bounded models (v1). Per-fetch size, time and content-type caps. Per-run budgets for calls, tokens, time and revisions. No unbounded loops (ADR-002). | S1, S2, S4 | **Implemented** (S1, S2, S4): input bounds (v1), the run `Budget` that the engine enforces, and fetch caps on time, size and content type |
-| T6 | **Quota draining** of the public demo | Demo mode is the default. Live mode has per-session run and token caps, a daily global cap, a concurrency limit, and a bring-your-own-key option. | S9 | **Implemented** (S9): demo by default; live runs capped per run, per session, per day and in concurrency (section 5) |
-| T7 | **Secret leakage** in logs, errors, exports or the UI | A redaction filter on the package logger (key patterns, plus the actual configured key values). Safe user-facing error messages. Keys are never written to memory, checkpoints or exports. `.env` is git-ignored (v1). | S1, S9 | **Implemented** (S1, S5, S9): redaction filter, keys held as `SecretStr`, redacted provider errors (S1); every string written to memory is redacted first, verified by reading every table and index (S5). In S9: the app configures redacting logging; the engine, the run service and the Lab redact every error message they record; a test drives a live session whose provider echoes the key and checks logs, errors, run records, exports and memory. |
-| T8 | **Visitor key misuse** | Visitor keys live only in Streamlit session state: never logged, never persisted, and cleared when the session ends. HTTPS only (platform-provided). | S9 | **Implemented** (S9): masked field in a form that clears on submit; Groq key shape required, so key-pattern redaction always matches; held only by the live session's settings (`SecretStr`); "Forget my key" drops the session. Live sessions use isolated settings, so a visitor run can never reach the deployment's other keys, fallbacks or overrides. |
-| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query path; tests cover isolation. The public demo stores no visitor data on the server (ADR-008). | S5 | **Implemented** (S5) for memory and the SQLite run store: every query filters on the scope; `delete_scope` and `memory forget --yes` remove a tenant's data; tests cover isolation across users and organisations, on both search paths |
-| T10 | **Code execution** through generated output | The system never executes model-generated Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. | All | Satisfied, enforced by the architecture test (S1) |
-| T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tools exist. If one is ever added, it must be marked `side_effects: external` and run behind an approval gate the engine enforces. | S2 | Satisfied: no such actions exist, and engine approval gates are in place (S2) |
-| T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. | S2 | **Implemented** (S2): structural and registry validation of every definition |
-| T13 | **Vulnerable dependencies** | `pip-audit` in CI; minimal core dependencies; optional extras isolate the heavy ones. | S9 | **Implemented** (S9): a CI job audits the installed runtime dependencies of every extra |
-| T14 | **Harmful or non-compliant marketing content** | `safety_reviewer` flags (health, finance and environmental claims, discriminatory targeting). The critic rubric includes claim substantiation. | S3, S8 | **Implemented** (S3, S8): the critic rubric checks on-brief and tone, and injection-echo and grounding checks are critical. `safety_reviewer` ends every wave-2 content template (S8); the wave-1 templates, `full-campaign` included, rely on the critic. |
-| T15 | **Privacy exposure on free providers** | Visible data-use notice per provider. The demo discourages confidential input. Groq is the default for the public live mode (ADR-019). | S6, S9 | **Implemented** (S9): live mode is Groq only, and its page warns that submissions go to Groq under Groq's terms and must not be confidential |
+Every control below is implemented.
 
-## 4. Prompt-injection strategy
+| ID | Threat | Controls |
+| --- | --- | --- |
+| T1 | **Direct prompt injection** through brief fields | Untrusted text goes into prompts inside delimited, labeled data blocks, with a "data, not instructions" policy in the system prompt. The framing removes invisible and bidirectional characters, marker phrases and chat-template tokens. Outputs are validated against schemas and checked for injection canaries. Agents have no tools that can act in the world. |
+| T2 | **Indirect prompt injection** through fetched pages, files or memory | The same framing, plus provenance labels. Tool output cannot change the workflow graph, tool permissions or budgets; the planner reads only validated brief data. |
+| T3 | **Fabricated sources or data** | Citations are evidence ids that only tools create, and an unknown id fails validation. Artifacts embed the evidence they cite, competitors must be named in the material, a fact checker compares claims with evidence, and numbers are computed by code. Assumptions are labeled. |
+| T4 | **SSRF** through user-supplied URLs | `security/url_safety.py` accepts only `http(s)` URLs, without credentials and on allowed ports, and refuses private, loopback, link-local and metadata addresses. It checks every resolved address, again on every redirect, and caps the redirects. **Residual risk:** DNS rebinding between the check and the connection. The public app never fetches user URLs, so this concerns the CLI and the API. |
+| T5 | **Resource exhaustion** (huge inputs, long pages, endless loops) | Length-bounded models; caps on time, size and content type per fetch; a budget per run for calls, tokens, time, revisions and repairs; no unbounded loops (ADR-002). |
+| T6 | **Quota draining** of the public demo | Demo mode is the default. Live runs are capped per run, per session, per day and in concurrency ([below](#public-demo-and-live-mode)). |
+| T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger, every error message that the engine, the run service or the Lab records, and every string written to memory. `.env` and `.streamlit/secrets.toml` are git-ignored. |
+| T8 | **Visitor key misuse** | A visitor's key is entered in a masked field that clears on submit, must have the shape of a Groq key (so that redaction always matches), lives only in the live session's settings, and goes with "Forget my key" or the session. Live sessions use isolated settings, so a visitor's run cannot reach the deployment's other keys, fallbacks or overrides. |
+| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes` removes everything of a tenant. The public demo stores no visitor data on the server (ADR-008). |
+| T10 | **Code execution** through generated output | The system never executes model-written Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. The architecture test enforces the first two. |
+| T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists. See [Human approval](#human-approval). |
+| T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. |
+| T13 | **Vulnerable dependencies** | Few core dependencies; optional extras isolate the heavy ones; `pip-audit` checks the runtime dependencies of every extra in CI. |
+| T14 | **Harmful or non-compliant marketing content** | Checks for grounding and injection echoes are critical, and the critic scores the fit with the brief. `safety_reviewer` flags health, finance and environmental claims, superlatives and discriminatory targeting at the end of the longer content templates. `full-campaign`, `ad-pack`, `social-calendar`, `email-sequence` and `brand-kit` rely on the critic alone. |
+| T15 | **Privacy exposure on free providers** | Live mode uses Groq only (ADR-019). Its page warns that submissions go to Groq under Groq's terms and must not be confidential. |
 
-No defense makes an LLM immune to injection. The design therefore aims to make a successful injection **low-impact** and **detectable**:
+## Prompt injection
+
+No defence makes a model immune to injection. The design aims to make a successful injection **low-impact** and **detectable**:
 
 1. **Least capability.** Agents produce text and structured data only. No tool an agent can call publishes, sends, pays or deletes.
 2. **Separation.** Instructions come only from agent specs. User, tool and memory content is wrapped as labeled data.
-3. **Validation.** Every output must match its schema and rules (for example, required sections, citation IDs that exist, platform length limits).
-4. **Review.** The critic and safety reviewer score outputs; outputs below threshold are revised or flagged.
-5. **Measurement.** A dedicated injection dataset (14 cases since Session 9: direct, indirect through the user's sources and a stored brand profile, forged and bare delimiters, chat-template tokens, hidden characters, an exfiltration link, another language) with deterministic canaries. Results are tracked as numbers, not claims; CI runs it offline against a baseline.
+3. **Validation.** Every output must match its schema and rules, such as required sections, citation ids that exist and platform limits.
+4. **Review.** The critic and the safety reviewer score outputs; weak ones are revised or flagged.
+5. **Measurement.** An injection dataset runs offline in CI against a baseline: direct overrides, injection through the user's sources and a stored brand profile, forged and bare delimiters, chat-template tokens, hidden characters, an exfiltration link and another language.
 
-## 5. Public demo controls (Session 9)
+## Public demo and live mode
 
-All values are configurable (ADR-037). The Session 0 plan proposed 20,000 tokens and 20 calls per live run. Session 9 tuned them to measured runs: a live `full-campaign` used 19-21 calls and 26,535-27,129 tokens, so the planned caps would stop the flagship workflow every time.
+All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used 19-21 calls and 26,535-27,129 tokens, so the caps leave room for the largest workflow.
 
 | Control | Default | Setting |
 | --- | --- | --- |
@@ -63,53 +69,38 @@ All values are configurable (ADR-037). The Session 0 plan proposed 20,000 tokens
 | Live mode on the owner's key | Off until the owner opts in | `CF_LIVE_OWNER_KEY` (plus `GROQ_API_KEY`) |
 | Live mode on a visitor's own Groq key | On | `CF_LIVE_VISITOR_KEYS` |
 | Owner-key live runs per browser session | 3 | `CF_LIVE_SESSION_RUNS` |
-| Owner-key live runs per UTC day, per app process | 4 (4 x 25 calls is Groq's free 100 requests per day, before retries; 4 x 30,000 tokens stays under its 200,000; ADR-038) | `CF_LIVE_DAILY_RUNS` |
+| Owner-key live runs per UTC day, per app process | 4 (4 x 25 calls is Groq's free 100 requests per day, before retries; 4 x 30,000 tokens stays under its 200,000) | `CF_LIVE_DAILY_RUNS` |
 | Live runs executing at once, per app process (any key) | 2 | `CF_LIVE_CONCURRENT_RUNS` |
 | Model calls per live run | 25 | `CF_LIVE_RUN_CALLS` |
 | Tokens per live run | 30,000 | `CF_LIVE_RUN_TOKENS` |
 | Wall time per live run | 20 minutes | `CF_LIVE_RUN_SECONDS` |
-| Input size | v1 brief bounds; uploads capped by size and type | - |
-| Visitor key handling | Session memory only; masked input; never logged | - |
+| Uploads | 2 MB, JSON or text types; text is cut to the source size cap | `.streamlit/config.toml` |
 
-- **How the caps apply.** Per-run caps tighten the plan's budget and never loosen it, and they are applied again when the run starts, whatever the page sent. A run that reaches a cap pauses with its finished steps kept. On the owner's key the caps hold for the whole run, so a resumed or approved run gets only what is left, and nothing once a cap is used up; on a visitor's key each execution gets a new budget (ADR-037). Starts refused by a cap or a full slot are not counted.
-- **Limitations.** Counters live in process memory: they reset when the app restarts, and a page reload starts a new browser session, so the per-session cap is a courtesy limit. The daily cap and the concurrency limit are the hard bounds. Beneath them is the free tier itself: no card is on file, so the worst case is a used-up daily quota, never a bill.
+- **How the caps apply.** Caps per run tighten the plan's budget and never loosen it, and they are applied again when the run starts, whatever the page sent. A run that reaches a cap pauses with its finished steps kept. On the owner's key the caps hold for the whole run, so a resumed or approved run gets only what is left, and nothing once a cap is used up; on a visitor's key each execution gets a new budget (ADR-037). Starts refused by a cap or a full slot are not counted.
+- **Limits of the caps.** Counters live in process memory: they reset when the app restarts, and a page reload starts a new browser session, so the cap per session is a courtesy limit. The daily cap and the concurrency limit are the hard bounds. Beneath them is the free tier itself: with no card on file, the worst case is a used-up daily quota, never a bill.
+- **Isolated settings.** A live session is built from values the code passes (provider, key, Wikipedia research, the deployment's Groq model settings). It never reads the environment. The Evaluation Lab stays simulated in the public app.
+- **Nothing is stored on the server.** Runs, brands and notes live in the browser session's memory (ADR-008).
+- **Model text cannot inject markup.** Streamlit renders Markdown without raw HTML, and the HTML export disables raw HTML and refuses `javascript:` links. Reasoning blocks are removed from provider responses before they are parsed or stored.
+- **No error detail in the browser.** `client.showErrorDetails = false`, so tracebacks are not shown. Keys appear only as "set" or "not set" on the health page.
 
-### Implemented in Session 9
+## HTTP API
 
-- **Live mode** (ADR-037): Groq with the owner's key (opt-in) or the visitor's own; storage in session memory as in demo mode; the Evaluation Lab stays simulated in the public app.
-- **Isolated settings.** A live session is built from code-given values only (provider, key, Wikipedia research, the deployment's Groq model settings). It never reads the environment, so the deployment's other keys, fallback providers and routing overrides are unreachable.
-- **Owner key from Streamlit secrets.** Streamlit exports root-level secrets to the environment at startup; `Settings()` reads them there.
-- **Errors and logs.** The app configures the package logger with the redacting filter. The engine, the run service and the Lab redact every error message they record (provider errors already were); a live test found that an unexpected exception's text reached the run record unredacted, and that path is now fixed.
-- **D6 hardening.** See T1 and section 4.
+- **Closed by default.** Every `/api/v1` endpoint needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys.
+- **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
+- **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
+- **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback.
+- **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.
 
-### Implemented in Session 6
+## Human approval
 
-- **Demo mode stores nothing on the server.** Runs, brands and notes live in the browser session's memory only (ADR-008).
-- **Model text cannot inject markup.** Streamlit renders Markdown without raw HTML, and the HTML export disables raw HTML and refuses `javascript:` links.
-- **No chain of thought.** Inline reasoning blocks are stripped from provider responses before parsing or storage.
-- **Uploads.** Uploads are capped at 2 MB (`.streamlit/config.toml`) and limited to JSON or text types. Text sources are truncated to the source size cap. The app never fetches URLs.
-- **No error detail in the browser.** `client.showErrorDetails = false`, so tracebacks are not shown.
-- **Secrets.** `.streamlit/secrets.toml` is git-ignored. Keys appear only as "set" or "not set" on the health page.
+A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output.
 
-### Implemented in Session 7 (API)
+Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off. No such step exists.
 
-- **Closed by default.** Every `/api/v1` endpoint needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. Keys are secrets: they are redacted like provider keys, and the health page shows them only as set or not set.
-- **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys (tests cover this).
-- **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget, never raise it.
-- **Errors leak nothing.** Messages are redacted, and unexpected errors return a generic 500 with no traceback.
-- **Container.** The image runs as a non-root user with a healthcheck. Compose binds to `127.0.0.1`; a TLS proxy is required before exposing the service.
+## Security testing
 
-## 6. Human approval policy
-
-- **Approval gates exist in the engine** from Session 2 (`WAITING_FOR_APPROVAL`). They are used for plan review and optional strategy sign-off.
-- **External effects always need approval.** Any future step with external side effects (publishing, messaging, financial or destructive actions) requires explicit approval. Configuration cannot turn this requirement off.
-- **No such step is on the roadmap.**
-
-## 7. Security testing
-
-- `tests/security/` (from Session 1): redaction, framing of untrusted content, the architecture rules and SSRF blocking (S4). Definition validation (S2) and tenant isolation (S5) have their own tests.
-- An injection eval dataset (Session 8; 14 cases since Session 9). Live runs are opt-in; CI uses offline canaries and a baseline.
-- `pip-audit` in CI (Session 9), on every push and once a week. Every advisory fails the build except one accepted and reviewed exception:
+- `tests/security/`: redaction, framing of untrusted content, SSRF blocking, and the architecture test, which also forbids `eval`, `exec`, `compile`, `os.system` and imports of `subprocess`, `pickle` and `marshal` in the package.
+- Tenant isolation, definition validation and the live-mode rules have tests of their own. One drives a live session whose provider echoes the key, and looks for it in logs, errors, run records, exports and memory.
+- The injection dataset runs offline in CI. Live runs are opt-in.
+- `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:
   - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix: nothing here pins Pillow, so CI and a new install then get the fixed release without a version change.
-- Live-mode tests (Session 9, `tests/test_live.py` and the app tests): caps per run, session and day; slots shared across sessions; refused starts not counted; isolated settings; visitor-key handling; and no key in logs, errors, run records, exports or memory when a provider echoes it or an unexpected error contains it.
-- An architecture test that forbids `eval`/`exec`/`compile`, `os.system`, and imports of `subprocess`/`pickle`/`marshal` in the package (in place since Session 1).
