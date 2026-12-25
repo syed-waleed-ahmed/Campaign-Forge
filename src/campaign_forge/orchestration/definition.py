@@ -22,7 +22,7 @@ Built-in templates are written in Python, and user workflows are stored as JSON
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -35,7 +35,7 @@ from pydantic import (
     model_validator,
 )
 
-from ..core.agent import AGENT_ID_PATTERN
+from ..core.agent import AGENT_ID_PATTERN, AgentSpec
 from ..core.budget import BudgetLimits
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import ARTIFACT_KIND_PATTERN, Artifact
@@ -303,89 +303,122 @@ def validate_definition(definition: WorkflowDefinition, registry: AgentRegistry)
         WorkflowValidationError: listing every problem found.
     """
     problems: list[str] = []
-    output_kinds: dict[str, str] = {}
-
-    def enabled_spec(agent_id: str, where: str) -> Any:
-        try:
-            spec = registry.spec(agent_id)
-        except RegistryError:
-            problems.append(f"{where}: unknown agent {agent_id!r}")
-            return None
-        if not registry.is_enabled(agent_id):
-            problems.append(f"{where}: agent {agent_id!r} is disabled")
-        return spec
-
+    specs: dict[str, AgentSpec] = {}
     for step in definition.steps:
-        spec = enabled_spec(step.agent, f"step {step.id!r}")
+        spec = _enabled_spec(step.agent, f"step {step.id!r}", registry, problems)
         if spec is not None:
-            output_kinds[step.id] = spec.output_kind
+            specs[step.id] = spec
+
+    def kind_of(ref: str) -> str | None:
+        """The artifact kind behind a reference (``None``: unknown, reported elsewhere)."""
+        source_type, name = parse_ref(ref)
+        if source_type == "input":
+            return definition.input_kind(name)
+        return specs[name].output_kind if name in specs else None
 
     for step in definition.steps:
-        if step.id not in output_kinds:
+        spec = specs.get(step.id)
+        if spec is None:
             continue
-        spec = registry.spec(step.agent)
-        declared = {i.name: i for i in spec.inputs}
-        for name in step.inputs:
-            if name not in declared:
-                problems.append(f"step {step.id!r}: agent {spec.id!r} has no input {name!r}")
-        for item in spec.required_inputs:
-            if item.name not in step.inputs:
-                problems.append(f"step {step.id!r}: required input {item.name!r} is not bound")
-        for name, ref in step.inputs.items():
-            if name not in declared:
-                continue
-            kind, source = parse_ref(ref)
-            actual = definition.input_kind(source) if kind == "input" else output_kinds.get(source)
-            if (
-                kind == "input"
-                and source in definition.optional_inputs
-                and declared[name].required
-                and not _guarded(step, source)
-            ):
-                problems.append(
-                    f"step {step.id!r}: required input {name!r} is bound to optional workflow "
-                    f"input {source!r} without an 'exists' condition on it"
-                )
-            if actual is not None and actual != declared[name].kind:
-                problems.append(
-                    f"step {step.id!r} input {name!r} expects {declared[name].kind}, "
-                    f"but {ref} provides {actual}"
-                )
+        problems += _input_problems(definition, step, spec, kind_of)
         if step.review is not None:
-            critic = enabled_spec(step.review.critic, f"step {step.id!r} review")
-            if critic is not None and critic.output_kind != REVIEW_KIND:
-                problems.append(
-                    f"step {step.id!r}: critic {critic.id!r} must produce {REVIEW_KIND}"
-                )
+            where = f"step {step.id!r} review"
+            critic = _enabled_spec(step.review.critic, where, registry, problems)
             if critic is not None:
-                for item in critic.inputs:
-                    bound = step.inputs.get(item.name)
-                    if bound is None:
-                        if item.required:
-                            problems.append(
-                                f"step {step.id!r}: critic {critic.id!r} needs input "
-                                f"{item.name!r}, which the step does not bind"
-                            )
-                        continue
-                    kind, source = parse_ref(bound)
-                    actual = (
-                        definition.input_kind(source)
-                        if kind == "input"
-                        else output_kinds.get(source)
-                    )
-                    if actual is not None and actual != item.kind:
-                        problems.append(
-                            f"step {step.id!r}: critic input {item.name!r} expects {item.kind}, "
-                            f"but {bound} provides {actual}"
-                        )
-            feedback = declared.get(REVIEW_FEEDBACK_INPUT)
-            if feedback is None or feedback.kind != REVIEW_KIND or feedback.required:
-                problems.append(
-                    f"step {step.id!r}: agent {spec.id!r} needs an optional "
-                    f"{REVIEW_FEEDBACK_INPUT!r} input of kind {REVIEW_KIND} to be reviewed"
-                )
+                problems += _critic_problems(step, critic, kind_of)
+            problems += _feedback_problems(step, spec)
     if problems:
         raise WorkflowValidationError(problems)
+
+
+def _enabled_spec(
+    agent_id: str, where: str, registry: AgentRegistry, problems: list[str]
+) -> AgentSpec | None:
+    try:
+        spec = registry.spec(agent_id)
+    except RegistryError:
+        problems.append(f"{where}: unknown agent {agent_id!r}")
+        return None
+    if not registry.is_enabled(agent_id):
+        problems.append(f"{where}: agent {agent_id!r} is disabled")
+    return spec
+
+
+def _input_problems(
+    definition: WorkflowDefinition,
+    step: StepDefinition,
+    spec: AgentSpec,
+    kind_of: Callable[[str], str | None],
+) -> list[str]:
+    """Bindings the step's agent does not know, does not get, or gets as another kind."""
+    declared = {item.name: item for item in spec.inputs}
+    problems = [
+        f"step {step.id!r}: agent {spec.id!r} has no input {name!r}"
+        for name in step.inputs
+        if name not in declared
+    ]
+    problems += [
+        f"step {step.id!r}: required input {item.name!r} is not bound"
+        for item in spec.required_inputs
+        if item.name not in step.inputs
+    ]
+    for name, ref in step.inputs.items():
+        if name not in declared:
+            continue
+        source_type, source = parse_ref(ref)
+        if (
+            source_type == "input"
+            and source in definition.optional_inputs
+            and declared[name].required
+            and not _guarded(step, source)
+        ):
+            problems.append(
+                f"step {step.id!r}: required input {name!r} is bound to optional workflow "
+                f"input {source!r} without an 'exists' condition on it"
+            )
+        actual = kind_of(ref)
+        if actual is not None and actual != declared[name].kind:
+            problems.append(
+                f"step {step.id!r} input {name!r} expects {declared[name].kind}, "
+                f"but {ref} provides {actual}"
+            )
+    return problems
+
+
+def _critic_problems(
+    step: StepDefinition, critic: AgentSpec, kind_of: Callable[[str], str | None]
+) -> list[str]:
+    """What keeps ``critic`` from reviewing the step with the step's own inputs."""
+    problems: list[str] = []
+    if critic.output_kind != REVIEW_KIND:
+        problems.append(f"step {step.id!r}: critic {critic.id!r} must produce {REVIEW_KIND}")
+    for item in critic.inputs:
+        bound = step.inputs.get(item.name)
+        if bound is None:
+            if item.required:
+                problems.append(
+                    f"step {step.id!r}: critic {critic.id!r} needs input "
+                    f"{item.name!r}, which the step does not bind"
+                )
+            continue
+        actual = kind_of(bound)
+        if actual is not None and actual != item.kind:
+            problems.append(
+                f"step {step.id!r}: critic input {item.name!r} expects {item.kind}, "
+                f"but {bound} provides {actual}"
+            )
+    return problems
+
+
+def _feedback_problems(step: StepDefinition, spec: AgentSpec) -> list[str]:
+    """A reviewed step's agent must be able to take the critic's feedback."""
+    feedback = next((i for i in spec.inputs if i.name == REVIEW_FEEDBACK_INPUT), None)
+    if feedback is not None and feedback.kind == REVIEW_KIND and not feedback.required:
+        return []
+    return [
+        f"step {step.id!r}: agent {spec.id!r} needs an optional "
+        f"{REVIEW_FEEDBACK_INPUT!r} input of kind {REVIEW_KIND} to be reviewed"
+    ]
 
 
 def load_definition(source: str | Path) -> WorkflowDefinition:
