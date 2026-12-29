@@ -228,6 +228,26 @@ class ConflictError(CampaignForgeError):
     """Raised when something changed since the caller read it, so a write is refused."""
 
 
+class UnreadableFileError(CampaignForgeError):
+    """Raised when an imported file cannot be understood. Nothing was saved."""
+
+
+class UnclearDatesFileError(UnreadableFileError):
+    """Raised when only the user can say how a file writes its dates.
+
+    Attributes:
+        example: One of its dates, such as ``03/04/2026``.
+    """
+
+    def __init__(self, message: str, *, example: str) -> None:
+        super().__init__(message)
+        self.example = example
+
+
+class InvalidAddressError(CampaignForgeError):
+    """Raised when the address of a landing page is not one that people can open."""
+
+
 class IncompleteBriefError(CampaignForgeError):
     """Raised when a plan is asked for a brief that still has gaps.
 

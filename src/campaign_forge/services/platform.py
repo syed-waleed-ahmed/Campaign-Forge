@@ -31,10 +31,12 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, SessionStore
+from ..storage import CampaignStore, Database, PerformanceStore, SessionStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .plans import customize, tighten
+from .publishing import PublishingService
+from .results import ResultsService
 from .runs import RunService
 from .sessions import SessionService
 
@@ -114,7 +116,10 @@ class Platform:
             secrets=settings.secret_values(),
         )
         self.workflows = WorkflowCatalog(self.engine.registry)
-        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
+        campaigns = CampaignStore(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs)
+        self.results = ResultsService(PerformanceStore(self._database), campaigns)
+        self.publishing = PublishingService(self.campaigns, self.results)
         self.sessions = SessionService(SessionStore(self._database))
 
     @property

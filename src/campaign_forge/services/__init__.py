@@ -4,6 +4,8 @@
   history, a cap on active runs). :class:`RunSlots` caps runs across services.
 * :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
   :class:`SessionService` signs a browser in (ADR-042).
+* :class:`ResultsService` keeps imported results (ADR-056), and :class:`PublishingService`
+  makes links, a calendar and files for other tools (ADR-057).
 * :mod:`.live` holds the public demo's live-mode caps (ADR-037).
 * :class:`Platform` covers agents, workflows (built-in and per-tenant custom),
   runs, providers and status. The API is a thin HTTP mapping over it, and an
@@ -17,6 +19,8 @@ from .catalog import MAX_CUSTOM_WORKFLOWS, CatalogEntry, WorkflowCatalog
 from .live import LiveLimits, LiveQuota
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
+from .publishing import PublishingService
+from .results import ResultsService
 from .runs import RunService, RunSlots
 from .sessions import LoginLinks, SessionService
 
@@ -30,6 +34,8 @@ __all__ = [
     "LoginLinks",
     "Platform",
     "ProviderInfo",
+    "PublishingService",
+    "ResultsService",
     "RunOptions",
     "RunService",
     "RunSlots",

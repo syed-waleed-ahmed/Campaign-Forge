@@ -180,6 +180,9 @@ class TestCampaignResult:
         ("EcoSip Reusable Bottle", "ecosip-reusable-bottle"),
         ("  Hello!! World  ", "hello-world"),
         ("***", "campaign"),
+        ("CON", "con-campaign"),  # Windows cannot create con.md
+        ("Lpt1!", "lpt1-campaign"),
+        ("Console", "console"),
     ],
 )
 def test_slugify(value: str, expected: str) -> None:
