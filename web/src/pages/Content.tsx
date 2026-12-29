@@ -13,6 +13,7 @@ import { keys, useComparison, useContent, useVersions } from "../api/queries";
 import { ComparePicker, CompareView } from "../components/CompareView";
 import { EmailEditor } from "../components/EmailEditor";
 import { LeaveGuard } from "../components/LeaveGuard";
+import { Notes } from "../components/Notes";
 import { Confirm, Field, Loading, Notice, Problem, Tag, focusProblem } from "../components/ui";
 import { Versions } from "../components/Versions";
 import {
@@ -168,14 +169,17 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             />
           )}
         </div>
-        {versions.data && <Versions versions={versions.data} shown={shown} />}
-        {versions.error && (
-          <Problem
-            title="The versions could not be loaded"
-            error={versions.error}
-            retry={() => void versions.refetch()}
-          />
-        )}
+        <div className="aside">
+          {compared === null && content.data && <Notes notes={content.data.notes} />}
+          {versions.data && <Versions versions={versions.data} shown={shown} />}
+          {versions.error && (
+            <Problem
+              title="The versions could not be loaded"
+              error={versions.error}
+              retry={() => void versions.refetch()}
+            />
+          )}
+        </div>
       </div>
       <LeaveGuard active={draft !== null}>
         {`Your changes to the ${item.title.toLowerCase()} are not saved.`}

@@ -446,6 +446,20 @@ def test_an_edit_is_a_new_version_and_the_old_one_stays(
     assert first.version == old and first.newest == 2
 
 
+def test_a_risky_claim_is_noted_at_its_field(platform: Platform, generated: CampaignView) -> None:
+    assert _email(generated).notes() == []
+    edited = _edit(platform, generated, body="Guaranteed to last. Our bottle is biodegradable.")
+    notes = edited.notes()
+    assert [(n.source, n.path, n.quote) for n in notes] == [
+        ("claim", "emails.0.body", "Guaranteed"),
+        ("claim", "emails.0.body", "biodegradable"),
+    ]
+    assert all(n.message for n in notes)
+    # The notes belong to a version: the one before the edit has none.
+    first = platform.campaigns.content(ME, generated.campaign.id, edited.item.id, 1)
+    assert first.notes() == []
+
+
 def test_an_edit_that_changes_nothing_makes_no_version(
     platform: Platform, generated: CampaignView
 ) -> None:

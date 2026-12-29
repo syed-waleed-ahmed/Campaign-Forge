@@ -35,6 +35,7 @@ const CONTENT: Content = {
   data: { name: "Launch", emails: [0, 3, 7].map((send_day) => ({ ...EMAIL, send_day })) },
   html: "<p>Text</p>",
   limits: { subject: { max: 150, recommended: 60 } },
+  notes: [],
 };
 const CAMPAIGN: Campaign = {
   id: "cmp-1",
@@ -134,6 +135,15 @@ it("shows a refusal of the server at its field and keeps the text", async () => 
   // The message is about the text as it was.
   await user.type(subject, "!");
   expect(screen.queryByText("Not this word")).toBeNull();
+});
+
+it("lists what to check with its field and its words", async () => {
+  const note = { source: "claim", path: "emails.1.body", quote: "biodegradable", message: "Why" };
+  answers["GET /campaigns/cmp-1/content/itm-1?version=1"] = [200, { ...CONTENT, notes: [note] }];
+  await openEditor();
+  const notes = screen.getByRole("region", { name: "To check (1)" });
+  expect(within(notes).getByText("Email 2, body")).toBeTruthy();
+  expect(within(notes).getByText("biodegradable")).toBeTruthy();
 });
 
 it("keeps the text when the session has ended", async () => {

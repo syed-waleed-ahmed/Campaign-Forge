@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Annotated, Any
 
 from pydantic import (
@@ -108,23 +108,25 @@ _WRITTEN_BY_CODE = frozenset(
 )
 
 
+def content_fields(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
+    """Every content string in an artifact's data with its place, such as ``emails.1.body``.
+
+    Skips the fields written by code.
+    """
+    if isinstance(data, str):
+        yield path, data
+    elif isinstance(data, Mapping):
+        for key, item in data.items():
+            if key not in _WRITTEN_BY_CODE:
+                yield from content_fields(item, f"{path}.{key}" if path else str(key))
+    elif isinstance(data, (list, tuple)):
+        for number, item in enumerate(data):
+            yield from content_fields(item, f"{path}.{number}" if path else str(number))
+
+
 def content_text(data: Any) -> str:
     """Every content string in an artifact's data, skipping fields written by code."""
-    parts: list[str] = []
-
-    def walk(value: Any) -> None:
-        if isinstance(value, str):
-            parts.append(value)
-        elif isinstance(value, Mapping):
-            for key, item in value.items():
-                if key not in _WRITTEN_BY_CODE:
-                    walk(item)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                walk(item)
-
-    walk(data)
-    return "\n".join(parts)
+    return "\n".join(text for _, text in content_fields(data))
 
 
 #: Validation-context key with the terms a brand never uses. Set when a brand is in play.

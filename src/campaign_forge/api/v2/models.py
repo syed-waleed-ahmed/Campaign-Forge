@@ -14,6 +14,7 @@ from ...domain.campaign import (
     ContentVersion,
     VersionOrigin,
 )
+from ...domain.notes import NoteSource
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
 from ...services.campaigns import (
     CampaignLine,
@@ -208,6 +209,13 @@ class VersionInfo(BaseModel):
     created_at: datetime
 
 
+class NoteInfo(BaseModel):
+    source: NoteSource = Field(description="Which check wrote it. `claim`: a risky phrase.")
+    path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
+    quote: str = Field(description="The words it is about, as they are in the field.")
+    message: str
+
+
 class ContentDetail(BaseModel):
     id: str
     name: str
@@ -220,6 +228,9 @@ class ContentDetail(BaseModel):
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
     limits: dict[str, LimitInfo] = Field(
         description="Lengths of the fields of one email. Empty for kinds without an editor."
+    )
+    notes: list[NoteInfo] = Field(
+        description="What to check before publishing. Advice from code; it blocks nothing."
     )
 
 
@@ -370,6 +381,7 @@ def content_detail(content: Content) -> ContentDetail:
             name: LimitInfo(max=limit.max, recommended=limit.recommended)
             for name, limit in field_limits(content.item.kind).items()
         },
+        notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
     )
 
 

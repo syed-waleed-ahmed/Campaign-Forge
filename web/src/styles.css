@@ -538,17 +538,35 @@ dt {
 .comparison > * + * {
   margin-top: 1rem;
 }
-.versions {
+.aside {
   position: sticky;
   top: 1rem;
-  display: grid;
-  gap: 0.625rem;
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
   font-size: var(--small);
 }
-.versions h2 {
+.workspace > .aside > * + * {
+  margin-top: 1.5rem;
+}
+.versions,
+.notes {
+  display: grid;
+  gap: 0.625rem;
+}
+.aside h2 {
   font-size: 0.9375rem;
+}
+.notes ul {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.notes li {
+  display: grid;
+  padding-inline-start: 0.75rem;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--amber);
 }
 .versions ol {
   padding: 0;
@@ -675,7 +693,7 @@ ins {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
-  .versions {
+  .aside {
     position: static;
     max-height: none;
   }

@@ -1076,6 +1076,11 @@ export interface components {
             limits: {
                 [key: string]: components["schemas"]["LimitInfo"];
             };
+            /**
+             * Notes
+             * @description What to check before publishing. Advice from code; it blocks nothing.
+             */
+            notes: components["schemas"]["NoteInfo"][];
         };
         /** ContentSummary */
         ContentSummary: {
@@ -1249,6 +1254,27 @@ export interface components {
             max: number;
             /** Recommended */
             recommended: number | null;
+        };
+        /** NoteInfo */
+        NoteInfo: {
+            /**
+             * Source
+             * @description Which check wrote it. `claim`: a risky phrase.
+             * @constant
+             */
+            source: "claim";
+            /**
+             * Path
+             * @description The field in `data`, e.g. `emails.1.body`.
+             */
+            path: string;
+            /**
+             * Quote
+             * @description The words it is about, as they are in the field.
+             */
+            quote: string;
+            /** Message */
+            message: string;
         };
         /** PlanInfo */
         PlanInfo: {

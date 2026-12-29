@@ -11,6 +11,7 @@ export type Content = Schemas["ContentDetail"];
 export type ContentSummary = Schemas["ContentSummary"];
 export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
+export type Note = Schemas["NoteInfo"];
 export type Plan = Schemas["PlanInfo"];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];

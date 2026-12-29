@@ -5508,6 +5508,14 @@
             "type": "object",
             "title": "Limits",
             "description": "Lengths of the fields of one email. Empty for kinds without an editor."
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteInfo"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "What to check before publishing. Advice from code; it blocks nothing."
           }
         },
         "type": "object",
@@ -5521,7 +5529,8 @@
           "version",
           "data",
           "html",
-          "limits"
+          "limits",
+          "notes"
         ],
         "title": "ContentDetail"
       },
@@ -5950,6 +5959,38 @@
           "recommended"
         ],
         "title": "LimitInfo"
+      },
+      "NoteInfo": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "claim",
+            "title": "Source",
+            "description": "Which check wrote it. `claim`: a risky phrase."
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "The field in `data`, e.g. `emails.1.body`."
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "description": "The words it is about, as they are in the field."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "path",
+          "quote",
+          "message"
+        ],
+        "title": "NoteInfo"
       },
       "PlanInfo": {
         "properties": {

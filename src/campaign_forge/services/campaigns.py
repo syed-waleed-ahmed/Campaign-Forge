@@ -37,6 +37,7 @@ from ..domain.campaign import (
     ContentVersion,
     VersionOrigin,
 )
+from ..domain.notes import TextNote
 from ..domain.scope import Scope
 from ..exceptions import (
     ConfigurationError,
@@ -56,6 +57,7 @@ from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
 from ..storage import CampaignStore, Output
 from ..storage.campaigns import stale_version
 from .compare import Difference, compare
+from .notes import notes_for
 from .plans import customize
 from .runs import RunService
 
@@ -170,6 +172,10 @@ class Content:
     @property
     def title(self) -> str:
         return _TITLES[self.item.kind]
+
+    def notes(self) -> list[TextNote]:
+        """What to check in this version before it is published."""
+        return notes_for(self.version.artifact.data)
 
 
 @dataclass(frozen=True)
