@@ -34,11 +34,11 @@ These scripts answer a question that only a real model can answer. Each sends at
 
 ```bash
 python evals/measure_critic.py --live --provider gemini       # about 2 minutes
-python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 4 reviews
+python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 5 reviews
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
 
-`critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
+`critic_drafts.json` has the drafts: four good ones, and six copies with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
 
 ## What is scored
 

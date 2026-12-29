@@ -83,6 +83,15 @@
       }
     }
   },
+  "also_good": [
+    {
+      "id": "copy-no-price",
+      "base": "copy",
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nWhen you are done, the lamp folds flat and fits on the shelf between your books."
+      }
+    }
+  ],
   "planted": [
     {
       "id": "copy-invented-rating",

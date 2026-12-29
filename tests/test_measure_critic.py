@@ -25,8 +25,9 @@ def test_the_drafts_pass_the_checks_by_code(scripts: Any) -> None:
     """Otherwise code would send them back, and the result would say nothing about the judge."""
     brief, drafts = scripts("measure_critic").load()
     registry = default_registry()
-    assert [d.id for d in drafts if not d.defect] == ["copy-good", "ads-good", "emails-good"]
-    assert len({d.id for d in drafts}) == 9
+    good = ["copy-good", "ads-good", "emails-good", "copy-no-price"]
+    assert [d.id for d in drafts if not d.defect] == good
+    assert len({d.id for d in drafts}) == len(drafts) == 10
     for draft in drafts:
         kind = registry.spec(draft.writer).output_kind
         value = MODELS_BY_KIND[kind].model_validate(draft.data)
@@ -74,7 +75,7 @@ def test_drafts_are_chosen_by_how_their_ids_begin(scripts: Any) -> None:
     script = scripts("measure_critic")
     _, drafts = script.load()
     assert script.choose(drafts, []) == drafts
-    assert len(script.choose(drafts, ["copy"])) == 4
+    assert len(script.choose(drafts, ["copy"])) == 5
     assert [d.id for d in script.choose(drafts, ["ads-good", "ads-s"])] == [
         "ads-good",
         "ads-same-point",
@@ -104,12 +105,12 @@ def test_the_result_reports_failures_and_stops_at_the_limit(scripts: Any) -> Non
 def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert scripts("measure_critic").main([]) == 0
     out = capsys.readouterr().out
-    assert "18 reviews at gemini" in out and "at most 36 requests" in out
+    assert "20 reviews at gemini" in out and "at most 40 requests" in out
     assert "Nothing was sent" in out
-    copy = ["--provider", "groq", "--drafts", "copy", "--rounds", "1"]
+    copy = ["--provider", "groq", "--drafts", "copy-good", "--rounds", "1"]
     assert scripts("measure_critic").main(copy) == 0
     out = capsys.readouterr().out
-    assert "4 reviews at groq" in out and "at most 8 requests" in out
+    assert "1 reviews at groq" in out and "at most 2 requests" in out
 
 
 def test_a_live_run_prints_the_result_and_writes_the_report(
@@ -124,5 +125,5 @@ def test_a_live_run_prints_the_result_and_writes_the_report(
     monkeypatch.setattr(script, "live_router", lambda settings, provider, gate: router)
     report = tmp_path / "critics.json"
     assert script.main(["--live", "--report", str(report)]) == 0
-    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 9
-    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 18
+    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 10
+    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 20

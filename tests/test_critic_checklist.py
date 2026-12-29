@@ -161,6 +161,23 @@ def test_a_no_with_words_that_are_not_in_the_text_does_not_count(quote: str, cou
     assert result.passed is (False if counts else None)
 
 
+@pytest.mark.parametrize("quote", ["", "N/A"])
+def test_a_no_about_a_claim_counts_only_with_the_claim(quote: str) -> None:
+    """As openai/gpt-oss-120b on 2026-12-29: it turned the question round, so that a text without
+    the price got a "no", and the writer was asked to add it."""
+    reason = "Price and return guarantee not mentioned"
+    review, output, _ = _review(_answers(q1={"answer": "no", "quote": quote, "reason": reason}))
+    assert review.score == 1.0 and not review.issues
+    assert review.checklist[0].passed is None and review.checklist[0].reason == reason
+    assert any(note.startswith("1 question(s) not counted") for note in output.notes)
+
+
+def test_questions_about_what_the_text_says_ask_for_a_quote() -> None:
+    questions = {q for kind in [*CHECKLISTS, "x.y@1"] for q in checklist_for(kind)}
+    asks = {q for q in questions if "Answer no only if you can quote" in q.text}
+    assert asks == {q for q in questions if q.quoted} and len(asks) == 2
+
+
 # --------------------------------------------------------------------------- #
 # The agent
 # --------------------------------------------------------------------------- #

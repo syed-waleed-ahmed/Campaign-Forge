@@ -1,12 +1,12 @@
 """Measure the critic on drafts whose defects are known (ADR-059).
 
-``critic_drafts.json`` has three good drafts and six copies of them with one planted defect
-each. The critic judges every draft, twice if nothing else is asked for. The table says how
+``critic_drafts.json`` has good drafts, and copies of them with one planted defect each. The
+critic judges every draft, twice if nothing else is asked for. The table says how
 often it names the defect, how often it sends a draft back, good ones included, and how
 often it decides the same twice.
 
     python evals/measure_critic.py                            # what would be sent, no call
-    python evals/measure_critic.py --live --provider gemini   # 18 reviews, about 2 minutes
+    python evals/measure_critic.py --live --provider gemini   # 20 reviews, about 2 minutes
     python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1
 
 ``--drafts`` takes ids or their beginnings: ``copy`` stands for the four drafts of the core
@@ -65,6 +65,8 @@ class Verdict:
     named: bool
     tokens: int
     calls: int
+    #: Answers that did not count, such as a "no" without words from the text.
+    ignored: int
     said: str
 
     @property
@@ -90,17 +92,17 @@ def load(path: Path = DRAFTS) -> tuple[CampaignBrief, list[Draft]]:
         name: Draft(id=f"{name}-good", writer=item["writer"], data=item["data"])
         for name, item in raw["good"].items()
     }
-    planted = [
+    changed = [
         Draft(
             id=item["id"],
             writer=good[item["base"]].writer,
             data=_changed(good[item["base"]].data, item["change"]),
-            defect=item["defect"],
-            words=tuple(item["words"]),
+            defect=item.get("defect", ""),
+            words=tuple(item.get("words", ())),
         )
-        for item in raw["planted"]
+        for item in [*raw["also_good"], *raw["planted"]]
     ]
-    return CampaignBrief(**raw["brief"]), [*good.values(), *planted]
+    return CampaignBrief(**raw["brief"]), [*good.values(), *changed]
 
 
 def choose(drafts: Sequence[Draft], names: Sequence[str]) -> list[Draft]:
@@ -140,6 +142,7 @@ def judge(draft: Draft, number: int, brief: CampaignBrief, router: ProviderRoute
         named=any(word.casefold() in said.casefold() for word in draft.words),
         tokens=used.usage.total_tokens,
         calls=used.llm_calls,
+        ignored=sum(answer.passed is None for answer in review.checklist),
         said=said,
     )
 
@@ -196,6 +199,7 @@ def summary(drafts: Sequence[Draft], verdicts: Sequence[Verdict]) -> str:
             f" (scores differ by {spread:.2f} on average)",
             f"tokens for each review: {sum(v.tokens for v in verdicts) // max(1, len(verdicts)):,}",
             f"second questions:       {sum(v.calls - 1 for v in verdicts)}",
+            f"answers not counted:    {sum(v.ignored for v in verdicts)}",
         ]
     )
 
