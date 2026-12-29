@@ -21,7 +21,7 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 
 ## Provider and tier
 
-All runs below used **Groq's free tier**, with no billing attached:
+All workflow runs below used **Groq's free tier**, with no billing attached:
 - `qwen/qwen3.8-27b` is the default for the small and standard classes. It allows 1,000 output tokens per request and per minute, and 200,000 tokens per day.
 - `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
 
@@ -43,8 +43,20 @@ Durations include waits for free-tier rate limits, so on this tier they measure 
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
 
+## Measurements of one part
+
+Small questions with a few real calls ([`evals/`](../evals/README.md)). The decisions have the details and the limits.
+
+| Date (UTC) | Question | Model | Sample | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-29 | Does a critic with yes/no questions find more planted defects than one with scores from 1 to 5? ([ADR-059](DECISIONS.md)) | Gemini, `gemini-3.1-flash-lite` | 9 drafts (6 with a planted defect), 2 rounds, 37 requests | Sent back: 12 of 12 defects with questions, 6 of 12 with scores. Good drafts sent back: 0 of 6 both ways. 1,243 and 965 tokens for each review. [Report](benchmarks/2026-12-29-critics-gemini-live.json) |
+| 2026-12-29 | The same questions at Groq | `qwen/qwen3.8-27b` for ads and emails, `openai/gpt-oss-120b` for the core copy | 9 drafts, 1 round, 12 requests | `qwen`: 5 of 5 judged as intended. `gpt-oss`: 2 of 4, and 2 without a review, because the tokens ran out. Changed since, and not measured again yet. |
+| 2026-12-29 | Does a JSON Schema that the provider enforces save repairs? ([ADR-060](DECISIONS.md)) | Gemini | 8 agents, 1 brief, 13 results each way, 40 requests | Repairs: 0 with the schema, 2 without. Tokens: 13,064 and 16,604. No schema was refused. [Report](benchmarks/2026-12-29-structured-output-gemini-live.json) |
+
+The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect.
+
 ## What the numbers do and do not show
 
 - **One case per workflow.** These are acceptance runs, not statistically meaningful comparisons. Many cases per workflow would exceed the free tier's 200,000-token daily quota.
-- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's rubric score (0-1), where one is reported.
+- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's score (0-1), where one is reported. Up to 2026-12-29 that was a rubric with scores from 1 to 5, since then it is a list of yes/no questions (ADR-059), so the two cannot be compared.
 - **Models.** Runs before 13:10 on 2026-11-11 used the strong model only for the manager of the 1.x pipeline and the campaign reporter (ADR-032). Later runs also use it for any answer longer than qwen's per-request cap (ADR-035).

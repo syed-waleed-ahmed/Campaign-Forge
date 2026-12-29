@@ -119,7 +119,7 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 | `allowed_tools` | Tool allowlist; the run context refuses any other tool |
 | `model_class`, `provider` | `small`, `standard` or `strong`, and an optional preferred provider |
 | `limits` | `max_tokens`, `max_calls`, `timeout_s`, `max_repairs` |
-| `rubric` | The criteria of a good result (scored only with `CF_CRITIC=scores`, ADR-059) |
+| `rubric` | The criteria of a good result, for the catalog. The critic asks its own questions (ADR-059) |
 
 Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in the run. New agents register with the `AgentRegistry`, directly or through the `campaign_forge.agents` entry-point group, so another package can add agents without touching the engine.
 

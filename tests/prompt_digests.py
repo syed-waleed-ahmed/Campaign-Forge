@@ -26,7 +26,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from campaign_forge.agents.library import ScoringCriticAgent
 from campaign_forge.agents.schemas import ARTICLE_KIND, MODELS_BY_KIND
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
@@ -243,7 +242,6 @@ def _second_questions() -> Prompt:
 
 #: Prompts that no agent of the registry sends. A new one gets a line here.
 OTHERS: dict[str, Callable[[], Prompt]] = {
-    "critic.scores": lambda: _of_agent(ScoringCriticAgent),
     "planner": _planner,
     "second_questions": _second_questions,
 }

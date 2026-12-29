@@ -1,15 +1,17 @@
-"""Compare the two critics on the same drafts: yes/no questions and scores from 1 to 5.
+"""Measure the critic on drafts whose defects are known (ADR-059).
 
 ``critic_drafts.json`` has three good drafts and six copies of them with one planted defect
-each. Both critics judge every draft twice. The table says how often each one names the
-defect, how often it sends a draft back, good ones included, and how much the second answer
-differs from the first (ADR-059).
+each. The critic judges every draft, twice if nothing else is asked for. The table says how
+often it names the defect, how often it sends a draft back, good ones included, and how
+often it decides the same twice.
 
-    python evals/compare_critics.py                          # what would be sent, no call
-    python evals/compare_critics.py --live --provider gemini # about 36 calls, 4 minutes
-    python evals/compare_critics.py --live --provider groq   # about 40 minutes
+    python evals/measure_critic.py                            # what would be sent, no call
+    python evals/measure_critic.py --live --provider gemini   # 18 reviews, about 2 minutes
+    python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1
 
-A run stops after 40 requests, retries included, and reports what it has by then.
+``--drafts`` takes ids or their beginnings: ``copy`` stands for the four drafts of the core
+copy. A run stops after two requests for each review, retries included, and never sends more
+than 40. It reports what it has by then.
 """
 
 from __future__ import annotations
@@ -18,14 +20,14 @@ import argparse
 import copy
 import json
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from live import MAX_REQUESTS, PER_MINUTE, Gate, RequestLimitReached, live_router
 
-from campaign_forge.agents.library import CriticAgent, ScoringCriticAgent
+from campaign_forge.agents.library import CriticAgent
 from campaign_forge.agents.schemas import BRIEF_KIND, MODELS_BY_KIND
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
@@ -39,7 +41,8 @@ DRAFTS = Path(__file__).with_name("critic_drafts.json")
 #: A step below this score is revised (the threshold of the built-in templates).
 THRESHOLD = 0.7
 ROUNDS = 2
-WAYS: dict[str, Callable[[], Any]] = {"checklist": CriticAgent, "scores": ScoringCriticAgent}
+#: Requests for each review: the question, and a second one after an answer that is no use.
+PER_REVIEW = 2
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,6 @@ class Draft:
 @dataclass(frozen=True)
 class Verdict:
     draft: str
-    way: str
     round: int
     model: str
     score: float
@@ -100,6 +102,14 @@ def load(path: Path = DRAFTS) -> tuple[CampaignBrief, list[Draft]]:
     return CampaignBrief(**raw["brief"]), [*good.values(), *planted]
 
 
+def choose(drafts: Sequence[Draft], names: Sequence[str]) -> list[Draft]:
+    """The drafts with these ids, or whose ids begin like this. All of them without a name."""
+    for name in names:
+        if not any(draft.id.startswith(name) for draft in drafts):
+            raise SystemExit(f"No draft {name!r}. There are: {', '.join(d.id for d in drafts)}.")
+    return [d for d in drafts if not names or d.id.startswith(tuple(names))]
+
+
 def subject_of(draft: Draft, router: ProviderRouter) -> Artifact:
     """The draft as if the model that this provider writes such texts with had written it."""
     spec = default_registry().spec(draft.writer)
@@ -111,21 +121,18 @@ def subject_of(draft: Draft, router: ProviderRouter) -> Artifact:
     return Artifact.from_model(spec.output_kind, value, produced_by=by)
 
 
-def judge(
-    draft: Draft, way: str, number: int, brief: CampaignBrief, router: ProviderRouter
-) -> Verdict:
+def judge(draft: Draft, number: int, brief: CampaignBrief, router: ProviderRouter) -> Verdict:
     ctx = RunContext.create(router)
     inputs = {
         "subject": subject_of(draft, router),
         "brief": Artifact.from_model(BRIEF_KIND, brief, produced_by=ProducedBy(agent_id="user")),
     }
-    artifact = WAYS[way]().run(inputs, ctx).artifact
+    artifact = CriticAgent().run(inputs, ctx).artifact
     review = artifact.as_model(ReviewResult)
     said = " | ".join([*review.issues, review.instructions])
     used = ctx.budget.snapshot()
     return Verdict(
         draft=draft.id,
-        way=way,
         round=number,
         model=artifact.produced_by.model or "",
         score=review.score,
@@ -136,21 +143,20 @@ def judge(
     )
 
 
-def compare(
+def measure(
     brief: CampaignBrief, drafts: Sequence[Draft], router: ProviderRouter, rounds: int = ROUNDS
 ) -> tuple[list[Verdict], list[str]]:
-    """Every verdict, and what went wrong. Whole rounds first, so a stop leaves pairs."""
+    """Every verdict, and what went wrong."""
     verdicts: list[Verdict] = []
     problems: list[str] = []
     for number in range(1, rounds + 1):
         for draft in drafts:
-            for way in WAYS:
-                try:
-                    verdicts.append(judge(draft, way, number, brief, router))
-                except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
-                    return verdicts, [*problems, f"stopped in round {number}: {exc}"]
-                except CampaignForgeError as exc:
-                    problems.append(f"{way} on {draft.id}, round {number}: {exc}")
+            try:
+                verdicts.append(judge(draft, number, brief, router))
+            except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
+                return verdicts, [*problems, f"stopped in round {number}: {exc}"]
+            except CampaignForgeError as exc:
+                problems.append(f"no review of {draft.id} in round {number}: {exc}")
     return verdicts, problems
 
 
@@ -159,63 +165,66 @@ def _share(items: Sequence[bool]) -> str:
 
 
 def summary(drafts: Sequence[Draft], verdicts: Sequence[Verdict]) -> str:
-    """The comparison as text: each draft, then each way in total."""
-    lines = [f"{'draft':24}{'way':11}{'scores':14}{'sent back':11}names the defect"]
-    totals = []
+    """The result as text: each draft with its judge, then the totals."""
+    lines = [f"{'draft':24}{'scores':14}{'sent back':11}{'names the defect':18}judged by"]
     for draft in drafts:
-        for way in WAYS:
-            found = [v for v in verdicts if v.draft == draft.id and v.way == way]
-            scores = " ".join(f"{v.score:.2f}" for v in found)
-            names = _share([v.named for v in found]) if draft.defect else "-"
-            sent = _share([v.rejected for v in found])
-            lines.append(f"{draft.id:24}{way:11}{scores:14}{sent:11}{names}")
+        found = [v for v in verdicts if v.draft == draft.id]
+        scores = " ".join(f"{v.score:.2f}" for v in found)
+        names = _share([v.named for v in found]) if draft.defect else "-"
+        judges = ", ".join(sorted({v.model for v in found})) or "nobody"
+        sent = _share([v.rejected for v in found])
+        lines.append(f"{draft.id:24}{scores:14}{sent:11}{names:18}{judges}")
     planted = {draft.id for draft in drafts if draft.defect}
-    for way in WAYS:
-        mine = [v for v in verdicts if v.way == way]
-        bad = [v for v in mine if v.draft in planted]
-        good = [v for v in mine if v.draft not in planted]
-        pairs = [
-            (first, second)
-            for first in mine
-            for second in mine
-            if first.draft == second.draft and (first.round, second.round) == (1, 2)
+    bad = [v for v in verdicts if v.draft in planted]
+    good = [v for v in verdicts if v.draft not in planted]
+    pairs = [
+        (first, second)
+        for first in verdicts
+        for second in verdicts
+        if first.draft == second.draft and (first.round, second.round) == (1, 2)
+    ]
+    spread = sum(abs(a.score - b.score) for a, b in pairs) / len(pairs) if pairs else 0.0
+    return "\n".join(
+        [
+            *lines,
+            "",
+            f"defects named:          {_share([v.named for v in bad])}",
+            f"defects sent back:      {_share([v.rejected for v in bad])}",
+            f"good drafts sent back:  {_share([v.rejected for v in good])}",
+            f"same decision twice:    {_share([a.rejected == b.rejected for a, b in pairs])}"
+            f" (scores differ by {spread:.2f} on average)",
+            f"tokens for each review: {sum(v.tokens for v in verdicts) // max(1, len(verdicts)):,}",
+            f"second questions:       {sum(v.calls - 1 for v in verdicts)}",
         ]
-        spread = sum(abs(a.score - b.score) for a, b in pairs) / len(pairs) if pairs else 0.0
-        totals.append(
-            f"\n{way}\n"
-            f"  defects named:          {_share([v.named for v in bad])}\n"
-            f"  defects sent back:      {_share([v.rejected for v in bad])}\n"
-            f"  good drafts sent back:  {_share([v.rejected for v in good])}\n"
-            f"  same decision twice:    {_share([a.rejected == b.rejected for a, b in pairs])}"
-            f" (scores differ by {spread:.2f} on average)\n"
-            f"  tokens for each review: {sum(v.tokens for v in mine) // max(1, len(mine)):,}\n"
-            f"  extra calls (repairs):  {sum(v.calls - 1 for v in mine)}"
-        )
-    return "\n".join([*lines, *totals])
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Compare the two critics on the same drafts.")
+    parser = argparse.ArgumentParser(description="Measure the critic on drafts with known defects.")
     parser.add_argument("--live", action="store_true", help="Send the requests.")
     parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
+    parser.add_argument("--rounds", type=int, choices=range(1, 5), default=ROUNDS)
+    parser.add_argument("--drafts", nargs="+", default=[], help="Ids of drafts, or how they begin.")
     parser.add_argument("--report", type=Path, help="Write every verdict to this JSON file.")
     args = parser.parse_args(argv)
 
     brief, drafts = load()
-    planned = len(drafts) * len(WAYS) * ROUNDS
+    drafts = choose(drafts, args.drafts)
+    planned = len(drafts) * args.rounds
+    limit = min(MAX_REQUESTS, planned * PER_REVIEW)
     minutes = planned / PER_MINUTE[args.provider]
     print(
-        f"{len(drafts)} drafts, {len(WAYS)} critics, {ROUNDS} rounds: {planned} calls at "
-        f"{args.provider}, about {minutes:.0f} minutes, at most {MAX_REQUESTS} requests."
+        f"{len(drafts)} drafts, {args.rounds} round(s): {planned} reviews at {args.provider}, "
+        f"about {minutes:.0f} minutes, at most {limit} requests."
     )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
         return 0
-    gate = Gate(PER_MINUTE[args.provider])
-    verdicts, problems = compare(brief, drafts, live_router(Settings(), args.provider, gate))
+    gate = Gate(PER_MINUTE[args.provider], limit)
+    router = live_router(Settings(), args.provider, gate)
+    verdicts, problems = measure(brief, drafts, router, args.rounds)
     print(summary(drafts, verdicts))
-    judges = ", ".join(sorted({v.model for v in verdicts}))
-    print(f"\n{gate.sent} requests sent; judged by {judges or 'nobody'}")
+    print(f"\n{gate.sent} requests sent")
     for problem in problems:
         print("problem:", problem)
     if args.report:

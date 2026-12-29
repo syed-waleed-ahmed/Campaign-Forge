@@ -25,23 +25,24 @@ The process exits with an error when the pass rate is below `--min-pass-rate` (d
 
 ## Measuring with a few real calls
 
-These scripts answer a question that only a real model can answer. Each sends at most 40 requests, retries included, at a pace that fits a free plan, and prints a comparison. Without `--live` they only say what they would send.
+These scripts answer a question that only a real model can answer. Each sends at most 40 requests, retries included, at a pace that fits a free plan, and prints a table. Without `--live` they only say what they would send.
 
 | Script | Question |
 | --- | --- |
-| `compare_critics.py` | Does the critic with yes/no questions find planted defects at least as well as the one with scores from 1 to 5, without sending good drafts back? (ADR-059) |
+| `measure_critic.py` | Does the critic find planted defects without sending good drafts back, and does it decide the same twice? (ADR-059) |
 | `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 
 ```bash
-python evals/compare_critics.py --live --provider gemini      # about 4 minutes
+python evals/measure_critic.py --live --provider gemini       # about 2 minutes
+python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 4 reviews
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
 
-`critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each.
+`critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
 
 ## What is scored
 
 - **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the four-agent pipeline of version 1. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
-- **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps and low review scores are warnings, and the scorecard includes calls and tokens.
+- **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps, low review scores and texts without a review are warnings, and the scorecard includes calls and tokens.
 
 `campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).

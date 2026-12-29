@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from campaign_forge.agents.library import CriticAgent, ScoringCriticAgent
+from campaign_forge.agents.library import CriticAgent
 from campaign_forge.agents.library.critic import (
     MUST_CAP,
     ChecklistVerdict,
@@ -17,7 +17,6 @@ from campaign_forge.agents.library.critic import (
     review_score,
 )
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
-from campaign_forge.config import Settings, isolated_settings
 from campaign_forge.core.agent import AgentOutput
 from campaign_forge.domain import ReviewResult
 from campaign_forge.domain.review import REVIEW_KIND, ReviewAnswer
@@ -28,7 +27,6 @@ from campaign_forge.evaluation.checklists import (
     checklist_for,
 )
 from campaign_forge.orchestration import default_registry
-from campaign_forge.orchestration.factory import build_engine, live_engine
 from campaign_forge.orchestration.templates import BUILTIN_TEMPLATES
 from campaign_forge.providers import FakeProvider
 
@@ -217,20 +215,6 @@ def test_reviewed_steps_with_sources_give_them_to_the_critic() -> None:
         for step in info.build().steps:
             if step.review:
                 assert set(step.inputs) & {"brief", "brand", "sources"} <= inputs
-
-
-# --------------------------------------------------------------------------- #
-# The other critic, and saved reviews
-# --------------------------------------------------------------------------- #
-def test_the_setting_chooses_the_critic(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert Settings(_env_file=None).critic == "checklist"  # type: ignore[call-arg]
-    monkeypatch.setenv("CF_CRITIC", "scores")
-    assert Settings(_env_file=None).critic == "scores"  # type: ignore[call-arg]
-    for build in (build_engine, live_engine):
-        for critic, version in (("scores", "2"), ("checklist", "3")):
-            engine = build(isolated_settings(provider="fake", critic=critic))
-            assert engine.registry.spec("critic").prompt_version == version
-    assert ScoringCriticAgent.spec.id == CriticAgent.spec.id == "critic"
 
 
 def test_a_saved_review_with_scores_still_opens() -> None:

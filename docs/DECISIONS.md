@@ -642,6 +642,23 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A campaign at Groq spreads its calls over two daily quotas. If the critic's model is at its limit, the run pauses, as for every other step.
   - Mistral and Cloudflare have no default models, so one model does everything there, and every review says it.
   - The brand check, the safety review and the fact check do not use this rule: they read texts of several writers at once.
+- **Measured on 2026-12-29.** Nine drafts for one product: three good ones, and six with one planted defect each. Both critics judged each draft twice at Gemini (judge `gemini-3.1-flash-lite`, 37 requests, [every verdict](benchmarks/2026-12-29-critics-gemini-live.json)).
+
+  | | Yes/no questions | Scores from 1 to 5 |
+  | --- | --- | --- |
+  | Defects sent back for a revision | 12 of 12 | 6 of 12 |
+  | Defects named in the review | 12 of 12 | 10 of 12 |
+  | Good drafts sent back | 0 of 6 | 0 of 6 |
+  | Same decision twice | 9 of 9 | 9 of 9 |
+  | Tokens for each review | 1,243 | 965 |
+
+  The scores let an invented rating, three calls to action and an invented offer pass, with 0.70 to 0.81. At Groq the questions were asked once for each draft. `qwen/qwen3.8-27b` judged the five ads and emails as intended. `openai/gpt-oss-120b` had to judge the four texts of the core copy and gave two reviews; the other two were cut off.
+- **What this does not show.** The author of the questions wrote the drafts too, with defects that the questions ask about. Nine drafts for one product, in English, say nothing about other products and languages. A defect counts as named if the review has one of a few words. There are no numbers for Mistral and Cloudflare.
+- **Decision after the measurement.**
+  - The questions stay. The critic with scores, `CF_CRITIC` and the rubrics for each kind of text are gone. `evals/measure_critic.py` repeats the measurement for the critic that is left.
+  - **Room for reasoning.** `gpt-oss` counts its reasoning as output, and when it judges a text, that can take all of 700 tokens. The profile now names what a model may spend on it (`reasoning_tokens`, 800 for `openai/gpt-oss`), and the provider asks for it on top of the length of the answer. This is a matter of the model and not of the critic, so every agent gets it. `qwen` does not reason here and keeps its 700, which its limit of 1,000 output tokens a minute needs. The extra room never takes a request over the 8,000 tokens a minute that Groq allows for `gpt-oss`.
+  - **A second try has more room.** An answer that was cut off is asked for once more, in fewer words and with half as many tokens on top, as far as the model allows it. It goes to the same model, so the critic stays another one than the writer.
+  - **A review never costs the text.** If the critic gives no usable answer, the step keeps the text and has no score. The step's detail, its notes and a warning in the run say that it was not reviewed, and the Lab counts it as a warning. If only the review of a revision is missing, or the revision itself, the version that has a review is kept. A limit still pauses the run, and a critic that is set up wrongly still fails the step.
 
 ## ADR-060 The provider enforces the shape of an answer where it documents that it can
 
@@ -659,3 +676,13 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A schema prevents wrong keys and wrong types. It does not prevent a headline that is too long or an invented source, so repairs stay possible.
   - The addresses, the keys and the rule for free providers did not change.
   - Not yet measured with a real model. `evals/measure_structured.py` counts repairs, failures and tokens both ways, with at most 40 requests.
+- **Measured on 2026-12-29** at Gemini with eight agents and one brief. The run stopped at 40 requests in its second round, because several answers with HTTP 503 were asked for again. Both ways had 13 results by then ([all of them](benchmarks/2026-12-29-structured-output-gemini-live.json)).
+
+  | | JSON Schema | Plain JSON |
+  | --- | --- | --- |
+  | Repairs | 0 in 13 results | 2 in 13 results (`ad_copy`, `landing_page`) |
+  | Failures | 0 | 0 |
+  | Tokens | 13,064 | 16,604 |
+
+  All 13 schemas were enforced and none was refused. Two repairs are few: this shows that the schemas work, not how many repairs they save. The record does not say what the two repairs were about.
+- **Changed after the first reviews at Groq (2026-12-29).** `json_validate_failed` has two meanings there. If Groq adds that the maximum of completion tokens was reached, the answer was cut off: it is treated as `TruncatedResponseError`, and not asked for again in JSON mode with the same limit. Otherwise the model did not write valid JSON (`InvalidJsonError`): JSON mode comes next, and if that fails too, the one second try that a cut answer gets. Groq does not report the tokens of such an answer, so the total of the run says that it is incomplete.
