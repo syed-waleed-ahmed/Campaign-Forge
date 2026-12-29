@@ -84,6 +84,12 @@ MAX_DRAFT_CHARS = 6000
 MAX_SOURCE_CHARS = 6000
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
+#: What a writer may say about the product. The critic asks the same of the finished text.
+PRODUCT_RULE = (
+    "What the product is, does and promises comes only from the brief and the material above. "
+    "A benefit may say what a given fact means for the reader, but it adds no new property, "
+    "guarantee or test."
+)
 
 
 def make_spec(

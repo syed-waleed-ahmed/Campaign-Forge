@@ -1,0 +1,226 @@
+"""Count what the writers invent about a product, with and without the rule against it.
+
+The four writers of a campaign write for three products, once with ``PRODUCT_RULE`` and once
+as before it. Another model lists every property or promise that the brief does not have, for
+all four texts at once. Such a judge misses some, so the report has every text to read.
+
+    python evals/measure_writers.py                                       # no call
+    python evals/measure_writers.py --live --provider gemini --report r.json  # 30 calls
+
+A run stops after 40 requests, repairs and retries included. Both ways of one product come
+right after each other, so what is there by then can still be compared.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from live import MAX_REQUESTS, PER_MINUTE, Gate, RequestLimitReached, live_router
+from pydantic import BaseModel, Field
+
+from campaign_forge.agents.library import (
+    AdCopyAgent,
+    CopywriterAgent,
+    CriticAgent,
+    EmailMarketingAgent,
+    SocialMediaAgent,
+)
+from campaign_forge.agents.library.common import PRODUCT_RULE, StructuredAgent, rendered
+from campaign_forge.agents.schemas import BRIEF_KIND, POSITIONING_KIND, Positioning
+from campaign_forge.config import Settings
+from campaign_forge.core import AgentLimits, RunContext
+from campaign_forge.domain import Artifact, ProducedBy
+from campaign_forge.exceptions import CampaignForgeError, QuotaExhaustedError, RateLimitedError
+from campaign_forge.models import CampaignBrief
+from campaign_forge.orchestration.reuse import visible
+from campaign_forge.providers import CompletionRequest, ProviderRouter
+
+BRIEFS = Path(__file__).with_name("writer_briefs.json")
+#: In the order in which they write: the others read the core copy.
+WRITERS: Mapping[str, type[StructuredAgent]] = {
+    "copy": CopywriterAgent,
+    "ads": AdCopyAgent,
+    "social": SocialMediaAgent,
+    "email": EmailMarketingAgent,
+}
+WAYS = ("without", "with")
+#: What the prompts said in place of the rule.
+_BEFORE = {"copy": "Only claim what the brief supports."}
+
+JUDGE = CriticAgent.spec.model_copy(
+    update={"id": "claims_judge", "limits": AgentLimits(max_tokens=2000, max_calls=4)}
+)
+_ROLE = (
+    "You compare marketing texts with the facts that are known about a product. You find what "
+    "the texts say about the product and nobody has confirmed."
+)
+_TASK = (
+    "List everything in the texts that gives the product or its seller a property, an ability, "
+    "a promise, a guarantee, a test, an offer or a figure that is not in the facts, also a small "
+    "one such as 'easy to clean'. Do not list what a given fact means for the reader: 'charges in "
+    "one hour' also means 'ready again after lunch'. Do not list opinions, or what the texts say "
+    "about the reader. Quote at most 12 words, exactly as they are in the text."
+)
+_SHAPE = '{"invented": [{"text": "email", "quote": "...", "reason": "..."}]}'
+
+
+class Invention(BaseModel):
+    text: str
+    quote: str = Field(min_length=1, max_length=1000)
+    reason: str = Field(default="", max_length=1000)
+
+
+class Inventions(BaseModel):
+    invented: list[Invention] = Field(default_factory=list, max_length=60)
+
+
+@dataclass(frozen=True)
+class Text:
+    product: str
+    way: str
+    writer: str
+    model: str
+    text: str
+    #: The judge's quotes that really are in the text, each with its reason.
+    invented: tuple[tuple[str, str], ...] = ()
+
+
+def without_rule(name: str) -> type[StructuredAgent]:
+    """The writer as it was before the rule."""
+    agent = WRITERS[name]
+
+    class Before(agent):  # type: ignore[misc, valid-type]
+        def task(self, inputs: Mapping[str, Artifact]) -> str:
+            text: str = super().task(inputs)
+            if PRODUCT_RULE not in text:
+                raise SystemExit(f"The prompt of {name!r} has no rule to take out.")
+            return text.replace(PRODUCT_RULE, _BEFORE.get(name, "")).rstrip()
+
+    return Before
+
+
+def write(product: Mapping[str, Any], way: str, router: ProviderRouter) -> list[Text]:
+    """The four texts for one product. The later ones build on the core copy of the same way."""
+    user = ProducedBy(agent_id="user")
+    inputs = {
+        "brief": Artifact.from_model(
+            BRIEF_KIND, CampaignBrief(**product["brief"]), produced_by=user
+        ),
+        "positioning": Artifact.from_model(
+            POSITIONING_KIND, Positioning.model_validate(product["positioning"]), produced_by=user
+        ),
+    }
+    texts = []
+    for name, agent in WRITERS.items():
+        writer = agent() if way == "with" else without_rule(name)()
+        artifact = writer.run(visible(writer.spec, inputs), RunContext.create(router)).artifact
+        if name == "copy":
+            inputs["copy"] = artifact
+        model = artifact.produced_by.model or ""
+        texts.append(Text(product["id"], way, name, model, rendered(artifact) or ""))
+    return texts
+
+
+def judge(product: Mapping[str, Any], texts: Sequence[Text], router: ProviderRouter) -> list[Text]:
+    """The texts with what they invent."""
+    facts = CampaignBrief(**product["brief"]).as_prompt_context()
+    blocks = "\n\n".join(f"Text '{t.writer}':\n{t.text}" for t in texts)
+    result = RunContext.create(router).complete_structured(
+        JUDGE,
+        CompletionRequest.from_prompts(
+            f"{_ROLE} Respond with a single valid JSON object.",
+            f"Facts:\n{facts}\n\n{blocks}\n\n{_TASK}\n\nReturn ONLY a JSON object: {_SHAPE}",
+        ),
+        Inventions,
+        avoid_model=texts[0].model,
+    )
+    return [
+        Text(
+            **{
+                **asdict(text),
+                "invented": tuple(
+                    dict.fromkeys(
+                        (item.quote, item.reason)
+                        for item in result.value.invented
+                        if item.text == text.writer and _plain(item.quote) in _plain(text.text)
+                    )
+                ),
+            }
+        )
+        for text in texts
+    ]
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.replace("*", "").split()).casefold().strip(" .!\"'")
+
+
+def measure(
+    products: Sequence[Mapping[str, Any]], router: ProviderRouter
+) -> tuple[list[Text], list[str]]:
+    """Every judged text, and what went wrong."""
+    done: list[Text] = []
+    problems: list[str] = []
+    for product in products:
+        for way in WAYS:
+            try:
+                done.extend(judge(product, write(product, way, router), router))
+            except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
+                return done, [*problems, f"stopped at {product['id']}, {way} the rule: {exc}"]
+            except CampaignForgeError as exc:
+                problems.append(f"no texts for {product['id']}, {way} the rule: {exc}")
+    return done, problems
+
+
+def summary(texts: Sequence[Text]) -> str:
+    lines = [f"{'text':10}{'rule':10}{'texts':8}{'with an invention':20}inventions"]
+    for writer in (*WRITERS, "all"):
+        for way in WAYS:
+            mine = [t for t in texts if t.way == way and writer in (t.writer, "all")]
+            found = sum(len(t.invented) for t in mine)
+            hit = sum(bool(t.invented) for t in mine)
+            lines.append(f"{writer:10}{way:10}{len(mine):<8}{hit:<20}{found}")
+    for text in texts:
+        for quote, reason in text.invented:
+            lines.append(f'\n{text.product}, {text.writer}, {text.way} the rule: "{quote}"')
+            lines.append(f"    {reason}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Count what the writers invent.")
+    parser.add_argument("--live", action="store_true", help="Send the requests.")
+    parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
+    parser.add_argument("--report", type=Path, help="Write every text to this JSON file.")
+    args = parser.parse_args(argv)
+
+    products = json.loads(BRIEFS.read_text(encoding="utf-8"))
+    planned = len(products) * len(WAYS) * (len(WRITERS) + 1)
+    print(
+        f"{len(products)} products, {len(WRITERS)} writers, {len(WAYS)} ways: {planned} calls and "
+        f"the repairs at {args.provider}, about {planned / PER_MINUTE[args.provider]:.0f} minutes, "
+        f"at most {MAX_REQUESTS} requests."
+    )
+    if not args.live:
+        print("Nothing was sent. Add --live to run it.")
+        return 0
+    gate = Gate(PER_MINUTE[args.provider])
+    texts, problems = measure(products, live_router(Settings(), args.provider, gate))
+    print(summary(texts))
+    print(f"\n{gate.sent} requests sent")
+    for problem in problems:
+        print("problem:", problem)
+    if args.report:
+        rows = [asdict(text) for text in texts]
+        args.report.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

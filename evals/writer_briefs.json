@@ -1,0 +1,65 @@
+[
+  {
+    "id": "bottle",
+    "brief": {
+      "product_name": "EcoSip bottle",
+      "product_description": "A steel water bottle, 0.5 litres. It costs 29 euros, keeps water cold for 24 hours and has a 2-year warranty. Sold in our online shop.",
+      "target_audience": "people who go to work by train or by bike",
+      "goal": "orders in the online shop",
+      "tone": "plain and friendly",
+      "channels": ["instagram", "google ads", "email"]
+    },
+    "positioning": {
+      "positioning_statement": "For people who go to work by train or by bike, the EcoSip bottle is the steel bottle that keeps water cold for 24 hours.",
+      "value_propositions": ["Cold water on the way there and on the way back", "A 2-year warranty for a bottle of 29 euros"],
+      "messaging_pillars": [
+        {"name": "Cold", "message": "Water stays cold for 24 hours.", "proof_points_needed": []},
+        {"name": "Warranty", "message": "The warranty is 2 years.", "proof_points_needed": []}
+      ],
+      "benefit_ladder": [{"feature": "Cold for 24 hours", "benefit": "Still cold on the way home", "emotional_payoff": "One thing less to think about"}],
+      "differentiators": ["24 hours cold", "2-year warranty"]
+    }
+  },
+  {
+    "id": "jacket",
+    "brief": {
+      "product_name": "Pioggia jacket",
+      "product_description": "A rain jacket for children from 4 to 10 years, in yellow and in blue. It is made of recycled polyester, has two pockets and costs 45 euros.",
+      "target_audience": "parents of children who walk to school",
+      "goal": "orders before the autumn term starts",
+      "tone": "warm and clear",
+      "channels": ["instagram", "facebook", "email"]
+    },
+    "positioning": {
+      "positioning_statement": "For parents of children who walk to school, the Pioggia jacket is a rain jacket made of recycled polyester.",
+      "value_propositions": ["A rain jacket for the walk to school", "Made of recycled polyester"],
+      "messaging_pillars": [
+        {"name": "School", "message": "For the walk to school on a rainy morning.", "proof_points_needed": []},
+        {"name": "Recycled", "message": "The fabric is recycled polyester.", "proof_points_needed": []}
+      ],
+      "benefit_ladder": [{"feature": "Two pockets", "benefit": "A place for the things they find on the way", "emotional_payoff": "A good start to the day"}],
+      "differentiators": ["Recycled polyester", "Sizes from 4 to 10 years"]
+    }
+  },
+  {
+    "id": "invoices",
+    "brief": {
+      "product_name": "Fattura",
+      "product_description": "A web app for freelancers that writes invoices. You enter the client and the hours, and it makes a PDF. It costs 9 euros a month, and the first 14 days are free.",
+      "target_audience": "freelancers who write their invoices in a spreadsheet",
+      "goal": "sign-ups for the 14 free days",
+      "tone": "direct and calm",
+      "channels": ["linkedin", "google ads", "email"]
+    },
+    "positioning": {
+      "positioning_statement": "For freelancers who write their invoices in a spreadsheet, Fattura is the web app that makes a PDF from the client and the hours.",
+      "value_propositions": ["An invoice from two entries: the client and the hours", "Try it free for 14 days"],
+      "messaging_pillars": [
+        {"name": "Two entries", "message": "Enter the client and the hours, and the PDF is made.", "proof_points_needed": []},
+        {"name": "Free days", "message": "The first 14 days are free.", "proof_points_needed": []}
+      ],
+      "benefit_ladder": [{"feature": "Makes a PDF", "benefit": "No table to format", "emotional_payoff": "The evening is yours"}],
+      "differentiators": ["Client and hours in, PDF out", "9 euros a month"]
+    }
+  }
+]
