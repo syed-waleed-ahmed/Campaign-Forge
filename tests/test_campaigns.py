@@ -30,7 +30,7 @@ from campaign_forge.exceptions import (
 from campaign_forge.orchestration import RunRecord, RunStatus
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
-from campaign_forge.services.campaigns import CampaignView, Content, field_limits
+from campaign_forge.services.campaigns import CampaignView, Content
 from campaign_forge.services.compare import compare
 from campaign_forge.storage import CampaignStore
 
@@ -522,15 +522,6 @@ def test_a_changed_brief_marks_the_content_until_it_is_changed_back(
     assert [c.outdated for c in _generate(platform, campaign_id).content] == [False, False]
 
 
-def test_the_limits_of_an_email_come_from_its_contract() -> None:
-    limits = field_limits("content.email_sequence@1")
-    assert (limits["subject"].max, limits["subject"].recommended) == (150, 60)
-    assert (limits["preview_text"].max, limits["preview_text"].recommended) == (200, 90)
-    assert (limits["body"].max, limits["body"].recommended) == (4000, None)
-    assert "send_day" not in limits
-    assert field_limits("content.ads@1") == {}
-
-
 # --------------------------------------------------------------------------- #
 # Comparing
 # --------------------------------------------------------------------------- #
@@ -655,6 +646,7 @@ def test_a_campaign_belongs_to_its_tenant(platform: Platform, generated: Campaig
         lambda: campaigns.versions(OTHER, campaign_id, item_id),
         lambda: campaigns.compare(OTHER, campaign_id, item_id, old=1, new=1),
         lambda: campaigns.edit(OTHER, campaign_id, item_id, base=1, data=data),
+        lambda: campaigns.check(OTHER, campaign_id, item_id, data),
         lambda: campaigns.restore(OTHER, campaign_id, item_id, number=1, base=1),
         lambda: campaigns.export(OTHER, campaign_id, "md"),
     ]

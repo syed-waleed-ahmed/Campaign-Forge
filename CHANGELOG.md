@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
+- A person could not put a real testimonial or figure in the place of its placeholder on a landing page: the rule against invented proof refused it. It now holds for the answers of a model only.
+- An edit that broke a rule about several fields was refused without saying where. Every problem now names its field: an ad that is too long for its platform, a post after the end of the calendar, a channel or a format that is used twice, a banned term.
+- A comparison of two articles or marketing plans listed the word count and the shares, which follow from the text. It now shows only what was written.
 
 - Custom workflows were lost when the API restarted. They are now stored in the memory database, and `DELETE /api/v1/workflows/{id}` deletes one. A stored workflow that is not valid any more is named in the header `X-Invalid-Workflows` and does not hide the others ([ADR-053](docs/DECISIONS.md)).
 - A run that one server was executing looked interrupted to a second server on the same data, and could be started there a second time. It is now shown as running, and the second server refuses to resume or cancel it ([ADR-052](docs/DECISIONS.md)).
@@ -34,7 +37,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The research agents no longer read the tone and the channels of the brief, and the copywriter and the email writer no longer read the channels. This is so in every interface ([ADR-051](docs/DECISIONS.md)).
+- An agent gets only the parts of the brief that it needs. The research, positioning and SEO agents no longer get the tone and the channels, the strategists and the experiment designer no longer get the tone, and the writers of copy, emails, landing pages, articles, product descriptions, repurposed pieces and brand guidelines no longer get the channels. This is so in every interface. Their `prompt_version` is one higher; a run that was paused before this change keeps their finished steps ([ADR-051](docs/DECISIONS.md)).
+- The critic no longer judges a text with the model that wrote it, if the provider has another default model. At Groq, `openai/gpt-oss-120b` now judges the core copy that `qwen/qwen3.8-27b` writes, also after a fallback in the middle of a run. If only one model is set up, the review and the notes of the step say so ([ADR-059](docs/DECISIONS.md)).
+- The critic answers yes/no questions about each kind of text instead of giving scores from 1 to 5, for example whether every price and number is in the brief, and whether there is one clear call to action. Each answer has a quote or a reason, and code computes the score from the answers. An invented fact or an unclear call to action is enough for a revision. `CF_CRITIC=scores` brings the old way back; saved reviews still open. In offline runs the review score is now 1.00 instead of 0.75, because the simulated critic answers every question with yes ([ADR-059](docs/DECISIONS.md)).
+- The critic also reads your source documents, so it no longer takes their facts for invented ones.
+- Groq and Gemini now hold a model to the JSON Schema of an answer while it writes, for the models whose documentation says so. This prevents wrong keys and types, which cost a second question. All checks of an answer stay. If a schema is refused, the request goes out in plain JSON mode, as before. `CF_STRICT_SCHEMA=false` switches it off ([ADR-060](docs/DECISIONS.md)).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns and the custom workflows too, and its `--json` output has their numbers in `campaigns` and `workflows`.
@@ -42,9 +49,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Campaigns.** A campaign keeps its brief, its runs and every version of its texts. The brief can have gaps and is saved while you write. You see the plan, with its steps and model calls, and approve it before anything is generated. Generating, editing and restoring add versions; none is ever changed. A change that started from an older state is refused instead of overwriting the newer one ([ADR-041](docs/DECISIONS.md)).
-- **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for emails with their limits, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
+- **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for every text, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
 - Every text of a campaign shows what to check before you publish it: phrases such as "guaranteed" or "biodegradable", each with its field. In the API it is `notes` of a text. It is advice from code and blocks nothing.
 - **A new run of a campaign repeats only what no longer holds.** The plan shows which steps are taken over and from which run, and how many model calls are left: with the full campaign, 8 of 14 for another tone, 6 for other channels, 1 for a new email, none if nothing changed. You can also write one text again, or all of them. Steps after a text that you edited read your text. A text is marked as outdated only if the brief changed in something that it depends on ([ADR-051](docs/DECISIONS.md)).
+- **A form for every text of a campaign**: core copy, ads, social posts, emails, landing page, product descriptions, repurposed pieces, article, marketing plan and visual concepts. Items can be added, removed and moved, and the limits follow the platform of an ad while you change it. What to check appears at its field while you type. A preview shows where an ad, a post, an email in the inbox or a search result is cut off ([ADR-050](docs/DECISIONS.md)).
+- `POST /api/v2/campaigns/{id}/content/{item}/check` checks a text that is not saved. `limits` of a text has the rule of every field and the lengths that depend on the platform.
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
@@ -52,6 +61,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
+- `campaign-forge bench --dataset revision` checks how a model revises a text: eight cases with an earlier version and an instruction, three of them with an injected instruction in the brief, a source or the earlier version. It needs no workflow, and costs about eight model calls.
 
 ## [2.1.7] - 2026-12-25
 

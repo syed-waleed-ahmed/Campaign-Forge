@@ -386,6 +386,55 @@ def test_another_model_writes_everything_again(tmp_path: Path) -> None:
         second.close()
 
 
+@pytest.mark.parametrize(
+    "settings, again",
+    [
+        # Another way to judge can send back a text that the old one let pass.
+        ({"critic": "scores"}, {"copy", "ads", "social", "email", "visuals", "report"}),
+        # How the provider is held to the form of an answer says nothing about the text.
+        ({"strict_schema": False}, set()),
+    ],
+)
+def test_what_a_new_setting_makes_a_campaign_write_again(
+    tmp_path: Path, settings: dict[str, Any], again: set[str]
+) -> None:
+    first = _platform(tmp_path)
+    campaign_id = _new(first, workflow="full-campaign")
+    _generate(first, campaign_id)
+    first.close()
+    second = _platform(tmp_path, **settings)
+    try:
+        plan = second.campaigns.plan(ME, campaign_id)
+        assert _steps(plan) == again and plan.up_to_date is not bool(again)
+        if again:
+            assert _calls(_generate(second, campaign_id)) == plan.expected_calls
+    finally:
+        second.close()
+
+
+def test_a_text_is_as_far_behind_after_an_edit_as_before(platform: Platform, full: str) -> None:
+    def behind(name: str) -> tuple[bool, bool, int]:
+        """In the list, on its page, and in the campaign table."""
+        campaigns = platform.campaigns
+        (content,) = (c for c in campaigns.view(ME, full).content if c.item.name == name)
+        page = campaigns.content(ME, full, content.item.id)
+        campaigns.check(ME, full, content.item.id, page.version.artifact.data)
+        ((line,), _) = campaigns.page(ME, limit=1)
+        return content.outdated, page.outdated, line.outdated
+
+    _change(platform, full, OTHER_CHANNELS)  # the plan depends on it, the copy does not
+    before = behind("copy"), behind("plan")
+    assert before == ((False, False, 4), (True, True, 4))
+    _edit_copy(platform, full, "Mine")
+    assert (behind("copy"), behind("plan")) == before
+    _change(platform, full, CALM)
+    assert behind("copy")[:2] == (True, True)
+    _edit_copy(platform, full, "Mine, again")  # an edit does not make it answer the new brief
+    assert behind("copy")[:2] == (True, True)
+    _change(platform, full, BRIEF)
+    assert behind("copy") == (False, False, 0)
+
+
 def test_the_api_v1_and_the_command_line_start_from_nothing(platform: Platform, full: str) -> None:
     run_id = platform.start_campaign(ME, "full-campaign", {"brief": BRIEF.brief()})
     record = platform.engine.get(run_id, scope=ME)

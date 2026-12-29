@@ -13,6 +13,7 @@ from campaign_forge.agents.library import (
     LIBRARY_AGENTS,
     CampaignReporterAgent,
     CriticAgent,
+    ScoringCriticAgent,
     rubric_score,
 )
 from campaign_forge.agents.library.common import digest
@@ -489,16 +490,19 @@ def test_rubric_score_mapping() -> None:
     assert rubric_score({"a": 3, "b": 4}, ("a", "b")) == 0.625
 
 
-def test_critic_scores_with_rubric_and_receives_the_brief() -> None:
+def test_scoring_critic_uses_the_rubric_and_receives_the_brief() -> None:
     ctx, fake = _ctx(offline_responder)
-    output = CriticAgent().run({"subject": _copy_artifact(), "brief": _brief_artifact()}, ctx)
+    output = ScoringCriticAgent().run(
+        {"subject": _copy_artifact(), "brief": _brief_artifact()}, ctx
+    )
     review = output.artifact.as_model(ReviewResult)
     assert review.score == 0.75  # all criteria 4/5
     assert "campaign brief" in fake.requests[0].messages[1].content
     assert "rubric 0.75; 0 critical" in output.notes[0]
 
 
-def test_critic_caps_the_score_on_deterministic_failures() -> None:
+@pytest.mark.parametrize("critic", [CriticAgent, ScoringCriticAgent])
+def test_both_critics_cap_the_score_on_deterministic_failures(critic: Any) -> None:
     ctx, _ = _ctx(offline_responder)
     off_brief = _copy_artifact(
         tagline="Great things",
@@ -508,7 +512,7 @@ def test_critic_caps_the_score_on_deterministic_failures() -> None:
         headlines=["One", "Two", "Three"],
     )
     review = (
-        CriticAgent()
+        critic()
         .run({"subject": off_brief, "brief": _brief_artifact()}, ctx)
         .artifact.as_model(ReviewResult)
     )

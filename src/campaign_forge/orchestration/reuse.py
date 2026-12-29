@@ -79,12 +79,28 @@ def fingerprint(
     return _hash(payload)
 
 
+#: Prompts that only lost the lines of the brief that their agent does not need (ADR-051),
+#: each with the version before it. A result of the longer prompt is as good, so a paused run
+#: keeps it. An entry is of no use any more when its prompt gets another version.
+SAME_WORK_AS: Mapping[tuple[str, str], str] = {
+    ("audience_research", "3"): "2",
+    ("market_research", "3"): "2",
+    ("competitor_research", "2"): "1",
+    ("positioning", "2"): "1",
+    ("marketing_strategist", "2"): "1",
+    ("keyword_research", "2"): "1",
+    ("seo_content_planner", "2"): "1",
+    ("experiment_designer", "2"): "1",
+}
+
+
 def fingerprint_by_id(step: StepDefinition, spec: AgentSpec, inputs: Mapping[str, Artifact]) -> str:
     """The key of runs saved up to version 2.1, which are resumed with it (format 1)."""
+    prompt = SAME_WORK_AS.get((spec.id, spec.prompt_version), spec.prompt_version)
     return _hash(
         {
             "step": step.model_dump(mode="json"),
-            "agent": _identity(spec),
+            "agent": [spec.id, spec.version, prompt],
             "inputs": {name: inputs[name].id for name in sorted(inputs)},
         }
     )
@@ -92,17 +108,24 @@ def fingerprint_by_id(step: StepDefinition, spec: AgentSpec, inputs: Mapping[str
 
 def reuse_key(
     result: str,
-    specs: Iterable[AgentSpec],
+    agent: AgentSpec,
+    critic: AgentSpec | None,
     router: ProviderRouter,
     overrides: Mapping[str, AgentRoute],
     tools: ToolBox | None,
 ) -> str | None:
-    """``result`` (a fingerprint) with the models and tools that ``specs`` would use now.
+    """``result`` (a fingerprint) with the models and tools that the step would use now.
+
+    The critic counts with the model that really judges, which is another one than the
+    writer's where the provider has one (ADR-059). Whether the provider enforces the schema
+    of an answer does not count: every answer meets the same contract, enforced or not, and
+    the provider may refuse it in one call and not in the next (ADR-060).
 
     ``None`` if an agent has no valid model: such a step can only fail.
     """
     settings = []
-    for spec in specs:
+    writer: str | None = None
+    for spec in (agent,) if critic is None else (agent, critic):
         override = overrides.get(spec.id)
         max_tokens = router.configured_max_tokens(spec.id, override) or spec.limits.max_tokens
         try:
@@ -112,9 +135,11 @@ def reuse_key(
                 provider_preference=spec.provider,
                 override=override,
                 output_tokens=max_tokens,
+                avoid_model=writer,
             )
         except ConfigurationError:
             return None
+        writer = route.model
         found = tools.allowed(spec.allowed_tools) if tools is not None else []
         settings.append(
             [

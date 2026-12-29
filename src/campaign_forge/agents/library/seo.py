@@ -61,6 +61,7 @@ class KeywordResearchAgent(StructuredAgent):
         capabilities=("keyword_research", "keyword_clustering", "search_intent"),
         rubric=("on_brief", "relevance", "coverage"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[KeywordPlan]] = KeywordPlan
     role = (
@@ -113,6 +114,7 @@ class SeoContentPlannerAgent(StructuredAgent):
         capabilities=("seo_content_planning", "content_calendar"),
         rubric=("on_brief", "coverage", "actionability"),
         max_tokens=1200,
+        prompt_version="2",
     )
     output_model: ClassVar[type[SeoContentPlan]] = SeoContentPlan
     role = (

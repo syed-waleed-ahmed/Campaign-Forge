@@ -54,6 +54,7 @@ class PositioningAgent(StructuredAgent):
         capabilities=("positioning", "messaging", "value_proposition"),
         rubric=("distinctiveness", "on_brief", "clarity"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[Positioning]] = Positioning
     role = (
@@ -90,6 +91,7 @@ class MarketingStrategistAgent(StructuredAgent):
         capabilities=("strategy", "channel_mix", "kpis", "timeline"),
         rubric=("feasibility", "on_brief", "measurability"),
         max_tokens=1000,
+        prompt_version="2",
     )
     output_model: ClassVar[type[MarketingPlan]] = MarketingPlan
     role = (

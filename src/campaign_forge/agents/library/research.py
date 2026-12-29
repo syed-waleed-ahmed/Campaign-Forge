@@ -52,7 +52,7 @@ class AudienceResearchAgent(EvidenceResearchAgent):
         max_tokens=1000,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[AudienceResearch]] = AudienceResearch
     role = (
@@ -91,7 +91,7 @@ class MarketResearchAgent(EvidenceResearchAgent):
         max_tokens=900,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[MarketResearch]] = MarketResearch
     role = (
@@ -130,6 +130,7 @@ class CompetitorResearchAgent(EvidenceResearchAgent):
         max_tokens=1200,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
+        prompt_version="2",
     )
     output_model: ClassVar[type[CompetitorResearch]] = CompetitorResearch
     role = (

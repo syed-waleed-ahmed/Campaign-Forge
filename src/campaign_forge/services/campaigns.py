@@ -9,7 +9,7 @@ finished texts while the rest of the run goes on.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -19,14 +19,12 @@ from ..agents.schemas import (
     CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
-    EMAIL_RECOMMENDED,
     LANDING_KIND,
     PLAN_KIND,
     PRODUCT_COPY_KIND,
     REPURPOSED_KIND,
     SOCIAL_KIND,
     VISUALS_KIND,
-    Email,
 )
 from ..domain.campaign import (
     BriefDraft,
@@ -42,7 +40,9 @@ from ..domain.scope import Scope
 from ..exceptions import (
     ConfigurationError,
     ConflictError,
+    EditProblem,
     IncompleteBriefError,
+    InvalidEditError,
     NotFoundError,
     RunStoreError,
 )
@@ -222,8 +222,23 @@ class Content:
         return _TITLES[self.item.kind]
 
     def notes(self) -> list[TextNote]:
-        """What to check in this version before it is published."""
+        """What to check in this text before it is published. The one place that asks for
+        notes: a saved version and a text that is still being written both come here."""
         return notes_for(self.version.artifact.data)
+
+    def with_data(self, data: Mapping[str, Any]) -> Content:
+        """The same text with other data, which is not saved and may break the contract."""
+        artifact = self.version.artifact.model_copy(update={"data": dict(data)})
+        return replace(self, version=self.version.model_copy(update={"artifact": artifact}))
+
+
+@dataclass(frozen=True)
+class TextCheck:
+    """What code says about a text that is not saved."""
+
+    notes: tuple[TextNote, ...]
+    #: Why it could not be saved like this. Empty: it could.
+    problems: tuple[EditProblem, ...]
 
 
 @dataclass(frozen=True)
@@ -681,6 +696,18 @@ class CampaignService:
             )
         return self.content(scope, campaign_id, item_id)
 
+    def check(
+        self, scope: Scope, campaign_id: str, item_id: str, data: Mapping[str, Any]
+    ) -> TextCheck:
+        """The notes on ``data`` and what :meth:`edit` would refuse. Nothing is stored."""
+        content = self.content(scope, campaign_id, item_id)
+        problems: tuple[EditProblem, ...] = ()
+        try:
+            edited_artifact(content.version.artifact, data)
+        except InvalidEditError as exc:
+            problems = exc.fields
+        return TextCheck(tuple(content.with_data(data).notes()), problems)
+
     def restore(
         self, scope: Scope, campaign_id: str, item_id: str, *, number: int, base: int
     ) -> Content:
@@ -750,26 +777,3 @@ def _is_edited(record: RunRecord, output: str) -> bool:
     """Whether the run took over the text as a person had edited it."""
     step = record.output_step(output)
     return step is not None and step.generated_id is not None
-
-
-@dataclass(frozen=True)
-class FieldLimit:
-    """How long a text may be, and how long it should be."""
-
-    max: int
-    recommended: int | None
-
-
-def field_limits(kind: str) -> dict[str, FieldLimit]:
-    """The limits of the texts in one item of a deliverable, read from its contract.
-
-    Only for the kinds that have an editor: email sequences.
-    """
-    if kind != EMAIL_KIND:
-        return {}
-    properties: dict[str, dict[str, Any]] = Email.model_json_schema()["properties"]
-    return {
-        name: FieldLimit(schema["maxLength"], EMAIL_RECOMMENDED.get(name))
-        for name, schema in properties.items()
-        if "maxLength" in schema
-    }

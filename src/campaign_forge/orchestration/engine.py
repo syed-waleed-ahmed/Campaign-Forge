@@ -938,8 +938,7 @@ class WorkflowEngine:
         """What a resume and what a later run compare a result of this step with."""
         critic = self._registry.spec(step.review.critic) if step.review is not None else None
         result = fingerprint(step, spec, inputs, critic)
-        specs = [spec] if critic is None else [spec, critic]
-        key = reuse_key(result, specs, self._router, record.overrides, self._tools)
+        key = reuse_key(result, spec, critic, self._router, record.overrides, self._tools)
         if record.fingerprint_format == 1:
             result = fingerprint_by_id(step, spec, inputs)
         return result, key

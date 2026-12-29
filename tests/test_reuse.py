@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -30,8 +30,8 @@ from campaign_forge.orchestration import (
     fingerprint,
     get_template,
 )
-from campaign_forge.orchestration.reuse import visible
-from campaign_forge.providers import FakeProvider, ProviderRouter
+from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key, visible
+from campaign_forge.providers import BUILTIN_PROFILES, FakeProvider, ModelClass, ProviderRouter
 from campaign_forge.tools import ToolBox
 
 from .agent_helpers import artifact, offline_answer, run_context
@@ -239,6 +239,14 @@ def test_a_run_saved_with_the_old_fingerprint_repeats_nothing() -> None:
     assert {sid: result.record.steps[sid].artifact_id for sid in done} == done
 
 
+def test_the_list_of_same_work_is_about_the_prompts_of_today() -> None:
+    """Its reason is gone when a prompt changes again: then remove the entry."""
+    registry = default_registry()
+    assert {(name, registry.spec(name).prompt_version) for name, _ in SAME_WORK_AS} == set(
+        SAME_WORK_AS
+    )
+
+
 def test_an_old_run_does_repeat_what_changed() -> None:
     """Its fingerprints are still compared: here the brief is another one."""
     data = json.loads(OLD_RUN.read_text(encoding="utf-8"))
@@ -427,6 +435,31 @@ def test_other_model_settings_do_not_take_over(first: RunRecord, settings: dict[
     engine, _ = _library_engine(**settings)
     record = engine.prepare(FULL, {"brief": CAMPAIGN}, reuse=Reuse.of([first]))
     assert _states(record)["copy"] == "pending"
+
+
+def _key(critic: Literal["checklist", "scores"] = "checklist", **settings: Any) -> str | None:
+    """The key of a reviewed core copy at Groq."""
+    router = ProviderRouter(isolated_settings(provider="groq", groq_api_key="k" * 24, **settings))
+    registry = default_registry(critic=critic)
+    write = step("copy", "copywriter", review=ReviewSpec(critic="critic"))
+    writer, judge = registry.spec("copywriter"), registry.spec("critic")
+    return reuse_key(fingerprint(write, writer, {}, judge), writer, judge, router, {}, None)
+
+
+def test_the_key_names_the_model_that_really_judges() -> None:
+    """The defaults give the critic the model of the writer, and then another one judges."""
+    groq = BUILTIN_PROFILES["groq"]
+    writer = groq.model_for(ModelClass.STANDARD)
+    assert groq.model_for(ModelClass.SMALL) == writer
+    other = groq.model_for(ModelClass.STRONG)
+    assert _key() == _key(agent_overrides={"critic": AgentRoute(model=other)})
+    # Who asks for the writer's own model as the critic gets it: this is another review.
+    assert _key() != _key(agent_overrides={"critic": AgentRoute(model=writer)})
+
+
+def test_the_way_to_judge_is_in_the_key_and_the_way_to_enforce_the_form_is_not() -> None:
+    assert _key("scores") != _key("checklist")
+    assert _key(strict_schema=False) == _key(strict_schema=True)
 
 
 def test_other_research_tools_do_not_take_over(first: RunRecord) -> None:

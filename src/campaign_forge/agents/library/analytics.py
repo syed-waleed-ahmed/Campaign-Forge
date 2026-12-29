@@ -128,6 +128,7 @@ class ExperimentDesignerAgent(StructuredAgent):
         capabilities=("ab_testing", "experiment_design", "sample_size"),
         rubric=("on_brief", "actionability", "rigor"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[ExperimentPlan]] = ExperimentPlan
     role = (

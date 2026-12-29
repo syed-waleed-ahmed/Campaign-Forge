@@ -7,9 +7,10 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from campaign_forge.agents.library import BlogWriterAgent, RepurposerAgent
+from campaign_forge.agents.library import BlogWriterAgent, LandingPageAgent, RepurposerAgent
 from campaign_forge.agents.schemas import (
     BRIEF_KIND,
+    CORE_COPY_KIND,
     Article,
     LandingPage,
     ProductDescriptions,
@@ -17,20 +18,31 @@ from campaign_forge.agents.schemas import (
 )
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import AgentError, OutputParsingError
+from campaign_forge.parsing import LEAVE_OUT
 from campaign_forge.providers import CompletionRequest
 
 from .agent_helpers import BRIEF, artifact, offline_answer, run_context, sources_of
 
 
 def test_landing_page_never_invents_proof() -> None:
+    answer = {LEAVE_OUT: False}  # what every answer of a model is checked with
     page = offline_answer("landing_page")
-    assert LandingPage.model_validate(page).cta_button == "Get yours now"
+    assert LandingPage.model_validate(page, context=answer).cta_button == "Get yours now"
     page["proof"][0]["text"] = "This bottle changed my life! - Sam"
     with pytest.raises(ValidationError, match="bracketed placeholder"):
-        LandingPage.model_validate(page)
+        LandingPage.model_validate(page, context=answer)
     page["proof"] = [{"kind": "statistic", "text": "9 out of 10 hikers agree"}]
     with pytest.raises(ValidationError, match="never invent"):
-        LandingPage.model_validate(page)
+        LandingPage.model_validate(page, context=answer)
+    ctx, _ = run_context(json.dumps(page))
+    inputs = {
+        "brief": artifact(BRIEF_KIND, BRIEF),
+        "copy": artifact(CORE_COPY_KIND, offline_answer("copywriter")),
+    }
+    with pytest.raises(OutputParsingError, match="never invent"):
+        LandingPageAgent().run(inputs, ctx)
+    # What a person has put in the place of the placeholder is stored and read again.
+    assert "9 out of 10" in LandingPage.model_validate(page).to_markdown()
     page = offline_answer("landing_page")
     page["headline"] = "x" * 71
     with pytest.raises(ValidationError, match="at most 70"):
