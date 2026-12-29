@@ -42,6 +42,7 @@ from .common import (
     framed_brief,
     framed_sources,
     make_spec,
+    may_repeat,
     rendered,
     source_notes,
     source_text,
@@ -184,7 +185,9 @@ class CriticAgent:
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         subject = inputs[REVIEW_SUBJECT_INPUT]
         brief = brief_of(inputs) if "brief" in inputs else None
-        checks = check_artifact(subject, brief, material=source_text(inputs))
+        checks = check_artifact(
+            subject, brief, material=source_text(inputs), may_repeat=may_repeat(inputs)
+        )
         failures = critical_failures(checks)
         said = [name for name, value in inputs["brief"].data.items() if value] if brief else None
         questions = checklist_for(subject.kind, said)

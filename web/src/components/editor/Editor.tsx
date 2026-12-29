@@ -192,7 +192,7 @@ export function Editor({
           problems,
           notes: check.notes,
           tried,
-          channels: campaign.brief.channels,
+          channels: saved.platforms,
           removed,
           order,
           change: write,
@@ -259,13 +259,13 @@ function placeAfter(place: string, sent: { data: Data }, stored: { data: Data })
   });
 }
 
-/** What the model wrote and code took out, because it did not fit a limit. Only to read. */
+/** What the model wrote and code took out, because it broke a rule. Only to read. */
 function LeftOut({ items }: { items: unknown[] }) {
   if (items.length === 0) return null;
   return (
     <section className="leftout" aria-labelledby="left-out">
       <h3 id="left-out">Left out</h3>
-      <p className="hint">These were still over a limit after the model tried again.</p>
+      <p className="hint">These still broke a rule after the model tried again.</p>
       <ul>
         {items.map((item, index) => (
           <li key={index}>{String(item)}</li>

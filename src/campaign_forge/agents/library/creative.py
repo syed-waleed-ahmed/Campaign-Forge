@@ -61,5 +61,6 @@ class ArtDirectionAgent(StructuredAgent):
             "Task: propose 3-4 distinct visual concepts. Each image prompt must be a single "
             "line of at least 8 words covering subject, setting, style, lighting, colours and "
             "composition. Choose an aspect ratio suited to the channels (1:1, 4:5, 9:16 or 16:9)."
-            f"{style} {product_rule('the brief and the core copy')} {PICTURE_RULE}"
+            f"{style} Write every value in English. "
+            f"{product_rule('the brief and the core copy')} {PICTURE_RULE}"
         )

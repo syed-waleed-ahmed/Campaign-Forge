@@ -3253,6 +3253,11 @@ export interface components {
             word_rules: components["schemas"]["WordRulesInfo"];
             /** Key Messages */
             key_messages: components["schemas"]["KeyMessageInfo"][];
+            /**
+             * Platforms
+             * @description Channels of the brief to offer for an ad or a post. Any other name is allowed.
+             */
+            platforms: string[];
             /** Accepted */
             accepted: components["schemas"]["AcceptedInfo"][];
         };
@@ -4195,10 +4200,10 @@ export interface components {
         NoteInfo: {
             /**
              * Source
-             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term.
+             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term. `repeat`: an email, ad, post, benefit, answer or bullet that says the same as an earlier one.
              * @enum {string}
              */
-            source: "claim" | "exclusion" | "language" | "figure" | "old_value" | "property" | "placeholder" | "brand";
+            source: "claim" | "exclusion" | "language" | "figure" | "old_value" | "property" | "placeholder" | "brand" | "repeat";
             /**
              * Path
              * @description The field in `data`, e.g. `emails.1.body`.
@@ -4480,6 +4485,11 @@ export interface components {
             max_calls: number;
             /** Max Tokens */
             max_tokens: number;
+            /**
+             * Channel Note
+             * @description Channels of the brief that no text of this plan is for, and texts that are for no channel of it, in words. Empty if there are none.
+             */
+            channel_note: string;
             /** Provider */
             provider: string;
             /** Simulated */

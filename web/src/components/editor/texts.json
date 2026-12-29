@@ -3,7 +3,7 @@
   "data": {
    "variants": [
     {
-     "platform": "email",
+     "platform": "online ads",
      "headline": "Meet EcoSip Bottle",
      "primary_text": "EcoSip Bottle is built for every day. Try it now.",
      "description": "Made to last.",
@@ -11,9 +11,9 @@
      "warnings": []
     },
     {
-     "platform": "email",
+     "platform": "online ads",
      "headline": "Meet EcoSip Bottle",
-     "primary_text": "EcoSip Bottle is built for every day. Try it now.",
+     "primary_text": "EcoSip Bottle is made to last. See it in the shop.",
      "description": "Made to last.",
      "call_to_action": "Shop now",
      "warnings": []
@@ -358,7 +358,7 @@
      "purpose": "Educate",
      "subject": "How to use EcoSip Bottle",
      "preview_text": "A quick note from the team.",
-     "body": "Here is why EcoSip Bottle is worth a look.",
+     "body": "Three ways to use EcoSip Bottle on an ordinary day.",
      "call_to_action": "Learn more",
      "warnings": []
     },
@@ -367,7 +367,7 @@
      "purpose": "Convert",
      "subject": "Time to try EcoSip Bottle",
      "preview_text": "A quick note from the team.",
-     "body": "Here is why EcoSip Bottle is worth a look.",
+     "body": "This is a good week to try EcoSip Bottle.",
      "call_to_action": "Learn more",
      "warnings": []
     }
@@ -870,7 +870,7 @@
    "weeks": 2,
    "posts": [
     {
-     "platform": "email",
+     "platform": "social media",
      "day": 1,
      "format": "post",
      "caption": "Day 1: why EcoSip Bottle belongs in your routine.",
@@ -882,7 +882,7 @@
      "week": 1
     },
     {
-     "platform": "email",
+     "platform": "social media",
      "day": 4,
      "format": "reel",
      "caption": "Day 4: why EcoSip Bottle belongs in your routine.",
@@ -894,7 +894,7 @@
      "week": 1
     },
     {
-     "platform": "email",
+     "platform": "social media",
      "day": 8,
      "format": "story",
      "caption": "Day 8: why EcoSip Bottle belongs in your routine.",
@@ -906,7 +906,7 @@
      "week": 2
     },
     {
-     "platform": "email",
+     "platform": "social media",
      "day": 11,
      "format": "post",
      "caption": "Day 11: why EcoSip Bottle belongs in your routine.",

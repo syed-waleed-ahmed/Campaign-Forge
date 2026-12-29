@@ -193,6 +193,10 @@ class MarketingPlan(BaseModel):
             for c in self.channels
         )
         budget = f"**Budget:** {self.budget} for the whole campaign\n\n" if self.budget else ""
+        two_shares = (
+            "\n\nEffort is work and not money: a channel can take a large share of it and cost "
+            "nothing."
+        )
         phases = "\n".join(
             f"{i}. **{cell(p.name)}** ({p.weeks} wk): {cell(p.focus)}\n"
             + "\n".join(f"   - {cell(a)}" for a in p.activities)
@@ -202,7 +206,7 @@ class MarketingPlan(BaseModel):
             f"**Objectives:**\n{bullets(self.objectives)}\n\n**KPIs:**\n{bullets(self.kpis)}\n\n"
             f"{budget}| Channel | Share of effort | {'Budget | ' if self.budget else ''}Role | "
             f"KPIs |\n| --- | --- | --- | --- |{' --- |' if self.budget else ''}\n"
-            f"{rows}\n\n**Phases:**\n\n{phases}"
+            f"{rows}{two_shares if self.budget else ''}\n\n**Phases:**\n\n{phases}"
         )
 
 

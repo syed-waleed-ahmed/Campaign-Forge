@@ -7,6 +7,7 @@ that writes this kind of text, so it knows the same brief, brand and limits.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
@@ -26,11 +27,13 @@ from ...domain.refine import (
     TextOptions,
 )
 from ...domain.review import PREVIOUS_DRAFT_INPUT, REVIEW_FEEDBACK_INPUT
+from ...domain.wording import says_the_same
 from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
 from ..brief_rules import SCHEDULED
 from ..fields import context_of
 from ..parts import BannedTermError, PartEdit, main_text
+from ..schemas import EMAIL_KIND
 from .common import (
     BRIEF,
     JSON_ONLY,
@@ -38,9 +41,17 @@ from .common import (
     agent_output,
     banned_terms,
     make_spec,
+    may_repeat,
     with_options,
 )
-from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
+from .content import (
+    AdCopyAgent,
+    CopywriterAgent,
+    EmailMarketingAgent,
+    SocialMediaAgent,
+    from_the_reader,
+    own_point,
+)
 from .creative import ArtDirectionAgent
 from .refine import (
     FACTS_RULE,
@@ -73,6 +84,10 @@ SPARE_OPTIONS = 2
 #: Only for a part of up to so many characters. Seven of them take half the room of one answer;
 #: with a long part, such as a whole email, the spare ones could cut the answer off.
 MAX_SPARE_CHARS = 500
+#: Validation-context key: the person said what the options should be like.
+_WISH = "wish"
+#: An email, or the body of one.
+_EMAIL_BODY = re.compile(r"emails\.\d+(?:\.body)?")
 
 
 def _context_inputs() -> tuple[InputSpec, ...]:
@@ -86,13 +101,17 @@ def _context_inputs() -> tuple[InputSpec, ...]:
     return tuple(found.values())
 
 
-def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropped, list[str]]:
+def usable_options(
+    edit: PartEdit, answers: list[Any], *, wish: bool = False
+) -> tuple[list[Any], Dropped, list[str]]:
     """The answers that a person can pick, how many were dropped, and what was wrong.
 
-    A model that is asked for another subject likes to return a line of another email. An item
-    is compared as a whole with the other options, so that a person can ask for an email that
-    only has a new subject, but by its main text with the other items of the text. If it said
-    the same as one of them before, that is not the fault of the option.
+    A model that is asked for another subject likes to return a line of another email, and one
+    that is asked for another body likes to say the same in other words. An item is compared as
+    a whole with the other options, so that a person can ask for an email that only has a new
+    subject, but by its main text with the other items of the text. If it said the same as one
+    of them before, that is not the fault of the option. ``wish``: the person said what the
+    options should be like, such as "more formal", so they may say what the text says now.
     """
     seen = [_plain(edit.old)]
     elsewhere = [_plain(text) for text in edit.elsewhere()]
@@ -111,16 +130,24 @@ def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropp
             limit += 1
             problems.append(f"option {number}: {exc}")
         else:
-            if _plain(value) in seen:
+            if _plain(value) in seen or _in_other_words(
+                value, kept if wish else [edit.old, *kept], edit
+            ):
                 same += 1
-                problems.append(f"option {number} is the same as another one or as the text now")
-            elif _plain(main_text(value)) in elsewhere:
+                problems.append(f"option {number} says the same as another one or as the text now")
+            elif _plain(main_text(value)) in elsewhere or edit.repeated(answer):
                 same += 1
                 problems.append(f"option {number} is already in another place of the text")
             else:
                 seen.append(_plain(value))
                 kept.append(value)
     return kept, Dropped(same=same, limit=limit, banned=banned), problems
+
+
+def _in_other_words(value: Any, others: list[Any], edit: PartEdit) -> bool:
+    return isinstance(value, str) and any(
+        says_the_same(value, other, edit.may_repeat) for other in others
+    )
 
 
 def _plain(value: Any) -> Any:
@@ -142,9 +169,10 @@ class OptionsAnswer(BaseModel):
 
     @model_validator(mode="after")
     def _some_fit(self, info: ValidationInfo) -> OptionsAnswer:
-        edit = context_of(info).get(PART_EDIT)
+        context = context_of(info)
+        edit = context.get(PART_EDIT)
         if isinstance(edit, PartEdit):
-            kept, _, problems = usable_options(edit, self.options)
+            kept, _, problems = usable_options(edit, self.options, wish=context.get(_WISH, False))
             if not kept:  # one good option is enough: another call would cost more than it helps
                 raise ValueError("no option can be used: " + "; ".join(problems))
         return self
@@ -181,7 +209,9 @@ class OptionWriterAgent:
             request.part,
             tuple(banned_terms(inputs)),
             excluded(inputs),
+            may_repeat(inputs),
         )
+        wish = bool(request.instruction)
         result = ctx.complete_structured(
             self.spec,
             CompletionRequest.from_prompts(
@@ -189,15 +219,21 @@ class OptionWriterAgent:
                 f"{writer.request(inputs)}{_ending(edit, request, same_language(inputs))}",
             ),
             OptionsAnswer,
-            validation_context={PART_EDIT: edit},
+            validation_context={PART_EDIT: edit, _WISH: wish},
         )
-        kept, dropped, _ = usable_options(edit, result.value.options)
+        kept, dropped, _ = usable_options(edit, result.value.options, wish=wish)
         options = TextOptions(options=kept[: request.count], asked=request.count, dropped=dropped)
         notes = [f"{len(options.options)} option(s)"]
         if result.repairs:
             notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         language = inputs["brief"].data.get("language")
         return agent_output(self.spec, options, result.responses, notes=notes, language=language)
+
+
+def _reader(request: OptionRequest) -> str:
+    """What the writer of the emails was told about a body, for options of one."""
+    is_body = request.kind == EMAIL_KIND and _EMAIL_BODY.fullmatch(request.part)
+    return f"{from_the_reader('option')} " if is_body else ""
 
 
 def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
@@ -222,6 +258,7 @@ def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
         f"{frame_untrusted(old, label=PART_LABEL)}\n\n{wish}"
         f"Write {count} options for this part. Make them clearly different from each "
         "other and from the part now: another idea or angle, not other words for the same. "
+        f"{own_point('option')} {_reader(request)}"
         f"{no_repeat}Each one fits the rest of the text and the length limits of the task. "
         f"{FACTS_RULE}{language_rule}\n\n"
         f"Return ONLY a JSON object of this shape, with {count} options:\n{shape}"

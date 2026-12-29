@@ -411,7 +411,7 @@ def test_an_option_may_be_what_other_items_have_where_that_is_normal(kind: str, 
 def test_an_item_that_says_what_another_one_says_can_still_get_a_new_subject() -> None:
     draft = _draft(EMAIL_KIND)
     first, second, *_ = draft.data["emails"]
-    assert first["body"] == second["body"], "as it is in the offline demo"
+    second["body"] = first["body"]
     result, _ = _options(draft, "emails.0", [[{"subject": "One"}, {"subject": "Two"}]])
     assert [option["subject"] for option in result.options] == ["One", "Two"]
 

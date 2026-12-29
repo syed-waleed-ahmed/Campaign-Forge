@@ -37,6 +37,7 @@ def test_code_finds_only_the_loudest_defect(scripts: Any) -> None:
         failed[draft.id] = [c.name for c in check_artifact(text, draft.brief) if not c.passed]
     assert {name: checks for name, checks in failed.items() if checks} == {
         "copy-invented-rating": ["risky_claims"],
+        "ads-same-point": ["no_repeats"],
         "emails-invented-offer": ["risky_claims"],
         "bottle-leak-proof": ["properties_given"],
     }

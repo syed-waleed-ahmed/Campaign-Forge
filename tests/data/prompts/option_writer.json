@@ -1,14 +1,14 @@
 {
   "version": "2",
   "digests": {
-    "content.core_copy@1": "9b1c8800212bc8a7",
-    "content.ads@1": "6487c7f66cd1ddbc",
-    "content.social@1": "59f2670efb6be74d",
-    "content.email_sequence@1": "40fec003c457dc0d",
-    "content.landing_page@1": "cc5b61efa2cf4bd3",
-    "content.product_descriptions@1": "cee878f60ffe5cc1",
-    "content.repurposed@1": "9d620233e9273c00",
-    "creative.visual_concepts@1": "d1df07213ddb1dc8",
-    "options": "a4b008ef1b611d6d"
+    "content.core_copy@1": "94df942abc5b7ff6",
+    "content.ads@1": "17c616559ea14df2",
+    "content.social@1": "8766af2058370689",
+    "content.email_sequence@1": "ffd585f482b269fe",
+    "content.landing_page@1": "4309660365d9282e",
+    "content.product_descriptions@1": "fabe3ac5a5fd50d6",
+    "content.repurposed@1": "3c4049b12b3ba7cb",
+    "creative.visual_concepts@1": "4b00456f689d8919",
+    "options": "8c70e780d3e63eed"
   }
 }
