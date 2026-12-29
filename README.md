@@ -183,7 +183,7 @@ flowchart LR
     P --> GE[("Gemini")]
     P --> M[("Mistral")]
     P --> CF[("Cloudflare")]
-    R -.->|"only after quota or rate limit,<br/>only if listed, recorded"| FB["CF_FALLBACK_PROVIDERS"]
+    R -.->|"only at a limit or in an outage,<br/>only if listed, recorded"| FB["CF_FALLBACK_PROVIDERS"]
     R --> FAKE["Simulated provider<br/>offline responder"]
 ```
 
@@ -376,7 +376,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
 | `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. A model named here serves every agent of that provider. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |
-| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try after a quota or rate-limit failure, in order. One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
+| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try, in order, when the first one is at a quota or rate limit, or still gives no answer after its retries (overloaded, timed out). One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
 | `CF_MAX_TOKENS`, `CF_TEMPERATURE` | `800`, `0.5` | Defaults for agents that do not set their own |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |

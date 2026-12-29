@@ -10,7 +10,10 @@ from campaign_forge.config import DEFAULT_MODEL, AgentRoute, Settings
 from campaign_forge.exceptions import (
     ConfigurationError,
     ProviderAuthError,
+    ProviderError,
     ProviderNotAllowedError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
     QuotaExhaustedError,
     RateLimitedError,
 )
@@ -166,6 +169,48 @@ def test_unresolvable_or_failing_fallbacks_reraise_original() -> None:
     with pytest.raises(RateLimitedError):  # gemini has no key -> skipped; mistral fails
         router.complete("a", _request())
     assert len(failing_backup.requests) == 1
+
+
+@pytest.mark.parametrize("overload", [ProviderUnavailableError, ProviderTimeoutError])
+def test_an_overloaded_provider_falls_back_visibly_when_configured(
+    overload: type[ProviderError],
+) -> None:
+    """Gemini's free models answer HTTP 503, or not at all, while they are overloaded."""
+    primary = FakeProvider(failures=[overload("high demand"), overload("high demand")])
+    backup = FakeProvider("from backup", name="mistral")
+    with pytest.raises(overload):  # not listed, so not used
+        ProviderRouter(_settings(), providers={"groq": primary, "mistral": backup}).complete(
+            "a", _request()
+        )
+    settings = _settings(fallback_providers="mistral", provider_models={"mistral": "m"})
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": backup})
+    response = router.complete("a", _request())
+    assert (response.text, response.fallback_from) == ("from backup", "groq")
+    assert backup.call_count == 1
+
+
+def test_an_overload_with_the_backup_at_its_limit_pauses_instead_of_failing() -> None:
+    primary = FakeProvider(failures=[ProviderUnavailableError("high demand")])
+    busy = FakeProvider(name="mistral", failures=[RateLimitedError("slow", retry_after=600)])
+    down = FakeProvider(name="gemini", failures=[ProviderUnavailableError("also down")])
+    settings = _settings(
+        fallback_providers="mistral,gemini", provider_models={"mistral": "m", "gemini": "g"}
+    )
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": busy, "gemini": down})
+    with pytest.raises(RateLimitedError) as caught:  # the engine pauses on this error
+        router.complete("a", _request())
+    assert caught.value.retry_after == 600
+    assert isinstance(caught.value.__cause__, ProviderUnavailableError)
+    assert down.call_count == 1
+
+
+def test_an_overload_without_a_working_backup_reports_the_first_provider() -> None:
+    primary = FakeProvider(failures=[ProviderUnavailableError("first")])
+    backup = FakeProvider(name="mistral", failures=[ProviderTimeoutError("second")])
+    settings = _settings(fallback_providers="mistral", provider_models={"mistral": "m"})
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": backup})
+    with pytest.raises(ProviderUnavailableError, match="first"):
+        router.complete("a", _request())
 
 
 def test_auth_errors_do_not_trigger_fallback() -> None:

@@ -227,8 +227,8 @@ flowchart LR
 
 - **One protocol, one implementation, many profiles** (ADR-003). A profile holds a vendor's base URL, the name of its key variable, its models per class, its JSON-mode support, its output caps and its free-tier eligibility.
 - **Normalised errors.**
-  - `RateLimitedError`, `ProviderTimeoutError` and `ProviderUnavailableError` are retried a bounded number of times, with exponential backoff that honours `Retry-After`.
-  - `QuotaExhaustedError` (a daily or monthly limit) is not retried. The run pauses, or uses a fallback that is listed in `CF_FALLBACK_PROVIDERS`.
+  - `RateLimitedError`, `ProviderTimeoutError` and `ProviderUnavailableError` are retried a bounded number of times, with exponential backoff that honours `Retry-After`. If that does not help, a fallback that is listed in `CF_FALLBACK_PROVIDERS` answers (ADR-047).
+  - `QuotaExhaustedError` (a daily or monthly limit) is not retried. A listed fallback answers, or the run pauses.
   - `ProviderAuthError` and `ProviderBadRequestError` fail at once.
   - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
 - **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem.

@@ -52,6 +52,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 039 | Items over a hard limit are left out when the repair fails (extends ADR-027) | Accepted | 2026-12-24 |
 | 040 | A revision starts from its draft, and the best version wins | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
+| 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
 
 ---
 
@@ -525,3 +526,14 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The public demo stays on Groq (ADR-019): Google's terms allow only paid services in an app offered to users in the EEA, Switzerland and the UK.
   - Google's free models are sometimes overloaded (HTTP 503). In three live runs on 2026-12-29 a retry solved it each time, but one short request took 63 seconds. An overload does not start a fallback: that still needs a quota or rate limit (ADR-010).
   - Model ids and limits change. `scripts/provider_smoke.py --live` asks every default model one short question.
+
+## ADR-047 A listed fallback also answers during an outage (changes one rule of ADR-046)
+
+- **Context.** Until now a fallback answered only after a quota or rate-limit error. Google's free models are sometimes overloaded: they answer HTTP 503, or not at all. When the retries did not help, the step failed, although a working provider was listed.
+- **Decision.**
+  - A provider in `CF_FALLBACK_PROVIDERS` also answers when the first one is unavailable or times out after all its retries. The other rules stay: only listed providers, and every artifact records who answered (ADR-010).
+  - If the first provider is down and the backup is at a limit, the run pauses with the backup's limit as the reason. An outage alone still fails the step.
+  - A refused key or a rejected request starts no fallback, because it needs a correction by a person.
+- **Consequences.**
+  - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
+  - Without a listed fallback nothing changes.

@@ -16,8 +16,9 @@ Policy:
 * **FREE_ONLY.** While ``CF_FREE_ONLY`` is true, only profiles marked free-tier
   eligible can run. Unknown endpoints are refused.
 * **No silent substitution.** A fallback provider is tried only when it is listed
-  in ``CF_FALLBACK_PROVIDERS``, only after a quota or rate-limit failure, and the
-  response records ``fallback_from`` so the substitution is visible downstream.
+  in ``CF_FALLBACK_PROVIDERS``, only when the first provider is at a limit or gives
+  no answer after its retries, and the response records ``fallback_from`` so the
+  substitution is visible downstream.
 """
 
 from __future__ import annotations
@@ -29,7 +30,10 @@ from dataclasses import dataclass
 from ..config import AgentRoute, Settings
 from ..exceptions import (
     ConfigurationError,
+    ProviderError,
     ProviderNotAllowedError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
     QuotaExhaustedError,
     RateLimitedError,
 )
@@ -39,6 +43,11 @@ from .openai_compat import OpenAICompatibleProvider
 from .profiles import FAKE, ProviderProfile, custom_profile, get_profile, profile_for_base_url
 
 ProviderFactory = Callable[[ProviderProfile, "ResolvedRoute"], Provider]
+
+#: A run pauses on these and can go on later.
+_LIMIT_ERRORS = (QuotaExhaustedError, RateLimitedError)
+#: The provider still gave no answer after its retries, for example while it is overloaded.
+_OUTAGE_ERRORS = (ProviderUnavailableError, ProviderTimeoutError)
 
 #: Agent ids under this prefix also match the v1 override keys without it.
 LEGACY_PREFIX = "legacy."
@@ -295,7 +304,8 @@ class ProviderRouter:
         )
         try:
             return self._call(route, request, agent_id)
-        except (QuotaExhaustedError, RateLimitedError) as primary_error:
+        except (*_LIMIT_ERRORS, *_OUTAGE_ERRORS) as primary_error:
+            backup_limit: ProviderError | None = None
             for name in self._settings.fallback_provider_names:
                 if name == route.provider:
                     continue
@@ -318,9 +328,15 @@ class ProviderRouter:
                 )
                 try:
                     response = self._call(fallback_route, request, agent_id)
-                except (QuotaExhaustedError, RateLimitedError):
+                except _LIMIT_ERRORS as exc:
+                    backup_limit = backup_limit or exc
+                    continue
+                except _OUTAGE_ERRORS:
                     continue
                 return response.model_copy(update={"fallback_from": route.provider})
+            if backup_limit is not None and isinstance(primary_error, _OUTAGE_ERRORS):
+                # An outage fails the step, a limit pauses the run: the backup can go on later.
+                raise backup_limit from primary_error
             raise
 
     def _call(
