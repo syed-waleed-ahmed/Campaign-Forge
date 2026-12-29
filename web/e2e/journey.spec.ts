@@ -63,6 +63,9 @@ async function check(page: Page) {
 }
 
 test("a draft is saved while it is written and survives leaving", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByLabel("API key")).toBeVisible();
+  await check(page);
   await signIn(page);
   await expect(page.getByText("No campaigns yet")).toBeVisible();
   await check(page);
@@ -211,6 +214,11 @@ test("an email is edited, compared, restored and exported", async ({ page, serve
     const content = await (await file.createReadStream()).toArray();
     expect(Buffer.concat(content as Buffer[]).toString()).toContain(first);
   }
+
+  // A text without an editor can be read.
+  await page.getByRole("link", { name: "Core copy" }).click();
+  await expect(page.getByRole("article")).toBeVisible();
+  await check(page);
 });
 
 test("an edit of an older version is not lost and overwrites nothing", async ({

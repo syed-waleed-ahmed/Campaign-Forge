@@ -4,7 +4,7 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 ## Supported environments
 
-- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide.
+- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide. The tests run in Chrome and Edge only.
 - **Streamlit app** (the public demo and `streamlit run app/streamlit_app.py`): current desktop versions of Chrome, Edge, Firefox and Safari. The app is built on [Streamlit](https://streamlit.io/), so keyboard navigation, focus handling and screen-reader support are largely Streamlit's own.
 - **CLI:** any terminal. Output is plain text and Markdown. `--json` gives machine-readable output for other tools, including screen-reader workflows.
 - **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`openapi.json`](openapi.json).

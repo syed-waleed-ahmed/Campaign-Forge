@@ -11,7 +11,8 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: !!process.env["CI"],
-  timeout: 60_000,
+  // The longest one goes through the whole path with an accessibility check on every page.
+  timeout: 150_000,
   reporter: "list",
   use: {
     ...(channel ? { channel } : {}),
