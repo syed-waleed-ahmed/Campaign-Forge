@@ -100,5 +100,6 @@ n8n answers before the check runs. "Delivered" therefore means that n8n has the 
 | The server was stopped | It goes on after the next start. What waited for more than a day is not sent. |
 
 - **Send again** on the page **Webhook**, or `POST /api/v2/webhook/deliveries/{id}/repeat`, starts anew. A failed delivery keeps its `webhook-id`. One that was delivered gets a new one, so that the receiver does not take it for a repeat.
+- After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), the server sends what was waiting in it, with the same ids, if that is less than a day old. On a second computer, leave `CF_WEBHOOK_URL` unset if you do not want this.
 - Every version is sent as it was approved. A newer version has to be approved and sent on its own.
 - The log has the last 1,000 deliveries of each API key. It shows the host of the address only, because the path often holds a token, and never the secret.
