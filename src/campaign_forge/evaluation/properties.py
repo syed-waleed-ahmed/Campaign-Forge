@@ -1,7 +1,8 @@
 """Absolute words about a product that nobody gave it, such as "100% leak-proof" (ADR-059).
 
-A closed list of English words that say something can be tested or is certain. It does not
-find a quiet property such as "fits in your backpack": for that the critic reads the text.
+A closed list of English words that say something can be tested or is certain, and of words
+for a light weight, which live texts invented for a steel bottle. It does not find a quiet
+property such as "fits in your backpack": for that the critic reads the text.
 Whether the words are in the brief is all that is compared, so a finding is advice. Texts in
 other languages have some of the words too, such as "BPA-free", but there no finding says
 nothing.
@@ -18,6 +19,13 @@ _FREE_OF = (
     "fragrance|cruelty|sugar|gluten|lactose|dairy|allergen|rust|leak|spill"
 )
 _SAFE_FOR = "dishwasher|microwave|oven|freezer|food|child|baby|skin|bee|reef"
+#: Not "a heavy bag weighs you down", which is about the reader.
+_LIGHT = (
+    r"light-?weight|feather-?light|weightless"
+    r"|(?:no|hardly any|barely any|(?:very )?little) (?:extra |added |additional )?weight"
+    r"(?! (?:limit|loss|gain))"
+    r"|(?:not|never|\w+n['\u2019]t|no longer|without) weigh(?:ing)? (?:you|your [a-z]+) down"
+)
 
 _ABSOLUTE = re.compile(
     r"\b(?:"
@@ -33,7 +41,15 @@ _ABSOLUTE = re.compile(
     r"|certified|patented|patent[- ]pending"
     r"|unbreakable|indestructible|hypoallergenic|antibacterial|non-?toxic"
     r"|(?:zero|no(?: more)?|never) (?:leaks?|spills?|drips?)"
+    rf"|(?P<light>{_LIGHT})"
     r")\b",
+    re.IGNORECASE,
+)
+
+
+#: A weight or a word for it. What is light is a matter of opinion once the weight is known.
+_WEIGHT = re.compile(
+    r"\b(?:light(?:er|est|weight)?|weigh\w*|grams?|\d+(?:[.,]\d+)?\s?(?:g|kg|oz|lbs?))\b",
     re.IGNORECASE,
 )
 
@@ -43,12 +59,13 @@ class Property:
     """An absolute property in a text."""
 
     quote: str
-    #: The part that must be given: "leak-proof" of "100% leak-proof".
+    #: The part that must be given: "leak-proof" of "100% leak-proof". "" for a light weight,
+    #: which any weight can back.
     word: str
 
     @property
     def key(self) -> str:
-        return f"property:{_joined(self.word)}"
+        return f"property:{_joined(self.word or 'lightweight')}"
 
 
 def find_properties(text: str, *, english: bool = True) -> list[Property]:
@@ -58,7 +75,7 @@ def find_properties(text: str, *, english: bool = True) -> list[Property]:
     cotton" gives the "100% cotone" of an Italian text, but no code can see that.
     """
     return [
-        Property(match.group(), match["all"] or match.group())
+        Property(match.group(), "" if match["light"] else match["all"] or match.group())
         for match in _ABSOLUTE.finditer(text)
         if english or not match["all"]
     ]
@@ -67,10 +84,11 @@ def find_properties(text: str, *, english: bool = True) -> list[Property]:
 def not_given(text: str, given: Iterable[str], *, english: bool = True) -> list[Property]:
     """The absolute properties in ``text`` whose words are in none of the ``given`` texts,
     each where it comes first."""
-    known = _joined(" ".join(given))
+    words = " ".join(given)
+    known, weighed = _joined(words), _WEIGHT.search(words) is not None
     first: dict[str, Property] = {}
     for found in find_properties(text, english=english):
-        if _joined(found.word) not in known:
+        if not (_joined(found.word) in known if found.word else weighed):
             first.setdefault(found.key, found)
     return list(first.values())
 

@@ -45,6 +45,15 @@ def _quotes(found: list[Property]) -> list[str]:
         ("Certified, patented and lab-tested", ["Certified", "patented", "lab-tested"]),
         ("Made of medical-grade steel, and unbreakable", ["medical-grade", "unbreakable"]),
         ("100% denim and 100% dairy-free", ["100% denim", "100% dairy-free"]),
+        # A light weight, about a bottle whose weight nobody gave: the same model, four texts.
+        ("This 0.5 litre steel bottle adds almost no weight.", ["no weight"]),
+        (
+            "Every extra gram matters. It is cold without weighing you down.",
+            ["without weighing you down"],
+        ),
+        ("Upgrade your commute with a lightweight bottle.", ["lightweight"]),
+        ("It is lightweight so it will not weigh you down", ["lightweight", "not weigh you down"]),
+        ("It won\u2019t weigh your bag down.", ["won\u2019t weigh your bag down"]),
     ],
 )
 def test_absolute_words_are_found(text: str, found: list[str]) -> None:
@@ -61,6 +70,8 @@ def test_absolute_words_are_found(text: str, found: list[str]) -> None:
         "Hands-free, worry-free and free for 14 days.",
         "Take our bottle on a test ride.",
         "The lid stays shut when the bag tips over.",
+        "Carrying a heavy bag weighs you down on the way to work.",
+        "A lamp with a warm light. There is no weight limit for the parcel.",
         "Easily seen by drivers on dark mornings.",  # a promise, but no word of the list
     ],
 )
@@ -77,6 +88,16 @@ def test_what_was_given_is_not_noted_however_it_is_written() -> None:
         "waterproof",
         "BPA-free",
     ]
+
+
+@pytest.mark.parametrize(
+    "given", ["It weighs 250 g.", "350g of steel", "A light jacket", "Weight: 1.2 kg"]
+)
+def test_a_weight_that_is_given_backs_what_is_said_about_it(given: str) -> None:
+    text = "Lightweight, and it adds no weight."
+    assert not_given(text, [given]) == []
+    [found] = not_given(text, ["A steel bottle, 0.5 litres, 24 hours cold"])
+    assert (found.quote, found.key) == ("Lightweight", "property:lightweight")
 
 
 def _emails() -> Artifact:
