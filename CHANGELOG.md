@@ -13,7 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The texts of a campaign could be listed in a different order from one campaign to the next, and so could the posts and emails of one day in the calendar and its file. Posts and emails are written at the same time, and the one that was ready first came first. The order is now always that of the campaign type.
-- For a longer Italian text of a brief that names no language, the app said that only the English word rules had read it. The Italian rules read such a text, and the app no longer says otherwise.
+- If a brief names no language, the app recognises a text that is clearly Italian and uses the Italian rules. It still said that only the English rules had read a longer text. It now says so only when that is true. Name the language in the brief to be sure of the right rules.
 
 ## [2.2.1] - 2026-12-29
 
