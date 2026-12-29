@@ -23,7 +23,7 @@ import {
   readProblems,
   withoutProblem,
 } from "../lib/emails";
-import { count, fieldLabel, moment, originLabel } from "../lib/text";
+import { count, fieldLabel, list, moment, originLabel } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 /** The kind that has an editor. */
@@ -144,7 +144,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
     <>
       <div className="heading">
         <h2 ref={heading} tabIndex={-1}>
-          {item.title} {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+          {item.title} {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
           {item.simulated && <Tag>Simulated</Tag>}
         </h2>
         <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
@@ -226,6 +226,7 @@ function useStoreContent(campaign: string) {
                   origin,
                   simulated,
                   outdated: content.outdated,
+                  outdated_by: content.outdated_by,
                   updated_at: created_at,
                 }
               : item,

@@ -1,0 +1,33 @@
+/* The lists of brands and audiences, and the parts of their forms that can be repeated. */
+
+.profiles .sub {
+  display: -webkit-box;
+  max-width: 44rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.profiles td:first-child {
+  width: 60%;
+}
+@media (width < 40rem) {
+  .profiles :is(th, td):last-child {
+    display: none;
+  }
+}
+.repeated {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+}
+.repeated > * + * {
+  margin-top: 0.5rem;
+}
+.repeated textarea {
+  min-height: 3.5rem;
+}
+.repeated .choices {
+  margin-bottom: 0;
+}
+.field > select ~ button {
+  margin-top: 0.5rem;
+}

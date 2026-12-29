@@ -3,8 +3,18 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
+import { BrandLine } from "../components/brands/BrandLine";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
-import { count, moment, runLabel, runMark, stepState } from "../lib/text";
+import {
+  capital,
+  changedSettings,
+  count,
+  list,
+  moment,
+  runLabel,
+  runMark,
+  stepState,
+} from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 const ORIGINS = {
@@ -18,16 +28,18 @@ export function ContentList() {
   const campaign = useCurrentCampaign();
   const { run, content } = campaign;
   const outdated = content.filter((item) => item.outdated).length;
+  const changed = changedSettings(content);
   return (
     <>
       {run && <RunPanel key={run.id} campaign={campaign} run={run} />}
       {outdated > 0 && !run?.running && (
         <Notice
           kind="warning"
-          title={`${count(outdated, "text answers", "texts answer")} an older brief`}
+          title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Check them, or generate them again.
+          {capital(list(changed.map((setting) => `the ${setting}`)))}{" "}
+          {changed.length > 1 ? "have" : "has"} changed since. Check them, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -55,7 +67,7 @@ export function ContentList() {
                 <tr key={item.id}>
                   <td>
                     <Link to={`/campaigns/${campaign.id}/content/${item.id}`}>{item.title}</Link>{" "}
-                    {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
                   <td>
@@ -66,6 +78,7 @@ export function ContentList() {
               ))}
             </tbody>
           </table>
+          {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
           <p className="exports">
             Download the brief and the newest version of every text:{" "}
             <a href={api.exportUrl(campaign.id, "md")} download>

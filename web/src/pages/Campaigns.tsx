@@ -163,7 +163,7 @@ function Row({
         {campaign.items || "None"}
         {campaign.outdated > 0 && (
           <span className="sub caution">
-            {count(campaign.outdated, "answers", "answer")} an older brief
+            {campaign.outdated} written for an older brief or brand
           </span>
         )}
       </td>

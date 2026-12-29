@@ -9,7 +9,8 @@ import { useCurrentCampaign } from "./Campaign";
 export function Plan() {
   const campaign = useCurrentCampaign();
   const complete = campaign.missing.length === 0;
-  const plan = usePlan(campaign.id, campaign.revision, complete);
+  const brandIsGone = campaign.brand !== null && campaign.brand.name === null;
+  const plan = usePlan(campaign.id, campaign.revision, complete && !brandIsGone);
   const navigate = useNavigate();
   const store = useStoreCampaign();
   const skip = useMutation({
@@ -35,6 +36,17 @@ export function Plan() {
         </p>
         <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
           Complete the brief
+        </Link>
+      </div>
+    );
+  }
+  if (brandIsGone) {
+    return (
+      <div className="empty">
+        <h2>The brand of this campaign was deleted</h2>
+        <p>Choose another one, or none. Then the plan is made again.</p>
+        <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
+          Open the brief
         </Link>
       </div>
     );
@@ -81,7 +93,7 @@ export function Plan() {
               <td>{step.description}</td>
               <td>
                 {step.status === "not_needed" ? (
-                  "Not needed for this brief"
+                  "Not needed for this campaign"
                 ) : step.optional ? (
                   <label className="choice">
                     <input
@@ -105,6 +117,12 @@ export function Plan() {
       <section className="signoff" aria-labelledby="approve">
         <h2 id="approve">Approve</h2>
         <dl>
+          {campaign.brand && (
+            <>
+              <dt>Brand</dt>
+              <dd>{campaign.brand.name}</dd>
+            </>
+          )}
           <dt>Model calls</dt>
           <dd>
             {expected_calls} if no text needs a second try. The run pauses at {max_calls}.

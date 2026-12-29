@@ -1,4 +1,4 @@
-import type { Run, RunStatus, Version } from "../api/client";
+import type { Run, RunStatus, Setting, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -69,6 +69,13 @@ export function stepState(status: string): { label: string; mark: Mark } {
 /** Whether the run has to end before another one can start. A failed one need not. */
 export function blocksNewRun(run: Run | null): boolean {
   return run !== null && (run.running || (run.can_cancel && run.status !== "failed"));
+}
+
+const SETTINGS: Setting[] = ["brief", "brand"];
+
+/** What has changed since any of these texts was written, each once. */
+export function changedSettings(texts: { outdated_by: Setting[] }[]): Setting[] {
+  return SETTINGS.filter((setting) => texts.some((text) => text.outdated_by.includes(setting)));
 }
 
 export function originLabel(version: Version): string {

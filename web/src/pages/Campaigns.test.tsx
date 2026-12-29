@@ -1,20 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { RouterProvider, createMemoryRouter } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
-import type { CampaignSummary, Session } from "../api/client";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, it } from "vitest";
+import type { CampaignSummary } from "../api/client";
 import type { Attention } from "../api/manage";
-import { createQueryClient } from "../api/queries";
-import { routes } from "../app";
+import { type Server, open, serve } from "../test-manage";
 
-const SESSION: Session = {
-  user: "api_key",
-  expires_at: null,
-  provider: "groq",
-  simulated: false,
-  version: "0",
-};
 const NOW = "2026-07-01T10:00:00Z";
 
 function row(id: string, part: Partial<CampaignSummary> = {}): CampaignSummary {
@@ -34,42 +23,19 @@ function row(id: string, part: Partial<CampaignSummary> = {}): CampaignSummary {
   };
 }
 
-type Answer = [status: number, body: unknown];
-let answers: Record<string, Answer>;
+let answers: Server["answers"];
 let asked: string[];
 
 beforeEach(() => {
-  asked = [];
-  answers = {
-    "GET /session": [200, SESSION],
+  ({ answers, asked } = serve({
     "GET /campaign-types": [
       200,
       [{ id: "email-sequence", name: "Email sequence", description: "", deliverables: [] }],
     ],
     "GET /attention": [200, []],
     "GET /campaigns?sort=updated": [200, { campaigns: [row("a"), row("b")], next: null }],
-  };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((url: string, options: RequestInit) => {
-      const request = `${options.method ?? "GET"} ${url.replace("/api/v2", "")}`;
-      asked.push(request);
-      const missing = { error: { type: "not_found", message: `No answer for ${request}` } };
-      const [status, body] = answers[request] ?? [404, missing];
-      return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status }));
-    }),
-  );
+  }));
 });
-
-function open(address = "/") {
-  const router = createMemoryRouter(routes, { initialEntries: [address] });
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return { router, user: userEvent.setup() };
-}
 
 const names = () =>
   within(screen.getByRole("table"))
@@ -163,7 +129,7 @@ it("names the reason and links to the campaign", async () => {
     "Waiting 1 The run is paused: rate limited.",
     "Waiting 2 The run failed.",
     "Waiting 3 The server stopped during the run.",
-    "Waiting 4 1 text answers an older brief.",
+    "Waiting 4 1 text was written for an older brief or brand.",
   ]);
   expect(list.getByRole("link", { name: "Waiting 1" }).getAttribute("href")).toBe(
     "/campaigns/cmp-1/content",

@@ -126,6 +126,31 @@ h2:focus {
 .top button {
   flex: none;
 }
+.main-nav {
+  display: flex;
+  gap: 1rem;
+}
+.main-nav a {
+  color: var(--ink-soft);
+  font-weight: 550;
+  text-decoration: none;
+}
+.main-nav a:is(:hover, [aria-current]) {
+  color: var(--ink);
+}
+.main-nav a[aria-current] {
+  text-decoration: underline 2px var(--blue);
+  text-underline-offset: 0.375rem;
+}
+@media (width < 40rem) {
+  .top {
+    flex-wrap: wrap;
+  }
+  .main-nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 .who {
   margin-inline-start: auto;
   text-align: end;

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import {
   Link,
+  NavLink,
   Navigate,
   NavigationType,
   Outlet,
@@ -52,6 +53,13 @@ export function Shell() {
           <Link to="/" className="brand">
             Campaign Forge
           </Link>
+          <nav className="main-nav" aria-label="Main">
+            <NavLink to="/" end>
+              Campaigns
+            </NavLink>
+            <NavLink to="/audiences">Audiences</NavLink>
+            <NavLink to="/brands">Brands</NavLink>
+          </nav>
           <span className="who">
             {session.data.user === "local" ? "This computer" : "Signed in with an API key"}
           </span>

@@ -73,6 +73,11 @@ export function useCampaign(id: string, enabled = true) {
 export function useStoreCampaign() {
   const client = useQueryClient();
   return (campaign: Campaign) => {
+    // The notes on a text depend on the brand of its campaign.
+    const before = client.getQueryData<Campaign>(keys.campaign(campaign.id));
+    if (before && before.brand?.id !== campaign.brand?.id) {
+      void client.invalidateQueries({ queryKey: ["content", campaign.id] });
+    }
     client.setQueryData(keys.campaign(campaign.id), campaign);
     void client.invalidateQueries({ queryKey: keys.campaigns });
   };

@@ -1,0 +1,26 @@
+/* The brand check. */
+.check {
+  margin-top: 1.5rem;
+}
+.check > * + * {
+  margin-top: 0.75rem;
+}
+.rules th[scope="row"] {
+  width: 45%;
+  font-weight: 500;
+}
+.rules td:nth-child(2) {
+  width: 20%;
+}
+.rules :is(.place, .sub) {
+  display: block;
+}
+.website {
+  max-width: 41.25rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+.website > * + *,
+.website form > * + * {
+  margin-top: 0.75rem;
+}

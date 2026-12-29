@@ -18,7 +18,12 @@ export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
 export type Version = Schemas["VersionInfo"];
 
-export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief">;
+export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief"> & {
+  brand_id?: string | null;
+  audience?: Campaign["audience"];
+};
+/** What a text can be older than. */
+export type Setting = Content["outdated_by"][number];
 export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps">>;
 
 /** An answer that is not a success, or no answer at all (status 0). */

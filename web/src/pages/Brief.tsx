@@ -11,6 +11,8 @@ import {
 import { BRIEF_LIMITS, CHANNELS_LIMIT, CHANNEL_LIMIT, NAME_LIMIT } from "../api/limits";
 import { useCampaignTypes, useStoreCampaign } from "../api/queries";
 import { LeaveGuard } from "../components/LeaveGuard";
+import { AudienceChoice } from "../components/audiences/AudienceChoice";
+import { BrandChoice } from "../components/brands/BrandChoice";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { count, list } from "../lib/text";
@@ -84,6 +86,8 @@ function BriefForm({
     name: saved?.name ?? "",
     workflow: saved?.workflow ?? types[0]?.id ?? "",
     brief: saved?.brief ?? EMPTY,
+    brand_id: saved?.brand?.id ?? null,
+    audience: saved?.audience ?? null,
   });
   const [checked, setChecked] = useState(false);
   const [attempts, setAttempts] = useState(0);
@@ -98,7 +102,9 @@ function BriefForm({
     mutationKey: SAVE,
     mutationFn: async (value: NewCampaign) => {
       const name = value.name.trim() || value.brief.product_name.trim() || UNNAMED;
-      const body = { ...value, name };
+      // The choice stays in the form, for the way back to a type that takes a brand.
+      const takesBrand = types.find((option) => option.id === value.workflow)?.takes_brand;
+      const body = { ...value, name, brand_id: (takesBrand && value.brand_id) || null };
       const first = base.current === null;
       const result = base.current
         ? await api.update(base.current.id, { ...body, revision: base.current.revision })
@@ -182,8 +188,8 @@ function BriefForm({
       )}
       {(saved?.content.length ?? 0) > 0 && (
         <p className="hint">
-          Texts keep the version they have. If you change the brief, they are marked until you
-          generate again.
+          Texts keep the version they have. If you change the brief or the brand, they are marked
+          until you generate again.
         </p>
       )}
       <Field
@@ -213,6 +219,13 @@ function BriefForm({
           </p>
         )}
       </div>
+      {type?.takes_brand && (
+        <BrandChoice
+          value={form.brand_id ?? null}
+          saved={saved?.brand ?? null}
+          onChange={(brand_id) => update({ brand_id })}
+        />
+      )}
       <h2>Brief</h2>
       <Field
         label={LABELS.product_name}
@@ -235,11 +248,20 @@ function BriefForm({
       <Field
         label={LABELS.target_audience}
         hint="Who should buy or use it."
+        rows={3}
         value={form.brief.target_audience}
         onText={(target_audience) => updateBrief({ target_audience })}
         max={BRIEF_LIMITS.target_audience}
         error={missingError("target_audience")}
         required
+      />
+      <AudienceChoice
+        campaign={saved?.id ?? null}
+        use={form.audience ?? null}
+        text={form.brief.target_audience}
+        onChange={(audience, target_audience) =>
+          update({ audience, brief: { ...form.brief, target_audience } })
+        }
       />
       <Field
         label={LABELS.goal}
