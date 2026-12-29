@@ -126,9 +126,24 @@ def at(day: int, hour: int, minute: int) -> None:
     Clock.time = FIRST_DAY + timedelta(days=day - 1, hours=hour, minutes=minute)
 
 
+def fixed_ids() -> Callable[[], uuid.UUID]:
+    """A new sequence of ids for each function that asks for them.
+
+    The threads of a run take turns differently each time, so with one sequence for all an id
+    would depend on how many the others had taken.
+    """
+    sequences: dict[str, random.Random] = {}
+
+    def next_id() -> uuid.UUID:
+        caller = sys._getframe(1).f_code.co_qualname
+        numbers = sequences.setdefault(caller, random.Random(caller))
+        return uuid.UUID(int=numbers.getrandbits(128), version=4)
+
+    return next_id
+
+
 def fix_clock_and_ids() -> None:
-    numbers = random.Random(68)
-    uuid.uuid4 = lambda: uuid.UUID(int=numbers.getrandbits(128), version=4)
+    uuid.uuid4 = fixed_ids()
     for name, module in list(sys.modules.items()):
         if name.startswith("campaign_forge") and getattr(module, "datetime", None) is datetime:
             module.datetime = Clock  # type: ignore[attr-defined]

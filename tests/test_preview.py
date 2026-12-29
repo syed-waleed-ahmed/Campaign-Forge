@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
+from uuid import UUID
 from zipfile import ZipFile
 
 import pytest
@@ -113,6 +115,29 @@ def test_every_download_is_there_and_says_that_it_is_simulated() -> None:
                 parts = [archive.read(name) for name in archive.namelist() if ".txt" not in name]
         for part in parts:
             assert re.search(rb"simulated|the offline demo", part, re.IGNORECASE), path.name
+
+
+def test_an_id_does_not_depend_on_who_else_takes_one() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "record_preview", ROOT / "scripts" / "record_preview.py"
+    )
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    def of_a_text(take: Callable[[], UUID]) -> UUID:
+        return take()
+
+    def of_a_step(take: Callable[[], UUID]) -> UUID:
+        return take()
+
+    alone, together = script.fixed_ids(), script.fixed_ids()
+    first, second = of_a_text(alone), of_a_text(alone)
+    assert first != second
+    assert of_a_step(together) != first
+    assert of_a_text(together) == first
+    of_a_step(together)
+    assert of_a_text(together) == second
 
 
 def test_every_sample_text_is_marked_as_simulated() -> None:

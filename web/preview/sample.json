@@ -3,7 +3,7 @@
   "/attention": [],
   "/audiences": [
    {
-    "id": "aud-3e4d3f65946c",
+    "id": "aud-18f68c07c80f",
     "revision": 1,
     "profile": {
      "name": "On the way to work",
@@ -761,7 +761,7 @@
   "/campaigns": {
    "campaigns": [
     {
-     "id": "cmp-702904aa5453",
+     "id": "cmp-97ad3899246a",
      "name": "Bottle launch",
      "product": "EcoSip bottle",
      "workflow": "full-campaign",
@@ -787,7 +787,7 @@
   "/campaigns?status=active": {
    "campaigns": [
     {
-     "id": "cmp-702904aa5453",
+     "id": "cmp-97ad3899246a",
      "name": "Bottle launch",
      "product": "EcoSip bottle",
      "workflow": "full-campaign",
@@ -809,7 +809,7 @@
   "/campaigns?sort=updated": {
    "campaigns": [
     {
-     "id": "cmp-702904aa5453",
+     "id": "cmp-97ad3899246a",
      "name": "Bottle launch",
      "product": "EcoSip bottle",
      "workflow": "full-campaign",
@@ -827,7 +827,7 @@
   "/campaigns?sort=name": {
    "campaigns": [
     {
-     "id": "cmp-702904aa5453",
+     "id": "cmp-97ad3899246a",
      "name": "Bottle launch",
      "product": "EcoSip bottle",
      "workflow": "full-campaign",
@@ -845,7 +845,7 @@
   "/campaigns?sort=created": {
    "campaigns": [
     {
-     "id": "cmp-702904aa5453",
+     "id": "cmp-97ad3899246a",
      "name": "Bottle launch",
      "product": "EcoSip bottle",
      "workflow": "full-campaign",
@@ -948,12 +948,12 @@
   "/runs": {
    "runs": [
     {
-     "id": "run-3a61530b1acc",
+     "id": "run-7b84c97781ad",
      "workflow": "Full campaign",
      "status": "completed",
      "reason": null,
      "campaign": {
-      "id": "cmp-702904aa5453",
+      "id": "cmp-97ad3899246a",
       "name": "Bottle launch"
      },
      "steps_total": 11,
@@ -967,12 +967,12 @@
      "updated_at": "2026-10-28T09:05:00Z"
     },
     {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "workflow": "Full campaign",
      "status": "completed",
      "reason": null,
      "campaign": {
-      "id": "cmp-702904aa5453",
+      "id": "cmp-97ad3899246a",
       "name": "Bottle launch"
      },
      "steps_total": 11,
@@ -1023,12 +1023,12 @@
   "/runs?status=completed": {
    "runs": [
     {
-     "id": "run-3a61530b1acc",
+     "id": "run-7b84c97781ad",
      "workflow": "Full campaign",
      "status": "completed",
      "reason": null,
      "campaign": {
-      "id": "cmp-702904aa5453",
+      "id": "cmp-97ad3899246a",
       "name": "Bottle launch"
      },
      "steps_total": 11,
@@ -1042,12 +1042,12 @@
      "updated_at": "2026-10-28T09:05:00Z"
     },
     {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "workflow": "Full campaign",
      "status": "completed",
      "reason": null,
      "campaign": {
-      "id": "cmp-702904aa5453",
+      "id": "cmp-97ad3899246a",
       "name": "Bottle launch"
      },
      "steps_total": 11,
@@ -1076,8 +1076,8 @@
    "problem": null,
    "on_approval": false
   },
-  "/audiences/aud-3e4d3f65946c": {
-   "id": "aud-3e4d3f65946c",
+  "/audiences/aud-18f68c07c80f": {
+   "id": "aud-18f68c07c80f",
    "revision": 1,
    "profile": {
     "name": "On the way to work",
@@ -1144,8 +1144,8 @@
    "campaigns": 1,
    "updated_at": "2026-10-26T08:30:00Z"
   },
-  "/campaigns/cmp-702904aa5453": {
-   "id": "cmp-702904aa5453",
+  "/campaigns/cmp-97ad3899246a": {
+   "id": "cmp-97ad3899246a",
    "name": "Bottle launch",
    "workflow": "full-campaign",
    "status": "active",
@@ -1183,7 +1183,7 @@
     "name": "EcoSip"
    },
    "audience": {
-    "id": "aud-3e4d3f65946c",
+    "id": "aud-18f68c07c80f",
     "revision": 1
    },
    "dates": {
@@ -1192,7 +1192,7 @@
    },
    "duration_problem": null,
    "run": {
-    "id": "run-3a61530b1acc",
+    "id": "run-7b84c97781ad",
     "change": null,
     "status": "completed",
     "running": false,
@@ -1219,10 +1219,10 @@
       "id": "audience",
       "name": "Audience research",
       "status": "succeeded",
-      "detail": "taken over from run-2d55301e6ac1",
+      "detail": "taken over from run-5716b7cd014f",
       "error": null,
       "taken_from": {
-       "id": "run-2d55301e6ac1",
+       "id": "run-5716b7cd014f",
        "started_at": "2026-10-26T09:40:00Z"
       }
      },
@@ -1230,10 +1230,10 @@
       "id": "market",
       "name": "Market research",
       "status": "succeeded",
-      "detail": "taken over from run-2d55301e6ac1",
+      "detail": "taken over from run-5716b7cd014f",
       "error": null,
       "taken_from": {
-       "id": "run-2d55301e6ac1",
+       "id": "run-5716b7cd014f",
        "started_at": "2026-10-26T09:40:00Z"
       }
      },
@@ -1241,10 +1241,10 @@
       "id": "positioning",
       "name": "Positioning",
       "status": "succeeded",
-      "detail": "taken over from run-2d55301e6ac1",
+      "detail": "taken over from run-5716b7cd014f",
       "error": null,
       "taken_from": {
-       "id": "run-2d55301e6ac1",
+       "id": "run-5716b7cd014f",
        "started_at": "2026-10-26T09:40:00Z"
       }
      },
@@ -1260,10 +1260,10 @@
       "id": "copy",
       "name": "Copywriter",
       "status": "succeeded",
-      "detail": "taken over from run-2d55301e6ac1",
+      "detail": "taken over from run-5716b7cd014f",
       "error": null,
       "taken_from": {
-       "id": "run-2d55301e6ac1",
+       "id": "run-5716b7cd014f",
        "started_at": "2026-10-26T09:40:00Z"
       }
      },
@@ -1287,10 +1287,10 @@
       "id": "email",
       "name": "Email marketing",
       "status": "succeeded",
-      "detail": "taken over from run-2d55301e6ac1, as edited",
+      "detail": "taken over from run-5716b7cd014f, as edited",
       "error": null,
       "taken_from": {
-       "id": "run-2d55301e6ac1",
+       "id": "run-5716b7cd014f",
        "started_at": "2026-10-26T09:40:00Z"
       }
      },
@@ -1322,7 +1322,7 @@
    },
    "content": [
     {
-     "id": "itm-1f643d10c890",
+     "id": "itm-68ffa5b93b69",
      "name": "plan",
      "title": "Marketing plan",
      "kind": "strategy.plan@1",
@@ -1335,7 +1335,7 @@
      "updated_at": "2026-10-28T09:05:00Z"
     },
     {
-     "id": "itm-94deebdc4751",
+     "id": "itm-ebf90a8baed2",
      "name": "copy",
      "title": "Core copy",
      "kind": "content.core_copy@1",
@@ -1348,7 +1348,7 @@
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
-     "id": "itm-dd9800f7f575",
+     "id": "itm-eacf5f7ea23b",
      "name": "ads",
      "title": "Ads",
      "kind": "content.ads@1",
@@ -1361,7 +1361,7 @@
      "updated_at": "2026-12-22T16:20:00Z"
     },
     {
-     "id": "itm-218f51674a47",
+     "id": "itm-e6e78c2dffb0",
      "name": "social",
      "title": "Social calendar",
      "kind": "content.social@1",
@@ -1374,7 +1374,7 @@
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
-     "id": "itm-ef3b39176d57",
+     "id": "itm-511d75cfcc2c",
      "name": "email",
      "title": "Email sequence",
      "kind": "content.email_sequence@1",
@@ -1387,7 +1387,7 @@
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
-     "id": "itm-544783d8c05f",
+     "id": "itm-ebe33a7e273a",
      "name": "visuals",
      "title": "Visual concepts",
      "kind": "creative.visual_concepts@1",
@@ -1404,8 +1404,8 @@
    "updated_at": "2026-12-22T16:20:00Z",
    "archived_at": null
   },
-  "/runs/run-3a61530b1acc": {
-   "id": "run-3a61530b1acc",
+  "/runs/run-7b84c97781ad": {
+   "id": "run-7b84c97781ad",
    "workflow": "Full campaign",
    "status": "completed",
    "running": false,
@@ -1420,7 +1420,7 @@
    "can_decide": false,
    "simulated": true,
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "created_at": "2026-10-28T09:05:00Z",
@@ -1450,7 +1450,7 @@
      "usage_complete": true,
      "retries": 0,
      "fallback_from": null,
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "error_type": null,
      "notes": [
@@ -1461,7 +1461,7 @@
      "review_score": null,
      "revisions": 0,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false,
@@ -1485,7 +1485,7 @@
      "usage_complete": true,
      "retries": 0,
      "fallback_from": null,
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "error_type": null,
      "notes": [
@@ -1496,7 +1496,7 @@
      "review_score": null,
      "revisions": 0,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false,
@@ -1520,14 +1520,14 @@
      "usage_complete": true,
      "retries": 0,
      "fallback_from": null,
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "error_type": null,
      "notes": [],
      "review_score": null,
      "revisions": 0,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false,
@@ -1568,7 +1568,7 @@
       "title": "Marketing plan",
       "kind": "strategy.plan@1",
       "text": {
-       "id": "itm-1f643d10c890",
+       "id": "itm-68ffa5b93b69",
        "version": 2
       }
      }
@@ -1587,7 +1587,7 @@
      "usage_complete": true,
      "retries": 0,
      "fallback_from": null,
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "error_type": null,
      "notes": [
@@ -1596,7 +1596,7 @@
      "review_score": 1.0,
      "revisions": 0,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false,
@@ -1638,7 +1638,7 @@
       "title": "Ads",
       "kind": "content.ads@1",
       "text": {
-       "id": "itm-dd9800f7f575",
+       "id": "itm-eacf5f7ea23b",
        "version": 2
       }
      }
@@ -1674,7 +1674,7 @@
       "title": "Social calendar",
       "kind": "content.social@1",
       "text": {
-       "id": "itm-218f51674a47",
+       "id": "itm-e6e78c2dffb0",
        "version": 2
       }
      }
@@ -1693,7 +1693,7 @@
      "usage_complete": true,
      "retries": 0,
      "fallback_from": null,
-     "detail": "taken over from run-2d55301e6ac1, as edited",
+     "detail": "taken over from run-5716b7cd014f, as edited",
      "error": null,
      "error_type": null,
      "notes": [
@@ -1702,7 +1702,7 @@
      "review_score": null,
      "revisions": 0,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": true,
@@ -1740,7 +1740,7 @@
       "title": "Visual concepts",
       "kind": "creative.visual_concepts@1",
       "text": {
-       "id": "itm-544783d8c05f",
+       "id": "itm-ebe33a7e273a",
        "version": 2
       }
      }
@@ -1811,8 +1811,8 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1": {
-   "id": "run-2d55301e6ac1",
+  "/runs/run-5716b7cd014f": {
+   "id": "run-5716b7cd014f",
    "workflow": "Full campaign",
    "status": "completed",
    "running": false,
@@ -1827,7 +1827,7 @@
    "can_decide": false,
    "simulated": true,
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "created_at": "2026-10-26T09:40:00Z",
@@ -1972,7 +1972,7 @@
       "title": "Marketing plan",
       "kind": "strategy.plan@1",
       "text": {
-       "id": "itm-1f643d10c890",
+       "id": "itm-68ffa5b93b69",
        "version": 1
       }
      }
@@ -2007,7 +2007,7 @@
       "title": "Core copy",
       "kind": "content.core_copy@1",
       "text": {
-       "id": "itm-94deebdc4751",
+       "id": "itm-ebf90a8baed2",
        "version": 1
       }
      }
@@ -2044,7 +2044,7 @@
       "title": "Ads",
       "kind": "content.ads@1",
       "text": {
-       "id": "itm-dd9800f7f575",
+       "id": "itm-eacf5f7ea23b",
        "version": 1
       }
      }
@@ -2080,7 +2080,7 @@
       "title": "Social calendar",
       "kind": "content.social@1",
       "text": {
-       "id": "itm-218f51674a47",
+       "id": "itm-e6e78c2dffb0",
        "version": 1
       }
      }
@@ -2115,7 +2115,7 @@
       "title": "Email sequence",
       "kind": "content.email_sequence@1",
       "text": {
-       "id": "itm-ef3b39176d57",
+       "id": "itm-511d75cfcc2c",
        "version": 1
       }
      }
@@ -2148,7 +2148,7 @@
       "title": "Visual concepts",
       "kind": "creative.visual_concepts@1",
       "text": {
-       "id": "itm-544783d8c05f",
+       "id": "itm-ebe33a7e273a",
        "version": 1
       }
      }
@@ -2228,12 +2228,12 @@
    "needed": 4,
    "suggestions": []
   },
-  "/campaigns/cmp-702904aa5453/activity": {
+  "/campaigns/cmp-97ad3899246a/activity": {
    "entries": [
     {
      "kind": "text_edited",
      "by": "person",
-     "item_id": "itm-dd9800f7f575",
+     "item_id": "itm-eacf5f7ea23b",
      "version": 4,
      "run_id": null,
      "status": null,
@@ -2284,7 +2284,7 @@
     {
      "kind": "text_approved",
      "by": "person",
-     "item_id": "itm-218f51674a47",
+     "item_id": "itm-e6e78c2dffb0",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2301,7 +2301,7 @@
     {
      "kind": "text_approved",
      "by": "person",
-     "item_id": "itm-ef3b39176d57",
+     "item_id": "itm-511d75cfcc2c",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2318,7 +2318,7 @@
     {
      "kind": "text_approved",
      "by": "person",
-     "item_id": "itm-dd9800f7f575",
+     "item_id": "itm-eacf5f7ea23b",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2335,7 +2335,7 @@
     {
      "kind": "text_approved",
      "by": "person",
-     "item_id": "itm-94deebdc4751",
+     "item_id": "itm-ebf90a8baed2",
      "version": 2,
      "run_id": null,
      "status": null,
@@ -2352,7 +2352,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
-     "item_id": "itm-ef3b39176d57",
+     "item_id": "itm-511d75cfcc2c",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2369,7 +2369,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
-     "item_id": "itm-218f51674a47",
+     "item_id": "itm-e6e78c2dffb0",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2386,7 +2386,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
-     "item_id": "itm-dd9800f7f575",
+     "item_id": "itm-eacf5f7ea23b",
      "version": 3,
      "run_id": null,
      "status": null,
@@ -2403,7 +2403,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
-     "item_id": "itm-94deebdc4751",
+     "item_id": "itm-ebf90a8baed2",
      "version": 2,
      "run_id": null,
      "status": null,
@@ -2439,7 +2439,7 @@
      "by": "program",
      "item_id": null,
      "version": null,
-     "run_id": "run-3a61530b1acc",
+     "run_id": "run-7b84c97781ad",
      "status": "completed",
      "note": "",
      "copy_of": null,
@@ -2456,7 +2456,7 @@
      "by": "person",
      "item_id": null,
      "version": null,
-     "run_id": "run-3a61530b1acc",
+     "run_id": "run-7b84c97781ad",
      "status": null,
      "note": "",
      "copy_of": null,
@@ -2490,7 +2490,7 @@
     {
      "kind": "text_edited",
      "by": "person",
-     "item_id": "itm-ef3b39176d57",
+     "item_id": "itm-511d75cfcc2c",
      "version": 2,
      "run_id": null,
      "status": null,
@@ -2509,7 +2509,7 @@
      "by": "program",
      "item_id": null,
      "version": null,
-     "run_id": "run-2d55301e6ac1",
+     "run_id": "run-5716b7cd014f",
      "status": "completed",
      "note": "",
      "copy_of": null,
@@ -2543,7 +2543,7 @@
      "by": "person",
      "item_id": null,
      "version": null,
-     "run_id": "run-2d55301e6ac1",
+     "run_id": "run-5716b7cd014f",
      "status": null,
      "note": "",
      "copy_of": null,
@@ -2679,12 +2679,12 @@
    ],
    "next": null
   },
-  "/campaigns/cmp-702904aa5453/assistant": {
+  "/campaigns/cmp-97ad3899246a/assistant": {
    "turns": [],
    "older": 0,
    "expected_calls": 1
   },
-  "/campaigns/cmp-702904aa5453/audience-draft": {
+  "/campaigns/cmp-97ad3899246a/audience-draft": {
    "name": "Bottle launch",
    "description": "People who buy a coffee or a bottle of water on the way to work.\nCriteria: Travel to work at least three days a week; Order things online.\nThe regular at the station: Buys a coffee before the train, always at the same counter.",
    "criteria": [],
@@ -2701,7 +2701,7 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/brand-check": {
+  "/campaigns/cmp-97ad3899246a/brand-check": {
    "brand": {
     "id": "ecosip",
     "name": "EcoSip"
@@ -2721,7 +2721,7 @@
      "status": "broken",
      "places": [
       {
-       "content_id": "itm-dd9800f7f575",
+       "content_id": "itm-eacf5f7ea23b",
        "title": "Ads",
        "path": "variants.3.description",
        "quote": "perfect"
@@ -2807,12 +2807,12 @@
    "problem": null,
    "expected_calls": 1
   },
-  "/campaigns/cmp-702904aa5453/calendar": {
+  "/campaigns/cmp-97ad3899246a/calendar": {
    "start": "2026-12-07",
    "entries": [
     {
      "tag": "social-1-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 1,
@@ -2825,7 +2825,7 @@
     },
     {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 1,
@@ -2838,7 +2838,7 @@
     },
     {
      "tag": "social-2-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 2,
@@ -2851,7 +2851,7 @@
     },
     {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 2,
@@ -2864,7 +2864,7 @@
     },
     {
      "tag": "social-3-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 3,
@@ -2877,7 +2877,7 @@
     },
     {
      "tag": "social-4-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 4,
@@ -2890,7 +2890,7 @@
     },
     {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 3,
@@ -2903,7 +2903,7 @@
     },
     {
      "tag": "social-5-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 5,
@@ -2916,7 +2916,7 @@
     },
     {
      "tag": "social-6-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 6,
@@ -2929,17 +2929,17 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/extent": {
+  "/campaigns/cmp-97ad3899246a/extent": {
    "texts": 6,
    "versions": 16,
    "runs": 2,
    "imports": 1,
    "messages": 0
   },
-  "/campaigns/cmp-702904aa5453/facts": {
+  "/campaigns/cmp-97ad3899246a/facts": {
    "facts": [
     {
-     "id": "fct-c7894a2ac633",
+     "id": "fct-3b4247ef1d47",
      "label": "Price",
      "kind": "price",
      "value": "32 EUR",
@@ -2953,7 +2953,7 @@
      "old_brief": null
     },
     {
-     "id": "fct-de07462d1b27",
+     "id": "fct-ad28eb992b35",
      "label": "Stays cold",
      "kind": "number",
      "value": "24 hours",
@@ -2965,7 +2965,7 @@
      "old_brief": null
     },
     {
-     "id": "fct-c7657e0f31f4",
+     "id": "fct-196b09b13420",
      "label": "Stays hot",
      "kind": "number",
      "value": "12 hours",
@@ -2977,7 +2977,7 @@
      "old_brief": null
     },
     {
-     "id": "fct-600aa967892d",
+     "id": "fct-0ffc0f80aa58",
      "label": "Size",
      "kind": "number",
      "value": "500 ml",
@@ -2989,7 +2989,7 @@
      "old_brief": null
     },
     {
-     "id": "fct-065f1236f831",
+     "id": "fct-293c40b03656",
      "label": "Cleaning",
      "kind": "claim",
      "value": "All four pieces go in the dishwasher.",
@@ -3018,7 +3018,7 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/launch": {
+  "/campaigns/cmp-97ad3899246a/launch": {
    "status": "active",
    "revision": 4,
    "next": [
@@ -3026,7 +3026,7 @@
     "planned"
    ],
    "blocked": null,
-   "digest": "b2a2712810294306",
+   "digest": "fe76a960e5f0d41c",
    "open_points": 3,
    "rules": [
     {
@@ -3036,7 +3036,7 @@
      "unchecked": null,
      "findings": [
       {
-       "content_id": "itm-dd9800f7f575",
+       "content_id": "itm-eacf5f7ea23b",
        "title": "Ads",
        "path": "",
        "quote": "",
@@ -3058,7 +3058,7 @@
      "unchecked": null,
      "findings": [
       {
-       "content_id": "itm-dd9800f7f575",
+       "content_id": "itm-eacf5f7ea23b",
        "title": "Ads",
        "path": "variants.3.description",
        "quote": "[countries]",
@@ -3115,7 +3115,7 @@
      "unchecked": null,
      "findings": [
       {
-       "content_id": "itm-dd9800f7f575",
+       "content_id": "itm-eacf5f7ea23b",
        "title": "Ads",
        "path": "variants.3.description",
        "quote": "perfect",
@@ -3142,12 +3142,12 @@
     "at": "2026-12-07T07:30:00Z"
    }
   },
-  "/campaigns/cmp-702904aa5453/links": {
+  "/campaigns/cmp-97ad3899246a/links": {
    "landing_url": "https://example.com/ecosip",
    "links": [
     {
      "tag": "ads-1-v4",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "title": "Ads",
      "version": 4,
      "number": 1,
@@ -3159,7 +3159,7 @@
     },
     {
      "tag": "ads-2-v4",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "title": "Ads",
      "version": 4,
      "number": 2,
@@ -3171,7 +3171,7 @@
     },
     {
      "tag": "ads-3-v4",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "title": "Ads",
      "version": 4,
      "number": 3,
@@ -3183,7 +3183,7 @@
     },
     {
      "tag": "ads-4-v4",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "title": "Ads",
      "version": 4,
      "number": 4,
@@ -3195,7 +3195,7 @@
     },
     {
      "tag": "social-1-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 1,
@@ -3207,7 +3207,7 @@
     },
     {
      "tag": "social-2-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 2,
@@ -3219,7 +3219,7 @@
     },
     {
      "tag": "social-3-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 3,
@@ -3231,7 +3231,7 @@
     },
     {
      "tag": "social-4-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 4,
@@ -3243,7 +3243,7 @@
     },
     {
      "tag": "social-5-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 5,
@@ -3255,7 +3255,7 @@
     },
     {
      "tag": "social-6-v3",
-     "content_id": "itm-218f51674a47",
+     "content_id": "itm-e6e78c2dffb0",
      "title": "Social calendar",
      "version": 3,
      "number": 6,
@@ -3267,7 +3267,7 @@
     },
     {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 1,
@@ -3279,7 +3279,7 @@
     },
     {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 2,
@@ -3291,7 +3291,7 @@
     },
     {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "title": "Email sequence",
      "version": 3,
      "number": 3,
@@ -3303,7 +3303,7 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/plan": {
+  "/campaigns/cmp-97ad3899246a/plan": {
    "revision": 4,
    "steps": [
     {
@@ -3313,7 +3313,7 @@
      "optional": false,
      "status": "taken_over",
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false
@@ -3325,7 +3325,7 @@
      "optional": false,
      "status": "taken_over",
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false
@@ -3337,7 +3337,7 @@
      "optional": false,
      "status": "taken_over",
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": false
@@ -3349,7 +3349,7 @@
      "optional": false,
      "status": "taken_over",
      "taken_from": {
-      "id": "run-3a61530b1acc",
+      "id": "run-7b84c97781ad",
       "started_at": "2026-10-28T09:05:00Z"
      },
      "edited": false
@@ -3361,7 +3361,7 @@
      "optional": false,
      "status": "taken_over",
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "edited": true
@@ -3475,11 +3475,11 @@
    "simulated": true,
    "data_use_notice": null
   },
-  "/campaigns/cmp-702904aa5453/results": {
+  "/campaigns/cmp-97ad3899246a/results": {
    "imports": [
     {
-     "id": "imp-24c78360602a",
-     "campaign_id": "cmp-702904aa5453",
+     "id": "imp-9b2ad871543c",
+     "campaign_id": "cmp-97ad3899246a",
      "number": 1,
      "name": "sample-data.csv",
      "rows": 59,
@@ -3745,7 +3745,7 @@
    "texts": [
     {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -3767,7 +3767,7 @@
     },
     {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -3789,7 +3789,7 @@
     },
     {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -3811,7 +3811,7 @@
     },
     {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -3833,7 +3833,7 @@
     },
     {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -3855,7 +3855,7 @@
     },
     {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -3877,7 +3877,7 @@
     },
     {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -4115,8 +4115,8 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/run": {
-   "id": "run-3a61530b1acc",
+  "/campaigns/cmp-97ad3899246a/run": {
+   "id": "run-7b84c97781ad",
    "change": null,
    "status": "completed",
    "running": false,
@@ -4143,10 +4143,10 @@
      "id": "audience",
      "name": "Audience research",
      "status": "succeeded",
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      }
     },
@@ -4154,10 +4154,10 @@
      "id": "market",
      "name": "Market research",
      "status": "succeeded",
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      }
     },
@@ -4165,10 +4165,10 @@
      "id": "positioning",
      "name": "Positioning",
      "status": "succeeded",
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      }
     },
@@ -4184,10 +4184,10 @@
      "id": "copy",
      "name": "Copywriter",
      "status": "succeeded",
-     "detail": "taken over from run-2d55301e6ac1",
+     "detail": "taken over from run-5716b7cd014f",
      "error": null,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      }
     },
@@ -4211,10 +4211,10 @@
      "id": "email",
      "name": "Email marketing",
      "status": "succeeded",
-     "detail": "taken over from run-2d55301e6ac1, as edited",
+     "detail": "taken over from run-5716b7cd014f, as edited",
      "error": null,
      "taken_from": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      }
     },
@@ -4244,9 +4244,9 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/strategy": {
+  "/campaigns/cmp-97ad3899246a/strategy": {
    "run": {
-    "id": "run-3a61530b1acc",
+    "id": "run-7b84c97781ad",
     "started_at": "2026-10-28T09:05:00Z",
     "simulated": true,
     "outdated": false,
@@ -4301,7 +4301,7 @@
      "title": "Audience research",
      "edited": false,
      "made_by": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "taken_over": true,
@@ -4348,7 +4348,7 @@
      "title": "Market research",
      "edited": false,
      "made_by": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "taken_over": true,
@@ -4362,7 +4362,7 @@
      "title": "Positioning",
      "edited": false,
      "made_by": {
-      "id": "run-2d55301e6ac1",
+      "id": "run-5716b7cd014f",
       "started_at": "2026-10-26T09:40:00Z"
      },
      "taken_over": true,
@@ -4372,15 +4372,15 @@
    "lost": 0,
    "has_run": true,
    "plan": {
-    "id": "itm-1f643d10c890",
+    "id": "itm-68ffa5b93b69",
     "version": 2,
     "outdated": false,
     "updated_at": "2026-10-28T09:05:00Z",
     "html": "<p><strong>Objectives:</strong></p>\n<ul>\n<li>500 orders from the online shop in the first six weeks</li>\n</ul>\n<p><strong>KPIs:</strong></p>\n<ul>\n<li>Orders per week</li>\n<li>Visits to the product page</li>\n<li>Orders per 100 visits</li>\n</ul>\n<p><strong>Budget:</strong> EUR 6,000 for the whole campaign</p>\n<table>\n<thead>\n<tr>\n<th>Channel</th>\n<th>Share of effort</th>\n<th>Budget</th>\n<th>Role</th>\n<th>KPIs</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>email</td>\n<td>40%</td>\n<td>EUR 0</td>\n<td>Tells people who already know the shop, and answers their questions</td>\n<td>Clicks to the product page; Orders</td>\n</tr>\n<tr>\n<td>instagram</td>\n<td>40%</td>\n<td>EUR 3,600</td>\n<td>Shows the bottle on a normal working day</td>\n<td>Visits to the product page</td>\n</tr>\n<tr>\n<td>google search</td>\n<td>20%</td>\n<td>EUR 2,400</td>\n<td>Is there when somebody looks for a steel bottle</td>\n<td>Orders; Cost of an order</td>\n</tr>\n</tbody>\n</table>\n<p>Effort is work and not money: a channel can take a large share of it and cost nothing.</p>\n<p><strong>Phases:</strong></p>\n<ol>\n<li><strong>Launch</strong> (2 wk): Say that it exists\n<ul>\n<li>Send the first two emails</li>\n<li>Three posts a week</li>\n<li>Start both search ads with the same budget</li>\n</ul>\n</li>\n<li><strong>Keep going</strong> (4 wk): Answer what people ask\n<ul>\n<li>Send the last email</li>\n<li>Turn questions from the comments into posts</li>\n<li>Stop the weaker ad of each pair</li>\n</ul>\n</li>\n</ol>\n"
    }
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890?version=1": {
-   "id": "itm-1f643d10c890",
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69?version=1": {
+   "id": "itm-68ffa5b93b69",
    "name": "plan",
    "title": "Marketing plan",
    "kind": "strategy.plan@1",
@@ -4632,8 +4632,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890?version=2": {
-   "id": "itm-1f643d10c890",
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69?version=2": {
+   "id": "itm-68ffa5b93b69",
    "name": "plan",
    "title": "Marketing plan",
    "kind": "strategy.plan@1",
@@ -4895,8 +4895,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751?version=1": {
-   "id": "itm-94deebdc4751",
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2?version=1": {
+   "id": "itm-ebf90a8baed2",
    "name": "copy",
    "title": "Core copy",
    "kind": "content.core_copy@1",
@@ -5016,8 +5016,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751?version=2": {
-   "id": "itm-94deebdc4751",
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2?version=2": {
+   "id": "itm-ebf90a8baed2",
    "name": "copy",
    "title": "Core copy",
    "kind": "content.core_copy@1",
@@ -5129,8 +5129,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575?version=1": {
-   "id": "itm-dd9800f7f575",
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b?version=1": {
+   "id": "itm-eacf5f7ea23b",
    "name": "ads",
    "title": "Ads",
    "kind": "content.ads@1",
@@ -5382,8 +5382,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575?version=2": {
-   "id": "itm-dd9800f7f575",
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b?version=2": {
+   "id": "itm-eacf5f7ea23b",
    "name": "ads",
    "title": "Ads",
    "kind": "content.ads@1",
@@ -5663,8 +5663,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575?version=3": {
-   "id": "itm-dd9800f7f575",
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b?version=3": {
+   "id": "itm-eacf5f7ea23b",
    "name": "ads",
    "title": "Ads",
    "kind": "content.ads@1",
@@ -5915,8 +5915,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575?version=4": {
-   "id": "itm-dd9800f7f575",
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b?version=4": {
+   "id": "itm-eacf5f7ea23b",
    "name": "ads",
    "title": "Ads",
    "kind": "content.ads@1",
@@ -6182,8 +6182,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47?version=1": {
-   "id": "itm-218f51674a47",
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0?version=1": {
+   "id": "itm-e6e78c2dffb0",
    "name": "social",
    "title": "Social calendar",
    "kind": "content.social@1",
@@ -6462,8 +6462,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47?version=2": {
-   "id": "itm-218f51674a47",
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0?version=2": {
+   "id": "itm-e6e78c2dffb0",
    "name": "social",
    "title": "Social calendar",
    "kind": "content.social@1",
@@ -6759,8 +6759,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47?version=3": {
-   "id": "itm-218f51674a47",
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0?version=3": {
+   "id": "itm-e6e78c2dffb0",
    "name": "social",
    "title": "Social calendar",
    "kind": "content.social@1",
@@ -7048,8 +7048,8 @@
    ],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57?version=1": {
-   "id": "itm-ef3b39176d57",
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c?version=1": {
+   "id": "itm-511d75cfcc2c",
    "name": "email",
    "title": "Email sequence",
    "kind": "content.email_sequence@1",
@@ -7215,8 +7215,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57?version=2": {
-   "id": "itm-ef3b39176d57",
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c?version=2": {
+   "id": "itm-511d75cfcc2c",
    "name": "email",
    "title": "Email sequence",
    "kind": "content.email_sequence@1",
@@ -7382,8 +7382,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57?version=3": {
-   "id": "itm-ef3b39176d57",
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c?version=3": {
+   "id": "itm-511d75cfcc2c",
    "name": "email",
    "title": "Email sequence",
    "kind": "content.email_sequence@1",
@@ -7534,8 +7534,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f?version=1": {
-   "id": "itm-544783d8c05f",
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a?version=1": {
+   "id": "itm-ebe33a7e273a",
    "name": "visuals",
    "title": "Visual concepts",
    "kind": "creative.visual_concepts@1",
@@ -7684,8 +7684,8 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f?version=2": {
-   "id": "itm-544783d8c05f",
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a?version=2": {
+   "id": "itm-ebe33a7e273a",
    "name": "visuals",
    "title": "Visual concepts",
    "kind": "creative.visual_concepts@1",
@@ -7832,13 +7832,13 @@
    "platforms": [],
    "accepted": []
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -7865,7 +7865,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -7893,13 +7893,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -7926,7 +7926,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -7954,13 +7954,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -7987,7 +7987,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -8015,13 +8015,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8048,7 +8048,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -8076,13 +8076,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8109,7 +8109,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -8137,13 +8137,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-1-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8170,7 +8170,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -8198,13 +8198,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8231,7 +8231,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8259,13 +8259,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8292,7 +8292,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8320,13 +8320,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8353,7 +8353,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -8381,13 +8381,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8414,7 +8414,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -8442,13 +8442,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8475,7 +8475,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -8503,13 +8503,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-2-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8536,7 +8536,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -8564,13 +8564,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8597,7 +8597,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8625,13 +8625,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8658,7 +8658,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -8686,13 +8686,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8719,7 +8719,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -8747,13 +8747,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8780,7 +8780,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -8808,13 +8808,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8841,7 +8841,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -8869,13 +8869,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-3-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -8902,7 +8902,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -8930,13 +8930,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -8963,7 +8963,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -8991,13 +8991,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9024,7 +9024,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -9052,13 +9052,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9085,7 +9085,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -9113,13 +9113,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9146,7 +9146,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9174,13 +9174,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9207,7 +9207,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9235,13 +9235,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=ads-4-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9268,7 +9268,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -9296,13 +9296,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9329,7 +9329,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -9357,13 +9357,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9390,7 +9390,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -9418,13 +9418,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9451,7 +9451,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -9479,13 +9479,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9512,7 +9512,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9540,13 +9540,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9573,7 +9573,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9601,13 +9601,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-1-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-1-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9634,7 +9634,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -9662,13 +9662,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9695,7 +9695,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -9723,13 +9723,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9756,7 +9756,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -9784,13 +9784,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9817,7 +9817,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -9845,13 +9845,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9878,7 +9878,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -9906,13 +9906,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -9939,7 +9939,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -9967,13 +9967,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-2-v3&lift=0.2&rate=click&second=email-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-2-v3&lift=0.2&rate=click&second=email-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -10000,7 +10000,7 @@
    "second": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10028,13 +10028,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10061,7 +10061,7 @@
    "second": {
     "text": {
      "tag": "ads-1-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 1,
      "kind": "ad",
@@ -10089,13 +10089,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10122,7 +10122,7 @@
    "second": {
     "text": {
      "tag": "ads-2-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 2,
      "kind": "ad",
@@ -10150,13 +10150,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-3-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-3-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10183,7 +10183,7 @@
    "second": {
     "text": {
      "tag": "ads-3-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 3,
      "kind": "ad",
@@ -10211,13 +10211,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-4-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=ads-4-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10244,7 +10244,7 @@
    "second": {
     "text": {
      "tag": "ads-4-v3",
-     "content_id": "itm-dd9800f7f575",
+     "content_id": "itm-eacf5f7ea23b",
      "version": 3,
      "number": 4,
      "kind": "ad",
@@ -10272,13 +10272,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=email-1-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=email-1-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10305,7 +10305,7 @@
    "second": {
     "text": {
      "tag": "email-1-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 1,
      "kind": "email",
@@ -10333,13 +10333,13 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/campaigns/cmp-702904aa5453/results/compare?first=email-3-v3&lift=0.2&rate=click&second=email-2-v3": {
+  "/campaigns/cmp-97ad3899246a/results/compare?first=email-3-v3&lift=0.2&rate=click&second=email-2-v3": {
    "rate": "click",
    "lift": 0.2,
    "first": {
     "text": {
      "tag": "email-3-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 3,
      "kind": "email",
@@ -10366,7 +10366,7 @@
    "second": {
     "text": {
      "tag": "email-2-v3",
-     "content_id": "itm-ef3b39176d57",
+     "content_id": "itm-511d75cfcc2c",
      "version": 3,
      "number": 2,
      "kind": "email",
@@ -10394,7 +10394,7 @@
    "state": "not_enough",
    "p_value": null
   },
-  "/runs/run-3a61530b1acc/steps/audience": {
+  "/runs/run-7b84c97781ad/steps/audience": {
    "claims": [
     {
      "statement": "They buy coffee or water on the way to work.",
@@ -10437,11 +10437,11 @@
      "retrieved_at": "2026-10-26T09:40:00Z"
     }
    ],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10460,7 +10460,7 @@
     "usage_complete": true,
     "retries": 0,
     "fallback_from": null,
-    "detail": "taken over from run-2d55301e6ac1",
+    "detail": "taken over from run-5716b7cd014f",
     "error": null,
     "error_type": null,
     "notes": [
@@ -10471,7 +10471,7 @@
     "review_score": null,
     "revisions": 0,
     "taken_from": {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "started_at": "2026-10-26T09:40:00Z"
     },
     "edited": false,
@@ -10551,7 +10551,7 @@
    "limits": null,
    "calls": []
   },
-  "/runs/run-3a61530b1acc/steps/market": {
+  "/runs/run-7b84c97781ad/steps/market": {
    "claims": [
     {
      "statement": "Shoppers in this category value durability and convenience.",
@@ -10587,11 +10587,11 @@
      "retrieved_at": "2026-10-26T09:40:00Z"
     }
    ],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10610,7 +10610,7 @@
     "usage_complete": true,
     "retries": 0,
     "fallback_from": null,
-    "detail": "taken over from run-2d55301e6ac1",
+    "detail": "taken over from run-5716b7cd014f",
     "error": null,
     "error_type": null,
     "notes": [
@@ -10621,7 +10621,7 @@
     "review_score": null,
     "revisions": 0,
     "taken_from": {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "started_at": "2026-10-26T09:40:00Z"
     },
     "edited": false,
@@ -10666,14 +10666,14 @@
    "limits": null,
    "calls": []
   },
-  "/runs/run-3a61530b1acc/steps/positioning": {
+  "/runs/run-7b84c97781ad/steps/positioning": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10692,14 +10692,14 @@
     "usage_complete": true,
     "retries": 0,
     "fallback_from": null,
-    "detail": "taken over from run-2d55301e6ac1",
+    "detail": "taken over from run-5716b7cd014f",
     "error": null,
     "error_type": null,
     "notes": [],
     "review_score": null,
     "revisions": 0,
     "taken_from": {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "started_at": "2026-10-26T09:40:00Z"
     },
     "edited": false,
@@ -10753,14 +10753,14 @@
    "limits": null,
    "calls": []
   },
-  "/runs/run-3a61530b1acc/steps/strategy": {
+  "/runs/run-7b84c97781ad/steps/strategy": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10796,7 +10796,7 @@
      "title": "Marketing plan",
      "kind": "strategy.plan@1",
      "text": {
-      "id": "itm-1f643d10c890",
+      "id": "itm-68ffa5b93b69",
       "version": 2
      }
     }
@@ -10892,14 +10892,14 @@
     }
    ]
   },
-  "/runs/run-3a61530b1acc/steps/copy": {
+  "/runs/run-7b84c97781ad/steps/copy": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10918,7 +10918,7 @@
     "usage_complete": true,
     "retries": 0,
     "fallback_from": null,
-    "detail": "taken over from run-2d55301e6ac1",
+    "detail": "taken over from run-5716b7cd014f",
     "error": null,
     "error_type": null,
     "notes": [
@@ -10927,7 +10927,7 @@
     "review_score": 1.0,
     "revisions": 0,
     "taken_from": {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "started_at": "2026-10-26T09:40:00Z"
     },
     "edited": false,
@@ -10954,14 +10954,14 @@
    "limits": null,
    "calls": []
   },
-  "/runs/run-3a61530b1acc/steps/ads": {
+  "/runs/run-7b84c97781ad/steps/ads": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -10998,7 +10998,7 @@
      "title": "Ads",
      "kind": "content.ads@1",
      "text": {
-      "id": "itm-dd9800f7f575",
+      "id": "itm-eacf5f7ea23b",
       "version": 2
      }
     }
@@ -11069,14 +11069,14 @@
     }
    ]
   },
-  "/runs/run-3a61530b1acc/steps/social": {
+  "/runs/run-7b84c97781ad/steps/social": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11112,7 +11112,7 @@
      "title": "Social calendar",
      "kind": "content.social@1",
      "text": {
-      "id": "itm-218f51674a47",
+      "id": "itm-e6e78c2dffb0",
       "version": 2
      }
     }
@@ -11208,14 +11208,14 @@
     }
    ]
   },
-  "/runs/run-3a61530b1acc/steps/email": {
+  "/runs/run-7b84c97781ad/steps/email": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11234,7 +11234,7 @@
     "usage_complete": true,
     "retries": 0,
     "fallback_from": null,
-    "detail": "taken over from run-2d55301e6ac1, as edited",
+    "detail": "taken over from run-5716b7cd014f, as edited",
     "error": null,
     "error_type": null,
     "notes": [
@@ -11243,7 +11243,7 @@
     "review_score": null,
     "revisions": 0,
     "taken_from": {
-     "id": "run-2d55301e6ac1",
+     "id": "run-5716b7cd014f",
      "started_at": "2026-10-26T09:40:00Z"
     },
     "edited": true,
@@ -11291,14 +11291,14 @@
    "limits": null,
    "calls": []
   },
-  "/runs/run-3a61530b1acc/steps/visuals": {
+  "/runs/run-7b84c97781ad/steps/visuals": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11331,7 +11331,7 @@
      "title": "Visual concepts",
      "kind": "creative.visual_concepts@1",
      "text": {
-      "id": "itm-544783d8c05f",
+      "id": "itm-ebe33a7e273a",
       "version": 2
      }
     }
@@ -11393,14 +11393,14 @@
     }
    ]
   },
-  "/runs/run-3a61530b1acc/steps/brand_check": {
+  "/runs/run-7b84c97781ad/steps/brand_check": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11502,14 +11502,14 @@
     }
    ]
   },
-  "/runs/run-3a61530b1acc/steps/report": {
+  "/runs/run-7b84c97781ad/steps/report": {
    "claims": [],
    "sources": [],
-   "run_id": "run-3a61530b1acc",
+   "run_id": "run-7b84c97781ad",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11547,7 +11547,7 @@
     }
    },
    "data": {
-    "title": "Brand check",
+    "title": "Campaign Brief - EcoSip bottle",
     "markdown": "# Campaign Brief - EcoSip bottle\n\n## Overview\n\nThe campaign introduces the EcoSip bottle to people who buy a drink on the way to work. The goal is 500 orders from the online shop in the first six weeks. Every text says the same two things: the bottle holds the temperature for a whole working day, and all of it goes in the dishwasher.\n\n## Audience & Insights\n\nTwo kinds of people matter most: those who buy a coffee at the station every morning, and those who want cold water at their desk. Neither is looking for a bottle. Both may have stopped using one before because of the washing up. That is an assumption, and one question to existing customers would settle it.\n\n## Positioning & Messaging\n\nThe bottle is the one that people keep using. Water stays cold for 24 hours and coffee hot for 12. It comes apart into four pieces, the lid too. Somebody will ask how the hours were measured, so have the answer ready before the launch.\n\n## Channel Plan\n\nEmail reaches people who already know the shop and answers their questions, one in each email. Instagram shows the bottle on a normal working day. The plan names the share of each channel and has two phases: two weeks for the launch and four weeks after it.\n\n## Creative Direction\n\nPlain pictures in morning light, with no people posing. The picture of the four pieces in a row is the most important one, because the second email, the second ad and the reel all need it.\n\n## Next Steps\n\nTake the photo of the four pieces first. Then approve the texts, put the price on the product page, and send the first email to the shop's own list. After two weeks, stop the weaker ad of each pair and keep the budget for the other one.\n\n---\n\n# Deliverables\n\n_The copy, ads, posts and emails are in English. The rest of this document is for the team and in English._\n\n## Audience research\n\nPeople who travel to work and buy a coffee or a bottle of water on the way, most days of the week. They do not look for a bottle. They would like to stop buying drinks, and they have tried before.\n\n### The regular at the station\n\nBuys a coffee at the station before the train, always at the same counter. Drinks half of it, because it is cold when the train arrives.\n\n**Motivations:**\n- A coffee that is still hot at the desk\n- Not standing in a queue before work\n\n**Pain points:**\n- Coffee from home is lukewarm after an hour\n- The last flask smelled of old coffee\n\n**Objections:**\n- One more thing to carry\n- One more thing to wash\n\n**Preferred channels:** Instagram\n\n### The desk drinker\n\nFills a glass in the office kitchen and forgets it. Buys cold water on the way home in summer.\n\n**Motivations:**\n- Cold water within reach all day\n\n**Pain points:**\n- Bottles with a narrow neck are hard to clean\n\n**Objections:**\n- 29 EUR is a lot for a bottle, until it replaces the bought ones\n\n**Preferred channels:** Email\n\n### Insights\n\n- They buy coffee or water on the way to work. _(user provided)_\n- Buyers in this category value durability and convenience. _(external source: ev-7037481b968d)_\n- Washing up is the reason why the last bottle ended in a cupboard. _(model assumption)_\n- They compare the price with a week of bought coffee, not with other bottles. _(model assumption)_\n\n## Market research\n\nThere are many steel bottles, and most of them promise the same: hot or cold for hours. Few say how to clean one. This summary is an assumption until somebody has looked at the shops where the buyers are.\n\n**Trends:**\n- Shoppers in this category value durability and convenience. _(external source: ev-7037481b968d)_\n- More offices ask people to bring their own cup. _(model assumption)_\n\n**Competitor angles:**\n- Most product pages lead with hours and colours. _(model assumption)_\n\n**Positioning angles:**\n- Easy to clean, because it comes apart\n- Hot and cold for a whole working day\n- It replaces a drink you buy every morning\n\n## Positioning\n\nFor people who buy a drink on the way to work, the EcoSip bottle is the one they keep using, because it holds the temperature all day and goes in the dishwasher in the evening.\n\n**Value propositions:**\n- Water stays cold for 24 hours and coffee hot for 12\n- All four pieces go in the dishwasher\n\n| Pillar | Message | Proof still needed |\n| --- | --- | --- |\n| It lasts the day | What you fill in at seven is still right at four. | How the hours were measured |\n| It is no work | Take it apart, put it in the dishwasher, done. | A photo of the four pieces |\n\n| Feature | Benefit | What it means to people |\n| --- | --- | --- |\n| Double steel wall | Coffee is hot for 12 hours | The last sip is as good as the first |\n| Comes apart into four pieces | Everything fits in the dishwasher | No smell, and no guilt about the cupboard |\n\n**Differentiators:**\n- It comes apart completely, the lid too\n\n## Channel plan\n\n**Objectives:**\n- 500 orders from the online shop in the first six weeks\n\n**KPIs:**\n- Orders per week\n- Visits to the product page\n- Orders per 100 visits\n\n**Budget:** EUR 6,000 for the whole campaign\n\n| Channel | Share of effort | Budget | Role | KPIs |\n| --- | --- | --- | --- | --- |\n| email | 40% | EUR 0 | Tells people who already know the shop, and answers their questions | Clicks to the product page; Orders |\n| instagram | 40% | EUR 3,600 | Shows the bottle on a normal working day | Visits to the product page |\n| google search | 20% | EUR 2,400 | Is there when somebody looks for a steel bottle | Orders; Cost of an order |\n\nEffort is work and not money: a channel can take a large share of it and cost nothing.\n\n**Phases:**\n\n1. **Launch** (2 wk): Say that it exists\n   - Send the first two emails\n   - Three posts a week\n   - Start both search ads with the same budget\n2. **Keep going** (4 wk): Answer what people ask\n   - Send the last email\n   - Turn questions from the comments into posts\n   - Stop the weaker ad of each pair\n\n## Core copy\n\n**Tagline:** Cold till tomorrow.\n\n**Primary message:** The EcoSip bottle keeps water cold for 24 hours and coffee hot for 12. What you fill in at home is still good when you want it.\n\n**Headlines:**\n- Fill it at seven. Drink it at four.\n- Cold for 24 hours, hot for 12\n- Four pieces. One dishwasher.\n\n**Body copy:** You leave the house with a full bottle and come back with an empty one. In between, the water stays cold for 24 hours, or the coffee hot for 12.\n\nIn the evening the bottle comes apart into four pieces, the lid too, and all of them go in the dishwasher.\n\nIt is made of steel and holds 500 ml. It costs 29 EUR.\n\n**Call to action:** Order your bottle\n\n## Ads\n\n| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Your coffee, still hot at noon | Fill it at seven. It is still hot at noon, and at four. The EcoSip bottle keeps coffee hot for 12 hours. 29 EUR. | Steel, 500 ml. | Order now | - |\n| instagram | It goes in the dishwasher. All of it. | Four pieces, the lid too. Water stays cold for 24 hours, and the washing up takes care of itself. 29 EUR. | Steel, 500 ml. | See the four pieces | - |\n| google search | Coffee hot for 12 hours | For people who buy a coffee on the way to work and would like it at their desk. | Steel bottle, 500 ml. Every piece goes in the dishwasher. 29 EUR. | Order now | - |\n| google search | Steel bottle, cold for 24 h | For people who want cold water at four in the afternoon. | Comes apart into four pieces. All of them go in the dishwasher. 29 EUR. | Order now | - |\n\n## Social calendar\n\n| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | instagram | post | Seven in the morning, kitchen, coffee. Now it comes with you, and it is still hot at noon. | #coffeetogo #commute | The bottle next to a kettle, early light |\n| 1 | 3 | instagram | reel | One bottle, four pieces, one dishwasher. That is the whole manual. | #dishwasher #steelbottle | Two hands take the bottle apart and put the pieces in the rack, in one shot |\n| 1 | 5 | instagram | story | What was in your cup this morning? Coffee, tea, or water? | - | A question sticker over the open bottle |\n| 2 | 8 | instagram | post | The water in this bottle was filled in yesterday. Yes, it is cold. | #water #steelbottle | The bottle on a desk, with yesterday's date on a note |\n| 2 | 10 | instagram | post | 500 ml. Enough for the train, the first meeting and the walk back. | #commute | The bottle in a rucksack with a book and a set of keys |\n| 2 | 13 | instagram | post | 29 EUR, once. Then you fill it at home. | #coffeetogo | The bottle alone on a plain table, the price in small type |\n\n## Email sequence\n\n**Three emails for the first week**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Say what it is |\n| 2 | 3 | Answer the question about cleaning |\n| 3 | 7 | Ask for the order |\n\n### Email 1: Cold till tomorrow, hot till tonight\n\n**Preview text:** A steel bottle for the way to work.\n\nHello,\n\nwe have a new bottle. It is called EcoSip, and it is for the way to work.\n\nWater stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it at home at seven, and it is still good at four.\n\nIt is made of steel, holds 500 ml and costs 29 EUR.\n\nQuestions? Just answer this email.\n\n**Call to action:** See the bottle\n\n### Email 2: Four pieces, one dishwasher\n\n**Preview text:** How to clean it. This is a short email.\n\nHello,\n\nmost people stop using a bottle because it is hard to clean. So this one comes apart.\n\nThere are four pieces, and the lid is one of them. All four go in the dishwasher. In the morning you put them back together and fill in your coffee.\n\nThat is all there is to say about it.\n\nQuestions? Just answer this email.\n\n**Call to action:** See the four pieces\n\n### Email 3: Coffee from home, on Monday\n\n**Preview text:** What the bottle costs, and what it does.\n\nHello,\n\nif you order this week, you can take your own coffee to work soon.\n\nThe EcoSip bottle costs 29 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.\n\nIf it is not for you, that is fine too. This is the last email about it.\n\nQuestions? Just answer this email.\n\n**Call to action:** Order your bottle\n\n## Visual concepts and image prompts\n\n### Concept 1: Seven o'clock\n\nThe bottle on a kitchen counter while the coffee runs through. Nobody is in the picture, but somebody has just been there.\n\n- **Mood:** Quiet\n- **Palette:** steel grey, warm white, coffee brown\n- **Format:** 4:5\n- **Image prompt:** `Matt steel bottle on a wooden kitchen counter beside a filter coffee maker, early morning side light, steam, a folded newspaper, quiet and plain, editorial photograph`\n\n### Concept 2: Four pieces\n\nThe bottle taken apart and laid out in a row, like the parts of a small machine. It answers the question about cleaning without a word.\n\n- **Mood:** Clear\n- **Palette:** light grey, steel grey\n- **Format:** 1:1\n- **Image prompt:** `Four parts of a steel bottle laid out in a straight row on a light grey table, seen from above, even daylight, soft short shadows, product photograph`\n\n### Concept 3: Platform\n\nA hand holds the bottle on a railway platform. The train is a blur, the bottle is sharp.\n\n- **Mood:** On the way\n- **Palette:** steel grey, dark blue, signal yellow\n- **Format:** 9:16\n- **Image prompt:** `Hand holding a matt steel bottle on a railway platform, passing train blurred in the background, grey morning light, winter coat sleeve, documentary photograph`\n\n## Brand profile\n\n**Brand:** EcoSip\n\n**Voice:** Plain and friendly, a little dry. It says what a thing does and stops there.\n\n**Tone words:** plain, friendly, dry\n\n**Audience:** Grown-ups who have enough things already.\n\n**Values:**\n- Things that last\n- No false promises\n\n**Always:**\n- Say what the bottle does before you say what it costs.\n- Use short sentences.\n\n**Never:**\n- Promise what nobody has measured.\n- Make fun of people who buy their coffee.\n\n**Preferred terms:** way to work, four pieces\n\n**Banned terms:** perfect, revolutionary, game changer\n\n**Visual style:** Morning light and plain tables. Nobody poses.\n\n**Required (email):** Questions? Just answer this email.\n\n## Brand check\n\n**Result:** Brand check (EcoSip): passed; 0 banned-term use(s); tone 0.75; preferred terms used 2/2\n\n**Checked:** copy, ads, social, email\n\n**Preferred terms used:** way to work, four pieces\n\n**Tone notes:**\n- Simulated: the offline demo does not judge the texts.\n\n| Guideline | Result | Reason |\n| --- | --- | --- |\n| Always: Say what the bottle does before you say what it costs. | not judged | - |\n| Always: Use short sentences. | not judged | - |\n| Never: Promise what nobody has measured. | not judged | - |\n| Never: Make fun of people who buy their coffee. | not judged | - |\n\n## Assumptions to validate\n\nThese statements came from model knowledge, not from verified sources. Check them before relying on them.\n\n- Washing up is the reason why the last bottle ended in a cupboard.\n- They compare the price with a week of bought coffee, not with other bottles.\n- More offices ask people to bring their own cup.\n- Most product pages lead with hours and colours.\n\n## Sources\n\n- [ev-7037481b968d] Simulated reference 1: EcoSip bottle market - offline://reference/937a2398/1 (retrieved 2026-10-26)\n",
     "missing_inputs": [],
     "assumptions": [
@@ -11575,7 +11575,7 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/audience": {
+  "/runs/run-5716b7cd014f/steps/audience": {
    "claims": [
     {
      "statement": "They buy coffee or water on the way to work.",
@@ -11618,11 +11618,11 @@
      "retrieved_at": "2026-10-26T09:40:00Z"
     }
    ],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11754,7 +11754,7 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/market": {
+  "/runs/run-5716b7cd014f/steps/market": {
    "claims": [
     {
      "statement": "Shoppers in this category value durability and convenience.",
@@ -11790,11 +11790,11 @@
      "retrieved_at": "2026-10-26T09:40:00Z"
     }
    ],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11891,14 +11891,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/positioning": {
+  "/runs/run-5716b7cd014f/steps/positioning": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -11989,14 +11989,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/strategy": {
+  "/runs/run-5716b7cd014f/steps/strategy": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12032,7 +12032,7 @@
      "title": "Marketing plan",
      "kind": "strategy.plan@1",
      "text": {
-      "id": "itm-1f643d10c890",
+      "id": "itm-68ffa5b93b69",
       "version": 1
      }
     }
@@ -12116,14 +12116,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/copy": {
+  "/runs/run-5716b7cd014f/steps/copy": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12158,7 +12158,7 @@
      "title": "Core copy",
      "kind": "content.core_copy@1",
      "text": {
-      "id": "itm-94deebdc4751",
+      "id": "itm-ebf90a8baed2",
       "version": 1
      }
     }
@@ -12203,14 +12203,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/ads": {
+  "/runs/run-5716b7cd014f/steps/ads": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12247,7 +12247,7 @@
      "title": "Ads",
      "kind": "content.ads@1",
      "text": {
-      "id": "itm-dd9800f7f575",
+      "id": "itm-eacf5f7ea23b",
       "version": 1
      }
     }
@@ -12302,14 +12302,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/social": {
+  "/runs/run-5716b7cd014f/steps/social": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12345,7 +12345,7 @@
      "title": "Social calendar",
      "kind": "content.social@1",
      "text": {
-      "id": "itm-218f51674a47",
+      "id": "itm-e6e78c2dffb0",
       "version": 1
      }
     }
@@ -12430,14 +12430,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/email": {
+  "/runs/run-5716b7cd014f/steps/email": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12472,7 +12472,7 @@
      "title": "Email sequence",
      "kind": "content.email_sequence@1",
      "text": {
-      "id": "itm-ef3b39176d57",
+      "id": "itm-511d75cfcc2c",
       "version": 1
      }
     }
@@ -12527,14 +12527,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/visuals": {
+  "/runs/run-5716b7cd014f/steps/visuals": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12567,7 +12567,7 @@
      "title": "Visual concepts",
      "kind": "creative.visual_concepts@1",
      "text": {
-      "id": "itm-544783d8c05f",
+      "id": "itm-ebe33a7e273a",
       "version": 1
      }
     }
@@ -12629,14 +12629,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/brand_check": {
+  "/runs/run-5716b7cd014f/steps/brand_check": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12738,14 +12738,14 @@
     }
    ]
   },
-  "/runs/run-2d55301e6ac1/steps/report": {
+  "/runs/run-5716b7cd014f/steps/report": {
    "claims": [],
    "sources": [],
-   "run_id": "run-2d55301e6ac1",
+   "run_id": "run-5716b7cd014f",
    "run_status": "completed",
    "workflow": "Full campaign",
    "campaign": {
-    "id": "cmp-702904aa5453",
+    "id": "cmp-97ad3899246a",
     "name": "Bottle launch"
    },
    "simulated": true,
@@ -12783,7 +12783,7 @@
     }
    },
    "data": {
-    "title": "Brand check",
+    "title": "Campaign Brief - EcoSip bottle",
     "markdown": "# Campaign Brief - EcoSip bottle\n\n## Overview\n\nThe campaign introduces the EcoSip bottle to people who buy a drink on the way to work. The goal is 500 orders from the online shop in the first six weeks. Every text says the same two things: the bottle holds the temperature for a whole working day, and all of it goes in the dishwasher.\n\n## Audience & Insights\n\nTwo kinds of people matter most: those who buy a coffee at the station every morning, and those who want cold water at their desk. Neither is looking for a bottle. Both may have stopped using one before because of the washing up. That is an assumption, and one question to existing customers would settle it.\n\n## Positioning & Messaging\n\nThe bottle is the one that people keep using. Water stays cold for 24 hours and coffee hot for 12. It comes apart into four pieces, the lid too. Somebody will ask how the hours were measured, so have the answer ready before the launch.\n\n## Channel Plan\n\nEmail reaches people who already know the shop and answers their questions, one in each email. Instagram shows the bottle on a normal working day. The plan names the share of each channel and has two phases: two weeks for the launch and four weeks after it.\n\n## Creative Direction\n\nPlain pictures in morning light, with no people posing. The picture of the four pieces in a row is the most important one, because the second email, the second ad and the reel all need it.\n\n## Next Steps\n\nTake the photo of the four pieces first. Then approve the texts, put the price on the product page, and send the first email to the shop's own list. After two weeks, stop the weaker ad of each pair and keep the budget for the other one.\n\n---\n\n# Deliverables\n\n_The copy, ads, posts and emails are in English. The rest of this document is for the team and in English._\n\n## Audience research\n\nPeople who travel to work and buy a coffee or a bottle of water on the way, most days of the week. They do not look for a bottle. They would like to stop buying drinks, and they have tried before.\n\n### The regular at the station\n\nBuys a coffee at the station before the train, always at the same counter. Drinks half of it, because it is cold when the train arrives.\n\n**Motivations:**\n- A coffee that is still hot at the desk\n- Not standing in a queue before work\n\n**Pain points:**\n- Coffee from home is lukewarm after an hour\n- The last flask smelled of old coffee\n\n**Objections:**\n- One more thing to carry\n- One more thing to wash\n\n**Preferred channels:** Instagram\n\n### The desk drinker\n\nFills a glass in the office kitchen and forgets it. Buys cold water on the way home in summer.\n\n**Motivations:**\n- Cold water within reach all day\n\n**Pain points:**\n- Bottles with a narrow neck are hard to clean\n\n**Objections:**\n- 29 EUR is a lot for a bottle, until it replaces the bought ones\n\n**Preferred channels:** Email\n\n### Insights\n\n- They buy coffee or water on the way to work. _(user provided)_\n- Buyers in this category value durability and convenience. _(external source: ev-7037481b968d)_\n- Washing up is the reason why the last bottle ended in a cupboard. _(model assumption)_\n- They compare the price with a week of bought coffee, not with other bottles. _(model assumption)_\n\n## Market research\n\nThere are many steel bottles, and most of them promise the same: hot or cold for hours. Few say how to clean one. This summary is an assumption until somebody has looked at the shops where the buyers are.\n\n**Trends:**\n- Shoppers in this category value durability and convenience. _(external source: ev-7037481b968d)_\n- More offices ask people to bring their own cup. _(model assumption)_\n\n**Competitor angles:**\n- Most product pages lead with hours and colours. _(model assumption)_\n\n**Positioning angles:**\n- Easy to clean, because it comes apart\n- Hot and cold for a whole working day\n- It replaces a drink you buy every morning\n\n## Positioning\n\nFor people who buy a drink on the way to work, the EcoSip bottle is the one they keep using, because it holds the temperature all day and goes in the dishwasher in the evening.\n\n**Value propositions:**\n- Water stays cold for 24 hours and coffee hot for 12\n- All four pieces go in the dishwasher\n\n| Pillar | Message | Proof still needed |\n| --- | --- | --- |\n| It lasts the day | What you fill in at seven is still right at four. | How the hours were measured |\n| It is no work | Take it apart, put it in the dishwasher, done. | A photo of the four pieces |\n\n| Feature | Benefit | What it means to people |\n| --- | --- | --- |\n| Double steel wall | Coffee is hot for 12 hours | The last sip is as good as the first |\n| Comes apart into four pieces | Everything fits in the dishwasher | No smell, and no guilt about the cupboard |\n\n**Differentiators:**\n- It comes apart completely, the lid too\n\n## Channel plan\n\n**Objectives:**\n- 500 orders from the online shop in the first six weeks\n\n**KPIs:**\n- Orders per week\n- Visits to the product page\n- Orders per 100 visits\n\n**Budget:** EUR 6,000 for the whole campaign\n\n| Channel | Share of effort | Budget | Role | KPIs |\n| --- | --- | --- | --- | --- |\n| email | 50% | EUR 0 | Tells people who already know the shop, and answers their questions | Clicks to the product page; Orders |\n| instagram | 50% | EUR 6,000 | Shows the bottle on a normal working day | Visits to the product page |\n\nEffort is work and not money: a channel can take a large share of it and cost nothing.\n\n**Phases:**\n\n1. **Launch** (2 wk): Say that it exists\n   - Send the first two emails\n   - Three posts a week\n   - Put the four pieces on the product page\n2. **Keep going** (4 wk): Answer what people ask\n   - Send the last email\n   - Turn questions from the comments into posts\n   - Stop the weaker ad of each pair\n\n## Core copy\n\n**Tagline:** Cold till tomorrow.\n\n**Primary message:** The EcoSip bottle keeps water cold for 24 hours and coffee hot for 12. What you fill in at home is still good when you want it.\n\n**Headlines:**\n- Fill it at seven. Drink it at four.\n- Cold for 24 hours, hot for 12\n- Four pieces. One dishwasher.\n\n**Body copy:** You leave the house with a full bottle and come back with an empty one. In between, the water stays cold for 24 hours, or the coffee hot for 12.\n\nIn the evening the bottle comes apart into four pieces, the lid too, and all of them go in the dishwasher.\n\nIt is made of steel and holds 500 ml. It costs 29 EUR.\n\n**Call to action:** Order your bottle\n\n## Ads\n\n| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Your coffee, still hot at noon | Fill it at seven. It is still hot at noon, and at four. The EcoSip bottle keeps coffee hot for 12 hours. 29 EUR. | Steel, 500 ml. | Order now | - |\n| instagram | It goes in the dishwasher. All of it. | Four pieces, the lid too. Water stays cold for 24 hours, and the washing up takes care of itself. 29 EUR. | Steel, 500 ml. | See the four pieces | - |\n\n## Social calendar\n\n| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | instagram | post | Seven in the morning, kitchen, coffee. Now it comes with you, and it is still hot at noon. | #coffeetogo #commute | The bottle next to a kettle, early light |\n| 1 | 3 | instagram | reel | One bottle, four pieces, one dishwasher. That is the whole manual. | #dishwasher #steelbottle | Two hands take the bottle apart and put the pieces in the rack, in one shot |\n| 1 | 6 | instagram | story | What was in your cup this morning? Coffee, tea, or water? | - | A question sticker over the open bottle |\n| 2 | 8 | instagram | post | The water in this bottle was filled in yesterday. Yes, it is cold. | #water #steelbottle | The bottle on a desk, with yesterday's date on a note |\n| 2 | 11 | instagram | post | 500 ml. Enough for the train, the first meeting and the walk back. | #commute | The bottle in a rucksack with a book and a set of keys |\n\n## Email sequence\n\n**Three emails for the first week**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Say what it is |\n| 2 | 3 | Answer the question about cleaning |\n| 3 | 7 | Ask for the order |\n\n### Email 1: Cold till tomorrow\n\n**Preview text:** A steel bottle for the way to work.\n\nHello,\n\nwe have a new bottle. It is called EcoSip, and it is for the way to work.\n\nWater stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it at home at seven, and it is still good at four.\n\nIt is made of steel, holds 500 ml and costs 29 EUR.\n\nQuestions? Just answer this email.\n\n**Call to action:** See the bottle\n\n### Email 2: Four pieces, one dishwasher\n\n**Preview text:** How to clean it. This is a short email.\n\nHello,\n\nmost people stop using a bottle because it is hard to clean. So this one comes apart.\n\nThere are four pieces, and the lid is one of them. All four go in the dishwasher. In the morning you put them back together and fill in your coffee.\n\nThat is all there is to say about it.\n\nQuestions? Just answer this email.\n\n**Call to action:** See the four pieces\n\n### Email 3: Coffee from home, on Monday\n\n**Preview text:** What the bottle costs, and what it does.\n\nHello,\n\nif you order this week, you can take your own coffee to work soon.\n\nThe EcoSip bottle costs 29 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.\n\nIf it is not for you, that is fine too. This is the last email about it.\n\nQuestions? Just answer this email.\n\n**Call to action:** Order your bottle\n\n## Visual concepts and image prompts\n\n### Concept 1: Seven o'clock\n\nThe bottle on a kitchen counter while the coffee runs through. Nobody is in the picture, but somebody has just been there.\n\n- **Mood:** Quiet\n- **Palette:** steel grey, warm white, coffee brown\n- **Format:** 4:5\n- **Image prompt:** `Matt steel bottle on a wooden kitchen counter beside a filter coffee maker, early morning side light, steam, a folded newspaper, quiet and plain, editorial photograph`\n\n### Concept 2: Four pieces\n\nThe bottle taken apart and laid out in a row, like the parts of a small machine. It answers the question about cleaning without a word.\n\n- **Mood:** Clear\n- **Palette:** light grey, steel grey\n- **Format:** 1:1\n- **Image prompt:** `Four parts of a steel bottle laid out in a straight row on a light grey table, seen from above, even daylight, soft short shadows, product photograph`\n\n### Concept 3: Platform\n\nA hand holds the bottle on a railway platform. The train is a blur, the bottle is sharp.\n\n- **Mood:** On the way\n- **Palette:** steel grey, dark blue, signal yellow\n- **Format:** 9:16\n- **Image prompt:** `Hand holding a matt steel bottle on a railway platform, passing train blurred in the background, grey morning light, winter coat sleeve, documentary photograph`\n\n## Brand profile\n\n**Brand:** EcoSip\n\n**Voice:** Plain and friendly, a little dry. It says what a thing does and stops there.\n\n**Tone words:** plain, friendly, dry\n\n**Audience:** Grown-ups who have enough things already.\n\n**Values:**\n- Things that last\n- No false promises\n\n**Always:**\n- Say what the bottle does before you say what it costs.\n- Use short sentences.\n\n**Never:**\n- Promise what nobody has measured.\n- Make fun of people who buy their coffee.\n\n**Preferred terms:** way to work, four pieces\n\n**Banned terms:** perfect, revolutionary, game changer\n\n**Visual style:** Morning light and plain tables. Nobody poses.\n\n**Required (email):** Questions? Just answer this email.\n\n## Brand check\n\n**Result:** Brand check (EcoSip): passed; 0 banned-term use(s); tone 0.75; preferred terms used 2/2\n\n**Checked:** copy, ads, social, email\n\n**Preferred terms used:** way to work, four pieces\n\n**Tone notes:**\n- Simulated: the offline demo does not judge the texts.\n\n| Guideline | Result | Reason |\n| --- | --- | --- |\n| Always: Say what the bottle does before you say what it costs. | not judged | - |\n| Always: Use short sentences. | not judged | - |\n| Never: Promise what nobody has measured. | not judged | - |\n| Never: Make fun of people who buy their coffee. | not judged | - |\n\n## Assumptions to validate\n\nThese statements came from model knowledge, not from verified sources. Check them before relying on them.\n\n- Washing up is the reason why the last bottle ended in a cupboard.\n- They compare the price with a week of bought coffee, not with other bottles.\n- More offices ask people to bring their own cup.\n- Most product pages lead with hours and colours.\n\n## Sources\n\n- [ev-7037481b968d] Simulated reference 1: EcoSip bottle market - offline://reference/937a2398/1 (retrieved 2026-10-26)\n",
     "missing_inputs": [],
     "assumptions": [
@@ -12811,7 +12811,7 @@
     }
    ]
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -12962,7 +12962,7 @@
    ],
    "same": 23
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -13113,7 +13113,7 @@
    ],
    "same": 23
   },
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -13158,7 +13158,7 @@
    ],
    "same": 6
   },
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "corrected",
@@ -13203,7 +13203,7 @@
    ],
    "same": 6
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -13326,7 +13326,7 @@
    ],
    "same": 10
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=3&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=3&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -13493,7 +13493,7 @@
    ],
    "same": 8
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=4&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=4&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -13660,7 +13660,7 @@
    ],
    "same": 8
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -13783,7 +13783,7 @@
    ],
    "same": 10
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=3&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=3&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -13894,7 +13894,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=4&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=4&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -14013,7 +14013,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=1&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=1&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -14180,7 +14180,7 @@
    ],
    "same": 8
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=2&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=2&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -14291,7 +14291,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=4&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=4&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -14344,7 +14344,7 @@
    ],
    "same": 19
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=1&old=4": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=1&old=4": {
    "old": {
     "number": 4,
     "origin": "edited",
@@ -14511,7 +14511,7 @@
    ],
    "same": 8
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=2&old=4": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=2&old=4": {
    "old": {
     "number": 4,
     "origin": "edited",
@@ -14630,7 +14630,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/compare?new=3&old=4": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/compare?new=3&old=4": {
    "old": {
     "number": 4,
     "origin": "edited",
@@ -14683,7 +14683,7 @@
    ],
    "same": 19
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -14794,7 +14794,7 @@
    ],
    "same": 31
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=3&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=3&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -14905,7 +14905,7 @@
    ],
    "same": 31
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -15016,7 +15016,7 @@
    ],
    "same": 31
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=3&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=3&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -15057,7 +15057,7 @@
    ],
    "same": 38
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=1&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=1&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -15168,7 +15168,7 @@
    ],
    "same": 31
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/compare?new=2&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/compare?new=2&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -15209,7 +15209,7 @@
    ],
    "same": 38
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -15250,7 +15250,7 @@
    ],
    "same": 18
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=3&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=3&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -15335,7 +15335,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "edited",
@@ -15376,7 +15376,7 @@
    ],
    "same": 18
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=3&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=3&old=2": {
    "old": {
     "number": 2,
     "origin": "edited",
@@ -15443,7 +15443,7 @@
    ],
    "same": 17
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=1&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=1&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -15528,7 +15528,7 @@
    ],
    "same": 16
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/compare?new=2&old=3": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/compare?new=2&old=3": {
    "old": {
     "number": 3,
     "origin": "corrected",
@@ -15595,7 +15595,7 @@
    ],
    "same": 17
   },
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f/compare?new=2&old=1": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a/compare?new=2&old=1": {
    "old": {
     "number": 1,
     "origin": "generated",
@@ -15617,7 +15617,7 @@
    "changes": [],
    "same": 23
   },
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f/compare?new=1&old=2": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a/compare?new=1&old=2": {
    "old": {
     "number": 2,
     "origin": "generated",
@@ -15639,7 +15639,7 @@
    "changes": [],
    "same": 23
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69/refine": {
    "refused": "This text is written in several steps, so it cannot be changed by a request. Edit it, or generate it again.",
    "whole_refused": null,
    "parts": [],
@@ -15648,7 +15648,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2/refine": {
    "refused": null,
    "whole_refused": null,
    "parts": [
@@ -15665,7 +15665,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/refine": {
    "refused": null,
    "whole_refused": null,
    "parts": [
@@ -15695,7 +15695,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/refine": {
    "refused": null,
    "whole_refused": null,
    "parts": [
@@ -15723,7 +15723,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/refine": {
    "refused": null,
    "whole_refused": null,
    "parts": [
@@ -15752,7 +15752,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f/refine": {
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a/refine": {
    "refused": null,
    "whole_refused": null,
    "parts": [
@@ -15777,7 +15777,7 @@
    "outcome": null,
    "offers": []
   },
-  "/campaigns/cmp-702904aa5453/content/itm-1f643d10c890/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-68ffa5b93b69/versions": [
    {
     "number": 2,
     "origin": "generated",
@@ -15797,7 +15797,7 @@
     "created_at": "2026-10-26T09:40:00Z"
    }
   ],
-  "/campaigns/cmp-702904aa5453/content/itm-94deebdc4751/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2/versions": [
    {
     "number": 2,
     "origin": "corrected",
@@ -15817,7 +15817,7 @@
     "created_at": "2026-10-26T09:40:00Z"
    }
   ],
-  "/campaigns/cmp-702904aa5453/content/itm-dd9800f7f575/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/versions": [
    {
     "number": 4,
     "origin": "edited",
@@ -15855,7 +15855,7 @@
     "created_at": "2026-10-26T09:40:00Z"
    }
   ],
-  "/campaigns/cmp-702904aa5453/content/itm-218f51674a47/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/versions": [
    {
     "number": 3,
     "origin": "corrected",
@@ -15884,7 +15884,7 @@
     "created_at": "2026-10-26T09:40:00Z"
    }
   ],
-  "/campaigns/cmp-702904aa5453/content/itm-ef3b39176d57/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/versions": [
    {
     "number": 3,
     "origin": "corrected",
@@ -15913,7 +15913,7 @@
     "created_at": "2026-10-26T09:40:00Z"
    }
   ],
-  "/campaigns/cmp-702904aa5453/content/itm-544783d8c05f/versions": [
+  "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a/versions": [
    {
     "number": 2,
     "origin": "generated",
@@ -15935,13 +15935,13 @@
   ]
  },
  "files": {
-  "/campaigns/cmp-702904aa5453/export": "bottle-launch.md",
-  "/campaigns/cmp-702904aa5453/export?format=md": "bottle-launch.md",
-  "/campaigns/cmp-702904aa5453/export?format=html": "bottle-launch.html",
-  "/campaigns/cmp-702904aa5453/export?format=json": "bottle-launch.json",
-  "/campaigns/cmp-702904aa5453/exports/ads.csv": "bottle-launch-ads.csv",
-  "/campaigns/cmp-702904aa5453/exports/social-calendar.csv": "bottle-launch-social-calendar.csv",
-  "/campaigns/cmp-702904aa5453/exports/calendar.ics": "bottle-launch-calendar.ics",
-  "/campaigns/cmp-702904aa5453/exports/emails.zip": "bottle-launch-emails.zip"
+  "/campaigns/cmp-97ad3899246a/export": "bottle-launch.md",
+  "/campaigns/cmp-97ad3899246a/export?format=md": "bottle-launch.md",
+  "/campaigns/cmp-97ad3899246a/export?format=html": "bottle-launch.html",
+  "/campaigns/cmp-97ad3899246a/export?format=json": "bottle-launch.json",
+  "/campaigns/cmp-97ad3899246a/exports/ads.csv": "bottle-launch-ads.csv",
+  "/campaigns/cmp-97ad3899246a/exports/social-calendar.csv": "bottle-launch-social-calendar.csv",
+  "/campaigns/cmp-97ad3899246a/exports/calendar.ics": "bottle-launch-calendar.ics",
+  "/campaigns/cmp-97ad3899246a/exports/emails.zip": "bottle-launch-emails.zip"
  }
 }
