@@ -107,7 +107,7 @@ test("a new price is put in every text, and the open points are known before the
   await check(page);
 
   // Each of them has a new version that says where it comes from.
-  await page.getByRole("link", { name: "Content" }).click();
+  await page.getByRole("link", { name: "Content", exact: true }).click();
   await page.getByRole("link", { name: "Email sequence" }).click();
   await expect(page.getByText("Corrected from the fact sheet").first()).toBeVisible();
   await expect(page.getByLabel("Body").nth(1)).toHaveValue("Hi {first_name}, it is 35 euros.");
