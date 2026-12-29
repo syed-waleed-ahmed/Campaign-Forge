@@ -83,6 +83,19 @@ class ProviderRouter:
             if settings.provider
             else inferred or custom_profile(settings.base_url)
         )
+        # ``base_url`` defaults to Groq, so it counts only when somebody set it.
+        self._base_url = settings.base_url if "base_url" in settings.model_fields_set else None
+        if (
+            self._base_url
+            and inferred is not None
+            and inferred is not self._global_profile
+            and self._global_profile is not FAKE
+        ):
+            raise ConfigurationError(
+                f"CF_BASE_URL is the address of {inferred.display_name}, but CF_PROVIDER is "
+                f"{self._global_profile.name!r}: its key would go to the wrong company. "
+                "Remove CF_BASE_URL, or set CF_PROVIDER to match it."
+            )
 
     # ------------------------------------------------------------------ #
     # Resolution
@@ -340,8 +353,12 @@ class ProviderRouter:
             raise ConfigurationError(
                 f"No API key for {profile.display_name}. Set {profile.api_key_env}."
             )
-        if profile.name == self._global_profile.name and profile.account_id_field is None:
-            base_url = settings.base_url
+        if (
+            self._base_url
+            and profile.name == self._global_profile.name
+            and profile.account_id_field is None
+        ):
+            base_url = self._base_url
         else:
             account_id = (
                 getattr(settings, profile.account_id_field) if profile.account_id_field else None

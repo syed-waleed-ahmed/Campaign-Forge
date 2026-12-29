@@ -10,6 +10,7 @@ from typing import Any
 import openai
 import pytest
 
+from campaign_forge.domain import TokenUsage
 from campaign_forge.exceptions import (
     ConfigurationError,
     ContentFilteredError,
@@ -22,6 +23,7 @@ from campaign_forge.exceptions import (
     QuotaExhaustedError,
     RateLimitedError,
     TruncatedResponseError,
+    UnusableResponseError,
 )
 from campaign_forge.providers import (
     BUILTIN_PROFILES,
@@ -263,13 +265,16 @@ def test_json_mode_respects_profile_support() -> None:
         (_completion(choices=False), EmptyResponseError),
         (_completion("   "), EmptyResponseError),
         (_completion("cut", finish_reason="length"), TruncatedResponseError),
+        # A reasoning model can spend the whole limit before its first visible word.
+        (_completion(None, finish_reason="length"), TruncatedResponseError),
         (_completion(None, finish_reason="content_filter"), ContentFilteredError),
     ],
 )
-def test_bad_responses_fail_loudly(completion: Any, error: type[Exception]) -> None:
+def test_bad_responses_fail_loudly(completion: Any, error: type[UnusableResponseError]) -> None:
     provider, client = _provider(lambda _: completion)
-    with pytest.raises(error):
+    with pytest.raises(error) as excinfo:
         provider.complete(_request())
+    assert excinfo.value.usage == TokenUsage(prompt_tokens=12, completion_tokens=3)
     assert len(client.calls) == 1  # never retried
 
 

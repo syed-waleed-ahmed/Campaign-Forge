@@ -204,6 +204,46 @@ def test_default_factory_resolves_cloudflare_account_url() -> None:
     assert "/accounts/acc-9/" in str(provider._client.base_url)
 
 
+@pytest.mark.parametrize(
+    ("provider", "key_field", "host"),
+    [
+        ("groq", "groq_api_key", "api.groq.com"),
+        ("gemini", "gemini_api_key", "generativelanguage.googleapis.com"),
+        ("mistral", "mistral_api_key", "api.mistral.ai"),
+        ("openai", "openai_api_key", "api.openai.com"),
+    ],
+)
+def test_each_vendor_key_goes_only_to_its_own_vendor(
+    provider: str, key_field: str, host: str
+) -> None:
+    """CF_PROVIDER alone selects the endpoint: the default address is Groq's, not the vendor's."""
+    settings = _settings(provider=provider, model="m", free_only=False, **{key_field: "k" * 24})
+    built = ProviderRouter(settings).provider(provider)
+    assert isinstance(built, OpenAICompatibleProvider)
+    assert built._client.base_url.host == host
+    assert built._client.api_key == "k" * 24
+
+
+def test_an_explicit_proxy_address_still_applies_to_the_chosen_vendor() -> None:
+    settings = _settings(
+        provider="gemini", model="m", gemini_api_key="k" * 24, base_url="https://proxy.example/v1"
+    )
+    built = ProviderRouter(settings).provider("gemini")
+    assert isinstance(built, OpenAICompatibleProvider)
+    assert built._client.base_url.host == "proxy.example"
+
+
+def test_an_address_of_another_vendor_is_refused() -> None:
+    clash = {"provider": "gemini", "gemini_api_key": "k" * 24}
+    with pytest.raises(ConfigurationError, match="CF_BASE_URL"):
+        ProviderRouter(_settings(**clash, base_url="https://api.mistral.ai/v1"))
+    with pytest.raises(ConfigurationError, match="CF_BASE_URL"):
+        ProviderRouter(_settings(**clash, base_url="https://api.groq.com/openai/v1"))
+    # The simulated provider calls no address, so a leftover one does not matter.
+    simulated = ProviderRouter(_settings(provider="fake", base_url="https://api.mistral.ai/v1"))
+    assert simulated.simulated
+
+
 def test_fake_profile_builds_fake_provider() -> None:
     router = ProviderRouter(_settings(provider="fake"))
     assert isinstance(router.provider("fake"), FakeProvider)

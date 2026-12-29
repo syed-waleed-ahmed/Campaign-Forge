@@ -23,7 +23,14 @@ from pydantic import BaseModel
 from ..config import AgentRoute
 from ..domain.provenance import Evidence
 from ..domain.scope import Scope
-from ..exceptions import AgentError, RunCancelledError, ToolError, TruncatedResponseError
+from ..domain.usage import TokenUsage
+from ..exceptions import (
+    AgentError,
+    RunCancelledError,
+    ToolError,
+    TruncatedResponseError,
+    UnusableResponseError,
+)
 from ..logging_config import get_logger
 from ..providers.base import (
     ChatMessage,
@@ -167,13 +174,18 @@ class RunContext:
             self.budget.reserve_call(max_tokens)
 
         def call(prepared: CompletionRequest) -> CompletionResponse:
-            return self.router.complete(
-                spec.id,
-                prepared,
-                model_class=spec.model_class,
-                provider_preference=spec.provider,
-                override=override,
-            )
+            try:
+                return self.router.complete(
+                    spec.id,
+                    prepared,
+                    model_class=spec.model_class,
+                    provider_preference=spec.provider,
+                    override=override,
+                )
+            except UnusableResponseError as exc:
+                # The answer is lost, its tokens are not: they count for the budget too.
+                self.budget.record_usage(exc.usage or TokenUsage.unreported())
+                raise
 
         reserve()
         try:

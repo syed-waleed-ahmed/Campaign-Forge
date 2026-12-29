@@ -14,6 +14,11 @@ provider error is also an :class:`LLMError`, so v1 code that catches
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .domain.usage import TokenUsage
+
 
 class CampaignForgeError(Exception):
     """Base class for every error raised by Campaign Forge."""
@@ -96,15 +101,29 @@ class ProviderUnavailableError(ProviderError):
     retryable = True
 
 
-class EmptyResponseError(ProviderError):
+class UnusableResponseError(ProviderError):
+    """The provider answered, but the answer cannot be used. Its tokens are spent all the same.
+
+    Attributes:
+        usage: The tokens of the answer, or ``None`` when the provider did not report them.
+    """
+
+    def __init__(
+        self, message: str, *, provider: str = "unknown", usage: TokenUsage | None = None
+    ) -> None:
+        self.usage = usage
+        super().__init__(message, provider=provider)
+
+
+class EmptyResponseError(UnusableResponseError):
     """The provider returned no choices or empty content."""
 
 
-class TruncatedResponseError(ProviderError):
+class TruncatedResponseError(UnusableResponseError):
     """The response was cut off at the token limit (``finish_reason == "length"``)."""
 
 
-class ContentFilteredError(ProviderError):
+class ContentFilteredError(UnusableResponseError):
     """The provider withheld the response because of a content filter."""
 
 

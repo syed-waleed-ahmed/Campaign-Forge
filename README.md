@@ -372,6 +372,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | --- | --- | --- |
 | `GROQ_API_KEY` | (unset) | Groq key for live runs. `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` enable the other providers. |
 | `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, or `fake` (simulated) |
+| `CF_BASE_URL` | the provider's own address | Another OpenAI-compatible address, for example a proxy. An address of a different provider than `CF_PROVIDER` is refused, so a key never reaches another company. |
 | `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
 | `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"gemini": "<model-id>", "mistral": "<model-id>"}`. Only Groq and `fake` have a default model, so Gemini, Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |

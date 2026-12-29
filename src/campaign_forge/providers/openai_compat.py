@@ -256,34 +256,41 @@ class OpenAICompatibleProvider(BaseProvider):
         except OpenAIError as exc:
             raise self._normalise(exc) from exc
 
+        usage = _extract_usage(response)
         choices = getattr(response, "choices", None)
         if not choices:
-            raise EmptyResponseError("Model returned no choices.", provider=self.name)
+            raise EmptyResponseError("Model returned no choices.", provider=self.name, usage=usage)
         choice = choices[0]
         # Inline reasoning is never kept: not shown, not stored, not parsed (no CoT in output).
         content = strip_reasoning(choice.message.content or "")
         finish_reason = getattr(choice, "finish_reason", None)
         if finish_reason == "content_filter":
             raise ContentFilteredError(
-                "The provider withheld the response (content filter).", provider=self.name
+                "The provider withheld the response (content filter).",
+                provider=self.name,
+                usage=usage,
             )
-        if not content:
-            raise EmptyResponseError("Model returned an empty response.", provider=self.name)
         # A ``length`` finish reason means the model was cut off at the token
         # limit. The text looks fine but is truncated (and any JSON is likely
-        # incomplete), so fail loudly rather than return a partial result.
+        # incomplete), so fail loudly rather than return a partial result. A
+        # reasoning model can reach the limit before it writes any text at all.
         if finish_reason == "length":
             raise TruncatedResponseError(
                 "Model response was truncated at the token limit. Increase CF_MAX_TOKENS "
                 "(or this agent's max_tokens) and retry.",
                 provider=self.name,
+                usage=usage,
+            )
+        if not content:
+            raise EmptyResponseError(
+                "Model returned an empty response.", provider=self.name, usage=usage
             )
         return CompletionResponse(
             text=content,
             provider=self.name,
             model=str(getattr(response, "model", None) or kwargs["model"]),
             finish_reason=finish_reason,
-            usage=_extract_usage(response),
+            usage=usage,
         )
 
     def _normalise(self, exc: OpenAIError) -> ProviderError:

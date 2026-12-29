@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `CF_PROVIDER=gemini`, `mistral` or `openai` sent the key and the prompts of that provider to Groq, because the default address is Groq's. Each provider now uses its own address. `CF_BASE_URL` still points one to a proxy, and an address that belongs to a different provider is refused. The 1.x client `LLMClient` follows the same rule: with several keys set it sent the Groq key to any address, and an OpenAI key alone went to Groq.
+- The tokens of an answer that was cut off, empty or withheld were not counted, so a run could use more than its token limit and report less than it used. They now count, and the total says when a provider did not report them. An answer that reaches the limit before its first word is treated as cut off, and is asked for once more in a shorter form.
+
 ## [2.1.7] - 2026-12-25
 
 ### Changed
