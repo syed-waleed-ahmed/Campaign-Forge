@@ -176,7 +176,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     def update_campaign(
         campaign_id: str, body: CampaignUpdate, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
-        """Change a campaign. Content that answers another brief is then `outdated`."""
+        """Change a campaign. Content that depends on a changed field is then `outdated`."""
         campaigns.update(
             scope,
             campaign_id,

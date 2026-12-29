@@ -374,8 +374,7 @@ class CampaignService:
             texts.append(PlannedText(text.name, text.kind, text.title, change, edited))
         all_calls = record.llm_calls
         if any(step.status in ("taken_over", "left_out") for step in steps):
-            inputs = {"brief": campaign.brief.brief()}
-            all_calls = simulated_engine().start(definition, inputs).record.llm_calls
+            all_calls = simulated_engine().start(definition, draft.inputs).record.llm_calls
         return CampaignPlan(
             steps=tuple(steps),
             deliverables=tuple(texts),
@@ -476,7 +475,7 @@ class CampaignService:
         try:
             self._runs.start(
                 definition,
-                {"brief": campaign.brief.brief()},
+                draft.inputs,
                 scope=scope,
                 run_id=run_id,
                 reuse=draft.reuse,

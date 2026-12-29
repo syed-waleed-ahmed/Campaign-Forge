@@ -391,7 +391,7 @@ export interface paths {
         head?: never;
         /**
          * Update Campaign
-         * @description Change a campaign. Content that answers another brief is then `outdated`.
+         * @description Change a campaign. Content that depends on a changed field is then `outdated`.
          */
         patch: operations["update_campaign_api_v2_campaigns__campaign_id__patch"];
         trace?: never;

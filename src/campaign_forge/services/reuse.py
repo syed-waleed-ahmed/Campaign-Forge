@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from pydantic import BaseModel
+
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact
 from ..domain.campaign import (
@@ -50,6 +52,8 @@ class Draft:
     """A run as it would start now. Nothing has run and nothing is saved."""
 
     record: RunRecord
+    #: What the run is started with. The only place that says which inputs a campaign has.
+    inputs: Mapping[str, BaseModel | Artifact]
     reuse: Reuse | None
     returns: tuple[Return, ...]
     #: The names of the texts whose newest version is a person's.
@@ -83,7 +87,7 @@ class EarlierRuns:
         """
         if fresh and only is not None:
             raise ConfigurationError("Choose everything again or one text again, not both.")
-        inputs = {"brief": campaign.brief.brief()}
+        inputs: dict[str, BaseModel | Artifact] = {"brief": campaign.brief.brief()}
         engine = self._runs.engine
         step = None if only is None else _step_of(definition, only)
         history = [
@@ -92,7 +96,8 @@ class EarlierRuns:
         ]
         edited = frozenset(item.name for item, versions in history if _is_edited(versions))
         if fresh:
-            return Draft(engine.prepare(definition, inputs, scope=scope), None, (), edited)
+            record = engine.prepare(definition, inputs, scope=scope)
+            return Draft(record, inputs, None, (), edited)
         texts = _as_people_left_them(versions for _, versions in history)
         reuse = Reuse.of(self._records(scope, campaign.id), edits=texts, only=step)
         record = engine.prepare(definition, inputs, scope=scope, reuse=reuse)
@@ -104,7 +109,7 @@ class EarlierRuns:
                     "the steps you skip."
                 )
             used = definition.ancestors({step})
-        return Draft(record, reuse, tuple(_returns(record, history, used)), edited)
+        return Draft(record, inputs, reuse, tuple(_returns(record, history, used)), edited)
 
     def bring_back(self, scope: Scope, returns: Iterable[Return], run_id: str) -> None:
         """Make each text the newest version again, on behalf of the run that needs it."""

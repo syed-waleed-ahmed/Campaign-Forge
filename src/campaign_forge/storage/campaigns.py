@@ -520,12 +520,7 @@ class CampaignStore:
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
         with self._database.write() as conn:
-            for table in (
-                "content_versions",
-                "content_items",
-                "campaign_runs",
-                "browser_sessions",
-            ):
+            for table in ("content_versions", "content_items", "campaign_runs", "browser_sessions"):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
             deleted = conn.execute(
                 "DELETE FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
