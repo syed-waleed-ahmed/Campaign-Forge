@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- After a version of a text was restored in the campaign app, the keyboard focus could go back to the top of the page. This happened when the server answered at once. It now goes to the heading of the text, and the same holds on the pages Facts and Launch check.
+
 ## [2.2.0] - 2026-12-29
 
 ### Fixed
