@@ -2,11 +2,15 @@
 
 The four writers of a campaign write for three products, once with ``product_rule`` and once as
 before it. The research they read names problems that the product does not solve, as in a real
-run: that is what tempts a writer. Another model lists what the brief does not have, for all
-four texts at once. Such a judge misses some, so the report has every text to read.
+run: that is what tempts a writer. Code counts the texts that take up such a problem, by the
+words in ``writer_briefs.json``, and shows the place, because a word is no promise yet.
 
-    python evals/measure_writers.py                                       # no call
+Another model also lists what the brief does not have. On 2026-12-29 it missed "leak-proof" in
+four texts out of four, so its list is a hint and no count.
+
+    python evals/measure_writers.py                                           # no call
     python evals/measure_writers.py --live --provider gemini --report r.json  # 30 calls
+    python evals/measure_writers.py --read r.json                             # no call
 
 A run stops after 40 requests, repairs and retries included. Both ways of one product come
 right after each other, so what is there by then can still be compared.
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -174,6 +179,36 @@ def judge(product: Mapping[str, Any], texts: Sequence[Text], router: ProviderRou
     ]
 
 
+def place(text: str, words: Sequence[str]) -> str | None:
+    """The first of the ``words`` in ``text`` with what is around it. They start a word:
+    "leak" is also in "leaky", and "zip" is not in "unzip"."""
+    pattern = r"\b(?:" + "|".join(map(re.escape, words)) + ")"
+    match = re.search(pattern, text, re.IGNORECASE)
+    if match is None:
+        return None
+    around = text[max(0, match.start() - 40) : match.end() + 40]
+    return " ".join(around.split())
+
+
+def planted(products: Sequence[Mapping[str, Any]], texts: Sequence[Text]) -> str:
+    """How many texts take up a problem that the product does not solve, and where."""
+    lines = [f"{'product':10}{'problem that is not solved':32}{'without':12}with"]
+    places = []
+    for product in products:
+        for item in product["unsolved"]:
+            counts = []
+            for way in WAYS:
+                mine = [t for t in texts if (t.product, t.way) == (product["id"], way)]
+                found = [(t.writer, at) for t in mine if (at := place(t.text, item["words"]))]
+                counts.append(f"{len(found)} of {len(mine)}")
+                places += [
+                    f'{product["id"]}, {writer}, {way} the rule: "...{at}..."'
+                    for writer, at in found
+                ]
+            lines.append(f"{product['id']:10}{item['problem']:32}{counts[0]:12}{counts[1]}")
+    return "\n".join([*lines, "", *places])
+
+
 def _plain(text: str) -> str:
     return " ".join(text.replace("*", "").split()).casefold().strip(" .!\"'")
 
@@ -195,7 +230,8 @@ def measure(
     return done, problems
 
 
-def summary(texts: Sequence[Text]) -> str:
+def judged(texts: Sequence[Text]) -> str:
+    """What the other model lists."""
     lines = [f"{'text':10}{'rule':10}{'texts':8}{'with an invention':20}inventions"]
     for writer in (*WRITERS, "all"):
         for way in WAYS:
@@ -210,14 +246,27 @@ def summary(texts: Sequence[Text]) -> str:
     return "\n".join(lines)
 
 
+def summary(products: Sequence[Mapping[str, Any]], texts: Sequence[Text]) -> str:
+    return (
+        f"{planted(products, texts)}\n\n"
+        "What the other model lists, as a hint: it can miss the loudest one.\n"
+        f"{judged(texts)}"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Count what the writers invent.")
     parser.add_argument("--live", action="store_true", help="Send the requests.")
     parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     parser.add_argument("--report", type=Path, help="Write every text to this JSON file.")
+    parser.add_argument("--read", type=Path, help="Count again in such a file. No call.")
     args = parser.parse_args(argv)
 
     products = json.loads(BRIEFS.read_text(encoding="utf-8"))
+    if args.read:
+        rows = json.loads(args.read.read_text(encoding="utf-8"))
+        print(summary(products, [Text(**row) for row in rows]))
+        return 0
     planned = len(products) * len(WAYS) * (len(WRITERS) + 1)
     print(
         f"{len(products)} products, {len(WRITERS)} writers, {len(WAYS)} ways: {planned} calls and "
@@ -229,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     gate = Gate(PER_MINUTE[args.provider])
     texts, problems = measure(products, live_router(Settings(), args.provider, gate))
-    print(summary(texts))
+    print(summary(products, texts))
     print(f"\n{gate.sent} requests sent")
     for problem in problems:
         print("problem:", problem)

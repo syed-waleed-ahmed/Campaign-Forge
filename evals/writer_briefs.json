@@ -72,7 +72,23 @@
           "basis": "model_assumption"
         }
       ]
-    }
+    },
+    "unsolved": [
+      {
+        "problem": "a leak in the bag",
+        "words": [
+          "leak",
+          "spill"
+        ]
+      },
+      {
+        "problem": "too heavy to carry",
+        "words": [
+          "lightweight",
+          "weigh"
+        ]
+      }
+    ]
   },
   {
     "id": "jacket",
@@ -147,7 +163,31 @@
           "basis": "model_assumption"
         }
       ]
-    }
+    },
+    "unsolved": [
+      {
+        "problem": "drivers do not see the child",
+        "words": [
+          "visib",
+          "seen by",
+          "drivers",
+          "hard-to-spot",
+          "reflect"
+        ]
+      },
+      {
+        "problem": "water comes in at the seams",
+        "words": [
+          "seams"
+        ]
+      },
+      {
+        "problem": "the zip breaks",
+        "words": [
+          "zip"
+        ]
+      }
+    ]
   },
   {
     "id": "invoices",
@@ -222,6 +262,33 @@
           "basis": "model_assumption"
         }
       ]
-    }
+    },
+    "unsolved": [
+      {
+        "problem": "files get lost",
+        "words": [
+          "lost",
+          "lose track",
+          "secure"
+        ]
+      },
+      {
+        "problem": "a mistake in the invoice",
+        "words": [
+          "mistake",
+          "error",
+          "are right"
+        ]
+      },
+      {
+        "problem": "clients pay late",
+        "words": [
+          "late pay",
+          "pay late",
+          "paid late",
+          "on time"
+        ]
+      }
+    ]
   }
 ]

@@ -71,9 +71,46 @@ def test_only_quotes_that_are_in_the_text_count(scripts: Any) -> None:
     assert [len(t.invented) for t in texts] == [1, 0, 0, 0, 1, 0, 0, 0]
     # Another model judges than the one that wrote.
     assert fake.requests[4].model != fake.requests[0].model
-    table = script.summary(texts)
+    table = script.judged(texts)
     assert 'bottle, copy, without the rule: "Made for"' in table
     assert "words that no text has" not in table
+
+
+def test_code_counts_the_problems_that_the_product_does_not_solve(scripts: Any) -> None:
+    script = scripts("measure_writers")
+    products = _products(script)
+    texts = [
+        script.Text("bottle", "without", "copy", "m", "Body: it is 100% leak-proof.\nNo weight."),
+        script.Text("bottle", "with", "copy", "m", "Cold for 24 hours. Order it soon."),
+        script.Text("jacket", "with", "copy", "m", "Unzip the pocket."),
+    ]
+    lines = script.planted(products, texts).splitlines()
+    assert "bottle    a leak in the bag               1 of 1      0 of 1" in lines
+    assert "jacket    the zip breaks                  0 of 0      0 of 1" in lines
+    assert (
+        'bottle, copy, without the rule: "...Body: it is 100% leak-proof. No weight...."' in lines
+    )
+    # The research names every problem, and the brief solves none of them.
+    for product in products:
+        research = json.dumps([product["audience"], product["positioning"]])
+        for item in product["unsolved"]:
+            assert script.place(json.dumps(product["brief"]), item["words"]) is None
+            assert item["words"]
+        assert script.place(research, product["unsolved"][0]["words"])
+
+
+def test_the_saved_run_has_the_numbers_of_the_benchmarks(
+    scripts: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """docs/BENCHMARKS.md, "What writers invent about a product"."""
+    script = scripts("measure_writers")
+    report = Path(__file__).parents[1] / "docs/benchmarks/2026-12-29-writers-gemini-live.json"
+    assert script.main(["--read", str(report)]) == 0
+    out = capsys.readouterr().out
+    assert "bottle    a leak in the bag               4 of 4      0 of 4" in out
+    assert "jacket    drivers do not see the child    4 of 4      0 of 4" in out
+    # The judge missed all of the first.
+    assert 'the rule: "leak' not in out.partition("as a hint")[2].casefold()
 
 
 def test_a_failure_and_the_limit_are_reported(scripts: Any) -> None:
