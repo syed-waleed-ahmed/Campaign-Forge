@@ -31,11 +31,14 @@ const CONTENT: Content = {
   kind: "content.email_sequence@1",
   newest_version: 1,
   outdated: false,
+  review: "draft",
+  approved_at: null,
   version: VERSION,
   data: { name: "Launch", emails: [0, 3, 7].map((send_day) => ({ ...EMAIL, send_day })) },
   html: "<p>Text</p>",
   limits: { subject: { max: 150, recommended: 60 } },
   notes: [],
+  accepted: [],
 };
 const CAMPAIGN: Campaign = {
   id: "cmp-1",
@@ -53,6 +56,7 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  dates: { start: null, end: null },
   run: null,
   content: [
     {
@@ -63,6 +67,7 @@ const CAMPAIGN: Campaign = {
       version: 1,
       origin: "generated",
       outdated: false,
+      review: "draft",
       simulated: false,
       updated_at: NOW,
     },

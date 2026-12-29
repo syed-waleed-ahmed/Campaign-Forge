@@ -28,9 +28,11 @@ from ..agents.schemas import (
     VISUALS_KIND,
     Email,
 )
+from ..domain.activity import Approval
 from ..domain.campaign import (
     BriefDraft,
     Campaign,
+    CampaignDates,
     CampaignRun,
     CampaignStatus,
     ContentItem,
@@ -59,6 +61,7 @@ from ..storage.campaigns import stale_version
 from .compare import Difference, compare
 from .notes import notes_for
 from .plans import customize
+from .reviews import Review, ReviewService, published
 from .runs import RunService
 
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
@@ -166,16 +169,26 @@ class Content:
     item: ContentItem
     version: ContentVersion
     newest: int
-    #: The brief has changed since this version was generated.
+    #: The brief has changed since this version was generated, and since it was approved.
     outdated: bool
+    review: Review = Review()
 
     @property
     def title(self) -> str:
         return _TITLES[self.item.kind]
 
+    @property
+    def approval(self) -> Approval | None:
+        """The approval of this version. A newer one is not approved with it."""
+        return self.review.approval(self.version)
+
     def notes(self) -> list[TextNote]:
         """What to check in this version before it is published."""
-        return notes_for(self.version.artifact.data)
+        data = self.version.artifact.data
+        if not published(self.item):
+            return notes_for(data)
+        accepted = {note.key for note in self.review.accepted_in(self.item)}
+        return notes_for(data, self.review.sheet, accepted)
 
 
 @dataclass(frozen=True)
@@ -183,6 +196,7 @@ class CampaignView:
     campaign: Campaign
     run: RunState | None
     content: tuple[Content, ...]
+    review: Review = Review()
 
 
 @dataclass(frozen=True)
@@ -210,9 +224,10 @@ class Export:
 
 
 class CampaignService:
-    def __init__(self, store: CampaignStore, runs: RunService) -> None:
+    def __init__(self, store: CampaignStore, runs: RunService, reviews: ReviewService) -> None:
         self._store = store
         self._runs = runs
+        self._reviews = reviews
         runs.when_executed(self._adopt)
 
     # ------------------------------------------------------------------ #
@@ -246,6 +261,7 @@ class CampaignService:
         workflow: str | None = None,
         brief: BriefDraft | None = None,
         skip_steps: tuple[str, ...] | None = None,
+        dates: CampaignDates | None = None,
     ) -> Campaign:
         """Change what is given and keep the rest.
 
@@ -269,6 +285,7 @@ class CampaignService:
             workflow=workflow,
             brief=campaign.brief if brief is None else brief,
             skip_steps=skip_steps,
+            dates=dates,
         )
 
     def plan(self, scope: Scope, campaign_id: str) -> CampaignPlan:
@@ -463,11 +480,12 @@ class CampaignService:
         self._store.get(scope, campaign_id)
         run = self._run_state(scope, campaign_id)
         campaign = self._store.get(scope, campaign_id)
+        review = self._reviews.of(scope, campaign)
         content = [
-            self._content(campaign, item, version, version.number)
+            Content(item, version, version.number, review.outdated(version), review)
             for item, version in self._store.items(scope, campaign_id)
         ]
-        return CampaignView(campaign, run, tuple(content))
+        return CampaignView(campaign, run, tuple(content), review)
 
     def content(
         self, scope: Scope, campaign_id: str, item_id: str, number: int | None = None
@@ -477,7 +495,8 @@ class CampaignService:
         item = self._store.item(scope, campaign_id, item_id)
         newest = self._store.version(scope, item)
         version = newest if number is None else self._store.version(scope, item, number)
-        return self._content(campaign, item, version, newest.number)
+        review = self._reviews.of(scope, campaign)
+        return Content(item, version, newest.number, review.outdated(version), review)
 
     def versions(self, scope: Scope, campaign_id: str, item_id: str) -> list[ContentVersion]:
         """Every version of a text, newest first."""
@@ -491,12 +510,6 @@ class CampaignService:
         after = self._store.version(scope, item, new)
         return Comparison(before, after, compare(before.artifact.data, after.artifact.data))
 
-    @staticmethod
-    def _content(
-        campaign: Campaign, item: ContentItem, version: ContentVersion, newest: int
-    ) -> Content:
-        return Content(item, version, newest, version.brief_digest != campaign.brief.digest())
-
     # ------------------------------------------------------------------ #
     # Writing
     # ------------------------------------------------------------------ #
@@ -509,6 +522,7 @@ class CampaignService:
         base: int,
         data: Mapping[str, Any],
         note: str = "",
+        origin: VersionOrigin = VersionOrigin.EDITED,
     ) -> Content:
         """Save ``data`` as a new version on top of ``base``. No change makes no version.
 
@@ -527,7 +541,7 @@ class CampaignService:
                 item,
                 artifact,
                 base=base,
-                origin=VersionOrigin.EDITED,
+                origin=origin,
                 source=newest,
                 note=note,
             )

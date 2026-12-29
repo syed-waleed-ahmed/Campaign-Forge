@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from ..domain.facts import FactKind
@@ -297,6 +298,7 @@ _RATINGS = (
         rf"(?i){_FREE}(?P<low>[1-5])[\s-]stars?"
         r"(?=\s(?:ratings?|reviews?|rated|average|on|from|by|across)\b)"
     ),
+    re.compile(r"(?i)\A(?P<low>[1-5])[\s-]stars?\Z"),  # the words of the one above, alone
     re.compile(
         r"(?i)\b(?:rated|rating|ratings|score|average|valutat[oa]|bewertet\smit)"
         r"(?:\s(?:of|is|at))?\s?:?\s?(?P<low>\d[.,]\d)(?![\d%]|\s?%)"
@@ -371,6 +373,11 @@ _WEEKDAY = (
     + "|".join(name for names in (*WEEKDAYS.values(), SHORT_WEEKDAYS) for name in names)
     + r")\.?,?\s(?:the\s|den\s|dem\s|le\s|el\s)?)?"
 )
+
+
+def written(day: date) -> str:
+    """A day as people read it, whatever the language of the computer: 1 March 2027."""
+    return f"{day.day} {MONTHS['en'][day.month - 1]} {day.year}"
 
 
 def _alternatives(names: Iterable[str]) -> str:

@@ -96,6 +96,8 @@ export function originLabel(version: Version): string {
       return "Edited";
     case "restored":
       return `Restored from version ${version.restored_from ?? "?"}`;
+    case "corrected":
+      return "Corrected from the fact sheet";
   }
 }
 

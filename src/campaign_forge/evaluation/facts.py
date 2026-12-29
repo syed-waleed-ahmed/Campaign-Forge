@@ -17,7 +17,7 @@ from ..agents.fields import content_fields
 from ..domain.campaign import BriefDraft, CampaignDates
 from ..domain.facts import Fact, FactKind
 from ..domain.notes import TextNote
-from .figures import MONTHS, Figure, agrees, find_figures, find_quantities, read_value
+from .figures import Figure, agrees, find_figures, find_quantities, read_value, written
 from .rewrite import Change, rewritten
 
 #: The fields of the brief that describe what is sold. The goal is not among them: "sell 500
@@ -159,9 +159,17 @@ class FactSheet:
         found += self._old_claims(text)
         return sorted(found, key=lambda finding: finding.start)
 
-    def only_brief(self, figure: Figure) -> bool:
-        """Whether the brief has this figure and the fact sheet does not."""
-        return not self._backs(self._sheet, figure) and self._backs(self.given, figure)
+    def from_brief(self, text: str, accepted: Collection[str] = ()) -> list[Figure]:
+        """The figures in ``text`` that the brief backs and the fact sheet does not have."""
+        brief = [known for known in self.given if known.origin == "brief"]
+        return [
+            figure
+            for figure in find_figures(text)
+            if figure.key not in accepted
+            and self._backs(brief, figure)
+            and not self._backs(self._sheet, figure)
+            and self._older(figure) is None
+        ]
 
     @staticmethod
     def _backs(known: Sequence[Known], figure: Figure) -> bool:
@@ -295,8 +303,7 @@ def _given(brief: BriefDraft, dates: CampaignDates) -> list[Known]:
     ]
     for label, day in (("start", dates.start), ("end", dates.end)):
         if day is not None:
-            text = f"{day.day} {MONTHS['en'][day.month - 1]} {day.year}"
-            found += [Known("dates", label, figure) for figure in find_figures(text)]
+            found += [Known("dates", label, figure) for figure in find_figures(written(day))]
     seen: dict[tuple[str, str], Known] = {}
     for known in found:
         seen.setdefault((known.origin, known.figure.key), known)

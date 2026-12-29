@@ -9,9 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...domain.campaign import (
     BriefDraft,
+    CampaignDates,
     CampaignName,
     CampaignStatus,
     ContentVersion,
+    ReviewStatus,
     VersionOrigin,
 )
 from ...domain.notes import NoteSource
@@ -27,6 +29,7 @@ from ...services.campaigns import (
     field_limits,
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
+from ...services.reviews import published
 
 RunStatusName = Literal[
     "starting",
@@ -64,6 +67,9 @@ class CampaignUpdate(_Request):
     brief: BriefDraft | None = None
     skip_steps: list[str] | None = Field(
         default=None, max_length=50, description="Optional steps that the run leaves out."
+    )
+    dates: CampaignDates | None = Field(
+        default=None, description="Both days. One that is left out is cleared."
     )
 
 
@@ -154,7 +160,12 @@ class ContentSummary(BaseModel):
     kind: str
     version: int
     origin: VersionOrigin
-    outdated: bool
+    outdated: bool = Field(
+        description="The brief changed since it was written, and since it was approved."
+    )
+    review: ReviewStatus | None = Field(
+        description="Of the newest version. Empty: nobody publishes this, so it needs no approval."
+    )
     simulated: bool
     updated_at: datetime
 
@@ -168,6 +179,7 @@ class CampaignDetail(BaseModel):
     brief: BriefDraft
     missing: list[str] = Field(description="Fields the brief needs before you can generate.")
     skip_steps: list[str]
+    dates: CampaignDates
     run: RunInfo | None
     content: list[ContentSummary]
     created_at: datetime
@@ -210,10 +222,23 @@ class VersionInfo(BaseModel):
 
 
 class NoteInfo(BaseModel):
-    source: NoteSource = Field(description="Which check wrote it. `claim`: a risky phrase.")
+    source: NoteSource = Field(
+        description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
+        "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
+        "`placeholder`: a gap that nobody filled in."
+    )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
     message: str
+    can_accept: bool = Field(description="You can mark these words as right, with `accepted`.")
+
+
+class AcceptedInfo(BaseModel):
+    """Words that a person marked as right, so there is no note on them."""
+
+    id: str
+    quote: str
+    everywhere: bool = Field(description="In every text of the campaign: a merge field.")
 
 
 class ContentDetail(BaseModel):
@@ -223,6 +248,8 @@ class ContentDetail(BaseModel):
     kind: str
     newest_version: int
     outdated: bool
+    review: ReviewStatus | None = Field(description="Of this version. Empty: needs no approval.")
+    approved_at: datetime | None
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
@@ -232,6 +259,7 @@ class ContentDetail(BaseModel):
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
+    accepted: list[AcceptedInfo]
 
 
 class TextSegment(BaseModel):
@@ -315,6 +343,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         brief=campaign.brief,
         missing=campaign.brief.missing(),
         skip_steps=list(campaign.skip_steps),
+        dates=campaign.dates,
         run=run_info(view.run) if view.run else None,
         content=[
             ContentSummary(
@@ -325,6 +354,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 version=c.version.number,
                 origin=c.version.origin,
                 outdated=c.outdated,
+                review=_review(c),
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
             )
@@ -374,6 +404,8 @@ def content_detail(content: Content) -> ContentDetail:
         kind=content.item.kind,
         newest_version=content.newest,
         outdated=content.outdated,
+        review=_review(content),
+        approved_at=content.approval.approved_at if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),
@@ -382,7 +414,17 @@ def content_detail(content: Content) -> ContentDetail:
             for name, limit in field_limits(content.item.kind).items()
         },
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
+        accepted=[
+            AcceptedInfo(id=note.id, quote=note.quote, everywhere=note.item_id is None)
+            for note in content.review.accepted_in(content.item)
+        ],
     )
+
+
+def _review(content: Content) -> ReviewStatus | None:
+    if not published(content.item):
+        return None
+    return ReviewStatus.APPROVED if content.approval else ReviewStatus.DRAFT
 
 
 def comparison_info(comparison: Comparison) -> ComparisonInfo:
