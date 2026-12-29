@@ -33,6 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Custom workflows were lost when the API restarted. They are now stored in the memory database, and `DELETE /api/v1/workflows/{id}` deletes one. A stored workflow that is not valid any more is named in the header `X-Invalid-Workflows` and does not hide the others ([ADR-053](docs/DECISIONS.md)).
 - A run that one server was executing looked interrupted to a second server on the same data, and could be started there a second time. It is now shown as running, and the second server refuses to resume or cancel it ([ADR-052](docs/DECISIONS.md)).
 - An export of a run did not say "simulated" when the run itself made no model call but holds results of the offline demo.
+- With `CF_PROVIDER=mistral`, `cloudflare` or `openai` and no model, every request asked that provider for `qwen/qwen3.8-27b`, the default model of Groq, and failed there. The run now stops before a request goes out, with the setting to use (`CF_PROVIDER_MODELS`), and the page Settings says that no model is set.
 - The API server did not use `CF_LOG_LEVEL` or the redaction for its log when uvicorn started it, and tracebacks were never redacted. Now both are, and an error that stops a run in the background is in the log too.
 
 ### Changed

@@ -261,6 +261,29 @@ def test_what_keeps_an_agent_from_a_model_is_named(tmp_path: Path) -> None:
     assert "Copywriter" not in [name for use in shown["models"] for name in use["agents"]]
 
 
+def test_a_provider_without_a_model_is_named_and_not_given_one_of_another(tmp_path: Path) -> None:
+    chosen = {"provider": "mistral", "fallback_providers": "groq,cloudflare"}
+    shown, text = _shown(tmp_path, **chosen)
+    assert shown["models"] == [] and "qwen" not in text
+    (problem,) = shown["problems"]
+    assert "'mistral'. Set CF_PROVIDER_MODELS" in problem
+    assert not shown["provider"]["has_model"]
+    assert [f["has_model"] for f in shown["fallbacks"]] == [True, False]
+    named = _shown(tmp_path, **chosen, provider_models={"mistral": "small-1"})[0]
+    assert named["provider"]["has_model"] and named["problems"] == []
+
+
+@pytest.mark.parametrize("provider", ["groq", "gemini"])
+def test_the_critic_has_the_models_that_it_uses_in_a_run(tmp_path: Path, provider: str) -> None:
+    shown, _ = _shown(tmp_path, provider=provider)
+    agents = {use["model"]: use["agents"] for use in shown["models"]}
+    writer = next(model for model, names in agents.items() if "Copywriter" in names)
+    (judge,) = set(agents) - {writer}
+    assert "Critic" in agents[judge] and "Copywriter" not in agents[judge]
+    one, _ = _shown(tmp_path, provider=provider, model="only-one")
+    assert [use["model"] for use in one["models"]] == ["only-one"]
+
+
 def test_an_endpoint_of_the_user_and_cloudflare_need_their_credentials(tmp_path: Path) -> None:
     address = "https://user:hunter2-secret@llm.example/v1"
     custom, text = _shown(tmp_path, provider=None, base_url=address, free_only=False, model="m")

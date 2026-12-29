@@ -53,6 +53,8 @@ function Name({ children }: { children: string }) {
 
 function Values({ settings }: { settings: Settings }) {
   const { call_limits: call, server_limits: server, location } = settings;
+  const asked = settings.models.flatMap((use) => use.agents);
+  const judges = [...new Set(asked.filter((name, index) => asked.indexOf(name) !== index))];
   return (
     <>
       <Notice title="These values are read only">
@@ -135,6 +137,12 @@ function Values({ settings }: { settings: Settings }) {
               ))}
             </tbody>
           </table>
+        )}
+        {judges.length > 0 && (
+          <p className="hint">
+            {judges.join(", ")}: in more than one row, because a text is judged by a different model
+            than the one that wrote it.
+          </p>
         )}
       </Part>
 
@@ -250,7 +258,8 @@ function Provider({ use, simulated }: { use: ProviderUse; simulated: boolean }) 
         !simulated && <span className="sub">key is set</span>
       ) : (
         <Tag kind="warning">Key is not set</Tag>
-      )}
+      )}{" "}
+      {!use.has_model && <Tag kind="warning">No model is set</Tag>}
       <p className="sub">{use.data_use_notice}</p>
     </>
   );

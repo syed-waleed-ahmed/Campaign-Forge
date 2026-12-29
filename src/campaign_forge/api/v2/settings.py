@@ -22,6 +22,9 @@ class ProviderUseInfo(BaseModel):
     name: str
     display_name: str
     ready: bool = Field(description="Its key is set, or it needs none.")
+    has_model: bool = Field(
+        description="False: name one in CF_PROVIDER_MODELS. Without it no request goes there."
+    )
     refused: bool = Field(description="Not free, so CF_FREE_ONLY refuses it.")
     data_use_notice: str
 
@@ -29,7 +32,9 @@ class ProviderUseInfo(BaseModel):
 class ModelUseInfo(BaseModel):
     provider: str
     model: str
-    agents: list[str]
+    agents: list[str] = Field(
+        description="An agent that judges texts can have two models: it avoids that of the writer."
+    )
 
 
 class KeyInfo(BaseModel):

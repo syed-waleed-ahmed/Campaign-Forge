@@ -8515,7 +8515,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Agents"
+            "title": "Agents",
+            "description": "An agent that judges texts can have two models: it avoids that of the writer."
           }
         },
         "type": "object",
@@ -8796,6 +8797,11 @@
             "title": "Ready",
             "description": "Its key is set, or it needs none."
           },
+          "has_model": {
+            "type": "boolean",
+            "title": "Has Model",
+            "description": "False: name one in CF_PROVIDER_MODELS. Without it no request goes there."
+          },
           "refused": {
             "type": "boolean",
             "title": "Refused",
@@ -8811,6 +8817,7 @@
           "name",
           "display_name",
           "ready",
+          "has_model",
           "refused",
           "data_use_notice"
         ],

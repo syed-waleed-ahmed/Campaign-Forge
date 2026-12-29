@@ -1794,7 +1794,10 @@ export interface components {
             provider: string;
             /** Model */
             model: string;
-            /** Agents */
+            /**
+             * Agents
+             * @description An agent that judges texts can have two models: it avoids that of the writer.
+             */
             agents: string[];
         };
         /** NoteInfo */
@@ -1937,6 +1940,11 @@ export interface components {
              * @description Its key is set, or it needs none.
              */
             ready: boolean;
+            /**
+             * Has Model
+             * @description False: name one in CF_PROVIDER_MODELS. Without it no request goes there.
+             */
+            has_model: boolean;
             /**
              * Refused
              * @description Not free, so CF_FREE_ONLY refuses it.

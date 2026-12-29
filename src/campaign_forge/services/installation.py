@@ -11,12 +11,13 @@ from functools import cached_property
 from pathlib import Path
 
 from ..config import Settings
+from ..core.agent import AgentSpec
 from ..core.budget import BudgetLimits
 from ..core.registry import AgentRegistry
 from ..exceptions import ConfigurationError
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES, FAKE, ProviderProfile
-from ..providers.router import ProviderRouter
+from ..providers.router import ProviderRouter, ResolvedRoute
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,8 @@ class ProviderUse:
     display_name: str
     #: Its key is set, or it needs none.
     ready: bool
+    #: It has a model for an agent without an entry of its own.
+    has_model: bool
     #: ``CF_FREE_ONLY`` refuses it.
     refused: bool
     data_use_notice: str
@@ -93,21 +96,34 @@ class Installation:
         """The model of every enabled agent as a run would choose it, and what is in the way."""
         agents: dict[tuple[str, str], list[str]] = {}
         problems: dict[str, None] = {}
-        for spec in self._registry.specs():
-            if not self._registry.is_enabled(spec.id):
-                continue
+
+        def route(spec: AgentSpec, avoid_model: str | None = None) -> ResolvedRoute | None:
             tokens = self._router.configured_max_tokens(spec.id) or spec.limits.max_tokens
             try:
-                route = self._router.resolve(
+                return self._router.resolve(
                     spec.id,
                     model_class=spec.model_class,
                     provider_preference=spec.provider,
                     output_tokens=tokens,
+                    avoid_model=avoid_model,
                 )
             except ConfigurationError as exc:
                 problems[str(exc)] = None
-                continue
-            agents.setdefault((route.provider, route.model), []).append(spec.name)
+                return None
+
+        enabled = {
+            spec.id: spec for spec in self._registry.specs() if self._registry.is_enabled(spec.id)
+        }
+        reviewed = _reviewed_agents()
+        for spec in enabled.values():
+            # A critic avoids the model of the text that it judges, so it can have two (ADR-059).
+            writers = [
+                route(enabled[name]) for name in reviewed.get(spec.id, ()) if name in enabled
+            ]
+            avoided = dict.fromkeys(writer.model for writer in writers if writer is not None)
+            routes = [route(spec, model) for model in avoided] if avoided else [route(spec)]
+            for use in dict.fromkeys((r.provider, r.model) for r in routes if r is not None):
+                agents.setdefault(use, []).append(spec.name)
         models = tuple(
             ModelUse(provider, model, tuple(names)) for (provider, model), names in agents.items()
         )
@@ -167,12 +183,30 @@ class Installation:
             account is None or bool(getattr(settings, account))
         )
 
+    def _has_model(self, profile: ProviderProfile) -> bool:
+        try:
+            self._router.resolve(provider_preference=profile.name)
+        except ConfigurationError:
+            return False
+        return True
+
     def _use(self, profile: ProviderProfile) -> ProviderUse:
         refused = self._settings.free_only and not profile.free_tier
         return ProviderUse(
             name=profile.name,
             display_name=profile.display_name,
             ready=self._has_key(profile),
+            has_model=refused or self._has_model(profile),
             refused=refused,
             data_use_notice=profile.data_use_notice,
         )
+
+
+def _reviewed_agents() -> dict[str, list[str]]:
+    """The agents whose texts each critic judges in the built-in workflows, by the critic."""
+    found: dict[str, dict[str, None]] = {}
+    for template in BUILTIN_TEMPLATES.values():
+        for step in template.build().steps:
+            if step.review is not None:
+                found.setdefault(step.review.critic, {})[step.agent] = None
+    return {critic: list(agents) for critic, agents in found.items()}

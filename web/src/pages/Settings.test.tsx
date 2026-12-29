@@ -8,6 +8,7 @@ const GEMINI = {
   name: "gemini",
   display_name: "Google Gemini",
   ready: true,
+  has_model: true,
   refused: false,
   data_use_notice: "Google may use it.",
 };
@@ -19,8 +20,12 @@ const SETTINGS: Settings = {
   fallbacks: [
     { ...GEMINI, name: "groq", display_name: "Groq", ready: false },
     { ...GEMINI, name: "openai", display_name: "OpenAI", refused: true },
+    { ...GEMINI, name: "mistral", display_name: "Mistral AI", has_model: false },
   ],
-  models: [{ provider: "gemini", model: "some-model", agents: ["Copywriter", "Critic"] }],
+  models: [
+    { provider: "gemini", model: "some-model", agents: ["Copywriter", "Critic"] },
+    { provider: "gemini", model: "other-model", agents: ["Marketing strategist", "Critic"] },
+  ],
   problems: ["No model configured for provider 'mistral'."],
   keys: [
     { setting: "GEMINI_API_KEY", used_for: "Google Gemini", is_set: true },
@@ -53,6 +58,8 @@ it("says what is set and what is missing", async () => {
   const provider = screen.getByRole("region", { name: "Model provider" });
   expect(within(provider).getByText("Key is not set")).toBeTruthy();
   expect(within(provider).getByText("Refused, it is not free")).toBeTruthy();
+  expect(within(provider).getByText("No model is set")).toBeTruthy();
+  expect(screen.getByText(/^Critic: in more than one row/)).toBeTruthy();
   expect(screen.getByText("No model configured for provider 'mistral'.")).toBeTruthy();
   const keys = screen.getByRole("region", { name: "Keys" });
   expect(within(keys).getByRole("row", { name: /GEMINI_API_KEY/ }).textContent).toContain("Set");
