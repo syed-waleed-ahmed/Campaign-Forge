@@ -218,7 +218,7 @@ class RefineService:
             scope,
             view,
             REFINE_WORKFLOW,
-            f"Change of: {content.title}",
+            f"Change of {content.title}",
             content.item.name,
             writer.spec,
             {
@@ -263,7 +263,7 @@ class RefineService:
             scope,
             view,
             OPTIONS_WORKFLOW,
-            f"Options for: {content.title}",
+            f"Options for {content.title}",
             "options",
             spec,
             {

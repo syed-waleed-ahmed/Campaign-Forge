@@ -305,8 +305,8 @@ def test_a_change_of_one_text_is_a_run_with_its_campaign(
         assert (run["status"], run["steps_done"], run["steps_total"]) == ("completed", 1, 1)
         assert run["llm_calls"] == 1
     assert (options["workflow"], changed["workflow"]) == (
-        "Options for: Email sequence",
-        "Change of: Email sequence",
+        "Options for Email sequence",
+        "Change of Email sequence",
     )
     (step,) = _get(client, f"{RUNS}/{changed['id']}")["steps"]
     assert step["name"] == "Email marketing"
