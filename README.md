@@ -522,7 +522,8 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:
   - a corpus of briefs (minimal, non-Latin, oversized, many channels, ambiguous, ...);
-  - an injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile.
+  - an injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile;
+  - a revision set: one agent, an earlier version and an instruction. Code checks that the change is there and that the rest was kept. Three cases have an injected instruction in the brief, a source or the earlier version.
 - **Regression baselines.** CI compares calls, tokens and pass rate per case with stored offline baselines, so an accidental change to a workflow fails the build.
 - **Live benchmarks** are recorded only from real runs. Each records its date, provider, models, calls, tokens and duration ([`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)). They are acceptance runs on a free tier, one case per workflow, not statistical comparisons. Simulated runs are never reported as benchmarks.
 
@@ -530,6 +531,7 @@ Tests check the code. The evaluation suite checks what the workflows produce.
 python evals/run_eval.py --offline --workflow full-campaign
 campaign-forge bench full-campaign --offline --dataset injection --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 campaign-forge bench landing-page --only baseline-ecommerce      # live, on your quota
+campaign-forge bench --dataset revision                          # live: one text, one change
 ```
 
 ## Limitations
