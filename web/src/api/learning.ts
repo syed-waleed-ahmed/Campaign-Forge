@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BRANDS, FOLLOW_BRANDS } from "./brands";
 import { request } from "./client";
 import type { components } from "./schema";
 
@@ -36,7 +37,10 @@ export function useAnswer(brand: string) {
       request<Suggestions>("POST", pathOf(brand), { body: answer }),
     onSuccess: (left, { decision }) => {
       client.setQueryData(suggestionsKey(brand), left);
-      if (decision === "accept") void client.invalidateQueries({ queryKey: ["brands"] });
+      if (decision === "reject") return;
+      for (const queryKey of [BRANDS, ...FOLLOW_BRANDS]) {
+        void client.invalidateQueries({ queryKey });
+      }
     },
     // Somebody else has answered it, or the texts changed.
     onError: () => void client.invalidateQueries({ queryKey: suggestionsKey(brand) }),

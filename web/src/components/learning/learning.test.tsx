@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import type { Brand } from "../../api/brands";
 import type { CriticRecord, Learning, Suggestions, Writing } from "../../api/learning";
 import { type Answers, openPage, refusal } from "../../pages/open-page";
 import { EditReport } from "./EditReport";
@@ -112,22 +113,37 @@ const FOUND: Suggestions = {
   ],
 };
 const NONE: Suggestions = { ...FOUND, suggestions: [] };
+const BRAND: Brand = {
+  id: "ecosip",
+  version: "v1",
+  profile: { name: "EcoSip", voice: "Plain.", audience: "", visual_style: "" },
+  campaigns: 3,
+  updated_at: "2026-07-01T10:00:00Z",
+};
 
 function openSuggestions(answers: Answers) {
   return openPage("/", { [`GET ${PATH}`]: [200, FOUND], ...answers }, [
-    { path: "/", element: <WordSuggestions brand="ecosip" /> },
+    { path: "/", element: <WordSuggestions brand={BRAND} unsaved={false} /> },
   ]);
 }
 const press = (name: string) => screen.findByRole("button", { name });
 
 it("bans a suggested word only when the person says so", async () => {
-  const { user, sent } = openSuggestions({ [`POST ${PATH}`]: [200, NONE] });
+  const { user, sent, answers } = openSuggestions({ [`POST ${PATH}`]: [200, NONE] });
   await screen.findByText("Removed from 4 of 5 texts in 3 campaigns");
   await user.click(screen.getByText("Show where"));
   const link = screen.getByRole("link", { name: "Summer: Core copy" });
   expect(link.getAttribute("href")).toBe("/campaigns/cmp-1/content/itm-1?compare=2");
   expect(sent).toEqual([]);
-  await user.click(await press('Ban "groundbreaking"'));
+  // What it does to the texts is said before, also to who does not see the page.
+  const ban = await press('Ban "groundbreaking"');
+  const effect = document.getElementById(ban.getAttribute("aria-describedby") ?? "");
+  expect(effect?.textContent).toBe(
+    "Banning a word changes the brand. The texts that its 3 campaigns have now are outdated " +
+      "then, also the approved ones, until you generate or approve them again.",
+  );
+  answers[`GET ${PATH}`] = [200, NONE];
+  await user.click(ban);
   await screen.findByText('"groundbreaking" is a banned word of this brand now.');
   expect(sent).toEqual([[`POST ${PATH}`, { term: "groundbreaking", decision: "accept" }]]);
   await screen.findByText("There is nothing to suggest now.");

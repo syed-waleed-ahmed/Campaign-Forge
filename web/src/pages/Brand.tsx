@@ -1,8 +1,8 @@
 import { useParams } from "react-router";
-import { BRANDS, type Brand, brandsApi, useBrand } from "../api/brands";
-import { keys } from "../api/queries";
+import { BRANDS, type Brand, FOLLOW_BRANDS, brandsApi, useBrand } from "../api/brands";
 import { BrandFields } from "../components/brands/BrandFields";
 import { WebsiteDraft } from "../components/brands/WebsiteDraft";
+import { WordSuggestions } from "../components/learning/WordSuggestions";
 import { ProfileEditor, ProfilePage, type ProfileType } from "../components/profiles/ProfileEditor";
 import { PageTitle } from "../components/ui";
 import { type BrandForm, brandForm, brandProblems, brandProfile, fitsBrand } from "../lib/brand";
@@ -13,7 +13,7 @@ const TYPE: ProfileType<Brand, BrandForm> = {
   word: "brand",
   path: "/brands",
   key: BRANDS,
-  shownIn: [keys.campaigns, ["campaign"], ["content"]],
+  shownIn: FOLLOW_BRANDS,
   name: (brand) => brand.profile.name,
   version: (brand) => brand.version,
   form: (brand) => brandForm(brand.profile),
@@ -57,6 +57,7 @@ function BrandEditor({ saved }: { saved: Brand | null }) {
       above={({ untouched, onChange }) => (
         <WebsiteDraft empty={untouched} onDraft={(profile) => onChange(brandForm(profile))} />
       )}
+      below={(brand, { untouched }) => <WordSuggestions brand={brand} unsaved={!untouched} />}
     >
       {({ form, checked, onChange }) => (
         <BrandFields

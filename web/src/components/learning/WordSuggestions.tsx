@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import type { Brand } from "../../api/brands";
 import { type Suggestion, useAnswer, useSuggestions } from "../../api/learning";
 import { count } from "../../lib/text";
 import { Loading, Problem } from "../ui";
 import "./learning.css";
 
-/** Words that people keep taking out of the texts of a brand. They decide what follows. */
-export function WordSuggestions({ brand }: { brand: string }) {
-  const suggestions = useSuggestions(brand);
-  const answer = useAnswer(brand);
+/**
+ * Words that people keep taking out of the texts of a brand. They decide what follows.
+ * `unsaved`: the form of the brand has changes, and a banned word would be a conflict with them.
+ */
+export function WordSuggestions({ brand, unsaved }: { brand: Brand; unsaved: boolean }) {
+  const suggestions = useSuggestions(brand.id);
+  const answer = useAnswer(brand.id);
   const heading = useRef<HTMLHeadingElement>(null);
   const [news, setNews] = useState("");
   const view = suggestions.data;
@@ -63,6 +67,13 @@ export function WordSuggestions({ brand }: { brand: string }) {
             You removed these words from most of the texts that had them. If you ban a word, new
             texts of this brand do not use it.
           </p>
+          <p id="after-a-ban">
+            {unsaved
+              ? "Save your changes to the brand before you ban a word."
+              : `Banning a word changes the brand. The texts that its ` +
+                `${count(brand.campaigns, "campaign has", "campaigns have")} now are outdated ` +
+                "then, also the approved ones, until you generate or approve them again."}
+          </p>
           <ul className="suggestions">
             {view.suggestions.map((found) => (
               <li key={found.term}>
@@ -70,8 +81,9 @@ export function WordSuggestions({ brand }: { brand: string }) {
                 <div className="actions">
                   <button
                     type="button"
-                    disabled={answer.isPending}
+                    disabled={answer.isPending || unsaved}
                     aria-label={`Ban "${found.term}"`}
+                    aria-describedby="after-a-ban"
                     onClick={() => decide(found.term, "accept")}
                   >
                     Ban

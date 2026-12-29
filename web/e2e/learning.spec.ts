@@ -1,10 +1,15 @@
 import { type Page, expect } from "@playwright/test";
-import type { Campaign } from "../src/api/client";
+import type { Campaign, Content } from "../src/api/client";
 import { check, signIn } from "./page";
 import { test } from "./server";
 
-/** What a person keeps of the texts is counted, and shown with enough of them only. */
+/**
+ * What a person keeps of the texts is counted, and shown with enough of them only. A word that
+ * a person keeps taking out is suggested as a banned word of the brand.
+ */
 
+/** A word that the offline demo writes in its emails. */
+const WORD = "quick";
 const BRIEF = {
   product_name: "EcoSip bottle",
   product_description: "A steel bottle that keeps water cold for 24 hours. It costs 29 EUR.",
@@ -25,8 +30,12 @@ async function call<T>(page: Page, method: string, path: string, data?: object):
 }
 
 /** A campaign with its texts, as the offline demo writes them. */
-async function generated(page: Page, name: string): Promise<Campaign> {
-  const body = { name, workflow: "email-sequence", brief: BRIEF };
+async function generated(
+  page: Page,
+  name: string,
+  brand: string | null = null,
+): Promise<Campaign> {
+  const body = { name, workflow: "email-sequence", brief: BRIEF, brand_id: brand };
   const { id, revision } = await call<Campaign>(page, "POST", "/campaigns", body);
   await call(page, "POST", `/campaigns/${id}/generate`, { revision });
   let campaign: Campaign;
@@ -36,9 +45,13 @@ async function generated(page: Page, name: string): Promise<Campaign> {
   return campaign;
 }
 
-async function approve(page: Page, campaign: Campaign, title: string) {
+function pathOf(campaign: Campaign, title: string): string {
   const id = campaign.content.find((text) => text.title === title)?.id ?? title;
-  await call(page, "POST", `/campaigns/${campaign.id}/content/${id}/approval`, { version: 1 });
+  return `/campaigns/${campaign.id}/content/${id}`;
+}
+
+async function approve(page: Page, campaign: Campaign, title: string, version = 1) {
+  await call(page, "POST", `${pathOf(campaign, title)}/approval`, { version });
 }
 
 test("the page Runs says how much of the texts is kept, once there are enough", async ({ page }) => {
@@ -75,4 +88,54 @@ test("the page Runs says how much of the texts is kept, once there are enough", 
   await check(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await check(page);
+});
+
+test("a word that a person keeps taking out is suggested, and banned if they say so", async ({
+  page,
+}) => {
+  await signIn(page);
+  const brand = { name: "EcoSip", voice: "Plain, warm and practical." };
+  const { id } = await call<{ id: string }>(page, "POST", "/brands", brand);
+  await page.goto(`/brands/${id}`);
+  const words = page.getByRole("region", { name: "Suggested banned words" });
+  await expect(words.getByText("you removed words from 0 of 4 texts")).toBeVisible();
+  await check(page);
+
+  let campaign: Campaign | undefined;
+  for (let number = 1; number <= 4; number++) {
+    campaign = await generated(page, `Campaign ${number}`, id);
+    const path = pathOf(campaign, "Email sequence");
+    const { data } = await call<Content>(page, "GET", path);
+    const without = JSON.stringify(data).replaceAll(`${WORD} `, "");
+    const edit = { base_version: 1, data: JSON.parse(without) as object };
+    await call(page, "POST", `${path}/versions`, edit);
+    await approve(page, campaign, "Email sequence", 2);
+  }
+  await page.reload();
+  await expect(words.getByText("Removed from 4 of 4 texts in 4 campaigns")).toBeVisible();
+  await expect(words.getByText(/The texts that its 4 campaigns have now are outdated/)).toBeVisible();
+  await words.getByText("Show where").click();
+  await expect(words.getByRole("link", { name: "Campaign 4: Email sequence" })).toBeVisible();
+  await check(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await check(page);
+
+  // Not while the form has changes: the banned word would be a conflict with them.
+  const ban = words.getByRole("button", { name: `Ban "${WORD}"` });
+  await page.getByLabel("Voice", { exact: true }).fill("Loud.");
+  await expect(ban).toBeDisabled();
+  await page.getByRole("button", { name: "Save the brand" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await ban.focus();
+  await page.keyboard.press("Enter");
+  await expect(words.getByRole("status")).toHaveText(
+    `"${WORD}" is a banned word of this brand now.`,
+  );
+  await expect(words.getByRole("heading")).toBeFocused();
+  await expect(words.getByText("There is nothing to suggest now.")).toBeVisible();
+  await expect(page.getByLabel("Banned words", { exact: true })).toHaveValue(WORD);
+  await check(page);
+
+  await page.goto(`/campaigns/${campaign?.id}/content`);
+  await expect(page.getByRole("row", { name: /Email sequence/ })).toContainText("Older brand");
 });

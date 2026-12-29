@@ -1066,6 +1066,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Not counted: texts of which less than half is left, texts that a model changed on request, corrections from the fact sheet, numbers, links, merge fields, words of the brief, the name of the brand, and its preferred terms.
   - A phrase does not start or end with a word that at least half of the approved texts have, such as "our". So there is no list of stop words for each language.
   - A person accepts or rejects. Nothing changes by itself. Either answer is final: the phrase is not suggested again, and neither is a part of it with the same evidence.
+  - The suggestions are on the page of the brand. A banned word changes the brand, so the texts of its campaigns are outdated then, also the approved ones. The page says that before somebody presses "Ban". While the form of the brand has changes that are not saved, no word can be banned, because one of the two would be lost.
 - **Decision, the critic.** Its verdict (passed or not) is compared with what the person did. A person agrees with a text who approves it with at most every tenth word changed. They disagree if the critic passed a text that was changed more or written again, or did not pass one that was approved like that. The page says "often" if this is so for more than half of the texts of a kind. Only the prompt version of the critic that is used today counts.
 - **The minimum counts.**
 
@@ -1076,7 +1077,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   | A suggested word | 4 texts, 2 campaigns, 80% | If a person takes out any word with a chance of 15%, a word that is in 4 texts is gone from all 4 in 5 of 10,000 cases. For 3 of 3 it is 34 of 10,000, and a brand has hundreds of words. |
 
   Below the minimum the page shows the counts, "Not enough yet: 3 of 10", and no percentage.
-- **Decision, what is stored.** Nothing about the edits: the numbers are computed from the versions when the page asks. Migration 8 adds what a version did not say: the critic with its prompt version, whether it passed the text, and the fingerprint of the input. It also adds the table of answered suggestions, with a hash in place of the phrase, because the phrase comes from a private text. `memory forget` deletes all of it, and nothing is sent anywhere.
+- **Decision, what is stored.** Nothing about the edits: the numbers are computed from the versions when the page asks. Migration 8 adds what a version did not say: the critic with its prompt version, whether it passed the text, and the fingerprint of the input. It also adds the table of answered suggestions, with a hash in place of the phrase, because the phrase comes from a private text. `memory forget` deletes all of it, and nothing is sent anywhere. A deleted brand takes its answers with it: the next brand with that name gets the same key. The memory store does that, because the command line and the Streamlit app delete brands there too.
 - **Consequences.**
   - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop. For 200 it was 0.9 and 1.9. There is no cache that could show old numbers.
   - For versions from before migration 8 the critic's verdict is unknown. They count for the share of kept words only.

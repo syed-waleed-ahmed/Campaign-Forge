@@ -88,6 +88,7 @@ export function ProfileEditor<
   start: first,
   create,
   above,
+  below,
   children,
 }: {
   type: ProfileType<Saved, Form>;
@@ -96,6 +97,8 @@ export function ProfileEditor<
   create: (form: Form) => Promise<Saved>;
   /** What can fill the form of a new one. */
   above?: (fields: Fields<Form>) => ReactNode;
+  /** What else there is to decide about a saved one. */
+  below?: (saved: Saved, fields: Fields<Form>) => ReactNode;
   children: (fields: Fields<Form>) => ReactNode;
 }) {
   const { word } = type;
@@ -157,6 +160,13 @@ export function ProfileEditor<
   });
 
   const dirty = done === null && JSON.stringify(form) !== JSON.stringify(start);
+  // Something beside the form changed what is saved. Without changes of its own, the form shows
+  // that. With some, it keeps them, and saving them is a conflict.
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen) {
+    setSeen(saved);
+    if (saved && base && !dirty && type.version(saved) !== type.version(base)) take(saved);
+  }
   const fields: Fields<Form> = {
     form,
     checked,
@@ -233,6 +243,7 @@ export function ProfileEditor<
           </Confirm>
         )}
       </form>
+      {base && below?.(base, fields)}
     </>
   );
 }
