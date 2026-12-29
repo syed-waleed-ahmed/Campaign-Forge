@@ -12,7 +12,7 @@ from ..domain.campaign import VersionOrigin
 from ..domain.facts import Fact, FactDraft
 from ..domain.scope import Scope
 from ..evaluation.facts import Known, OldValue, value_problem
-from ..evaluation.figures import find_figures
+from ..evaluation.figures import find_figures, find_quantities
 from ..evaluation.placeholders import find_placeholders
 from ..exceptions import ConflictError, InvalidEditError
 from .campaigns import CampaignService, Content
@@ -153,7 +153,7 @@ class FactService:
         A figure can be right in one text and wrong in the next. A merge field is a matter of
         the tool that sends the texts, so it is the same everywhere.
         """
-        figures = find_figures(quote)
+        figures = find_figures(quote) or find_quantities(quote)
         fields = [gap for gap in find_placeholders(quote) if gap.field]
         if len(figures) + len(fields) != 1:
             raise InvalidEditError(["quote: This is neither a figure nor a field."])

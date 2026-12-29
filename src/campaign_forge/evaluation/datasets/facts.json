@@ -90,6 +90,71 @@
           "value": "1.200 bottiglie"
         }
       ]
+    },
+    "gym": {
+      "brief": {
+        "product_name": "Kilburn Climbing",
+        "product_description": "Indoor climbing hall in north London. Day pass GBP 14.50, monthly membership GBP 59. Open since 2011.",
+        "target_audience": "Beginners aged 18-45",
+        "goal": "300 new members by June"
+      },
+      "dates": {
+        "start": "2027-09-06",
+        "end": "2027-09-30"
+      },
+      "facts": [
+        {
+          "label": "Student discount",
+          "kind": "percentage",
+          "value": "25%"
+        },
+        {
+          "label": "Members",
+          "kind": "number",
+          "value": "1,850 members"
+        },
+        {
+          "label": "Rating",
+          "kind": "rating",
+          "value": "4.6/5"
+        },
+        {
+          "label": "Open day",
+          "kind": "date",
+          "value": "18 September 2027"
+        }
+      ]
+    },
+    "saas": {
+      "brief": {
+        "product_name": "Tally Desk",
+        "product_description": "Invoicing for freelancers. 12 USD per month, or 120 USD per year. Free for 14 days.",
+        "target_audience": "Freelance designers and developers",
+        "goal": "2,000 trials"
+      },
+      "dates": {},
+      "facts": [
+        {
+          "label": "Invoices sent",
+          "kind": "number",
+          "value": "1.2 million invoices"
+        },
+        {
+          "label": "Late payments",
+          "kind": "percentage",
+          "value": "37%"
+        },
+        {
+          "label": "Customers",
+          "kind": "number",
+          "value": "9,400 freelancers"
+        },
+        {
+          "label": "Price from January",
+          "kind": "price",
+          "value": "15 USD"
+        }
+      ]
     }
   },
   "cases": [
@@ -592,6 +657,232 @@
       "sheet": "bottle",
       "text": "Each bottle saves 12 kg of CO2 and weighs 280 grams.",
       "marks": []
+    },
+    {
+      "id": "n-gym-prices",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Climb all day for \u00a314.50, or all month for \u00a359. Shoes and harness included.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-price-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Climb all day for just \u00a312.50. Members pay \u00a359 a month.",
+      "marks": [
+        "\u00a312.50"
+      ]
+    },
+    {
+      "id": "n-gym-openday",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Open day on Saturday, September 18: first climb free, 10am to 4pm.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-openday-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Open day on Saturday 25 September: first climb free, 10am to 4pm.",
+      "marks": [
+        "Saturday 25 September"
+      ]
+    },
+    {
+      "id": "n-gym-students",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Students get 25% off with a valid card. Bring a friend on Tuesdays.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-students-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Students save a third - 33% off with a valid card.",
+      "marks": [
+        "33%"
+      ]
+    },
+    {
+      "id": "n-gym-members",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Join 1,850 climbers and counting. 60 routes, 5 grades, 2 cafes.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-members-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Over 2,500 members already climb with us.",
+      "marks": [
+        "2,500 members"
+      ]
+    },
+    {
+      "id": "n-gym-since",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "North London's hall since 2011. Route setting every 2 weeks.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-since-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Climbing in Kilburn since 2009.",
+      "marks": [
+        "since 2009"
+      ]
+    },
+    {
+      "id": "n-gym-area",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "1,200 square metres of wall, up to 14 m high.",
+      "marks": [
+        "1,200 square metres"
+      ]
+    },
+    {
+      "id": "n-gym-rating",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "Rated 4.6 out of 5 by the people who fall off our walls.",
+      "marks": []
+    },
+    {
+      "id": "n-gym-rating-wrong",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "4.8-star rated and five minutes from the station.",
+      "marks": [
+        "4.8-star"
+      ]
+    },
+    {
+      "id": "n-gym-reviews",
+      "group": "held_out_2",
+      "sheet": "gym",
+      "text": "More than 900 five-star reviews.",
+      "marks": [
+        "900 five-star reviews"
+      ]
+    },
+    {
+      "id": "n-saas-price",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "$15 a month from January. Cancel in two clicks.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-old-price",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Just $12/month, billed monthly. Or $120/year and get 2 months free.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-price-wrong",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Plans start at $9 per month.",
+      "marks": [
+        "$9"
+      ]
+    },
+    {
+      "id": "n-saas-late",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "37% of freelance invoices are paid late. Yours do not have to be.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-late-wrong",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Nearly 40% of freelance invoices are paid late.",
+      "marks": [
+        "40%"
+      ]
+    },
+    {
+      "id": "n-saas-time",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Set it up in 5 minutes. Send your first invoice before lunch. Works on iOS 18 and Android 15.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-invoices",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "1.2M invoices sent. 9,400 freelancers. 0 spreadsheets.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-invoices-wrong",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "2 million invoices sent and 9,400 happy freelancers.",
+      "marks": [
+        "2 million invoices"
+      ]
+    },
+    {
+      "id": "n-saas-savings",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Save 6 hours a week and up to $3,000 a year.",
+      "marks": [
+        "$3,000"
+      ]
+    },
+    {
+      "id": "n-saas-trial",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Try it free for 14 days. No card needed. Top 10 on Product Hunt in 2026.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-until",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Sign up before 31/12 and keep the old price for a year.",
+      "marks": [
+        "31/12"
+      ]
+    },
+    {
+      "id": "n-saas-german",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Rechnungen schreiben ab 12 USD im Monat. 14 Tage kostenlos, schon 9.400 Kunden.",
+      "marks": []
+    },
+    {
+      "id": "n-saas-german-wrong",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "Schon \u00fcber 10.000 Freiberufler nutzen Tally Desk.",
+      "marks": [
+        "10.000 Freiberufler"
+      ]
+    },
+    {
+      "id": "n-saas-share",
+      "group": "held_out_2",
+      "sheet": "saas",
+      "text": "9 out of 10 users would recommend us.",
+      "marks": [
+        "9 out of 10"
+      ]
     }
   ]
 }

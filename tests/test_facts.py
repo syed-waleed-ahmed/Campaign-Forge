@@ -303,6 +303,22 @@ def test_a_figure_that_is_marked_as_right_is_not_replaced(
         )
 
 
+def test_an_older_quantity_can_be_meant_and_older_words_cannot(
+    platform: Platform, campaign_id: str
+) -> None:
+    text = _write(platform, campaign_id, "email", body="Once 24 hours. Tested by nobody.")
+    for draft, old in (
+        (FactDraft(label="Cold", kind=FactKind.NUMBER, value="36 hours"), "24 hours"),
+        (FactDraft(label="Tests", kind=FactKind.CLAIM, value="Tested by us"), "Tested by nobody"),
+    ):
+        platform.facts.add(ME, campaign_id, draft, replaces=old)
+    text = _text(platform, campaign_id, "email")
+    notes = [(note.quote, note.can_accept) for note in text.notes() if note.source == "old_value"]
+    assert notes == [("24 hours", True), ("Tested by nobody", False)]
+    marked = platform.facts.accept(ME, campaign_id, text.item.id, "24 hours")
+    assert _noted(marked, "old_value") == [("old_value", "Tested by nobody")]
+
+
 # --------------------------------------------------------------------------- #
 # Over HTTP
 # --------------------------------------------------------------------------- #

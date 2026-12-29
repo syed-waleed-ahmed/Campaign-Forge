@@ -61,6 +61,7 @@ def test_the_seven_wrong_facts_are_marked_and_the_correct_copy_is_not(
         ("tricky", 0, 0),
         ("model_copy", 3, 3),
         ("held_out", 20, 20),
+        ("held_out_2", 15, 14),
         ("known_miss", 4, 0),
     ],
 )
@@ -193,7 +194,7 @@ def test_a_newer_value_of_the_sheet_wins_over_the_brief() -> None:
     fact = _fact(FactKind.PRICE, "35 EUR", "29 EUR")
     sheet = FactSheet([fact], brief)
     (note,) = sheet.notes({"body": "Now 29 EUR, not 35 EUR."})
-    assert (note.source, note.quote, note.can_accept) == ("old_value", "29 EUR", False)
+    assert (note.source, note.quote, note.can_accept) == ("old_value", "29 EUR", True)
     assert note.message == "An older value of 'Price'. It is now 35 EUR."
     assert [sheet.replaced(known) for known in sheet.given] == [fact]
     # Another fact has the value today, so it is not old.

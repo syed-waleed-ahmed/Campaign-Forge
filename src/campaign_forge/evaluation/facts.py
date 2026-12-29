@@ -152,6 +152,8 @@ class FactSheet:
                 found.append(Finding(figure.start, figure.end, figure.quote, figure, fact))
         if any(figure.unit and figure.kind is FactKind.NUMBER for _, figure in self._former):
             for figure in find_quantities(text):
+                if figure.key in accepted:
+                    continue
                 inside = any(f.start < figure.end and figure.start < f.end for f in figures)
                 fact = self._older(figure)
                 if fact and not inside and not self._backs(self._sheet, figure):
@@ -211,7 +213,9 @@ class FactSheet:
     def note(self, path: str, finding: Finding) -> TextNote:
         if finding.fact is not None:
             message = f"An older value of {finding.fact.label!r}. It is now {finding.fact.value}."
-            return TextNote("old_value", path, finding.quote, message)
+            # "It was 29 EUR" can be meant. The words of an older claim cannot be told apart.
+            is_figure = finding.figure is not None
+            return TextNote("old_value", path, finding.quote, message, can_accept=is_figure)
         assert finding.figure is not None
         one, many = _NAMES[finding.figure.kind]
         kind = finding.figure.kind
