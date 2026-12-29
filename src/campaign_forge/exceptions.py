@@ -184,7 +184,7 @@ class RunStateError(CampaignForgeError):
 
 
 class NotFoundError(CampaignForgeError):
-    """Base class for an unknown run, workflow, agent, brand or memory document."""
+    """Base class for an unknown run, workflow, agent, campaign, brand or memory document."""
 
 
 class CapacityError(CampaignForgeError):
@@ -205,6 +205,27 @@ class RunStoreError(CampaignForgeError):
 
 class ToolError(CampaignForgeError):
     """Raised when a research tool cannot return evidence (network, policy, limits)."""
+
+
+class StorageError(CampaignForgeError):
+    """Raised when the campaign database cannot be used (locked, full, damaged, or written
+    by a newer version), or when upgrading it failed. A failed upgrade changes nothing."""
+
+
+class ConflictError(CampaignForgeError):
+    """Raised when something changed since the caller read it, so a write is refused."""
+
+
+class IncompleteBriefError(CampaignForgeError):
+    """Raised when a plan is asked for a brief that still has gaps.
+
+    Attributes:
+        problems: Every field that is missing.
+    """
+
+    def __init__(self, missing: list[str]) -> None:
+        self.problems = [f"{name}: missing" for name in missing]
+        super().__init__("The brief is not complete: " + ", ".join(missing) + ".")
 
 
 class MemoryStoreError(CampaignForgeError):

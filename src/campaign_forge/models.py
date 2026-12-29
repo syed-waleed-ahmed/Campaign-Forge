@@ -42,6 +42,21 @@ def slugify(value: str, *, max_length: int = 60) -> str:
     return slug or "campaign"
 
 
+def split_channels(value: object) -> list[str]:
+    """Channels from a list or a comma-separated string: trimmed, no blanks, no repeats."""
+    if isinstance(value, str):
+        items = value.split(",")
+    elif isinstance(value, (list, tuple)):
+        items = [str(item) for item in value]
+    else:
+        raise TypeError("channels must be a list of strings or a comma-separated string")
+    unique: dict[str, str] = {}
+    for item in items:
+        if name := item.strip():
+            unique.setdefault(name.lower(), name)
+    return list(unique.values())
+
+
 class CampaignBrief(BaseModel):
     """The user-supplied input that drives a campaign generation run."""
 
@@ -58,21 +73,7 @@ class CampaignBrief(BaseModel):
     @classmethod
     def _coerce_channels(cls, value: object) -> list[str]:
         """Accept a list or a comma-separated string; trim, drop blanks, dedupe."""
-        if isinstance(value, str):
-            items = value.split(",")
-        elif isinstance(value, (list, tuple)):
-            items = [str(item) for item in value]
-        else:
-            raise TypeError("channels must be a list of strings or a comma-separated string")
-
-        seen: set[str] = set()
-        cleaned: list[str] = []
-        for item in items:
-            normalised = item.strip()
-            key = normalised.lower()
-            if normalised and key not in seen:
-                seen.add(key)
-                cleaned.append(normalised)
+        cleaned = split_channels(value)
         if not cleaned:
             raise ValueError("At least one non-empty channel is required.")
         return cleaned

@@ -1,0 +1,579 @@
+"""Campaigns, the runs that generate for them, and their content versions.
+
+Every query filters on the scope, also where an id alone would find the row. Every string is
+redacted before it is stored. A write that depends on what the caller read says so
+(``revision`` or ``base``) and is refused with :class:`ConflictError` if that is out of date.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from pydantic import ValidationError
+
+from ..domain.artifacts import Artifact
+from ..domain.campaign import (
+    BriefDraft,
+    Campaign,
+    CampaignRun,
+    CampaignStatus,
+    ContentItem,
+    ContentVersion,
+    VersionOrigin,
+)
+from ..domain.scope import Scope
+from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
+from .database import Database, now
+
+MAX_CAMPAIGNS_PER_SCOPE = 1000
+MAX_VERSIONS_PER_ITEM = 500
+
+
+@dataclass(frozen=True)
+class Output:
+    """A finished output of a run, ready to become a version."""
+
+    name: str
+    artifact: Artifact
+
+
+@dataclass(frozen=True)
+class CampaignRow:
+    """A line of the campaign table: the campaign, its last run and its content in numbers."""
+
+    campaign: Campaign
+    run: CampaignRun | None
+    items: int
+    #: Items whose newest version was written from another brief than the current one.
+    outdated: int
+
+
+@dataclass(frozen=True)
+class CampaignPage:
+    rows: list[CampaignRow]
+    #: Where the next page starts, or ``None`` on the last one.
+    next: tuple[str, str] | None
+
+
+class CampaignStore:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    # ------------------------------------------------------------------ #
+    # Campaigns
+    # ------------------------------------------------------------------ #
+    def create(self, scope: Scope, *, name: str, workflow: str, brief: BriefDraft) -> Campaign:
+        moment = now()
+        campaign_id = f"cmp-{uuid.uuid4().hex[:12]}"
+        with self._database.write() as conn:
+            (count,) = conn.execute(
+                "SELECT count(*) FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
+            ).fetchone()
+            if count >= MAX_CAMPAIGNS_PER_SCOPE:
+                raise CapacityError(f"You already have {count} campaigns, which is the limit.")
+            conn.execute(
+                "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+                "skip_steps_json, revision, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, '[]', 1, ?, ?)",
+                (
+                    campaign_id,
+                    *_owner(scope),
+                    self._database.clean(name),
+                    workflow,
+                    CampaignStatus.DRAFT.value,
+                    self._json(brief),
+                    moment,
+                    moment,
+                ),
+            )
+        return self.get(scope, campaign_id)
+
+    def get(self, scope: Scope, campaign_id: str) -> Campaign:
+        with self._database.read() as conn:
+            return _campaign(self._campaign_row(conn, scope, campaign_id))
+
+    def update(
+        self,
+        scope: Scope,
+        campaign_id: str,
+        *,
+        revision: int,
+        name: str,
+        workflow: str,
+        brief: BriefDraft,
+        skip_steps: Sequence[str],
+    ) -> Campaign:
+        """Replace what a person can change. Nothing is written if nothing differs.
+
+        Raises:
+            ConflictError: if ``revision`` is not the current one.
+        """
+        values = (
+            self._database.clean(name),
+            workflow,
+            self._json(brief),
+            json.dumps(list(skip_steps)),
+        )
+        with self._database.write() as conn:
+            row = self._campaign_row(conn, scope, campaign_id)
+            _check_revision(row, revision)
+            before = (row["name"], row["workflow"], row["brief_json"], row["skip_steps_json"])
+            if before != values:
+                conn.execute(
+                    "UPDATE campaigns SET name = ?, workflow = ?, brief_json = ?, "
+                    "skip_steps_json = ?, revision = revision + 1, updated_at = ? "
+                    "WHERE id = ? AND org_id = ? AND user_id = ?",
+                    (*values, now(), campaign_id, *_owner(scope)),
+                )
+                row = self._campaign_row(conn, scope, campaign_id)
+            return _campaign(row)
+
+    def page(
+        self, scope: Scope, *, limit: int, after: tuple[str, str] | None = None
+    ) -> CampaignPage:
+        """Campaigns, last changed first. ``after`` is the ``next`` of the page before."""
+        # The position is (updated_at, id): two campaigns can change in the same moment.
+        position = "AND (updated_at, id) < (?, ?) " if after else ""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM campaigns WHERE org_id = ? AND user_id = ? "
+                f"{position}ORDER BY updated_at DESC, id DESC LIMIT ?",
+                (*_owner(scope), *(after or ()), limit + 1),
+            ).fetchall()
+            more = len(rows) > limit
+            campaigns = [_campaign(row) for row in rows[:limit]]
+            runs = self._latest_runs(conn, scope, [c.id for c in campaigns])
+            digests = self._latest_digests(conn, scope, [c.id for c in campaigns])
+        result = []
+        for campaign in campaigns:
+            written_from = digests.get(campaign.id, [])
+            current = campaign.brief.digest()
+            outdated = sum(digest != current for digest in written_from)
+            result.append(CampaignRow(campaign, runs.get(campaign.id), len(written_from), outdated))
+        last = rows[limit - 1] if more else None
+        return CampaignPage(result, (last["updated_at"], last["id"]) if last else None)
+
+    @staticmethod
+    def _latest_digests(
+        conn: sqlite3.Connection, scope: Scope, campaign_ids: Sequence[str]
+    ) -> dict[str, list[str]]:
+        """For each campaign, the brief digest of the newest version of every item."""
+        rows = conn.execute(
+            "SELECT i.campaign_id, v.brief_digest, max(v.number) "
+            "FROM content_items AS i JOIN content_versions AS v ON v.item_id = i.id "
+            "WHERE i.org_id = ? AND i.user_id = ? AND v.org_id = ? AND v.user_id = ? "
+            f"AND i.campaign_id IN ({_marks(campaign_ids)}) GROUP BY i.id",
+            (*_owner(scope), *_owner(scope), *campaign_ids),
+        ).fetchall()
+        digests: dict[str, list[str]] = {}
+        for row in rows:  # SQLite takes the other columns from the row with the max()
+            digests.setdefault(row["campaign_id"], []).append(row["brief_digest"])
+        return digests
+
+    # ------------------------------------------------------------------ #
+    # Runs
+    # ------------------------------------------------------------------ #
+    def link_run(
+        self, scope: Scope, campaign_id: str, run_id: str, *, revision: int, status: str
+    ) -> CampaignRun:
+        """Record the run that is about to start, so its results are found after a crash.
+
+        Raises:
+            ConflictError: if the campaign changed since ``revision``, or its last run is
+                not over.
+        """
+        with self._database.write() as conn:
+            row = self._campaign_row(conn, scope, campaign_id)
+            _check_revision(row, revision)
+            last = self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
+            if last is not None and not last.settled:
+                raise ConflictError("This campaign has a run that is not over yet.")
+            conn.execute(
+                "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
+                "status, settled, started_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+                (
+                    run_id,
+                    *_owner(scope),
+                    campaign_id,
+                    _campaign(row).brief.digest(),
+                    status,
+                    now(),
+                ),
+            )
+            conn.execute(
+                "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                (now(), campaign_id, *_owner(scope)),
+            )
+            return self._latest_runs(conn, scope, [campaign_id])[campaign_id]
+
+    def unlink_run(self, scope: Scope, run_id: str) -> None:
+        """Forget a run that could not start."""
+        with self._database.write() as conn:
+            conn.execute(
+                "DELETE FROM campaign_runs WHERE run_id = ? AND org_id = ? AND user_id = ?",
+                (run_id, *_owner(scope)),
+            )
+
+    def set_status(self, scope: Scope, campaign_id: str, status: CampaignStatus) -> None:
+        with self._database.write() as conn:
+            self._campaign_row(conn, scope, campaign_id)
+            conn.execute(
+                "UPDATE campaigns SET status = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                (status.value, campaign_id, *_owner(scope)),
+            )
+
+    def latest_run(self, scope: Scope, campaign_id: str) -> CampaignRun | None:
+        with self._database.read() as conn:
+            return self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
+
+    def run(self, scope: Scope, run_id: str) -> CampaignRun | None:
+        """The campaign's side of a run, or ``None`` if no campaign started it."""
+        with self._database.read() as conn:
+            row = conn.execute(
+                "SELECT * FROM campaign_runs WHERE run_id = ? AND org_id = ? AND user_id = ?",
+                (run_id, *_owner(scope)),
+            ).fetchone()
+        return None if row is None else _run(row)
+
+    @staticmethod
+    def _latest_runs(
+        conn: sqlite3.Connection, scope: Scope, campaign_ids: Sequence[str]
+    ) -> dict[str, CampaignRun]:
+        rows = conn.execute(
+            "SELECT * FROM campaign_runs WHERE org_id = ? AND user_id = ? "
+            f"AND campaign_id IN ({_marks(campaign_ids)}) ORDER BY started_at, rowid",
+            (*_owner(scope), *campaign_ids),
+        ).fetchall()
+        return {row["campaign_id"]: _run(row) for row in rows}  # the last one wins
+
+    def adopt(
+        self,
+        scope: Scope,
+        run: CampaignRun,
+        outputs: Iterable[Output],
+        *,
+        status: str,
+        settled: bool,
+    ) -> CampaignRun:
+        """Turn a run's finished outputs into versions, and note how far the run is.
+
+        Repeating it changes nothing: an output that is a version already is skipped.
+        """
+        outputs = list(outputs)
+        with self._database.read() as conn:
+            known = self._adopted(conn, scope, run.run_id)
+        new = [output for output in outputs if output.artifact.id not in known]
+        if not new and (run.status, run.settled) == (status, settled):
+            return run
+        with self._database.write() as conn:
+            self._campaign_row(conn, scope, run.campaign_id)
+            known = self._adopted(conn, scope, run.run_id)  # another reader may have been first
+            for output in new:
+                if output.artifact.id not in known:
+                    item_id = self._item_for(conn, scope, run.campaign_id, output)
+                    self._insert_version(
+                        conn,
+                        scope,
+                        item_id,
+                        output.artifact,
+                        origin=VersionOrigin.GENERATED,
+                        brief_digest=run.brief_digest,
+                        run_id=run.run_id,
+                        output_id=output.artifact.id,
+                    )
+            conn.execute(
+                "UPDATE campaign_runs SET status = ?, settled = ? "
+                "WHERE run_id = ? AND org_id = ? AND user_id = ?",
+                (status, int(settled), run.run_id, *_owner(scope)),
+            )
+            conn.execute(
+                "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                (now(), run.campaign_id, *_owner(scope)),
+            )
+        return run.model_copy(update={"status": status, "settled": settled})
+
+    @staticmethod
+    def _adopted(conn: sqlite3.Connection, scope: Scope, run_id: str) -> set[str]:
+        rows = conn.execute(
+            "SELECT output_id FROM content_versions "
+            "WHERE run_id = ? AND org_id = ? AND user_id = ? AND output_id IS NOT NULL",
+            (run_id, *_owner(scope)),
+        ).fetchall()
+        return {row["output_id"] for row in rows}
+
+    # ------------------------------------------------------------------ #
+    # Content
+    # ------------------------------------------------------------------ #
+    def items(self, scope: Scope, campaign_id: str) -> list[tuple[ContentItem, ContentVersion]]:
+        """The campaign's items in the order they were first written, each with its newest
+        version."""
+        with self._database.read() as conn:
+            self._campaign_row(conn, scope, campaign_id)
+            rows = conn.execute(
+                "SELECT * FROM content_items WHERE campaign_id = ? AND org_id = ? AND user_id = ? "
+                "ORDER BY created_at, rowid",
+                (campaign_id, *_owner(scope)),
+            ).fetchall()
+            return [(_item(row), self._newest(conn, scope, row["id"])) for row in rows]
+
+    def item(self, scope: Scope, campaign_id: str, item_id: str) -> ContentItem:
+        with self._database.read() as conn:
+            return _item(self._item_row(conn, scope, campaign_id, item_id))
+
+    def versions(self, scope: Scope, item: ContentItem) -> list[ContentVersion]:
+        """Every version of the item, newest first."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM content_versions WHERE item_id = ? AND org_id = ? AND user_id = ? "
+                "ORDER BY number DESC",
+                (item.id, *_owner(scope)),
+            ).fetchall()
+        return [_version(row) for row in rows]
+
+    def version(self, scope: Scope, item: ContentItem, number: int | None = None) -> ContentVersion:
+        """One version of the item, or its newest."""
+        with self._database.read() as conn:
+            if number is None:
+                return self._newest(conn, scope, item.id)
+            row = conn.execute(
+                "SELECT * FROM content_versions "
+                "WHERE item_id = ? AND number = ? AND org_id = ? AND user_id = ?",
+                (item.id, number, *_owner(scope)),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Version {number} not found.")
+        return _version(row)
+
+    def add_version(
+        self,
+        scope: Scope,
+        item: ContentItem,
+        artifact: Artifact,
+        *,
+        base: int,
+        origin: VersionOrigin,
+        brief_digest: str,
+        restored_from: int | None = None,
+        note: str = "",
+    ) -> ContentVersion:
+        """Append a version that a person wrote on top of version ``base``.
+
+        Raises:
+            ConflictError: if ``base`` is not the newest version.
+        """
+        with self._database.write() as conn:
+            self._item_row(conn, scope, item.campaign_id, item.id)
+            newest = self._newest(conn, scope, item.id).number
+            if newest != base:
+                raise ConflictError(
+                    f"Version {newest} was saved after you opened version {base}. "
+                    "Your text was not saved."
+                )
+            self._insert_version(
+                conn,
+                scope,
+                item.id,
+                artifact,
+                origin=origin,
+                brief_digest=brief_digest,
+                restored_from=restored_from,
+                note=note,
+            )
+            conn.execute(
+                "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                (now(), item.campaign_id, *_owner(scope)),
+            )
+            return self._newest(conn, scope, item.id)
+
+    def _item_for(
+        self, conn: sqlite3.Connection, scope: Scope, campaign_id: str, output: Output
+    ) -> str:
+        """The item that this output fills, created the first time."""
+        row = conn.execute(
+            "SELECT id FROM content_items "
+            "WHERE campaign_id = ? AND name = ? AND kind = ? AND org_id = ? AND user_id = ?",
+            (campaign_id, output.name, output.artifact.kind, *_owner(scope)),
+        ).fetchone()
+        if row is not None:
+            return str(row["id"])
+        item_id = f"itm-{uuid.uuid4().hex[:12]}"
+        conn.execute(
+            "INSERT INTO content_items (id, org_id, user_id, campaign_id, name, kind, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (item_id, *_owner(scope), campaign_id, output.name, output.artifact.kind, now()),
+        )
+        return item_id
+
+    def _insert_version(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        item_id: str,
+        artifact: Artifact,
+        *,
+        origin: VersionOrigin,
+        brief_digest: str,
+        run_id: str | None = None,
+        output_id: str | None = None,
+        restored_from: int | None = None,
+        note: str = "",
+    ) -> None:
+        (last,) = conn.execute(
+            "SELECT coalesce(max(number), 0) FROM content_versions "
+            "WHERE item_id = ? AND org_id = ? AND user_id = ?",
+            (item_id, *_owner(scope)),
+        ).fetchone()
+        if last >= MAX_VERSIONS_PER_ITEM:
+            raise CapacityError(f"This text already has {last} versions, which is the limit.")
+        conn.execute(
+            "INSERT INTO content_versions (item_id, number, org_id, user_id, artifact_json, "
+            "origin, brief_digest, run_id, output_id, restored_from, note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                item_id,
+                last + 1,
+                *_owner(scope),
+                self._json(artifact),
+                origin.value,
+                brief_digest,
+                run_id,
+                output_id,
+                restored_from,
+                self._database.clean(note),
+                now(),
+            ),
+        )
+
+    @staticmethod
+    def _newest(conn: sqlite3.Connection, scope: Scope, item_id: str) -> ContentVersion:
+        row = conn.execute(
+            "SELECT * FROM content_versions WHERE item_id = ? AND org_id = ? AND user_id = ? "
+            "ORDER BY number DESC LIMIT 1",
+            (item_id, *_owner(scope)),
+        ).fetchone()
+        return _version(row)  # an item is created together with its first version
+
+    # ------------------------------------------------------------------ #
+    # Deletion
+    # ------------------------------------------------------------------ #
+    def count(self, scope: Scope) -> int:
+        with self._database.read() as conn:
+            (count,) = conn.execute(
+                "SELECT count(*) FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
+            ).fetchone()
+        return int(count)
+
+    def delete_scope(self, scope: Scope) -> int:
+        """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
+        with self._database.write() as conn:
+            for table in ("content_versions", "content_items", "campaign_runs", "browser_sessions"):
+                conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
+            deleted = conn.execute(
+                "DELETE FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
+            ).rowcount
+        return int(deleted)
+
+    # ------------------------------------------------------------------ #
+    # Internals
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def _campaign_row(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> sqlite3.Row:
+        row: sqlite3.Row | None = conn.execute(
+            "SELECT * FROM campaigns WHERE id = ? AND org_id = ? AND user_id = ?",
+            (campaign_id, *_owner(scope)),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Campaign {campaign_id!r} not found.")
+        return row
+
+    @staticmethod
+    def _item_row(
+        conn: sqlite3.Connection, scope: Scope, campaign_id: str, item_id: str
+    ) -> sqlite3.Row:
+        row: sqlite3.Row | None = conn.execute(
+            "SELECT * FROM content_items "
+            "WHERE id = ? AND campaign_id = ? AND org_id = ? AND user_id = ?",
+            (item_id, campaign_id, *_owner(scope)),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Content {item_id!r} not found.")
+        return row
+
+    def _json(self, value: BriefDraft | Artifact) -> str:
+        clean = self._database.clean(value.model_dump(mode="json"))
+        try:
+            type(value).model_validate(clean)
+        except ValidationError:  # "[REDACTED]" can be longer than the secret it replaces
+            raise ConfigurationError(
+                "A field with a key or password in it is too long. Remove the key."
+            ) from None
+        return json.dumps(clean)
+
+
+def _owner(scope: Scope) -> tuple[str, str]:
+    return scope.org_id, scope.user_id
+
+
+def _marks(values: Sequence[str]) -> str:
+    return ", ".join("?" for _ in values)
+
+
+def _check_revision(row: sqlite3.Row, revision: int) -> None:
+    if row["revision"] != revision:
+        raise ConflictError(
+            f"The campaign was changed after you opened it (revision {row['revision']}, "
+            f"yours is {revision}). Your change was not saved."
+        )
+
+
+def _campaign(row: sqlite3.Row) -> Campaign:
+    return Campaign(
+        id=row["id"],
+        name=row["name"],
+        workflow=row["workflow"],
+        status=CampaignStatus(row["status"]),
+        brief=BriefDraft.model_validate_json(row["brief_json"]),
+        skip_steps=tuple(json.loads(row["skip_steps_json"])),
+        revision=row["revision"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
+def _run(row: sqlite3.Row) -> CampaignRun:
+    return CampaignRun(
+        run_id=row["run_id"],
+        campaign_id=row["campaign_id"],
+        brief_digest=row["brief_digest"],
+        status=row["status"],
+        settled=bool(row["settled"]),
+        started_at=row["started_at"],
+    )
+
+
+def _item(row: sqlite3.Row) -> ContentItem:
+    return ContentItem(
+        id=row["id"],
+        campaign_id=row["campaign_id"],
+        name=row["name"],
+        kind=row["kind"],
+        created_at=row["created_at"],
+    )
+
+
+def _version(row: sqlite3.Row) -> ContentVersion:
+    return ContentVersion(
+        item_id=row["item_id"],
+        number=row["number"],
+        artifact=Artifact.model_validate_json(row["artifact_json"]),
+        origin=VersionOrigin(row["origin"]),
+        brief_digest=row["brief_digest"],
+        run_id=row["run_id"],
+        restored_from=row["restored_from"],
+        note=row["note"],
+        created_at=row["created_at"],
+    )
