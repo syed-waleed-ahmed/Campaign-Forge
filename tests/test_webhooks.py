@@ -473,7 +473,7 @@ def test_sending_at_approval_is_off_unless_it_is_turned_on(
 
     world.take_back()
     monkeypatch.setattr(DeliveryStore, "add", full)
-    assert world.approve() > world.approved_at
+    assert world.approve() >= world.approved_at  # the clock of Windows moves in steps of 16 ms
     assert "could not be queued" in caplog.text
 
 
