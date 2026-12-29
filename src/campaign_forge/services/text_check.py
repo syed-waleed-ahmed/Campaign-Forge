@@ -21,7 +21,7 @@ from ..domain.language import LANGUAGES, language_name
 from ..domain.notes import RuleState, TextNote
 from ..domain.wording import find_phrase
 
-#: How much of a field a note about its language quotes.
+#: How much of a field a note about the whole field quotes.
 _QUOTE_WORDS = 8
 
 
@@ -99,10 +99,15 @@ def brief_notes(
         yield TextNote(
             "language",
             place,
-            " ".join(fields[place].split(" ")[:_QUOTE_WORDS]),
+            first_words(fields[place]),
             f"This looks like {language_name(other)}. The brief asked for "
             f"{language_name(language)}.",
         )
+
+
+def first_words(text: str) -> str:
+    """The start of a field, for a note about all of it."""
+    return " ".join(text.split(" ")[:_QUOTE_WORDS])
 
 
 def key_messages(data: Mapping[str, Any], brief: BriefDraft) -> tuple[KeyMessage, ...]:

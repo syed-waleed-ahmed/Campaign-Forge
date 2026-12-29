@@ -35,6 +35,8 @@
 | instagram | 40% | EUR 3,600 | Shows the bottle on a normal working day | Visits to the product page |
 | google search | 20% | EUR 2,400 | Is there when somebody looks for a steel bottle | Orders; Cost of an order |
 
+Effort is work and not money: a channel can take a large share of it and cost nothing.
+
 **Phases:**
 
 1. **Launch** (2 wk): Say that it exists

@@ -10,11 +10,10 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from typing import Any, NamedTuple
 
 from ..agents.fields import is_content
-from .compare import field_pairs
+from .compare import field_pairs, opcodes
 
 _WORD_RE = re.compile(r"\w+(?:['\u2019-]\w+)*")
 #: A word between spaces, with nothing around it but the punctuation of a sentence. A part of
@@ -88,7 +87,7 @@ def corrections(steps: Iterable[tuple[Mapping[str, Any], Mapping[str, Any]]]) ->
             if old == new or not is_content(path):
                 continue
             gone, come = keys_of(old), keys_of(new)
-            for op, a, b, c, d in _opcodes(gone, come):
+            for op, a, b, c, d in opcodes(gone, come):
                 if op == "replace":
                     pair = (tuple(gone[a:b]), tuple(come[c:d]))
                     found += [(first, pair[1]) for first, last in found if last == pair[0]]
@@ -114,7 +113,7 @@ def compare_words(
             continue
         new = keys_of(after)
         words: list[Word] = []
-        for op, a, b, c, d in _opcodes(old, new):
+        for op, a, b, c, d in opcodes(old, new):
             if op == "equal":
                 kept += b - a
                 continue
@@ -161,7 +160,3 @@ def _find(words: Sequence[str], part: Sequence[str]) -> int | None:
         if tuple(words[start : start + len(part)]) == tuple(part):
             return start
     return None
-
-
-def _opcodes(old: Sequence[str], new: Sequence[str]) -> Sequence[tuple[str, int, int, int, int]]:
-    return SequenceMatcher(None, old, new, autojunk=False).get_opcodes()

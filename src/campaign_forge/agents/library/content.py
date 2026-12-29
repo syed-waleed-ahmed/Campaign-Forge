@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
 
-from ...core.agent import AgentCategory
+from ...core.agent import AgentCategory, AgentOutput
+from ...core.context import RunContext
 from ...domain.artifacts import Artifact
+from ...domain.refine import CHANGE_INPUT
 from ...models import CampaignBrief
 from ..brief_rules import SCHEDULED, SELLING
+from ..channels import ASKED_CHANNELS, ad_channels, channel_note, social_channels
 from ..schemas import (
     ADS_KIND,
     CORE_COPY_KIND,
@@ -21,7 +24,6 @@ from ..schemas import (
     CoreCopy,
     EmailSequence,
     SocialCalendar,
-    ad_channels,
     calendar_weeks,
     last_send_day,
     platform_key,
@@ -40,9 +42,31 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    named,
     product_rule,
     with_options,
 )
+
+
+def own_point(item: str) -> str:
+    """Against the same text in every item: with few facts, a model puts all of them into each."""
+    return (
+        f"Each {item} makes one point of its own and leaves out the facts that this point does "
+        "not need."
+    )
+
+
+def from_the_reader(item: str) -> str:
+    """What an email is made of when the product has few facts: the day of its reader."""
+    return (
+        f"For each {item}, first take one given fact. Then look in the brief and the audience "
+        "research for the moment in the reader's day where exactly this fact helps, and tell what "
+        "happens there. A problem that no fact answers stays out: if nothing is given about "
+        "noise, do not mention noise. A warranty is a promise to repair or replace, and no proof "
+        f"that something lasts. Every {item} begins in its own way: with the fact, with a short "
+        "statement or with a question, and never with 'When you'. Show the effect as a part of "
+        "the scene, without 'That means'. Do not invent numbers or results of readers."
+    )
 
 
 def _limits_text(channels: list[str]) -> str:
@@ -57,6 +81,19 @@ def _limits_text(channels: list[str]) -> str:
         )
         lines.append(f"- {channel}: {rules}")
     return "Platform limits:\n" + "\n".join(lines) if lines else ""
+
+
+def _asked(
+    inputs: Mapping[str, Artifact], choose: Callable[[Sequence[str]], list[str]], what: str
+) -> dict[str, Any]:
+    """The channels of a writer as a rule for its answer, and a note about the others."""
+    if CHANGE_INPUT in inputs:  # the text can have others, and the user can ask for one
+        return {}
+    channels = brief_of(inputs).channels
+    chosen = choose(channels)
+    note = channel_note(channels, chosen, what)
+    asked = [named(channel) for channel in chosen]
+    return {"validation_context": {ASKED_CHANNELS: asked}, "notes": [note] if note else []}
 
 
 class CopywriterAgent(StructuredAgent):
@@ -93,9 +130,9 @@ class CopywriterAgent(StructuredAgent):
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'positioning', 'audience')}\n\n"
-            f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
+            f"Task: write the campaign's core copy in a {named(brief.tone)} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
-            f"action. Mention {brief.product_name} by name. "
+            f"action. Mention {named(brief.product_name)} by name. "
             f"{product_rule('the brief')}"
         )
 
@@ -125,15 +162,20 @@ class AdCopyAgent(StructuredAgent):
     )
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
-        channels = ad_channels(brief_of(inputs).channels)
+        channels = [named(c) for c in ad_channels(brief_of(inputs).channels)]
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"{_limits_text(channels)}\n\n"
-            f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
-            "Keep the core message consistent but adapt the format to each platform. "
+            "Task: write 2 ad variants for each of these channels and for no other: "
+            f"{', '.join(channels)}. "
+            "Keep the core message consistent but adapt the format to each platform. The two ads "
+            f"for a channel make different points. {own_point('ad')} "
             f"{product_rule('the brief and the core copy')}"
         )
+
+    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
+        return self.produce(inputs, ctx, **_asked(inputs, ad_channels, "ads"))
 
     def notes(self, value: Any) -> tuple[str, ...]:
         warnings = sum(len(v.warnings) for v in value.variants)
@@ -167,15 +209,20 @@ class SocialMediaAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         weeks = calendar_weeks(brief.duration_weeks)
+        channels = [named(c) for c in social_channels(brief.channels)]
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"Task: plan a {weeks}-week social calendar with 5-8 posts across these channels "
-            f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
+            f"and no other: {', '.join(channels)}. Use day numbers 1-{weeks * 7}, "
             "vary the formats (post, reel, story, carousel, thread), keep captions under 220 "
             "characters and X posts under 280, and use at most 4 hashtags per post. "
+            f"{own_point('post')} "
             f"{product_rule('the brief and the core copy')}"
         )
+
+    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
+        return self.produce(inputs, ctx, **_asked(inputs, social_channels, "posts"))
 
     def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
         weeks = calendar_weeks(given.get("duration_weeks"))
@@ -221,7 +268,9 @@ class EmailMarketingAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'audience')}\n\n"
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "
-            "under 90 characters, a body under 90 words, and a call to action. "
+            "under 90 characters, a body of 40 to 90 words, and a call to action. "
+            f"{own_point('email')} No body repeats another one or the core copy. "
+            f"{from_the_reader('body')} "
             f"{product_rule('the brief and the core copy')}"
         )
 

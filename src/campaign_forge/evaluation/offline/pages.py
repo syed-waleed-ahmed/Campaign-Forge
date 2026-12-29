@@ -6,6 +6,7 @@ import re
 from urllib.parse import urlsplit
 
 from ...providers.base import CompletionRequest
+from ...security.url_safety import UnsafeURLError
 from .request import prompt_of
 
 _SAMPLE = "Simulated page of {site}. Nothing was read from the website."
@@ -16,7 +17,10 @@ class OfflinePages:
     """Reads no website. It answers every address with the same short sample page."""
 
     def fetch_text(self, url: str) -> tuple[str, str, str]:
-        site = (urlsplit(url).hostname or "example.org").removeprefix("www.")
+        try:
+            site = (urlsplit(url).hostname or "example.org").removeprefix("www.")
+        except ValueError as exc:
+            raise UnsafeURLError(f"Invalid URL: {exc}") from exc
         text = _SAMPLE.format(site=site) + " We make things that last. We talk plainly."
         return url, f"Simulated page of {site}", text
 

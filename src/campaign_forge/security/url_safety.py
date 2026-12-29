@@ -55,6 +55,7 @@ def _is_public(address: str) -> bool:
         or ip.is_multicast
         or ip.is_reserved
         or ip.is_unspecified
+        or getattr(ip, "is_site_local", False)  # fec0::/10, the older private addresses
         or not ip.is_global
     )
 

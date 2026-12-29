@@ -542,8 +542,8 @@ def test_the_offline_demo_does_not_pass_english_off_as_another_language() -> Non
     _, record = _run("email-sequence", _brief(language="de"))
     email = next(a for a in record.artifacts.values() if a.kind == EMAIL_KIND)
     first = email.data["emails"][0]
-    assert first["body"] == "EcoSip Bottle (German text)"
-    assert first["call_to_action"] == "(German text)"  # where the whole does not fit
+    assert re.fullmatch(r"EcoSip Bottle \(German text \d+\)", first["body"])
+    assert re.fullmatch(r"\(German text \d+\)", first["call_to_action"])  # no room for the rest
     assert EmailSequence.model_validate(email.data)
 
 

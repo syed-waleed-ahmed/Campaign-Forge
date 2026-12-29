@@ -7,10 +7,18 @@ from typing import Literal
 
 #: Which check wrote the note: a risky phrase, words that the brief excludes, a field in another
 #: language than the brief asked for, a figure that no fact backs, a figure that is the old value
-#: of a fact, an absolute property that no fact backs, a gap that nobody filled in, or a word
-#: that the brand never uses.
+#: of a fact, an absolute property that no fact backs, a gap that nobody filled in, a word that
+#: the brand never uses, or an item that says the same as an earlier one.
 NoteSource = Literal[
-    "claim", "exclusion", "language", "figure", "old_value", "property", "placeholder", "brand"
+    "claim",
+    "exclusion",
+    "language",
+    "figure",
+    "old_value",
+    "property",
+    "placeholder",
+    "brand",
+    "repeat",
 ]
 #: What can be wrong with a claim. ``targeting`` and ``other`` come only from a model.
 SafetyCategory = Literal[

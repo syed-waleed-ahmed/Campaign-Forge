@@ -190,7 +190,10 @@ function Values({ settings }: { settings: Settings }) {
           <dt>
             Requests to this server <Name>CF_API_RATE_LIMIT</Name>
           </dt>
-          <dd>{NUMBER.format(server.requests_per_minute)} a minute for each user</dd>
+          <dd>
+            {NUMBER.format(server.requests_per_minute)} a minute with an API key,{" "}
+            {NUMBER.format(server.browser_requests_per_minute)} in this app
+          </dd>
           <dt>
             Starts of a run <Name>CF_API_RUN_LIMIT</Name>
           </dt>

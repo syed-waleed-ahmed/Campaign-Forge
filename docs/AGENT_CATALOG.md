@@ -64,14 +64,14 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | Agent | Output | What it does |
 | --- | --- | --- |
 | `copywriter` | `content.core_copy@1` | Tagline, primary message, headlines, body copy, call to action |
-| `ad_copy` | `content.ads@1` | Ad variants per platform, for at most six channels. Code checks each platform's character limits (ADR-027). |
-| `social_media` | `content.social@1` | Posts per platform in a calendar. Code computes the weeks and the order. |
+| `ad_copy` | `content.ads@1` | Ad variants for the channels of the brief that sell ads, at most six (ADR-058). Code checks each platform's character limits (ADR-027). |
+| `social_media` | `content.social@1` | Posts for the social networks of the brief in a calendar (ADR-058). Code computes the weeks and the order. |
 | `email_marketing` | `content.email_sequence@1` | Subject, preview text, body, call to action and send day of each email |
 | `landing_page` | `content.landing_page@1` | Hero, benefits, proof, FAQ, call to action. The agent may write testimonials and statistics only as bracketed placeholders; a person puts the real ones there. |
 | `product_description` | `content.product_descriptions@1` | Title, short and long descriptions, bullets, SEO title and meta description within marketplace limits |
 | `repurposer` | `content.repurposed@1` | The core copy, or the user's own text, in other formats within each platform's limits |
 | `blog_writer` | `content.article@1` | A long article: one call for the outline, then one per section, so each call fits a free tier's output cap |
-| `option_writer` | `content.options@1` | 2 to 5 versions of one part of a text, such as a subject line or an ad, to choose from. Code drops the ones that repeat a text, are over a limit or off brand (ADR-061). |
+| `option_writer` | `content.options@1` | 2 to 5 versions of one part of a text, such as a subject line or an ad, to choose from. Code drops the ones that say the same as the text or each other, are over a limit or off brand (ADR-061). |
 
 A person can ask every agent of this table except `blog_writer` and `option_writer`, and the art director, to change its text or one part of it (ADR-061).
 

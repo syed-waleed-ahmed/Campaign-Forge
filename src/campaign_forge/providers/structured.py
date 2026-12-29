@@ -49,7 +49,8 @@ def run_structured(
     A contract made of independent items (ads, posts) refuses an answer with one item over
     a hard limit, so the model is asked to shorten it. When no repair is left, the answers
     are validated once more, newest first, and such a contract keeps the items that fit
-    and lists the ones it left out. Every other contract fails again as before.
+    and lists the ones it left out. A text whose items only repeat each other is kept as it is.
+    Every other contract fails again as before.
 
     Raises:
         OutputParsingError: if no attempt produced valid output.

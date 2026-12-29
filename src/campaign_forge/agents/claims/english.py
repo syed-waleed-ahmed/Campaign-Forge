@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 
 from ...domain.notes import SafetyCategory
-from .phrases import MONEY, any_of
+from .phrases import DIGITS, MONEY, any_of
 
 # "Free for 3 users" says nothing about who bought it, "3,000 users" does.
 _COUNT = (
-    r"(?:(?:\d{3,}|\d{1,3}(?:[.,]\d{3})+)\+?|\d+(?:k\b|m\b|\+)\+?|\d[\d.,]* (?:thousand|million)|"
+    r"(?:(?:\d{3,}|\d{1,3}(?:[.,]\d{3})+)\+?|\d+(?:k\b|m\b|\+)\+?|"
+    rf"{DIGITS} (?:thousand|million)|"
     r"hundreds of|thousands of|millions of)"
 )
 _TEN = r"(?:\d+|six|seven|eight|nine|ten)"

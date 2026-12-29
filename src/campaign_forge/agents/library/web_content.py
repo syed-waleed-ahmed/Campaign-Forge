@@ -60,6 +60,7 @@ from .common import (
     framed_brief,
     framed_sources,
     make_spec,
+    named,
     product_rule,
     source_notes,
     with_options,
@@ -109,10 +110,11 @@ class LandingPageAgent(StructuredAgent):
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning', 'audience')}\n\n"
-            f"Task: write the landing page for {brief.product_name} in a {brief.tone} tone: a "
-            "headline of at most 70 characters, a subheadline, 3-5 benefits, 1-3 proof points, "
-            "3-5 FAQs, a CTA sentence and a button label of at most 30 characters. Proof of kind "
-            "'testimonial' or 'statistic' must be a bracketed placeholder such as "
+            f"Task: write the landing page for {named(brief.product_name)} in a "
+            f"{named(brief.tone)} tone: a headline of at most 70 characters, a subheadline, "
+            "3-5 benefits, 1-3 proof points, 3-5 FAQs, a CTA sentence and a button label of at "
+            "most 30 characters. Proof of kind 'testimonial' or 'statistic' must be a bracketed "
+            "placeholder such as "
             "'[Customer quote to be supplied]'; use 'guarantee' or 'feature' only for facts the "
             "brief states. "
             f"{product_rule('the brief and the core copy')}"
@@ -282,7 +284,7 @@ class BlogWriterAgent:
         )
         user = (
             f"{material}Task: outline a helpful blog article related to "
-            f"{brief.product_name} for {brief.target_audience}. {focus} Give a title "
+            f"{named(brief.product_name)} for {named(brief.target_audience)}. {focus} Give a title "
             "(max 70 characters), a meta description (max 160) and 3-5 sections, each with "
             'a heading and 1-4 points.\n\nReturn ONLY a JSON object: {"title": "...", '
             '"meta_description": "...", "sections": [{"heading": "...", "points": ["..."]}]}'

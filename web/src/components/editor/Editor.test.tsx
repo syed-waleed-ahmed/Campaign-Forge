@@ -185,11 +185,11 @@ it("offers the channels of the campaign as platforms", async () => {
   const names = [...choice("Ad 1", "Platform").options].map(({ text }) => text);
   expect(names).toEqual([
     "Billboards",
-    "Email",
     "Facebook",
     "Google Search",
     "Instagram",
     "LinkedIn",
+    "Online ads",
     "TikTok",
     "X",
     "Another one...",

@@ -19,6 +19,9 @@ from .request import Responder, prompt_of
 
 #: The shortest limit of any text, so that a marked text still fits.
 _SHORTEST_LIMIT = 30
+#: What an option keeps of the text: with the mark enough for the prompt of a picture, and too
+#: few words to say the same as another option.
+_WORDS_OF_AN_OPTION = 6
 _COUNT_RE = re.compile(r"Write (\d) options for this part")
 
 
@@ -41,7 +44,7 @@ def _options(request: CompletionRequest) -> str:
     asked = _COUNT_RE.search(prompt)
     part = _framed(prompt, PART_LABEL)
     options = [
-        _marked("Another text" if part is None else deepcopy(part), f"Simulated {number}")
+        _marked("Another text" if part is None else deepcopy(part), f"Simulated {number}", cut=True)
         for number in range(1, 1 + (int(asked.group(1)) if asked else 2))
     ]
     return json.dumps({"options": options})
@@ -57,11 +60,15 @@ def _framed(prompt: str, label: str) -> Any:
     return json.loads(blocks[-1]) if blocks else None
 
 
-def _marked(value: Any, mark: str) -> Any:
-    """``value`` with ``mark`` in front of its longest text, which stays within its limit."""
+def _marked(value: Any, mark: str, *, cut: bool = False) -> Any:
+    """``value`` with ``mark`` in front of its longest text, which stays within its limit.
+
+    ``cut``: only its first words stay, as for an option.
+    """
     if isinstance(value, str):
         inner = value.startswith("[") and value.endswith("]")  # a placeholder stays one
-        text = f"{mark}: {value[1:-1] if inner else value}"
+        words = (value[1:-1] if inner else value).split(" ")
+        text = f"{mark}: {' '.join(words[: _WORDS_OF_AN_OPTION if cut else None])}"
         room = max(len(value) - 2 * inner, _SHORTEST_LIMIT)
         if len(text) > room:
             text = text[: room + 1].rpartition(" ")[0] or text[:room]
@@ -70,9 +77,9 @@ def _marked(value: Any, mark: str) -> Any:
     *above, last = path.split(".")
     holder = part_at(value, ".".join(above))
     if isinstance(holder, list):
-        holder[int(last)] = _marked(holder[int(last)], mark)
+        holder[int(last)] = _marked(holder[int(last)], mark, cut=cut)
     else:
-        holder[last] = _marked(holder[last], mark)
+        holder[last] = _marked(holder[last], mark, cut=cut)
     return value
 
 

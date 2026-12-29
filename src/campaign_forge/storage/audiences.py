@@ -120,14 +120,14 @@ class AudienceStore:
 
 
 def check_audience(
-    conn: sqlite3.Connection, scope: Scope, use: AudienceUse | None, *, known: str | None
+    conn: sqlite3.Connection, scope: Scope, use: AudienceUse | None, *, known: AudienceUse | None
 ) -> None:
     """Refuse a campaign that names an audience which never existed for this tenant.
 
     ``known`` is the one that the campaign names already: it may have been deleted since, and
     that must not stop the other changes to the campaign.
     """
-    if use is None or use.id == known:
+    if use is None or use == known:
         return
     row = conn.execute(
         "SELECT revision FROM audiences WHERE id = ? AND org_id = ? AND user_id = ?",

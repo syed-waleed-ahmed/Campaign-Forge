@@ -65,7 +65,7 @@ from ..exports import CampaignExport, ExportedText
 from ..memory.base import StoredBrand
 from ..models import slugify
 from ..orchestration.definition import WorkflowDefinition
-from ..orchestration.edits import edited_artifact
+from ..orchestration.edits import check_size, edited_artifact
 from ..orchestration.engine import new_run_id
 from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
@@ -74,6 +74,7 @@ from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
 from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output
 from ..storage.campaigns import stale_version
 from .brands import brand_digests, brand_of, digests_of
+from .channel_plan import channel_note, platforms_for
 from .compare import Difference, compare
 from .notes import notes_for
 from .plans import customize
@@ -188,6 +189,8 @@ class CampaignPlan:
     up_to_date: bool
     max_calls: int
     max_tokens: int
+    #: Which channels of the brief get no text, and why, in words.
+    channel_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -294,6 +297,10 @@ class Content:
     def key_messages(self) -> tuple[KeyMessage, ...]:
         """Where the key messages of the brief stand in this version."""
         return key_messages(self.version.artifact.data, self.brief) if self.brief else ()
+
+    def platforms(self) -> list[str]:
+        """The channels of the brief that an ad or a post in this text can be for."""
+        return platforms_for(self.item.kind, self.brief.channels) if self.brief else []
 
     def with_data(self, data: Mapping[str, Any]) -> Content:
         """The same text with other data, which is not saved and may break the contract."""
@@ -487,9 +494,11 @@ class CampaignService:
         record = simulated_engine().execute(trial.record).record
         runs = self._runs_taken_from(scope, campaign.id, record)
         steps = []
+        kinds = {}
         for step in definition.steps:
             state = record.steps[step.id]
             spec = self._runs.engine.registry.spec(step.agent)
+            kinds[step.id] = spec.output_kind
             steps.append(
                 PlannedStep(
                     step.id,
@@ -523,6 +532,11 @@ class CampaignService:
             up_to_date=up_to_date,
             max_calls=definition.limits.max_llm_calls,
             max_tokens=definition.limits.max_total_tokens,
+            channel_note=channel_note(
+                campaign.brief.channels,
+                {kinds[s.id] for s in steps if s.status not in ("skipped", "not_needed")},
+                set(kinds.values()),
+            ),
         )
 
     def _runs_taken_from(
@@ -658,22 +672,29 @@ class CampaignService:
             CapacityError: if too many runs are executing. The campaign stays as it was.
         """
         last: CampaignRun | None = None
-        if after is not None:
-            last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
         run_id = new_run_id()
-        self._store.link_run(
-            scope,
-            campaign.id,
-            run_id,
-            revision=campaign.revision,
-            status=STARTING,
-            brands=brands,
-            change_of=change_of,
-        )
+        linked = False
+
+        def link() -> None:
+            nonlocal last, linked
+            if after is not None:
+                last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
+            self._store.link_run(
+                scope,
+                campaign.id,
+                run_id,
+                revision=campaign.revision,
+                status=STARTING,
+                brands=brands,
+                change_of=change_of,
+            )
+            linked = True
+
         try:
-            self._runs.start(definition, inputs, scope=scope, run_id=run_id, reuse=reuse)
+            self._runs.start(definition, inputs, scope=scope, run_id=run_id, reuse=reuse, note=link)
         except Exception:
-            self._store.unlink_run(scope, run_id)
+            if linked:
+                self._store.unlink_run(scope, run_id)
             if after is not None and last is not None:  # a failed run can go on after all
                 self._store.adopt(
                     scope, last, (), status=after.run.status, settled=after.run.settled
@@ -922,6 +943,10 @@ class CampaignService:
         """The notes on ``data`` and what :meth:`edit` would refuse. Nothing is stored."""
         content = self.content(scope, campaign_id, item_id)
         problems: tuple[EditProblem, ...] = ()
+        try:
+            check_size(data)
+        except InvalidEditError as exc:
+            return TextCheck((), (), exc.fields)
         try:
             edited_artifact(content.version.artifact, data)
         except InvalidEditError as exc:

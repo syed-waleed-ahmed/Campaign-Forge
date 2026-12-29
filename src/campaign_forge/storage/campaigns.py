@@ -197,7 +197,7 @@ class CampaignStore:
             row = self._campaign_row(conn, scope, campaign_id)
             _check_revision(row, revision)
             if isinstance(audience, AudienceUse):
-                check_audience(conn, scope, audience, known=row["audience_id"])
+                check_audience(conn, scope, audience, known=_campaign(row).audience)
             if any(row[column] != value for column, value in values.items()):
                 conn.execute(
                     f"UPDATE campaigns SET {', '.join(f'{column} = ?' for column in values)}, "
@@ -652,6 +652,8 @@ class CampaignStore:
                 "ORDER BY number DESC",
                 (item.id, *_owner(scope)),
             ).fetchall()
+        if not rows:  # an item has always a version, so somebody has just deleted it
+            raise NotFoundError(f"Content {item.id!r} not found.")
         return [_version(row) for row in rows]
 
     def version(self, scope: Scope, item: ContentItem, number: int | None = None) -> ContentVersion:
@@ -807,7 +809,9 @@ class CampaignStore:
             "ORDER BY number DESC LIMIT 1",
             (item_id, *_owner(scope)),
         ).fetchone()
-        return _version(row)  # an item is created together with its first version
+        if row is None:  # deleted, as in :meth:`versions`
+            raise NotFoundError(f"Content {item_id!r} not found.")
+        return _version(row)
 
     # ------------------------------------------------------------------ #
     # Deletion

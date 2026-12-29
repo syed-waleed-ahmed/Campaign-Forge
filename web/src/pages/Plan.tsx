@@ -155,6 +155,7 @@ function Proposal({ campaign, extent }: { campaign: Campaign; extent: Extent }) 
   return (
     <>
       <Outcome plan={plan.data} />
+      {plan.data.channel_note && <p className="hint">{plan.data.channel_note}</p>}
       {only && runs.size === 1 && (
         <p className="hint">Steps marked as taken over were done in the run of {moment(only)}.</p>
       )}

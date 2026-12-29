@@ -18,6 +18,7 @@ from pydantic.json_schema import SkipJsonSchema
 from ..domain.brand import term_counts
 from ..domain.wording import find_phrase
 from ..parsing import LEAVE_OUT
+from .repeats import repeats_in
 
 ItemT = TypeVar("ItemT", bound=BaseModel)
 
@@ -241,16 +242,41 @@ def item_places(
     return places
 
 
+#: Validation-context key with the sentences that belong into every item. A writer that sets it
+#: is asked once to write items again that say the same.
+MAY_REPEAT = "may_repeat"
+OWN_POINT = (
+    "give each one a point of its own, and leave out the facts that this point does not need"
+)
+
+
+def repeat_problems(text: BaseModel, info: ValidationInfo) -> list[str]:
+    """What to repair about the items of ``text`` that say the same as an earlier one.
+
+    Only while a repair is possible: such a text can be published, so after that it is kept,
+    and a note tells the person.
+    """
+    may_repeat = context_of(info).get(MAY_REPEAT)
+    if may_repeat is None or not from_model(info) or may_leave_out(info):
+        return []
+    found = repeats_in(text.model_dump(mode="json"), may_repeat)
+    if not found:
+        return []
+    return [*(repeat.message for repeat in found), OWN_POINT]
+
+
 class OnBrand(BaseModel):
-    """A deliverable that is refused as a whole while it uses words that are ruled out."""
+    """A deliverable that is refused as a whole while it uses words that are ruled out, or
+    while a model can still give its items different points."""
 
     @model_validator(mode="after")
-    def _no_banned_terms(self, info: ValidationInfo) -> OnBrand:
+    def _keeps_the_rules(self, info: ValidationInfo) -> OnBrand:
+        problems = repeat_problems(self, info)
         if problem := banned_in(self, info):
             reason = "" if context_of(info).get(EXCLUSIONS) else "the brand never does, so "
-            raise FieldProblems(
-                f"the text {problem}; {reason}rewrite it without", banned_places(self, info)
-            )
+            problems.insert(0, f"the text {problem}; {reason}rewrite it without")
+        if problems:
+            raise FieldProblems("; ".join(problems), banned_places(self, info))
         return self
 
 
@@ -273,4 +299,4 @@ def left_out_markdown(items: list[str]) -> str:
     if not items:
         return ""
     lines = "\n".join(f"- {cell(item)}" for item in items)
-    return f"\n\n**Left out ({len(items)}), still over a limit after the repair:**\n\n{lines}"
+    return f"\n\n**Left out ({len(items)}), still against a rule after the repair:**\n\n{lines}"

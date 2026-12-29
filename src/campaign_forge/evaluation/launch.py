@@ -40,7 +40,7 @@ RuleId = Literal[
 _PROPERTIES = 'English words such as "leak-proof" or "certified" have a source'
 _NO_ENGLISH = "None of the texts is in English."
 _URL = re.compile(
-    r"(?i)\bhttps?://|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|eu|it|de|fr|es|io|co|shop)/"
+    r"(?i)\bhttps?://|\bwww\.|(?<![a-z0-9_-])[a-z0-9-]++\.(?:com|org|net|eu|it|de|fr|es|io|co|shop)/"
 )
 
 

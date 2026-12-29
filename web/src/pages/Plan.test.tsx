@@ -103,6 +103,7 @@ const PLAN: Plan = {
   up_to_date: false,
   max_calls: 40,
   max_tokens: 100_000,
+  channel_note: "",
   provider: "Groq",
   simulated: false,
   data_use_notice: null,
@@ -164,6 +165,13 @@ it("says what is taken over, from when, and what is left to approve", async () =
   expect(screen.getByText(/new version of the email sequence will not have your edits/)).toBeTruthy();
   expect(screen.getByText("Keeps").nextSibling?.textContent).toBe("Core copy");
   expect(screen.getByText("Writes").nextSibling?.textContent).toBe("Email sequence");
+});
+
+it("says which channels of the brief no text is for", async () => {
+  const channel_note = "This plan has no ads, posts or emails for: instagram.";
+  answers["GET /campaigns/cmp-1/plan"] = [200, { ...PLAN, channel_note }];
+  open("plan");
+  expect(await screen.findByText(channel_note)).toBeTruthy();
 });
 
 it("dates every step when they come from more than one run", async () => {

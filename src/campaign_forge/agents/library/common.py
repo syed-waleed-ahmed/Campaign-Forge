@@ -38,10 +38,11 @@ from ...domain.sources import SOURCES_KIND, SourceBundle
 from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
-from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
 from ..brief_rules import writing_rules
 from ..claims import checked_as, why_unchecked
-from ..fields import BANNED_TERMS, FOR_THE_TEAM, content_text
+from ..fields import BANNED_TERMS, FOR_THE_TEAM, MAY_REPEAT, content_text
+from ..repeats import repeatable, repeats_in
 from ..schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
@@ -168,6 +169,12 @@ def framed_brief(inputs: Mapping[str, Artifact]) -> str:
     return frame_untrusted(brief_of(inputs).as_prompt_context(), label="campaign brief")
 
 
+def named(value: str) -> str:
+    """A short value of the brief for a sentence of the task, which stands outside of the frame:
+    on one line, without hidden characters and without anything that looks like a frame."""
+    return " ".join(neutralise_markers(value).split())
+
+
 def brand_of(inputs: Mapping[str, Artifact]) -> BrandProfile | None:
     return inputs["brand"].as_model(BrandProfile) if "brand" in inputs else None
 
@@ -189,10 +196,12 @@ def brand_rule(inputs: Mapping[str, Artifact]) -> str:
     brand = brand_of(inputs)
     if brand is None:
         return ""
-    rule = (
-        " Write in the brand profile's voice, use its preferred terms where they fit, and "
-        "never use its banned terms."
-    )
+    rule = " Write in the brand profile's voice, and never use its banned terms."
+    if brand.preferred_terms:
+        rule += (
+            " A preferred term takes the place of another word for the same thing. Use one only "
+            "where the sentence needs that meaning; a text without any is fine."
+        )
     if brand.disclaimers:
         rule += " Put its required sentences word for word into the texts that it names."
     return rule
@@ -201,6 +210,17 @@ def brand_rule(inputs: Mapping[str, Artifact]) -> str:
 def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:
     brand = brand_of(inputs)
     return list(brand.banned_terms) if brand is not None else []
+
+
+def may_repeat(inputs: Mapping[str, Artifact]) -> tuple[str, ...]:
+    """What every item of a text may have: the brand and the brief ask for it."""
+    brand = brand_of(inputs)
+    brief = brief_of(inputs) if "brief" in inputs else None
+    return repeatable(
+        brand,
+        brief.product_name if brief else "",
+        brief.given(("key_messages",)).get("key_messages", ()) if brief else (),
+    )
 
 
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
@@ -428,8 +448,12 @@ class StructuredAgent(ABC):
         answer_model, shape = self.contract(given)
         ending = feedback_section(inputs)
         metadata: dict[str, str] = {}
-        change = change_request(inputs, spec.output_kind, banned_terms(inputs))
+        allowed = may_repeat(inputs)
+        change = change_request(inputs, spec.output_kind, banned_terms(inputs), allowed)
         edit = change.edit if change else None
+        # A change leaves the rest as it is, also items that said the same before.
+        if not (change and repeats_in(inputs[PREVIOUS_DRAFT_INPUT].data, allowed)):
+            validation_context = {**(validation_context or {}), MAY_REPEAT: allowed}
         if change:
             ending, metadata = change.ending, {"task": TASK}
             version = f"{spec.prompt_version}+{PROMPT_VERSION}"
@@ -455,8 +479,10 @@ class StructuredAgent(ABC):
         claims: tuple[Claim, ...] = claims_fn() if callable(claims_fn) else ()
         cited = {eid for claim in claims for eid in claim.evidence_ids}
         all_notes = [*notes, *self.notes(value)]
+        repeats = repeats_in(value.model_dump(mode="json"), allowed)
+        all_notes.extend(repeat.message for repeat in repeats)
         if (left_out := getattr(value, "left_out", [])) and not edit:
-            all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
+            all_notes.append(f"{len(left_out)} left out: still against a rule after the repair")
         language = given.get("language") if spec.output_kind in _IN_LANGUAGE else None
         if change and (edit or not language):  # one new email does not translate the others
             language = inputs[PREVIOUS_DRAFT_INPUT].language

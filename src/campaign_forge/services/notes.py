@@ -11,6 +11,8 @@ from typing import Any
 
 from ..agents.claims import checked_as
 from ..agents.fields import content_fields, content_text
+from ..agents.parts import part_at
+from ..agents.repeats import repeatable, repeats_in
 from ..agents.schemas import rule_flags
 from ..domain.brand import BrandProfile, term_places
 from ..domain.campaign import BriefDraft
@@ -18,7 +20,7 @@ from ..domain.language import base_language
 from ..domain.notes import SafetyCategory, TextNote
 from ..evaluation.facts import FactSheet
 from ..evaluation.placeholders import placeholder_note, placeholders_in
-from .text_check import brief_notes
+from .text_check import brief_notes, first_words
 
 _CLAIMS: dict[SafetyCategory, str] = {
     "health": "A health claim. It needs evidence, and in many countries a legal review.",
@@ -51,7 +53,7 @@ def notes_for(
     without the ones that a person ``accepted``; with its ``brief`` also those on what the brief
     excludes and on fields in another language; with its ``brand`` also those on words that the
     brand never uses. An approved claim is no risky phrase, but the brief and the brand can still
-    exclude its words.
+    exclude its words. An item that says the same as an earlier one is always noted.
     """
     fields = dict(content_fields(data))
     tag = checked_as(content_text(data), language)
@@ -64,11 +66,28 @@ def notes_for(
         notes += brief_notes(data, language, brief)
     if brand is not None:
         notes += [note for path, text in fields.items() for note in _banned(brand, path, text)]
+    notes += _repeats(data, brief, brand)
     if sheet is not None:
         notes += sheet.notes(data, accepted, english=base_language(tag) == "en")
         notes += [placeholder_note(path, gap) for path, gap in placeholders_in(data, accepted)]
     order = {path: number for number, path in enumerate(fields)}
     return sorted(notes, key=lambda note: (order[note.path], fields[note.path].find(note.quote)))
+
+
+def _repeats(
+    data: Mapping[str, Any], brief: BriefDraft | None, brand: BrandProfile | None
+) -> list[TextNote]:
+    brief = brief or BriefDraft()
+    may_repeat = repeatable(brand, brief.product_name, brief.key_messages)
+    return [
+        TextNote(
+            "repeat",
+            repeat.path,
+            first_words(part_at(data, repeat.path)),
+            f"{repeat.message.capitalize()}, or nearly the same. Give it a point of its own.",
+        )
+        for repeat in repeats_in(data, may_repeat)
+    ]
 
 
 def _banned(brand: BrandProfile, path: str, text: str) -> list[TextNote]:

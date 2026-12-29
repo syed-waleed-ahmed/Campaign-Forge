@@ -22,7 +22,7 @@ export interface FormState {
   notes: Note[];
   /** Someone tried to save, so every gap is an error now. */
   tried: boolean;
-  /** The channels of the campaign, to choose a platform from. */
+  /** The channels of the campaign that fit this text, to choose a platform from. */
   channels: string[];
   removed: Removed | null;
   /** Changes with every new order of a list. What an item had in mind belongs to another now. */

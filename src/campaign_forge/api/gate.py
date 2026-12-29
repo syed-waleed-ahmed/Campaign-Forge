@@ -40,6 +40,9 @@ API_KEY_HEADER = "X-API-Key"
 PROTECTED = "/api/"
 #: Wrong keys one client address may send per minute.
 WRONG_KEYS_PER_MINUTE = 10
+#: The web app sends about this many requests for one page. So a person can open as many pages
+#: in a minute as a program can send requests with a key.
+REQUESTS_OF_A_PAGE = 5
 #: Shorter keys are refused. The log redactor cannot hide them either: a replacement of
 #: such a short text would hit ordinary words.
 MIN_KEY_CHARS = 8
@@ -94,6 +97,7 @@ class RequestGate:
         self._app = app
         self._tenants = [(key.encode("utf-8"), scope) for key, scope in tenants.items()]
         self._requests = requests
+        self._browser_requests = SlidingWindowLimiter(requests.limit * REQUESTS_OF_A_PAGE)
         self._max_body = max_body_bytes
         self._render = render
         self._wrong_keys = wrong_keys or SlidingWindowLimiter(WRONG_KEYS_PER_MINUTE)
@@ -106,7 +110,9 @@ class RequestGate:
             return
         try:
             tenant = await self._tenant(connection, path)
-            enforce(self._requests, tenant.user_id, "requests")
+            by_browser = self._by_browser(connection, path)
+            limiter = self._browser_requests if by_browser else self._requests
+            enforce(limiter, tenant.user_id, "requests")
             receive = await self._limited(connection, receive)
         except ApiError as exc:
             await self._render(exc)(connection, receive, send)
@@ -114,10 +120,15 @@ class RequestGate:
         connection.setdefault("state", {})["tenant"] = tenant
         await self._app(connection, receive, send)
 
+    def _by_browser(self, connection: Connection, path: str) -> bool:
+        """Whether a request comes from the web app: it has a session instead of a key."""
+        has_key = API_KEY_HEADER in Headers(scope=connection)
+        return self._browser is not None and path.startswith(V2_PREFIX) and not has_key
+
     async def _tenant(self, connection: Connection, path: str) -> Scope:
-        headers = Headers(scope=connection)
-        if self._browser is None or not path.startswith(V2_PREFIX) or API_KEY_HEADER in headers:
+        if self._browser is None or not self._by_browser(connection, path):
             return self._key_tenant(connection)
+        headers = Headers(scope=connection)
         if signs_in(connection["method"], path) and LOGIN_TOKEN_HEADER in headers:
             client = self._client(connection)
             tenant = self._browser.redeem(headers[LOGIN_TOKEN_HEADER])

@@ -306,7 +306,13 @@ _RATINGS = (
     ),
 )
 #: "Email 2 out of 3" counts the emails.
+_NEAR = 100
 _COUNTED = re.compile(r"(?i)\b(?:part|step|day|week|email|lesson|chapter)\s$")
+
+
+def _just_before(text: str, match: re.Match[str]) -> str:
+    """The words before a number. With the whole text, a long one would take minutes."""
+    return text[max(match.start() - _NEAR, 0) : match.start()]
 
 
 def _ratings(text: str) -> Iterator[Figure]:
@@ -319,7 +325,7 @@ def _ratings(text: str) -> Iterator[Figure]:
                 scale = _SCALES.get(given.casefold()) or int(given)
             else:
                 scale = 5 if _amount(part) <= 5 else 10
-            if _amount(part) <= scale and not _COUNTED.search(text[: match.start()]):
+            if _amount(part) <= scale and not _COUNTED.search(_just_before(text, match)):
                 yield _figure(FactKind.RATING, match, (part,), frozenset({str(scale)}))
         text = _hidden(text, pattern)
 
@@ -478,7 +484,7 @@ def _ordinary_word(word: str, match: re.Match[str]) -> bool:
     """ "It may", "a march", and also "May 3 winners": a verb, and what follows is counted."""
     if word.casefold() not in _ALSO_WORDS:
         return False
-    after = match.string[match.end() :]
+    after = match.string[match.end() : match.end() + _NEAR]
     return word.islower() or re.match(r"\s[a-z]{3,}s\b", after) is not None
 
 
@@ -525,14 +531,15 @@ _NAMED = re.compile(
 def _counts(text: str) -> Iterator[Figure]:
     for match in _COUNT.finditer(text):
         digits, times, noun = match["low"], match["low_times"], match["noun"]
-        rest = text[max(match.end("low"), match.end("low_times"), match.end("plus")) :]
+        after = max(match.end("low"), match.end("low_times"), match.end("plus"))
+        rest = text[after : after + _NEAR]
         part = _part(match, "low", "low_times")
         value = _amount(part)
         if (
             value < 100
             or (digits.startswith("0") and value >= 1)
             or _MEASURE.match(rest)
-            or _NAMED.search(text[: match.start()])
+            or _NAMED.search(_just_before(text, match))
         ):
             continue
         letters = times is not None and not times[0].isspace()  # "50k", but also "4K"
@@ -572,8 +579,10 @@ def find_quantities(text: str) -> list[Figure]:
 # All of them
 # --------------------------------------------------------------------------- #
 #: Web and email addresses, tags and names of accounts, merge fields, times and phone numbers.
+#: An address starts only where its run of characters starts. From every character of a long
+#: run, the search would take minutes.
 _NOT_TEXT = re.compile(
-    r"https?://\S+|\bwww\.\S+|[\w.+-]+@[\w-]+\.\w+|(?<!\w)[#@]\w+|\{\{?[^{}]*\}\}?"
+    r"https?://\S+|\bwww\.\S+|(?<![\w.+-])[\w.+-]++@[\w-]++\.\w+|(?<!\w)[#@]\w+|\{\{?[^{}]*\}\}?"
     r"|\b\d{1,2}[:.]\d{2}\s?(?i:[ap]\.?m\b)|\b\d{1,2}:\d{2}(?::\d{2})?"
     r"|\+\d{1,3}[\s(-]\(?\d[\d\s()/-]{5,}\d|\b0\d{2,4}[\s/-]\d[\d\s/-]{3,}\d"
     r"|\(\d{3}\)\s?\d{3}-\d{4}|\b(?:1-)?\d{3}-\d{3}-\d{4}\b"
@@ -603,9 +612,19 @@ def _all_figures(text: str) -> list[Figure]:
     for finder in (_dates, _prices, _percentages, _ratings, _counts):
         figures = list(finder(rest))
         found += figures
-        for figure in figures:
-            rest = f"{rest[: figure.start]}{_BLANK * len(figure.quote)}{rest[figure.end :]}"
+        rest = _without(rest, figures)
     return sorted(found, key=lambda figure: figure.start)
+
+
+def _without(text: str, figures: Iterable[Figure]) -> str:
+    """``text`` of the same length without the figures."""
+    pieces, end = [], 0
+    for figure in sorted(figures, key=lambda figure: figure.start):
+        if figure.end > end:
+            start = max(figure.start, end)
+            pieces += [text[end:start], _BLANK * (figure.end - start)]
+            end = figure.end
+    return "".join([*pieces, text[end:]])
 
 
 def _is_all_of_it(figure: Figure) -> bool:

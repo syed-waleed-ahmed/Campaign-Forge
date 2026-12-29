@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import gzip
+import json
+import socket
 import threading
+import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -10,12 +14,13 @@ from typing import Any
 import httpx
 import pytest
 
-from campaign_forge.exceptions import ToolError
+from campaign_forge.exceptions import ConfigurationError, ToolError
 from campaign_forge.security.url_safety import UnsafeURLError, check_url
 from campaign_forge.tools import fetch
 from campaign_forge.tools.fetch import SafeFetcher
 from campaign_forge.tools.html_text import html_to_text
 from campaign_forge.tools.pinned import PinnedTransport
+from campaign_forge.tools.sources import load_source_url
 
 PUBLIC = "93.184.216.34"
 
@@ -34,6 +39,10 @@ def _resolver(mapping: dict[str, str]) -> Callable[[str, int], list[str]]:
         "http://10.1.2.3/",
         "http://192.168.0.1/",
         "http://[fc00::1]/",
+        "http://[fec0::1]/",
+        "http://[2002:7f00:1::]/",
+        "http://[64:ff9b::7f00:1]/",
+        "http://[::127.0.0.1]/",
         "http://0.0.0.0/",
         "http://100.64.0.1/",
         "ftp://example.com/",
@@ -51,6 +60,15 @@ def test_unsafe_urls_are_refused(url: str) -> None:
                 [host.strip("[]")] if ":" in host or host[0].isdigit() else [PUBLIC]
             ),
         )
+
+
+@pytest.mark.parametrize("host", ["2130706433", "0x7f000001", "0177.0.0.1", "127.1", "0"])
+def test_a_number_is_the_address_that_it_stands_for(host: str) -> None:
+    def as_the_system_reads_it(host: str, port: int) -> list[str]:
+        return [socket.inet_ntoa(socket.inet_aton(host))]
+
+    with pytest.raises(UnsafeURLError, match="non-public address"):
+        check_url(f"http://{host}/", resolver=as_the_system_reads_it)
 
 
 def test_hostnames_resolving_to_private_addresses_are_refused() -> None:
@@ -202,11 +220,10 @@ def test_a_body_that_never_ends_is_given_up(monkeypatch: pytest.MonkeyPatch) -> 
     def drip(request: httpx.Request) -> httpx.Response:
         return _html("a\n" * 10)
 
-    monkeypatch.setattr(fetch, "MAX_BODY_SECONDS", 0.0)
-    with pytest.raises(ToolError, match="takes too long"):
-        _fetcher(drip, respect_robots=False).get("https://site.test/")
-    with pytest.raises(ToolError, match="robots.txt disallows"):  # unreadable rules: no fetching
-        _fetcher(drip).get("https://site.test/")
+    monkeypatch.setattr(fetch, "MAX_PAGE_SECONDS", 0.0)
+    for respect_robots in (False, True):
+        with pytest.raises(ToolError, match="takes too long"):
+            _fetcher(drip, respect_robots=respect_robots).get("https://site.test/")
 
 
 def test_only_the_start_of_a_huge_robots_txt_is_read() -> None:
@@ -229,6 +246,131 @@ def test_only_the_start_of_a_huge_robots_txt_is_read() -> None:
     assert sent < 10
     with pytest.raises(ToolError, match="robots.txt disallows"):
         fetcher.get("https://site.test/private")
+
+
+def _page(answer: Callable[[], httpx.Response]) -> SafeFetcher:
+    """A fetcher of a website whose start page is ``answer``. It has another page too."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return answer() if request.url.path == "/" else _html("<p>another page</p>")
+
+    return _fetcher(handler)
+
+
+@pytest.mark.parametrize("coding", ["gzip", "gzip, gzip", "deflate", "br", "x-new"])
+def test_a_compressed_answer_is_not_unpacked(coding: str) -> None:
+    """A page of 646 bytes, packed twice, took 900 MB before its size could be counted."""
+    packed = gzip.compress(b"a" * 1_000_000)
+    read = 0
+
+    def body() -> Iterator[bytes]:
+        nonlocal read
+        read += 1
+        yield packed
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.headers["accept-encoding"] == "identity"
+        kind = {"content-type": "text/html", "content-encoding": coding}
+        return httpx.Response(200, content=body(), headers=kind)
+
+    with pytest.raises(ToolError, match="sent compressed only"):
+        _fetcher(answer, respect_robots=False).get("https://site.test/")
+    with pytest.raises(ToolError, match="robots.txt disallows"):
+        _fetcher(answer).get("https://site.test/")
+    assert read == 0
+
+
+GERMAN = "<title>Gr\u00fc\u00dfe</title><p>f\u00fcr</p>"
+
+
+@pytest.mark.parametrize(
+    "kind,body",
+    [
+        ("text/html; charset=utf-8", GERMAN.encode()),
+        ("text/html; charset=iso-8859-1", GERMAN.encode("latin-1")),
+        ("text/html", GERMAN.encode()),
+        ("text/html", GERMAN.encode("latin-1")),
+        ("text/html", GERMAN.encode("utf-16")),
+        ("text/html", b'<meta charset="cp1250">' + GERMAN.encode("cp1250")),
+        ("text/html; charset=zlib", GERMAN.encode()),
+        ("text/html; charset=idna", GERMAN.encode()),
+        ("text/html; charset=undefined", GERMAN.encode()),
+        ("text/html; charset=no-such-thing", b"<meta charset=hex>" + GERMAN.encode()),
+    ],
+)
+def test_a_page_is_read_in_its_encoding(kind: str, body: bytes) -> None:
+    fetcher = _page(lambda: httpx.Response(200, content=body, headers={"content-type": kind}))
+    assert fetcher.fetch_text("https://site.test/")[1:] == ("Gr\u00fc\u00dfe", "f\u00fcr")
+
+
+@pytest.mark.parametrize("charset", ["utf-7", "unicode_escape"])
+def test_no_encoding_brings_half_an_emoji(charset: str) -> None:
+    """No file could hold the run then."""
+    kind = {"content-type": f"text/html; charset={charset}"}
+    fetcher = _page(lambda: httpx.Response(200, content=b"<p>+2AA- \\ud800 end</p>", headers=kind))
+    assert json.dumps(fetcher.fetch_text("https://site.test/"), ensure_ascii=False).encode()
+
+
+@pytest.mark.parametrize(
+    "target,problem",
+    [
+        ("/" + "a" * 3_000, "address of over 2,000 characters"),
+        ("/" + "a" * 70_000, "Could not fetch"),
+        ("javascript:alert(1)", "Invalid URL"),
+        ("http://[::1", "Could not fetch"),
+        ("http://site.test:99999/", "Invalid URL"),
+        ("http:///nowhere", "no host"),
+        ("http://user@site.test/", "credentials"),
+        ("http://site.test:8080/", "Port 8080"),
+        ("ftp://site.test/", "Only http and https"),
+    ],
+)
+def test_a_redirect_to_nowhere_is_an_answer(target: str, problem: str) -> None:
+    fetcher = _page(lambda: httpx.Response(302, headers={"location": target}))
+    with pytest.raises(ConfigurationError, match=problem):
+        load_source_url("https://site.test/", fetcher)
+
+
+@pytest.mark.parametrize("tail", ["\x01", "\0", "\ud800", "[" * 5, "a" * 2_000])
+def test_an_address_that_is_none_is_an_answer(tail: str) -> None:
+    fetcher = _page(lambda: _html("<p>x</p>"))
+    for url in (f"https://site.test/{tail}", f"https://{tail}.test/", f"https://\u00e4{tail}.test"):
+        try:
+            load_source_url(url, fetcher)
+        except ConfigurationError:
+            continue
+        assert "[[" in url  # the one that can be read
+
+
+def test_the_rules_of_a_website_are_asked_for_again() -> None:
+    """One failure kept the website out until the server was started again."""
+    answers = [httpx.Response(503), httpx.Response(302, headers={"location": "http://10.0.0.1/"})]
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if request.url.path != "/robots.txt":
+            return _html("<p>open</p>")
+        return answers.pop(0) if answers else httpx.Response(200, text="User-agent: *\nDisallow: /")
+
+    fetcher = _fetcher(handler)
+    with pytest.raises(ToolError, match="robots.txt disallows"):
+        fetcher.get("https://site.test/")
+    assert fetcher.get("https://site.test/")[2] == "<p>open</p>"
+    assert fetcher.get("https://site.test/")[2] == "<p>open</p>"
+    page, robots = "https://site.test/", "https://site.test/robots.txt"
+    assert asked == [robots, robots, page, page]  # and no redirect of it was followed
+    for number in range(fetch.MAX_KNOWN_ROBOTS + 5):
+        with pytest.raises(ToolError, match="robots.txt disallows"):
+            fetcher.get(f"https://site{number}.test/")
+    assert len(fetcher._robots) <= fetch.MAX_KNOWN_ROBOTS
+
+
+def test_the_title_of_a_drawing_is_not_the_title_of_the_page() -> None:
+    page = "<title>Nordlys</title><svg><title>Cart</title></svg><p>Lamps</p>"
+    assert html_to_text(page) == ("Nordlys", "Lamps")
 
 
 # --------------------------------------------------------------------------- #
@@ -303,3 +445,38 @@ def test_the_next_address_is_tried_when_one_does_not_answer(
     assert got == [(f"site.test:{port}", b"text")]
     with pytest.raises(httpx.ConnectError):
         post("::1")
+
+
+def test_a_server_that_never_ends_its_headers_is_given_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every byte of a header started the timeout again, so one page held a thread for days."""
+    stop = threading.Event()
+
+    def drip(listener: socket.socket) -> None:
+        connection, _ = listener.accept()
+        with connection:
+            connection.recv(65_536)
+            connection.sendall(b"HTTP/1.1 200 OK\r\n")
+            while not stop.wait(0.05):
+                try:
+                    connection.sendall(b"X-More: a\r\n")
+                except OSError:
+                    return
+
+    class ToThisComputer(httpx.HTTPTransport):
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            port = listener.getsockname()[1]
+            request.url = request.url.copy_with(host="127.0.0.1", port=port)
+            return super().handle_request(request)
+
+    monkeypatch.setattr(fetch, "MAX_PAGE_SECONDS", 0.5)
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        server = threading.Thread(target=drip, args=(listener,))
+        server.start()
+        started = time.monotonic()
+        with httpx.Client(transport=ToThisComputer(), timeout=5) as client:
+            fetcher = SafeFetcher(client=client, resolver=_resolver({}), respect_robots=False)
+            with pytest.raises(ToolError, match="takes too long"):
+                fetcher.get("http://site.test/")
+        assert time.monotonic() - started < 4
+        stop.set()
+        server.join()

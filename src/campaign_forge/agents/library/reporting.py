@@ -28,7 +28,7 @@ from ...exceptions import OutputParsingError
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import with_untrusted_policy
 from ..claims import checked_as, why_unchecked
-from ..fields import cell, content_text
+from ..fields import cell, clip, content_text
 from ..schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
@@ -54,6 +54,7 @@ from .common import (
     context,
     framed_brief,
     make_spec,
+    named,
     rendered,
 )
 
@@ -111,8 +112,8 @@ class CampaignReporterAgent:
         user = (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, *(name for name, _, _ in _SOURCES))}\n\n"
-            f"Task: write the narrative of the campaign brief for {brief.product_name} using "
-            f"exactly these Markdown headings, in this order:\n{sections}\n\n"
+            f"Task: write the narrative of the campaign brief for {named(brief.product_name)} "
+            f"using exactly these Markdown headings, in this order:\n{sections}\n\n"
             "Explain the reasoning and how the pieces fit together in 350-600 words. Do not "
             "restate every deliverable: the full copy, ads, calendar, emails and prompts are "
             "appended automatically. Write plain Markdown, not JSON."
@@ -158,7 +159,8 @@ class CampaignReporterAgent:
 
     @staticmethod
     def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
-        parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
+        title = " ".join(f"Campaign Brief - {product}".split())
+        parts = [f"# {title}", narrative, REPORT_DIVIDER]
         # The texts know it. The narrative must not read it, or it may be written in it as well.
         language = inputs["copy"].language
         if language is not None:
@@ -229,7 +231,7 @@ class CampaignReporterAgent:
         if missing:
             parts.append("## Not produced in this run\n\n" + "\n".join(f"- {m}" for m in missing))
         return CampaignReport(
-            title=f"Campaign Brief - {product}",
+            title=clip(title, 120),  # a product may have a longer name than a title
             markdown="\n\n".join(parts) + "\n",
             missing_inputs=missing,
             assumptions=assumptions,
