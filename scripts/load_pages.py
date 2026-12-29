@@ -3,13 +3,15 @@
     python scripts/load_pages.py [--campaigns 300] [--versions 500] [--imports 5] [--seconds 20]
 
 It fills an account as ``load_test.py`` does. The first campaign then gets a text with many
-versions and imports of nearly 20,000 rows each, which is the limit of one import. Three phases
+versions and imports of nearly 20,000 rows each, which is the limit of one import. These phases
 follow:
 
 1. **Pages:** one reader opens every page, one after the other.
-2. **Following:** eight pages follow runs, each asks every 2 seconds as the app does, while two
+2. **A file of results** is checked, saved and deleted again.
+3. **A conversation:** one question after the other to the assistant.
+4. **Following:** eight pages follow runs, each asks every 2 seconds as the app does, while two
    people generate and save, and one reads.
-3. **Two servers** on one database file, each with readers and one person who generates.
+5. **Two servers** on one database file, each with readers and one person who generates.
 
 It fails if a request was answered with an error. Results depend on the machine, so compare
 only runs on the same one.
@@ -111,6 +113,18 @@ def bring_in(client: Measured, campaign: str) -> None:
         client.ask("import: delete", "DELETE", f"{path}/imports/{saved['imports'][0]['id']}")
 
 
+def talk(client: Measured, campaign: str) -> None:
+    """A question about the campaign, until its answer is there. The demo answers at once."""
+    path = f"/campaigns/{campaign}/assistant"
+    start = time.perf_counter()
+    question = {"question": "Which channel did best, and write the email again?"}
+    said = client.ask("assistant: ask", "POST", f"{path}/messages", json=question)
+    while said and said["turns"][-1]["state"] == "working":
+        time.sleep(0.05)
+        said = client.ask("assistant: read", "GET", path)
+    client.times["assistant: until answered"].append(time.perf_counter() - start)
+
+
 def follow(client: Measured, campaign: str) -> None:
     client.ask("follow a run", "GET", f"/campaigns/{campaign}/run")
     time.sleep(2)
@@ -143,6 +157,7 @@ def main() -> int:
             errors += phase(
                 "A file of results", [one], args.seconds, [lambda c: bring_in(c, campaign)]
             )
+            errors += phase("A conversation", [one], args.seconds, [lambda c: talk(c, campaign)])
             writers = [lambda c, own=own: write(c, own) for own in used[:2]]
             followers = [lambda c, own=used[n % 2]: follow(c, own) for n in range(8)]
             readers = [lambda c: read(c, 5)]

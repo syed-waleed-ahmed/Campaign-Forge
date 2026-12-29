@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Generic, Literal, Protocol, TypeVar, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..domain.usage import TokenUsage
 
@@ -97,6 +97,12 @@ class CompletionResponse(BaseModel):
     fallback_from: str | None = None
     #: The provider held the answer to the schema of the contract while it was written.
     schema_enforced: bool = False
+
+    @field_validator("text")
+    @classmethod
+    def _whole_letters(cls, text: str) -> str:
+        """Half of an emoji that was cut can be in no file, so it becomes a question mark."""
+        return text.encode("utf-8", "replace").decode("utf-8")
 
 
 class HealthStatus(BaseModel):

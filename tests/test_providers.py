@@ -158,6 +158,11 @@ def test_custom_profile_is_not_free_eligible() -> None:
     assert "llm.internal.example" in profile.display_name
 
 
+def test_half_of_an_emoji_in_an_answer_does_not_stop_the_run() -> None:
+    answer = FakeProvider("Sun \ud83d, \U0001f600").complete(CompletionRequest.from_prompts("", ""))
+    assert answer.text == "Sun ?, \U0001f600"
+
+
 def test_model_for_uses_aliases_then_default() -> None:
     assert GROQ.model_for(ModelClass.SMALL) == "qwen/qwen3.8-27b"
     assert GROQ.model_for(ModelClass.STRONG) == "openai/gpt-oss-120b"

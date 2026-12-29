@@ -44,6 +44,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With `CF_PROVIDER=mistral`, `cloudflare` or `openai` and no model, every request asked that provider for `qwen/qwen3.8-27b`, the default model of Groq, and failed there. The run now stops before a request goes out, with the setting to use (`CF_PROVIDER_MODELS`), and the page Settings says that no model is set.
 - The API server did not use `CF_LOG_LEVEL` or the redaction for its log when uvicorn started it, and tracebacks were never redacted. Now both are, and an error that stops a run in the background is in the log too.
 - A test plan failed when its current rate was next to zero or 99.9% and higher. A rate next to zero is now refused, so the model is asked again, and a high rate gets a sample size.
+- A run failed when a model wrote half of an emoji, which no file can hold. It is now a question mark.
 
 ### Changed
 
