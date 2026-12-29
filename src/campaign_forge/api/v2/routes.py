@@ -19,6 +19,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
+from . import publishing, results
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -52,7 +53,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
         404: "Not found (including what belongs to someone else)",
         409: "Changed since you read it, or not possible in its state. Nothing was saved",
         413: "The request body is too large",
-        422: "Invalid request, incomplete brief or invalid edit",
+        422: "Invalid request, incomplete brief, invalid edit or unreadable file",
         429: "Rate limited",
         503: "At capacity",
     }.items()
@@ -332,6 +333,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    results.add_routes(router, platform, caller)
+    publishing.add_routes(router, platform, caller)
     return router
 
 

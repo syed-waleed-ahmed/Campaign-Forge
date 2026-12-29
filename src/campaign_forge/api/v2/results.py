@@ -1,0 +1,325 @@
+"""The endpoints of a campaign's results: imports, targets and comparisons (ADR-056)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Body, Depends, Query, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from ...domain.performance import Measure, Metric, PerformanceImport
+from ...domain.scope import Scope
+from ...services import Platform
+from ...services.results import Preview, Rate, Results, Side, TextComparison, TextResult
+
+#: How many skipped rows are listed. The rest is counted.
+MAX_LISTED_ROWS = 50
+_FILE = Body(
+    default=b"",
+    media_type="text/csv",
+    description="The file as it is: CSV with a row for each day and channel.",
+)
+_NAME = Query(default="", max_length=500, description="What the file is called.")
+_DAY_FIRST = Query(
+    default=None,
+    description="How to read a date like 01/02/2026: true for 1 February. Needed only when "
+    "the answer is 422 `ambiguous_dates`.",
+)
+
+
+class TargetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    value: float = Field(
+        gt=0,
+        le=1e12,
+        allow_inf_nan=False,
+        description="For `ctr` and `cvr` a share: 0.025 is 2.5%.",
+    )
+
+
+class MetricsInfo(BaseModel):
+    """Counts and what code computes from them. Empty: not measured, or a division by 0."""
+
+    name: str
+    impressions: int | None
+    clicks: int | None
+    conversions: float | None
+    spend: float | None = Field(description="In the currency of the file.")
+    revenue: float | None
+    ctr: float | None = Field(description="Clicks for each impression.")
+    cvr: float | None = Field(description="Conversions for each click.")
+    cpc: float | None = Field(description="Spend for each click.")
+    cpa: float | None = Field(description="Spend for each conversion.")
+    roas: float | None = Field(description="Revenue for each unit of spend.")
+
+
+class ColumnInfo(BaseModel):
+    field: str
+    header: str = Field(description="The heading in the file.")
+
+
+class SkippedInfo(BaseModel):
+    line: int = Field(description="The line in the file; the header is line 1.")
+    reason: str
+
+
+class PreviewInfo(BaseModel):
+    """What a file says, and what saving it would change. Nothing is saved."""
+
+    columns: list[ColumnInfo]
+    missing: list[Measure] = Field(description="Measures that the file does not have.")
+    unused: list[str] = Field(description="Headings that mean nothing here.")
+    rows: int
+    first_day: date | None
+    last_day: date | None
+    channels: list[MetricsInfo]
+    total: MetricsInfo | None
+    skipped: int
+    skipped_rows: list[SkippedInfo] = Field(description=f"At most {MAX_LISTED_ROWS}.")
+    replaced: int = Field(description="Rows of earlier imports that would not count any more.")
+    same_as: PerformanceImport | None = Field(description="The import that has the same rows.")
+    matched: int = Field(description="Rows that name a text of this campaign.")
+    unknown_tags: list[str] = Field(description="Other names in that column.")
+
+
+class TextResultInfo(BaseModel):
+    """What one ad, post or email in one version did."""
+
+    tag: str = Field(description="Its `utm_content`, such as `ads-2-v1`.")
+    content_id: str
+    version: int
+    number: int = Field(description="Its place in the text, from 1.")
+    kind: Literal["ad", "post", "email"]
+    channel: str
+    label: str
+    metrics: MetricsInfo
+
+
+class TargetInfo(BaseModel):
+    metric: Metric
+    target: float
+    at_most: bool = Field(description="The target is a ceiling.")
+    measured: float | None
+    state: Literal["met", "not_met", "no_data"]
+
+
+class SampleSizeInfo(BaseModel):
+    lift: float
+    per_variant: int | None = Field(description="Empty: the rate cannot grow by so much.")
+
+
+class TestPlanInfo(BaseModel):
+    """How large a test has to be, from a rate that was measured."""
+
+    name: str
+    rate: Rate
+    hits: float
+    base: int
+    sizes: list[SampleSizeInfo]
+
+
+class ResultsInfo(BaseModel):
+    imports: list[PerformanceImport]
+    channels: list[MetricsInfo]
+    total: MetricsInfo | None
+    days: list[MetricsInfo]
+    texts: list[TextResultInfo]
+    unknown_tags: list[str] = Field(description="Names in the file that fit no text. At most 10.")
+    unknown_rows: int
+    targets: list[TargetInfo]
+    tests: list[TestPlanInfo]
+
+
+class SideInfo(BaseModel):
+    text: TextResultInfo
+    hits: float | None
+    base: int | None
+    share: float | None
+
+
+class TextComparisonInfo(BaseModel):
+    """Two texts by one rate. `needed` is the sample size of a test from the first one's rate.
+
+    `not_enough` until both have so many: what leads early often does not stay ahead.
+    """
+
+    rate: Rate
+    lift: float
+    first: SideInfo
+    second: SideInfo
+    needed: int | None
+    state: Literal["no_data", "not_enough", "no_difference", "first", "second"]
+    p_value: float | None = Field(description="How often chance alone gives such a difference.")
+
+
+def _preview_info(preview: Preview) -> PreviewInfo:
+    return PreviewInfo(
+        columns=[ColumnInfo(field=k, header=v) for k, v in preview.columns.items()],
+        missing=list(preview.missing),
+        unused=list(preview.unused),
+        rows=preview.rows,
+        first_day=preview.first_day,
+        last_day=preview.last_day,
+        channels=[MetricsInfo(**row.model_dump()) for row in preview.channels],
+        total=MetricsInfo(**preview.total.model_dump()) if preview.total else None,
+        skipped=len(preview.skipped),
+        skipped_rows=[
+            SkippedInfo(line=row.number, reason=row.reason)
+            for row in preview.skipped[:MAX_LISTED_ROWS]
+        ],
+        replaced=preview.replaced,
+        same_as=preview.same,
+        matched=preview.matched,
+        unknown_tags=list(preview.unknown_tags),
+    )
+
+
+def _text_info(result: TextResult) -> TextResultInfo:
+    return TextResultInfo(
+        tag=result.tag,
+        content_id=result.item.id,
+        version=result.version,
+        number=result.part.number,
+        kind=result.part.kind,
+        channel=result.part.channel,
+        label=result.part.label,
+        metrics=MetricsInfo(**result.metrics.model_dump()),
+    )
+
+
+def _results_info(results: Results) -> ResultsInfo:
+    return ResultsInfo(
+        imports=list(results.imports),
+        channels=[MetricsInfo(**row.model_dump()) for row in results.channels],
+        total=MetricsInfo(**results.total.model_dump()) if results.total else None,
+        days=[MetricsInfo(**row.model_dump()) for row in results.days],
+        texts=[_text_info(text) for text in results.texts],
+        unknown_tags=list(results.unknown_tags),
+        unknown_rows=results.unknown_rows,
+        targets=[
+            TargetInfo(
+                metric=t.metric,
+                target=t.target,
+                at_most=t.at_most,
+                measured=t.measured,
+                state=t.state,
+            )
+            for t in results.targets
+        ],
+        tests=[
+            TestPlanInfo(
+                name=plan.name,
+                rate=plan.rate,
+                hits=plan.hits,
+                base=plan.base,
+                sizes=[SampleSizeInfo(lift=s.lift, per_variant=s.per_variant) for s in plan.sizes],
+            )
+            for plan in results.tests
+        ],
+    )
+
+
+def _side_info(side: Side) -> SideInfo:
+    return SideInfo(text=_text_info(side.text), hits=side.hits, base=side.base, share=side.share)
+
+
+def _comparison_info(compared: TextComparison) -> TextComparisonInfo:
+    return TextComparisonInfo(
+        rate=compared.rate,
+        lift=compared.lift,
+        first=_side_info(compared.first),
+        second=_side_info(compared.second),
+        needed=compared.needed,
+        state=compared.state,
+        p_value=compared.p_value,
+    )
+
+
+def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scope]) -> None:
+    results = platform.results
+    path = "/campaigns/{campaign_id}/results"
+
+    @router.get(path, response_model=ResultsInfo, tags=["results"])
+    def get_results(campaign_id: str, scope: Scope = Depends(caller)) -> ResultsInfo:
+        """What was imported, by channel, by day and by text, with your targets.
+
+        Only imported numbers and what follows from them. Nothing is estimated.
+        """
+        return _results_info(results.view(scope, campaign_id))
+
+    @router.post(f"{path}/preview", response_model=PreviewInfo, tags=["results"])
+    def preview_import(
+        campaign_id: str,
+        data: bytes = _FILE,
+        day_first: bool | None = _DAY_FIRST,
+        scope: Scope = Depends(caller),
+    ) -> PreviewInfo:
+        """Read a file and say what was understood. Saves nothing."""
+        return _preview_info(results.preview(scope, campaign_id, data, day_first=day_first))
+
+    @router.post(
+        f"{path}/imports",
+        response_model=ResultsInfo,
+        status_code=status.HTTP_201_CREATED,
+        tags=["results"],
+    )
+    def add_import(
+        campaign_id: str,
+        data: bytes = _FILE,
+        name: str = _NAME,
+        day_first: bool | None = _DAY_FIRST,
+        scope: Scope = Depends(caller),
+    ) -> ResultsInfo:
+        """Save the rows of a file.
+
+        The same rows a second time are refused (409). For a day and a channel that an
+        earlier import has too, only the newer rows count.
+        """
+        results.add(scope, campaign_id, data, name=name, day_first=day_first)
+        return _results_info(results.view(scope, campaign_id))
+
+    @router.delete(f"{path}/imports/{{import_id}}", response_model=ResultsInfo, tags=["results"])
+    def delete_import(
+        campaign_id: str, import_id: str, scope: Scope = Depends(caller)
+    ) -> ResultsInfo:
+        """Delete an import and its rows. What it replaced counts again."""
+        results.delete(scope, campaign_id, import_id)
+        return _results_info(results.view(scope, campaign_id))
+
+    @router.put(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
+    def set_target(
+        campaign_id: str, metric: Metric, body: TargetRequest, scope: Scope = Depends(caller)
+    ) -> ResultsInfo:
+        """Set what you want to reach. For `spend`, `cpc` and `cpa` it is a ceiling."""
+        results.set_target(scope, campaign_id, metric, body.value)
+        return _results_info(results.view(scope, campaign_id))
+
+    @router.delete(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
+    def delete_target(
+        campaign_id: str, metric: Metric, scope: Scope = Depends(caller)
+    ) -> ResultsInfo:
+        results.set_target(scope, campaign_id, metric, None)
+        return _results_info(results.view(scope, campaign_id))
+
+    @router.get(f"{path}/compare", response_model=TextComparisonInfo, tags=["results"])
+    def compare_texts(
+        campaign_id: str,
+        first: str = Query(max_length=100, description="A `tag` of the results."),
+        second: str = Query(max_length=100),
+        rate: Rate = Query(default="click"),
+        lift: float = Query(
+            default=0.2,
+            ge=0.05,
+            le=2,
+            description="The smallest difference that matters to you, relative to the first "
+            "rate: 0.2 is 20%.",
+        ),
+        scope: Scope = Depends(caller),
+    ) -> TextComparisonInfo:
+        """Compare two texts, or two versions of one, once enough people have seen both."""
+        return _comparison_info(
+            results.compare(scope, campaign_id, first=first, second=second, rate=rate, lift=lift)
+        )

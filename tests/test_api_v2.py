@@ -280,7 +280,9 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
-        url = path.format(campaign_id="c", content_id="i", number=1)
+        url = path.format(
+            campaign_id="c", content_id="i", number=1, import_id="p", metric="ctr", file="ads.csv"
+        )
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 
 
@@ -297,13 +299,16 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },
+        "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 0.02},
+        "PUT /api/v2/campaigns/{campaign_id}/landing-page": {"url": "https://example.com"},
     }
+    ids = {"import_id": "p", "metric": "ctr", "file": "ads.csv"}
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
             continue
-        url = path.format(campaign_id=campaign["id"], content_id=email, number=1)
-        params = {"old": 1, "new": 1} if path.endswith("/compare") else {}
+        url = path.format(campaign_id=campaign["id"], content_id=email, number=1, **ids)
+        params = {"old": 1, "new": 1, "first": "ads-1-v1", "second": "ads-2-v1"}
         body = bodies.get(f"{method} {path}")
         answer = client.request(method, url, params=params, json=body, headers=B)
         _error(answer, 404, "not_found")
