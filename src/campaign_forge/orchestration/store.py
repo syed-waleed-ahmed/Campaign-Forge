@@ -287,6 +287,13 @@ class JsonFileRunStore:
     def list_runs(self, scope: Scope) -> list[RunRecord]:
         return _readable(self, scope)
 
+    def files(self) -> Iterator[tuple[str, bytes]]:
+        """The runs of every scope, for a backup: the path below the root, and the content."""
+        for path in sorted(self._root.glob("*/*/*.json")):
+            if _RUN_ID_RE.match(path.stem):
+                with suppress(FileNotFoundError):  # deleted meanwhile
+                    yield path.relative_to(self._root).as_posix(), _patiently(path.read_bytes)
+
     def delete(self, run_id: str, scope: Scope) -> None:
         path = self._path(run_id, scope)
         try:
