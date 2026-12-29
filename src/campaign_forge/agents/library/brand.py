@@ -57,6 +57,7 @@ from .common import (
     framed_brief,
     framed_sources,
     make_spec,
+    named,
     rendered,
     source_notes,
     with_options,
@@ -137,9 +138,9 @@ class BrandStrategistAgent(StructuredAgent):
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, 'audience')}\n\n{framed_sources(inputs)}"
-            f"Task: write a brand profile for {brief.product_name}, named after the brand or "
-            f"product. Describe the voice in 2-3 sentences that fit this tone: {brief.tone}. "
-            + _PARTS.format(source="the brief")
+            f"Task: write a brand profile for {named(brief.product_name)}, named after the brand "
+            "or product. Describe the voice in 2-3 sentences that fit this tone: "
+            f"{named(brief.tone)}. " + _PARTS.format(source="the brief")
         )
 
     def _from_sources(self, inputs: Mapping[str, Artifact]) -> str:

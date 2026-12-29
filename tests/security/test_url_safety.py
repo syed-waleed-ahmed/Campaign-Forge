@@ -309,9 +309,7 @@ def test_a_page_is_read_in_its_encoding(kind: str, body: bytes) -> None:
 def test_no_encoding_brings_half_an_emoji(charset: str) -> None:
     """No file could hold the run then."""
     kind = {"content-type": f"text/html; charset={charset}"}
-    fetcher = _page(
-        lambda: httpx.Response(200, content=b"<p>+2AA- \\ud800 end</p>", headers=kind)
-    )
+    fetcher = _page(lambda: httpx.Response(200, content=b"<p>+2AA- \\ud800 end</p>", headers=kind))
     assert json.dumps(fetcher.fetch_text("https://site.test/"), ensure_ascii=False).encode()
 
 

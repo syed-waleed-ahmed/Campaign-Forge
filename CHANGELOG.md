@@ -46,6 +46,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A test plan failed when its current rate was next to zero or 99.9% and higher. A rate next to zero is now refused, so the model is asked again, and a high rate gets a sample size.
 - A run failed when a model wrote half of an emoji, which no file can hold. It is now a question mark.
 - A web page given as a source could stop the program: a compressed answer of 646 bytes took 900 MB, a server that never ended its headers was waited for without an end, and a wrong `charset` or a redirect to an invalid or very long address was an unexpected error. A page now has one minute in all, is asked for uncompressed, and is read in the encoding that it names in its HTML too, or that its bytes look like. A website whose `robots.txt` failed once is asked again the next time.
+- A full campaign for a product with a name of more than 103 characters failed at its last step, after all of its model calls. The title of the document is now shortened. The offline demo failed at the first text for such a name.
+- The name of the product, the tone and the channels stand in the task of a prompt, outside of the frame around the brief. There they could bring line breaks, hidden characters and imitated frame markers. They are now one line without them. Ordinary briefs give the same prompts as before.
+- Requests with a number of 30 digits, half of an emoji, or lists nested a thousand deep were answered with an internal error (500). They are now refused as not valid (422). A campaign could name a revision of its audience that does not exist, and a list of campaigns with very long names, sorted by name, ended with an error after the first page.
+- The search for a campaign also finds names that have hidden characters in them, such as the direction marks of a copied text.
 
 ### Changed
 

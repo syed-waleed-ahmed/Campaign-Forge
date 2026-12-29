@@ -193,7 +193,7 @@ class CampaignStore:
             row = self._campaign_row(conn, scope, campaign_id)
             _check_revision(row, revision)
             if isinstance(audience, AudienceUse):
-                check_audience(conn, scope, audience, known=row["audience_id"])
+                check_audience(conn, scope, audience, known=_campaign(row).audience)
             if any(row[column] != value for column, value in values.items()):
                 conn.execute(
                     f"UPDATE campaigns SET {', '.join(f'{column} = ?' for column in values)}, "

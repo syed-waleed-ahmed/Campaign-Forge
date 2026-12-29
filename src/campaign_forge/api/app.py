@@ -241,6 +241,15 @@ def create_app(
         kind = "not_found" if exc.status_code == 404 else "http_error"
         return render(ApiError(exc.status_code, kind, str(exc.detail)))
 
+    @app.exception_handler(UnicodeEncodeError)
+    @app.exception_handler(OverflowError)
+    @app.exception_handler(RecursionError)
+    async def _unusable(request: Request, exc: Exception) -> JSONResponse:
+        """JSON can say half of an emoji, a number of 30 digits, and a list in 1,000 lists."""
+        _log.warning("%s on %s %s", type(exc).__name__, request.method, request.url.path)
+        problem = "a number that is too large, half of a character, or too many lists in lists"
+        return render(ApiError(422, "invalid_request", f"The request has {problem}."))
+
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
         _log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)

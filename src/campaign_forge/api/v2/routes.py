@@ -171,7 +171,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             default="updated", description="The last change, the name, or the start of work."
         ),
         limit: int = Query(default=50, ge=1, le=100),
-        cursor: str | None = Query(default=None, max_length=8000, description="From `next`."),
+        cursor: str | None = Query(default=None, max_length=10_000, description="From `next`."),
         scope: Scope = Depends(caller),
     ) -> CampaignList:
         """Your campaigns, page by page.

@@ -38,7 +38,7 @@ from ...domain.sources import SOURCES_KIND, SourceBundle
 from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
-from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
 from ..brief_rules import writing_rules
 from ..claims import checked_as, why_unchecked
 from ..fields import BANNED_TERMS, FOR_THE_TEAM, content_text
@@ -166,6 +166,12 @@ def brief_of(inputs: Mapping[str, Artifact]) -> CampaignBrief:
 
 def framed_brief(inputs: Mapping[str, Artifact]) -> str:
     return frame_untrusted(brief_of(inputs).as_prompt_context(), label="campaign brief")
+
+
+def named(value: str) -> str:
+    """A short value of the brief for a sentence of the task, which stands outside of the frame:
+    on one line, without hidden characters and without anything that looks like a frame."""
+    return " ".join(neutralise_markers(value).split())
 
 
 def brand_of(inputs: Mapping[str, Artifact]) -> BrandProfile | None:

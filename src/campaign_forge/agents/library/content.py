@@ -40,6 +40,7 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    named,
     product_rule,
     with_options,
 )
@@ -93,9 +94,9 @@ class CopywriterAgent(StructuredAgent):
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'positioning', 'audience')}\n\n"
-            f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
+            f"Task: write the campaign's core copy in a {named(brief.tone)} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
-            f"action. Mention {brief.product_name} by name. "
+            f"action. Mention {named(brief.product_name)} by name. "
             f"{product_rule('the brief')}"
         )
 
@@ -125,7 +126,7 @@ class AdCopyAgent(StructuredAgent):
     )
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
-        channels = ad_channels(brief_of(inputs).channels)
+        channels = [named(c) for c in ad_channels(brief_of(inputs).channels)]
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
@@ -171,9 +172,10 @@ class SocialMediaAgent(StructuredAgent):
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"Task: plan a {weeks}-week social calendar with 5-8 posts across these channels "
-            f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
-            "vary the formats (post, reel, story, carousel, thread), keep captions under 220 "
-            "characters and X posts under 280, and use at most 4 hashtags per post. "
+            f"where they make sense: {', '.join(map(named, brief.channels))}. "
+            f"Use day numbers 1-{weeks * 7}, vary the formats (post, reel, story, carousel, "
+            "thread), keep captions under 220 characters and X posts under 280, "
+            "and use at most 4 hashtags per post. "
             f"{product_rule('the brief and the core copy')}"
         )
 

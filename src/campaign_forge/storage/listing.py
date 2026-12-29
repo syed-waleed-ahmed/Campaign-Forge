@@ -15,6 +15,7 @@ import unicodedata
 
 from ..domain.listing import CampaignQuery, CampaignSort, Position
 from ..domain.scope import Scope
+from ..security.untrusted import strip_invisible
 
 MAX_SEARCH_WORDS = 10
 
@@ -26,8 +27,12 @@ _VALUES: dict[CampaignSort, str] = {
 
 
 def fold(text: str) -> str:
-    """``text`` for comparing: without accents, and without upper and lower case."""
-    parts = unicodedata.normalize("NFKD", text)
+    """``text`` for comparing: without accents and hidden signs, and without upper and lower case.
+
+    A name that was copied can bring hidden signs along, such as the marks of a text that is
+    written from right to left, and nobody would find out why it is not found.
+    """
+    parts = unicodedata.normalize("NFKD", strip_invisible(text))
     return "".join(c for c in parts if not unicodedata.combining(c)).casefold()
 
 

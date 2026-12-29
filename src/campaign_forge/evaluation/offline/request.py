@@ -11,6 +11,7 @@ from ...providers.base import CompletionRequest
 Responder = Callable[[CompletionRequest], str]
 
 _PRODUCT_RE = re.compile(r"Product name:\s*(.+)")
+_SHORT = 50
 _CHANNELS_RE = re.compile(r"Channels:\s*(.+)")
 _EVIDENCE_RE = re.compile(r"\[(ev-[0-9a-f]{12})\]")
 
@@ -20,7 +21,8 @@ def prompt_of(request: CompletionRequest) -> str:
 
 
 def product_of(request: CompletionRequest) -> str:
-    return _brief_field(request, _PRODUCT_RE, "the product")
+    """The product as a tagline would name it: a very long name fits in no headline."""
+    return _brief_field(request, _PRODUCT_RE, "the product")[:_SHORT].strip()
 
 
 def channels_of(request: CompletionRequest) -> list[str]:

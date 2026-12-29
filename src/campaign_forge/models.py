@@ -67,7 +67,7 @@ def split_channels(value: object) -> list[str]:
     elif isinstance(value, (list, tuple)):
         items = [str(item) for item in value]
     else:
-        raise TypeError("channels must be a list of strings or a comma-separated string")
+        raise ValueError("channels must be a list of strings or a comma-separated string")
     unique: dict[str, str] = {}
     for item in items:
         if name := item.strip():
@@ -171,7 +171,7 @@ class CopyContent(BaseModel):
         if isinstance(value, str):
             value = [value]
         if not isinstance(value, (list, tuple)):
-            raise TypeError("headlines must be a string or list of strings")
+            raise ValueError("headlines must be a string or list of strings")
         cleaned = [str(item).strip() for item in value if str(item).strip()]
         if not cleaned:
             raise ValueError("At least one non-empty headline is required.")

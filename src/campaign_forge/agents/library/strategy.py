@@ -41,6 +41,7 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    named,
     with_options,
 )
 
@@ -137,7 +138,7 @@ class MarketingStrategistAgent(StructuredAgent):
     )
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
-        channels = ", ".join(brief_of(inputs).channels)
+        channels = ", ".join(map(named, brief_of(inputs).channels))
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, 'positioning', 'audience')}\n\n"
