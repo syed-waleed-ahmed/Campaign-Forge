@@ -53,7 +53,6 @@ WAYS = {
     "FactCheckVerdicts": "schema",
     "FunnelPlan": "schema",
     "GrowthBacklog": "schema",
-    "JudgeVerdict": "json",  # its keys are the criteria of a rubric
     "KeywordPlan": "schema",
     "LandingPage": "schema",
     "MarketResearch": "schema",
@@ -82,12 +81,11 @@ WAYS = {
 def contracts() -> dict[str, type[BaseModel]]:
     """Every contract that a workflow, the planner, an agent of the library or a person who
     asks for something makes necessary."""
-    from campaign_forge.agents.library import JudgeVerdict
     from campaign_forge.agents.library.options import OptionsAnswer
     from campaign_forge.agents.library.refine import PartAnswer
     from campaign_forge.domain.assistant import AssistantReply
 
-    asked = (PlanProposal, JudgeVerdict, PartAnswer, OptionsAnswer, AssistantReply)
+    asked = (PlanProposal, PartAnswer, OptionsAnswer, AssistantReply)
     found: dict[str, type[BaseModel]] = {m.__name__: m for m in (*asked, *_output_models())}
     for info in BUILTIN_TEMPLATES.values():
         engine = simulated_engine()

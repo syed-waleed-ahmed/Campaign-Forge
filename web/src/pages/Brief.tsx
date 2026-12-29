@@ -14,7 +14,7 @@ import { LeaveGuard } from "../components/LeaveGuard";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { lengthOf } from "../lib/limits";
-import { count, list } from "../lib/text";
+import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
 const CHANNELS: Record<string, string> = {
@@ -33,14 +33,6 @@ const EMPTY: BriefDraft = {
   goal: "",
   tone: "",
   channels: [],
-};
-export const LABELS: Record<keyof BriefDraft, string> = {
-  product_name: "Product name",
-  product_description: "Product description",
-  target_audience: "Audience",
-  goal: "Goal",
-  tone: "Tone",
-  channels: "Channels",
 };
 const UNNAMED = "Untitled campaign";
 export const SAVE = ["save-brief"];

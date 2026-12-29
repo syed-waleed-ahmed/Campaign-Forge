@@ -18,6 +18,7 @@ const ITEM = {
   version: 2,
   origin: "generated",
   outdated: false,
+  review: "draft",
   simulated: false,
   updated_at: NOW,
 } satisfies Campaign["content"][number];
@@ -37,6 +38,7 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  dates: { start: null, end: null },
   run: null,
   content: [ITEM],
   created_at: NOW,

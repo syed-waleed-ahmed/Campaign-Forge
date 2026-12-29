@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from campaign_forge.agents.library import CriticAgent, ScoringCriticAgent
+from campaign_forge.agents.library import CriticAgent
 from campaign_forge.agents.library.critic import (
     MUST_CAP,
     ChecklistVerdict,
@@ -17,7 +17,6 @@ from campaign_forge.agents.library.critic import (
     review_score,
 )
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND, PLAN_KIND
-from campaign_forge.config import Settings, isolated_settings
 from campaign_forge.core.agent import AgentOutput
 from campaign_forge.domain import ReviewResult
 from campaign_forge.domain.review import REVIEW_KIND, ReviewAnswer
@@ -28,7 +27,6 @@ from campaign_forge.evaluation.checklists import (
     checklist_for,
 )
 from campaign_forge.orchestration import default_registry
-from campaign_forge.orchestration.factory import build_engine, live_engine
 from campaign_forge.orchestration.templates import BUILTIN_TEMPLATES
 from campaign_forge.providers import FakeProvider
 
@@ -163,6 +161,23 @@ def test_a_no_with_words_that_are_not_in_the_text_does_not_count(quote: str, cou
     assert result.passed is (False if counts else None)
 
 
+@pytest.mark.parametrize("quote", ["", "N/A"])
+def test_a_no_about_a_claim_counts_only_with_the_claim(quote: str) -> None:
+    """As openai/gpt-oss-120b on 2026-12-29: it turned the question round, so that a text without
+    the price got a "no", and the writer was asked to add it."""
+    reason = "Price and return guarantee not mentioned"
+    review, output, _ = _review(_answers(q1={"answer": "no", "quote": quote, "reason": reason}))
+    assert review.score == 1.0 and not review.issues
+    assert review.checklist[0].passed is None and review.checklist[0].reason == reason
+    assert any(note.startswith("1 question(s) not counted") for note in output.notes)
+
+
+def test_questions_about_what_the_text_says_ask_for_a_quote() -> None:
+    questions = {q for kind in [*CHECKLISTS, "x.y@1"] for q in checklist_for(kind)}
+    asks = {q for q in questions if "Answer no only if you can quote" in q.text}
+    assert asks == {q for q in questions if q.quoted} and len(asks) == 2
+
+
 # --------------------------------------------------------------------------- #
 # The agent
 # --------------------------------------------------------------------------- #
@@ -243,20 +258,6 @@ def test_reviewed_steps_with_sources_give_them_to_the_critic() -> None:
         for step in info.build().steps:
             if step.review:
                 assert set(step.inputs) & {"brief", "brand", "sources"} <= inputs
-
-
-# --------------------------------------------------------------------------- #
-# The other critic, and saved reviews
-# --------------------------------------------------------------------------- #
-def test_the_setting_chooses_the_critic(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert Settings(_env_file=None).critic == "checklist"  # type: ignore[call-arg]
-    monkeypatch.setenv("CF_CRITIC", "scores")
-    assert Settings(_env_file=None).critic == "scores"  # type: ignore[call-arg]
-    for build in (build_engine, live_engine):
-        for critic, version in (("scores", "2"), ("checklist", "3")):
-            engine = build(isolated_settings(provider="fake", critic=critic))
-            assert engine.registry.spec("critic").prompt_version == version
-    assert ScoringCriticAgent.spec.id == CriticAgent.spec.id == "critic"
 
 
 def test_a_saved_review_with_scores_still_opens() -> None:

@@ -42,9 +42,12 @@ from ..storage import (
 from .assistant import AssistantService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .facts import FactService
+from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
 from .refine import RefineService
+from .reviews import ReviewService
 from .runs import RunService
 from .sessions import SessionService
 
@@ -127,7 +130,10 @@ class Platform:
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         campaigns = CampaignStore(self._database)
-        self.campaigns = CampaignService(campaigns, self.runs)
+        self.reviews = ReviewService(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.facts = FactService(self.campaigns, self.reviews)
+        self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
         self.refine = RefineService(
             self.campaigns, campaigns, OptionStore(self._database), self.runs
         )

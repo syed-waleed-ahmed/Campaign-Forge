@@ -1,4 +1,4 @@
-import type { CampaignSummary, Run, RunStatus, Version } from "../api/client";
+import type { BriefDraft, CampaignSummary, Run, RunStatus, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -33,6 +33,16 @@ export function capital(text: string): string {
 export function words(name: string): string {
   return name.replaceAll("_", " ");
 }
+
+/** What the fields of the brief are called. */
+export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
+  product_name: "Product name",
+  product_description: "Product description",
+  target_audience: "Audience",
+  goal: "Goal",
+  tone: "Tone",
+  channels: "Channels",
+};
 
 /** How a state is drawn: see `.mark` in styles.css. */
 export type Mark = "open" | "active" | "waiting" | "done" | "failed" | "skipped";
@@ -74,12 +84,19 @@ export function stepState(status: string): { label: string; mark: Mark } {
   return { label, mark };
 }
 
-/** What the campaign table says about a campaign: how far its last run is. */
+/** The states of a run that is over. After it, the status of the campaign counts. */
+const OVER: ReadonlySet<RunStatus | null> = new Set([null, "completed", "failed", "cancelled"]);
+
+/** What the campaign table says about a campaign: how far its last run is, or that it is live. */
 export function campaignState(campaign: Pick<CampaignSummary, "status" | "run_status">): {
   label: string;
   mark: Mark;
 } {
   const run = campaign.run_status;
+  if (OVER.has(run)) {
+    if (campaign.status === "active") return { label: "Active", mark: "active" };
+    if (campaign.status === "completed") return { label: "Completed", mark: "done" };
+  }
   if (!run) return { label: capital(campaign.status), mark: "open" };
   const result: Partial<Record<RunStatus, string>> = {
     completed: "Generated",
@@ -110,6 +127,8 @@ export function originLabel(version: Version): string {
         : `Changed on request by ${version.model ?? "a model"}`;
     case "variation":
       return "Picked from options";
+    case "corrected":
+      return "Corrected from the fact sheet";
   }
 }
 

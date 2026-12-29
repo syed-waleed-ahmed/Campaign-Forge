@@ -4,6 +4,7 @@ import { ApiError, type Campaign } from "../api/client";
 import { useRunProgress } from "../api/progress";
 import { useCampaign } from "../api/queries";
 import { Assistant } from "../components/assistant/Assistant";
+import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 
 /** The id in the address of a campaign that is not saved yet. */
@@ -59,9 +60,11 @@ export function CampaignFrame() {
           </button>
         )}
       </div>
+      {campaign && <CampaignStatus campaign={campaign} />}
       <nav className="tabs" aria-label="Campaign">
         <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
         {campaign && <NavLink to={`/campaigns/${id}/plan`}>Plan</NavLink>}
+        {campaign && <NavLink to={`/campaigns/${id}/facts`}>Facts</NavLink>}
         {campaign && (
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}

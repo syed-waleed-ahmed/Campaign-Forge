@@ -225,6 +225,7 @@ class RefineService:
                 PREVIOUS_DRAFT_INPUT: artifact,
                 CHANGE_INPUT: _from_user(CHANGE_KIND, change),
             },
+            item_id,
         )
 
     def offer(
@@ -268,6 +269,7 @@ class RefineService:
                 **{name: value for name, value in writer.inputs.items() if name in known},
                 OPTION_REQUEST_INPUT: _from_user(OPTION_REQUEST_KIND, request),
             },
+            item_id,
         )
 
     def _open(
@@ -298,6 +300,7 @@ class RefineService:
         output: str,
         spec: AgentSpec,
         inputs: Mapping[str, Artifact],
+        item_id: str,
     ) -> None:
         definition = WorkflowDefinition(
             id=workflow,
@@ -311,7 +314,14 @@ class RefineService:
             outputs={output: "step:write"},
             limits=_LIMITS,
         )
-        self._campaigns.start_run(scope, view.campaign, definition, inputs, after=view.run)
+        self._campaigns.start_run(
+            scope,
+            view.campaign,
+            definition,
+            inputs,
+            after=view.run,
+            change_of=item_id,
+        )
 
     def _writer(self, scope: Scope, view: CampaignView, content: Content) -> _Writer:
         """Who wrote the text and from what, with the brief and the core copy as they are now.
@@ -394,6 +404,7 @@ class RefineService:
                 note=change.instruction,
                 run_id=record.run_id,
                 output=output,
+                by="program",
             )
         except (ConflictError, CapacityError):
             options = TextOptions(options=[_changed_part(before, after, change.part)])

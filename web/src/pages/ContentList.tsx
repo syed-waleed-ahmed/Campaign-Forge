@@ -13,6 +13,7 @@ const ORIGINS = {
   restored: "Restored",
   refined: "Changed on request",
   variation: "Picked from options",
+  corrected: "Corrected",
 };
 
 export function ContentList() {
@@ -29,7 +30,7 @@ export function ContentList() {
           title={`${count(outdated, "text answers", "texts answer")} an older brief`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Check them, or generate them again.
+          The brief has changed since. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -65,6 +66,7 @@ export function ContentList() {
                       {item.title}
                     </Link>{" "}
                     {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
                   <td>

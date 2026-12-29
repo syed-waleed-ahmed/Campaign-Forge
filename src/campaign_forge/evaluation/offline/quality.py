@@ -6,7 +6,6 @@ import json
 import re
 
 from ...providers.base import CompletionRequest
-from ..checks import DEFAULT_RUBRIC, RUBRICS
 from .request import Responder, product_of, prompt_of
 
 _QUESTION_RE = re.compile(r"^(\d+)\. ", re.MULTILINE)
@@ -14,27 +13,12 @@ _CLAIM_RE = re.compile(r"^Claim (\d+):", re.MULTILINE)
 
 
 def _critic(request: CompletionRequest) -> str:
-    _, asked, questions = prompt_of(request).rpartition("\nQuestions:\n")
-    if asked:
-        numbers = _QUESTION_RE.findall(questions)
-        return json.dumps(
-            {
-                "answers": [
-                    {"question": int(n), "quote": "", "reason": "", "answer": "yes"}
-                    for n in numbers
-                ],
-                "instructions": "",
-            }
-        )
-    criteria = {c for rubric in RUBRICS.values() for c in rubric} | set(DEFAULT_RUBRIC)
-    return json.dumps(
-        {
-            "scores": dict.fromkeys(sorted(criteria), 4),
-            "issues": [],
-            "instructions": "Keep the strongest headline first.",
-            "summary": "Solid, on-brief work.",
-        }
-    )
+    _, _, questions = prompt_of(request).rpartition("\nQuestions:\n")
+    answers = [
+        {"question": int(number), "quote": "", "reason": "", "answer": "yes"}
+        for number in _QUESTION_RE.findall(questions)
+    ]
+    return json.dumps({"answers": answers, "instructions": ""})
 
 
 def _fact_check(request: CompletionRequest) -> str:

@@ -535,6 +535,31 @@ def test_options_are_shown_and_picking_one_makes_the_version(platform: Platform)
     assert _about(platform, text).offers == ()
 
 
+def test_a_changed_text_is_not_approved_and_the_log_says_what_happened(platform: Platform) -> None:
+    view = _generated(platform)
+    text = _text(platform, view)
+    ids = (ME, view.campaign.id, text.item.id)
+    assert platform.launch.approve(*ids, version=1).approval is not None
+    _refine(platform, text, "emails.1", instruction="Shorter")
+    changed = _text(platform, view)
+    assert (changed.newest, changed.approval) == (2, None)
+    _offer(platform, changed, "emails.0.subject")
+    (offer,) = _about(platform, changed).offers
+    assert platform.launch.approve(*ids, version=2).approval is not None
+    assert platform.refine.pick(*ids, offer.options.id, option=0, base=2).approval is None
+
+    log, _ = platform.reviews.activity(ME, view.campaign.id, limit=50)
+    about = [entry for entry in reversed(log) if entry.item_id == text.item.id]
+    assert [(entry.kind.value, entry.by, entry.version) for entry in about] == [
+        ("text_approved", "person", 1),
+        ("run_started", "person", None),
+        ("text_refined", "program", 2),
+        ("run_started", "person", None),
+        ("text_approved", "person", 2),
+        ("text_picked", "person", 3),
+    ]
+
+
 def test_picking_needs_the_newest_version_and_an_option_that_exists(platform: Platform) -> None:
     view = _generated(platform)
     text = _text(platform, view)

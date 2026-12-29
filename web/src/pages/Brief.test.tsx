@@ -36,6 +36,7 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  dates: { start: null, end: null },
   run: null,
   content: [],
   created_at: "2026-07-01T10:00:00Z",

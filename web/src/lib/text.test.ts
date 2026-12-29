@@ -31,6 +31,14 @@ it("says how far a campaign is", () => {
   expect(label("planned", "failed")).toBe("Run failed");
 });
 
+it("says that a campaign is live, unless a run needs a look", () => {
+  const label = (status: "active" | "completed", run_status: Run["status"]) =>
+    campaignState({ status, run_status }).label;
+  expect(label("active", "completed")).toBe("Active");
+  expect(label("completed", "failed")).toBe("Completed");
+  expect(label("active", "paused")).toBe("Paused");
+});
+
 it("lets a new run start only when the last one is over", () => {
   const run = (part: Partial<Run>) => ({ running: false, can_cancel: false, ...part }) as Run;
   expect(blocksNewRun(null)).toBe(false);

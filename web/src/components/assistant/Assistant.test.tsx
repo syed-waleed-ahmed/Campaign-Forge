@@ -24,6 +24,7 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  dates: { start: null, end: null },
   run: null,
   content: [
     {
@@ -34,6 +35,7 @@ const CAMPAIGN: Campaign = {
       version: 2,
       origin: "generated",
       outdated: false,
+      review: "draft",
       simulated: false,
       updated_at: NOW,
     },

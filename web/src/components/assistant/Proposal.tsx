@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { type Campaign, type Proposal, api } from "../../api/client";
 import { keys, useStoreCampaign } from "../../api/queries";
 import { placeLabel } from "../../lib/forms";
-import { capital, count, list, words } from "../../lib/text";
-import { LABELS, SAVE } from "../../pages/Brief";
+import { BRIEF_LABELS, capital, count, list, words } from "../../lib/text";
+import { SAVE } from "../../pages/Brief";
 import { Problem, State } from "../ui";
 
 /** A change that the assistant suggests, with exactly what it would do. */
@@ -80,8 +80,7 @@ function describe(
   campaign: Campaign,
   { change }: Proposal,
 ): { title: string; body: ReactNode; result: ReactNode } {
-  // Read here and not above: the brief's page imports the frame that this panel is in.
-  const labels: Partial<Record<string, string>> = LABELS;
+  const labels: Partial<Record<string, string>> = BRIEF_LABELS;
   switch (change.kind) {
     case "change_brief":
       return {

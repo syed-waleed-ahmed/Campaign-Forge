@@ -123,6 +123,7 @@ class EarlierRuns:
                     origin=VersionOrigin.RESTORED,
                     source=text.version,
                     run_id=run_id,
+                    by="program",
                 )
             except ConflictError:  # a person was faster, and their version stays the newest
                 _log.info("a newer version of %s was kept", text.item.name)

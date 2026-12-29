@@ -1,0 +1,11 @@
+.campaign-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+}
+.campaign-status [aria-current] {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
