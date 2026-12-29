@@ -30,6 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The research agents no longer read the tone and the channels of the brief, and the copywriter and the email writer no longer read the channels. This is so in every interface ([ADR-051](docs/DECISIONS.md)).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
@@ -39,6 +40,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Campaigns.** A campaign keeps its brief, its runs and every version of its texts. The brief can have gaps and is saved while you write. You see the plan, with its steps and model calls, and approve it before anything is generated. Generating, editing and restoring add versions; none is ever changed. A change that started from an older state is refused instead of overwriting the newer one ([ADR-041](docs/DECISIONS.md)).
 - **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for emails with their limits, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
 - Every text of a campaign shows what to check before you publish it: phrases such as "guaranteed" or "biodegradable", each with its field. In the API it is `notes` of a text. It is advice from code and blocks nothing.
+- **A new run of a campaign repeats only what no longer holds.** The plan shows which steps are taken over and from which run, and how many model calls are left: with the full campaign, 8 of 14 for another tone, 6 for other channels, 1 for a new email, none if nothing changed. You can also write one text again, or all of them. Steps after a text that you edited read your text. A text is marked as outdated only if the brief changed in something that it depends on ([ADR-051](docs/DECISIONS.md)).
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.

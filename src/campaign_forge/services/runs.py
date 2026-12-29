@@ -37,6 +37,7 @@ from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
 from ..orchestration.history import remember_run
+from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..security.redaction import redact
@@ -143,10 +144,12 @@ class RunService:
         *,
         scope: Scope,
         run_id: str | None = None,
+        reuse: Reuse | None = None,
     ) -> str:
         """Validate, then start a run. Returns its id (a background run may still execute).
 
         ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts.
+        ``reuse``: what it may take over from earlier runs.
 
         Raises:
             WorkflowValidationError: if the definition is invalid; no run is created.
@@ -160,7 +163,12 @@ class RunService:
         def work(_: BudgetLimits | None) -> RunResult:
             try:
                 return self.engine.start(
-                    definition, inputs, scope=scope, run_id=run_id, cancel_token=token
+                    definition,
+                    inputs,
+                    scope=scope,
+                    run_id=run_id,
+                    cancel_token=token,
+                    reuse=reuse,
                 )
             finally:
                 self._forget_start(run_id)

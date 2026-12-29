@@ -393,6 +393,8 @@ export interface paths {
         /**
          * Get Plan
          * @description What generating would do and use. Needs a complete brief; costs no model call.
+         *
+         *     Steps of earlier runs that still hold are `taken_over` and cost nothing.
          */
         get: operations["get_plan_api_v2_campaigns__campaign_id__plan_get"];
         put?: never;
@@ -916,7 +918,7 @@ export interface components {
             items: number;
             /**
              * Outdated
-             * @description Items written from another brief than the current one.
+             * @description Items that depend on something the brief has changed.
              */
             outdated: number;
             /**
@@ -1236,6 +1238,22 @@ export interface components {
              * @description The revision whose plan you approve.
              */
             revision: number;
+            /**
+             * Fresh
+             * @description Take nothing over from earlier runs.
+             * @default false
+             */
+            fresh: boolean;
+            /**
+             * Only
+             * @description The name of the one text to write again.
+             */
+            only?: string | null;
+            /**
+             * Expected Calls
+             * @description What the plan said. If the run would now need another number: 409.
+             */
+            expected_calls?: number | null;
         };
         /** Health */
         Health: {
@@ -1283,12 +1301,22 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["PlanStep"][];
             /** Deliverables */
-            deliverables: components["schemas"]["DeliverableInfo"][];
+            deliverables: components["schemas"]["PlannedTextInfo"][];
             /**
              * Expected Calls
              * @description Model calls if no text needs a revision.
              */
             expected_calls: number;
+            /**
+             * All Calls
+             * @description The same if nothing is taken over from earlier runs.
+             */
+            all_calls: number;
+            /**
+             * Up To Date
+             * @description Every text fits the brief. Generating gets 409.
+             */
+            up_to_date: boolean;
             /**
              * Max Calls
              * @description The run pauses here.
@@ -1317,7 +1345,34 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "runs" | "skipped" | "not_needed";
+            status: "runs" | "taken_over" | "skipped" | "not_needed" | "left_out";
+            /** @description The earlier run that did this step. */
+            taken_from: components["schemas"]["RunReference"] | null;
+            /**
+             * Edited
+             * @description A person edited the result. Later steps read their text.
+             */
+            edited: boolean;
+        };
+        /** PlannedTextInfo */
+        PlannedTextInfo: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /**
+             * Change
+             * @description `returns`: an older version fits the brief again and becomes the newest.
+             * @enum {string}
+             */
+            change: "written" | "kept" | "returns";
+            /**
+             * Edited
+             * @description The newest version is a person's. It is never deleted.
+             */
+            edited: boolean;
         };
         /** ProviderView */
         ProviderView: {
@@ -1411,6 +1466,16 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["RunStep"][];
         };
+        /** RunReference */
+        RunReference: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /**
          * RunRequest
          * @description Inputs and plan options for a run. Limits can only lower the workflow's own.
@@ -1448,6 +1513,8 @@ export interface components {
             detail: string | null;
             /** Error */
             error: string | null;
+            /** @description The earlier run that did this step. */
+            taken_from: components["schemas"]["RunReference"] | null;
         };
         /** SessionInfo */
         SessionInfo: {
@@ -4023,7 +4090,12 @@ export interface operations {
     };
     get_plan_api_v2_campaigns__campaign_id__plan_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Take nothing over from earlier runs. */
+                fresh?: boolean;
+                /** @description The name of the one text to write again. */
+                only?: string | null;
+            };
             header?: never;
             path: {
                 campaign_id: string;

@@ -78,8 +78,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
 | `PATCH /campaigns/{id}` | Change the name, the type, the brief or the skipped steps. Needs `revision`. | 200 |
-| `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. | 200 |
-| `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run | 202 |
+| `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. `?fresh=true` for everything again, `?only=email` for one text again. | 200 |
+| `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run. Takes `fresh` and `only` like the plan, and its `expected_calls`. | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
 | `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
@@ -89,7 +89,9 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
-- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
+- **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If every text still fits the brief, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
+- **Send `expected_calls` of the plan you approve.** An edit or another model can change the plan without a new `revision`. If the number is different now, the answer is 409 and nothing starts.
+- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if the brief changed in a field that the text depends on.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.

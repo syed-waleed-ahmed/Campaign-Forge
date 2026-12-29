@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -35,7 +35,10 @@ MAX_VERSIONS_PER_ITEM = 500
 
 @dataclass(frozen=True)
 class Output:
-    """A finished output of a run, ready to become a version."""
+    """A finished output of a run, ready to become a version.
+
+    A run can hold a text of an earlier run (ADR-051). That text is a version already.
+    """
 
     name: str
     artifact: Artifact
@@ -52,9 +55,10 @@ class CampaignRow:
 
     campaign: Campaign
     run: CampaignRun | None
-    items: int
-    #: Items whose newest version was written from another brief than the current one.
-    outdated: int
+    #: The name of each item, and the digest of the brief its newest version answers.
+    items: tuple[tuple[str, str], ...]
+    #: The briefs of the campaign's runs, by their digest.
+    briefs: Mapping[str, BriefDraft]
 
 
 @dataclass(frozen=True)
@@ -153,31 +157,52 @@ class CampaignStore:
             campaigns = [_campaign(row) for row in rows[:limit]]
             runs = self._latest_runs(conn, scope, [c.id for c in campaigns])
             digests = self._latest_digests(conn, scope, [c.id for c in campaigns])
-        result = []
-        for campaign in campaigns:
-            written_from = digests.get(campaign.id, [])
-            current = campaign.brief.digest()
-            outdated = sum(digest != current for digest in written_from)
-            result.append(CampaignRow(campaign, runs.get(campaign.id), len(written_from), outdated))
+            briefs = self._briefs(conn, scope, [c.id for c in campaigns])
+        result = [
+            CampaignRow(c, runs.get(c.id), tuple(digests.get(c.id, ())), briefs.get(c.id, {}))
+            for c in campaigns
+        ]
         last = rows[limit - 1] if more else None
         return CampaignPage(result, (last["updated_at"], last["id"]) if last else None)
 
     @staticmethod
     def _latest_digests(
         conn: sqlite3.Connection, scope: Scope, campaign_ids: Sequence[str]
-    ) -> dict[str, list[str]]:
-        """For each campaign, the brief digest of the newest version of every item."""
+    ) -> dict[str, list[tuple[str, str]]]:
+        """For each campaign, its items by name with the brief digest of the newest version."""
         rows = conn.execute(
-            "SELECT i.campaign_id, v.brief_digest, max(v.number) "
+            "SELECT i.campaign_id, i.name, v.brief_digest, max(v.number) "
             "FROM content_items AS i JOIN content_versions AS v ON v.item_id = i.id "
             "WHERE i.org_id = ? AND i.user_id = ? AND v.org_id = ? AND v.user_id = ? "
             f"AND i.campaign_id IN ({_marks(campaign_ids)}) GROUP BY i.id",
             (*_owner(scope), *_owner(scope), *campaign_ids),
         ).fetchall()
-        digests: dict[str, list[str]] = {}
+        digests: dict[str, list[tuple[str, str]]] = {}
         for row in rows:  # SQLite takes the other columns from the row with the max()
-            digests.setdefault(row["campaign_id"], []).append(row["brief_digest"])
+            entry = (row["name"], row["brief_digest"])
+            digests.setdefault(row["campaign_id"], []).append(entry)
         return digests
+
+    def briefs(self, scope: Scope, campaign_id: str) -> dict[str, BriefDraft]:
+        """The briefs of the campaign's runs, by their digest."""
+        with self._database.read() as conn:
+            return self._briefs(conn, scope, [campaign_id]).get(campaign_id, {})
+
+    @staticmethod
+    def _briefs(
+        conn: sqlite3.Connection, scope: Scope, campaign_ids: Sequence[str]
+    ) -> dict[str, dict[str, BriefDraft]]:
+        rows = conn.execute(
+            "SELECT DISTINCT campaign_id, brief_digest, brief_json FROM campaign_runs "
+            "WHERE org_id = ? AND user_id = ? AND brief_json IS NOT NULL "
+            f"AND campaign_id IN ({_marks(campaign_ids)})",
+            (*_owner(scope), *campaign_ids),
+        ).fetchall()
+        briefs: dict[str, dict[str, BriefDraft]] = {}
+        for row in rows:
+            brief = BriefDraft.model_validate_json(row["brief_json"])
+            briefs.setdefault(row["campaign_id"], {})[row["brief_digest"]] = brief
+        return briefs
 
     # ------------------------------------------------------------------ #
     # Runs
@@ -199,12 +224,13 @@ class CampaignStore:
                 raise ConflictError("This campaign has a run that is not over yet.")
             conn.execute(
                 "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
-                "status, settled, started_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+                "brief_json, status, settled, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
                 (
                     run_id,
                     *_owner(scope),
                     campaign_id,
                     _campaign(row).brief.digest(),
+                    row["brief_json"],
                     status,
                     now(),
                 ),
@@ -234,6 +260,16 @@ class CampaignStore:
     def latest_run(self, scope: Scope, campaign_id: str) -> CampaignRun | None:
         with self._database.read() as conn:
             return self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
+
+    def runs(self, scope: Scope, campaign_id: str, *, limit: int = -1) -> list[CampaignRun]:
+        """The runs of a campaign, newest first."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM campaign_runs WHERE org_id = ? AND user_id = ? "
+                "AND campaign_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?",
+                (*_owner(scope), campaign_id, limit),
+            ).fetchall()
+        return [_run(row) for row in rows]
 
     def run(self, scope: Scope, run_id: str) -> CampaignRun | None:
         """The campaign's side of a run, or ``None`` if no campaign started it."""
@@ -266,17 +302,19 @@ class CampaignStore:
     ) -> CampaignRun:
         """Turn a run's finished outputs into versions, and note how far the run is.
 
-        Repeating it changes nothing: an output that is a version already is skipped.
+        Repeating it changes nothing: an output that is a version already is skipped, also
+        one that another run of the campaign made.
         """
         outputs = list(outputs)
         with self._database.read() as conn:
-            known = self._adopted(conn, scope, run.run_id)
+            known = self._adopted(conn, scope, run.campaign_id)
         new = [output for output in outputs if output.artifact.id not in known]
         if not new and (run.status, run.settled) == (status, settled):
             return run
         with self._database.write() as conn:
             self._campaign_row(conn, scope, run.campaign_id)
-            known = self._adopted(conn, scope, run.run_id)  # another reader may have been first
+            # Another reader may have been first.
+            known = self._adopted(conn, scope, run.campaign_id)
             for output in new:
                 if output.artifact.id not in known:
                     item_id = self._item_for(conn, scope, run.campaign_id, output)
@@ -303,11 +341,13 @@ class CampaignStore:
         return run.model_copy(update={"status": status, "settled": settled})
 
     @staticmethod
-    def _adopted(conn: sqlite3.Connection, scope: Scope, run_id: str) -> set[str]:
+    def _adopted(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> set[str]:
         rows = conn.execute(
-            "SELECT output_id FROM content_versions "
-            "WHERE run_id = ? AND org_id = ? AND user_id = ? AND output_id IS NOT NULL",
-            (run_id, *_owner(scope)),
+            "SELECT v.output_id FROM content_items AS i "
+            "JOIN content_versions AS v ON v.item_id = i.id "
+            "WHERE i.campaign_id = ? AND i.org_id = ? AND i.user_id = ? "
+            "AND v.org_id = ? AND v.user_id = ? AND v.output_id IS NOT NULL",
+            (campaign_id, *_owner(scope), *_owner(scope)),
         ).fetchall()
         return {row["output_id"] for row in rows}
 
@@ -364,10 +404,12 @@ class CampaignStore:
         origin: VersionOrigin,
         source: ContentVersion,
         note: str = "",
+        run_id: str | None = None,
     ) -> ContentVersion:
         """Append a version that a person made from ``source`` when ``base`` was the newest.
 
         It keeps what holds for the source: the brief it answers, and whether it is simulated.
+        ``run_id`` is set if a run brought ``source`` back and not a person.
 
         Raises:
             ConflictError: if ``base`` is not the newest version any more.
@@ -387,6 +429,7 @@ class CampaignStore:
                 simulated=source.simulated,
                 restored_from=source.number if origin is VersionOrigin.RESTORED else None,
                 note=note,
+                run_id=run_id,
             )
             conn.execute(
                 "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
@@ -477,7 +520,13 @@ class CampaignStore:
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
         with self._database.write() as conn:
-            for table in ("content_versions", "content_items", "campaign_runs", "browser_sessions"):
+            for table in (
+                "content_versions",
+                "content_items",
+                "campaign_runs",
+                "custom_workflows",
+                "browser_sessions",
+            ):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
             deleted = conn.execute(
                 "DELETE FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
