@@ -245,7 +245,7 @@ flowchart LR
   - `QuotaExhaustedError` (a daily or monthly limit) is not retried. A listed fallback answers, or the run pauses.
   - `ProviderAuthError` and `ProviderBadRequestError` fail at once.
   - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
-- **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem.
+- **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem. Groq and Gemini also enforce the JSON Schema of the contract while the model writes; if one refuses a schema, the request goes out in plain JSON mode (ADR-060).
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
 - **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
 - **No silent substitution.** The artifact records the provider and model that really answered, and the interfaces show it.

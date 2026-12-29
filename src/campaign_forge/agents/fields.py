@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -13,6 +13,7 @@ from pydantic import (
     ValidationInfo,
     model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 from ..domain.brand import term_counts
 from ..parsing import LEAVE_OUT
@@ -33,6 +34,12 @@ MetaDescription = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
 ]
 Bullet = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+_T = TypeVar("_T")
+#: ``ByCode[int]``: a number that code fills. The schema that a model is asked for leaves such a
+#: field out (ADR-060).
+ByCode = SkipJsonSchema[_T]
 
 
 def clip(text: str, limit: int = 160) -> str:
@@ -164,7 +171,7 @@ def _written_by_code(value: Any, info: ValidationInfo) -> Any:
 
 
 #: One line per item a contract left out, with the reason. Filled by code only.
-LeftOut = Annotated[list[str], BeforeValidator(_written_by_code)]
+LeftOut = Annotated[ByCode[list[str]], BeforeValidator(_written_by_code)]
 
 
 def left_out_markdown(items: list[str]) -> str:

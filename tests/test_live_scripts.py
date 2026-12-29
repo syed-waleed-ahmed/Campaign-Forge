@@ -6,11 +6,12 @@ import json
 from types import ModuleType
 from typing import Any
 
-import httpx
 import pytest
 
 from campaign_forge.config import Settings
 from campaign_forge.providers import CompletionRequest
+
+from .sdk_http import http as httpx
 
 
 def _settings(**values: Any) -> Settings:
@@ -18,7 +19,7 @@ def _settings(**values: Any) -> Settings:
     return Settings(_env_file=None, **{**keys, **values})  # type: ignore[call-arg]
 
 
-def _answer(request: httpx.Request) -> httpx.Response:
+def _answer(request: Any) -> Any:
     message = {"role": "assistant", "content": '{"ok": true}'}
     body = {
         "id": "1",
@@ -48,7 +49,8 @@ def test_retries_count_and_the_limit_is_not_retried(scripts: Any) -> None:
     answers = iter([httpx.Response(503, headers={"retry-after": "0"})])
     transport = httpx.MockTransport(lambda request: next(answers, None) or _answer(request))
     gate = live.Gate(1e6, 2)
-    router = live.live_router(_settings(fallback_providers="groq"), "gemini", gate, transport)
+    settings = _settings(fallback_providers="groq")
+    router = live.live_router(settings, "gemini", gate, transport=transport)
     request = CompletionRequest.from_prompts("s", "u", max_tokens=50)
     assert router.complete("critic", request).text == '{"ok": true}'
     assert gate.sent == 2  # the overloaded answer and the good one

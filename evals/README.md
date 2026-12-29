@@ -30,9 +30,11 @@ These scripts answer a question that only a real model can answer. Each sends at
 | Script | Question |
 | --- | --- |
 | `compare_critics.py` | Does the critic with yes/no questions find planted defects at least as well as the one with scores from 1 to 5, without sending good drafts back? (ADR-059) |
+| `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 
 ```bash
-python evals/compare_critics.py --live --provider gemini   # about 4 minutes
+python evals/compare_critics.py --live --provider gemini      # about 4 minutes
+python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
 
 `critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each.

@@ -11,8 +11,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-import httpx
-from openai import OpenAI
+from openai import DefaultHttpxClient, OpenAI
 
 from campaign_forge.config import Settings
 from campaign_forge.providers import OpenAICompatibleProvider, ProviderProfile, ProviderRouter
@@ -63,22 +62,24 @@ class Gate:
 
 
 def live_router(
-    settings: Settings, provider: str, gate: Gate, transport: httpx.BaseTransport | None = None
+    settings: Settings, provider: str, gate: Gate, **http_options: Any
 ) -> ProviderRouter:
     """The router of the app for one provider, with ``gate`` before every request.
 
-    No fallback: a comparison of two ways must not mix two providers.
+    No fallback: a comparison of two ways must not mix two providers. ``http_options`` go to
+    the HTTP client (a test gives it a transport).
     """
 
     def build(profile: ProviderProfile, route: ResolvedRoute) -> OpenAICompatibleProvider:
         key = settings.secret(profile.api_key_field) if profile.api_key_field else None
         if not key:
             raise SystemExit(f"No key for {profile.display_name}: set {profile.api_key_env}.")
-        http = httpx.Client(
-            event_hooks={"request": [gate]}, timeout=settings.request_timeout, transport=transport
-        )
         client = OpenAI(
-            api_key=key, base_url=profile.resolve_base_url(None), max_retries=0, http_client=http
+            api_key=key,
+            base_url=profile.resolve_base_url(None),
+            timeout=settings.request_timeout,
+            max_retries=0,
+            http_client=DefaultHttpxClient(event_hooks={"request": [gate]}, **http_options),
         )
         return OpenAICompatibleProvider(
             profile,
@@ -87,6 +88,7 @@ def live_router(
             client=client,
             temperature=settings.temperature,
             max_retries=2,
+            strict=settings.strict_schema,
         )
 
     chosen = settings.model_copy(update={"provider": provider, "fallback_providers": ""})

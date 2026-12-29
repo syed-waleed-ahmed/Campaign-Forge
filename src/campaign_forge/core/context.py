@@ -228,6 +228,7 @@ class RunContext:
             usage_complete=response.usage.complete,
             latency_s=round(response.latency_s, 3),
             attempts=response.attempts,
+            schema_enforced=response.schema_enforced,
         )
         if response.fallback_from:
             self._publish(

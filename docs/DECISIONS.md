@@ -622,3 +622,20 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A campaign at Groq spreads its calls over two daily quotas. If the critic's model is at its limit, the run pauses, as for every other step.
   - Mistral and Cloudflare have no default models, so one model does everything there, and every review says it.
   - The brand check, the safety review and the fact check do not use this rule: they read texts of several writers at once.
+
+## ADR-060 The provider enforces the shape of an answer where it documents that it can
+
+- **Context.** Every contract was asked for in plain JSON mode: valid JSON, but any keys. A wrong key or a text in place of an object costs a second question, which on a free plan is one more of few requests. Groq and Gemini can hold a model to a JSON Schema while it writes. Read on 2026-12-29:
+  - **Groq** ([Structured Outputs](https://console.groq.com/docs/structured-outputs)): `response_format` of type `json_schema` with `strict: true`, for `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`, among others. Every key must be required and every object closed; an optional value is a type with `null`. Unions, references and recursion are allowed. Limits of length, count and range are not mentioned.
+  - **Gemini** ([Structured output](https://aistudio.google.com/docs/structured-output), [OpenAI compatibility](https://aistudio.google.com/docs/openai)): a part of JSON Schema, also at the OpenAI-compatible address. The limits of texts are removed without an error, some keywords are ignored, and a schema that is too complex gets HTTP 400. The model pages of the four Flash models of 2026-12-29 list the feature.
+- **Decision.**
+  - A profile names the models that can do this (`strict_schema_models`, exact ids). Mistral, Cloudflare, OpenAI and custom addresses stay in JSON mode, because nobody has checked them.
+  - Code writes the schema from the Pydantic contract (`providers/strict_schema.py`), in the one form that both providers document. References are written out, every key is required, an optional one may be `null`. Lengths, counts, ranges and patterns are left out.
+  - A contract with free-form keys, a union of two shapes or a reference to itself stays in JSON mode. `tests/test_strict_schema.py` lists which contract takes which way, and fails when one changes.
+  - A field that code fills has the type `ByCode[...]` and is not in the schema, so that a model does not write what is thrown away.
+  - If a schema is refused (HTTP 400 or 422), the same request goes out once in JSON mode. If that works, this model is not sent that schema again until the program restarts. If the model only failed to meet it (Groq's `json_validate_failed`), it is sent the next time.
+  - Pydantic checks every answer as before, and the prompt still shows the shape. `CF_STRICT_SCHEMA=false` switches all of this off.
+- **Consequences.**
+  - A schema prevents wrong keys and wrong types. It does not prevent a headline that is too long or an invented source, so repairs stay possible.
+  - The addresses, the keys and the rule for free providers did not change.
+  - Not yet measured with a real model. `evals/measure_structured.py` counts repairs, failures and tokens both ways, with at most 40 requests.
