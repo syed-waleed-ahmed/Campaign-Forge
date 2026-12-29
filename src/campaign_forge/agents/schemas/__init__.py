@@ -58,6 +58,8 @@ from .content import (
     SocialCalendar,
     SocialPost,
     ad_channels,
+    calendar_weeks,
+    last_send_day,
     platform_key,
 )
 from .creative import VISUALS_KIND, VisualConcept, VisualConcepts
@@ -314,6 +316,8 @@ __all__ = [
     "VisualConcepts",
     "ad_channels",
     "allocate_shares",
+    "calendar_weeks",
+    "last_send_day",
     "keyword_volumes",
     "parse_performance_csv",
     "platform_key",

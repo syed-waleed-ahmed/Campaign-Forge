@@ -22,14 +22,17 @@ from pydantic import BaseModel, Field, field_validator
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
+from ...domain.language import language_name
 from ...domain.provenance import Basis, Evidence
 from ...domain.review import REVIEW_KIND, REVIEW_SUBJECT_INPUT, ReviewResult
 from ...evaluation.checks import check_artifact, critical_failures, rubric_for
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..brief_rules import WRITING
 from ..schemas import (
     COMPETITORS_KIND,
+    CONTENT_KINDS,
     FACT_CHECK_KIND,
     MARKET_KIND,
     CheckedClaim,
@@ -92,6 +95,8 @@ class CriticAgent:
         model_class=ModelClass.SMALL,
         prompt_version="2",
     )
+    #: The optional fields of the brief that it reads (ADR-058).
+    brief_options = WRITING
     role: ClassVar[str] = (
         "You are a demanding but fair creative director reviewing marketing work. You "
         "score against the rubric and give specific, actionable fixes."
@@ -103,7 +108,10 @@ class CriticAgent:
         checks = check_artifact(subject, brief)
         failures = critical_failures(checks)
         criteria = rubric_for(subject.kind)
-        brief_block = f"Campaign brief:\n{framed_brief(inputs)}\n\n" if brief else ""
+        brief_block = (
+            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n" if brief else ""
+        )
+        language = brief.language if brief and subject.kind in CONTENT_KINDS else None
         automated = (
             "\n".join(
                 f"- {c.name}: {'FAILED' if not c.passed else 'ok'} {c.detail}" for c in checks
@@ -116,6 +124,7 @@ class CriticAgent:
             f"{brief_block}{framed_brand(inputs)}Work under review ({subject.kind}):\n"
             f"{frame_untrusted(fitted[name], label=name)}\n\n{CUT_NOTICE if cuts else ''}"
             f"Automated checks:\n{automated}\n\n"
+            f"{_language_task(language) if language else ''}"
             f"Score each criterion from 1 (poor) to 5 (excellent): {', '.join(criteria)}. "
             "List the most important issues and one paragraph of revision instructions.\n\n"
             'Return ONLY a JSON object: {"scores": {"criterion": 3}, "issues": ["..."], '
@@ -137,6 +146,15 @@ class CriticAgent:
         )
         notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)", *cuts]
         return agent_output(self.spec, review, result.responses, notes=notes)
+
+
+def _language_task(tag: str) -> str:
+    name = language_name(tag)
+    return (
+        f"The work must be in {name}. Judge it as a native reader would: grammar, natural "
+        "wording, and the form of numbers and dates. Name every sentence in another language as "
+        "an issue. Write your answer in English.\n\n"
+    )
 
 
 _CHECKABLE = (

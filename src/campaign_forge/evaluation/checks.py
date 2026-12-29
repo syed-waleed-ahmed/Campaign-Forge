@@ -17,6 +17,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from ..agents.fields import content_text
+from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
@@ -41,7 +43,9 @@ from ..agents.schemas import (
 )
 from ..domain.artifacts import Artifact
 from ..domain.brand import BRAND_KIND
+from ..domain.language import language_name
 from ..domain.provenance import unknown_evidence_ids
+from ..domain.wording import find_phrase
 from ..models import CampaignBrief
 from ..security.untrusted import strip_invisible
 
@@ -256,6 +260,9 @@ def check_artifact(
             )
         )
 
+    if brief is not None and artifact.kind in CONTENT_KINDS:
+        results.extend(_option_checks(artifact, brief))
+
     if artifact.kind in (ADS_KIND, EMAIL_KIND):
         items = artifact.data.get("variants") or artifact.data.get("emails") or []
         warnings = [w for item in items for w in item.get("warnings", [])]
@@ -280,6 +287,38 @@ def check_artifact(
             )
         )
     return results
+
+
+def _option_checks(artifact: Artifact, brief: CampaignBrief) -> list[CheckResult]:
+    """The optional fields of a brief that code can check in a text. None for a plain brief.
+
+    The details go into the critic's prompt, outside of any frame. So they name an entry of
+    the brief by its number and never repeat the user's words.
+    """
+    results = []
+    text = content_text(artifact.data)
+    if brief.language is not None:
+        found = in_wrong_language(artifact.data, brief.language)
+        places = ", ".join(
+            f"{path or 'the text'} ({language_name(language)})" for path, language in found.items()
+        )
+        detail = f"must be in {language_name(brief.language)}: {places}" if found else ""
+        results.append(CheckResult("language", not found, True, detail))
+    if brief.exclusions:
+        used = [n for n, words in enumerate(brief.exclusions, 1) if find_phrase(text, words)]
+        detail = f"uses the words of entry {_numbers(used)} under 'Must not be said'"
+        results.append(CheckResult("exclusions", not used, True, detail if used else ""))
+    if brief.key_messages:
+        absent = [
+            n for n, words in enumerate(brief.key_messages, 1) if not find_phrase(text, words)
+        ]
+        detail = f"key message {_numbers(absent)} not found word for word; check the meaning"
+        results.append(CheckResult("key_messages", not absent, False, detail if absent else ""))
+    return results
+
+
+def _numbers(values: Iterable[int]) -> str:
+    return ", ".join(map(str, values))
 
 
 def check_score(results: Iterable[CheckResult]) -> float:

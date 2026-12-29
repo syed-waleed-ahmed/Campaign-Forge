@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from ..domain.brand import term_counts
+from ..domain.wording import find_phrase
 from ..parsing import LEAVE_OUT
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -141,26 +142,44 @@ def banned_problem(text: str, banned: Iterable[str]) -> str:
     return f"uses the banned term{'s' if len(used) > 1 else ''} {', '.join(map(repr, used))}"
 
 
-def banned_in(item: BaseModel, info: ValidationInfo) -> str:
-    """:func:`banned_problem` for one item of a deliverable, with the brand of the run."""
-    return banned_problem(
-        content_text(item.model_dump(mode="json")), context_of(info).get(BANNED_TERMS) or ()
+#: Validation-context key with what the brief rules out (its field of the same name).
+EXCLUSIONS = "exclusions"
+
+
+def refused_words(text: str, context: Mapping[str, Any]) -> str:
+    """The words of ``text`` that the brand or the brief rules out, as a problem to repair."""
+    excluded = [quote for e in context.get(EXCLUSIONS) or () if (quote := find_phrase(text, e))]
+    problems = (
+        banned_problem(text, context.get(BANNED_TERMS) or ()),
+        f"uses {', '.join(map(repr, excluded))}, which the brief rules out" if excluded else "",
     )
+    return " and ".join(filter(None, problems))
+
+
+def banned_in(item: BaseModel, info: ValidationInfo) -> str:
+    """:func:`refused_words` for one item of a deliverable, with the brand and brief of the run."""
+    return refused_words(content_text(item.model_dump(mode="json")), context_of(info))
 
 
 class OnBrand(BaseModel):
-    """A deliverable that is refused as a whole while it uses one of the brand's banned terms."""
+    """A deliverable that is refused as a whole while it uses words that are ruled out."""
 
     @model_validator(mode="after")
     def _no_banned_terms(self, info: ValidationInfo) -> OnBrand:
         if problem := banned_in(self, info):
-            raise ValueError(f"the text {problem}; the brand never does, so rewrite it without")
+            reason = "" if context_of(info).get(EXCLUSIONS) else "the brand never does, so "
+            raise ValueError(f"the text {problem}; {reason}rewrite it without")
         return self
 
 
 def _written_by_code(value: Any, info: ValidationInfo) -> Any:
     """Ignore what a model puts in this field; keep what a stored artifact holds."""
     return [] if LEAVE_OUT in context_of(info) else value
+
+
+def unless_from_model(value: Any, info: ValidationInfo) -> Any:
+    """The same for a single value: ``None`` in the answer of a model."""
+    return None if LEAVE_OUT in context_of(info) else value
 
 
 #: One line per item a contract left out, with the reason. Filled by code only.

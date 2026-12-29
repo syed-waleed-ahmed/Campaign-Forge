@@ -21,6 +21,7 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND
+from ...domain.language import language_name
 from ...domain.provenance import Basis, Evidence
 from ...evaluation.checks import REPORT_SECTIONS, missing_sections
 from ...exceptions import OutputParsingError
@@ -136,7 +137,7 @@ class CampaignReporterAgent:
                 self.spec.id, "report narrative unusable: " + "; ".join(problems)
             )
 
-        report = self._assemble(brief.product_name, narrative, inputs)
+        report = self._assemble(brief.product_name, narrative, inputs, brief.language)
         notes = [f"{len(report.assumptions)} labeled assumption(s) listed"]
         if report.missing_inputs:
             notes.append("not produced in this run: " + ", ".join(report.missing_inputs))
@@ -154,8 +155,15 @@ class CampaignReporterAgent:
         return problems
 
     @staticmethod
-    def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
+    def _assemble(
+        product: str, narrative: str, inputs: Mapping[str, Artifact], language: str | None
+    ) -> CampaignReport:
         parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
+        if language is not None:
+            parts.append(
+                f"_The copy, ads, posts and emails are in {language_name(language)}. The rest of "
+                "this document is for the team and in English._"
+            )
         missing: list[str] = []
         for name, _, title in _SOURCES:
             artifact = inputs.get(name)

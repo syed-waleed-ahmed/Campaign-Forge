@@ -65,6 +65,7 @@ def edited_artifact(
         claims=claims,
         evidence=original.evidence,
         produced_by=ProducedBy(agent_id="human", agent_version="edit"),
+        language=original.language,
     )
 
 

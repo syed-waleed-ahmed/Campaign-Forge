@@ -17,6 +17,8 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND, BrandProfile, term_counts
+from ...domain.language import language_name
+from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..fields import content_text
@@ -72,6 +74,7 @@ class BrandStrategistAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[BrandProfile]] = BrandProfile
+    brief_options = ("language",)
     role = (
         "You are a brand strategist. You turn a product brief into a practical voice guide "
         "that any writer can follow, with concrete words to use and words to avoid."
@@ -85,7 +88,7 @@ class BrandStrategistAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
             f"{context(inputs, 'audience')}\n\n"
             f"Task: write a brand profile for {brief.product_name}, named after the brand or "
             f"product. Describe the voice in 2-3 sentences that fit this tone: {brief.tone}. "
@@ -94,6 +97,14 @@ class BrandStrategistAgent(StructuredAgent):
             "words or short phrases the brand never uses, such as cliches or claims the brief "
             "cannot support. No term may be both preferred and banned. End with one sentence "
             "on visual style."
+        )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        if brief.language is None:
+            return ""
+        return (
+            f" The brand writes in {language_name(brief.language)}: give the preferred and banned "
+            "terms in that language, and everything else in English."
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

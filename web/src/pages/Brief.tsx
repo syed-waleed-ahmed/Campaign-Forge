@@ -32,8 +32,16 @@ const EMPTY: BriefDraft = {
   goal: "",
   tone: "",
   channels: [],
+  objective: null,
+  budget: null,
+  duration_weeks: null,
+  key_messages: [],
+  exclusions: [],
+  language: null,
 };
-const LABELS: Record<keyof BriefDraft, string> = {
+type Needed = keyof typeof LABELS;
+/** The fields that a plan needs. */
+const LABELS = {
   product_name: "Product name",
   product_description: "Product description",
   target_audience: "Audience",
@@ -121,11 +129,11 @@ function BriefForm({
   const updateBrief = (part: Partial<BriefDraft>) =>
     update({ brief: { ...form.brief, ...part } });
 
-  const missing = (Object.keys(LABELS) as (keyof BriefDraft)[]).filter((name) => {
+  const missing = (Object.keys(LABELS) as Needed[]).filter((name) => {
     const value = form.brief[name];
     return typeof value === "string" ? !value.trim() : value.length === 0;
   });
-  const missingError = (name: keyof BriefDraft) =>
+  const missingError = (name: Needed) =>
     checked && missing.includes(name) ? "Needed for the plan" : undefined;
 
   const review = async (event: SubmitEvent) => {

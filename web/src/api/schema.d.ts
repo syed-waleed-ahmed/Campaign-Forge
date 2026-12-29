@@ -743,6 +743,29 @@ export interface components {
             tone: string;
             /** Channels */
             channels?: string[];
+            objective?: components["schemas"]["Objective"] | null;
+            budget?: components["schemas"]["Budget"] | null;
+            /** Duration Weeks */
+            duration_weeks?: number | null;
+            /** Key Messages */
+            key_messages?: string[];
+            /** Exclusions */
+            exclusions?: string[];
+            /** Language */
+            language?: string | null;
+        };
+        /**
+         * Budget
+         * @description What the whole campaign may cost, in whole units of the currency.
+         */
+        Budget: {
+            /** Amount */
+            amount: number;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "AED" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "EGP" | "EUR" | "GBP" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "JPY" | "KRW" | "MXN" | "MYR" | "NGN" | "NOK" | "NZD" | "PHP" | "PKR" | "PLN" | "RON" | "RSD" | "SAR" | "SEK" | "SGD" | "THB" | "TRY" | "TWD" | "UAH" | "USD" | "VND" | "ZAR";
         };
         /**
          * BudgetLimits
@@ -800,6 +823,16 @@ export interface components {
             tone: string;
             /** Channels */
             channels: string[];
+            objective?: components["schemas"]["Objective"] | null;
+            budget?: components["schemas"]["Budget"] | null;
+            /** Duration Weeks */
+            duration_weeks?: number | null;
+            /** Key Messages */
+            key_messages?: string[];
+            /** Exclusions */
+            exclusions?: string[];
+            /** Language */
+            language?: string | null;
         };
         /** CampaignCreate */
         CampaignCreate: {
@@ -819,7 +852,9 @@ export interface components {
              *       "target_audience": "",
              *       "goal": "",
              *       "tone": "",
-             *       "channels": []
+             *       "channels": [],
+             *       "key_messages": [],
+             *       "exclusions": []
              *     }
              */
             brief: components["schemas"]["BriefDraft"];
@@ -1276,6 +1311,12 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * Objective
+         * @description The one thing a campaign is measured by. The brief's goal says it in words.
+         * @enum {string}
+         */
+        Objective: "awareness" | "traffic" | "leads" | "sales" | "loyalty";
         /** PlanInfo */
         PlanInfo: {
             /** Revision */

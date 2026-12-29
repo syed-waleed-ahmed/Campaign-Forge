@@ -2,10 +2,23 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, model_validator
+from typing import Annotated
 
+from pydantic import BaseModel, BeforeValidator, Field, ValidationInfo, model_validator
+
+from ...domain.brief import MAX_DURATION_WEEKS, Budget, money
 from ...models import MAX_CHANNELS
-from ..fields import Long, Short, Text, bullets, cell, clip, prose
+from ..fields import (
+    Long,
+    Short,
+    Text,
+    bullets,
+    cell,
+    clip,
+    context_of,
+    prose,
+    unless_from_model,
+)
 
 POSITIONING_KIND = "strategy.positioning@1"
 PLAN_KIND = "strategy.plan@1"
@@ -64,26 +77,30 @@ class ChannelPlan(BaseModel):
     weight: int = Field(ge=1, le=10)
     kpis: list[Text] = Field(min_length=1, max_length=4)
     share_percent: int | None = Field(default=None, ge=0, le=100)
+    #: Money the channel needs compared with the others (0: none). Only with a budget.
+    budget_weight: int | None = Field(default=None, ge=0, le=10)
+    #: Computed by code from the weights and the budget of the brief.
+    budget_amount: int | None = None
 
 
 class Phase(BaseModel):
     name: Short
-    weeks: int = Field(ge=1, le=12)
+    weeks: int = Field(ge=1, le=MAX_DURATION_WEEKS)
     focus: Text
     activities: list[Text] = Field(min_length=1, max_length=6)
 
 
-def allocate_shares(weights: list[int]) -> list[int]:
-    """Integer percentages proportional to ``weights`` that sum to exactly 100.
+def allocate_shares(weights: list[int], total: int = 100) -> list[int]:
+    """Whole parts of ``total``, proportional to ``weights``, that sum to exactly ``total``.
 
     Uses the largest-remainder method. ADR-011: the model proposes relative
     weights; code does the arithmetic.
     """
-    total = sum(weights)
-    raw = [w * 100 / total for w in weights]
+    whole = sum(weights)
+    raw = [w * total / whole for w in weights]
     shares = [int(r) for r in raw]
     order = sorted(range(len(raw)), key=lambda i: (raw[i] - shares[i], -i), reverse=True)
-    for i in order[: 100 - sum(shares)]:
+    for i in order[: total - sum(shares)]:
         shares[i] += 1
     return shares
 
@@ -94,9 +111,11 @@ class MarketingPlan(BaseModel):
     # As many channels as a brief may list (the model cannot be asked to drop any).
     channels: list[ChannelPlan] = Field(min_length=1, max_length=MAX_CHANNELS)
     phases: list[Phase] = Field(min_length=1, max_length=4)
+    #: The budget of the brief, set by code. A model can neither set nor change it.
+    budget: Annotated[Budget | None, BeforeValidator(unless_from_model)] = None
 
     @model_validator(mode="after")
-    def _derive(self) -> MarketingPlan:
+    def _derive(self, info: ValidationInfo) -> MarketingPlan:
         names = [c.channel.casefold() for c in self.channels]
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
@@ -105,7 +124,38 @@ class MarketingPlan(BaseModel):
             self.channels, allocate_shares([c.weight for c in self.channels]), strict=True
         ):
             channel.share_percent = share
+        brief = context_of(info)
+        duration = brief.get("duration_weeks")
+        if duration and self.total_weeks != duration:
+            raise ValueError(
+                f"the phases add up to {self.total_weeks} week(s), but the campaign lasts "
+                f"{duration}"
+            )
+        self.budget = brief.get("budget") or self.budget
+        self._divide_budget()
         return self
+
+    def _divide_budget(self) -> None:
+        weights = [c.budget_weight for c in self.channels]
+        if self.budget is None:
+            for channel in self.channels:
+                channel.budget_weight = channel.budget_amount = None
+            return
+        given = [w for w in weights if w is not None]
+        if len(given) < len(weights) or not any(given):
+            raise ValueError(
+                "give every channel a budget_weight from 0 (it costs nothing) to 10, and at "
+                "least one of them more than 0"
+            )
+        for channel, amount in zip(
+            self.channels, allocate_shares(given, self.budget.amount), strict=True
+        ):
+            channel.budget_amount = amount
+
+    def _money(self, channel: ChannelPlan) -> str:
+        if self.budget is None or channel.budget_amount is None:
+            return ""
+        return money(channel.budget_amount, self.budget.currency)
 
     @property
     def total_weeks(self) -> int:
@@ -114,18 +164,23 @@ class MarketingPlan(BaseModel):
     def digest(self) -> str:
         lines = ["Objectives: " + "; ".join(clip(o, 100) for o in self.objectives)]
         lines.extend(
-            f"- {c.channel}: {c.share_percent}% of effort ({clip(c.role, 100)})"
+            f"- {c.channel}: {c.share_percent}% of effort"
+            f"{f', {self._money(c)}' if self.budget else ''} ({clip(c.role, 100)})"
             for c in self.channels
         )
+        if self.budget:
+            lines.append(f"Budget: {self.budget} for the whole campaign")
         lines.append(f"Timeline: {self.total_weeks} weeks in {len(self.phases)} phase(s)")
         return "\n".join(lines)
 
     def to_markdown(self) -> str:
         rows = "\n".join(
-            f"| {cell(c.channel)} | {c.share_percent}% | {cell(c.role)} | "
+            f"| {cell(c.channel)} | {c.share_percent}% | "
+            f"{f'{self._money(c)} | ' if self.budget else ''}{cell(c.role)} | "
             f"{cell('; '.join(c.kpis))} |"
             for c in self.channels
         )
+        budget = f"**Budget:** {self.budget} for the whole campaign\n\n" if self.budget else ""
         phases = "\n".join(
             f"{i}. **{cell(p.name)}** ({p.weeks} wk): {cell(p.focus)}\n"
             + "\n".join(f"   - {cell(a)}" for a in p.activities)
@@ -133,7 +188,8 @@ class MarketingPlan(BaseModel):
         )
         return (
             f"**Objectives:**\n{bullets(self.objectives)}\n\n**KPIs:**\n{bullets(self.kpis)}\n\n"
-            "| Channel | Share of effort | Role | KPIs |\n| --- | --- | --- | --- |\n"
+            f"{budget}| Channel | Share of effort | {'Budget | ' if self.budget else ''}Role | "
+            f"KPIs |\n| --- | --- | --- | --- |{' --- |' if self.budget else ''}\n"
             f"{rows}\n\n**Phases:**\n\n{phases}"
         )
 

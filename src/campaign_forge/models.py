@@ -9,11 +9,23 @@ strongly-typed, already-validated data.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from .domain.brief import (
+    OPTION_LABELS,
+    Budget,
+    DurationWeeks,
+    Exclusions,
+    KeyMessages,
+    Objective,
+    option_text,
+)
+from .domain.language import LanguageTag
 
 # A string that is trimmed of surrounding whitespace and must not be empty.
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -68,6 +80,13 @@ class CampaignBrief(BaseModel):
     goal: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     tone: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     channels: list[ChannelStr] = Field(min_length=1, max_length=MAX_CHANNELS)
+    # Optional (ADR-058). A field that is not set leaves no trace in any prompt.
+    objective: Objective | None = None
+    budget: Budget | None = None
+    duration_weeks: DurationWeeks | None = None
+    key_messages: KeyMessages = Field(default_factory=list)
+    exclusions: Exclusions = Field(default_factory=list)
+    language: LanguageTag = None
 
     @field_validator("channels", mode="before")
     @classmethod
@@ -78,15 +97,23 @@ class CampaignBrief(BaseModel):
             raise ValueError("At least one non-empty channel is required.")
         return cleaned
 
-    def as_prompt_context(self) -> str:
-        """Render the brief as a bullet list for inclusion in an LLM prompt."""
+    def as_prompt_context(self, options: Collection[str] = tuple(OPTION_LABELS)) -> str:
+        """Render the brief as a bullet list for inclusion in an LLM prompt.
+
+        ``options`` names the optional fields to show, as far as they are set.
+        """
+        extra = ""
+        for name, label in OPTION_LABELS.items():
+            if name in options and (text := option_text(name, getattr(self, name))):
+                lines = f" {text}" if isinstance(text, str) else "\n  - " + "\n  - ".join(text)
+                extra += f"\n- {label}:{lines}"
         return (
             f"- Product name: {self.product_name}\n"
             f"- Product description: {self.product_description}\n"
             f"- Target audience: {self.target_audience}\n"
             f"- Goal: {self.goal}\n"
             f"- Tone: {self.tone}\n"
-            f"- Channels: {', '.join(self.channels)}"
+            f"- Channels: {', '.join(self.channels)}{extra}"
         )
 
 

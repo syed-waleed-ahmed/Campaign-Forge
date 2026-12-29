@@ -17,6 +17,7 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.sources import SourceBundle
 from ...exceptions import AgentError
+from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
@@ -63,6 +64,7 @@ class KeywordResearchAgent(StructuredAgent):
         max_tokens=900,
     )
     output_model: ClassVar[type[KeywordPlan]] = KeywordPlan
+    brief_options = ("language",)
     role = (
         "You are an SEO strategist. You group keywords by search intent. You never state "
         "search volumes: you do not have that data."
@@ -74,11 +76,20 @@ class KeywordResearchAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_sources(inputs, 3000)}"
+            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"{framed_sources(inputs, 3000)}"
             "Task: propose 2-5 seed keywords and 3-6 topic clusters of 3-8 related keywords "
             "each, with the search intent of each cluster (informational, commercial, "
             "transactional or navigational). Put the most important cluster first and its "
             "most important keyword first. Do not include search volumes."
+        )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        if brief.language is None:
+            return ""
+        return (
+            f"{super().rules(brief)} The keywords are what people type into a search engine in "
+            "that language, not translations of English ones."
         )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -115,6 +126,7 @@ class SeoContentPlannerAgent(StructuredAgent):
         max_tokens=1200,
     )
     output_model: ClassVar[type[SeoContentPlan]] = SeoContentPlan
+    brief_options = ("exclusions", "language")
     role = (
         "You are an SEO content lead. Each piece you plan targets one keyword and one intent, "
         "and links to related pieces."
@@ -126,7 +138,8 @@ class SeoContentPlannerAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{context(inputs, 'keywords')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"{context(inputs, 'keywords')}\n\n"
             "Task: plan 4-6 content pieces from these keyword clusters, most important first. "
             "Give each a title (max 70 characters), its target keyword, the intent, a 3-6 point "
             "outline, and up to 3 internal links (titles of other pieces in this plan)."

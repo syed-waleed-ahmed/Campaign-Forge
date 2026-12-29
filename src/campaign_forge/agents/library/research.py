@@ -156,7 +156,7 @@ class CompetitorResearchAgent(EvidenceResearchAgent):
         self, inputs: Mapping[str, Artifact], evidence: list[Evidence]
     ) -> dict[str, Any]:
         reference = " ".join(
-            [brief_of(inputs).as_prompt_context(), *(f"{e.title} {e.excerpt}" for e in evidence)]
+            [brief_of(inputs).as_prompt_context(()), *(f"{e.title} {e.excerpt}" for e in evidence)]
         )
         return {"reference_text": reference.casefold()}
 

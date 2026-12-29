@@ -38,6 +38,7 @@ from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..brief_rules import options_for, writing_rules
 from ..fields import BANNED_TERMS, content_text
 from ..schemas import (
     AUDIENCE_KIND,
@@ -47,6 +48,7 @@ from ..schemas import (
     KEYWORDS_KIND,
     MODELS_BY_KIND,
     POSITIONING_KIND,
+    SEO_PLAN_KIND,
     rule_flags,
 )
 
@@ -70,6 +72,9 @@ MAX_DRAFT_CHARS = 6000
 MAX_SOURCE_CHARS = 6000
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
+
+#: What is written in the language of the brief. Everything else is for the team: English.
+_IN_LANGUAGE = CONTENT_KINDS | {KEYWORDS_KIND, SEO_PLAN_KIND}
 
 
 def make_spec(
@@ -112,8 +117,9 @@ def brief_of(inputs: Mapping[str, Artifact]) -> CampaignBrief:
     return inputs["brief"].as_model(CampaignBrief)
 
 
-def framed_brief(inputs: Mapping[str, Artifact]) -> str:
-    return frame_untrusted(brief_of(inputs).as_prompt_context(), label="campaign brief")
+def framed_brief(inputs: Mapping[str, Artifact], *options: str) -> str:
+    """The brief as framed data. ``options``: the optional fields that this agent reads."""
+    return frame_untrusted(brief_of(inputs).as_prompt_context(options), label="campaign brief")
 
 
 def brand_of(inputs: Mapping[str, Artifact]) -> BrandProfile | None:
@@ -269,6 +275,7 @@ def agent_output(
     notes: Sequence[str] = (),
     claims: tuple[Claim, ...] = (),
     evidence: tuple[Evidence, ...] = (),
+    language: str | None = None,
 ) -> AgentOutput:
     """``value`` as the agent's artifact, with the model calls behind it as provenance."""
     last = responses[-1] if responses else None
@@ -289,6 +296,7 @@ def agent_output(
         claims=claims,
         usage=usage,
         evidence=evidence,
+        language=language,
     )
     return AgentOutput(artifact=artifact, notes=tuple(notes))
 
@@ -302,10 +310,20 @@ class StructuredAgent(ABC):
     role: ClassVar[str]
     #: The JSON shape the model must return (a compact example).
     shape: ClassVar[str]
+    #: The optional fields of the brief that it reads (ADR-058). No other enters its prompt.
+    brief_options: ClassVar[tuple[str, ...]] = ()
 
     @abstractmethod
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         """The user prompt: framed context plus the task."""
+
+    def rules(self, brief: CampaignBrief) -> str:
+        """What the optional fields of the brief ask for, after the task ("" without them)."""
+        return writing_rules(brief, self.brief_options)
+
+    def answer_shape(self, brief: CampaignBrief | None) -> str:
+        """:attr:`shape`, or another one when an optional field of the brief needs it."""
+        return self.shape
 
     def notes(self, value: Any) -> tuple[str, ...]:
         """Concise, user-facing status notes about the result (never private reasoning)."""
@@ -335,10 +353,14 @@ class StructuredAgent(ABC):
                 **(validation_context or {}),
                 BANNED_TERMS: banned_terms(inputs),
             }
+        brief = brief_of(inputs) if self.brief_options else None
+        if brief is not None and (options := options_for(brief, self.brief_options)):
+            validation_context = {**(validation_context or {}), **options}
+            rule += self.rules(brief)
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
             f"{self.task(inputs)}{rule}{extra}{feedback_section(inputs)}\n\n"
-            f"Return ONLY a JSON object of this shape:\n{self.shape}"
+            f"Return ONLY a JSON object of this shape:\n{self.answer_shape(brief)}"
         )
         result = ctx.complete_structured(
             self.spec,
@@ -363,4 +385,5 @@ class StructuredAgent(ABC):
             notes=all_notes,
             claims=claims,
             evidence=tuple(e for e in evidence if e.id in cited),
+            language=brief.language if brief and self.spec.output_kind in _IN_LANGUAGE else None,
         )

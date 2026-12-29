@@ -30,6 +30,7 @@ from markdown_it.utils import EnvType, OptionsDict
 
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
+from .domain.brief import OPTION_LABELS, option_text
 from .domain.campaign import BriefDraft, ContentVersion
 from .orchestration.state import RunRecord
 
@@ -154,15 +155,15 @@ def run_html(record: RunRecord) -> str:
         notice = f'<p class="notice">{html.escape(SIMULATED_NOTICE)}</p>\n'
     else:
         notice = ""
-    return _page(_title(record), notice, markdown)
+    return _page(_title(record), notice, markdown_to_html(markdown))
 
 
-def _page(title: str, notice: str, markdown: str) -> str:
+def _page(title: str, notice: str, body: str) -> str:
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{html.escape(title)}</title>\n<style>{_STYLE}</style>\n</head>\n"
-        f"<body>\n{notice}{markdown_to_html(markdown)}"
+        f"<body>\n{notice}{body}"
         "<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
     )
 
@@ -198,35 +199,52 @@ class CampaignExport:
     def simulated(self) -> bool:
         return any(text.version.simulated for text in self.texts)
 
-    def _body(self) -> str:
+    def _parts(self) -> list[tuple[str, str | None]]:
+        """The document in Markdown, in parts, each with its language if the brief names one."""
         brief = self.brief
-        rows = (
+        rows = [
             ("Product", brief.product_name),
             ("Description", brief.product_description),
             ("Audience", brief.target_audience),
             ("Goal", brief.goal),
             ("Tone", brief.tone),
             ("Channels", ", ".join(brief.channels)),
-        )
-        parts = [f"# {_line(self.name)}", "## Brief"]
-        parts.append("\n".join(f"- **{label}:** {_line(value) or '-'}" for label, value in rows))
+        ]
+        for name, label in OPTION_LABELS.items():
+            if value := option_text(name, getattr(brief, name)):
+                rows.append((label, value if isinstance(value, str) else "; ".join(value)))
+        listed = "\n".join(f"- **{label}:** {_line(value) or '-'}" for label, value in rows)
+        parts: list[tuple[str, str | None]] = [
+            (f"# {_line(self.name)}\n\n## Brief\n\n{listed}", None)
+        ]
         for text in self.texts:
-            parts.append(f"## {text.title}\n\n{artifact_markdown(text.version.artifact)}")
-            parts.append(
-                f"_Version {text.version.number}, {text.version.origin.value} on "
-                f"{text.version.created_at:%Y-%m-%d %H:%M} UTC_"
-            )
-        parts.append(f"---\n\nExported on {self.exported_at:%Y-%m-%d %H:%M} UTC")
-        return "\n\n".join(parts) + "\n"
+            artifact = text.version.artifact
+            parts += [
+                (f"## {text.title}", None),
+                (artifact_markdown(artifact), artifact.language),
+                (
+                    f"_Version {text.version.number}, {text.version.origin.value} on "
+                    f"{text.version.created_at:%Y-%m-%d %H:%M} UTC_",
+                    None,
+                ),
+            ]
+        parts.append((f"---\n\nExported on {self.exported_at:%Y-%m-%d %H:%M} UTC", None))
+        return parts
 
     def markdown(self) -> str:
         notice = f"> {SIMULATED_CONTENT}\n\n" if self.simulated else ""
-        return notice + self._body()
+        return notice + "\n\n".join(text for text, _ in self._parts()) + "\n"
 
     def html(self) -> str:
         """A standalone page without scripts or anything loaded from elsewhere."""
         notice = f'<p class="notice">{html.escape(SIMULATED_CONTENT)}</p>\n'
-        return _page(self.name, notice if self.simulated else "", self._body())
+        body = "".join(
+            f'<section lang="{html.escape(language)}">\n{markdown_to_html(text)}</section>\n'
+            if language
+            else markdown_to_html(text)
+            for text, language in self._parts()
+        )
+        return _page(self.name, notice if self.simulated else "", body)
 
     def json(self) -> str:
         """The data of every text, with its claims, its evidence and who wrote it."""
@@ -244,7 +262,7 @@ class CampaignExport:
                     "created_at": text.version.created_at.isoformat(),
                     **text.version.artifact.model_dump(
                         mode="json",
-                        include={"kind", "data", "claims", "evidence", "produced_by"},
+                        include={"kind", "data", "claims", "evidence", "produced_by", "language"},
                     ),
                 }
                 for text in self.texts
