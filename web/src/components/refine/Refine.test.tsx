@@ -178,7 +178,7 @@ it("shows the options as text, with what was left out, and takes one", async () 
   const offer = await screen.findByRole("region", { name: "Options for email 2, subject line" });
   within(offer).getByText("<b>One</b>");
   within(offer).getByText(
-    "3 more options were left out: 1 was the same as another text here and " +
+    "3 more options were left out: 1 was already in the text or the same as another option and " +
       "2 used a term that the brand never uses.",
   );
   await user.click(within(offer).getByRole("button", { name: "Use option 2" }));
