@@ -1,4 +1,4 @@
-import type { CampaignSummary, Run, RunStatus, Version } from "../api/client";
+import type { Run, RunStatus, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -66,21 +66,6 @@ export function stepState(status: string): { label: string; mark: Mark } {
   return { label, mark };
 }
 
-/** What the campaign table says about a campaign: how far its last run is. */
-export function campaignState(campaign: Pick<CampaignSummary, "status" | "run_status">): {
-  label: string;
-  mark: Mark;
-} {
-  const run = campaign.run_status;
-  if (!run) return { label: capital(campaign.status), mark: "open" };
-  const result: Partial<Record<RunStatus, string>> = {
-    completed: "Generated",
-    failed: "Run failed",
-    cancelled: "Run cancelled",
-  };
-  return { label: result[run] ?? runLabel(run), mark: runMark(run) };
-}
-
 /** Whether the run has to end before another one can start. A failed one need not. */
 export function blocksNewRun(run: Run | null): boolean {
   return run !== null && (run.running || (run.can_cancel && run.status !== "failed"));
@@ -96,6 +81,8 @@ export function originLabel(version: Version): string {
       return "Edited";
     case "restored":
       return `Restored from version ${version.restored_from ?? "?"}`;
+    case "copied":
+      return "Copied from another campaign";
   }
 }
 

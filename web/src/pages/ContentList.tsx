@@ -7,7 +7,12 @@ import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
 import { count, moment, runLabel, runMark, stepState } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
-const ORIGINS = { generated: "Generated", edited: "Edited", restored: "Restored" };
+const ORIGINS = {
+  generated: "Generated",
+  edited: "Edited",
+  restored: "Restored",
+  copied: "Copied",
+};
 
 export function ContentList() {
   const campaign = useCurrentCampaign();

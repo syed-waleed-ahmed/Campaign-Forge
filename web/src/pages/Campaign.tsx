@@ -1,6 +1,8 @@
+import { useMutation } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
-import { useCampaign } from "../api/queries";
+import { manageApi } from "../api/manage";
+import { useCampaign, useStoreCampaign } from "../api/queries";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 
 /** The id in the address of a campaign that is not saved yet. */
@@ -50,8 +52,29 @@ export function CampaignFrame() {
           {query.error.message}
         </Notice>
       )}
+      {campaign?.archived_at && <Archived campaign={campaign} />}
       <Outlet context={campaign} />
     </>
+  );
+}
+
+function Archived({ campaign }: { campaign: Campaign }) {
+  const store = useStoreCampaign();
+  const back = useMutation({
+    mutationFn: () => manageApi.unarchive(campaign.id),
+    onSuccess: store,
+  });
+  return (
+    <Notice
+      actions={
+        <button type="button" disabled={back.isPending} onClick={() => back.mutate()}>
+          Bring it back
+        </button>
+      }
+    >
+      This campaign is in the archive, so the table of campaigns does not show it.{" "}
+      {back.error?.message}
+    </Notice>
   );
 }
 

@@ -3,7 +3,6 @@ import {
   QueryCache,
   QueryClient,
   keepPreviousData,
-  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -59,21 +58,6 @@ export function useSession() {
 
 export function useCampaignTypes() {
   return useQuery({ queryKey: ["types"], queryFn: api.types, staleTime: Infinity });
-}
-
-export function useCampaigns() {
-  return useInfiniteQuery({
-    queryKey: keys.campaigns,
-    queryFn: ({ pageParam }) => api.campaigns(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.next,
-    refetchInterval: (query) =>
-      query.state.data?.pages.some((page) =>
-        page.campaigns.some((c) => c.run_status === "running" || c.run_status === "starting"),
-      )
-        ? POLL_MS * 2
-        : false,
-  });
 }
 
 export function useCampaign(id: string, enabled = true) {

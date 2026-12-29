@@ -69,6 +69,7 @@ const CAMPAIGN: Campaign = {
   ],
   created_at: NOW,
   updated_at: NOW,
+  archived_at: null,
 };
 const SESSION: Session = {
   user: "api_key",

@@ -1,0 +1,91 @@
+/* The campaign table with its filters, and the list of what needs the person. */
+
+.needs-you {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ink);
+}
+.needs-you h2 {
+  font-size: 1rem;
+}
+.needs-you ul {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+.needs-you a {
+  font-weight: 600;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.filters label {
+  color: var(--ink-soft);
+  font-size: var(--small);
+  font-weight: 550;
+}
+.filters .field:first-child {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+.campaigns td:first-child {
+  width: 40%;
+}
+.campaigns .when {
+  white-space: nowrap;
+}
+.campaigns[aria-busy="true"] {
+  opacity: 0.6;
+}
+.campaigns .actions-cell {
+  width: 0;
+  padding-inline-end: 0;
+}
+.more {
+  min-width: 2.125rem;
+  padding-inline: 0.5rem;
+  line-height: 1;
+}
+.row-menu {
+  position: absolute;
+  inset: auto;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+}
+.row-menu button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border-color: transparent;
+}
+.done:focus {
+  outline: none;
+}
+dialog form > * + * {
+  margin-top: 0.75rem;
+}
+
+@media (width < 60rem) {
+  .campaigns .when:nth-child(4) {
+    display: none;
+  }
+}
+@media (width < 40rem) {
+  .campaigns :is(th, td).when {
+    display: none;
+  }
+  .filters .field:first-child {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

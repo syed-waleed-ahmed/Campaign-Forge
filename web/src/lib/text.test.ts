@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Run, Version } from "../api/client";
-import { blocksNewRun, campaignState, count, fieldLabel, list, originLabel } from "./text";
+import { blocksNewRun, count, fieldLabel, list, originLabel } from "./text";
 
 it("names the place of a field for people", () => {
   expect(fieldLabel("emails.0.subject")).toBe("Email 1, subject");
@@ -20,15 +20,6 @@ it("counts and lists", () => {
     "a and b",
     "a, b and c",
   ]);
-});
-
-it("says how far a campaign is", () => {
-  const label = (status: "draft" | "planned", run_status: Run["status"] | null) =>
-    campaignState({ status, run_status }).label;
-  expect(label("draft", null)).toBe("Draft");
-  expect(label("planned", "running")).toBe("Generating");
-  expect(label("planned", "completed")).toBe("Generated");
-  expect(label("planned", "failed")).toBe("Run failed");
 });
 
 it("lets a new run start only when the last one is over", () => {

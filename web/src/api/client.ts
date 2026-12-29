@@ -49,7 +49,7 @@ interface Options {
   keepalive?: boolean;
 }
 
-async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {
@@ -92,8 +92,6 @@ export const api = {
     }),
   signOut: () => request<undefined>("DELETE", "/session"),
   types: () => request<CampaignType[]>("GET", "/campaign-types"),
-  campaigns: (cursor: string | null) =>
-    request<CampaignList>("GET", `/campaigns${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
   campaign: (id: string) => request<Campaign>("GET", `/campaigns/${id}`),
   create: (body: NewCampaign) =>
     request<Campaign>("POST", "/campaigns", { body, keepalive: true }),

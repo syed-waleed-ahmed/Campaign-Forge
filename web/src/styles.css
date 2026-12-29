@@ -457,7 +457,6 @@ td a {
 .campaigns .sub {
   display: block;
 }
-.campaigns td:first-child,
 .texts td:first-child {
   width: 50%;
 }
@@ -704,7 +703,7 @@ ins {
   main {
     padding-inline: 1rem;
   }
-  .campaigns :is(th, td):nth-child(n + 3),
+  .campaigns :is(th, td):nth-child(3),
   .texts :is(th, td):nth-child(3),
   .plan :is(th, td):nth-child(2) {
     display: none;
