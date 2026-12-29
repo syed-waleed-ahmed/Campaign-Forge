@@ -9,7 +9,7 @@ finished texts while the rest of the run goes on.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -136,6 +136,8 @@ class RunState:
     status: str
     running: bool
     error: str | None
+    #: The names of the steps, as in the plan.
+    step_names: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def can_resume(self) -> bool:
@@ -398,7 +400,13 @@ class CampaignService:
         status = record.status.value
         if record.status in (RunStatus.PENDING, RunStatus.PLANNING, RunStatus.RUNNING):
             status = RunStatus.RUNNING.value if running else INTERRUPTED
-        return RunState(run, record, status, running, error)
+        registry = self._runs.engine.registry
+        names = {
+            # The agent of an old run may come from a plugin that is gone.
+            step.id: registry.spec(step.agent).name if step.agent in registry else step.id
+            for step in record.definition.steps
+        }
+        return RunState(run, record, status, running, error, names)
 
     def _adopt(self, record: RunRecord) -> None:
         """Take over the outputs of a run that has just stopped, if a campaign started it."""

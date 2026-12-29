@@ -6372,6 +6372,10 @@
             "type": "string",
             "title": "Id"
           },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -6402,6 +6406,7 @@
         "type": "object",
         "required": [
           "id",
+          "name",
           "status",
           "detail",
           "error"

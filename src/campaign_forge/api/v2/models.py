@@ -123,6 +123,7 @@ class CampaignList(BaseModel):
 
 class RunStep(BaseModel):
     id: str
+    name: str
     status: str
     detail: str | None
     error: str | None
@@ -279,7 +280,13 @@ def run_info(state: RunState) -> RunInfo:
             "total_tokens": record.usage.total_tokens if record else 0,
             "usage_complete": record.usage.complete if record else True,
             "steps": [
-                {"id": s.step_id, "status": s.status.value, "detail": s.detail, "error": s.error}
+                {
+                    "id": s.step_id,
+                    "name": state.step_names.get(s.step_id, s.step_id),
+                    "status": s.status.value,
+                    "detail": s.detail,
+                    "error": s.error,
+                }
                 for s in (record.steps.values() if record else ())
             ],
         }

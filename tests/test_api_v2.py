@@ -127,6 +127,8 @@ def test_the_whole_path_over_http(client: TestClient, platform: Platform) -> Non
     campaign = client.get(url, headers=A).json()
     assert (campaign["status"], campaign["run"]["status"]) == ("planned", "completed")
     assert campaign["run"]["llm_calls"] == plan["expected_calls"]
+    steps = [(step["id"], step["name"]) for step in campaign["run"]["steps"]]
+    assert steps == [(step["id"], step["name"]) for step in plan["steps"]]
     assert campaign["run"]["simulated"] and all(c["simulated"] for c in campaign["content"])
 
     content = client.get(_email_url(campaign), headers=A).json()
