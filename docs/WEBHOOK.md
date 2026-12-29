@@ -19,17 +19,17 @@ The webhook is off until you set it up. Then you send each text from its page, o
    CF_WEBHOOK_SECRET=whsec_...
    ```
 
-3. Approve a text and choose **Send**. The page **Webhook** shows what became of it; **Settings** has the link. The history of the campaign says when a text was delivered or given up.
+3. Approve a text and choose **Send version N**. The page **Webhook** shows what became of it; **Settings** has the link. The history of the campaign says when a text was delivered or given up.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `CF_WEBHOOK_URL` | (unset: off) | Where approved texts go. It must start with `https://`. |
 | `CF_WEBHOOK_SECRET` | (unset) | Signs every message: `whsec_` and 24 to 64 random bytes in base64 |
-| `CF_WEBHOOK_PRIVATE_HOSTS` | (empty) | Comma-separated hosts that may be on this computer or in a private network |
+| `CF_WEBHOOK_PRIVATE_HOSTS` | (empty) | Comma-separated hosts that may be on this computer or in a private network, and may use another port than 80 and 443 |
 | `CF_WEBHOOK_ON_APPROVAL` | `false` | Send every text in the moment it is approved |
 
 - **One webhook per server.** Everyone with an API key of this server sends to the same address.
-- **A receiver in your own network** has to be named in `CF_WEBHOOK_PRIVATE_HOSTS`, for example `n8n.lan`. It still needs HTTPS. Only a receiver on the same computer may use `http://localhost`.
+- **A receiver in your own network** has to be named in `CF_WEBHOOK_PRIVATE_HOSTS`, for example `n8n.lan`. It still needs HTTPS. Only a receiver on the same computer may use `http://localhost`, and `localhost` has to be named there too.
 - The server connects directly, not through a proxy.
 - With `CF_WEBHOOK_ON_APPROVAL=true` an approval is also the order to send. Leave it off if somebody still looks at the whole campaign after its texts are approved.
 
@@ -97,7 +97,7 @@ n8n answers before the check runs. "Delivered" therefore means that n8n has the 
 | No connection, no answer within 10 seconds, or HTTP 408, 425, 429 or 5xx | It tries again after 15 seconds, 2 minutes, 10 minutes, 1 hour and 5 hours. Then the delivery has failed. |
 | Any other answer | The delivery has failed, because the same request would fail again |
 | A redirect | It is not followed, and the delivery has failed |
-| The host has a private address and is not allowed | Nothing is sent, and the delivery has failed |
+| The host has a private address or another port than 80 and 443, and is not in `CF_WEBHOOK_PRIVATE_HOSTS` | Nothing is sent, and the delivery has failed |
 | The approval was taken back, or the brief or the brand has changed since it was given | Nothing is sent, because the text can still have an old price. If it is right, choose **Approve version N** on its page: that approves it as it is, and it can be sent. |
 | The server was stopped | It goes on after the next start. What waited for more than a day is not sent. |
 

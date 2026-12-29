@@ -3,7 +3,7 @@
 * :class:`RunService` starts, tracks and controls runs (background threads, run
   history, a cap on active runs). :class:`RunSlots` caps runs across services.
 * :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
-  :class:`SessionService` signs a browser in (ADR-042). :class:`CampaignManager` copies,
+  :class:`SessionService` signs a browser in (ADR-043). :class:`CampaignManager` copies,
   archives and deletes them, and finds what needs a person (ADR-054).
 * :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
   :class:`LaunchService` approves texts and takes a campaign live (ADR-049).

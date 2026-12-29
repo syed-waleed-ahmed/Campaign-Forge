@@ -4,7 +4,7 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 ## Supported environments
 
-- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide. The tests run in Chrome and Edge only.
+- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide. The tests run in Chrome only, and by hand in Edge.
 - **Streamlit app** (the public demo and `streamlit run app/streamlit_app.py`): current desktop versions of Chrome, Edge, Firefox and Safari. The app is built on [Streamlit](https://streamlit.io/), so keyboard navigation, focus handling and screen-reader support are largely Streamlit's own.
 - **CLI:** any terminal. Output is plain text and Markdown. `--json` gives machine-readable output for other tools, including screen-reader workflows.
 - **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`openapi.json`](openapi.json).
@@ -26,11 +26,11 @@ It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark
 
 ## The Streamlit app, the CLI and the API
 
-- **Charts are never the only source.** Every workflow graph (the plan preview and the Run Inspector) has a table next to it that lists every step, its agent, status, tries, review score and timing.
+- **Charts are never the only source.** Every workflow graph has a table next to it with every step and its agent: in New Run and the Workflow Builder with what is optional, reviewed and needed before it, and in the Run Inspector with its status, tries, review score and timing.
 - **Text in text form.** Results are Markdown text, and download as Markdown, JSON or HTML. None of the content is an image.
 - **Status is never colour alone.** Run and step states are written out ("succeeded", "failed", "waiting for approval"), not only coloured. In the workflow graph each state also has its own mark: filled when finished, a thick outline while running, a double outline while waiting for approval, a red outline when failed, dashed when skipped. A caption under the graph says what the marks mean.
 - **Contrast.** The app has a light and a dark theme and follows the system setting (the app menu at the top right switches it). In both, every text colour the theme sets holds at least 4.5:1 against the surface it sits on, and control borders and the focus colour at least 3:1; the two exceptions Streamlit imposes are listed below. The workflow graph is drawn on its own light sheet in both themes: its text holds at least 4.5:1, and its outlines and arrows at least 3:1.
-- **Read-only alternatives.** Everything the Streamlit app does is also available from the CLI and the API.
+- **Read-only alternatives.** Everything the Streamlit app does is also available from the CLI, and all of it but the Evaluation Lab from the API.
 
 ## Known limitations of the Streamlit app
 

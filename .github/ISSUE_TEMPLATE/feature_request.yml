@@ -30,7 +30,8 @@ body:
         - Provider or model routing
         - Research tools
         - Memory
-        - Web app
+        - Campaign app
+        - Streamlit demo
         - HTTP API
         - Evaluation
         - Documentation

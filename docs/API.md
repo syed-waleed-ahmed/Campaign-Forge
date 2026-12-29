@@ -83,7 +83,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/duplicate` | A new draft with the same settings and facts and, with `texts`, the newest texts. The landing page comes along; dates, targets, results, approvals and the log do not. | 201 |
 | `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
-| `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions and runs | 200 |
+| `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions, runs, imported files and messages to the assistant | 200 |
 | `DELETE /campaigns/{id}` | Delete the campaign with all of that. 409 while a run is active. | 204 |
 | `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. `?fresh=true` for everything again, `?only=email` for one text again. | 200 |
 | `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run. Takes `fresh` and `only` like the plan, and its `expected_calls`. | 202 |
@@ -102,7 +102,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `PUT`, `DELETE /campaigns/{id}/facts/{fact}` | Change or remove a fact. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/facts/{fact}/replace` | Put the new value into one text, as a new version. Needs `revision`, `content_id` and `base_version`. | 201 |
 | `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts that depend on it are then `outdated`, until you approve them again. | 200 |
-| `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201 |
+| `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201, 200 |
 | `POST /campaigns/{id}/content/{item}/approval` | Approve the newest version. Needs `version`. `DELETE .../approval?version=N` takes it back. | 200 |
 | `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
 | `POST /campaigns/{id}/status` | Set the campaign to `active`, `completed` or back to `planned` | 200 |
@@ -229,7 +229,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 
 ### Settings
 
-`GET /api/v2/settings` says how the server is set: provider, fallbacks and models, which keys are set (never a part of one), the limits, and the data use notice of each provider. The folders of the data are in it for the local user only. Nothing can be changed here: edit `.env` and start the server again.
+`GET /api/v2/settings` says how the server is set: provider, fallbacks and models, which keys are set (never a part of one), the limits, and what the provider in use and its fallbacks may do with your data. The folders of the data are in it for the local user only. Nothing can be changed here: edit `.env` and start the server again.
 
 ### Browser sessions
 
@@ -241,10 +241,10 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 
 ## Authentication and tenancy
 
-- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint except `/health` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
+- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint below `/api/` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
 - **Behind a proxy.** The limit on wrong keys counts by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
-- **Headers.** Every answer, errors too, forbids caching (`no-store`), frames and use by other sites. There is no CORS: a browser app on another address cannot use the API.
+- **Headers.** Every answer of the API, errors too, forbids caching (`no-store`), frames and use by other sites. Only the files of the campaign app may be cached. There is no CORS: a browser app on another address cannot use the API.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
 
 ## Limits
@@ -255,8 +255,12 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Requests per minute of the web app, per user | five times `CF_API_RATE_LIMIT` | 600 | 429 with `Retry-After` |
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
-| Run starts per minute, per key (start, resume, approve) | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
-| Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4 | 503 with `Retry-After: 30` |
+| Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
+| Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4, and as many answers of the assistant | 503 with `Retry-After: 30` |
+| Campaigns, and saved audiences, per key | (fixed) | 1,000 and 200 | 503 |
+| Versions of one text | (fixed) | 500 | 503 |
+| Facts, and words marked as right, per campaign | (fixed) | 200 and 1,000 | 503 |
+| Deliveries to the webhook that wait, per key | (fixed) | 1,000 | 503 |
 | Custom workflows per key | (fixed) | 50 | 503 |
 | Imports per campaign | (fixed) | 50 | 503 |
 | Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
@@ -288,7 +292,8 @@ Every error has the same shape:
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
-| 503 | `at_capacity` | Too many runs executing at once, or no room for another custom workflow or import |
+| 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |
+| 4xx | `http_error` | What the web framework refuses itself, such as a method that an address does not have (405) or a body that cannot be read as JSON (400) |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |
 | 500 | `storage_error` | The campaign database is locked, full or damaged |
 | 500 | `internal_error` | An unexpected error; no internals are returned |
@@ -301,5 +306,5 @@ Every answer has an `X-Request-ID` header; an error has the same id in its body.
 
 - **Custom workflows** are stored in the memory database, with the campaigns. `POST /api/v1/workflows` with an id that you have already used replaces that workflow, and `DELETE /api/v1/workflows/{id}` deletes it. They are checked again when they are read. One that is not valid any more, for example because a plugin is gone, is not in the list; the header `X-Invalid-Workflows` has its id, and `GET /api/v1/workflows/{id}` answers 422 with the problems ([ADR-053](DECISIONS.md)).
 - **Two servers on the same data.** Only the process that started a run can cancel it. The others show it as running, and refuse to resume or cancel it (409).
-- **Background runs.** A run executes in a thread inside the API process. If the process restarts mid-run, the run keeps its last checkpoint and can be resumed with `POST /executions/{id}/resume`.
+- **Background runs.** A run executes in a thread inside the API process. If the process restarts mid-run, the run keeps its last checkpoint and can be resumed with `POST /api/v1/executions/{id}/resume`, or `POST /api/v2/campaigns/{id}/resume` for a campaign.
 - **Example client:** [`examples/api_client.py`](../examples/api_client.py).

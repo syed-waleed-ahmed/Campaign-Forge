@@ -21,7 +21,7 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 
 ## Provider and tier
 
-All workflow runs below used **Groq's free tier**, with no billing attached:
+All workflow runs under [Results](#results) used **Groq's free tier**, with no billing attached:
 - `qwen/qwen3.8-27b` is the default for the small and standard classes. It allows 1,000 output tokens per request and per minute, and 200,000 tokens per day.
 - `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
 
@@ -65,7 +65,7 @@ Measured on 2026-12-29:
 - **What it misses:** numbers written as words ("forty thousand riders"), small numbers with a unit ("48 hours"), "25 pounds", which may be a weight, a date such as "31/12", and a right number about the wrong thing.
 - **The person who wrote the rules also wrote these texts.** Real copy will have notations that nobody thought of here. Most texts are English, with a few in Italian, German and French.
 
-**Absolute properties** ("100% leak-proof", "certified") are compared with the brief and the fact sheet as well, by a closed list of English words (ADR-059). Of 24 texts about three products that `gemini-3.5-flash-lite` wrote, the list notes five, all rightly: the four that call a bottle leak-proof or promise "no leaks", and one with "waterproof seams". "No leaks" was added after a look at these texts. In 106 harmless English sentences it notes nothing. How much it misses was not measured, and it knows no other language.
+**Absolute properties** ("100% leak-proof", "certified") are compared with the brief and the fact sheet as well, by a closed list of English words (ADR-059). Of 24 texts about three products that `gemini-3.5-flash-lite` wrote, the list notes five, all rightly: the four that call a bottle leak-proof or promise "no leaks", and one with "waterproof seams". "No leaks" was added after a look at these texts. In 107 harmless English sentences it notes nothing. How much it misses was not measured, and it knows no other language.
 
 ## Measurements of one part
 

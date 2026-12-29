@@ -1,6 +1,6 @@
 # Deployment
 
-Campaign Forge runs in three places. Each runs on free tiers only.
+Campaign Forge runs in three places, each on free tiers only. A preview without a server can go on a [static host](#the-preview-on-a-static-host).
 
 | Target | What runs | How it is checked |
 | --- | --- | --- |
@@ -12,13 +12,13 @@ The hosting choices and their limits were checked against each provider's own do
 
 ```mermaid
 flowchart LR
-    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>Docker smoke test, pip-audit"]
+    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>the campaign app in a browser,<br/>Docker smoke test, audits"]
     GH -->|"pulls on push<br/>(a new version loads on the next visit)"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
     LIVE --> GROQ[("Groq free tier")]
     DEV["Your machine"] --> CLI["CLI, campaign app,<br/>Streamlit app"]
-    DEV --> DOCKER["Docker: FastAPI + SQLite<br/>127.0.0.1:8000"]
+    DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
 ```
 
 ## Streamlit Community Cloud
@@ -121,7 +121,7 @@ campaign-forge serve                                  # with CF_PROVIDER=fake: s
 - To let other people in, run `python -m campaign_forge.api` with `CF_API_KEYS` behind a TLS proxy. It serves the app at `/`, and everyone signs in with a key.
 - The first start after an update from 2.1 adds tables to `CF_MEMORY_DB`. It first writes a copy next to the file, named `campaign_forge.db.v0-<time>.bak`.
 
-Local mode of the Streamlit app is also where live benchmarks run (`campaign-forge bench ...`). The quota is then your own.
+Live benchmarks run with `campaign-forge bench ...`, or in the Evaluation Lab of the Streamlit app in local mode. The quota is then your own.
 
 ## Docker
 
@@ -215,7 +215,7 @@ The preview is the campaign app with a recorded sample campaign and no server ([
 
 - `npm run preview:build` in `web/` writes the files to `web/preview/dist`. They work only below the path that they were built for: `/Campaign-Forge/`, or the value of `PREVIEW_BASE`, with a slash at both ends.
 - The host has to answer an unknown address with `404.html`, as GitHub Pages does. The app opens the right page from there.
-- The content security policy is in the page itself, because GitHub Pages sends no headers of ours. It allows no request at all. A page cannot forbid in this way that other sites show it in a frame.
+- The content security policy is in the page itself, because GitHub Pages sends no headers of ours. It allows scripts, styles, fonts and pictures from its own address, and no request for data. A page cannot forbid in this way that other sites show it in a frame.
 - **GitHub Pages:** set the source to "GitHub Actions" in the settings of the repository, once. Then start the workflow **Publish the preview** by hand. Nothing else starts it.
 
 ## Logs
@@ -248,5 +248,5 @@ One process with SQLite is meant for a person or a small team. On a desktop comp
 
 - [ ] `.env` and `.streamlit/secrets.toml` are git-ignored. Never commit either.
 - [ ] Use a free-tier key with no card attached. `CF_FREE_ONLY` (on by default) refuses providers that are not free-tier eligible.
-- [ ] Keys appear only as "set" or "not set" on the Settings and Health page and in `/api/v1/system/status`.
+- [ ] Keys appear only as "set" or "not set": in the settings of the campaign app, on Settings and Health in the Streamlit app, and in `/api/v1/providers`.
 - [ ] Rotate a key that was ever pasted into an issue, a log or a screenshot.

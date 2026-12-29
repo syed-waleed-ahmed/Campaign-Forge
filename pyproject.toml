@@ -17,8 +17,9 @@ keywords = [
     "llm",
     "marketing",
     "workflow-automation",
+    "gemini",
     "groq",
-    "openai",
+    "fastapi",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

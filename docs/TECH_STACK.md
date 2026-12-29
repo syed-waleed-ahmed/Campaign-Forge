@@ -10,7 +10,7 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | --- | --- | --- |
 | Language | Python 3.11 or newer (ADR-065); CI tests 3.11 to 3.13 | - |
 | Models and validation | `pydantic`, `pydantic-settings` | core |
-| Model providers | One client on the `openai` SDK, with profiles for Groq, Gemini, Mistral and Cloudflare Workers AI (ADR-003) | core |
+| Model providers | One client on the `openai` SDK, with profiles for Groq, Gemini, Mistral, Cloudflare Workers AI, and OpenAI (paid, so refused by default) (ADR-003) | core |
 | Tests and demo mode | `FakeProvider` with a deterministic offline responder (own code) | core |
 | Retries | `tenacity` | core |
 | Orchestration | Own engine: a declarative DAG, a thread pool, budgets | core |
@@ -26,7 +26,8 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | Lint and format | `ruff` | `[dev]` |
 | Types | `mypy --strict` with the pydantic plugin | `[dev]` |
 | Tests | `pytest`, `pytest-cov`; the architecture rules are a test of their own, on the standard library's `ast` | `[dev]` |
-| CI | GitHub Actions, with `pip-audit` for known vulnerabilities | - |
+| Preview without a server | The campaign app built as static files, with recorded answers (ADR-068) | `npm ci` in `web/` |
+| CI | GitHub Actions, with `pip-audit` and `npm audit` for known vulnerabilities | - |
 
 The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>=1.65,<2`, because the theme in `.streamlit/config.toml` and the text alternative of the graph need 1.65. CI tests the newest release.
 

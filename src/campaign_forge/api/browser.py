@@ -1,4 +1,4 @@
-"""How a browser gets access to ``/api/v2``: a session cookie instead of a key (ADR-042).
+"""How a browser gets access to ``/api/v2``: a session cookie instead of a key (ADR-043).
 
 * **Signing in** is a ``POST /api/v2/session`` with the API key in its usual header, or with
   the one-time token of a sign-in link. :class:`~campaign_forge.api.gate.RequestGate` checks

@@ -6,7 +6,7 @@ The briefs are the corpus of the package, [`corpus.json`](../src/campaign_forge/
 
 ## Running
 
-Offline, with the deterministic responder. This needs no key and checks the workflows and the harness itself (CI runs it on every push):
+Offline, with the deterministic responder. This needs no key and checks the workflows and the harness itself (CI runs it for every pull request and every push to `main`):
 
 ```bash
 python evals/run_eval.py --offline
@@ -42,7 +42,8 @@ python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1  
 python evals/measure_writers.py --live --provider gemini --report writers.json   # about 2 minutes
 python evals/measure_writers.py --writers pages --live --provider gemini --report pages.json   # about 2 minutes
 python evals/measure_writers.py --read writers.json   # count again, no call
-python evals/measure_repeats.py --live --provider gemini --report repeats.json   # about 2 minutes
+python evals/measure_repeats.py --live --ways before after --provider gemini --report repeats.json   # with and without the sentences
+python evals/measure_repeats.py --live --provider gemini   # two wordings of them, about 2 minutes
 python evals/compare_language.py --live --provider gemini     # about 2 minutes
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 python evals/compare_refine.py --live --provider gemini       # about 2 minutes

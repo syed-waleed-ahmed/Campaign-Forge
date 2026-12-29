@@ -32,7 +32,7 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 
 **Non-goals**
 
-- **No acting in the world.** The system does not post to social networks, send email, manage ad accounts or spend money. Its outputs are exports. Any future action of this kind needs an explicit human approval gate ([SECURITY.md](SECURITY.md)).
+- **No acting in the world.** The system does not post to social networks, send email, manage ad accounts or spend money. Its outputs are exports and, if the owner of the server set one up, a signed webhook to which a person sends approved texts. Any future action of this kind needs an explicit human approval gate ([SECURITY.md](SECURITY.md)).
 - **No paid data.** There are no search-volume, traffic or competitor-metric APIs. Such numbers come only from data the user supplies.
 - **No image generation.** The system writes prompts for image generators.
 - **No distributed execution.** The engine runs in one process.
@@ -61,7 +61,8 @@ flowchart LR
     CORE -->|HTTPS, OpenAI-compatible| LLM[("Free-tier providers<br/>Groq, Gemini, Mistral, Cloudflare")]
     CORE -->|bounded, permissioned| SRC[("Research sources<br/>user files, URLs, Wikipedia, Tavily")]
     CORE --> STORE[("Storage<br/>memory, JSON files, SQLite")]
-    CORE --> EXP["Exports<br/>Markdown, JSON, HTML"]
+    CORE --> EXP["Exports<br/>Markdown, JSON, HTML,<br/>CSV, iCalendar, ZIP"]
+    CORE -->|"signed, approved texts only,<br/>if set up"| HOOK["Webhook receiver"]
 ```
 
 | Entry point | Audience | Hosting |
@@ -88,13 +89,13 @@ Imports point downward only: a module may import from its own layer or a lower o
 | 1 Configuration | `config`, `loaders` | Settings, reading of user files |
 | 0 Domain and security | `domain`, `models`, `security`, `parsing`, `exceptions`, `logging_config` | Artifacts, claims, evidence, scope; framing, redaction, URL safety; the exception hierarchy |
 
-Inside `agents`, `library` holds one module per subject (research, strategy, content, web content, SEO, creative, analytics, quality, safety, reporting, brand), and `schemas` holds the output contracts by the same subjects.
+Inside `agents`, `library` holds one module per subject (research, strategy, content, web content, options, SEO, creative, analytics, critic, quality, safety, reporting, brand), and `schemas` holds the output contracts.
 
 ## Core concepts
 
 **Brief.** `CampaignBrief` is the input every workflow starts from. It is frozen, forbids unknown fields and bounds the length of each field, so an extreme brief cannot inflate a prompt. A brand profile and the user's own sources are separate, optional inputs.
 
-Six more fields are optional (ADR-058): objective, budget, duration, key messages, exclusions and the language of the texts. Every agent declares the ones it reads, like the other fields, in `InputSpec.fields`; `agents/brief_rules.py` turns them into rules, and `domain/brief.py` holds their meaning. A field that is not set leaves no trace in a prompt. An artifact in another language carries its tag in `language`.
+Six more fields are optional (ADR-058): objective, budget, duration, key messages, exclusions and the language of the texts. Every agent declares the ones it reads, like the other fields, in `InputSpec.fields`; `agents/brief_rules.py` turns them into rules, and `domain/brief.py` holds their meaning. A field that is not set leaves no trace in a prompt. If the brief names a language, the texts, the keywords and the SEO plan carry its tag in `language`.
 
 **Artifact.** Artifacts are the only thing agents exchange (ADR-004):
 
@@ -107,6 +108,7 @@ Six more fields are optional (ADR-058): objective, budget, duration, key message
 | `evidence` | The evidence those claims cite, so the artifact can be verified on its own |
 | `produced_by` | Agent id and version, prompt version, provider, model, and the provider it fell back from |
 | `usage` | Prompt and completion tokens |
+| `language` | The language of the texts, if the brief names one |
 | `created_at` | UTC timestamp |
 
 **Provenance.** The basis of a claim is `user_provided`, `external_source`, `stored_memory`, `model_assumption` or `derived`. Only tools create `Evidence` records (source, title, excerpt, retrieval time, content hash); models never do. A claim with basis `external_source` must cite evidence ids that exist in the run, so a citation the model invents fails validation instead of reaching the user.
@@ -133,7 +135,7 @@ Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in 
 
 `after` only orders steps: a step waits until the named steps finish, whatever their outcome. An input binding is a data dependency: if a required input's source did not succeed, the step is skipped; an optional input is left out. Built-in templates are written in Python, and user workflows are JSON (ADR-015).
 
-**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited, restored, copied from another campaign, changed on request or picked from options. Versions are only ever added. A version keeps a digest of the brief and the brand it was written from, so the app can mark a text as outdated when something that it depends on has changed (ADR-055).
+**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited, restored, copied from another campaign, corrected after a fact changed, changed on request or picked from options. Versions are only ever added. A version keeps a digest of the brief and the brand it was written from, so the app can mark a text as outdated when something that it depends on has changed (ADR-055).
 
 **A change on request.** The agent that wrote a text can change it, or one part of it, as a person asks (ADR-061). That is a run of one step with the text and the instruction as inputs. For one part, the model returns only that part and code puts it in its place. The next generation reads the changed text, as it reads one that was edited by hand, and takes no step over from the run that changed it.
 
@@ -171,7 +173,7 @@ Each finding is a `TextNote`: a field, the exact words, and what to check. Notes
 ```mermaid
 flowchart TB
     S([Start or resume]) --> V{"Definition valid?<br/>agents enabled, no cycles,<br/>inputs satisfiable"}
-    V -- no --> F([FAILED])
+    V -- no --> F(["Refused with the problems:<br/>no run is created or changed"])
     V -- yes --> R["Ready steps: dependencies done<br/>and condition true"]
     R --> D["Dispatch up to max_parallel<br/>(thread pool)"]
     D --> X["Agent runs: provider calls<br/>through budget and router"]
@@ -198,7 +200,7 @@ The engine keeps these rules:
 2. **Failure isolation.** A failed step skips only the steps that need its output. The run keeps the finished artifacts as partial results, and fails only if a required step failed.
 3. **Bounded loops.** A thread-safe `Budget` counts calls, tokens, tool calls, time, revisions and repairs. `llm_calls` counts every admitted call, including one the provider then refuses.
 4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score. If the critic gives no usable answer, the step keeps the text without a score and says that it was not reviewed (ADR-059).
-5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, or an exhausted budget pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
+5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, an exhausted budget, or a person who asks for it pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
 6. **Approval gates.** A step marked `approval` waits for a person, who can approve or edit its output, or reject it, which cancels the run. Other branches carry on meanwhile.
 7. **Cooperative cancellation.** A token is checked before each step and each provider call. Requests in flight are bounded by the request timeout. A step that exceeds its own timeout is abandoned: its token is set, and its thread ends at its next model call.
 8. **Idempotent resume.** A step's result is keyed by a fingerprint of the agent, its critic and what its inputs say. A resume reuses matching results and runs only what changed, failed or never ran.
@@ -228,11 +230,10 @@ stateDiagram-v2
     [*] --> PENDING
     PENDING --> PLANNING
     PLANNING --> RUNNING: definition valid
-    PLANNING --> FAILED: definition invalid
     RUNNING --> RUNNING: resumed after a crash
     RUNNING --> WAITING_FOR_APPROVAL: approval gate
     WAITING_FOR_APPROVAL --> RUNNING: approved or edited
-    RUNNING --> PAUSED: quota, rate limit or budget
+    RUNNING --> PAUSED: quota, rate limit, budget or a person
     PAUSED --> RUNNING: resume
     RUNNING --> COMPLETED: all required steps succeeded
     RUNNING --> FAILED: a required step failed
@@ -260,7 +261,7 @@ flowchart LR
     RT --> G{"FREE_ONLY"}
     G --> OC["OpenAICompatibleProvider"]
     G --> FK["FakeProvider<br/>(tests, demo mode)"]
-    OC --> PF["Profiles<br/>groq, gemini, mistral, cloudflare"]
+    OC --> PF["Profiles<br/>groq, gemini, mistral, cloudflare,<br/>openai (paid, refused by default)"]
     PF --> NET[("HTTPS")]
 ```
 
@@ -272,7 +273,7 @@ flowchart LR
   - `TruncatedResponseError` (cut off at the token limit) and `InvalidJsonError` (kept back by the provider) are asked for once more, in fewer words and with more room. If that fails too, and after `EmptyResponseError` and `ContentFilteredError`, the step fails with a message that says what to change. A cut-off answer is never saved as if it were complete.
 - **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem. Groq and Gemini also enforce the JSON Schema of the contract while the model writes; if one refuses a schema, the request goes out in plain JSON mode (ADR-060).
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
-- **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
+- **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model, unless you chose its model yourself. If there is no other, the review says so (ADR-059).
 - **No silent substitution.** The artifact records the provider and model that really answered, and the interfaces show it.
 
 ## Evidence-backed research
@@ -287,7 +288,7 @@ sequenceDiagram
     participant V as Contract
     A->>M: plan queries for the brief
     M-->>A: a few queries
-    A->>T: search and fetch (robots.txt, size, time and SSRF checks)
+    A->>T: search (allowlisted, counted in the budget)
     T-->>A: Evidence records (id, source, excerpt)
     A->>M: synthesise from the brief and the evidence, framed as data
     M-->>A: findings that cite evidence ids
@@ -295,13 +296,13 @@ sequenceDiagram
     V-->>A: accept, or ask for a repair
 ```
 
-Without a research tool, or when every retrieval fails, the agent works in **assumptions mode**: every claim is labeled `model_assumption`, and the artifact says that no external source was used.
+The user's own files and pages are evidence too. They are read before the run starts; an agent never fetches an address by itself (ADR-029). Without any evidence, from a tool or from the user, the agent works in **assumptions mode**: a claim that restates the brief is `user_provided`, every other one `model_assumption`, and a note of the step says so.
 
 Tools are allowlisted per agent. Network tools accept only `http(s)` URLs, refuse private, loopback and link-local addresses on every redirect, honour `robots.txt`, and cap size, time and content type. They send no cookies or credentials and run no scripts.
 
 ## Memory and persistence
 
-Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
+Every method that a user's request reaches takes a `Scope(org_id, user_id)`. Two things work without one: a browser session is found by its secret token, and the webhook sender takes the due deliveries of every user.
 
 | Store | Contents | Backends |
 | --- | --- | --- |
@@ -310,13 +311,14 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | `CampaignStore`, `AudienceStore`, `BrandCheckStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, saved audiences, which runs were brand checks, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
 | `FactStore`, `ReviewStore`, `ActivityStore` | Facts, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 | `PerformanceStore` | Imported results, targets and the landing page of a campaign, in the same file | SQLite |
+| `OptionStore`, `AssistantStore`, `LearningStore`, `WorkflowStore` | Options that wait for a choice, the conversation with the assistant, answered suggestions of banned words, and custom workflows, in the same file | SQLite |
 
-The database is in SQLite's write-ahead mode. A process has one connection for writing and one for reading, so reading never waits for a write of this or another process. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
+The database is in SQLite's write-ahead mode. The stores of the campaigns share one connection for writing and one for reading, so reading never waits for a write of this or another process. The memory and a SQLite run store use connections of their own. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
 
 The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md) (`services/webhooks.py`). It takes them from the database, so a request never waits for a receiver, and a restart loses none ([ADR-064](DECISIONS.md)).
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
-- A user can delete everything stored under their scope.
+- `memory forget --yes --runs` deletes everything of the local user. A user with an API key deletes campaigns, brands and audiences one by one.
 - The public demo stores no visitor data on the server; its state lives in the browser session (ADR-008).
 - A run is saved when a step, an event or its usage changed, not while it waits for a model.
 - A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.
@@ -326,10 +328,10 @@ The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md)
 
 ## Interfaces
 
-- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench` and `claims`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
+- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `backup` and `restore`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar, the imported results, the brands, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail and takes the decision about a step that waits, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar, the imported results, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Webhook** lists what was sent, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Preview.** The same app as files for a static host, without a server. A recorded sample campaign answers in the place of the API (`web/preview/`, ADR-068).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
@@ -352,7 +354,7 @@ Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no ea
 
 ## Observability
 
-- **Events.** `RunStarted`, `StepStarted`, `StepFinished`, `LlmCallFinished`, `ToolCallFinished`, `ProviderFallback`, `ApprovalRequested` and others feed the CLI's progress display, the Run Inspector, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
+- **Events.** `run_started`, `run_finished`, `step_started`, `step_finished`, `llm_call_finished`, `tool_call_finished`, `provider_fallback`, `approval_requested` and `warning` feed the CLI's progress display, the Run Inspector, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
 - **Usage.** Provider, model, tokens, latency and retries are recorded per call.
 - **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger. With `CF_LOG_FORMAT=json` each line is a JSON object and every run event becomes one (`orchestration/run_log.py`), with the names of the OpenTelemetry GenAI conventions where they fit. The API gives each request an id that is in its answer and in its log lines (`api/request_log.py`, ADR-063).
 - OpenTelemetry export is not implemented. Nothing is sent anywhere; whoever wants the data collects the log lines.
@@ -366,6 +368,7 @@ The test suite is offline: providers are faked, HTTP is mocked, and the Streamli
 ```mermaid
 flowchart LR
     GH["GitHub repository"] --> CI["GitHub Actions<br/>offline checks"]
+    CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
     GH --> SCC["Streamlit Community Cloud"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode (ADR-037)<br/>owner's or visitor's key,<br/>capped"]

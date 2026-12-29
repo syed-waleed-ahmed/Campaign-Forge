@@ -8,6 +8,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **Proposed**: deviates from the project brief; awaiting the owner's approval.
   - **Superseded**: replaced by a later ADR.
 - The records of November 2026 speak of the ten numbered sessions in which 2.0 was built, and of defects D1 to D21. The [plan](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/ROADMAP.md) and the [audit](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.6/docs/PROJECT_AUDIT.md) they refer to are kept in the documentation of release 2.1.6.
+- There is no ADR-045. The number was left out by mistake.
 
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
@@ -360,7 +361,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Research costs one extra planning call per research agent when tools are configured.
   - The public demo gets research without exposing a URL-fetching surface to visitors' prompts.
-  - DNS rebinding between the URL check and the connection is a documented residual risk for user-supplied URLs (SECURITY.md).
+  - DNS rebinding between the URL check and the connection is a documented residual risk for user-supplied URLs (SECURITY.md). **Closed on 2026-12-29:** the connection now goes to the address that was checked (ADR-064).
 
 ## ADR-030 The free-tier operating envelope
 

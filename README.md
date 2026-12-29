@@ -68,12 +68,12 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 
 | Area | What is there |
 | --- | --- |
-| **Campaigns** | A brief that saves itself, brands and saved audiences, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
+| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
 | **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
 | **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
 | **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
 | **Results** | The posts and emails on a calendar, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
-| **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. |
+| **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. `backup` and `restore` keep everything in one file. |
 | **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the 1.x pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
 | **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
 | **Engine** | Parallel DAG execution, declarative conditions, bounded critic review and revision, human approval gates, budgets (calls, tokens, time), checkpoints, pause and resume on rate limits and quotas, cancellation |
@@ -87,7 +87,7 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 
 ## Architecture
 
-The code is layered, and an architecture test enforces it: a module may import only from its own layer or a lower one. Interfaces hold no business logic; they call the service layer.
+The code is layered, and an architecture test enforces it: a module may import only from its own layer or a lower one. Interfaces hold no business logic; they call the services, and the commands for single runs call the engine.
 
 ### System architecture
 
@@ -131,6 +131,7 @@ flowchart TB
         CFG["Settings"]
     end
     CLI --> SV
+    CLI --> OR
     UI --> SV
     WEB --> API
     API --> SV
@@ -202,15 +203,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>Docker smoke test, pip-audit"]
+    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>the campaign app in a browser,<br/>Docker smoke test, audits"]
     GH -->|"pulls on push"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVEM["Live mode<br/>visitor key (session only)<br/>or owner key (secrets), capped"]
     LIVEM --> GROQ[("Groq free tier")]
     DEV["Your machine"] --> LOCAL["CLI, campaign app,<br/>Streamlit app"]
-    DEV --> DOCKER["Docker: FastAPI + SQLite<br/>127.0.0.1:8000"]
-    LOCAL --> GROQ
-    DOCKER --> GROQ
+    DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
+    LOCAL --> PROV[("The provider you set:<br/>Groq, Gemini, Mistral, Cloudflare,<br/>or simulated")]
+    DOCKER --> PROV
 ```
 
 Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -267,7 +268,9 @@ flowchart LR
     CO --> SO["social_media (optional)"]
     CO --> EM["email_marketing<br/>(if email is a channel)"]
     CO --> VI["art_director (optional)"]
-    BR(["brand (optional)"]) -.-> BC["brand_consistency<br/>(if a brand is given)"]
+    BR(["brand (optional)"]) -.-> CO
+    BR -.-> BC["brand_consistency<br/>(if a brand is given)"]
+    CO --> BC
     AD --> BC
     SO --> BC
     EM --> BC
@@ -278,6 +281,8 @@ flowchart LR
     VI --> RP
     BC --> RP
 ```
+
+The diagram has the main path only. Every step but the brand check also reads the brief, the writers of the channels read the positioning or the audience and the brand, and the report reads every result. The Run Inspector and the page **Runs** show all inputs.
 
 Steps whose inputs are ready run in parallel. If an optional step fails, the run still completes, and the report says what was not produced.
 
@@ -311,7 +316,7 @@ sequenceDiagram
     participant E as WorkflowEngine
     participant A as Agents
     participant C as Critic
-    participant L as Provider (Groq)
+    participant L as Provider (Groq, Gemini, ...)
     participant S as Run store
     U->>P: brief (+ brand, sources)
     P-->>U: plan: graph, steps, budget
@@ -384,14 +389,16 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `GROQ_API_KEY` | (unset) | Groq key for live runs. `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` enable the other providers. |
-| `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, or `fake` (simulated) |
+| `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, `openai` (paid, so it also needs `CF_FREE_ONLY=false`), or `fake` (simulated) |
 | `CF_BASE_URL` | the provider's own address | Another OpenAI-compatible address, for example a proxy. An address of a different provider than `CF_PROVIDER` is refused, so a key never reaches another company. |
-| `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
+| `CF_MODEL` | the provider's default per model class (Groq and Gemini have one) | Pin one model for every agent (turns off cap-aware routing) |
 | `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral, Cloudflare and OpenAI need one here, as the global provider (or set `CF_MODEL`) or as a fallback. Without one, a run stops before it sends a request, and a fallback is skipped. A model named here serves every agent of that provider. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |
 | `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try, in order, when the first one is at a quota or rate limit, or still gives no answer after its retries (overloaded, timed out). One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
-| `CF_MAX_TOKENS`, `CF_TEMPERATURE` | `800`, `0.5` | Defaults for agents that do not set their own |
+| `CF_TEMPERATURE` | `0.5` | For agents without a temperature of their own |
+| `CF_REQUEST_TIMEOUT`, `CF_MAX_RETRIES` | `60`, `4` | Seconds for one model request, and how often it is tried again after an error that may pass |
+| `CF_STRICT_SCHEMA` | `true` | Groq and Gemini enforce the shape of an answer while the model writes it |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |
 | `CF_RUNS_DIR`, `CF_RUN_STORE` | `outputs/runs`, `json` | Where runs are checkpointed (`json` files or `sqlite`) |
 | `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for campaigns, brands, campaign history and notes |
@@ -401,7 +408,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs. The campaign app may send five times as many requests |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
-| `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed ([`docs/WEBHOOK.md`](docs/WEBHOOK.md)) |
+| `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed. `CF_WEBHOOK_ON_APPROVAL` and `CF_WEBHOOK_PRIVATE_HOSTS` are explained in [`docs/WEBHOOK.md`](docs/WEBHOOK.md) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
 | `CF_LOG_FORMAT` | `text` | `json` writes one JSON object per line, also for each API request and model call ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#logs)) |
 
@@ -442,7 +449,7 @@ campaign-forge batch examples/batch_campaigns.json --workers 8
 campaign-forge backup                                      # everything in one file; also: restore
 ```
 
-`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to wait out free-tier rate limits automatically.
+`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to `execute` to wait out free-tier rate limits automatically.
 
 ### HTTP API
 
@@ -451,7 +458,7 @@ CF_API_KEYS=dev-key-0123456789 CF_PROVIDER=fake python -m campaign_forge.api   #
 CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # with the campaign app, at :8000
 ```
 
-`/api/v2` has campaigns, plans, versions and exports. The endpoints of `/api/v1` cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
+`/api/v2` is what the campaign app uses: campaigns, plans, texts and their versions, facts, the launch check, brands, audiences, results, the assistant, runs and exports. The endpoints of `/api/v1` cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
 
 ### Python library
 
@@ -479,7 +486,7 @@ The API of version 1 (`CampaignWorkflow().run(brief)` and `run_batch(...)`) stil
 
 ## Live demo
 
-The public demo is the Streamlit app. It shows the agents, the workflows and the checks; the campaign app needs a server that keeps your data, so it runs on [your own computer](#campaign-app).
+The public demo is the Streamlit app. It shows the agents, the workflows and the checks; the campaign app needs a server that keeps your data, so it runs on [your own computer](#campaign-app). A preview of the campaign app that needs no server, with a recorded sample campaign, is in `web/preview` ([how to build it](docs/DEPLOYMENT.md#the-preview-on-a-static-host)).
 
 Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It starts in demo mode, with no key and nothing stored on the server.
 
@@ -527,7 +534,7 @@ pytest --cov=campaign_forge          # offline: no keys, no network
   - SSRF blocking and tenant isolation;
   - the API, campaigns and their migrations, live-mode caps, and secrets kept out of logs, errors, records and exports.
 - **The campaign app** has component tests, and browser tests that go through the whole path on the real server ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
-- **CI** runs every gate on Python 3.11-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
+- **CI** runs every gate on Python 3.11-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, checks the campaign app and its preview in a browser, and audits dependencies with `pip-audit` and `npm audit`.
 
 ## Evaluation
 
@@ -560,7 +567,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 
 ## Limitations
 
-- **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
+- **Free-tier speed.** Live runs take minutes: the recorded `full-campaign` runs took 234-622 s on Groq, mostly waiting out its 1,000-tokens-per-minute output limit, and 129 s on Gemini. Runs pause on a quota and resume later.
 - **Model output still varies.**
   - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; each one left out is listed under them, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
   - A small model can still give the product a quiet property that the brief does not have, such as "fits right into your work bag". The word rules find the loud ones, such as "leak-proof". Read every text before you approve it.
@@ -621,7 +628,7 @@ To report a vulnerability, see [`SECURITY.md`](SECURITY.md). The threat model, w
 - **Keys.**
   - Keys are `SecretStr` settings, are redacted from logs, error messages, run records, exports and memory, and appear in the UI and API only as "set" or "not set".
   - A visitor's key lives only in their session.
-  - Live sessions never read the deployment's other settings.
+  - A live session takes over how the deployment calls its model (model, temperature, timeouts), never another key, provider or fallback.
 - **Network.** User URLs are fetched only over HTTP(S), with private, loopback, link-local and metadata addresses refused on every redirect.
 - **Tenancy and abuse.**
   - The API is closed by default, gives each key its own tenant, and enforces per-key rate limits.

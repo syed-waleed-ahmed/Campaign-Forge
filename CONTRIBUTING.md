@@ -50,16 +50,16 @@ opening a pull request, make sure every quality gate passes locally:
 ruff check .            # lint
 ruff format .           # format
 mypy src                # strict type-check
-pytest                  # tests, including the Streamlit AppTest suite (90% coverage floor)
+pytest --cov=campaign_forge --cov-fail-under=90   # tests, with the Streamlit pages
 python evals/run_eval.py --offline   # end-to-end eval smoke (no API key)
 campaign-forge bench full-campaign --offline --dataset injection \
   --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 ```
 
-These are the same checks that run in continuous integration on Python 3.11,
-3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
-of the dependencies, and the checks of the campaign app below. A pull request will not be merged unless all of them pass. They
-also run once a week, so a new advisory or a dependency release that breaks the build
+Continuous integration runs these on Python 3.11, 3.12, and 3.13, with the
+`full-campaign` evaluation and two more benchmarks. It also runs a Docker smoke
+test of the API, `pip-audit` and `npm audit`, and the checks of the campaign app
+below. A pull request will not be merged unless all of them pass. They also run once a week, so a new advisory or a dependency release that breaks the build
 shows up without a push. Every action is pinned to a full commit SHA; the repository's
 settings refuse one that is not.
 

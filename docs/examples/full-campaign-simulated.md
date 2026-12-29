@@ -51,7 +51,7 @@ Researches before buying and expects EcoSip Reusable Bottle to last.
 **Objections:**
 - price
 
-**Preferred channels:** instagram, tiktok
+**Preferred channels:** email
 
 ### Insights
 
@@ -140,11 +140,9 @@ For busy people who value reliability, EcoSip Reusable Bottle is the everyday es
 | instagram | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
 | tiktok | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
 | google ads | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
-| email | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
 | instagram | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
 | tiktok | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
 | google ads | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
-| email | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
 
 ## Social calendar
 
@@ -152,8 +150,8 @@ For busy people who value reliability, EcoSip Reusable Bottle is the everyday es
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 1 | instagram | post | Day 1: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
 | 1 | 4 | tiktok | reel | Day 4: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
-| 2 | 8 | email | story | Day 8: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
-| 2 | 11 | google ads | post | Day 11: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
+| 2 | 8 | instagram | story | Day 8: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
+| 2 | 11 | tiktok | post | Day 11: why EcoSip Reusable Bottle belongs in your routine. | #launch #EcoSipReusableBottle | EcoSip Reusable Bottle in everyday use |
 
 ## Email sequence
 
@@ -232,4 +230,4 @@ These statements came from model knowledge, not from verified sources. Check the
 
 ---
 
-Workflow: full-campaign@1.0.0 | Run: run-68e3330f76aa | Status: completed | Model calls: 14 | Tokens: 6173 | Created: 2026-12-29 03:15 UTC
+Workflow: full-campaign@1.0.0 | Run: run-1566c188acfd | Status: completed | Model calls: 14 | Tokens: 7015 | Created: 2026-12-29 15:58 UTC

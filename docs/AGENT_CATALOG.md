@@ -1,6 +1,6 @@
 # Agent catalog
 
-Every agent of the library: what it returns, what it reads, and the rules it keeps. The built-in workflow templates that combine them are [below](#built-in-workflow-templates). `campaign-forge agents list` and `agents show <id>` print the same information from the code.
+Every agent of the library: what it returns, what it reads, and the rules it keeps. The built-in workflow templates that combine them are [below](#built-in-workflow-templates). `campaign-forge agents list` prints them from the code, and with `--json` everything that an agent declares.
 
 - [Principles](#principles)
 - [What an agent declares](#what-an-agent-declares)
@@ -24,7 +24,7 @@ id                 snake_case, unique, stable          e.g. "ad_copy"
 name, description  catalog metadata
 version            semantic version of the agent
 prompt_version     raised on every prompt change; a test compares the prompts
-category           research | strategy | content | seo | creative | analytics | quality | synthesis
+category           research | strategy | content | seo | creative | analytics | quality | synthesis | legacy
 capabilities       tags shown in the catalog
 inputs             named artifact kinds, required or optional, with the fields that are read
 output_kind        artifact kind; its Pydantic model is in campaign_forge.agents.schemas
@@ -41,7 +41,7 @@ The library registers its agents in `campaign_forge/agents/library/__init__.py`.
 
 ### Research
 
-These agents search Wikipedia (or Tavily, if configured) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
+These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
 
 | Agent | Output | What it does |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`).
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
+| `critic` | `quality.review@1` | Reads the deliverable, up to 6,000 characters; a note says when it was cut. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
@@ -131,7 +131,7 @@ The planner, scheduler and state machine are parts of the engine, not agents ([A
 
 ## Built-in workflow templates
 
-An arrow is a dependency, `||` means that the steps run in parallel, and `*` marks a step the critic reviews. `classic-campaign` takes only a brief, `content-repurpose` needs your own text, and the others accept your own sources as an option.
+An arrow is the order, `||` means that the steps do not depend on each other, and `*` marks a step the critic reviews. `full-campaign` and `competitor-report` run two steps at a time, the other templates one. `email_marketing` runs in `full-campaign` and `ecommerce-campaign` only if email is a channel of the brief. `classic-campaign` takes only a brief, `content-repurpose` needs your own text, and the others accept your own sources as an option.
 
 | Template | Steps |
 | --- | --- |
