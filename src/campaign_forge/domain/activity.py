@@ -54,6 +54,9 @@ class ActivityKind(str, Enum):
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    #: The webhook took a text, or it was given up. ``note`` says why.
+    TEXT_DELIVERED = "text_delivered"
+    DELIVERY_FAILED = "delivery_failed"
 
 
 class ActivityEntry(BaseModel):

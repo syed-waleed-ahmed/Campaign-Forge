@@ -20,6 +20,7 @@ import pytest
 
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
+from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.delivery import Delivery, DeliveryStatus
 from campaign_forge.exceptions import (
@@ -168,6 +169,14 @@ class World:
     def log(self) -> list[Delivery]:
         return self.service.page(ME, limit=50)[0]
 
+    def history(self) -> list[tuple[ActivityKind, str]]:
+        """What the campaign says about its deliveries, newest first."""
+        entries, _ = self.platform.reviews.activity(ME, self.ids[0], limit=50)
+        kinds = (ActivityKind.TEXT_DELIVERED, ActivityKind.DELIVERY_FAILED)
+        found = [entry for entry in entries if entry.kind in kinds]
+        assert all((e.by, e.item_id, e.version) == ("program", self.ids[1], 1) for e in found)
+        return [(entry.kind, entry.note) for entry in found]
+
 
 @pytest.fixture
 def world(tmp_path: Path, receiver: Receiver) -> Iterator[World]:
@@ -314,6 +323,12 @@ def test_a_failed_attempt_is_made_again_after_growing_pauses(
     again = world.service.repeat(ME, delivery.id)
     assert again.id != delivery.id and world.service.send_next()
     assert receiver.ids[-1] == again.id
+    # The campaign keeps how each of them ended, and not every attempt.
+    assert world.history() == [
+        (ActivityKind.TEXT_DELIVERED, ""),
+        (ActivityKind.TEXT_DELIVERED, ""),
+        (ActivityKind.DELIVERY_FAILED, "The receiver answered HTTP 503."),
+    ]
 
 
 @pytest.mark.parametrize(

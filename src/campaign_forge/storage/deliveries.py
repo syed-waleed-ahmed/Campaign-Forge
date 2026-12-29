@@ -6,13 +6,20 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 
+from ..domain.activity import ActivityEntry, ActivityKind
 from ..domain.delivery import Delivery, DeliveryStatus
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, NotFoundError
+from .activity import log
 from .database import Database
 
 #: How many deliveries of a user are kept. The oldest finished ones go first.
 MAX_DELIVERIES_PER_SCOPE = 1000
+#: How the log of the campaign names the end of a delivery.
+_LOGGED_AS = {
+    DeliveryStatus.DELIVERED: ActivityKind.TEXT_DELIVERED,
+    DeliveryStatus.FAILED: ActivityKind.DELIVERY_FAILED,
+}
 
 
 class DeliveryStore:
@@ -167,11 +174,15 @@ class DeliveryStore:
         error: str,
         next_attempt_at: datetime | None,
     ) -> None:
-        """Note the result of an attempt. ``next_attempt_at`` is for one that still waits."""
+        """Note the result of an attempt. ``next_attempt_at`` is for one that still waits.
+
+        The log of the campaign gets the last one.
+        """
         with self._database.write() as conn:
-            conn.execute(
+            rows = conn.execute(
                 "UPDATE webhook_deliveries SET status = ?, http_status = ?, error = ?, "
-                "next_attempt_at = ? WHERE id = ? AND status = ? AND org_id = ? AND user_id = ?",
+                "next_attempt_at = ? WHERE id = ? AND status = ? AND org_id = ? AND user_id = ? "
+                "RETURNING *",
                 (
                     status.value,
                     http_status,
@@ -182,7 +193,17 @@ class DeliveryStore:
                     scope.org_id,
                     scope.user_id,
                 ),
-            )
+            ).fetchall()
+            for row in rows:  # none if the campaign was deleted meanwhile
+                if kind := _LOGGED_AS.get(status):
+                    entry = ActivityEntry(
+                        kind=kind,
+                        by="program",
+                        item_id=row["item_id"],
+                        version=row["number"],
+                        note=row["error"],
+                    )
+                    log(conn, self._database, scope, row["campaign_id"], entry)
 
 
 def _row(conn: sqlite3.Connection, scope: Scope, delivery_id: str) -> sqlite3.Row:

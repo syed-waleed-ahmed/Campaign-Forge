@@ -9,8 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { ApiError, type Campaign, type Extent, api, isSignedOut } from "./client";
 
-/** How often the campaign table asks for news while a run is executing. */
-const POLL_MS = 3000;
+/** How often a list asks for news while a run is executing. */
+export const POLL_MS = 3000;
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page

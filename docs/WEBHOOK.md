@@ -19,7 +19,7 @@ The webhook is off until you set it up. Then you send each text from its page, o
    CF_WEBHOOK_SECRET=whsec_...
    ```
 
-3. Approve a text and choose **Send**. The page **Webhook** (`/webhook`) shows what became of it.
+3. Approve a text and choose **Send**. The page **Webhook** shows what became of it; **Settings** has the link. The history of the campaign says when a text was delivered or given up.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

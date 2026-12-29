@@ -31,7 +31,7 @@ DEFAULT_HEADERS: Mapping[str, str] = MappingProxyType(
 
 
 class SecurityHeaders:
-    """Adds the headers that an answer does not have yet. The outermost middleware."""
+    """Adds the headers that an answer does not have yet."""
 
     def __init__(self, app: ASGIApp) -> None:
         self._app = app

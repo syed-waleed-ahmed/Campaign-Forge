@@ -380,7 +380,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, or `fake` (simulated) |
 | `CF_BASE_URL` | the provider's own address | Another OpenAI-compatible address, for example a proxy. An address of a different provider than `CF_PROVIDER` is refused, so a key never reaches another company. |
 | `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
-| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. A model named here serves every agent of that provider. |
+| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral, Cloudflare and OpenAI need one here, as the global provider (or set `CF_MODEL`) or as a fallback. Without one, a run stops before it sends a request, and a fallback is skipped. A model named here serves every agent of that provider. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |
 | `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try, in order, when the first one is at a quota or rate limit, or still gives no answer after its retries (overloaded, timed out). One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
@@ -396,6 +396,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
 | `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed ([`docs/WEBHOOK.md`](docs/WEBHOOK.md)) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
+| `CF_LOG_FORMAT` | `text` | `json` writes one JSON object per line, also for each API request and model call ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#logs)) |
 
 ## Usage
 
@@ -408,6 +409,8 @@ cd web && npm ci && npm run build && cd ..
 campaign-forge serve                                      # prints a link that signs you in
 CF_PROVIDER=fake campaign-forge serve                     # the same with simulated texts, no key
 ```
+
+**Runs** lists every run, also those of the command line and the API. The page of a run shows what each step did, took and used, and there you approve, change or reject a result that waits. **Settings** shows the provider, the models, the limits and who is signed in. In a campaign, **Strategy** shows what the research found and on what basis, and **History** what was changed, approved and generated.
 
 More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
 

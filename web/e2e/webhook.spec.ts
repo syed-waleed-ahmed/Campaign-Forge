@@ -68,7 +68,13 @@ test("an approved text goes to another program, also when that has to be correct
     expect(JSON.parse(body)).toMatchObject({ data: { version: 1, campaign_name: "Summer" } });
   }
 
-  await panel.getByRole("link", { name: "All deliveries" }).click();
+  // The campaign remembers how it went, and the settings lead to the list of everything.
+  await page.getByRole("link", { name: "History" }).click();
+  await expect(page.getByText(/^Delivered to the webhook: .*, version 1$/)).toBeVisible();
+  await expect(page.getByText(/^Not delivered to the webhook: .*, version 1$/)).toBeVisible();
+  await check(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Webhook and deliveries" }).click();
   const line = page.getByRole("row", { name: /version 1/ });
   await expect(line.getByText("Delivered", { exact: true })).toBeVisible();
   await check(page);

@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { api, isSignedOut } from "../api/client";
 import { keys, useSession } from "../api/queries";
+import { Navigation } from "./Navigation";
 import { Loading, Notice, Problem } from "./ui";
 
 /** The frame of every page for someone who is signed in. */
@@ -52,6 +53,7 @@ export function Shell() {
           <Link to="/" className="brand">
             Campaign Forge
           </Link>
+          <Navigation />
           <span className="who">
             {session.data.user === "local" ? "This computer" : "Signed in with an API key"}
           </span>

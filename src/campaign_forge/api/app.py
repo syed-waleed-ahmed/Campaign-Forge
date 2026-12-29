@@ -14,8 +14,10 @@ docs/openapi.json.
 * **Limits.** The size of a body, requests per minute and run starts per minute per key,
   plus a cap on background runs executing at once. A limited request gets 429 (503 when the
   server is at capacity) with ``Retry-After``.
-* **Errors.** One JSON shape: ``{"error": {"type", "message", "details"}}``.
+* **Errors.** One JSON shape: ``{"error": {"type", "message", "details", "request_id"}}``.
   Messages are redacted, and unexpected errors return a generic 500.
+* **Request ids.** Every answer has an ``X-Request-ID`` header, and the log lines of the
+  request have the same id (:mod:`~campaign_forge.api.request_log`).
 """
 
 from __future__ import annotations
@@ -84,6 +86,7 @@ from .models import (
     workflow_detail,
     workflow_view,
 )
+from .request_log import REQUEST_ID_HEADER, RequestIds, configure_server_logs, request_id
 from .v2 import create_router
 from .web import WEB_ROOT, add_web_app
 
@@ -141,7 +144,9 @@ def create_app(
     Raises:
         ConfigurationError: if a key in ``CF_API_KEYS`` is too short.
     """
-    settings = settings or Settings()
+    if settings is None:  # started by uvicorn: this is the whole application
+        settings = Settings()
+        configure_server_logs(settings)
     check_keys(settings.api_key_values)  # before the platform opens its databases
     platform = platform or Platform(settings)
     secrets = settings.secret_values()
@@ -179,10 +184,12 @@ def create_app(
                     "type": exc.error_type,
                     "message": redact(exc.message, secrets),
                     "details": [redact(d, secrets) for d in exc.details],
+                    "request_id": request_id(),
                 }
             }
         )
-        return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=exc.headers)
+        headers = {REQUEST_ID_HEADER: request_id() or "", **exc.headers}
+        return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=headers)
 
     app.add_middleware(
         RequestGate,
@@ -192,7 +199,9 @@ def create_app(
         render=render,
         browser=BrowserAccess(platform.sessions, tenants=scopes.values(), links=links),
     )
-    app.add_middleware(SecurityHeaders)  # the last one added is the outermost
+    app.add_middleware(SecurityHeaders)
+    # The last one added is the outermost, so the answers of the gate have an id too.
+    app.add_middleware(RequestIds, log_requests=settings.log_format == "json")
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
