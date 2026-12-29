@@ -18185,6 +18185,14 @@
             "type": "array",
             "title": "Key Messages"
           },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Platforms",
+            "description": "Channels of the brief to offer for an ad or a post. Any other name is allowed."
+          },
           "accepted": {
             "items": {
               "$ref": "#/components/schemas/AcceptedInfo"
@@ -18212,6 +18220,7 @@
           "language",
           "word_rules",
           "key_messages",
+          "platforms",
           "accepted"
         ],
         "title": "ContentDetail"
@@ -20768,6 +20777,11 @@
             "type": "integer",
             "title": "Max Tokens"
           },
+          "channel_note": {
+            "type": "string",
+            "title": "Channel Note",
+            "description": "Channels of the brief that no text of this plan is for, and texts that are for no channel of it, in words. Empty if there are none."
+          },
           "provider": {
             "type": "string",
             "title": "Provider"
@@ -20798,6 +20812,7 @@
           "up_to_date",
           "max_calls",
           "max_tokens",
+          "channel_note",
           "provider",
           "simulated",
           "data_use_notice"

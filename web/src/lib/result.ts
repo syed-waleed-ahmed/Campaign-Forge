@@ -10,6 +10,8 @@ const NOT_WRITTEN = new Set([
   "warnings",
   "left_out",
   "share_percent",
+  "budget",
+  "budget_amount",
   "ice",
   "word_count",
   "passed",

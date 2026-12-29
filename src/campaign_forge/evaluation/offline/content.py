@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 import re
 
-from ...agents.schemas import ad_channels, calendar_weeks, last_send_day
+from ...agents.channels import ad_channels, social_channels
+from ...agents.schemas import calendar_weeks, last_send_day
 from ...providers.base import CompletionRequest
 from .options import duration_of, follow_options, items_of
 from .request import Responder, channels_of, product_of, prompt_of
@@ -47,7 +48,7 @@ def _ads(request: CompletionRequest) -> str:
 
 def _social(request: CompletionRequest) -> str:
     product = product_of(request)
-    channels = channels_of(request)
+    channels = social_channels(channels_of(request))
     weeks = calendar_weeks(duration_of(request))
     posts = [
         {

@@ -277,6 +277,10 @@ class PlanInfo(BaseModel):
     up_to_date: bool = Field(description="There is nothing to write. Generating gets 409.")
     max_calls: int = Field(description="The run pauses here.")
     max_tokens: int
+    channel_note: str = Field(
+        description="Channels of the brief that no text of this plan is for, and texts that are "
+        "for no channel of it, in words. Empty if there are none."
+    )
     provider: str
     simulated: bool
     data_use_notice: str | None
@@ -406,6 +410,9 @@ class ContentDetail(BaseModel):
     )
     word_rules: WordRulesInfo
     key_messages: list[KeyMessageInfo]
+    platforms: list[str] = Field(
+        description="Channels of the brief to offer for an ad or a post. Any other name is allowed."
+    )
     accepted: list[AcceptedInfo]
 
 
@@ -562,6 +569,7 @@ def plan_info(
         up_to_date=plan.up_to_date,
         max_calls=plan.max_calls,
         max_tokens=plan.max_tokens,
+        channel_note=plan.channel_note,
         provider=provider,
         simulated=simulated,
         data_use_notice=notice,
@@ -603,6 +611,7 @@ def content_detail(content: Content) -> ContentDetail:
             KeyMessageInfo.model_validate(message, from_attributes=True)
             for message in content.key_messages()
         ],
+        platforms=content.platforms(),
         accepted=[
             AcceptedInfo(id=note.id, quote=note.quote, everywhere=note.item_id is None)
             for note in content.review.accepted_in(content.item)

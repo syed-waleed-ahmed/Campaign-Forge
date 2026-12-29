@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
 
-from ...core.agent import AgentCategory
+from ...core.agent import AgentCategory, AgentOutput
+from ...core.context import RunContext
 from ...domain.artifacts import Artifact
+from ...domain.refine import CHANGE_INPUT
 from ...models import CampaignBrief
 from ..brief_rules import SCHEDULED, SELLING
+from ..channels import ASKED_CHANNELS, ad_channels, channel_note, social_channels
 from ..schemas import (
     ADS_KIND,
     CORE_COPY_KIND,
@@ -21,7 +24,6 @@ from ..schemas import (
     CoreCopy,
     EmailSequence,
     SocialCalendar,
-    ad_channels,
     calendar_weeks,
     last_send_day,
     platform_key,
@@ -57,6 +59,18 @@ def _limits_text(channels: list[str]) -> str:
         )
         lines.append(f"- {channel}: {rules}")
     return "Platform limits:\n" + "\n".join(lines) if lines else ""
+
+
+def _asked(
+    inputs: Mapping[str, Artifact], choose: Callable[[Sequence[str]], list[str]], what: str
+) -> dict[str, Any]:
+    """The channels of a writer as a rule for its answer, and a note about the others."""
+    if CHANGE_INPUT in inputs:  # the text can have others, and the user can ask for one
+        return {}
+    channels = brief_of(inputs).channels
+    chosen = choose(channels)
+    note = channel_note(channels, chosen, what)
+    return {"validation_context": {ASKED_CHANNELS: chosen}, "notes": [note] if note else []}
 
 
 class CopywriterAgent(StructuredAgent):
@@ -130,10 +144,14 @@ class AdCopyAgent(StructuredAgent):
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"{_limits_text(channels)}\n\n"
-            f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
+            "Task: write 2 ad variants for each of these channels and for no other: "
+            f"{', '.join(channels)}. "
             "Keep the core message consistent but adapt the format to each platform. "
             f"{product_rule('the brief and the core copy')}"
         )
+
+    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
+        return self.produce(inputs, ctx, **_asked(inputs, ad_channels, "ads"))
 
     def notes(self, value: Any) -> tuple[str, ...]:
         warnings = sum(len(v.warnings) for v in value.variants)
@@ -167,15 +185,19 @@ class SocialMediaAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         weeks = calendar_weeks(brief.duration_weeks)
+        channels = social_channels(brief.channels)
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"Task: plan a {weeks}-week social calendar with 5-8 posts across these channels "
-            f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
+            f"and no other: {', '.join(channels)}. Use day numbers 1-{weeks * 7}, "
             "vary the formats (post, reel, story, carousel, thread), keep captions under 220 "
             "characters and X posts under 280, and use at most 4 hashtags per post. "
             f"{product_rule('the brief and the core copy')}"
         )
+
+    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
+        return self.produce(inputs, ctx, **_asked(inputs, social_channels, "posts"))
 
     def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
         weeks = calendar_weeks(given.get("duration_weeks"))
