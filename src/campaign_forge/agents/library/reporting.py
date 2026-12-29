@@ -5,6 +5,7 @@ one repair attempt. Code then appends the **exact deliverables**, rendered from
 the upstream artifacts:
 
 * copy, ads, calendar, emails, visual prompts and the channel plan;
+* phrases in the content that need proof before publishing, found by rules;
 * every model assumption collected from the research claims;
 * a list of what this run did not produce.
 
@@ -25,10 +26,12 @@ from ...evaluation.checks import REPORT_SECTIONS, missing_sections
 from ...exceptions import OutputParsingError
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import with_untrusted_policy
+from ..fields import cell
 from ..schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
     BRAND_CHECK_KIND,
+    CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
     MARKET_KIND,
@@ -36,14 +39,17 @@ from ..schemas import (
     POSITIONING_KIND,
     REPORT_DIVIDER,
     REPORT_KIND,
+    SAFETY_DISCLAIMER,
     SOCIAL_KIND,
     VISUALS_KIND,
     CampaignReport,
+    rule_flags,
 )
 from .common import (
     BRIEF,
     agent_output,
     brief_of,
+    content_text,
     context,
     framed_brief,
     make_spec,
@@ -161,6 +167,17 @@ class CampaignReporterAgent:
             markdown = rendered(artifact)
             if markdown:
                 parts.append(f"## {title}\n\n{markdown}")
+        risky = [
+            f"| {flag.category} | {title} | {cell(flag.quote)} |"
+            for name, kind, title in _SOURCES
+            if kind in CONTENT_KINDS and name in inputs
+            for flag in rule_flags(name, content_text(inputs[name].data))
+        ]
+        if risky:
+            parts.append(
+                "## Claims to check before publishing\n\n| Kind | Where | Phrase |\n"
+                "| --- | --- | --- |\n" + "\n".join(risky) + f"\n\n{SAFETY_DISCLAIMER}"
+            )
         assumptions: list[str] = []
         for name, _, _ in _SOURCES:
             source = inputs.get(name)

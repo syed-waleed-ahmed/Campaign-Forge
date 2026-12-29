@@ -3,8 +3,9 @@
 A critic receives the artifact under review as its ``subject`` input and returns
 a ``quality.review@1`` artifact whose payload is a :class:`ReviewResult`. When the
 score is below the step's threshold, the engine re-runs the producing agent with
-the review as its optional ``feedback`` input. It does this at most
-``max_revisions`` times.
+the review as its optional ``feedback`` input and the reviewed version as its
+optional ``previous_draft`` input. It does this at most ``max_revisions`` times and
+keeps the version with the best score.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 REVIEW_KIND = "quality.review@1"
 REVIEW_SUBJECT_INPUT = "subject"
 REVIEW_FEEDBACK_INPUT = "feedback"
+#: The version the feedback is about. Only an agent that declares this input receives it.
+PREVIOUS_DRAFT_INPUT = "previous_draft"
 
 
 class ReviewResult(BaseModel):
@@ -25,3 +28,11 @@ class ReviewResult(BaseModel):
     summary: str = Field(min_length=1, max_length=2000)
     issues: tuple[str, ...] = ()
     instructions: str = Field(default="", max_length=4000)
+
+    def to_markdown(self) -> str:
+        lines = [f"**Score:** {self.score:.2f}", self.summary]
+        if self.issues:
+            lines.append("**Issues:**\n" + "\n".join(f"- {issue}" for issue in self.issues))
+        if self.instructions:
+            lines.append(f"**Instructions:** {self.instructions}")
+        return "\n\n".join(lines)

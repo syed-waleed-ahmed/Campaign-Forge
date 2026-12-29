@@ -98,16 +98,16 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `critic` | `quality.review@1` | Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
+| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
-| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. Flags are not legal advice. |
+| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable. Flags are not legal advice. |
 
 ### Synthesis
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `campaign_reporter` | `report.campaign_brief@1` | The final document. The model writes the narrative in six required sections; code adds the exact deliverables, every model assumption, and a list of what the run did not produce. |
+| `campaign_reporter` | `report.campaign_brief@1` | The final document. The model writes the narrative in six required sections; code adds the exact deliverables, the phrases in them that need proof, every model assumption, and a list of what the run did not produce. |
 
 ### The 1.x pipeline
 

@@ -79,6 +79,7 @@ class LandingPageAgent(StructuredAgent):
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match"),
         max_tokens=1400,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[LandingPage]] = LandingPage
     role = (
@@ -121,6 +122,7 @@ class ProductDescriptionAgent(StructuredAgent):
         rubric=("on_brief", "clarity", "persuasiveness", "platform_fit"),
         max_tokens=1000,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[ProductDescriptions]] = ProductDescriptions
     role = (
@@ -159,6 +161,7 @@ class RepurposerAgent(StructuredAgent):
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
         max_tokens=1500,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[RepurposedContent]] = RepurposedContent
     role = (

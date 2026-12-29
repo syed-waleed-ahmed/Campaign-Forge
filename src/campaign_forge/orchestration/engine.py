@@ -49,7 +49,12 @@ from ..core.context import CancellationToken, RunContext
 from ..core.events import Event, EventBus, EventType
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact, ProducedBy
-from ..domain.review import REVIEW_FEEDBACK_INPUT, REVIEW_SUBJECT_INPUT, ReviewResult
+from ..domain.review import (
+    PREVIOUS_DRAFT_INPUT,
+    REVIEW_FEEDBACK_INPUT,
+    REVIEW_SUBJECT_INPUT,
+    ReviewResult,
+)
 from ..domain.scope import Scope
 from ..exceptions import (
     AgentError,
@@ -126,6 +131,15 @@ class _StepOutcome:
     score: float | None
     revisions: int
     notes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Reviewed:
+    """One version of a step's output with the critic's verdict on it."""
+
+    output: AgentOutput
+    verdict: AgentOutput
+    score: float
 
 
 @dataclass
@@ -735,36 +749,51 @@ class WorkflowEngine:
         """Run one step (agent plus optional bounded review). Executes in a worker thread."""
         agent = self._registry.create(step.agent)
         output = self._invoke(agent, inputs, ctx)
-        notes = list(output.notes)
-        review_artifact: Artifact | None = None
-        score: float | None = None
+        if step.review is None:
+            return _StepOutcome(output.artifact, None, None, 0, tuple(output.notes))
+
+        critic = self._registry.create(step.review.critic)
+        # The critic also receives any of the step's inputs it declares (e.g. the brief).
+        critic_context = {
+            item.name: inputs[item.name] for item in critic.spec.inputs if item.name in inputs
+        }
+
+        def review(candidate: AgentOutput) -> _Reviewed:
+            subject = {**critic_context, REVIEW_SUBJECT_INPUT: candidate.artifact}
+            verdict = self._invoke(critic, subject, ctx)
+            score = verdict.artifact.as_model(ReviewResult).score
+            return _Reviewed(candidate, verdict, score)
+
+        takes_draft = any(item.name == PREVIOUS_DRAFT_INPUT for item in agent.spec.inputs)
+        best = review(output)
         revisions = 0
-        if step.review is not None:
-            critic = self._registry.create(step.review.critic)
-            # The critic also receives any of the step's inputs it declares (e.g. the brief).
-            critic_context = {
-                item.name: inputs[item.name] for item in critic.spec.inputs if item.name in inputs
-            }
-            while True:
-                verdict = self._invoke(
-                    critic, {**critic_context, REVIEW_SUBJECT_INPUT: output.artifact}, ctx
-                )
-                review_artifact = verdict.artifact
-                score = review_artifact.as_model(ReviewResult).score
-                if score >= step.review.threshold or revisions >= step.review.max_revisions:
-                    break
-                ctx.budget.charge_revision()
-                revisions += 1
-                output = self._invoke(
-                    agent, {**inputs, REVIEW_FEEDBACK_INPUT: review_artifact}, ctx
-                )
-                notes.extend(output.notes)
-            if score < step.review.threshold:
+        notes: list[str] = []
+        while best.score < step.review.threshold and revisions < step.review.max_revisions:
+            ctx.budget.charge_revision()
+            revisions += 1
+            revision = {**inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
+            if takes_draft:
+                revision[PREVIOUS_DRAFT_INPUT] = best.output.artifact
+            candidate = review(self._invoke(agent, revision, ctx))
+            if candidate.score >= best.score:
+                best = candidate
+            else:
                 notes.append(
-                    f"review score {score:.2f} is below {step.review.threshold:.2f} "
-                    f"after {revisions} revision(s)"
+                    f"kept the version that scored {best.score:.2f}: "
+                    f"revision {revisions} scored {candidate.score:.2f}"
                 )
-        return _StepOutcome(output.artifact, review_artifact, score, revisions, tuple(notes))
+        if best.score < step.review.threshold:
+            notes.append(
+                f"review score {best.score:.2f} is below {step.review.threshold:.2f} "
+                f"after {revisions} revision(s)"
+            )
+        return _StepOutcome(
+            best.output.artifact,
+            best.verdict.artifact,
+            best.score,
+            revisions,
+            (*best.output.notes, *(f"review: {note}" for note in best.verdict.notes), *notes),
+        )
 
     @staticmethod
     def _invoke(agent: Agent, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:

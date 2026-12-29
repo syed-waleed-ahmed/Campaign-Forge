@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
-from ..fields import Short, Text, cell, clip, context_of
+from ..fields import Short, Text, cell, context_of
 
 FACT_CHECK_KIND = "quality.fact_check@1"
 BRAND_CHECK_KIND = "quality.brand_check@1"
@@ -127,6 +127,8 @@ class BrandCheck(BaseModel):
 
     def to_markdown(self) -> str:
         lines = [f"**Result:** {self.digest()}"]
+        if self.checked:
+            lines.append(f"**Checked:** {', '.join(self.checked)}")
         if self.banned_hits:
             rows = "\n".join(
                 f"| {cell(hit.term)} | {cell(hit.deliverable)} | {hit.count} |"
@@ -136,6 +138,8 @@ class BrandCheck(BaseModel):
                 "**Banned terms found:**\n\n| Term | Deliverable | Uses |\n| --- | --- | --- |\n"
                 + rows
             )
+        if self.preferred_used:
+            lines.append(f"**Preferred terms used:** {', '.join(self.preferred_used)}")
         if self.preferred_missing:
             lines.append(f"**Preferred terms not used:** {', '.join(self.preferred_missing)}")
         if self.tone_notes:
@@ -219,11 +223,11 @@ class SafetyReview(BaseModel):
             body = "| Category | Deliverable | Quote | Source | Note |\n"
             body += "| --- | --- | --- | --- | --- |\n"
             body += "\n".join(
-                f"| {f.category} | {cell(f.deliverable)} | {cell(clip(f.quote, 120))} | "
+                f"| {f.category} | {cell(f.deliverable)} | {cell(f.quote)} | "
                 f"{f.source} | {cell(f.note)} |"
                 for f in self.flags
             )
-        return f"{body}\n\n{SAFETY_DISCLAIMER}"
+        return f"**Checked:** {', '.join(self.checked)}\n\n{body}\n\n{SAFETY_DISCLAIMER}"
 
 
 def rule_flags(deliverable: str, text: str) -> list[SafetyFlag]:

@@ -496,3 +496,17 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A channel can end up without ads when all of its variants were too long; the list says so.
   - The evaluation has a non-critical check, `nothing_left_out`.
   - Email sequences are unchanged: their limits are recommendations, and a sequence with a missing email would no longer make sense.
+
+## ADR-040 A revision starts from its draft, and the best version wins
+
+- **Context.** A revision received the critic's notes but not the text they were about, so it was a new first draft. The last version was kept even when it scored lower: in a test, a draft with 0.50 was replaced by one with 0.00. Emails were scored without their bodies, because their Markdown left them out.
+- **Decision.**
+  - `to_markdown()` of every contract renders every field a model wrote. A test fills each contract with unique words and looks for all of them.
+  - The engine passes the reviewed version as `previous_draft` to an agent that declares this input. All reviewable agents of the library do; plugin agents and `legacy.*` agents are unaffected.
+  - The engine keeps the version with the best score, together with its own review. With equal scores the later one wins, because it has answered the notes.
+  - A judge that reads several deliverables gives each a fair share of its limit, and is told where a text was cut. Before, a long first text could push the last ones out.
+  - `rule_flags` runs on every content deliverable. It is advisory and costs no model call.
+- **Consequences.**
+  - A revision costs more prompt tokens (at most 6,000 characters of draft).
+  - The prompts changed, so `prompt_version` is 2 for these agents, and a run paused before the update runs their steps again.
+  - Scores of email sequences from before this change are not comparable with later ones.

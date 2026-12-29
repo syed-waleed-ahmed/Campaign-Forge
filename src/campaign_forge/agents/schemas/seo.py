@@ -137,12 +137,12 @@ class SeoContentPlan(BaseModel):
     def to_markdown(self) -> str:
         rows = "\n".join(
             f"| {p.week} | {cell(p.title)} | {cell(p.target_keyword)} | {p.intent} | "
-            f"{cell('; '.join(p.outline))} |"
+            f"{cell('; '.join(p.outline))} | {cell('; '.join(p.internal_links)) or '-'} |"
             for p in self.pieces
         )
         return (
-            "| Week | Title | Keyword | Intent | Outline |\n| --- | --- | --- | --- | --- |\n"
-            + rows
+            "| Week | Title | Keyword | Intent | Outline | Internal links |\n"
+            "| --- | --- | --- | --- | --- | --- |\n" + rows
         )
 
 
@@ -220,4 +220,8 @@ class SeoAudit(BaseModel):
     def to_markdown(self) -> str:
         checks = checklist_markdown(self.checks)
         recs = "\n".join(f"- {r}" for r in self.recommendations)
-        return f"**On-page checks ({self.score:.0%}):**\n{checks}\n\n**Recommendations:**\n{recs}"
+        keyword = f" (keyword: {self.target_keyword})" if self.target_keyword else ""
+        return (
+            f"**Page:** {self.page}{keyword}\n\n**On-page checks ({self.score:.0%}):**\n{checks}"
+            f"\n\n**Recommendations:**\n{recs}"
+        )

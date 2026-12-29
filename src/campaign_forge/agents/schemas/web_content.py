@@ -20,6 +20,7 @@ from ..fields import (
     Text,
     left_out_markdown,
     may_leave_out,
+    prose,
     word_count,
 )
 from .content import X_POST_LIMIT
@@ -165,9 +166,12 @@ class RepurposedContent(BaseModel):
         return f"Repurposed {self.source!r} into: {', '.join(p.format for p in self.pieces)}"
 
     def to_markdown(self) -> str:
-        return "\n\n".join(
-            f"**{p.format.replace('_', ' ').title()}:**\n\n{p.content}" for p in self.pieces
-        ) + left_out_markdown(self.left_out)
+        pieces = [
+            f"**{p.format.replace('_', ' ').title()}:**\n\n{prose(p.content)}" for p in self.pieces
+        ]
+        return "\n\n".join([f"**Source:** {self.source}", *pieces]) + left_out_markdown(
+            self.left_out
+        )
 
 
 class OutlineSection(BaseModel):
@@ -205,4 +209,5 @@ class Article(BaseModel):
         return f"Article {self.title!r}: {len(self.sections)} sections, {self.word_count} words"
 
     def to_markdown(self) -> str:
-        return f"# {self.title}\n\n_{self.meta_description}_\n\n{self.markdown_body()}"
+        keyword = f"\n\n**Target keyword:** {self.target_keyword}" if self.target_keyword else ""
+        return f"# {self.title}\n\n_{self.meta_description}_{keyword}\n\n{self.markdown_body()}"

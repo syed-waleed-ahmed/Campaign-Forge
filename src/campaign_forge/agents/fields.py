@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, StringConstraints, ValidationInfo
@@ -37,6 +37,16 @@ def clip(text: str, limit: int = 160) -> str:
 def cell(text: str) -> str:
     """Escape a value for a Markdown table cell."""
     return " ".join(str(text).split()).replace("|", "\\|")
+
+
+def prose(text: str) -> str:
+    """Text of several lines for Markdown, which would otherwise join its single line breaks."""
+    return re.sub(r"(?<=\S)[ \t]*\n(?=[ \t]*\S)", "  \n", text.strip())
+
+
+def bullets(items: Iterable[str]) -> str:
+    """The items as a Markdown list ("- (none)" when there are none)."""
+    return "\n".join(f"- {cell(item)}" for item in items) or "- (none)"
 
 
 def word_count(text: str) -> int:

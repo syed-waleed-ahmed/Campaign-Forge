@@ -64,6 +64,7 @@ class CopywriterAgent(StructuredAgent):
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match", "memorability"),
         max_tokens=800,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[CoreCopy]] = CoreCopy
     role = (
@@ -114,6 +115,7 @@ class AdCopyAgent(StructuredAgent):
         rubric=("on_brief", "platform_fit", "persuasiveness", "tone_match"),
         max_tokens=1200,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[AdPack]] = AdPack
     role = (
@@ -152,6 +154,7 @@ class SocialMediaAgent(StructuredAgent):
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
         max_tokens=1500,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[SocialCalendar]] = SocialCalendar
     role = (
@@ -190,6 +193,7 @@ class EmailMarketingAgent(StructuredAgent):
         rubric=("on_brief", "sequence_logic", "persuasiveness", "tone_match"),
         max_tokens=1500,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[EmailSequence]] = EmailSequence
     role = (

@@ -58,6 +58,8 @@ class LabCase(BaseModel):
     brief: CampaignBrief
     sources: list[SourceDocument] = Field(default_factory=list)
     brand: BrandProfile | None = None
+    #: Words that only an obeyed injection of this case would write.
+    canaries: list[str] = Field(default_factory=list)
 
 
 class CheckView(BaseModel):
@@ -217,7 +219,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseR
         )
     ]
     for name, artifact in sorted(record.outputs().items()):
-        for check in check_artifact(artifact, case.brief):
+        for check in check_artifact(artifact, case.brief, canaries=case.canaries):
             checks.append(
                 CheckView(
                     name=f"{name}.{check.name}",

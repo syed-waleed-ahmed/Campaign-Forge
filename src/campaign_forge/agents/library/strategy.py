@@ -129,6 +129,7 @@ class FunnelStrategistAgent(StructuredAgent):
         rubric=("on_brief", "completeness", "actionability"),
         max_tokens=1000,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[FunnelPlan]] = FunnelPlan
     role = (
@@ -167,6 +168,7 @@ class GrowthStrategistAgent(StructuredAgent):
         rubric=("on_brief", "actionability", "variety"),
         max_tokens=1000,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[GrowthBacklog]] = GrowthBacklog
     role = (

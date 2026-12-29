@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, model_validator
 
 from ...domain.provenance import Basis, Claim
-from ..fields import Long, Short, Text, cell, clip, context_of
+from ..fields import Long, Short, Text, bullets, cell, clip, context_of, prose
 
 AUDIENCE_KIND = "research.audience@1"
 MARKET_KIND = "research.market@1"
@@ -50,6 +50,15 @@ class Finding(BaseModel):
             statement=self.statement, basis=Basis(self.basis), evidence_ids=tuple(self.evidence_ids)
         )
 
+    def labeled(self) -> str:
+        """The statement with what it rests on, as the reader must judge it."""
+        cited = f": {', '.join(self.evidence_ids)}" if self.evidence_ids else ""
+        return f"{self.statement} _({self.basis.replace('_', ' ')}{cited})_"
+
+
+def _findings(items: list[Finding]) -> str:
+    return bullets(f.labeled() for f in items)
+
 
 class ResearchPlan(BaseModel):
     """The search queries a research agent proposes (executed by code, not the model)."""
@@ -86,6 +95,19 @@ class AudienceResearch(BaseModel):
         lines.extend(f"- Insight ({f.basis}): {clip(f.statement, 140)}" for f in self.insights[:5])
         return "\n".join(lines)
 
+    def to_markdown(self) -> str:
+        parts = [prose(self.summary)]
+        for p in self.personas:
+            parts.append(
+                f"### {cell(p.name)}\n\n{prose(p.description)}\n\n"
+                f"**Motivations:**\n{bullets(p.motivations)}\n\n"
+                f"**Pain points:**\n{bullets(p.pain_points)}\n\n"
+                f"**Objections:**\n{bullets(p.objections)}\n\n"
+                f"**Preferred channels:** {', '.join(p.preferred_channels) or '(none)'}"
+            )
+        parts.append(f"### Insights\n\n{_findings(self.insights)}")
+        return "\n\n".join(parts)
+
 
 class MarketResearch(BaseModel):
     category_summary: Long
@@ -101,6 +123,13 @@ class MarketResearch(BaseModel):
         lines.extend(f"- Trend ({t.basis}): {clip(t.statement, 140)}" for t in self.trends[:4])
         lines.extend(f"- Angle: {clip(a, 140)}" for a in self.positioning_angles)
         return "\n".join(lines)
+
+    def to_markdown(self) -> str:
+        return (
+            f"{prose(self.category_summary)}\n\n**Trends:**\n{_findings(self.trends)}\n\n"
+            f"**Competitor angles:**\n{_findings(self.competitor_angles)}\n\n"
+            f"**Positioning angles:**\n{bullets(self.positioning_angles)}"
+        )
 
 
 class CompetitorProfile(BaseModel):
@@ -149,14 +178,13 @@ class CompetitorResearch(BaseModel):
             table = "_No named competitors were found in the brief, sources or evidence._"
         else:
             rows = "\n".join(
-                f"| {cell(c.name)} | {cell(c.positioning.statement)} | "
-                f"{cell('; '.join(s.statement for s in c.strengths)) or '-'} | "
-                f"{cell('; '.join(w.statement for w in c.weaknesses)) or '-'} |"
+                f"| {cell(c.name)} | {cell(c.summary)} | {cell(c.positioning.labeled())} | "
+                f"{cell('; '.join(s.labeled() for s in c.strengths)) or '-'} | "
+                f"{cell('; '.join(w.labeled() for w in c.weaknesses)) or '-'} |"
                 for c in self.competitors
             )
             table = (
-                "| Competitor | Positioning | Strengths | Weaknesses |\n"
-                "| --- | --- | --- | --- |\n" + rows
+                "| Competitor | Summary | Positioning | Strengths | Weaknesses |\n"
+                "| --- | --- | --- | --- | --- |\n" + rows
             )
-        opportunities = "\n".join(f"- {o.statement}" for o in self.opportunities)
-        return f"{table}\n\n**Opportunities:**\n{opportunities}"
+        return f"{table}\n\n**Opportunities:**\n{_findings(self.opportunities)}"

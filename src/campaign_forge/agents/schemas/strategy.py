@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from ...models import MAX_CHANNELS
-from ..fields import Long, Short, Text, cell, clip
+from ..fields import Long, Short, Text, bullets, cell, clip, prose
 
 POSITIONING_KIND = "strategy.positioning@1"
 PLAN_KIND = "strategy.plan@1"
@@ -37,6 +37,25 @@ class Positioning(BaseModel):
         lines.extend(f"- Value proposition: {clip(v, 140)}" for v in self.value_propositions)
         lines.extend(f"- Pillar {p.name}: {clip(p.message, 140)}" for p in self.messaging_pillars)
         return "\n".join(lines)
+
+    def to_markdown(self) -> str:
+        pillars = "\n".join(
+            f"| {cell(p.name)} | {cell(p.message)} | "
+            f"{cell('; '.join(p.proof_points_needed)) or '-'} |"
+            for p in self.messaging_pillars
+        )
+        ladder = "\n".join(
+            f"| {cell(r.feature)} | {cell(r.benefit)} | {cell(r.emotional_payoff)} |"
+            for r in self.benefit_ladder
+        )
+        return (
+            f"{prose(self.positioning_statement)}\n\n"
+            f"**Value propositions:**\n{bullets(self.value_propositions)}\n\n"
+            "| Pillar | Message | Proof still needed |\n| --- | --- | --- |\n"
+            f"{pillars}\n\n"
+            "| Feature | Benefit | What it means to people |\n| --- | --- | --- |\n"
+            f"{ladder}\n\n**Differentiators:**\n{bullets(self.differentiators)}"
+        )
 
 
 class ChannelPlan(BaseModel):
@@ -108,12 +127,14 @@ class MarketingPlan(BaseModel):
             for c in self.channels
         )
         phases = "\n".join(
-            f"{i}. **{cell(p.name)}** ({p.weeks} wk): {cell(p.focus)}"
+            f"{i}. **{cell(p.name)}** ({p.weeks} wk): {cell(p.focus)}\n"
+            + "\n".join(f"   - {cell(a)}" for a in p.activities)
             for i, p in enumerate(self.phases, 1)
         )
         return (
+            f"**Objectives:**\n{bullets(self.objectives)}\n\n**KPIs:**\n{bullets(self.kpis)}\n\n"
             "| Channel | Share of effort | Role | KPIs |\n| --- | --- | --- | --- |\n"
-            f"{rows}\n\n{phases}"
+            f"{rows}\n\n**Phases:**\n\n{phases}"
         )
 
 

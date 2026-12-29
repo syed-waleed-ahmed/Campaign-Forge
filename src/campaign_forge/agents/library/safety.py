@@ -31,7 +31,7 @@ from ..schemas import (
     quoted_in,
     rule_flags,
 )
-from .common import agent_output, content_text, make_spec
+from .common import CUT_NOTICE, agent_output, content_text, fit_texts, make_spec
 
 #: Deliverables the safety reviewer reads: (input name, kind).
 _REVIEWED: tuple[tuple[str, str], ...] = (
@@ -44,7 +44,7 @@ _REVIEWED: tuple[tuple[str, str], ...] = (
     ("repurposed", REPURPOSED_KIND),
     ("article", ARTICLE_KIND),
 )
-_MAX_REVIEW_CHARS = 6000
+_MAX_REVIEW_CHARS = 8000
 
 
 class SafetyReviewerAgent:
@@ -60,6 +60,7 @@ class SafetyReviewerAgent:
         rubric=("accuracy",),
         max_tokens=700,
         model_class=ModelClass.SMALL,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -69,13 +70,15 @@ class SafetyReviewerAgent:
         flags: list[SafetyFlag] = []
         for name, text in texts.items():
             flags.extend(rule_flags(name, text))
-        work = "\n\n".join(f"[{name}]\n{text}" for name, text in texts.items())
+        fitted, cuts = fit_texts(texts, _MAX_REVIEW_CHARS)
+        work = "\n\n".join(f"[{name}]\n{text}" for name, text in fitted.items())
         system = with_untrusted_policy(
             "You are a marketing compliance reviewer. You flag risky claims for a human to "
             "check; you do not give legal advice. Respond with one JSON object."
         )
         user = (
-            f"Deliverables:\n{frame_untrusted(work[:_MAX_REVIEW_CHARS], label='deliverables')}\n\n"
+            f"Deliverables:\n{frame_untrusted(work, label='deliverables')}\n\n"
+            f"{CUT_NOTICE if cuts else ''}"
             "Task: flag up to 6 risky statements a rule list might miss: unsubstantiated health, "
             "financial or environmental claims, unproven superlatives, discriminatory or "
             "exclusionary targeting. Quote each statement exactly as written and name the "
@@ -107,7 +110,7 @@ class SafetyReviewerAgent:
                 )
             )
         review = SafetyReview(checked=list(texts), flags=flags, dropped_model_flags=dropped)
-        notes = [review.digest()]
+        notes = [review.digest(), *cuts]
         if dropped:
             notes.append(f"{dropped} model flag(s) dropped: their quote was not in the content")
         return agent_output(self.spec, review, result.responses, notes=notes)

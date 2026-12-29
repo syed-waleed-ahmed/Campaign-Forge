@@ -150,6 +150,20 @@ from .web_content import (
 
 BRIEF_KIND = "input.brief@1"
 
+#: The deliverables people publish, so the ones whose claims need proof.
+CONTENT_KINDS = frozenset(
+    {
+        CORE_COPY_KIND,
+        ADS_KIND,
+        SOCIAL_KIND,
+        EMAIL_KIND,
+        LANDING_KIND,
+        PRODUCT_COPY_KIND,
+        REPURPOSED_KIND,
+        ARTICLE_KIND,
+    }
+)
+
 #: The contract of every artifact kind a built-in workflow reads or writes.
 MODELS_BY_KIND: dict[str, type[BaseModel]] = {
     BRIEF_KIND: CampaignBrief,
@@ -194,6 +208,7 @@ __all__ = [
     "BRAND_TONE_THRESHOLD",
     "BRIEF_KIND",
     "COMPETITORS_KIND",
+    "CONTENT_KINDS",
     "CORE_COPY_KIND",
     "CRO_KIND",
     "EMAIL_KIND",

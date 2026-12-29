@@ -31,12 +31,14 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
+    CUT_NOTICE,
     OPTIONAL_AUDIENCE,
     StructuredAgent,
     agent_output,
     brief_of,
     content_text,
     context,
+    fit_texts,
     framed_brief,
     make_spec,
     rendered,
@@ -51,7 +53,7 @@ _CHECKED: tuple[tuple[str, str, bool], ...] = (
     ("social", SOCIAL_KIND, False),
     ("email", EMAIL_KIND, False),
 )
-_MAX_REVIEW_CHARS = 5000
+_MAX_REVIEW_CHARS = 8000
 
 
 class BrandStrategistAgent(StructuredAgent):
@@ -67,6 +69,7 @@ class BrandStrategistAgent(StructuredAgent):
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
         max_tokens=900,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[BrandProfile]] = BrandProfile
     role = (
@@ -121,6 +124,7 @@ class BrandConsistencyAgent:
         rubric=("calibration",),
         max_tokens=400,
         model_class=ModelClass.SMALL,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -133,9 +137,11 @@ class BrandConsistencyAgent:
             if count
         ]
         used = term_counts("\n".join(texts.values()), brand.preferred_terms)
-        work = "\n\n".join(
-            f"{name}:\n{rendered(inputs[name]) or text}" for name, text in texts.items()
+        fitted, cuts = fit_texts(
+            {name: rendered(inputs[name]) or text for name, text in texts.items()},
+            _MAX_REVIEW_CHARS,
         )
+        work = "\n\n".join(f"{name}:\n{text}" for name, text in fitted.items())
         system = with_untrusted_policy(
             "You are a brand guardian. You judge only whether the work sounds the way the brand "
             "profile describes. Respond with one JSON object."
@@ -143,7 +149,7 @@ class BrandConsistencyAgent:
         user = (
             f"Brand profile:\n{frame_untrusted(brand.digest(), label='brand profile')}\n\n"
             "Work to check:\n"
-            f"{frame_untrusted(work[:_MAX_REVIEW_CHARS], label='work under review')}\n\n"
+            f"{frame_untrusted(work, label='work under review')}\n\n{CUT_NOTICE if cuts else ''}"
             "Score from 1 (off-brand) to 5 (unmistakably this brand) how well the work matches "
             "the brand's voice and tone words. Give up to 5 short, specific notes.\n\n"
             'Return ONLY a JSON object: {"score": 4, "notes": ["..."]}'
@@ -160,4 +166,4 @@ class BrandConsistencyAgent:
             tone_score=round((result.value.score - 1) / 4, 3),
             tone_notes=list(result.value.notes),
         )
-        return agent_output(self.spec, check, result.responses, notes=(check.digest(),))
+        return agent_output(self.spec, check, result.responses, notes=(check.digest(), *cuts))

@@ -159,7 +159,7 @@ The engine keeps these rules:
 1. **Ready-set scheduling.** A step runs when every step it depends on has finished. Independent ready steps run in parallel, up to `max_parallel`.
 2. **Failure isolation.** A failed step skips only the steps that need its output. The run keeps the finished artifacts as partial results, and fails only if a required step failed.
 3. **Bounded loops.** A thread-safe `Budget` counts calls, tokens, tool calls, time, revisions and repairs. `llm_calls` counts every admitted call, including one the provider then refuses.
-4. **Review.** A reviewed step whose score is still below the threshold after `max_revisions` is accepted with a note, and keeps its score.
+4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score.
 5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, or an exhausted budget pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
 6. **Approval gates.** A step marked `approval` waits for a person, who can approve or edit its output, or reject it, which cancels the run. Other branches carry on meanwhile.
 7. **Cooperative cancellation.** A token is checked before each step and each provider call. Requests in flight are bounded by the request timeout. A step that exceeds its own timeout is abandoned: its token is set, and its thread ends at its next model call.

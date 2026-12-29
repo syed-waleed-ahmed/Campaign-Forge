@@ -25,6 +25,7 @@ from ..fields import (
     context_of,
     left_out_markdown,
     may_leave_out,
+    prose,
 )
 
 CORE_COPY_KIND = "content.core_copy@1"
@@ -68,7 +69,7 @@ class CoreCopy(BaseModel):
         headlines = "\n".join(f"- {h}" for h in self.headlines)
         return (
             f"**Tagline:** {self.tagline}\n\n**Primary message:** {self.primary_message}\n\n"
-            f"**Headlines:**\n{headlines}\n\n**Body copy:** {self.body_copy}\n\n"
+            f"**Headlines:**\n{headlines}\n\n**Body copy:** {prose(self.body_copy)}\n\n"
             f"**Call to action:** {self.call_to_action}"
         )
 
@@ -174,12 +175,13 @@ class AdPack(BaseModel):
     def to_markdown(self) -> str:
         rows = "\n".join(
             f"| {cell(v.platform)} | {cell(v.headline)} | {cell(v.primary_text)} | "
-            f"{cell(v.call_to_action)} | {cell('; '.join(v.warnings)) or '-'} |"
+            f"{cell(v.description) or '-'} | {cell(v.call_to_action)} | "
+            f"{cell('; '.join(v.warnings)) or '-'} |"
             for v in self.variants
         )
         return (
-            "| Platform | Headline | Primary text | CTA | Notes |\n"
-            "| --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+            "| Platform | Headline | Primary text | Description | CTA | Notes |\n"
+            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
         )
 
 
@@ -249,12 +251,14 @@ class SocialCalendar(BaseModel):
         rows = "\n".join(
             f"| {p.week} | {p.day} | {cell(p.platform)} | {cell(p.format)} | "
             f"{cell(p.caption)} | "
-            f"{cell(' '.join(p.hashtags)) or '-'} |"
+            f"{cell(' '.join(p.hashtags)) or '-'} | {cell(p.visual_idea)} |"
             for p in self.posts
         )
         return (
-            "| Week | Day | Platform | Format | Caption | Hashtags |\n"
-            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+            "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n"
+            "| --- | --- | --- | --- | --- | --- | --- |\n"
+            + rows
+            + left_out_markdown(self.left_out)
         )
 
 
@@ -294,12 +298,20 @@ class EmailSequence(BaseModel):
 
     def to_markdown(self) -> str:
         rows = "\n".join(
-            f"| {e.send_day} | {cell(e.purpose)} | {cell(e.subject)} | "
-            f"{cell(e.preview_text) or '-'} | "
-            f"{cell(e.call_to_action)} |"
-            for e in self.emails
+            f"| {number} | {e.send_day} | {cell(e.purpose)} |"
+            for number, e in enumerate(self.emails, 1)
         )
-        return (
-            f"**{cell(self.name)}**\n\n| Day | Purpose | Subject | Preview | CTA |\n"
-            "| --- | --- | --- | --- | --- |\n" + rows
-        )
+        overview = f"| Email | Day | Purpose |\n| --- | --- | --- |\n{rows}"
+        letters = [
+            "\n\n".join(
+                [
+                    f"### Email {number}: {cell(e.subject)}",
+                    *([f"**Preview text:** {e.preview_text}"] if e.preview_text else []),
+                    prose(e.body),
+                    f"**Call to action:** {e.call_to_action}",
+                    *([f"_Note: {'; '.join(e.warnings)}_"] if e.warnings else []),
+                ]
+            )
+            for number, e in enumerate(self.emails, 1)
+        ]
+        return "\n\n".join([f"**{cell(self.name)}**", overview, *letters])

@@ -31,6 +31,7 @@ class ArtDirectionAgent(StructuredAgent):
         rubric=("on_brief", "specificity", "variety"),
         max_tokens=900,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[VisualConcepts]] = VisualConcepts
     role = (

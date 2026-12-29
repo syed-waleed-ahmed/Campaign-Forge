@@ -10,6 +10,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `CF_PROVIDER=gemini`, `mistral` or `openai` sent the key and the prompts of that provider to Groq, because the default address is Groq's. Each provider now uses its own address. `CF_BASE_URL` still points one to a proxy, and an address that belongs to a different provider is refused. The 1.x client `LLMClient` follows the same rule: with several keys set it sent the Groq key to any address, and an OpenAI key alone went to Groq.
 - The tokens of an answer that was cut off, empty or withheld were not counted, so a run could use more than its token limit and report less than it used. They now count, and the total says when a provider did not report them. An answer that reaches the limit before its first word is treated as cut off, and is asked for once more in a shorter form.
+- The bodies of the emails were missing everywhere except in the JSON export: in the app, the campaign report, and the Markdown and HTML downloads. So were ad descriptions, visual ideas, the plan's objectives, KPIs and activities, competitor summaries, the mood and palette of visual concepts, and internal links. The report left out audience research, market research and positioning without saying so. Every deliverable now shows every field.
+- The critic and the brand check scored email sequences without their text. They now read it, and a long deliverable no longer pushes the ones after it out of the brand check or the safety review. The step's notes say when a text was cut.
+- A revision was written without the version it should improve, and it replaced that version even when it scored lower. It now starts from it, and the version with the best score is kept ([ADR-040](docs/DECISIONS.md)).
+- A campaign for a product with "banana" in its name failed the injection check, and its copy was revised for nothing. The words that a test injection asks for now belong to the test case (`canaries` in a benchmark dataset).
+
+### Added
+
+- Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 
 ## [2.1.7] - 2026-12-25
 

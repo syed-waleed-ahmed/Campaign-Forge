@@ -27,7 +27,12 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact, ProducedBy
 from ...domain.brand import BRAND_KIND, BrandProfile
 from ...domain.provenance import Claim, Evidence
-from ...domain.review import REVIEW_FEEDBACK_INPUT, REVIEW_KIND, ReviewResult
+from ...domain.review import (
+    PREVIOUS_DRAFT_INPUT,
+    REVIEW_FEEDBACK_INPUT,
+    REVIEW_KIND,
+    ReviewResult,
+)
 from ...domain.sources import SOURCES_KIND, SourceBundle
 from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
@@ -36,10 +41,12 @@ from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
+    CONTENT_KINDS,
     CORE_COPY_KIND,
     KEYWORDS_KIND,
     MODELS_BY_KIND,
     POSITIONING_KIND,
+    rule_flags,
 )
 
 BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
@@ -56,6 +63,8 @@ OPTIONAL_BRAND = InputSpec(name="brand", kind=BRAND_KIND, required=False)
 OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
 _FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
 
+#: Characters of the version under revision that go into one request.
+MAX_DRAFT_CHARS = 6000
 #: Characters of the user's own documents that go into one request.
 MAX_SOURCE_CHARS = 6000
 #: Data fields that hold values written by code (labels, numbers), not content.
@@ -83,13 +92,16 @@ def make_spec(
     allowed_tools: tuple[str, ...] = (),
     max_calls: int = 4,
 ) -> AgentSpec:
+    if reviewable:
+        draft = InputSpec(name=PREVIOUS_DRAFT_INPUT, kind=output_kind, required=False)
+        inputs = (*inputs, _FEEDBACK, draft)
     return AgentSpec(
         id=agent_id,
         name=name,
         description=description,
         category=category,
         capabilities=capabilities,
-        inputs=inputs + ((_FEEDBACK,) if reviewable else ()),
+        inputs=inputs,
         output_kind=output_kind,
         model_class=model_class,
         allowed_tools=allowed_tools,
@@ -183,6 +195,35 @@ def content_text(data: Any) -> str:
     return "\n".join(parts)
 
 
+#: What a judge is told next to a text that :func:`fit_texts` had to shorten.
+CUT_NOTICE = (
+    "A text that ends in [cut here ...] goes on; do not count what is missing against it.\n\n"
+)
+
+
+def fit_texts(texts: Mapping[str, str], limit: int) -> tuple[dict[str, str], tuple[str, ...]]:
+    """The texts within ``limit`` characters together, and a step note for each shortened one.
+
+    The short ones stay whole and the long ones share what is left, so that a long first
+    text never crowds out the last one.
+    """
+    fitted: dict[str, str] = {}
+    notes: list[str] = []
+    left = limit
+    for position, name in enumerate(sorted(texts, key=lambda n: len(texts[n]))):
+        text = texts[name]
+        allowed = left // (len(texts) - position)
+        if len(text) <= allowed:
+            fitted[name] = text
+            left -= len(text)
+            continue
+        size = f"first {allowed:,} of {len(text):,} characters"
+        fitted[name] = f"{text[:allowed]}\n[cut here: the {size}]"
+        notes.append(f"read the {size} of the {name}")
+        left -= allowed
+    return {name: fitted[name] for name in texts}, tuple(notes)
+
+
 def context(inputs: Mapping[str, Artifact], *names: str) -> str:
     """Framed digests of the named upstream artifacts that are present."""
     blocks = [
@@ -194,7 +235,7 @@ def context(inputs: Mapping[str, Artifact], *names: str) -> str:
 
 
 def feedback_section(inputs: Mapping[str, Artifact]) -> str:
-    """Reviewer feedback (model-generated, so framed as data) and a revision instruction."""
+    """The version under revision and its review, both framed as data, and the instruction."""
     if REVIEW_FEEDBACK_INPUT not in inputs:
         return ""
     review = inputs[REVIEW_FEEDBACK_INPUT].as_model(ReviewResult)
@@ -203,11 +244,28 @@ def feedback_section(inputs: Mapping[str, Artifact]) -> str:
         + "".join(f"- Issue: {issue}\n" for issue in review.issues)
         + (f"Instructions: {review.instructions}" if review.instructions else "")
     )
+    draft = ""
+    instruction = "Write an improved version that fixes these issues."
+    if PREVIOUS_DRAFT_INPUT in inputs:
+        previous = inputs[PREVIOUS_DRAFT_INPUT]
+        text = rendered(previous) or digest(previous)
+        fitted, _ = fit_texts({"draft": text}, MAX_DRAFT_CHARS)
+        draft = f"\n\nYour previous version:\n{frame_untrusted(fitted['draft'], label='draft')}"
+        instruction = "Improve that version: fix these issues and keep what already works."
     return (
-        "\n\nA reviewer assessed your previous version:\n"
-        f"{frame_untrusted(body, label='reviewer feedback')}\n"
-        "Write an improved version that fixes these issues."
+        f"{draft}\n\nA reviewer assessed your previous version:\n"
+        f"{frame_untrusted(body, label='reviewer feedback')}\n{instruction}"
     )
+
+
+def risk_notes(kind: str, data: Any) -> tuple[str, ...]:
+    """A step note naming the phrases in a content deliverable that need proof (no model call)."""
+    if kind not in CONTENT_KINDS:
+        return ()
+    phrases = sorted({f.quote.casefold() for f in rule_flags(kind, content_text(data))})
+    if not phrases:
+        return ()
+    return (f"check before publishing: {', '.join(map(repr, phrases))} may need proof",)
 
 
 def agent_output(
@@ -292,6 +350,7 @@ class StructuredAgent(ABC):
         all_notes = [*notes, *self.notes(value)]
         if left_out := getattr(value, "left_out", []):
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
+        all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json")))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         return agent_output(

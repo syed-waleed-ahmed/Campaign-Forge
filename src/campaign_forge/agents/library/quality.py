@@ -37,11 +37,13 @@ from ..schemas import (
     FactCheckVerdicts,
 )
 from .common import (
+    CUT_NOTICE,
     OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
     OPTIONAL_BRIEF,
     agent_output,
     digest,
+    fit_texts,
     framed_brand,
     framed_brief,
     make_spec,
@@ -50,7 +52,7 @@ from .common import (
 
 #: Score ceiling when a deterministic critical check fails.
 CRITICAL_FAILURE_CAP = 0.4
-_MAX_REVIEW_CHARS = 4000
+_MAX_REVIEW_CHARS = 6000
 
 
 class JudgeVerdict(BaseModel):
@@ -88,6 +90,7 @@ class CriticAgent:
         rubric=("calibration",),
         max_tokens=500,
         model_class=ModelClass.SMALL,
+        prompt_version="2",
     )
     role: ClassVar[str] = (
         "You are a demanding but fair creative director reviewing marketing work. You "
@@ -107,10 +110,11 @@ class CriticAgent:
             )
             or "- none"
         )
-        work = rendered(subject) or digest(subject)
+        name = "work under review"
+        fitted, cuts = fit_texts({name: rendered(subject) or digest(subject)}, _MAX_REVIEW_CHARS)
         user = (
             f"{brief_block}{framed_brand(inputs)}Work under review ({subject.kind}):\n"
-            f"{frame_untrusted(work[:_MAX_REVIEW_CHARS], label='work under review')}\n\n"
+            f"{frame_untrusted(fitted[name], label=name)}\n\n{CUT_NOTICE if cuts else ''}"
             f"Automated checks:\n{automated}\n\n"
             f"Score each criterion from 1 (poor) to 5 (excellent): {', '.join(criteria)}. "
             "List the most important issues and one paragraph of revision instructions.\n\n"
@@ -131,7 +135,7 @@ class CriticAgent:
             issues=tuple(issues[:10]),
             instructions=verdict.instructions,
         )
-        notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)"]
+        notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)", *cuts]
         return agent_output(self.spec, review, result.responses, notes=notes)
 
 

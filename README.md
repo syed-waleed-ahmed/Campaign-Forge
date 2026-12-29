@@ -496,7 +496,8 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   - injection canaries;
   - grounding in the brief;
   - labeled claims, and citations that exist in the retrieved evidence;
-  - required report sections and platform limits.
+  - required report sections and platform limits;
+  - phrases that need proof before publishing (advisory).
 
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:

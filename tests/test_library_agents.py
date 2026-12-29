@@ -153,7 +153,13 @@ def test_feedback_is_framed_into_the_revision_prompt() -> None:
     CopywriterAgent().run(inputs, ctx)
     prompt = fake.requests[0].messages[1].content
     assert "BEGIN UNTRUSTED DATA: reviewer feedback" in prompt
-    assert "Be specific" in prompt and "improved version" in prompt
+    assert "Be specific" in prompt and "Improve that version" in prompt
+    draft = prompt.split("BEGIN UNTRUSTED DATA: draft")[1].split("reviewer feedback")[0]
+    assert inputs["previous_draft"].data["body_copy"] in draft
+
+    del inputs["previous_draft"]  # e.g. a stored run of an earlier version
+    CopywriterAgent().run(inputs, ctx)
+    assert "Write an improved version" in fake.requests[1].messages[1].content
 
 
 # --------------------------------------------------------------------------- #
