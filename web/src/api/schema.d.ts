@@ -567,6 +567,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/brief-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brief Options
+         * @description The objectives, currencies and languages that a brief can name.
+         */
+        get: operations["brief_options_api_v2_brief_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -753,6 +773,18 @@ export interface components {
             exclusions?: string[];
             /** Language */
             language?: string | null;
+        };
+        /** BriefOptions */
+        BriefOptions: {
+            /** Objectives */
+            objectives: components["schemas"]["ObjectiveInfo"][];
+            /** Currencies */
+            currencies: string[];
+            /**
+             * Languages
+             * @description By name. A brief also takes one of these with another region, e.g. `es-AR`.
+             */
+            languages: components["schemas"]["LanguageInfo"][];
         };
         /**
          * Budget
@@ -975,6 +1007,11 @@ export interface components {
             description: string;
             /** Deliverables */
             deliverables: components["schemas"]["DeliverableInfo"][];
+            /**
+             * Brief Options
+             * @description The optional fields of the brief that this type uses. Others change nothing.
+             */
+            brief_options: string[];
         };
         /**
          * CampaignUpdate
@@ -1116,6 +1153,14 @@ export interface components {
              * @description What to check before publishing. Advice from code; it blocks nothing.
              */
             notes: components["schemas"]["NoteInfo"][];
+            /**
+             * Language
+             * @description The language that the brief asked for. Empty when it named none.
+             */
+            language: string | null;
+            word_rules: components["schemas"]["WordRulesInfo"];
+            /** Key Messages */
+            key_messages: components["schemas"]["KeyMessageInfo"][];
         };
         /** ContentSummary */
         ContentSummary: {
@@ -1283,6 +1328,32 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** KeyMessageInfo */
+        KeyMessageInfo: {
+            /** Text */
+            text: string;
+            /**
+             * Places
+             * @description The fields in `data` that have it word for word. Empty: not found like this.
+             */
+            places: string[];
+        };
+        /** LanguageInfo */
+        LanguageInfo: {
+            /**
+             * Tag
+             * @description For the brief, e.g. `it` or `pt-BR`.
+             */
+            tag: string;
+            /** Name */
+            name: string;
+            /**
+             * Word Rules
+             * @description Whether code looks for risky claims in this language. `off`: the rules are written, but nobody who speaks it has read them yet. `none`: only a person can check.
+             * @enum {string}
+             */
+            word_rules: "on" | "off" | "none";
+        };
         /** LimitInfo */
         LimitInfo: {
             /** Max */
@@ -1294,10 +1365,10 @@ export interface components {
         NoteInfo: {
             /**
              * Source
-             * @description Which check wrote it. `claim`: a risky phrase.
-             * @constant
+             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for.
+             * @enum {string}
              */
-            source: "claim";
+            source: "claim" | "exclusion" | "language";
             /**
              * Path
              * @description The field in `data`, e.g. `emails.1.body`.
@@ -1317,6 +1388,17 @@ export interface components {
          * @enum {string}
          */
         Objective: "awareness" | "traffic" | "leads" | "sales" | "loyalty";
+        /** ObjectiveInfo */
+        ObjectiveInfo: {
+            id: components["schemas"]["Objective"];
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @description What a campaign with this objective achieves.
+             */
+            result: string;
+        };
         /** PlanInfo */
         PlanInfo: {
             /** Revision */
@@ -1688,6 +1770,30 @@ export interface components {
          * @enum {string}
          */
         VersionOrigin: "generated" | "edited" | "restored";
+        /**
+         * WordRulesInfo
+         * @description The word rules that read this text for risky phrases.
+         */
+        WordRulesInfo: {
+            /**
+             * Language
+             * @description A language tag, e.g. `it`.
+             */
+            language: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description `on`: they ran. `off`: they are written, but nobody who speaks the language has read them yet. `none`: there are none for this language.
+             * @enum {string}
+             */
+            state: "on" | "off" | "none";
+            /**
+             * Message
+             * @description What the notes do not say. Empty when they are complete.
+             */
+            message: string;
+        };
         /**
          * WorkflowDefinition
          * @description A complete, structurally valid workflow.
@@ -5033,6 +5139,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief or invalid edit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    brief_options_api_v2_brief_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefOptions"];
                 };
             };
             /** @description Bad request */

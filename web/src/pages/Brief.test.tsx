@@ -19,6 +19,7 @@ const TYPE: CampaignType = {
   name: "Email sequence",
   description: "Emails",
   deliverables: [{ name: "email", kind: "content.email_sequence@1", title: "Email sequence" }],
+  brief_options: ["objective", "duration_weeks", "key_messages", "exclusions", "language"],
 };
 const ANSWERS: Record<string, unknown> = {
   "/api/v2/session": SESSION,

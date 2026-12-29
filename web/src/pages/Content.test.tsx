@@ -36,6 +36,9 @@ const CONTENT: Content = {
   html: "<p>Text</p>",
   limits: { subject: { max: 150, recommended: 60 } },
   notes: [],
+  language: null,
+  word_rules: { language: "en", name: "English", state: "on", message: "" },
+  key_messages: [],
 };
 const CAMPAIGN: Campaign = {
   id: "cmp-1",

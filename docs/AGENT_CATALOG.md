@@ -23,7 +23,7 @@ Every agent of the library: what it returns, what it reads, and the rules it kee
 id                 snake_case, unique, stable          e.g. "ad_copy"
 name, description  catalog metadata
 version            semantic version of the agent
-prompt_version     raised on every prompt change
+prompt_version     raised when the same input gives another prompt
 category           research | strategy | content | seo | creative | analytics | quality | synthesis
 capabilities       tags shown in the catalog
 inputs             named artifact kinds, required or optional
@@ -101,7 +101,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
-| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable. Flags are not legal advice. |
+| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
 
 ### Synthesis
 

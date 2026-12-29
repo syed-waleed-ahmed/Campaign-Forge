@@ -94,6 +94,8 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 
 **Brief.** `CampaignBrief` is the input every workflow starts from. It is frozen, forbids unknown fields and bounds the length of each field, so an extreme brief cannot inflate a prompt. A brand profile and the user's own sources are separate, optional inputs.
 
+Six more fields are optional (ADR-058): objective, budget, duration, key messages, exclusions and the language of the texts. Every agent names the ones it reads in `brief_options`; `agents/brief_rules.py` turns them into rules, and `domain/brief.py` holds their meaning. A field that is not set leaves no trace in a prompt. An artifact in another language carries its tag in `language`.
+
 **Artifact.** Artifacts are the only thing agents exchange (ADR-004):
 
 | Field | Meaning |
@@ -295,7 +297,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 
 ## Interfaces
 
-- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
+- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench` and `claims`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
 - **Campaign app.** The brief, the plan and its approval, the run, and the texts with their editor, versions, comparison and export. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).

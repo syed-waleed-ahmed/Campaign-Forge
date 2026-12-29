@@ -30,6 +30,7 @@ from rich.table import Table
 
 from . import __version__
 from .cli_bench import add_bench_command
+from .cli_claims import add_claims_command
 from .cli_memory import add_memory_commands
 from .cli_runs import add_engine_commands
 from .cli_serve import add_serve_command
@@ -57,6 +58,7 @@ _KNOWN_COMMANDS = {
     "runs",
     "memory",
     "bench",
+    "claims",
     "serve",
 }
 
@@ -119,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_engine_commands(subparsers, _add_common_arguments)
     add_memory_commands(subparsers, _add_common_arguments)
     add_bench_command(subparsers, _add_common_arguments)
+    add_claims_command(subparsers, _add_common_arguments)
     add_serve_command(subparsers)
     return parser
 

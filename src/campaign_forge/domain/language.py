@@ -95,7 +95,9 @@ def language_name(tag: str) -> str:
     if tag in LANGUAGES:
         return LANGUAGES[tag]
     language, _, variant = tag.partition("-")
-    return f"{LANGUAGES[language]} ({variant})"
+    # Stored data can name a language that a later list no longer has.
+    name = LANGUAGES.get(language, language)
+    return f"{name} ({variant})" if variant else name
 
 
 def normalise_tag(value: object) -> object:

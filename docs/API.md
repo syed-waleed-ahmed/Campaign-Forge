@@ -74,6 +74,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
 | `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
+| `GET /brief-options` | The objectives, currencies and languages that a brief can name | 200 |
 | `GET /campaigns` | Your campaigns, last changed first. `next` in the answer is the `cursor` of the next page. | 200 |
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
@@ -91,6 +92,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
+- **The brief has six optional fields**: `objective`, `budget` (`{"amount": 5000, "currency": "EUR"}`), `duration_weeks`, `key_messages`, `exclusions` and `language` (a tag such as `it`). `GET /brief-options` lists what they can be, and `brief_options` of a campaign type which of them it uses.
+- **What was not checked is said.** `notes` of a text are advice from code. `word_rules` says whether rules for risky claims exist in its language; if its `message` is not empty, no note does not mean no problem. `key_messages` has the fields that hold each key message word for word.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 

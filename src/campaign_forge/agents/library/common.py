@@ -39,6 +39,7 @@ from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..brief_rules import options_for, writing_rules
+from ..claims import checked_as, why_unchecked
 from ..fields import BANNED_TERMS, content_text
 from ..schemas import (
     AUDIENCE_KIND,
@@ -257,11 +258,15 @@ def feedback_section(inputs: Mapping[str, Artifact]) -> str:
     )
 
 
-def risk_notes(kind: str, data: Any) -> tuple[str, ...]:
-    """A step note naming the phrases in a content deliverable that need proof (no model call)."""
+def risk_notes(kind: str, data: Any, language: str | None = None) -> tuple[str, ...]:
+    """A step note naming the phrases in a content deliverable that need proof, or saying that
+    no word rules exist for its language (no model call)."""
     if kind not in CONTENT_KINDS:
         return ()
-    phrases = sorted({f.quote.casefold() for f in rule_flags(kind, content_text(data))})
+    text = content_text(data)
+    if unchecked := why_unchecked(checked_as(text, language)):
+        return (f"{unchecked} Read the claims in this text yourself before you publish it.",)
+    phrases = sorted({flag.quote.casefold() for flag in rule_flags(kind, text, language)})
     if not phrases:
         return ()
     return (f"check before publishing: {', '.join(map(repr, phrases))} may need proof",)
@@ -375,7 +380,8 @@ class StructuredAgent(ABC):
         all_notes = [*notes, *self.notes(value)]
         if left_out := getattr(value, "left_out", []):
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
-        all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json")))
+        language = brief.language if brief and self.spec.output_kind in _IN_LANGUAGE else None
+        all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json"), language))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         return agent_output(
@@ -385,5 +391,5 @@ class StructuredAgent(ABC):
             notes=all_notes,
             claims=claims,
             evidence=tuple(e for e in evidence if e.id in cited),
-            language=brief.language if brief and self.spec.output_kind in _IN_LANGUAGE else None,
+            language=language,
         )

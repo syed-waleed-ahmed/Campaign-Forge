@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 058 | Optional fields in the brief, a language for the texts, and claim rules by language | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +601,24 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-058 Optional fields in the brief, a language for the texts, and claim rules by language
+
+- **Context.** The brief had no place for a budget, a duration, key messages, things that must not be said, or a language. Every word rule for risky claims was English: four risky claims in Italian gave no note, and "save 40%", "climate neutral" and "only 2 left" gave none in English either. EU rules now ask for proof of exactly such claims.
+- **Decision: the fields.**
+  - Six optional fields: objective, budget with currency, duration in weeks, key messages, exclusions, language. A brief without them gives every agent the same text as before, byte by byte. For that reason no `prompt_version` was raised: the same input gives the same prompt, and a higher number would only make paused runs repeat finished steps.
+  - Each agent names the fields it reads (`brief_options`), and no other field enters its prompt. `agents/brief_rules.py` turns them into rules for the writers.
+  - Code does what code can do. It divides the budget by weights that the model gives, makes the phases fill the duration, keeps posts and emails inside it, and looks for excluded words in every text: such a text is written again once, then refused or left out. A person may still save it, and then there is a note. Key messages are asked for, and the app shows where one stands word for word. Whether a paraphrase says the same is left to the reader.
+- **Decision: the language.**
+  - A language is a tag such as `it` or `pt-BR`, from a list of 52 languages with any region. Free text could carry an instruction into the prompt, and a short list would exclude most users.
+  - What people publish is in that language: copy, ads, posts, emails, pages, keywords, and the brand terms that go into them. Research, positioning, the plan, reviews, image prompts, and every heading and date that code writes stay English. They are for the team, like the interface, and the image models understand English best.
+  - Code recognises English and Italian by their common words. It fails the check of a text that is clearly in the wrong one of them, because answering in English is the usual mistake. It says nothing when it is not sure.
+- **Decision: the claim rules.**
+  - One list per language, chosen by the language of the brief; without one, by the text itself. There are new rules for price reductions, time and stock, customers and ratings, and generic green claims ([CLAIM_RULES.md](CLAIM_RULES.md) with the sources).
+  - For a language without rules the app says so at every text, in the notes of the step, in the report and in the safety review. It never shows an empty list as good news. The deterministic check `risky_claims` has no result there, because "passed" would be untrue and a writer cannot repair it.
+  - The Italian list is switched off by the constant `READ_BY_A_SPEAKER` until a person has read [the sheet](ITALIAN_CLAIM_RULES.md). It is a constant and not a setting: what was read is this list in this version, not an installation.
+  - The notes say what to check. They never say "legal" or "illegal".
+- **Consequences.**
+  - The rules find words. On sentences written after them they found between a quarter and a half at the first try ([CLAIM_RULES.md](CLAIM_RULES.md)), so they do not replace a reader.
+  - The offline demo writes only English. For another language it marks its texts, such as "EcoSip (German text)", and does not pretend.
+  - The form of the Streamlit app does not offer the new fields. A JSON brief with them works there and in the CLI.

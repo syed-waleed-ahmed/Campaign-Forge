@@ -18,6 +18,10 @@ from .fields import content_fields, content_text
 MIN_WORDS = 8
 #: The least share of a text that the common words of its language make up.
 MIN_SHARE = 0.15
+#: A text of this many words with a smaller share of common words than this is in another
+#: language. Terse English copy, such as posts, still has two to three times as many.
+LONG_TEXT = 40
+STRAY_SHARE = 0.05
 
 # Without the words that neighbouring languages share: "is" (Dutch), "for" (Danish), "con" and
 # "un" (Spanish).
@@ -37,12 +41,25 @@ _COMMON: dict[str, re.Pattern[str]] = {
 }
 
 
+def _shares(text: str) -> tuple[int, dict[str, float]]:
+    """The number of words, and the share of the common words of every known language."""
+    words = len(re.findall(r"[^\W\d_]+", text))
+    return words, {
+        name: len(common.findall(text)) / max(words, 1) for name, common in _COMMON.items()
+    }
+
+
+def is_clearly_not(text: str, language: str) -> bool:
+    """Whether a long text has next to none of the common words of a known ``language``."""
+    words, shares = _shares(text)
+    return words >= LONG_TEXT and shares[language] < STRAY_SHARE
+
+
 def guess_language(text: str) -> str | None:
     """The language of ``text`` if it is clearly one of the known ones."""
-    words = len(re.findall(r"[^\W\d_]+", text))
+    words, shares = _shares(text)
     if words < MIN_WORDS:
         return None
-    shares = {name: len(common.findall(text)) / words for name, common in _COMMON.items()}
     best = max(shares, key=lambda name: shares[name])
     others = max(share for name, share in shares.items() if name != best)
     return best if shares[best] >= MIN_SHARE and shares[best] >= 2 * others else None

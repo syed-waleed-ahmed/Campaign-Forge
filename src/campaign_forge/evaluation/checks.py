@@ -17,6 +17,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from ..agents.claims import checked_as, rule_state
 from ..agents.fields import content_text
 from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
@@ -247,8 +248,11 @@ def check_artifact(
             )
         )
 
-    if artifact.kind in CONTENT_KINDS:
-        phrases = dict.fromkeys(flag.quote for flag in rule_flags(artifact.kind, text))
+    # A language without word rules in use has no result here: "passed" would be untrue, and a
+    # writer cannot repair it. The notes of the text and the report say it instead.
+    if artifact.kind in CONTENT_KINDS and rule_state(checked_as(text, artifact.language)) == "on":
+        flags = rule_flags(artifact.kind, text, artifact.language)
+        phrases = dict.fromkeys(flag.quote for flag in flags)
         results.append(
             CheckResult(
                 "risky_claims",

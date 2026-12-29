@@ -14,7 +14,7 @@ from ...domain.campaign import (
     ContentVersion,
     VersionOrigin,
 )
-from ...domain.notes import NoteSource
+from ...domain.notes import NoteSource, RuleState
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
 from ...services.campaigns import (
     CampaignLine,
@@ -103,6 +103,9 @@ class CampaignTypeInfo(BaseModel):
     name: str
     description: str
     deliverables: list[DeliverableInfo]
+    brief_options: list[str] = Field(
+        description="The optional fields of the brief that this type uses. Others change nothing."
+    )
 
 
 class CampaignSummary(BaseModel):
@@ -210,10 +213,32 @@ class VersionInfo(BaseModel):
 
 
 class NoteInfo(BaseModel):
-    source: NoteSource = Field(description="Which check wrote it. `claim`: a risky phrase.")
+    source: NoteSource = Field(
+        description="Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the "
+        "brief excludes. `language`: a field in another language than the brief asked for."
+    )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
     message: str
+
+
+class WordRulesInfo(BaseModel):
+    """The word rules that read this text for risky phrases."""
+
+    language: str = Field(description="A language tag, e.g. `it`.")
+    name: str
+    state: RuleState = Field(
+        description="`on`: they ran. `off`: they are written, but nobody who speaks the language "
+        "has read them yet. `none`: there are none for this language."
+    )
+    message: str = Field(description="What the notes do not say. Empty when they are complete.")
+
+
+class KeyMessageInfo(BaseModel):
+    text: str
+    places: list[str] = Field(
+        description="The fields in `data` that have it word for word. Empty: not found like this."
+    )
 
 
 class ContentDetail(BaseModel):
@@ -232,6 +257,11 @@ class ContentDetail(BaseModel):
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
+    language: str | None = Field(
+        description="The language that the brief asked for. Empty when it named none."
+    )
+    word_rules: WordRulesInfo
+    key_messages: list[KeyMessageInfo]
 
 
 class TextSegment(BaseModel):
@@ -382,6 +412,12 @@ def content_detail(content: Content) -> ContentDetail:
             for name, limit in field_limits(content.item.kind).items()
         },
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
+        language=artifact.language,
+        word_rules=WordRulesInfo.model_validate(content.word_rules(), from_attributes=True),
+        key_messages=[
+            KeyMessageInfo.model_validate(message, from_attributes=True)
+            for message in content.key_messages()
+        ],
     )
 
 

@@ -41,7 +41,7 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 
 Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four share one engine.
 
-**What you give it:** a brief (product, audience, goal, tone, channels), plus optionally a brand profile and your own notes or files.
+**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and your own notes or files.
 
 **How it works:**
 - A planner picks a workflow.
@@ -517,7 +517,8 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   - grounding in the brief;
   - labeled claims, and citations that exist in the retrieved evidence;
   - required report sections and platform limits;
-  - phrases that need proof before publishing (advisory).
+  - phrases that need proof before publishing (advisory, in English; [other languages](docs/CLAIM_RULES.md));
+  - the language, the exclusions and the key messages of the brief, if it names them.
 
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:
@@ -530,6 +531,7 @@ Tests check the code. The evaluation suite checks what the workflows produce.
 python evals/run_eval.py --offline --workflow full-campaign
 campaign-forge bench full-campaign --offline --dataset injection --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 campaign-forge bench landing-page --only baseline-ecommerce      # live, on your quota
+campaign-forge claims                                            # how well the word rules for claims work
 ```
 
 ## Limitations

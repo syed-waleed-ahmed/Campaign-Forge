@@ -28,6 +28,7 @@ from ..agents.schemas import (
     VISUALS_KIND,
     Email,
 )
+from ..domain.brief import OPTION_LABELS
 from ..domain.campaign import (
     BriefDraft,
     Campaign,
@@ -60,6 +61,7 @@ from .compare import Difference, compare
 from .notes import notes_for
 from .plans import customize
 from .runs import RunService
+from .text_check import KeyMessage, WordRules, key_messages, word_rules
 
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
 #: Reports and checks stay with the run.
@@ -102,6 +104,8 @@ class CampaignType:
     name: str
     description: str
     deliverables: tuple[Deliverable, ...]
+    #: The optional fields of the brief that at least one of its agents reads.
+    brief_options: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -168,6 +172,8 @@ class Content:
     newest: int
     #: The brief has changed since this version was generated.
     outdated: bool
+    #: The campaign's brief as it is now, for a text that is published.
+    brief: BriefDraft | None = None
 
     @property
     def title(self) -> str:
@@ -175,7 +181,16 @@ class Content:
 
     def notes(self) -> list[TextNote]:
         """What to check in this version before it is published."""
-        return notes_for(self.version.artifact.data)
+        artifact = self.version.artifact
+        return notes_for(artifact.data, artifact.language, self.brief)
+
+    def word_rules(self) -> WordRules:
+        """Which word rules read this version for claims."""
+        return word_rules(self.version.artifact)
+
+    def key_messages(self) -> tuple[KeyMessage, ...]:
+        """Where the key messages of the brief stand in this version."""
+        return key_messages(self.version.artifact.data, self.brief) if self.brief else ()
 
 
 @dataclass(frozen=True)
@@ -227,10 +242,19 @@ class CampaignService:
             if set(definition.inputs) == {"brief"} and deliverables:
                 types.append(
                     CampaignType(
-                        definition.id, definition.name, definition.description, deliverables
+                        definition.id,
+                        definition.name,
+                        definition.description,
+                        deliverables,
+                        self._brief_options(definition),
                     )
                 )
         return types
+
+    def _brief_options(self, definition: WorkflowDefinition) -> tuple[str, ...]:
+        agents = [self._runs.engine.registry.get(step.agent) for step in definition.steps]
+        read = {name for agent in agents for name in getattr(agent, "brief_options", ())}
+        return tuple(name for name in OPTION_LABELS if name in read)
 
     def create(self, scope: Scope, *, name: str, workflow: str, brief: BriefDraft) -> Campaign:
         self._check_type(workflow)
@@ -495,7 +519,9 @@ class CampaignService:
     def _content(
         campaign: Campaign, item: ContentItem, version: ContentVersion, newest: int
     ) -> Content:
-        return Content(item, version, newest, version.brief_digest != campaign.brief.digest())
+        outdated = version.brief_digest != campaign.brief.digest()
+        brief = campaign.brief if item.kind in CONTENT_KINDS else None
+        return Content(item, version, newest, outdated, brief)
 
     # ------------------------------------------------------------------ #
     # Writing
