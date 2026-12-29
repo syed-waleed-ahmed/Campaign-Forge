@@ -27,6 +27,7 @@ RuleId = Literal[
 ]
 #: The words are a list, and it is English: the name says so, because "passed" would not.
 _PROPERTIES = 'English words such as "leak-proof" or "certified" have a source'
+_NO_ENGLISH = "None of the texts is in English."
 _URL = re.compile(
     r"(?i)\bhttps?://|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|eu|it|de|fr|es|io|co|shop)/"
 )
@@ -42,6 +43,7 @@ class LaunchText:
     data: Mapping[str, Any]
     approved: bool
     outdated: bool
+    english: bool = True
     #: The figures, properties and fields that a person marked as right in it.
     accepted: frozenset[str] = frozenset()
     #: How much people see of a field that can be cut off, by its place.
@@ -97,7 +99,7 @@ def check_launch(
     properties: list[LaunchFinding] = []
     for text in texts:
         for path, value in published_fields(text.data):
-            for item in sheet.properties(value, text.accepted):
+            for item in sheet.properties(value, text.accepted, english=text.english):
                 message = property_note(path, item).message
                 properties.append(_finding(text, path, item.quote, message))
             for finding in sheet.check(value, text.accepted):
@@ -130,7 +132,12 @@ def check_launch(
             ),
             LaunchRule("prices", "One price everywhere", tuple(prices)),
             LaunchRule("figures", "Every other figure has a source", tuple(figures)),
-            LaunchRule("properties", _PROPERTIES, tuple(properties)),
+            LaunchRule(
+                "properties",
+                _PROPERTIES,
+                tuple(properties),
+                unchecked=None if any(text.english for text in texts) else _NO_ENGLISH,
+            ),
             _links(texts),
             _dates(texts, sheet, dates),
         )

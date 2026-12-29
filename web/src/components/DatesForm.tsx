@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
+import { Link } from "react-router";
 import { type Campaign, api, isConflict } from "../api/client";
 import { useRefresh } from "../api/facts";
 import { useStoreCampaign } from "../api/queries";
@@ -60,6 +61,14 @@ export function DatesForm({
           onText={(value) => setTyped({ ...typed, end: value })}
         />
       </div>
+      <p className="hint caution" aria-live="polite">
+        {!changed && campaign.duration_problem && (
+          <>
+            {campaign.duration_problem}{" "}
+            <Link to={`/campaigns/${campaign.id}/brief`}>Open the brief</Link>
+          </>
+        )}
+      </p>
       {changed && (
         <button type="submit" disabled={save.isPending || reversed}>
           {save.isPending ? "Saving..." : "Save the dates"}

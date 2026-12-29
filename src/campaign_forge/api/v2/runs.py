@@ -16,7 +16,7 @@ from ...exports import markdown_to_html
 from ...orchestration.state import StepStatus
 from ...services import Platform
 from ...services.findings import Findings, readable, web_address
-from ...services.limits import text_limits
+from ...services.limits import limits_of
 from ...services.run_views import RunLine, RunReport, StepDetail, StepReport
 from .models import LimitsInfo, RunStatusName
 from .paging import cursor_of, position_of
@@ -206,6 +206,9 @@ class RunStepDetail(FindingsInfo):
     step: RunStepInfo
     data: dict[str, Any]
     html: str = Field(description="The result for reading. Markup in it was written by the server.")
+    language: str | None = Field(
+        description="The language that the brief asked for, of a text that people will read."
+    )
     review_html: str | None
     limits: LimitsInfo | None = Field(
         description="What an edit may write, while the step can be decided."
@@ -350,10 +353,9 @@ def _step_detail(detail: StepDetail) -> RunStepDetail:
             "step": _step(step),
             "data": step.result.data,
             "html": markdown_to_html(readable(step.result)),
+            "language": step.result.language,
             "review_html": (markdown_to_html(readable(detail.review)) if detail.review else None),
-            "limits": (
-                asdict(text_limits(step.result.kind)) if run.can_decide and step.waiting else None
-            ),
+            "limits": (asdict(limits_of(step.result)) if run.can_decide and step.waiting else None),
             "calls": [
                 {
                     "agent": call.agent,

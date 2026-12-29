@@ -82,6 +82,9 @@ python -m tests.prompt_digests --unreleased     # accept a version that was rais
 The first command refuses a changed prompt that still has its old version. After a merge, run it
 with `--unreleased`: it writes a file with a merge conflict again, so do not solve the conflict by
 hand. A new field of the brief or the brand needs a value in `tests/data/prompt_samples.json`.
+An optional field of the brief is only in the scenario `options`. If that is the only digest that
+is new or changed, every other brief still gives the same prompt: keep the version, and run the
+command with `--unreleased`.
 
 **The campaign app** is in `web/` (Node.js 22.22 or newer). It has checks of its own, and CI
 runs them too:

@@ -27,6 +27,7 @@ export function Refine({
   store,
   tell,
   label,
+  lang,
 }: {
   campaign: Campaign;
   item: ContentSummary;
@@ -38,6 +39,8 @@ export function Refine({
   tell: (news: string) => void;
   /** How the places in this text are called. */
   label: (place: string) => string;
+  /** The language of the text, if the brief named one. */
+  lang: string | undefined;
 }) {
   const { run } = campaign;
   const [open, setOpen] = useState(false);
@@ -97,6 +100,7 @@ export function Refine({
           item={item}
           offer={offer}
           label={label}
+          lang={lang}
           blocked={blocked}
           store={store}
           tell={tell}

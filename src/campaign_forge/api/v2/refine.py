@@ -53,6 +53,9 @@ class OptionsInfo(BaseModel):
     part: str
     instruction: str
     options: list[Any] = Field(description="Values for the part. For a whole text, all its data.")
+    language: str | None = Field(
+        description="The language tag of `options`. Null: the brief named none."
+    )
     asked: int = Field(description="How many options the user asked for.")
     dropped: Dropped = Field(
         description="How many options code left out, by reason. The model may write more than "
@@ -104,6 +107,7 @@ def _options_info(offer: OfferedOptions) -> OptionsInfo:
         part=options.part,
         instruction=options.instruction,
         options=options.options.options,
+        language=options.artifact.language,
         asked=options.options.asked,
         dropped=options.options.dropped,
         now=offer.now,

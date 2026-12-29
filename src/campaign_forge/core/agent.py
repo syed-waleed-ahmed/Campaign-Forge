@@ -118,7 +118,8 @@ def visible(
         if item.fields is not None:
             limit = limits.get(item.name)
             names = [name for name in item.fields if limit is None or name in limit]
-            data = {name: artifact.data[name] for name in names if name in artifact.data}
+            # A brief from before an optional field has no value for it, as if it were not set.
+            data = {name: artifact.data.get(name) for name in names}
             artifact = artifact.model_copy(update={"data": data})
         seen[item.name] = artifact
     return seen

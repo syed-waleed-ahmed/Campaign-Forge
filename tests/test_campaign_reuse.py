@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from campaign_forge.config import AgentRoute, Settings
+from campaign_forge.domain.brief import Budget, Objective
 from campaign_forge.domain.campaign import BriefDraft, VersionOrigin
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
@@ -100,6 +101,12 @@ CHANGES: dict[str, Any] = {
     "goal": "get newsletter sign-ups",
     "tone": "calm",
     "channels": ["linkedin", "email"],
+    "objective": Objective.LEADS,
+    "budget": Budget(amount=5000, currency="EUR"),
+    "duration_weeks": 3,
+    "key_messages": ["Made in Turin"],
+    "exclusions": ["cheap"],
+    "language": "it",
 }
 
 

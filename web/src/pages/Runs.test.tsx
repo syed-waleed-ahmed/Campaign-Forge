@@ -86,6 +86,7 @@ const DETAIL: StepDetail = {
     opportunities: [{ statement: "A niche", basis: "model_assumption", evidence_ids: [] }],
   },
   html: "<p>The bottle for the way to work</p>",
+  language: null,
   review_html: null,
   limits: null,
   calls: [],
@@ -279,13 +280,18 @@ it("has the form of a campaign text for a result of that kind", async () => {
       {
         ...DETAIL,
         ...text,
+        language: "it",
         step: { ...STEP, result: { title: "Core copy", kind, text: null } },
       },
     ],
     [approve]: [202, { ...RUN, status: "running", running: true }],
   });
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByRole("button", { name: "Edit" });
+  // So that a screen reader reads it with the right voice, before and while it is edited.
+  expect(document.querySelector(".reading")?.getAttribute("lang")).toBe("it");
+  await user.click(screen.getByRole("button", { name: "Edit" }));
   const tagline = screen.getByLabelText<HTMLInputElement>("Tagline");
+  expect(tagline.lang).toBe("it");
   await user.clear(tagline);
   await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
   // The limits are known here, so nothing is sent that the server would refuse.

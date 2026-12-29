@@ -80,6 +80,7 @@ export function TextField({
       {(shared) => (
         <textarea
           {...shared}
+          lang={part.team ? undefined : form.lang}
           rows={part.rows ?? 1}
           style={{ "--rows": part.rows ?? 1 } as CSSProperties}
           value={value}
@@ -210,6 +211,7 @@ function WordsField({ part, place }: FieldProps<"words">) {
         <input
           type="text"
           {...shared}
+          lang={form.lang}
           value={text}
           onBlur={onBlur}
           onChange={(event) => {
@@ -236,10 +238,17 @@ function Share({ part, place }: FieldProps<"share">) {
   const share = at(data, place);
   const weights = (text: typeof data) => placesOf(text, rule).map((weight) => at(text, weight));
   const current = typeof share === "number" && same(weights(data), weights(saved));
+  const currency = part.given && textAt(data, `${part.given}.currency`);
   return (
     <div className="field">
       <p className="label">{part.label}</p>
-      <p className="value">{current ? `${share}%` : "Computed when you save"}</p>
+      <p className="value">
+        {!current
+          ? "Computed when you save"
+          : currency
+            ? `${currency} ${share.toLocaleString("en")}`
+            : `${share}%`}
+      </p>
     </div>
   );
 }

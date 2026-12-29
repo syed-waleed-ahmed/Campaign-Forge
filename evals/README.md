@@ -31,6 +31,7 @@ These scripts answer a question that only a real model can answer. Each sends at
 | --- | --- |
 | `measure_critic.py` | Does the critic find planted defects without sending good drafts back, and does it decide the same twice? (ADR-059) |
 | `measure_writers.py` | Do the writers promise that the product solves a problem that the brief does not solve? (ADR-059) |
+| `compare_language.py` | Does the language of a brief give Italian emails more reliably than "write in Italian" in the tone, and at what cost? It counts and prints; whether the Italian is good is for a reader. (ADR-058) |
 | `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 | `compare_refine.py` | Does a text that is changed on request meet the request, and does the rest stay as it was? Do options differ from each other and from the rest of the text, does the assistant propose what was asked for, and does it leave open what the results do not show? (ADR-061, ADR-062) |
 
@@ -40,6 +41,7 @@ python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1  
 python evals/measure_writers.py --live --provider gemini --report writers.json   # about 2 minutes
 python evals/measure_writers.py --writers pages --live --provider gemini --report pages.json   # about 2 minutes
 python evals/measure_writers.py --read writers.json   # count again, no call
+python evals/compare_language.py --live --provider gemini     # about 2 minutes
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 python evals/compare_refine.py --live --provider gemini       # about 2 minutes
 python evals/compare_refine.py --live --provider gemini --only options   # 10 calls

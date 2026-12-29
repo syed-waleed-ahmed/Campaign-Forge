@@ -10,8 +10,17 @@ from datetime import datetime
 from enum import Enum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
+from .brief import OPTION_LABELS, option_text
+from .campaign import BriefDraft
 from .facts import FactValue
 from .refine import Instruction, PartPath, ProposalState
 
@@ -81,14 +90,35 @@ class AssistantReply(BaseModel):
         return "" if value is None else value[:MAX_SUMMARY] if isinstance(value, str) else value
 
 
+#: A field of the brief as JSON. A budget is an object, and an optional field can be ``None``.
+BriefValue = str | int | list[str] | dict[str, str | int] | None
+
+
 class FieldChange(BaseModel):
     """One field of the brief, as it is and as it would be."""
 
     model_config = ConfigDict(frozen=True)
 
     field: str
-    old: str | list[str]
-    new: str | list[str]
+    old: BriefValue
+    new: BriefValue
+
+    @computed_field(description="`old` in words, such as `6 weeks` or `Italian`.")  # type: ignore[prop-decorator]
+    @property
+    def old_text(self) -> str:
+        return self._words(self.old)
+
+    @computed_field(description="`new` in words. Empty: the field would be empty.")  # type: ignore[prop-decorator]
+    @property
+    def new_text(self) -> str:
+        return self._words(self.new)
+
+    def _words(self, value: BriefValue) -> str:
+        if self.field not in OPTION_LABELS:
+            return ", ".join(value) if isinstance(value, list) else str(value or "")
+        read = getattr(BriefDraft.model_validate({self.field: value}), self.field)
+        text = option_text(self.field, read)
+        return text if isinstance(text, str) else "; ".join(text)
 
 
 class BriefProposal(BaseModel):

@@ -153,6 +153,23 @@ def test_the_strategy_says_that_it_answers_an_older_brief(
     assert not _strategy(client, campaign)["run"]["outdated"]
 
 
+def test_an_option_of_the_brief_makes_older_only_what_depends_on_it(
+    client: TestClient, platform: Platform
+) -> None:
+    campaign = _campaign(client)
+    _generate(client, platform, campaign)
+    # Research and plan are in English in every campaign.
+    _change(client, campaign, language="it")
+    found = _strategy(client, campaign)
+    assert not found["run"]["outdated"] and not found["plan"]["outdated"]
+    # Only the plan divides a budget, and the positioning is built on the key messages.
+    _change(client, campaign, budget={"amount": 5000, "currency": "EUR"})
+    found = _strategy(client, campaign)
+    assert not found["run"]["outdated"] and found["plan"]["outdated"]
+    _change(client, campaign, key_messages=["Free returns for 30 days"])
+    assert _strategy(client, campaign)["run"]["outdated"]
+
+
 def test_a_finding_names_the_run_that_made_it(client: TestClient, platform: Platform) -> None:
     campaign = _campaign(client)
     first = _generate(client, platform, campaign)

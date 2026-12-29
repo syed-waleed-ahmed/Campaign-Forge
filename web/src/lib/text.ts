@@ -42,6 +42,12 @@ export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
   goal: "Goal",
   tone: "Tone",
   channels: "Channels",
+  objective: "Main objective",
+  budget: "Budget",
+  duration_weeks: "Duration in weeks",
+  key_messages: "Key messages",
+  exclusions: "Must not be said",
+  language: "Language of the texts",
 };
 
 /** How a state is drawn: see `.mark` in styles.css. */

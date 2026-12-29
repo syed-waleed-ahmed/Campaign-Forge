@@ -21,11 +21,13 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND
+from ...domain.language import language_name
 from ...domain.provenance import Basis, Evidence
 from ...evaluation.checks import REPORT_SECTIONS, missing_sections
 from ...exceptions import OutputParsingError
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import with_untrusted_policy
+from ..claims import checked_as, why_unchecked
 from ..fields import cell, content_text
 from ..schemas import (
     ADS_KIND,
@@ -156,6 +158,13 @@ class CampaignReporterAgent:
     @staticmethod
     def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
         parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
+        # The texts know it. The narrative must not read it, or it may be written in it as well.
+        language = inputs["copy"].language
+        if language is not None:
+            parts.append(
+                f"_The copy, ads, posts and emails are in {language_name(language)}. The rest of "
+                "this document is for the team and in English._"
+            )
         missing: list[str] = []
         for name, _, title in _SOURCES:
             artifact = inputs.get(name)
@@ -170,9 +179,19 @@ class CampaignReporterAgent:
             f"| {flag.category} | {title} | {cell(flag.quote)} |"
             for name, kind, title in _SOURCES
             if kind in CONTENT_KINDS and name in inputs
-            for flag in rule_flags(name, content_text(inputs[name].data))
+            for flag in rule_flags(name, content_text(inputs[name].data), language)
         ]
-        if risky:
+        texts = [
+            content_text(inputs[name].data)
+            for name, kind, _ in _SOURCES
+            if kind in CONTENT_KINDS and name in inputs
+        ]
+        if texts and (unchecked := why_unchecked(checked_as("\n".join(texts), language))):
+            parts.append(
+                f"## Claims to check before publishing\n\n{unchecked} So no phrase in these texts "
+                "was checked by a rule. Read their claims yourself before you publish them."
+            )
+        elif risky:
             parts.append(
                 "## Claims to check before publishing\n\n| Kind | Where | Phrase |\n"
                 "| --- | --- | --- |\n" + "\n".join(risky) + f"\n\n{SAFETY_DISCLAIMER}"

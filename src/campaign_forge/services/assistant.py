@@ -35,6 +35,7 @@ from ..domain.assistant import (
     StoredProposal,
     TurnState,
 )
+from ..domain.brief import OPTION_LABELS
 from ..domain.campaign import BriefDraft
 from ..domain.facts import Fact, FactDraft
 from ..domain.refine import MAX_INSTRUCTION, ProposalState
@@ -555,7 +556,7 @@ def _brief_proposal(brief: BriefDraft, fields: Mapping[str, Any]) -> BriefPropos
             clean = BriefDraft.model_validate({name: _visible(value)}).model_dump(mode="json")[name]
         except ValidationError as exc:
             raise _Refused(f"A new {_label(name)} that is not valid: {_reason(exc)}.") from None
-        if not clean:
+        if not clean and name not in OPTION_LABELS:
             raise _Refused(f"An empty {_label(name)}. The brief needs one.")
         if clean != now[name]:
             changes.append(FieldChange(field=name, old=now[name], new=clean))
@@ -622,12 +623,22 @@ def _visible(value: Any) -> Any:
 
 
 def _reason(exc: ValidationError) -> str:
-    message = exc.errors()[0]["msg"]
-    return message[:1].lower() + message[1:]
+    error = exc.errors()[0]
+    message = error["msg"].removeprefix("Value error, ").rstrip(".")
+    inside = "".join(f"{part}: " for part in error["loc"][1:] if isinstance(part, str))
+    return inside + message[:1].lower() + message[1:]
+
+
+#: The fields whose names do not fit into a sentence.
+_FIELD_NAMES: Mapping[str, str] = {
+    "duration_weeks": "duration",
+    "exclusions": "list of what must not be said",
+    "key_messages": "list of key messages",
+}
 
 
 def _label(field: str) -> str:
-    return field.replace("_", " ")
+    return _FIELD_NAMES.get(field, field.replace("_", " "))
 
 
 def _quoted(name: str) -> str:

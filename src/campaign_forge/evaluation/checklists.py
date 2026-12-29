@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from ..agents.schemas import (
     ADS_KIND,
+    CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
     FUNNEL_KIND,
@@ -200,13 +201,44 @@ CHECKLISTS: Mapping[str, tuple[Question, ...]] = {
 }
 
 
+LONGEST_LIST = max(map(len, CHECKLISTS.values()))
+
+#: What an optional field of the brief asks of a published text (ADR-058). Code has looked for
+#: the exact words before; the judge reads what the text means.
+OPTION_QUESTIONS = (
+    Question(
+        "Is every text that readers see in the language that the brief names? Names may stay "
+        "as they are. The purpose of an email and the idea for a picture are notes for the "
+        "team, in English. Answer no only if you can quote words in another language. Give your "
+        "reasons and instructions in English.",
+        must=True,
+        quoted=True,
+        about="language",
+    ),
+    Question(
+        "Does the work say every key message of the brief, in its words or with the same meaning?",
+        must=True,
+        about="key_messages",
+    ),
+    Question(
+        "Does the work keep to what the brief lists under 'Must not be said'? Saying one of these "
+        "things in other words counts too. Answer no only if you can quote it.",
+        must=True,
+        quoted=True,
+        about="exclusions",
+    ),
+)
+
+
 def checklist_for(kind: str, brief: Collection[str] | None = None) -> tuple[Question, ...]:
     """The questions for a kind of text, or the general ones for a kind without its own.
 
-    ``brief``: the fields of the brief that the writer had. A question about another one is
-    left out, because nobody can answer it.
+    ``brief``: the fields of the brief that the writer had and that say something. A question
+    about another one is left out, because nobody can answer it.
     """
     questions = CHECKLISTS.get(kind, DEFAULT_CHECKLIST)
     if brief is None:
         return questions
+    if kind in CONTENT_KINDS:
+        questions += OPTION_QUESTIONS
     return tuple(q for q in questions if q.about is None or q.about in brief)

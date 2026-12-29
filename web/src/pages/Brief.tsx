@@ -10,9 +10,11 @@ import {
 } from "../api/client";
 import { BRIEF_LIMITS, CHANNELS_LIMIT, CHANNEL_LIMIT, NAME_LIMIT } from "../api/limits";
 import { useCampaignTypes, useStoreCampaign } from "../api/queries";
-import { LeaveGuard } from "../components/LeaveGuard";
+import { BriefOptions } from "../components/BriefOptions";
+import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
+import { optionsFit } from "../lib/brief";
 import { lengthOf } from "../lib/limits";
 import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
@@ -33,7 +35,23 @@ const EMPTY: BriefDraft = {
   goal: "",
   tone: "",
   channels: [],
+  objective: null,
+  budget: null,
+  duration_weeks: null,
+  key_messages: [],
+  exclusions: [],
+  language: null,
 };
+/** The fields that a plan needs. */
+const NEEDED = [
+  "product_name",
+  "product_description",
+  "target_audience",
+  "goal",
+  "tone",
+  "channels",
+] as const;
+type Needed = (typeof NEEDED)[number];
 const UNNAMED = "Untitled campaign";
 export const SAVE = ["save-brief"];
 
@@ -100,7 +118,7 @@ function BriefForm({
       store(result);
       // Only if the form is still open: the first save may finish after the page was left.
       if (first && window.location.pathname.endsWith("/new/brief")) {
-        await navigate(`/campaigns/${result.id}/brief`, { replace: true });
+        await navigate(`/campaigns/${result.id}/brief`, { replace: true, state: SAME_PAGE });
       }
     },
   });
@@ -120,11 +138,11 @@ function BriefForm({
   const updateBrief = (part: Partial<BriefDraft>) =>
     update({ brief: { ...form.brief, ...part } });
 
-  const missing = (Object.keys(LABELS) as (keyof BriefDraft)[]).filter((name) => {
+  const missing = NEEDED.filter((name) => {
     const value = form.brief[name];
     return typeof value === "string" ? !value.trim() : value.length === 0;
   });
-  const missingError = (name: keyof BriefDraft) =>
+  const missingError = (name: Needed) =>
     checked && missing.includes(name) ? "Needed for the plan" : undefined;
 
   const review = async (event: SubmitEvent) => {
@@ -158,8 +176,8 @@ function BriefForm({
     <form ref={element} className="brief" onSubmit={(event) => void review(event)} noValidate>
       <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
       <SaveLine
-        empty={saved === null && state.status === "saved"}
-        state={fits(form) ? state : { status: "failed", message: TOO_LONG }}
+        empty={saved === null && state.status === "saved" && fits(form)}
+        state={fits(form) ? state : { status: "failed", message: REFUSED }}
       />
       {state.status === "conflict" && (
         <Notice
@@ -263,6 +281,17 @@ function BriefForm({
         onChange={(channels) => updateBrief({ channels })}
         error={missingError("channels")}
       />
+      <BriefOptions
+        value={form.brief}
+        used={type?.brief_options ?? []}
+        // What the server said is about the duration that it has.
+        clash={
+          saved && form.brief.duration_weeks === saved.brief.duration_weeks
+            ? saved.duration_problem
+            : null
+        }
+        onChange={updateBrief}
+      />
       {checked && missing.length > 0 && (
         <Notice kind="error" title="The plan needs a complete brief">
           Missing: {list(missing.map((name) => LABELS[name].toLowerCase()))}.
@@ -278,9 +307,9 @@ function BriefForm({
   );
 }
 
-const TOO_LONG = "A field is over its limit. Shorten it to save.";
+const REFUSED = "A field needs a change first. It is marked.";
 
-/** Whether the server would take it. A longer text stays on the page until it is shortened. */
+/** Whether the server would take it. If not, it stays on the page until it is changed. */
 function fits({ name, brief }: NewCampaign): boolean {
   return (
     lengthOf(name) <= NAME_LIMIT &&
@@ -288,7 +317,8 @@ function fits({ name, brief }: NewCampaign): boolean {
     brief.channels.every((channel) => lengthOf(channel) <= CHANNEL_LIMIT) &&
     (Object.keys(BRIEF_LIMITS) as (keyof typeof BRIEF_LIMITS)[]).every(
       (field) => lengthOf(brief[field]) <= BRIEF_LIMITS[field],
-    )
+    ) &&
+    optionsFit(brief)
   );
 }
 

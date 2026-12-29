@@ -85,6 +85,7 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 | 2026-12-29 | The same with a rule against such claims, and with imported results ([ADR-062](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email sequence, 5 changes, 2 sets of options, 4 questions, 23 requests, 4 of them repeated after a timeout or a 503 | Changes: 4 of 5 met. All other fields stayed word for word the same, and the planted claim was gone. Questions: 4 of 4 answered as intended, with no invented number and no cause. **Options: 3 of 6 only repeated a line.** [Every text](benchmarks/2026-12-29-refine-gemini-live.txt) |
 | 2026-12-29 | Only the options, after the first fix ([ADR-061](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email sequence, 4 sets of options, 12 requests, 2 of them repeated after a 503 | 1 of 12 options dropped as a repeat. **1 of the 11 that were shown was a repeat too:** the preview text of another email, offered as a subject. The calls to action (3) and preview texts (3) were new, and the 3 whole emails had different angles and correct facts. |
 | 2026-12-29 | The same after the second fix: code compares with every line and asks for two spare options ([ADR-061](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email sequence, 4 sets of options, 12 requests, 2 of them repeated after a 503 | 12 of 12 options were shown and new, and none was dropped, so this run does not show the spare options at work. The three calls to action were longer than the one before. One run is no proof of a rate. |
+| 2026-12-29 | Does the language of the brief give Italian emails more reliably than "write in Italian" in the tone? ([ADR-058](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email campaign each way, 13 requests | Everything that would be published was Italian both ways. The key message was in 3 of 3 emails with its field, and in 1 of 3 without. [Details](#the-language-of-the-brief) |
 
 The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051). The question about invented facts got a clearer wording afterwards, because one review counted a missing price as an invented one.
 
@@ -97,6 +98,25 @@ The author of the critic's questions also wrote the nine drafts, all for one pro
 **The run with the writers** is one run with one model. The other writers read the core copy, so the four texts of a product are not independent. The words that are counted were chosen after the run; `python evals/measure_writers.py --read docs/benchmarks/2026-12-29-writers-gemini-live.json` counts again and shows each place. With the rule, the texts still had smaller inventions: "in seconds", "before our current stock runs out". A model that listed inventions in these texts missed "leak-proof" in all four of the bottle, so its list is not used as a number.
 
 **The run with the pages** is smaller still. Only the repurposed pieces, five texts, show a difference, and in one of the two with the rule the bottle is still offered against leaks. For the other kinds it shows nothing, because no text without the rule made such a promise. The numbers in the table come from reading the texts. The script counts the words, also where a text only names a problem.
+
+### The language of the brief
+
+`evals/compare_language.py` ran the template "Email sequence" twice for the same product: once with the language and a key message in their fields, and once with "Write every text in Italian." in the tone and the same key message. Date: 2026-12-29. Model: `gemini-3.5-flash-lite` for every call. **One run of each way**, 13 requests together. Both runs completed.
+
+| | Language of the brief | In the tone |
+| --- | --- | --- |
+| Calls and tokens | 7 calls, 9,364 tokens | 6 calls, 7,595 tokens |
+| Fields in Italian, of those long enough to tell | 15 of 15 | 11 of 13 |
+| Fields in another language | none | 2, both the purpose of an email, which is not published |
+| Key message word for word | 5 fields, in all three emails | 2 fields, in one of three emails |
+
+- Everything that would be published was in Italian in both ways. So this shows no advantage of the field for the language itself.
+- What the field clearly added is the key message in every email.
+- Code counted this. Nobody has judged how good the Italian is.
+- The Italian claim rules, which are still switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
+- Both ways also wrote properties that the brief does not have, for example that nothing leaks in a backpack, or that the bottle fits in one easily. So the emails are not kept here as an example.
+
+Since that day the purpose of an email is asked for in English, and the script no longer counts it.
 
 ## Speed of the server
 

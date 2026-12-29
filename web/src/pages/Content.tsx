@@ -10,6 +10,7 @@ import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
 import { Refine } from "../components/refine/Refine";
 import { SendToWebhook } from "../components/SendToWebhook";
+import { TextCheck } from "../components/TextCheck";
 import { TextReview } from "../components/TextReview";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
 import { Versions } from "../components/Versions";
@@ -124,6 +125,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         {/* The server renders Markdown and lets no markup of the text through. */}
         <article
           className="reading"
+          lang={content.data.language ?? undefined}
           aria-busy={content.isPlaceholderData}
           dangerouslySetInnerHTML={{ __html: content.data.html }}
         />
@@ -154,6 +156,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               store={store}
               tell={tell}
               label={label}
+              lang={content.data.language ?? undefined}
             />
           )}
           {compared === null ? (
@@ -172,6 +175,9 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           )}
         </div>
         <div className="aside">
+          {compared === null && content.data && (
+            <TextCheck rules={content.data.word_rules} messages={check.messages} label={label} />
+          )}
           {compared === null &&
             content.data &&
             (form ? (

@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign, OptionsOffer, Refinable, Run } from "../../api/client";
 import { createQueryClient } from "../../api/queries";
 import { placeLabel } from "../../lib/forms";
+import { NO_OPTIONS } from "../../test-content";
 import { Refine } from "./Refine";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -35,8 +36,10 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
+  duration_problem: null,
   skip_steps: [],
   dates: { start: null, end: null },
   run: null,
@@ -60,6 +63,7 @@ const OFFER: OptionsOffer = {
   part: "emails.1.subject",
   instruction: "",
   options: ["<b>One</b>", "Two"],
+  language: "it",
   asked: 3,
   dropped: { same: 1, limit: 0, banned: 2 },
   now: "Second",
@@ -106,6 +110,7 @@ function show(props: { campaign?: Campaign; blocked?: boolean } = {}) {
           blocked={props.blocked ?? false}
           store={store}
           tell={tell}
+          lang="en"
           label={(place) => placeLabel(ITEM.kind, place)}
         />
       </MemoryRouter>
@@ -177,10 +182,12 @@ it("shows the options as text, says why there are too few, and takes one", async
   answers[`POST ${AT}/options/opt-1/pick`] = [201, { version: { number: 3 } }];
   const { user, tell, store } = show();
   const offer = await screen.findByRole("region", { name: "Options for email 2, subject line" });
-  within(offer).getByText("<b>One</b>");
+  // The brief asks for Italian by now, and the text is still in English.
+  expect(within(offer).getByText("<b>One</b>").lang).toBe("it");
+  expect(within(offer).getByText("Second").lang).toBe("en");
   within(offer).getByText(
     "You asked for 3 options and got 2. The model wrote 3 more, which were left out: 1 was already " +
-      "in the text or the same as another option and 2 used a term that the brand never uses.",
+      "in the text or the same as another option and 2 used words that the brand or the brief rules out.",
   );
   await user.click(within(offer).getByRole("button", { name: "Use option 2" }));
   expect(sent[`POST ${AT}/options/opt-1/pick`]).toEqual({ base_version: 2, option: 1 });

@@ -36,7 +36,9 @@ def test_code_finds_only_the_loudest_defect(scripts: Any) -> None:
         text = Artifact.from_model(kind, value, produced_by=ProducedBy(agent_id="test"))
         failed[draft.id] = [c.name for c in check_artifact(text, draft.brief) if not c.passed]
     assert {name: checks for name, checks in failed.items() if checks} == {
-        "bottle-leak-proof": ["properties_given"]
+        "copy-invented-rating": ["risky_claims"],
+        "emails-invented-offer": ["risky_claims"],
+        "bottle-leak-proof": ["properties_given"],
     }
 
 

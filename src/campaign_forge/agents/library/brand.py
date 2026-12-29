@@ -17,6 +17,8 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND, BrandProfile, term_counts
+from ...domain.language import language_name
+from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..fields import content_text
@@ -42,6 +44,7 @@ from .common import (
     framed_brief,
     make_spec,
     rendered,
+    with_options,
 )
 
 _BRAND = InputSpec(name="brand", kind=BRAND_KIND)
@@ -63,7 +66,7 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF_WITH_TONE, OPTIONAL_AUDIENCE),
+        inputs=(with_options(BRIEF_WITH_TONE, "language"), OPTIONAL_AUDIENCE),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
@@ -94,6 +97,14 @@ class BrandStrategistAgent(StructuredAgent):
             "words or short phrases the brand never uses, such as cliches or claims the brief "
             "cannot support. No term may be both preferred and banned. End with one sentence "
             "on visual style."
+        )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        if brief.language is None:
+            return ""
+        return (
+            f" The brand writes in {language_name(brief.language)}: give the preferred and banned "
+            "terms in that language, and everything else in English."
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

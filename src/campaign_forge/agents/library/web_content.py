@@ -21,7 +21,8 @@ from ...exceptions import AgentError, OutputParsingError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
 from ...security.untrusted import with_untrusted_policy
-from ..fields import BANNED_TERMS, banned_problem
+from ..brief_rules import SELLING, WRITING, writing_rules
+from ..fields import BANNED_TERMS, refused_words
 from ..schemas import (
     ARTICLE_KIND,
     LANDING_KIND,
@@ -61,6 +62,7 @@ from .common import (
     make_spec,
     product_rule,
     source_notes,
+    with_options,
 )
 
 _SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
@@ -77,7 +79,13 @@ class LandingPageAgent(StructuredAgent):
         "Landing page",
         "Landing-page copy: hero, benefits, proof (placeholders, never invented), FAQ, CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF_WITH_TONE, COPY, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *SELLING),
+            COPY,
+            OPTIONAL_POSITIONING,
+            OPTIONAL_AUDIENCE,
+            OPTIONAL_BRAND,
+        ),
         output_kind=LANDING_KIND,
         capabilities=("landing_pages", "conversion_copy"),
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match"),
@@ -99,8 +107,8 @@ class LandingPageAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{context(inputs, 'copy', 'positioning', 'audience')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning', 'audience')}\n\n"
             f"Task: write the landing page for {brief.product_name} in a {brief.tone} tone: a "
             "headline of at most 70 characters, a subheadline, 3-5 benefits, 1-3 proof points, "
             "3-5 FAQs, a CTA sentence and a button label of at most 30 characters. Proof of kind "
@@ -121,7 +129,12 @@ class ProductDescriptionAgent(StructuredAgent):
         "Product title, short and long descriptions, bullets, SEO title and meta description "
         "within marketplace limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF_WITH_TONE, OPTIONAL_COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_COPY,
+            OPTIONAL_POSITIONING,
+            OPTIONAL_BRAND,
+        ),
         output_kind=PRODUCT_COPY_KIND,
         capabilities=("product_descriptions", "ecommerce"),
         rubric=("on_brief", "clarity", "persuasiveness", "platform_fit"),
@@ -141,8 +154,8 @@ class ProductDescriptionAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{context(inputs, 'copy', 'positioning')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             "Task: write product-page copy: a title (max 150 characters), a short description "
             "(max 160), a long description (one or two paragraphs), 3-6 bullets (max 200 each), "
             "an SEO title (max 60) and a meta description (max 160). "
@@ -160,7 +173,12 @@ class RepurposerAgent(StructuredAgent):
         "Turns the campaign's core copy or your own text into other formats within each "
         "platform's limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF_WITH_TONE, OPTIONAL_COPY, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_COPY,
+            OPTIONAL_SOURCES,
+            OPTIONAL_BRAND,
+        ),
         output_kind=REPURPOSED_KIND,
         capabilities=("content_repurposing",),
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
@@ -181,8 +199,8 @@ class RepurposerAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         formats = ", ".join(REPURPOSE_LIMITS)
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{context(inputs, 'copy')}\n\n{framed_sources(inputs)}"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_brand(inputs)}{context(inputs, 'copy')}\n\n{framed_sources(inputs)}"
             "Task: repurpose the source material above (your notes take priority over the core "
             f"copy) into 3-5 different formats from: {formats}. Keep every fact unchanged. In an "
             "x_thread, separate posts with a blank line and keep each under 280 characters. Set "
@@ -207,7 +225,13 @@ class BlogWriterAgent:
         "Blog writer",
         "Long-form article written outline-first, then section by section.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF_WITH_TONE, OPTIONAL_KEYWORDS, _SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_KEYWORDS,
+            _SEO_PLAN,
+            OPTIONAL_SOURCES,
+            OPTIONAL_BRAND,
+        ),
         output_kind=ARTICLE_KIND,
         capabilities=("blog_posts", "long_form", "articles"),
         rubric=("on_brief", "clarity", "depth", "structure"),
@@ -221,18 +245,18 @@ class BlogWriterAgent:
         keyword, topic = _assignment(inputs)
         focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
         material = (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_brand(inputs)}{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
         )
-        if rule := brand_rule(inputs):
-            focus = f"{focus}{rule}"
-        banned = banned_terms(inputs)
-        outline = self._outline(ctx, brief_of(inputs), material, f"{topic}{focus}", banned)
+        brief = brief_of(inputs)
+        focus = f"{focus}{brand_rule(inputs)}{writing_rules(brief)}"
+        refused = {BANNED_TERMS: banned_terms(inputs), **brief.given()}
+        outline = self._outline(ctx, brief, material, f"{topic}{focus}", refused)
         plan = outline.value
         responses: list[CompletionResponse] = list(outline.responses)
         sections = []
         for section in plan.sections:
-            written = self._write_section(ctx, material, plan.title, section, focus, banned)
+            written = self._write_section(ctx, material, plan.title, section, focus, refused)
             responses.extend(written)
             sections.append(ArticleSection(heading=section.heading, body=written[-1].text.strip()))
         article = Article(
@@ -242,7 +266,7 @@ class BlogWriterAgent:
             sections=sections,
         )
         notes = (*source_notes(inputs, _ARTICLE_SOURCE_CHARS), article.digest())
-        return agent_output(self.spec, article, responses, notes=notes)
+        return agent_output(self.spec, article, responses, notes=notes, language=brief.language)
 
     def _outline(
         self,
@@ -250,7 +274,7 @@ class BlogWriterAgent:
         brief: CampaignBrief,
         material: str,
         focus: str,
-        banned: list[str],
+        refused: dict[str, Any],
     ) -> StructuredResult[ArticleOutline]:
         system = with_untrusted_policy(
             "You are a senior content writer. You write useful, specific articles for real "
@@ -267,7 +291,7 @@ class BlogWriterAgent:
             self.spec,
             CompletionRequest.from_prompts(system, user),
             ArticleOutline,
-            validation_context={BANNED_TERMS: banned},
+            validation_context=refused,
         )
 
     def _write_section(
@@ -277,7 +301,7 @@ class BlogWriterAgent:
         title: str,
         section: OutlineSection,
         focus: str,
-        banned: list[str],
+        refused: dict[str, Any],
     ) -> list[CompletionResponse]:
         """The model calls behind one section; the last one holds the text."""
         system = with_untrusted_policy(
@@ -291,20 +315,20 @@ class BlogWriterAgent:
             "words."
         )
         responses = [ctx.complete(self.spec, CompletionRequest.from_prompts(system, user))]
-        if problem := self._problem(responses[0].text, banned):
+        if problem := self._problem(responses[0].text, refused):
             ctx.budget.charge_repair()
             again = f"{user}\n\nYour previous answer {problem}. Write the section again."
             responses.append(ctx.complete(self.spec, CompletionRequest.from_prompts(system, again)))
-            if problem := self._problem(responses[1].text, banned):
+            if problem := self._problem(responses[1].text, refused):
                 raise OutputParsingError(self.spec.id, f"section {section.heading!r} {problem}")
         return responses
 
     @staticmethod
-    def _problem(text: str, banned: list[str]) -> str:
+    def _problem(text: str, refused: dict[str, Any]) -> str:
         words = len(text.split())
         if words < _MIN_SECTION_WORDS:
             return f"is too short ({words} words)"
-        return banned_problem(text, banned)
+        return refused_words(text, refused)
 
 
 def _assignment(inputs: Mapping[str, Artifact]) -> tuple[str | None, str]:

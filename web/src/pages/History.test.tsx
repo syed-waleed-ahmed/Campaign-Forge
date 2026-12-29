@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import type { Activity } from "../api/activity";
 import type { Campaign } from "../api/client";
 import { moment } from "../lib/text";
+import { NO_OPTIONS } from "../test-content";
 import { openPage, refusal } from "./open-page";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -13,6 +14,7 @@ const CAMPAIGN: Campaign = {
   status: "active",
   revision: 2,
   dates: { start: null, end: null },
+  duration_problem: null,
   brief: {
     product_name: "Bottle",
     product_description: "Steel",
@@ -20,6 +22,7 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
@@ -85,6 +88,7 @@ it("says what happened in one line for each entry", async () => {
     await told(
       entry("created"),
       entry("brief_changed", { fields: ["target_audience", "skip_steps", "dates"] }),
+      entry("brief_changed", { fields: ["exclusions", "language"] }),
       entry("run_started", { run_id: "run-1" }),
       entry("run_stopped", { by: "program", run_id: "run-1", status: "failed" }),
       entry("text_edited", { item_id: "itm-1", version: 2 }),
@@ -98,6 +102,7 @@ it("says what happened in one line for each entry", async () => {
   ).toEqual([
     "Campaign created",
     "Changed: audience, skipped steps and dates",
+    "Changed: what must not be said and language of the texts",
     "Run started",
     "Run failed",
     "Edited: Ads, version 2",

@@ -136,13 +136,17 @@ def _identity(spec: AgentSpec) -> list[str]:
 
 def _contents(inputs: Mapping[str, Artifact]) -> dict[str, Any]:
     """What the inputs say, without who made them, when, and under which id."""
+    parts = {"kind", "data", "claims", "evidence", "language"}
     contents = {
-        name: artifact.model_dump(mode="json", include={"kind", "data", "claims", "evidence"})
-        for name, artifact in inputs.items()
+        name: artifact.model_dump(mode="json", include=parts) for name, artifact in inputs.items()
     }
     for content in contents.values():
         if content["kind"] == BRIEF_KIND:
-            content["data"] = {n: comparable(n, value) for n, value in content["data"].items()}
+            content["data"] = {
+                name: comparable(name, value)
+                for name, value in content["data"].items()
+                if value not in (None, [])  # not set: the same as a brief without the field
+            }
     return contents
 
 

@@ -405,7 +405,7 @@ def test_writing_one_text_again_writes_only_that_text(platform: Platform) -> Non
 @pytest.mark.parametrize(
     ("raw", "reason"),
     [
-        ({"action": "change_brief", "fields": {"budget": "5"}}, 'does not have: "budget"'),
+        ({"action": "change_brief", "fields": {"season": "5"}}, 'does not have: "season"'),
         ({"action": "change_brief", "fields": {"tone": "x" * 501}}, "tone that is not valid"),
         ({"action": "change_brief", "fields": {"tone": {"a": 1}}}, "tone that is not valid"),
         ({"action": "change_brief", "fields": {"goal": "  "}}, "empty goal"),

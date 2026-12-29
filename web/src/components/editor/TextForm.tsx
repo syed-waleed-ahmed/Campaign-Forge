@@ -11,6 +11,7 @@ import { Parts } from "./lists";
 export function TextForm({
   parts,
   limits,
+  lang,
   saved,
   data,
   problems,
@@ -19,6 +20,8 @@ export function TextForm({
 }: {
   parts: Part[];
   limits: Limits;
+  /** The language of what people will read. */
+  lang: string | undefined;
   saved: Data;
   data: Data;
   /** What the server said. */
@@ -40,6 +43,7 @@ export function TextForm({
           data,
           saved,
           limits,
+          lang,
           problems: { ...problems, ...findProblems(data, limits) },
           notes: [],
           tried,

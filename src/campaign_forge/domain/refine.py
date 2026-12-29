@@ -84,7 +84,7 @@ class Dropped(BaseModel):
     same: int = 0
     #: Over a limit, or against another rule of the text.
     limit: int = 0
-    #: With a term that the brand never uses.
+    #: With a term that the brand never uses, or with words that the brief rules out.
     banned: int = 0
 
 

@@ -16,7 +16,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import facts, launch, progress, publishing, results
+from . import brief, facts, launch, progress, publishing, results
 from .assistant import add_assistant_routes
 from .models import (
     CampaignCreate,
@@ -368,6 +368,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    brief.add_routes(router, caller)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
     add_refine_routes(

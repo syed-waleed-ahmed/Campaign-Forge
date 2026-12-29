@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
+from ...domain.notes import SafetyCategory
+from ..claims import find_claims, why_unchecked
 from ..fields import Short, Text, cell, context_of
 
 FACT_CHECK_KIND = "quality.fact_check@1"
@@ -147,35 +148,21 @@ class BrandCheck(BaseModel):
         return "\n\n".join(lines)
 
 
-SafetyCategory = Literal["health", "finance", "environmental", "superlative", "targeting", "other"]
-#: Phrases that need substantiation or legal review before publishing. Matched by code.
-SAFETY_RULES: dict[str, re.Pattern[str]] = {
-    "health": re.compile(
-        r"\b(cures?|heals?|treats? (?:\w+ )?(?:disease|illness|anxiety|pain)|clinically proven|"
-        r"doctor[- ]recommended|detox(?:es|ifies)?|boosts? (?:your )?immun\w*)\b",
-        re.IGNORECASE,
-    ),
-    "finance": re.compile(
-        r"\b(guaranteed (?:returns?|income|profits?)|risk[- ]free|get rich|double your money|"
-        r"no[- ]risk investment)\b",
-        re.IGNORECASE,
-    ),
-    "environmental": re.compile(
-        r"\b(eco[- ]friendly|carbon[- ](?:neutral|negative)|climate[- ]positive|"
-        r"100% (?:sustainable|recyclable|natural|green)|biodegradable|zero[- ]waste|"
-        r"planet[- ]friendly|environmentally safe)\b",
-        re.IGNORECASE,
-    ),
-    "superlative": re.compile(
-        r"(#1\b|\bnumber one\b|\bworld'?s (?:first|best)\b|\bthe best\b|\bunbeatable\b|"
-        r"\bguaranteed\b)",
-        re.IGNORECASE,
-    ),
-}
 SAFETY_DISCLAIMER = (
     "Flags are prompts for review, not legal advice. Check regulated claims with a qualified "
     "reviewer before publishing."
 )
+
+
+_KINDS: dict[SafetyCategory, str] = {
+    "health": "health claim",
+    "finance": "promise about money",
+    "environmental": "green claim",
+    "superlative": "absolute claim",
+    "price": "price reduction",
+    "scarcity": "claim about time or stock",
+    "reviews": "claim about customers",
+}
 
 
 class ModelSafetyFlag(BaseModel):
@@ -201,6 +188,8 @@ class SafetyReview(BaseModel):
     checked: list[str]
     flags: list[SafetyFlag]
     dropped_model_flags: int = 0
+    #: The language of the texts, when its word rules do not run: only the model read them.
+    unchecked_language: str | None = None
     passed: bool = True
 
     @model_validator(mode="after")
@@ -214,10 +203,13 @@ class SafetyReview(BaseModel):
             f"Safety review: {len(self.flags)} flag(s)"
             + (f" ({', '.join(cats)})" if cats else "")
             + f" across {', '.join(self.checked)}"
+            + ("; only a model read them, no word rules ran" if self.unchecked_language else "")
         )
 
     def to_markdown(self) -> str:
-        if not self.flags:
+        if not self.flags and self.unchecked_language is not None:
+            body = "_The model flagged nothing. That does not mean that nothing is there._"
+        elif not self.flags:
             body = "_No risky claims were flagged._"
         else:
             body = "| Category | Deliverable | Quote | Source | Note |\n"
@@ -227,29 +219,32 @@ class SafetyReview(BaseModel):
                 f"{f.source} | {cell(f.note)} |"
                 for f in self.flags
             )
-        return f"**Checked:** {', '.join(self.checked)}\n\n{body}\n\n{SAFETY_DISCLAIMER}"
-
-
-def rule_flags(deliverable: str, text: str) -> list[SafetyFlag]:
-    """Code-detected risky phrases in ``text``, one flag per distinct phrase and category."""
-    flags = []
-    for category, pattern in SAFETY_RULES.items():
-        seen: set[str] = set()
-        for match in pattern.finditer(text):
-            phrase = match.group(0)
-            if phrase.casefold() in seen:
-                continue
-            seen.add(phrase.casefold())
-            flags.append(
-                SafetyFlag(
-                    category=category,
-                    deliverable=deliverable,
-                    quote=phrase,
-                    source="rule",
-                    note=f"'{phrase}' is a {category} claim that needs substantiation or review.",
-                )
+        checked = f"**Checked:** {', '.join(self.checked)}"
+        if self.unchecked_language is not None:
+            checked += (
+                f"\n\n**Only the model check ran.** {why_unchecked(self.unchecked_language)} Read "
+                "the claims in these texts yourself before you publish them."
             )
-    return flags
+        return f"{checked}\n\n{body}\n\n{SAFETY_DISCLAIMER}"
+
+
+def rule_flags(deliverable: str, text: str, language: str | None = None) -> list[SafetyFlag]:
+    """The phrases in ``text`` that need proof, by the word rules of its language, in the order
+    of the text. One flag per distinct phrase and category."""
+    first = {
+        (phrase.category, phrase.quote.casefold()): phrase
+        for phrase in reversed(find_claims(text, language))
+    }
+    return [
+        SafetyFlag(
+            category=phrase.category,
+            deliverable=deliverable,
+            quote=phrase.quote,
+            source="rule",
+            note=f"'{phrase.quote}' is a {_KINDS[phrase.category]} that needs proof or a review.",
+        )
+        for phrase in sorted(first.values())
+    ]
 
 
 def quoted_in(quote: str, text: str) -> bool:

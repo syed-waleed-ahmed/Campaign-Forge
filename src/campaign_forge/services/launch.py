@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ..agents.claims import in_english
+from ..agents.fields import content_text
 from ..domain.activity import Activity, ActivityEntry, ActivityKind
 from ..domain.campaign import Campaign, CampaignStatus
 from ..domain.scope import Scope
@@ -153,6 +155,9 @@ def _check(view: CampaignView) -> LaunchCheck | None:
             data=text.version.artifact.data,
             approved=text.approval is not None,
             outdated=text.outdated,
+            english=in_english(
+                content_text(text.version.artifact.data), text.version.artifact.language
+            ),
             accepted=frozenset(note.key for note in text.review.accepted_in(text.item)),
             shown=shown_lengths(text.item.kind, text.version.artifact.data),
         )

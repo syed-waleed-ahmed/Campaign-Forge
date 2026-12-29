@@ -9,5 +9,13 @@ export const BRIEF_LIMITS = {
 export const NAME_LIMIT = 200;
 export const CHANNEL_LIMIT = 60;
 export const CHANNELS_LIMIT = 25;
+/** The optional fields of the brief. */
+export const OPTION_LIMITS = {
+  key_messages: 5,
+  exclusions: 10,
+  entry: 200,
+  duration_weeks: 52,
+  budget: 1_000_000_000_000,
+} as const;
 export const FACT_LIMITS = { label: 120, value: 500, source: 500 } as const;
 export const REASON_LIMIT = 500;

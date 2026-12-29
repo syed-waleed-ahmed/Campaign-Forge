@@ -16,6 +16,7 @@ import type {
 } from "../api/results";
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
+import { NO_OPTIONS } from "../test-content";
 
 const NOW = "2026-12-29T10:00:00Z";
 const CAMPAIGN: Campaign = {
@@ -25,6 +26,7 @@ const CAMPAIGN: Campaign = {
   status: "planned",
   revision: 1,
   brief: {
+    ...NO_OPTIONS,
     product_name: "Bottle",
     product_description: "Steel",
     target_audience: "Commuters",
@@ -33,6 +35,7 @@ const CAMPAIGN: Campaign = {
     channels: ["email"],
   },
   missing: [],
+  duration_problem: null,
   skip_steps: [],
   dates: { start: null, end: null },
   run: null,

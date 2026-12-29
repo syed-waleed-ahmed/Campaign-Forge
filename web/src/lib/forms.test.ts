@@ -37,7 +37,7 @@ it.each(Object.entries(TEXTS))("adds items that only need to be filled in: %s", 
   const lists = named(FORMS[kind] ?? []).filter((part): part is Items => part.part === "items");
   for (const list of lists) {
     const items = listAt(text.data, list.name).slice(0, 2);
-    const data = put(text.data, list.name, [...items, blankItem(list, items)]);
+    const data = put(text.data, list.name, [...items, blankItem(list, items, text.data)]);
     expect([...new Set(Object.values(findProblems(data, text.limits)))]).toEqual([BLANK]);
   }
 });
@@ -45,7 +45,7 @@ it.each(Object.entries(TEXTS))("adds items that only need to be filled in: %s", 
 it("starts a new item where the last one ended", () => {
   const [, posts] = FORMS["content.social@1"] ?? [];
   const last = { platform: "X", day: 9, format: "Post", caption: "Text", hashtags: ["#a"], week: 2 };
-  expect(blankItem(posts as Items, [last])).toEqual({
+  expect(blankItem(posts as Items, [last], {})).toEqual({
     platform: "X",
     day: 9,
     format: "Post",
@@ -55,7 +55,7 @@ it("starts a new item where the last one ended", () => {
   });
   const [, pieces] = FORMS["content.repurposed@1"] ?? [];
   // Each format fits once.
-  expect(blankItem(pieces as Items, [{ format: "x_thread" }]).format).toBe("linkedin_post");
+  expect(blankItem(pieces as Items, [{ format: "x_thread" }], {}).format).toBe("linkedin_post");
 });
 
 it("calls a place what its form calls it", () => {

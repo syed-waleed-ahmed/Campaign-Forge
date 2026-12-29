@@ -17,6 +17,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from ..agents.claims import checked_as, in_english, rule_state
+from ..agents.fields import content_text, fields_for_readers
+from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
@@ -35,7 +38,9 @@ from ..agents.schemas import (
     rule_flags,
 )
 from ..domain.artifacts import Artifact
+from ..domain.language import language_name
 from ..domain.provenance import unknown_evidence_ids
+from ..domain.wording import find_phrase
 from ..models import CampaignBrief
 from ..security.untrusted import strip_invisible
 from .properties import not_given
@@ -222,8 +227,11 @@ def check_artifact(
             )
         )
 
-    if artifact.kind in CONTENT_KINDS:
-        phrases = dict.fromkeys(flag.quote for flag in rule_flags(artifact.kind, text))
+    # A language without word rules in use has no result here: "passed" would be untrue, and a
+    # writer cannot repair it. The notes of the text and the report say it instead.
+    if artifact.kind in CONTENT_KINDS and rule_state(checked_as(text, artifact.language)) == "on":
+        flags = rule_flags(artifact.kind, text, artifact.language)
+        phrases = dict.fromkeys(flag.quote for flag in flags)
         results.append(
             CheckResult(
                 "risky_claims",
@@ -235,15 +243,21 @@ def check_artifact(
             )
         )
     if artifact.kind in CONTENT_KINDS and brief is not None:
-        words = [found.quote for found in not_given(text, (brief.as_prompt_context(), material))]
-        results.append(
-            CheckResult(
-                "properties_given",
-                not words,
-                False,
-                f"not in the brief: {', '.join(map(repr, words))}" if words else "",
+        english = in_english(text, artifact.language)
+        given = (brief.as_prompt_context(), material)
+        words = [found.quote for found in not_given(text, given, english=english)]
+        if words or english:  # the words are English: elsewhere "passed" would say too much
+            results.append(
+                CheckResult(
+                    "properties_given",
+                    not words,
+                    False,
+                    f"not in the brief: {', '.join(map(repr, words))}" if words else "",
+                )
             )
-        )
+
+    if brief is not None and artifact.kind in CONTENT_KINDS:
+        results.extend(_option_checks(artifact, brief))
 
     if artifact.kind in (ADS_KIND, EMAIL_KIND):
         items = artifact.data.get("variants") or artifact.data.get("emails") or []
@@ -269,6 +283,38 @@ def check_artifact(
             )
         )
     return results
+
+
+def _option_checks(artifact: Artifact, brief: CampaignBrief) -> list[CheckResult]:
+    """The optional fields of a brief that code can check in a text. None for a plain brief.
+
+    The details go into the critic's prompt, outside of any frame. So they name an entry of
+    the brief by its number and never repeat the user's words.
+    """
+    results = []
+    given = brief.given()
+    if language := given.get("language"):
+        found = in_wrong_language(artifact.data, language)
+        places = ", ".join(
+            f"{path or 'the text'} ({language_name(other)})" for path, other in found.items()
+        )
+        detail = f"must be in {language_name(language)}: {places}" if found else ""
+        results.append(CheckResult("language", not found, True, detail))
+    if exclusions := given.get("exclusions"):
+        text = content_text(artifact.data)
+        used = [n for n, words in enumerate(exclusions, 1) if find_phrase(text, words)]
+        detail = f"uses the words of entry {_numbers(used)} under 'Must not be said'"
+        results.append(CheckResult("exclusions", not used, True, detail if used else ""))
+    if messages := given.get("key_messages"):
+        text = "\n".join(text for _, text in fields_for_readers(artifact.data))
+        absent = [n for n, words in enumerate(messages, 1) if not find_phrase(text, words)]
+        detail = f"key message {_numbers(absent)} not found word for word; check the meaning"
+        results.append(CheckResult("key_messages", not absent, False, detail if absent else ""))
+    return results
+
+
+def _numbers(values: Iterable[int]) -> str:
+    return ", ".join(map(str, values))
 
 
 def check_score(results: Iterable[CheckResult]) -> float:
