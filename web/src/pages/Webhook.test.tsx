@@ -172,13 +172,13 @@ it("does not send a text that was approved for an older brief, and says why", as
     [`POST ${text}/approval`]: [200, approved],
   });
   const user = open("content/itm-1");
-  await screen.findByText(/^Version 2 is not sent. It was approved before the brief changed/);
+  await screen.findByText(/^Version 2 cannot be sent now. It was approved before the brief changed/);
   expect(screen.queryByRole("button", { name: "Send version 2" })).toBeNull();
   // One click, as the page says.
   server.answers[`GET ${text}?version=2`] = [200, approved];
   await user.click(screen.getByRole("button", { name: "Approve version 2" }));
   await screen.findByRole("button", { name: "Send version 2" });
-  expect(screen.queryByText(/is not sent/)).toBeNull();
+  expect(screen.queryByText(/cannot be sent/)).toBeNull();
 });
 
 it("asks for no approval of an older version, which nobody can give", async () => {
@@ -189,6 +189,6 @@ it("asks for no approval of an older version, which nobody can give", async () =
     "GET /campaigns/cmp-1/content/itm-1?version=1": [200, older],
   });
   open("content/itm-1?version=1");
-  await screen.findByText("Version 1 is not sent: only the newest version can be approved.");
+  await screen.findByText("Version 1 cannot be sent: only the newest version can be approved.");
   expect(screen.queryByRole("button", { name: /^(Approve|Send) version/ })).toBeNull();
 });

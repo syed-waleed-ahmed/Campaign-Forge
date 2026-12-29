@@ -49,13 +49,13 @@ export function SendToWebhook({ campaign, item, ...shown }: TextRef & Shown) {
   );
 }
 
-/** Why this version is not sent, and what to do about it. */
+/** Why this version cannot be sent, and what to do about it. It may have been sent before. */
 function missing({ version, approved, newest }: Shown): string {
-  if (!newest) return `Version ${version} is not sent: only the newest version can be approved.`;
+  if (!newest) return `Version ${version} cannot be sent: only the newest version can be approved.`;
   if (!approved) return `Approve version ${version} to send it.`;
   return (
-    `Version ${version} is not sent. It was approved before the brief changed, so it can still ` +
-    `have an old price. If it is right, "Approve version ${version}" approves it for the new ` +
-    "brief. Then it can be sent."
+    `Version ${version} cannot be sent now. It was approved before the brief changed, so it can ` +
+    `still have an old price. If it is right, "Approve version ${version}" approves it for the ` +
+    "new brief. Then it can be sent."
   );
 }
