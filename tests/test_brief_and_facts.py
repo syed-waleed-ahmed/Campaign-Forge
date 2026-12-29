@@ -108,6 +108,28 @@ def test_figures_in_a_key_message_are_backed_by_the_brief() -> None:
     assert known == [("key_messages", quote) for quote in ("20%", "31 March", "29 EUR")]
 
 
+def _properties(text: str, brief: BriefDraft, language: str | None = None) -> list[str]:
+    notes = notes_for({"body": text}, FactSheet((), brief), language=language)
+    return [note.quote for note in notes if note.source == "property"]
+
+
+def test_a_property_in_a_key_message_is_backed_by_the_brief() -> None:
+    brief = BriefDraft(key_messages=["Free returns", "BPA-free and dishwasher safe"])
+    text = "BPA-free, dishwasher-safe and leak-proof."
+    assert _properties(text, brief) == ["leak-proof"]
+    # What must not be said is no fact.
+    assert _properties("It is leak-proof.", BriefDraft(exclusions=["leak-proof"])) == ["leak-proof"]
+
+
+def test_in_another_language_only_the_shared_words_are_noted() -> None:
+    """The brief says "100% cotton", so a note about "100% cotone" would be wrong."""
+    brief = BriefDraft(product_description="A towel, 100% cotton.")
+    italian = "L'asciugamano \u00e8 100% cotone, morbido e cruelty-free."
+    assert _properties(italian, brief, "it-CH") == ["cruelty-free"]
+    assert _properties("L'asciugamano \u00e8 100% cotone e si asciuga in fretta.", brief) == []
+    assert _properties("The towel is 100% linen.", brief, "en-GB") == ["100% linen"]
+
+
 # --------------------------------------------------------------------------- #
 # Italian figures and dates
 # --------------------------------------------------------------------------- #

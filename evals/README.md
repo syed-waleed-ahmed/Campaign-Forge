@@ -30,17 +30,20 @@ These scripts answer a question that only a real model can answer. Each sends at
 | Script | Question |
 | --- | --- |
 | `measure_critic.py` | Does the critic find planted defects without sending good drafts back, and does it decide the same twice? (ADR-059) |
+| `measure_writers.py` | Do the writers promise that the product solves a problem that the brief does not solve? (ADR-059) |
 | `compare_language.py` | Does the language of a brief give Italian emails more reliably than "write in Italian" in the tone, and at what cost? It counts and prints; whether the Italian is good is for a reader. (ADR-058) |
 | `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 
 ```bash
-python evals/measure_critic.py --live --provider gemini       # about 2 minutes
-python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 5 reviews
+python evals/measure_critic.py --live --provider gemini --rounds 1   # about 2 minutes
+python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 7 reviews
+python evals/measure_writers.py --live --provider gemini --report writers.json   # about 2 minutes
+python evals/measure_writers.py --read writers.json   # count again, no call
 python evals/compare_language.py --live --provider gemini     # about 2 minutes
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
 
-`critic_drafts.json` has the drafts: four good ones, and six copies with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
+`critic_drafts.json` has the drafts: good ones for two products, and copies of them with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. `writer_briefs.json` has three products with the problems of their audience, and for each problem the words that show that a text takes it up. Read the places that `measure_writers.py` prints: a word is no promise yet. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
 
 ## What is scored
 

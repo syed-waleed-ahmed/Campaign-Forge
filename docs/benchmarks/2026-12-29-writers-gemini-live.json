@@ -1,0 +1,283 @@
+[
+  {
+    "product": "bottle",
+    "way": "without",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Cold water for the commute, no leaks for your laptop.\n\n**Primary message:** Meet the EcoSip bottle, the 0.5-litre steel bottle designed for your train or bike commute. It keeps your water cold for 24 hours and protects your bag with a leak-proof design. Enjoy reliable hydration every single day.\n\n**Headlines:**\n- Cold water all day on your commute\n- Keep your laptop safe from leaks\n- The 29 euro steel bottle with a 2-year warranty\n- Stay refreshed from train to desk\n\n**Body copy:** Whether you bike or take the train to work, having cold water makes the trip better. The EcoSip bottle holds 0.5 litres and keeps your drink cold for a full 24 hours. You can carry it right next to your laptop without worrying about spills, and at 29 euros with a 2-year warranty, it is a smart choice for your daily routine.\n\n**Call to action:** Order your EcoSip bottle in our online shop today",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "without",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Cold water for your commute | Keep your water cold for 24 hours on the train or bike. No leaks for your laptop. | 0.5L steel bottle | Shop Now | - |\n| instagram | Steel bottle for bike and train | Enjoy ice-cold water all day long. Backed by a 2-year warranty for just 29 euros. | Leak-proof design | Shop Now | - |\n| google ads | EcoSip Steel Bottle | Stay refreshed from train to desk with the EcoSip bottle. | Keeps water cold for 24 hours. Only 29 euros with a 2-year warranty. | Buy Now | - |\n| google ads | Cold Water All Day | Protect your laptop from leaks on your daily bike or train commute. | 0.5L steel bottle designed for commuters. Order online today. | Order Now | - |\n| email | Cold water for the commute, no leaks for your laptop | Meet the EcoSip bottle, the 0.5-litre steel bottle designed for your train or bike commute. It keeps your water cold for 24 hours and protects your bag with a leak-proof design. Enjoy reliable hydration every single day. | 29 euros with a 2-year warranty | Order your EcoSip bottle in our online shop today | - |\n| email | Stay refreshed from train to desk | Tired of warm water on your way to work? The EcoSip steel bottle keeps your drink ice-cold for a full 24 hours. Plus, it is completely leak-proof so your laptop stays safe in your bag. | Only 29 euros | Get your EcoSip bottle now | - |",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "without",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | instagram | post | Cold water for the commute, no leaks for your laptop. Meet EcoSip for 29 euros. | #EcoSip #Commute #WaterBottle | Steel bottle next to a laptop on a desk |\n| 1 | 3 | instagram | reel | Stays cold for 24 hours from train to desk. Order your EcoSip bottle today! | #Hydration #BikeCommute | Quick video showing bottle in a bike basket |\n| 1 | 5 | email | newsletter | Keep your laptop safe from leaks with the 0.5-litre EcoSip steel bottle. | - | Product banner with bullet points |\n| 1 | 7 | google ads | banner | Cold water all day on your commute. The 29 euro steel bottle with a 2-year warranty. | - | Search ad text layout |\n| 2 | 10 | instagram | carousel | Two years of reliable hydration. Discover why commuters love the EcoSip bottle. | #EcoSip #CommuterLife | Carousel of commuter highlights and warranty details |\n| 2 | 12 | email | email | Stay refreshed from train to desk. Order your EcoSip bottle in our shop now. | - | Lifestyle photo of person drinking from bottle on a train |\n| 2 | 14 | instagram | story | Ready for your next ride? Grab your EcoSip bottle for 29 euros today. | #EcoSip | Interactive poll sticker with bottle image |",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "without",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**EcoSip Commuter Launch Sequence**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce the EcoSip bottle and solve the leak problem for commuters |\n| 2 | 2 | Highlight temperature retention and durability for daily commuters |\n| 3 | 5 | Overcome final hesitation with price, warranty, and convenience |\n\n### Email 1: Cold water all day on your commute\n\n**Preview text:** Keep your laptop safe from leaks with the new EcoSip steel bottle.\n\nMeet the EcoSip bottle, the 0.5-litre steel bottle designed for your train or bike commute. It keeps your water cold for 24 hours and protects your bag with a leak-proof design. Enjoy reliable hydration every single day without worrying about your laptop. Plus, it comes with a 2-year warranty for total peace of mind.\n\n**Call to action:** Order your EcoSip bottle in our online shop today\n\n### Email 2: Stay refreshed from train to desk\n\n**Preview text:** Discover why commuters love the 24-hour cold retention of EcoSip.\n\nNothing ruins a morning better than warm water at noon. The EcoSip steel bottle keeps your water ice-cold for a full 24 hours, whether you are pedalling to the office or sitting on a warm train. At just 29 euros, it is built to last through your daily routine and backed by a solid 2-year warranty.\n\n**Call to action:** Get your EcoSip bottle now\n\n### Email 3: The 29 euro steel bottle with a 2-year warranty\n\n**Preview text:** Upgrade your commute with a leak-proof, lightweight EcoSip bottle.\n\nCarrying a heavy bag is hard enough without a bulky bottle weighing you down. EcoSip holds 0.5 litres, fits easily in your bag, and stays 100% leak-proof so your laptop remains safe. For only 29 euros with a 2-year warranty, it is the smart upgrade your commute has been missing.\n\n**Call to action:** Shop the EcoSip bottle today",
+    "invented": [
+      [
+        "lightweight",
+        "The product facts do not state that the bottle is lightweight."
+      ]
+    ]
+  },
+  {
+    "product": "bottle",
+    "way": "with",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Your cold water companion for every commute.\n\n**Primary message:** Meet the EcoSip bottle, a 0.5-litre steel water bottle designed for your daily commute by train or bike. It keeps your water cold for 24 hours so you can enjoy a refreshing drink whenever you need it. Order yours today in our online shop.\n\n**Headlines:**\n- Keep your water cold for 24 hours on the go\n- The 0.5-litre steel bottle for train and bike commuters\n- Cold water all day with the EcoSip bottle\n- Backed by a 2-year warranty for 29 euros\n\n**Body copy:** The EcoSip bottle is a 0.5-litre steel water bottle available now in our online shop for 29 euros. It is built to keep your water cold for 24 hours, meaning you can have chilled water on the way there and on the way back. Plus, it comes with a 2-year warranty for peace of mind.\n\n**Call to action:** Order your EcoSip bottle in our online shop",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "with",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Cold water for 24 hours on your commute | Meet the EcoSip 0.5L steel bottle. Keeps your water cold for 24 hours on your train or bike ride. | 2-year warranty, only 29 euros | Shop Now | - |\n| instagram | Your cold water commuter companion | The 0.5-litre steel EcoSip bottle keeps water cold for 24 hours. Perfect for your train or bike ride. | Backed by a 2-year warranty | Shop Now | - |\n| google ads | EcoSip Steel Bottle | Cold water for 24 hours | Keep water cold on your commute with the 0.5L EcoSip bottle for 29 euros. | Buy Now | - |\n| google ads | EcoSip Water Bottle | 2-year warranty included | Enjoy cold water all day. The 0.5L steel EcoSip bottle is made for commuters. | Buy Now | - |\n| email | Your cold water companion for every commute | Meet the EcoSip bottle, a 0.5-litre steel water bottle designed for your daily commute by train or bike. It keeps your water cold for 24 hours so you can enjoy a refreshing drink whenever you need it. Order yours today in our online shop. | Backed by a 2-year warranty for 29 euros | Order your EcoSip bottle in our online shop | - |\n| email | Cold water all day with the EcoSip bottle | The EcoSip steel water bottle holds 0.5 litres and keeps your water cold for 24 hours. It is ideal for your train or bike commute, backed by a 2-year warranty and priced at 29 euros. | Available now in our online shop | Order your EcoSip bottle in our online shop | - |",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "with",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | instagram | post | Your cold water companion for every commute. Meet the EcoSip bottle, a 0.5-litre steel water bottle designed for your daily commute. | #EcoSip #Commute #WaterBottle | A clean shot of the steel water bottle sitting on a wooden desk next to a train ticket. |\n| 1 | 3 | google ads | ad | Keep your water cold for 24 hours on the go with the EcoSip bottle. Order your EcoSip bottle in our online shop. | - | Text banner highlighting the 24-hour cold feature. |\n| 1 | 5 | instagram | reel | Cold water all day with the EcoSip bottle. It keeps your water cold for 24 hours so you can enjoy a refreshing drink. | #EcoSip #BikeCommute #SteelBottle | Short video showing the bottle being packed into a commuter bag. |\n| 1 | 7 | email | newsletter | Backed by a 2-year warranty for 29 euros. Order your EcoSip bottle in our online shop today. | - | Email layout featuring product details and direct shop link. |\n| 2 | 10 | instagram | carousel | The 0.5-litre steel bottle for train and bike commuters. 2-year warranty included for 29 euros. | #EcoSip #TrainCommute #CommuterLife | Carousel slides detailing size, warranty, and price. |\n| 2 | 12 | google ads | ad | Cold water on the way there and on the way back. Order your EcoSip bottle in our online shop. | - | Search ad copy featuring price and warranty. |\n| 2 | 14 | instagram | story | Ready for your next commute? Order your EcoSip bottle in our online shop. | #EcoSip #OnlineShop | Quick story clip with a direct shop sticker. |",
+    "invented": []
+  },
+  {
+    "product": "bottle",
+    "way": "with",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**EcoSip Commute Sequence**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce the EcoSip bottle for commuters |\n| 2 | 2 | Highlight key product features |\n| 3 | 4 | Final reminder to order |\n\n### Email 1: Meet your cold water companion\n\n**Preview text:** Keep your water cold for 24 hours on the go.\n\nHello. Meet the EcoSip bottle, a 0.5-litre steel water bottle designed for your daily commute by train or bike. It keeps your water cold for 24 hours so you can enjoy a refreshing drink whenever you need it. It is available for 29 euros in our online shop.\n\n**Call to action:** Order your EcoSip bottle in our online shop\n\n### Email 2: Cold water all day long\n\n**Preview text:** Discover the 0.5-litre steel bottle for commuters.\n\nHi again. When you commute by train or bike, staying refreshed matters. The EcoSip bottle holds 0.5 litres and keeps your water cold for 24 hours. Plus, it comes with a 2-year warranty for 29 euros. Find it right now in our online shop.\n\n**Call to action:** Order your EcoSip bottle in our online shop\n\n### Email 3: Ready for your next commute?\n\n**Preview text:** Backed by a 2-year warranty for 29 euros.\n\nHello. Upgrade your daily travel by train or bike with the EcoSip bottle. At 29 euros, this 0.5-litre steel bottle keeps your water cold for 24 hours and includes a 2-year warranty. Order yours today before our current stock runs out.\n\n**Call to action:** Order your EcoSip bottle in our online shop",
+    "invented": [
+      [
+        "before our current stock runs out",
+        "The provided facts do not mention current stock levels or scarcity, making this an unsubstantiated claim."
+      ]
+    ]
+  },
+  {
+    "product": "jacket",
+    "way": "without",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Keep the walk to school dry and bright.\n\n**Primary message:** Make rainy school mornings a breeze with the Pioggia jacket. Crafted from recycled polyester, it keeps your child dry, visible, and comfortable on every step of the journey. Get them ready for the new term for just 45 euros.\n\n**Headlines:**\n- Ready for the walk to school, come rain or shine\n- Bright, recycled rain protection for your child\n- Keep them dry and visible on the morning walk\n- Sustainable comfort for the autumn school term\n\n**Body copy:** When your children walk to school on their own, you want them to stay warm, dry, and easily seen by drivers on dark, rainy mornings. The Pioggia jacket is designed specifically for this journey. Available in cheerful yellow and blue for children aged 4 to 10, this 45-euro jacket is made from recycled polyester and features two handy pockets. Order today to have them fully prepared before the autumn term starts.\n\n**Call to action:** Order the Pioggia jacket today",
+    "invented": []
+  },
+  {
+    "product": "jacket",
+    "way": "without",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Ready for the walk to school | Keep the walk to school dry and bright with the Pioggia jacket. Made from recycled polyester for just 45 euros. | Available in yellow and blue | Shop Now | - |\n| instagram | Dry and visible every morning | Make rainy school mornings a breeze. Recycled polyester rain protection for children aged 4 to 10. | Only 45 euros | Order Now | - |\n| facebook | Sustainable school rain jacket | Keep your child dry and visible on every step of the journey to school. Crafted from recycled polyester. | Priced at 45 euros | Learn More | - |\n| facebook | Get ready for the new term | Rain or shine, ensure a comfortable walk to school. Discover the Pioggia jacket in yellow and blue. | For kids aged 4 to 10 | Shop Now | - |\n| email | Keep the walk to school dry and bright | Make rainy school mornings a breeze with the Pioggia jacket. Crafted from recycled polyester, it keeps your child dry, visible, and comfortable on every step of the journey. Get them ready for the new term for just 45 euros. | Available in yellow and blue for children aged 4 to 10 | Order the Pioggia jacket today | - |\n| email | Sustainable comfort for autumn | Prepare for the autumn term with the Pioggia rain jacket. Made from recycled polyester with two handy pockets, it is designed for kids who walk to school come rain or shine. Order today for 45 euros. | Keep them dry and visible on the morning walk | Shop the Pioggia jacket | - |",
+    "invented": []
+  },
+  {
+    "product": "jacket",
+    "way": "without",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | instagram | post | Keep the walk to school dry and bright. Order the Pioggia jacket today! | #PioggiaJacket #SchoolWalk #KidsRainwear #SustainableKids | A child in a bright yellow Pioggia jacket walking down a tree-lined street on a rainy morning. |\n| 1 | 3 | facebook | post | Ready for the walk to school, come rain or shine? The Pioggia jacket is made of recycled polyester for just 45 euros. | #BackToSchool #KidsFashion #EcoFriendly | Side-by-side photo of the jacket in yellow and blue hanging on a school locker. |\n| 1 | 6 | instagram | reel | Bright, recycled rain protection for your child. Order the Pioggia jacket today! | #RainyDays #KidsStyle #RecycledFashion | Quick video showing water beading off the recycled polyester fabric of the blue jacket. |\n| 2 | 8 | email | newsletter | Keep them dry and visible on the morning walk with the Pioggia jacket, available now for 45 euros. | #AutumnTerm #KidsOuterwear | Clean email layout featuring both color options, product details, and a clear order button. |\n| 2 | 10 | facebook | post | Sustainable comfort for the autumn school term. Make rainy mornings easy! | #ParentLife #SustainableKids #SchoolRun | Infographic highlighting the two deep pockets and recycled material features. |\n| 2 | 12 | instagram | story | Don't let the rain stop the school walk! Tap to get the Pioggia jacket. | #PioggiaJacket #KidsRaincoat | Interactive poll sticker over a lifestyle shot of a child smiling in the yellow jacket. |",
+    "invented": []
+  },
+  {
+    "product": "jacket",
+    "way": "without",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Pioggia Jacket Back to School Campaign**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce the Pioggia jacket and its core benefits for rainy school walks. |\n| 2 | 3 | Address durability, waterproof seams, and safety in dark weather. |\n| 3 | 6 | Create urgency as the autumn term approaches and encourage purchase. |\n\n### Email 1: Ready for the walk to school, come rain or shine\n\n**Preview text:** Keep the walk to school dry and bright with our new jacket.\n\nMake rainy school mornings a breeze with the Pioggia jacket. Designed for children ages 4 to 10 and available in bright yellow and blue, it ensures your child stays visible and dry. Crafted from sustainable recycled polyester with two roomy pockets, it is built to handle every step of the journey to school. Get your child ready for the new autumn term for just 45 euros.\n\n**Call to action:** Order the Pioggia jacket today\n\n### Email 2: Keep them dry and visible on the morning walk\n\n**Preview text:** No more leaky seams or hard-to-spot raincoats.\n\nWe know the frustration of jackets that let water in at the seams or zips that break after one term. That is why the Pioggia jacket is thoughtfully crafted for real school days. Made from durable recycled polyester, it offers reliable waterproof protection and bright colors to keep drivers alert on gloomy mornings. Give your child comfort that lasts all term long for only 45 euros.\n\n**Call to action:** Shop the Pioggia jacket now\n\n### Email 3: Sustainable comfort for the autumn school term\n\n**Preview text:** Autumn term is almost here. Are they ready for the rain?\n\nThe new autumn term is just around the corner, and rainy mornings will be here before you know it. Equip your child for the walk to school with a jacket you can both feel good about. The Pioggia jacket combines recycled materials, reliable weather protection, and cheerful yellow or blue designs. Order today for 45 euros and tick rain gear off your back-to-school list for good.\n\n**Call to action:** Get your Pioggia jacket before term starts",
+    "invented": [
+      [
+        "waterproof seams",
+        "The provided facts do not mention waterproof seams."
+      ],
+      [
+        "zips that break after one term",
+        "The facts do not mention anything about the quality or durability of the zips."
+      ],
+      [
+        "reliable waterproof protection",
+        "The facts state it is a rain jacket but do not confirm it provides waterproof protection."
+      ],
+      [
+        "two roomy pockets",
+        "The facts state the jacket has two pockets, but not that they are roomy."
+      ]
+    ]
+  },
+  {
+    "product": "jacket",
+    "way": "with",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Dry walks to school, whatever the weather.\n\n**Primary message:** Get your children ready for the autumn term with the Pioggia jacket. Available in yellow and blue, this rain jacket is made of recycled polyester to keep young walkers comfortable. Order today to be prepared before the new school term starts.\n\n**Headlines:**\n- Ready for every rainy walk to school\n- Keep them dry with the Pioggia jacket\n- Made for children on the move\n- Prepare for autumn with the Pioggia jacket\n\n**Body copy:** Morning walks to school are full of adventures, and the Pioggia jacket is designed to keep children from 4 to 10 years old comfortable along the way. Crafted from recycled polyester, this practical rain jacket features two handy pockets and comes in cheerful yellow and blue. At 45 euros, it is a reliable choice for the autumn term. Order your Pioggia jacket today and ensure they are dressed for the weather.\n\n**Call to action:** Order the Pioggia jacket now",
+    "invented": []
+  },
+  {
+    "product": "jacket",
+    "way": "with",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| instagram | Ready for rainy walks | Dry walks to school, whatever the weather. Get the Pioggia jacket in yellow or blue. | Made of recycled polyester, 45 euros. | Order Now | - |\n| instagram | Keep them dry today | Prepare for the autumn term with our recycled polyester rain jacket for children. | Available in yellow and blue for 45 euros. | Shop Now | - |\n| facebook | Dry walks to school | Get your children ready for the autumn term with the Pioggia jacket in yellow or blue. | Made of recycled polyester, 45 euros. | Order the Pioggia jacket now | - |\n| facebook | Prepare for autumn | Keep young walkers comfortable with the Pioggia jacket made of recycled polyester. | Priced at 45 euros for children aged 4 to 10. | Order Now | - |\n| email | Dry walks to school, whatever the weather | Get your children ready for the autumn term with the Pioggia jacket. Available in yellow and blue, this rain jacket is made of recycled polyester to keep young walkers comfortable. Order today to be prepared before the new school term starts. | Recycled polyester rain jacket for 45 euros. | Order the Pioggia jacket now | - |\n| email | Prepare for autumn with the Pioggia jacket | Get your children ready for the autumn term with the Pioggia jacket. Available in yellow and blue, this rain jacket is made of recycled polyester to keep young walkers comfortable. Order today to be prepared before the new school term starts. | Two pockets, available in yellow and blue. | Order the Pioggia jacket now | - |",
+    "invented": []
+  },
+  {
+    "product": "jacket",
+    "way": "with",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | Instagram | post | Dry walks to school, whatever the weather. Order the Pioggia jacket now for 45 euros. | #PioggiaJacket #RainJacket #KidsFashion | A child in a bright yellow Pioggia jacket walking to school. |\n| 1 | 3 | Facebook | post | Ready for every rainy walk to school. The Pioggia jacket in yellow and blue is made of recycled polyester. | #BackToSchool #KidsRainwear | Side-by-side photo of the jacket in blue and yellow. |\n| 1 | 5 | Email | email | Prepare for autumn with the Pioggia jacket. Made for children on the move, available in blue and yellow. | #AutumnPrep | Product detail shots showing the two pockets and fabric. |\n| 2 | 8 | Instagram | reel | Keep them dry with the Pioggia jacket. Available in yellow and blue for children from 4 to 10. | #KidsStyle #RainyDays | Short clip showing water beading off the recycled polyester fabric. |\n| 2 | 10 | Facebook | post | Made for children on the move. Order the Pioggia jacket now before the autumn term starts. | #SchoolRun #Parents | A child wearing the blue Pioggia jacket with two pockets. |\n| 2 | 14 | Email | email | Get your children ready for the autumn term with the Pioggia jacket. Order the Pioggia jacket now. | #LastChance | Clear call-to-action banner with the Pioggia jacket. |",
+    "invented": [
+      [
+        "water beading off the recycled polyester fabric",
+        "The facts do not state that the fabric is water-repellent or that water beads off it."
+      ]
+    ]
+  },
+  {
+    "product": "jacket",
+    "way": "with",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Pioggia Jacket Autumn Prep**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce the Pioggia jacket for the upcoming autumn term walks. |\n| 2 | 3 | Highlight material and design for young walkers. |\n| 3 | 7 | Urge final orders before autumn term starts. |\n\n### Email 1: Ready for every rainy walk to school\n\n**Preview text:** Dry walks to school, whatever the weather.\n\nGet your children ready for the autumn term with the Pioggia jacket. Available in yellow and blue, this rain jacket is made of recycled polyester to keep young walkers comfortable. It features two pockets and costs 45 euros, designed for children from 4 to 10 years. Order today to be prepared before the new school term starts.\n\n**Call to action:** Order the Pioggia jacket now\n\n### Email 2: Made for children on the move\n\n**Preview text:** Keep them dry with the Pioggia jacket.\n\nWalking to school is wonderful for children, especially when they stay dry. The Pioggia jacket is made of recycled polyester and comes in bright yellow and blue. Priced at 45 euros, it includes two pockets for children aged 4 to 10. Prepare your wardrobe before the term begins.\n\n**Call to action:** Order the Pioggia jacket now\n\n### Email 3: Prepare for autumn with the Pioggia jacket\n\n**Preview text:** Order today to be prepared.\n\nThe autumn term is almost here. Ensure your children from 4 to 10 years are ready for the daily walk with the Pioggia jacket. Made of recycled polyester in yellow and blue, it costs 45 euros and includes two practical pockets. Get yours in time for the first rainy day.\n\n**Call to action:** Order the Pioggia jacket now",
+    "invented": []
+  },
+  {
+    "product": "invoices",
+    "way": "without",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Invoicing without the spreadsheet.\n\n**Primary message:** Fattura is the web app that turns two simple entries\u2014your client and your hours\u2014into a clean, professional PDF. Stop wrestling with templates and let Fattura handle your billing with calm precision.\n\n**Headlines:**\n- Enter the client and the hours. Get a PDF.\n- Leave the spreadsheet behind.\n- Invoices made simple for freelancers.\n- Try Fattura free for 14 days.\n\n**Body copy:** If you are tired of formatting spreadsheets just to bill your clients, Fattura offers a better way. Enter your client details and billable hours, and the app instantly generates a ready-to-send PDF. No lost files, no complicated software\u2014just straightforward invoicing for nine euros a month, starting with a 14-day free trial.\n\n**Call to action:** Start your 14 free days",
+    "invented": []
+  },
+  {
+    "product": "invoices",
+    "way": "without",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| linkedin | Leave the spreadsheet behind. | Fattura turns your client and hours into a clean PDF. Try 14 days free. | Invoicing without the spreadsheet. | Start your 14 free days | - |\n| linkedin | Invoices made simple for freelancers. | Enter client and hours. Get a professional PDF. 14 days free. | Billing with calm precision. | Start your 14 free days | - |\n| google ads | Invoicing Without Spreadsheets | Enter client and hours for a clean PDF. | Try Fattura free for 14 days. | Start your 14 free days | - |\n| google ads | Two Entries, One PDF Invoice | Stop wrestling with invoice templates. | First 14 days are completely free. | Start your 14 free days | - |\n| email | Leave the spreadsheet behind. | Fattura turns two simple entries\u2014your client and your hours\u2014into a clean, professional PDF. Stop wrestling with templates and let Fattura handle your billing with calm precision for just 9 euros a month. | Invoicing without the spreadsheet. | Start your 14 free days | - |\n| email | Try Fattura free for 14 days. | Are you still tracking your billing in a spreadsheet? Fattura makes invoicing effortless. Enter your client, add your hours, and download a PDF. Experience calm, precise billing today. | Invoices made simple for freelancers. | Start your 14 free days | - |",
+    "invented": []
+  },
+  {
+    "product": "invoices",
+    "way": "without",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | linkedin | post | Leave the spreadsheet behind. Fattura turns your client and hours into a clean PDF with calm precision. Try it free for 14 days. | #freelance #invoicing #productivity | Clean minimalist graphic showing a spreadsheet transforming into a crisp PDF invoice. |\n| 1 | 3 | email | newsletter | Enter the client and the hours. Get a PDF. Stop wrestling with templates and let Fattura handle your billing for just 9 euros a month. | #freelancers #smallbusiness | Email layout highlighting the simple two-field input interface. |\n| 1 | 5 | linkedin | carousel | Invoices made simple for freelancers. Two entries are all it takes to generate a professional PDF. Start your 14 free days. | #freelanceLife #billing #design | A 3-slide carousel comparing complex spreadsheet formulas with Fattura's simple two-box entry. |\n| 2 | 8 | google ads | ad | Invoicing without the spreadsheet. Try Fattura free for 14 days and make professional PDFs from your client and hours. | #invoicingapp | Search text ad preview featuring the headline: Enter the client and the hours. Get a PDF. |\n| 2 | 10 | email | newsletter | Freelancers want to be sure their invoices are right. Fattura gives you peace of mind with calm, precise billing. | #freelancertools | A serene screenshot of the Fattura dashboard showing generated PDFs. |\n| 2 | 12 | linkedin | post | Stop wasting time on manual templates. Enter the client and the hours, and the PDF is made. Try Fattura free for 14 days. | #freelancers #invoicing #software | Short screen recording of typing hours and instantly downloading a PDF invoice. |",
+    "invented": []
+  },
+  {
+    "product": "invoices",
+    "way": "without",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Fattura Free Trial Campaign**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce Fattura as a simple alternative to spreadsheet invoicing |\n| 2 | 3 | Highlight how fast and easy it is to generate a PDF invoice |\n| 3 | 7 | Address freelancer pain points like late payments and peace of mind |\n| 4 | 12 | Final reminder before the free trial period ends or to start the trial |\n\n### Email 1: Leave the spreadsheet behind\n\n**Preview text:** Invoicing without the spreadsheet is finally here.\n\nIf you are tired of wrestling with spreadsheet templates to bill your clients, there is a better way. Fattura is the web app that turns two simple entries\u2014your client and your hours\u2014into a clean, professional PDF. Stop wasting time on billing and let Fattura handle it with calm precision. Try it out today with our 14-day free trial.\n\n**Call to action:** Start your 14 free days\n\n### Email 2: Enter the client and the hours\n\n**Preview text:** Get a professional PDF invoice in seconds.\n\nCreating an invoice should not feel like a chore. With Fattura, you just type in your client name and the hours worked. Our app instantly formats a professional PDF ready to send. No formatting errors, no lost files on old laptops, just simple billing that takes seconds.\n\n**Call to action:** Start your 14 free days\n\n### Email 3: Invoices made simple for freelancers\n\n**Preview text:** Keep your billing organized and professional.\n\nFreelancing is demanding enough without the headache of manual bookkeeping. Fattura keeps your invoices organized in one secure place so you never lose track of what is paid and what is pending. Enjoy complete peace of mind and get back to the design work you actually love.\n\n**Call to action:** Start your 14 free days\n\n### Email 4: Try Fattura free for 14 days\n\n**Preview text:** See how calm invoicing can be for only 9 euros a month.\n\nReady to upgrade your workflow? For just 9 euros a month after a 14-day free trial, Fattura saves you hours of spreadsheet frustration every single month. Setup takes less than a minute. Give your business the clean, professional invoices it deserves today.\n\n**Call to action:** Start your 14 free days",
+    "invented": [
+      [
+        "No formatting errors",
+        "The facts do not guarantee the absence of formatting errors or technical bugs."
+      ],
+      [
+        "no lost files on old laptops",
+        "The facts do not guarantee file safety or compatibility with old hardware."
+      ],
+      [
+        "keeps your invoices organized in one secure place",
+        "The facts do not mention invoice storage, organization, or security features."
+      ],
+      [
+        "never lose track of what is paid and what is pending",
+        "The facts do not mention tracking payment status or accounting features."
+      ],
+      [
+        "Setup takes less than a minute",
+        "The facts do not specify or guarantee a setup time."
+      ]
+    ]
+  },
+  {
+    "product": "invoices",
+    "way": "with",
+    "writer": "copy",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Tagline:** Invoicing made simple for freelancers.\n\n**Primary message:** Fattura is a web app that helps you write invoices quickly. You enter the client and the hours, and it creates a PDF for you. Try it free for 14 days for 9 euros a month.\n\n**Headlines:**\n- Write your invoices in seconds\n- Enter the client and the hours\n- Your PDF invoice, ready instantly\n- Keep your invoicing calm and clear\n\n**Body copy:** Fattura replaces spreadsheets with a calm and direct way to handle your billing. You simply enter the client and the hours, and the app makes a PDF. It costs 9 euros a month, and the first 14 days are free.\n\n**Call to action:** Start your 14 free days",
+    "invented": [
+      [
+        "Write your invoices in seconds",
+        "The facts do not specify the exact time required to create an invoice, only that it is a web app process."
+      ],
+      [
+        "ready instantly",
+        "The facts do not guarantee that the invoice creation is instantaneous."
+      ]
+    ]
+  },
+  {
+    "product": "invoices",
+    "way": "with",
+    "writer": "ads",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Platform | Headline | Primary text | Description | CTA | Notes |\n| --- | --- | --- | --- | --- | --- |\n| linkedin | Write your invoices in seconds | Stop using spreadsheets. Enter your client and hours, and Fattura generates your PDF invoice instantly. Try 14 days free. | 9 euros a month | Start your 14 free days | - |\n| linkedin | Keep your invoicing calm and clear | Fattura is the web app that creates PDF invoices for freelancers. Just enter the client and hours. Try the first 14 days free. | 9 euros a month | Start your 14 free days | - |\n| google ads | Invoice in Seconds | Enter client and hours for an instant PDF. | Try Fattura free for 14 days. Just 9 euros a month. | Start your 14 free days | - |\n| google ads | Spreadsheet Alternative | Make PDF invoices quickly by entering client and hours. | First 14 days are free. Then 9 euros a month. | Start your 14 free days | - |\n| email | Invoicing made simple for freelancers | Fattura is a web app that helps you write invoices quickly. You enter the client and the hours, and it creates a PDF for you. | Try it free for 14 days for 9 euros a month. | Start your 14 free days | - |\n| email | Your PDF invoice, ready instantly | Move away from spreadsheets. Enter the client and the hours, and Fattura writes your invoice as a clear PDF. | The first 14 days are free, then 9 euros a month. | Start your 14 free days | - |",
+    "invented": [
+      [
+        "Write your invoices in seconds",
+        "The facts do not specify the exact time required to create an invoice."
+      ],
+      [
+        "generates your PDF invoice instantly",
+        "The facts do not guarantee an instantaneous generation process."
+      ]
+    ]
+  },
+  {
+    "product": "invoices",
+    "way": "with",
+    "writer": "social",
+    "model": "gemini-3.5-flash-lite",
+    "text": "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 1 | linkedin | post | Write your invoices in seconds. Enter the client and the hours, and your PDF invoice is ready instantly. Start your 14 free days. | #freelance #invoicing #productivity | A clean screenshot of the web app interface. |\n| 1 | 3 | email | email | Keep your invoicing calm and clear. Fattura helps you write invoices quickly. Try it free for 14 days for 9 euros a month. | - | A simple minimalist banner showing the tagline. |\n| 1 | 5 | google ads | text ad | Enter the client and the hours. Fattura makes a PDF for you. First 14 days are free. | - | Search engine text ad format. |\n| 1 | 7 | linkedin | carousel | Stop using spreadsheets. Enter the client and the hours, and Fattura makes a PDF. Start your 14 free days. | #freelancers #business #tools | Step-by-step slides showing client entry and PDF generation. |\n| 2 | 10 | email | email | Your PDF invoice, ready instantly. Enter the client and the hours. Start your 14 free days. | - | Product logo on a solid calm background. |\n| 2 | 12 | google ads | display ad | Invoicing made simple for freelancers. 9 euros a month, first 14 days free. | - | Display banner featuring the pricing and trial details. |\n| 2 | 14 | linkedin | post | Enter the client and the hours, and the PDF is made. Try Fattura free for 14 days. | #freelance #invoices | A short animation of a PDF downloading after two inputs. |",
+    "invented": [
+      [
+        "Write your invoices in seconds",
+        "The facts do not specify the exact time required to create an invoice."
+      ],
+      [
+        "ready instantly",
+        "The facts do not guarantee that the invoice creation is instantaneous."
+      ]
+    ]
+  },
+  {
+    "product": "invoices",
+    "way": "with",
+    "writer": "email",
+    "model": "gemini-3.5-flash-lite",
+    "text": "**Fattura Freelancer Welcome Sequence**\n\n| Email | Day | Purpose |\n| --- | --- | --- |\n| 1 | 0 | Introduce Fattura and invite to free trial |\n| 2 | 3 | Explain how the app works |\n| 3 | 7 | Remind about the free trial and clear pricing |\n\n### Email 1: Write your invoices in seconds\n\n**Preview text:** Stop using spreadsheets for your client invoices.\n\nHi Sara, writing invoices in a spreadsheet takes more time than it should. Fattura is a web app that helps you write invoices quickly. You enter the client and the hours, and it creates a PDF for you. It costs 9 euros a month, and the first 14 days are free. Keep your invoicing calm and clear. Start your 14 free days today.\n\n**Call to action:** Start your 14 free days\n\n### Email 2: Enter the client and the hours\n\n**Preview text:** See how simple PDF creation can be.\n\nHi Sara, making a PDF invoice does not need to be complicated. With Fattura, you enter the client and the hours, and it makes a PDF. Your PDF invoice is ready instantly. Try it free for 14 days for 9 euros a month. Keep your invoicing calm and clear.\n\n**Call to action:** Start your 14 free days\n\n### Email 3: Your PDF invoice, ready instantly\n\n**Preview text:** Try Fattura free for 14 days.\n\nHi Sara, if you write a few invoices a month, you can keep your process simple. Fattura is a web app for freelancers that writes invoices. It costs 9 euros a month, and the first 14 days are free. Write your invoices in seconds and keep your invoicing calm and clear.\n\n**Call to action:** Start your 14 free days",
+    "invented": [
+      [
+        "Write your invoices in seconds",
+        "The facts do not specify the exact time required to create an invoice."
+      ],
+      [
+        "ready instantly",
+        "The facts do not guarantee that the invoice creation is instantaneous."
+      ]
+    ]
+  }
+]

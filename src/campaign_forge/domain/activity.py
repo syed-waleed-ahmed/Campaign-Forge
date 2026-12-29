@@ -54,6 +54,8 @@ class ActivityKind(str, Enum):
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    RESULTS_IMPORTED = "results_imported"
+    IMPORT_DELETED = "import_deleted"
 
 
 class ActivityEntry(BaseModel):
@@ -69,7 +71,8 @@ class ActivityEntry(BaseModel):
     run_id: str | None = None
     #: The new status of the campaign or of the run.
     status: str | None = None
-    #: What the person wrote about it: the note of an edit, the reason of a launch.
+    #: What the person wrote about it: the note of an edit, the reason of a launch. For an
+    #: import it is the name of the file.
     note: str = ""
     #: How many points of the launch check were open when the campaign went live.
     open_points: int | None = None

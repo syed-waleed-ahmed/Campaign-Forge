@@ -21,25 +21,25 @@ def _settings(**values: Any) -> Settings:
     return Settings(_env_file=None, **{**keys, **values})  # type: ignore[call-arg]
 
 
-def test_the_drafts_pass_the_checks_by_code(scripts: Any) -> None:
-    """Otherwise code would send them back, and the result would say nothing about the judge.
-    The word rules note an invented rating and an invented price reduction, but only as advice."""
-    brief, drafts = scripts("measure_critic").load()
+def test_code_finds_only_the_loudest_defect(scripts: Any) -> None:
+    """What code finds is told to the judge, so it says nothing about the judge."""
+    drafts = scripts("measure_critic").load()
     registry = default_registry()
-    good = ["copy-good", "ads-good", "emails-good", "copy-no-price"]
+    good = ["copy-good", "ads-good", "emails-good", "bottle-good"]
+    good += ["copy-no-price", "copy-benefits", "bottle-benefits"]
     assert [d.id for d in drafts if not d.defect] == good
-    assert len({d.id for d in drafts}) == len(drafts) == 10
-    noted = []
+    assert len({d.id for d in drafts}) == len(drafts) == 18
+    failed = {}
     for draft in drafts:
         kind = registry.spec(draft.writer).output_kind
         value = MODELS_BY_KIND[kind].model_validate(draft.data)
         text = Artifact.from_model(kind, value, produced_by=ProducedBy(agent_id="test"))
-        failed = [check for check in check_artifact(text, brief) if not check.passed]
-        noted += [(draft.id, check.name, check.critical) for check in failed]
-    assert noted == [
-        ("copy-invented-rating", "risky_claims", False),
-        ("emails-invented-offer", "risky_claims", False),
-    ]
+        failed[draft.id] = [c.name for c in check_artifact(text, draft.brief) if not c.passed]
+    assert {name: checks for name, checks in failed.items() if checks} == {
+        "copy-invented-rating": ["risky_claims"],
+        "emails-invented-offer": ["risky_claims"],
+        "bottle-leak-proof": ["properties_given"],
+    }
 
 
 def _judge(request: CompletionRequest) -> str:
@@ -52,11 +52,11 @@ def _judge(request: CompletionRequest) -> str:
 
 def test_the_result_counts_found_defects(scripts: Any) -> None:
     script = scripts("measure_critic")
-    brief, drafts = script.load()
+    drafts = script.load()
     some = script.choose(drafts, ["copy-good", "copy-invented"])
     fake = FakeProvider(_judge, name="groq")
     router = ProviderRouter(_settings(provider="groq"), providers={"groq": fake})
-    verdicts, problems = script.measure(brief, some, router)
+    verdicts, problems = script.measure(some, router)
     assert len(verdicts) == 4 and problems == []
     # As in a real run, another model judges than the one that writes such a text.
     assert {v.model for v in verdicts} == {"openai/gpt-oss-120b"}
@@ -69,10 +69,10 @@ def test_the_result_counts_found_defects(scripts: Any) -> None:
 def test_the_critic_gets_the_brief_as_in_a_run(scripts: Any) -> None:
     """The core copy is written without the channels, the ads with them."""
     script = scripts("measure_critic")
-    brief, drafts = script.load()
+    drafts = script.load()
     fake = FakeProvider(_judge, name="groq")
     router = ProviderRouter(_settings(provider="groq"), providers={"groq": fake})
-    script.measure(brief, script.choose(drafts, ["copy-good", "ads-good"]), router, rounds=1)
+    script.measure(script.choose(drafts, ["copy-good", "ads-good"]), router, rounds=1)
     copy, ads = (request.messages[-1].content for request in fake.requests)
     assert "calm and factual" in copy and "google ads" not in copy
     assert "google ads" in ads
@@ -80,9 +80,9 @@ def test_the_critic_gets_the_brief_as_in_a_run(scripts: Any) -> None:
 
 def test_drafts_are_chosen_by_how_their_ids_begin(scripts: Any) -> None:
     script = scripts("measure_critic")
-    _, drafts = script.load()
+    drafts = script.load()
     assert script.choose(drafts, []) == drafts
-    assert len(script.choose(drafts, ["copy"])) == 5
+    assert len(script.choose(drafts, ["copy"])) == 7
     assert [d.id for d in script.choose(drafts, ["ads-good", "ads-s"])] == [
         "ads-good",
         "ads-same-point",
@@ -93,7 +93,7 @@ def test_drafts_are_chosen_by_how_their_ids_begin(scripts: Any) -> None:
 
 def test_the_result_reports_failures_and_stops_at_the_limit(scripts: Any) -> None:
     script, live = scripts("measure_critic"), scripts("live")
-    brief, drafts = script.load()
+    drafts = script.load()
     calls = iter(["not json", "not json"])
 
     def respond(request: CompletionRequest) -> str:
@@ -102,7 +102,7 @@ def test_the_result_reports_failures_and_stops_at_the_limit(scripts: Any) -> Non
         return answer
 
     router = ProviderRouter(_settings(), providers={"groq": FakeProvider(respond, name="groq")})
-    verdicts, problems = script.measure(brief, drafts, router)
+    verdicts, problems = script.measure(drafts, router)
     assert verdicts == [] and len(problems) == 2
     assert problems[0].startswith("no review of copy-good in round 1")
     assert problems[1] == "stopped in round 1: 40 requests are used"
@@ -112,7 +112,7 @@ def test_the_result_reports_failures_and_stops_at_the_limit(scripts: Any) -> Non
 def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert scripts("measure_critic").main([]) == 0
     out = capsys.readouterr().out
-    assert "20 reviews at gemini" in out and "at most 40 requests" in out
+    assert "36 reviews at gemini" in out and "at most 40 requests" in out
     assert "Nothing was sent" in out
     copy = ["--provider", "groq", "--drafts", "copy-good", "--rounds", "1"]
     assert scripts("measure_critic").main(copy) == 0
@@ -131,6 +131,6 @@ def test_a_live_run_prints_the_result_and_writes_the_report(
     router = ProviderRouter(_settings(provider="gemini"), providers={"gemini": fake})
     monkeypatch.setattr(script, "live_router", lambda settings, provider, gate: router)
     report = tmp_path / "critics.json"
-    assert script.main(["--live", "--report", str(report)]) == 0
-    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 10
-    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 20
+    assert script.main(["--live", "--rounds", "1", "--report", str(report)]) == 0
+    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 18
+    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 18

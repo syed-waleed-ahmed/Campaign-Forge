@@ -734,8 +734,8 @@ export interface paths {
          * Accept
          * @description Mark the words of a note as right, if its `can_accept` says so.
          *
-         *     A figure is then right in this text. A field in brackets, such as `{first_name}`, is
-         *     right in every text of the campaign.
+         *     A figure or a property is then right in this text. A field in brackets, such as
+         *     `{first_name}`, is right in every text of the campaign.
          */
         post: operations["accept_api_v2_campaigns__campaign_id__content__content_id__accepted_post"];
         delete?: never;
@@ -867,6 +867,215 @@ export interface paths {
          *     lost needs no repair.
          */
         get: operations["get_run_api_v2_campaigns__campaign_id__run_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Results
+         * @description What was imported, by channel, by day and by text, with your targets.
+         *
+         *     Only imported numbers and what follows from them. Nothing is estimated.
+         */
+        get: operations["get_results_api_v2_campaigns__campaign_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Import
+         * @description Read a file and say what was understood. Saves nothing.
+         */
+        post: operations["preview_import_api_v2_campaigns__campaign_id__results_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Import
+         * @description Save the rows of a file.
+         *
+         *     The same rows a second time are refused (409). For a day and a channel that an
+         *     earlier import has too, only the newer rows count.
+         */
+        post: operations["add_import_api_v2_campaigns__campaign_id__results_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Import
+         * @description Delete an import and its rows. What it replaced counts again.
+         */
+        delete: operations["delete_import_api_v2_campaigns__campaign_id__results_imports__import_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/targets/{metric}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Target
+         * @description Set what you want to reach. For `spend`, `cpc` and `cpa` it is a ceiling.
+         */
+        put: operations["set_target_api_v2_campaigns__campaign_id__results_targets__metric__put"];
+        post?: never;
+        /** Delete Target */
+        delete: operations["delete_target_api_v2_campaigns__campaign_id__results_targets__metric__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Texts
+         * @description Compare two texts, or two versions of one, once there is enough data.
+         */
+        get: operations["compare_texts_api_v2_campaigns__campaign_id__results_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Links
+         * @description The address for every ad, post and email, with tags that say where a visit began.
+         */
+        get: operations["get_links_api_v2_campaigns__campaign_id__links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/landing-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Landing Page
+         * @description Set the page that the links lead to. Nobody opens it here.
+         */
+        put: operations["set_landing_page_api_v2_campaigns__campaign_id__landing_page_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description The posts and emails by day.
+         */
+        get: operations["get_calendar_api_v2_campaigns__campaign_id__calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/exports/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export File
+         * @description The newest texts for another program.
+         *
+         *     In the CSV files, a cell that a spreadsheet would run as a formula begins with `'`.
+         *     Take one away to get the text. `calendar.ics` needs a start date (409 without one).
+         */
+        get: operations["export_file_api_v2_campaigns__campaign_id__exports__file__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1183,7 +1392,7 @@ export interface components {
          * ActivityKind
          * @enum {string}
          */
-        ActivityKind: "created" | "brief_changed" | "run_started" | "run_stopped" | "text_edited" | "text_restored" | "text_corrected" | "text_approved" | "approval_withdrawn" | "fact_added" | "fact_changed" | "fact_removed" | "status_changed";
+        ActivityKind: "created" | "brief_changed" | "run_started" | "run_stopped" | "text_edited" | "text_restored" | "text_corrected" | "text_approved" | "approval_withdrawn" | "fact_added" | "fact_changed" | "fact_removed" | "status_changed" | "results_imported" | "import_deleted";
         /** ActivityPage */
         ActivityPage: {
             /**
@@ -1449,6 +1658,62 @@ export interface components {
              * @default 20
              */
             max_tool_calls: number;
+        };
+        /** CalendarEntryInfo */
+        CalendarEntryInfo: {
+            /**
+             * Tag
+             * @description `utm_content` of its link, such as `ads-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Title
+             * @description The text it is in.
+             */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Channel */
+            channel: string;
+            /**
+             * Format
+             * @description What it is in its channel, such as a reel.
+             */
+            format: string;
+            /**
+             * Label
+             * @description Its first words.
+             */
+            label: string;
+            /**
+             * Day
+             * @description The day of the campaign, from 1.
+             */
+            day: number;
+            /**
+             * Date
+             * @description Empty without a start date.
+             */
+            date: string | null;
+        };
+        /** CalendarInfo */
+        CalendarInfo: {
+            /** Start */
+            start: string | null;
+            /** Entries */
+            entries: components["schemas"]["CalendarEntryInfo"][];
         };
         /** CallInfo */
         CallInfo: {
@@ -1849,6 +2114,16 @@ export interface components {
             /** Source Ids */
             source_ids: string[];
         };
+        /** ColumnInfo */
+        ColumnInfo: {
+            /** Field */
+            field: ("day" | "channel" | "tag") | ("impressions" | "clicks" | "conversions" | "spend" | "revenue");
+            /**
+             * Header
+             * @description The heading in the file.
+             */
+            header: string;
+        };
         /** ComparisonInfo */
         ComparisonInfo: {
             old: components["schemas"]["VersionInfo"];
@@ -1957,6 +2232,54 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** DayInfo */
+        DayInfo: {
+            /** Name */
+            name: string;
+            /** Impressions */
+            impressions: number | null;
+            /** Clicks */
+            clicks: number | null;
+            /** Conversions */
+            conversions: number | null;
+            /**
+             * Spend
+             * @description In the currency of the file.
+             */
+            spend: number | null;
+            /** Revenue */
+            revenue: number | null;
+            /**
+             * Ctr
+             * @description Clicks for each impression.
+             */
+            ctr: number | null;
+            /**
+             * Cvr
+             * @description Conversions for each click.
+             */
+            cvr: number | null;
+            /**
+             * Cpc
+             * @description Spend for each click.
+             */
+            cpc: number | null;
+            /**
+             * Cpa
+             * @description Spend for each conversion.
+             */
+            cpa: number | null;
+            /**
+             * Roas
+             * @description Revenue for each unit of spend.
+             */
+            roas: number | null;
+            /**
+             * Channels
+             * @description How many channels have a row for this day. With fewer than on other days, its numbers can be lower for that reason alone.
+             */
+            channels: number;
         };
         /** DeliverableInfo */
         DeliverableInfo: {
@@ -2306,6 +2629,14 @@ export interface components {
              */
             places: string[];
         };
+        /** LandingPageRequest */
+        LandingPageRequest: {
+            /**
+             * Url
+             * @description Where the campaign's links lead, with https://. Empty removes it.
+             */
+            url: string;
+        };
         /** LanguageInfo */
         LanguageInfo: {
             /**
@@ -2374,7 +2705,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "approved" | "current" | "complete" | "limits" | "figures" | "prices" | "links" | "dates";
+            id: "approved" | "current" | "complete" | "limits" | "figures" | "prices" | "properties" | "links" | "dates";
             /** Name */
             name: string;
             /**
@@ -2408,6 +2739,57 @@ export interface components {
              */
             cases: components["schemas"]["CaseInfo"][];
         };
+        /** LinkInfo */
+        LinkInfo: {
+            /**
+             * Tag
+             * @description `utm_content` of its link, such as `ads-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Title
+             * @description The text it is in.
+             */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Channel */
+            channel: string;
+            /**
+             * Format
+             * @description What it is in its channel, such as a reel.
+             */
+            format: string;
+            /**
+             * Label
+             * @description Its first words.
+             */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** LinksInfo */
+        LinksInfo: {
+            /** Landing Url */
+            landing_url: string;
+            /**
+             * Links
+             * @description Empty as long as there is no landing page.
+             */
+            links: components["schemas"]["LinkInfo"][];
+        };
         /** LocationInfo */
         LocationInfo: {
             /** Database */
@@ -2416,6 +2798,52 @@ export interface components {
             runs: string;
             /** Env File */
             env_file: string;
+        };
+        /**
+         * MetricsInfo
+         * @description Counts and what code computes from them. Empty: not measured, or a division by 0.
+         */
+        MetricsInfo: {
+            /** Name */
+            name: string;
+            /** Impressions */
+            impressions: number | null;
+            /** Clicks */
+            clicks: number | null;
+            /** Conversions */
+            conversions: number | null;
+            /**
+             * Spend
+             * @description In the currency of the file.
+             */
+            spend: number | null;
+            /** Revenue */
+            revenue: number | null;
+            /**
+             * Ctr
+             * @description Clicks for each impression.
+             */
+            ctr: number | null;
+            /**
+             * Cvr
+             * @description Conversions for each click.
+             */
+            cvr: number | null;
+            /**
+             * Cpc
+             * @description Spend for each click.
+             */
+            cpc: number | null;
+            /**
+             * Cpa
+             * @description Spend for each conversion.
+             */
+            cpa: number | null;
+            /**
+             * Roas
+             * @description Revenue for each unit of spend.
+             */
+            roas: number | null;
         };
         /** ModelUseInfo */
         ModelUseInfo: {
@@ -2433,10 +2861,10 @@ export interface components {
         NoteInfo: {
             /**
              * Source
-             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `placeholder`: a gap that nobody filled in.
+             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in.
              * @enum {string}
              */
-            source: "claim" | "exclusion" | "language" | "figure" | "old_value" | "placeholder";
+            source: "claim" | "exclusion" | "language" | "figure" | "old_value" | "property" | "placeholder";
             /**
              * Path
              * @description The field in `data`, e.g. `emails.1.body`.
@@ -2533,6 +2961,41 @@ export interface components {
              */
             current: boolean;
         };
+        /**
+         * PerformanceImport
+         * @description One imported file. Its rows cannot be changed; the import can only be deleted.
+         */
+        PerformanceImport: {
+            /** Id */
+            id: string;
+            /** Campaign Id */
+            campaign_id: string;
+            /** Number */
+            number: number;
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            /** Counted */
+            counted: number;
+            /** Skipped */
+            skipped: number;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** PlanInfo */
         PlanInfo: {
             /** Revision */
@@ -2612,6 +3075,57 @@ export interface components {
              * @description The newest version is a person's. It is never deleted.
              */
             edited: boolean;
+        };
+        /**
+         * PreviewInfo
+         * @description What a file says, and what saving it would change. Nothing is saved.
+         */
+        PreviewInfo: {
+            /** Columns */
+            columns: components["schemas"]["ColumnInfo"][];
+            /**
+             * Missing
+             * @description Measures that the file does not have.
+             */
+            missing: ("impressions" | "clicks" | "conversions" | "spend" | "revenue")[];
+            /**
+             * Unused
+             * @description Headings that mean nothing here.
+             */
+            unused: string[];
+            /** Rows */
+            rows: number;
+            /** First Day */
+            first_day: string | null;
+            /** Last Day */
+            last_day: string | null;
+            /** Channels */
+            channels: components["schemas"]["MetricsInfo"][];
+            total: components["schemas"]["MetricsInfo"] | null;
+            /** Skipped */
+            skipped: number;
+            /**
+             * Skipped Rows
+             * @description At most 50.
+             */
+            skipped_rows: components["schemas"]["SkippedInfo"][];
+            /**
+             * Replaced
+             * @description Rows of earlier imports that would not count any more.
+             */
+            replaced: number;
+            /** @description The import that has the same rows. */
+            same_as: components["schemas"]["PerformanceImport"] | null;
+            /**
+             * Matched
+             * @description Rows that name a text of this campaign.
+             */
+            matched: number;
+            /**
+             * Unknown Tags
+             * @description Other names in that column.
+             */
+            unknown_tags: string[];
         };
         /** ProblemInfo */
         ProblemInfo: {
@@ -2713,6 +3227,29 @@ export interface components {
              * @description The newest version you know of.
              */
             base_version: number;
+        };
+        /** ResultsInfo */
+        ResultsInfo: {
+            /** Imports */
+            imports: components["schemas"]["PerformanceImport"][];
+            /** Channels */
+            channels: components["schemas"]["MetricsInfo"][];
+            total: components["schemas"]["MetricsInfo"] | null;
+            /** Days */
+            days: components["schemas"]["DayInfo"][];
+            /** Texts */
+            texts: components["schemas"]["TextResultInfo"][];
+            /**
+             * Unknown Tags
+             * @description Names in the file that fit no text. At most 10.
+             */
+            unknown_tags: string[];
+            /** Unknown Rows */
+            unknown_rows: number;
+            /** Targets */
+            targets: components["schemas"]["TargetInfo"][];
+            /** Tests */
+            tests: components["schemas"]["TestPlanInfo"][];
         };
         /**
          * ReviewSpec
@@ -3093,6 +3630,16 @@ export interface components {
             edited: boolean;
             result: components["schemas"]["StepResultInfo"] | null;
         };
+        /** SampleSizeInfo */
+        SampleSizeInfo: {
+            /** Lift */
+            lift: number;
+            /**
+             * Per Variant
+             * @description Empty: the rate cannot grow by so much.
+             */
+            per_variant: number | null;
+        };
         /** ServerLimits */
         ServerLimits: {
             /** Requests Per Minute */
@@ -3158,6 +3705,26 @@ export interface components {
             budgets: components["schemas"]["RunBudgetInfo"][];
             /** @description Paths on the server. Only for the user of this computer. */
             location: components["schemas"]["LocationInfo"] | null;
+        };
+        /** SideInfo */
+        SideInfo: {
+            text: components["schemas"]["TextResultInfo"];
+            /** Hits */
+            hits: number | null;
+            /** Base */
+            base: number | null;
+            /** Share */
+            share: number | null;
+        };
+        /** SkippedInfo */
+        SkippedInfo: {
+            /**
+             * Line
+             * @description The line in the file; the header is line 1.
+             */
+            line: number;
+            /** Reason */
+            reason: string;
         };
         /** SourceDocument */
         SourceDocument: {
@@ -3419,6 +3986,94 @@ export interface components {
             /** Run Limit Per Minute */
             run_limit_per_minute: number;
         };
+        /** TargetInfo */
+        TargetInfo: {
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+            /** Target */
+            target: number;
+            /**
+             * At Most
+             * @description The target is a ceiling.
+             */
+            at_most: boolean;
+            /** Measured */
+            measured: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "met" | "not_met" | "no_data";
+            /**
+             * Known
+             * @description Only for a count or an amount that some rows lack: what the others add up to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal.
+             */
+            known: number | null;
+            /**
+             * Missing
+             * @description The channels of the rows without the number.
+             */
+            missing: string[];
+        };
+        /** TargetRequest */
+        TargetRequest: {
+            /**
+             * Value
+             * @description For `ctr` and `cvr` a share: 0.025 is 2.5%.
+             */
+            value: number;
+        };
+        /**
+         * TestPlanInfo
+         * @description How large a test has to be, from a rate that was measured.
+         */
+        TestPlanInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Rate
+             * @enum {string}
+             */
+            rate: "click" | "conversion";
+            /** Hits */
+            hits: number;
+            /** Base */
+            base: number;
+            /** Sizes */
+            sizes: components["schemas"]["SampleSizeInfo"][];
+        };
+        /**
+         * TextComparisonInfo
+         * @description Two texts by one rate. `needed` is the sample size of a test from the first one's rate.
+         *
+         *     `not_enough` until both have so many: what leads early often does not stay ahead.
+         */
+        TextComparisonInfo: {
+            /**
+             * Rate
+             * @enum {string}
+             */
+            rate: "click" | "conversion";
+            /** Lift */
+            lift: number;
+            first: components["schemas"]["SideInfo"];
+            second: components["schemas"]["SideInfo"];
+            /** Needed */
+            needed: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_enough" | "no_difference" | "first" | "second";
+            /**
+             * P Value
+             * @description How often chance alone gives such a difference.
+             */
+            p_value: number | null;
+        };
         /**
          * TextRef
          * @description The version of a campaign text that a result became.
@@ -3428,6 +4083,36 @@ export interface components {
             id: string;
             /** Version */
             version: number;
+        };
+        /**
+         * TextResultInfo
+         * @description What one ad, post or email in one version did.
+         */
+        TextResultInfo: {
+            /**
+             * Tag
+             * @description Its `utm_content`, such as `ads-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Channel */
+            channel: string;
+            /** Label */
+            label: string;
+            metrics: components["schemas"]["MetricsInfo"];
         };
         /** TextSegment */
         TextSegment: {
@@ -5243,7 +5928,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5344,7 +6029,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5443,7 +6128,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5544,7 +6229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5649,7 +6334,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5754,7 +6439,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5857,7 +6542,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5964,7 +6649,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6072,7 +6757,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6179,7 +6864,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6282,7 +6967,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6385,7 +7070,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6490,7 +7175,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6597,7 +7282,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6701,7 +7386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6809,7 +7494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6917,7 +7602,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7026,7 +7711,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7133,7 +7818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7234,7 +7919,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7337,7 +8022,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7444,7 +8129,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7552,7 +8237,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7659,7 +8344,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7767,7 +8452,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7875,7 +8560,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7983,7 +8668,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8088,7 +8773,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8196,7 +8881,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8302,7 +8987,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8405,7 +9090,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8512,7 +9197,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8619,7 +9304,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8722,7 +9407,1175 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_results_api_v2_campaigns__campaign_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_import_api_v2_campaigns__campaign_id__results_preview_post: {
+        parameters: {
+            query?: {
+                /** @description How to read a date like 01/02/2026: true for 1 February. Needed only when the answer is 422 `ambiguous_dates`. */
+                day_first?: boolean | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_import_api_v2_campaigns__campaign_id__results_imports_post: {
+        parameters: {
+            query?: {
+                /** @description What the file is called. */
+                name?: string;
+                /** @description How to read a date like 01/02/2026: true for 1 February. Needed only when the answer is 422 `ambiguous_dates`. */
+                day_first?: boolean | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_import_api_v2_campaigns__campaign_id__results_imports__import_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_target_api_v2_campaigns__campaign_id__results_targets__metric__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_target_api_v2_campaigns__campaign_id__results_targets__metric__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_texts_api_v2_campaigns__campaign_id__results_compare_get: {
+        parameters: {
+            query: {
+                /** @description A `tag` of the results. */
+                first: string;
+                second: string;
+                rate?: "click" | "conversion";
+                /** @description The smallest difference that matters to you, relative to the first rate: 0.2 is 20%. */
+                lift?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextComparisonInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_links_api_v2_campaigns__campaign_id__links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_landing_page_api_v2_campaigns__campaign_id__landing_page_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandingPageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_calendar_api_v2_campaigns__campaign_id__calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_file_api_v2_campaigns__campaign_id__exports__file__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                file: "ads.csv" | "social-calendar.csv" | "calendar.ics" | "emails.zip";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as a download. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8829,7 +10682,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8932,7 +10785,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9036,7 +10889,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9144,7 +10997,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9252,7 +11105,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9355,7 +11208,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9458,7 +11311,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9561,7 +11414,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9664,7 +11517,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9765,7 +11618,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9866,7 +11719,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9965,7 +11818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid request, incomplete brief or invalid edit */
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
             422: {
                 headers: {
                     [name: string]: unknown;

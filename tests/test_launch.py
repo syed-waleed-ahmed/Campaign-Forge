@@ -107,6 +107,7 @@ def test_a_finished_campaign_passes_every_rule() -> None:
         "limits": "passed",
         "prices": "passed",
         "figures": "passed",
+        "properties": "passed",
         "links": "passed",
         "dates": "passed",
     }
@@ -218,6 +219,38 @@ def test_other_figures_and_old_claims_are_a_rule_of_their_own() -> None:
         ("tagline", "2-year warranty"),
     ]
     assert _places(_rule(check, "prices")) == [("tagline", "9 EUR")]
+
+
+def test_a_property_without_a_source_is_open_until_a_person_marks_it() -> None:
+    fact = _fact(FactKind.CLAIM, "BPA-free")
+    data = {"tagline": "100% leak-proof and BPA-free", "body_copy": "A certified lid."}
+
+    def check(*accepted: str) -> LaunchCheck:
+        text = _launch_text(CORE_COPY_KIND, data, accepted=frozenset(accepted))
+        return check_launch([text], FactSheet([fact]), DATES)
+
+    rule = _rule(check(), "properties")
+    assert _places(rule) == [("tagline", "100% leak-proof"), ("body_copy", "certified")]
+    assert rule.name.startswith("English words")  # "passed" says nothing about other languages
+    assert check().open_points == 2
+    assert check("property:leakproof", "property:certified").open_points == 0
+
+
+def test_the_words_for_properties_are_not_checked_when_no_text_is_in_english() -> None:
+    def check(*texts: tuple[str, bool]) -> LaunchRule:
+        found = [
+            _launch_text(CORE_COPY_KIND, {"tagline": tagline}, english=english)
+            for tagline, english in texts
+        ]
+        return _rule(check_launch(found, FactSheet(), DATES), "properties")
+
+    italian = check(("Non perde una goccia", False))
+    assert (italian.status, italian.unchecked) == (
+        "not_checked",
+        "None of the texts is in English.",
+    )
+    assert check(("Non perde una goccia", False), ("Cold all day", True)).status == "passed"
+    assert _places(check(("100% acciaio, BPA-free", False))) == [("tagline", "BPA-free")]
 
 
 def test_links_are_compared_between_the_emails() -> None:

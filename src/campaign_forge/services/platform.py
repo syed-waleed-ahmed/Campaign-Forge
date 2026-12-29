@@ -31,7 +31,7 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, SessionStore, WorkflowStore
+from ..storage import CampaignStore, Database, PerformanceStore, SessionStore, WorkflowStore
 from ..storage.run_links import RunLinks
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
@@ -40,6 +40,8 @@ from .installation import Installation
 from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
+from .publishing import PublishingService
+from .results import ResultsService
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
@@ -128,6 +130,8 @@ class Platform:
         self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
         self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
+        self.results = ResultsService(PerformanceStore(self._database), campaigns)
+        self.publishing = PublishingService(self.campaigns, self.results)
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)

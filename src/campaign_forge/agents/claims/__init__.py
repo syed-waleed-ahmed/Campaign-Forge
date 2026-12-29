@@ -67,6 +67,11 @@ def checked_as(text: str, language: str | None) -> str:
     return language or guess_language(text) or DEFAULT_LANGUAGE
 
 
+def in_english(text: str, language: str | None) -> bool:
+    """Whether ``text`` gets the English rules."""
+    return base_language(checked_as(text, language)) == "en"
+
+
 def rule_state(language: str) -> RuleState:
     """Whether the word rules for this language run."""
     rules = CLAIM_RULES.get(base_language(language))

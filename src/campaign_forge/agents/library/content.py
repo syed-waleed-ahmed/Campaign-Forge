@@ -40,6 +40,7 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    product_rule,
     with_options,
 )
 
@@ -94,7 +95,8 @@ class CopywriterAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'positioning', 'audience')}\n\n"
             f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
-            f"action. Mention {brief.product_name} by name. Only claim what the brief supports."
+            f"action. Mention {brief.product_name} by name. "
+            f"{product_rule('the brief')}"
         )
 
 
@@ -129,7 +131,8 @@ class AdCopyAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"{_limits_text(channels)}\n\n"
             f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
-            "Keep the core message consistent but adapt the format to each platform."
+            "Keep the core message consistent but adapt the format to each platform. "
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -170,7 +173,8 @@ class SocialMediaAgent(StructuredAgent):
             f"Task: plan a {weeks}-week social calendar with 5-8 posts across these channels "
             f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
             "vary the formats (post, reel, story, carousel, thread), keep captions under 220 "
-            "characters and X posts under 280, and use at most 4 hashtags per post."
+            "characters and X posts under 280, and use at most 4 hashtags per post. "
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
@@ -217,7 +221,8 @@ class EmailMarketingAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'audience')}\n\n"
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "
-            "under 90 characters, a body under 90 words, and a call to action."
+            "under 90 characters, a body under 90 words, and a call to action. "
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

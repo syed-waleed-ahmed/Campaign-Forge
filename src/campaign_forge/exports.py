@@ -11,7 +11,8 @@
   similar schemes. An image becomes a link, so opening the page loads nothing
   from other sites.
 
-Simulated runs (the offline demo responder) are labeled SIMULATED in every format.
+Simulated runs (the offline demo responder) are labeled SIMULATED in every format. What a
+model wrote says so: in words, and in HTML and JSON also in a form for machines (ADR-057).
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ from markdown_it.utils import EnvType, OptionsDict
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
 from .domain.brief import OPTION_LABELS, option_text
-from .domain.campaign import BriefDraft, ContentVersion
+from .domain.campaign import BriefDraft, ContentVersion, ReviewStatus
+from .domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from .orchestration.state import RunRecord
 
 SIMULATED_NOTICE = (
@@ -157,13 +159,16 @@ def run_html(record: RunRecord) -> str:
         notice = f'<p class="notice">{html.escape(SIMULATED_NOTICE)}</p>\n'
     else:
         notice = ""
-    return _page(_title(record), notice, markdown_to_html(markdown))
+    return _page(_title(record), notice, markdown_to_html(markdown), "" if notice else BY_A_MODEL)
 
 
-def _page(title: str, notice: str, body: str) -> str:
+def _page(title: str, notice: str, body: str, origin: str) -> str:
+    """``origin`` is the term of :mod:`.domain.origin` for the text, or empty."""
+    source = f'<meta name="digital-source-type" content="{origin}">\n' if origin else ""
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'<meta name="generator" content="Campaign Forge">\n{source}'
         f"<title>{html.escape(title)}</title>\n<style>{_STYLE}</style>\n</head>\n"
         f"<body>\n{notice}{body}"
         "<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
@@ -179,6 +184,13 @@ SIMULATED_CONTENT = (
 )
 
 
+_APPROVAL = {
+    None: "",
+    ReviewStatus.APPROVED: ". Approved.",
+    ReviewStatus.DRAFT: ". Not approved.",
+}
+
+
 @dataclass(frozen=True)
 class ExportedText:
     """One deliverable in a campaign export, in its newest version."""
@@ -186,6 +198,8 @@ class ExportedText:
     name: str
     title: str
     version: ContentVersion
+    #: ``None``: it is not for publishing, so it needs no approval.
+    review: ReviewStatus | None = None
 
 
 @dataclass(frozen=True)
@@ -225,8 +239,9 @@ class CampaignExport:
                 (f"## {text.title}", None),
                 (artifact_markdown(artifact), artifact.language),
                 (
-                    f"_Version {text.version.number}, {text.version.origin.value} on "
-                    f"{text.version.created_at:%Y-%m-%d %H:%M} UTC_",
+                    f"_Version {text.version.number} of "
+                    f"{text.version.created_at:%Y-%m-%d %H:%M} UTC, written by "
+                    f"{_line(written_by(text.version))}{_APPROVAL[text.review]}_",
                     None,
                 ),
             ]
@@ -246,7 +261,9 @@ class CampaignExport:
             else markdown_to_html(text)
             for text, language in self._parts()
         )
-        return _page(self.name, notice if self.simulated else "", body)
+        terms = {source_type(text.version) for text in self.texts} - {""}
+        origin = "" if not terms else BY_A_MODEL if terms == {BY_A_MODEL} else BY_BOTH
+        return _page(self.name, notice if self.simulated else "", body, origin)
 
     def json(self) -> str:
         """The data of every text, with its claims, its evidence and who wrote it."""
@@ -260,7 +277,10 @@ class CampaignExport:
                     "title": text.title,
                     "version": text.version.number,
                     "origin": text.version.origin.value,
+                    "written_by": written_by(text.version),
+                    "digital_source_type": source_type(text.version) or None,
                     "simulated": text.version.simulated,
+                    "review": text.review,
                     "created_at": text.version.created_at.isoformat(),
                     **text.version.artifact.model_dump(
                         mode="json",

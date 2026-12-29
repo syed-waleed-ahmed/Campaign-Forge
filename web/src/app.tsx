@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queries";
 import { Shell } from "./components/Shell";
 import { Notice, PageTitle } from "./components/ui";
 import { Brief } from "./pages/Brief";
+import { Calendar } from "./pages/Calendar";
 import { CampaignFrame } from "./pages/Campaign";
 import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
@@ -14,6 +15,7 @@ import { History } from "./pages/History";
 import { Launch } from "./pages/Launch";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
+import { Results } from "./pages/Results";
 import { RunPage } from "./pages/Run";
 import { Runs } from "./pages/Runs";
 import { RunStepPage } from "./pages/RunStep";
@@ -40,6 +42,8 @@ export const routes: RouteObject[] = [
           { path: "history", element: <History /> },
           { path: "content", element: <ContentList /> },
           { path: "content/:itemId", element: <ContentPage /> },
+          { path: "calendar", element: <Calendar /> },
+          { path: "results", element: <Results /> },
         ],
       },
       { path: "/runs", element: <Runs />, errorElement: <Broken /> },

@@ -45,10 +45,12 @@ class Question:
 
 #: Each kind of text has its own list; the questions below are in several of them.
 _SUPPORTED = Question(
-    "Is every feature, price, number, date, offer, award, rating and guarantee that the text "
-    "claims given in the brief or the source material? Answer no only if you can quote a claim "
-    "that is not given there. A fact that the text leaves out does not count, the same fact in "
-    "other words is fine, and a placeholder in [brackets] is not a claim.",
+    "Is every property, price, number, date, offer, award, rating, guarantee and promise in the "
+    "text given in the brief or the source material? Answer no only if you can quote one that is "
+    "not given there, also a small one such as 'easy to clean'. What a given fact means for the "
+    "reader is fine: 'charges in one hour' also means 'ready again after lunch'. The same fact "
+    "in other words and a placeholder in [brackets] are fine too, and a fact that the text "
+    "leaves out does not count.",
     must=True,
     quoted=True,
 )

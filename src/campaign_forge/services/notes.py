@@ -13,6 +13,7 @@ from ..agents.claims import checked_as
 from ..agents.fields import content_fields, content_text
 from ..agents.schemas import rule_flags
 from ..domain.campaign import BriefDraft
+from ..domain.language import base_language
 from ..domain.notes import SafetyCategory, TextNote
 from ..evaluation.facts import FactSheet
 from ..evaluation.placeholders import placeholder_note, placeholders_in
@@ -44,10 +45,10 @@ def notes_for(
     """Every note on a deliverable, in the order of the text.
 
     ``language`` is the one the text was asked for. With the fact ``sheet`` of its campaign
-    there are also notes on figures and on gaps that nobody filled in, without the ones that a
-    person ``accepted``; with its ``brief`` also those on what the brief excludes and on fields
-    in another language. An approved claim is no risky phrase, but the brief can still exclude
-    its words.
+    there are also notes on figures, on absolute properties and on gaps that nobody filled in,
+    without the ones that a person ``accepted``; with its ``brief`` also those on what the brief
+    excludes and on fields in another language. An approved claim is no risky phrase, but the
+    brief can still exclude its words.
     """
     fields = dict(content_fields(data))
     tag = checked_as(content_text(data), language)
@@ -59,7 +60,7 @@ def notes_for(
     if brief is not None:
         notes += brief_notes(data, language, brief)
     if sheet is not None:
-        notes += sheet.notes(data, accepted)
+        notes += sheet.notes(data, accepted, english=base_language(tag) == "en")
         notes += [placeholder_note(path, gap) for path, gap in placeholders_in(data, accepted)]
     order = {path: number for number, path in enumerate(fields)}
     return sorted(notes, key=lambda note: (order[note.path], fields[note.path].find(note.quote)))

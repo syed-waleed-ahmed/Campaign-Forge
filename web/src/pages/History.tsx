@@ -91,12 +91,17 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return <>Fact removed: {fact(entry)}</>;
     case "status_changed":
       return `Status set to ${statusName(entry.status)}${openPoints(entry.open_points)}`;
+    case "results_imported":
+      return `Results imported: ${entry.note}`;
+    case "import_deleted":
+      return `Import deleted: ${entry.note}`;
   }
 }
 
-/** The words of a person, or what the program says about its correction. */
+/** The words of a person, or what the program says about its correction. The note of an import is
+ * the name of its file, which its line has already. */
 function Note({ entry: { kind, note } }: { entry: Activity }) {
-  if (!note) return null;
+  if (!note || kind === "results_imported" || kind === "import_deleted") return null;
   return kind === "text_corrected" ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
 }
 

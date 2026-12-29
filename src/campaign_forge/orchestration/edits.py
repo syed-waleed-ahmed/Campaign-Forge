@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from ..agents.fields import BANNED_TERMS, FieldProblems
 from ..agents.schemas import MODELS_BY_KIND
 from ..domain.artifacts import Artifact, ProducedBy
+from ..domain.origin import A_PERSON
 from ..domain.provenance import Claim
 from ..exceptions import EditProblem, InvalidEditError
 
@@ -61,7 +62,7 @@ def edited_artifact(
         data=checked,
         claims=claims,
         evidence=original.evidence,
-        produced_by=ProducedBy(agent_id="human", agent_version="edit"),
+        produced_by=ProducedBy(agent_id=A_PERSON, agent_version="edit"),
         language=original.language,
     )
 

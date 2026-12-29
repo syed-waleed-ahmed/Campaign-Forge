@@ -43,6 +43,9 @@ CAMPAIGN_TABLES = (
     "approvals",
     "accepted_notes",
     "activity",
+    "performance_rows",
+    "performance_imports",
+    "campaign_measurement",
 )
 #: A run that is over, or that waits for a person.
 _STOPPED = frozenset({"completed", "failed", "cancelled", "paused"})

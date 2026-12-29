@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sqlite3
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -567,7 +569,12 @@ def test_an_export_lists_the_options_and_marks_the_language_of_the_texts(tmp_pat
     markdown, page, data = (
         platform.campaigns.export(ME, campaign.id, form).text for form in ("md", "html", "json")
     )
+    emails = platform.publishing.export(ME, campaign.id, "emails.zip").content
+    (rule,) = (r for r in platform.launch.view(ME, campaign.id).check.rules if r.id == "properties")
     platform.close()
+    with zipfile.ZipFile(io.BytesIO(emails)) as archive:
+        assert archive.read("email-1.html").startswith(b'<!doctype html>\n<html lang="it">')
+    assert rule.unchecked == "None of the texts is in English."
     assert (
         "- **Main objective:** Sales\n- **Budget:** EUR 5,000\n- **Duration:** 6 weeks\n"
         "- **Key messages:** Free returns for 30 days; Made in Turin\n"

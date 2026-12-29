@@ -45,13 +45,17 @@ ChannelStr = Annotated[
 ]
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+#: Windows keeps these names for devices, also with an extension such as ``con.md``.
+_DEVICES = frozenset(
+    ["con", "prn", "aux", "nul", *(f"{port}{n}" for port in ("com", "lpt") for n in range(10))]
+)
 
 
 def slugify(value: str, *, max_length: int = 60) -> str:
     """Convert an arbitrary string into a filesystem-safe slug."""
     slug = _SLUG_RE.sub("-", value.strip().lower()).strip("-")
     slug = slug[:max_length].strip("-")
-    return slug or "campaign"
+    return f"{slug}-campaign" if slug in _DEVICES else slug or "campaign"
 
 
 def split_channels(value: object) -> list[str]:

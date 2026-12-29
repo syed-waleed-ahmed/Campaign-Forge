@@ -121,6 +121,9 @@ PATTERNS: dict[SafetyCategory, re.Pattern[str]] = {
             r"limited~(?:time|stock|availability|quantit(?:y|ies)|places|seats|spots|supply|edition)",
             r"while (?:stocks?|supplies|supply) lasts?",
             r"(?:stocks?|supplies|supply) (?:is|are) (?:running )?(?:low|out|limited)",
+            # "Before your supplies run out" is about what the reader has at home.
+            r"(?:before|until|till|once) (?:(?:the|our|this|these|all|current|remaining|limited) )*"
+            r"(?:stocks?|supplies|supply) runs? out",
             r"(?:the )?first \d[\d.,]* (?:orders|customers|buyers|people|subscribers|sign~ups)",
             r"(?:almost|nearly) (?:gone|sold out)",
             r"(?:selling (?:out )?|going )fast",
