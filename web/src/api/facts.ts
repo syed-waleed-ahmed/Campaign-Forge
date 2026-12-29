@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Campaign, type Content, request } from "./client";
 import { keys } from "./queries";
 import type { components } from "./schema";
+import { DELIVERIES } from "./webhook";
 
 type Schemas = components["schemas"];
 export type FactSheet = Schemas["FactSheetInfo"];
@@ -73,5 +74,7 @@ export function useStoreText(campaign: string) {
   return (content: Content) => {
     client.setQueryData(keys.content(campaign, content.id, content.version.number), content);
     refresh();
+    // A server can send a text to its webhook as soon as it is approved.
+    void client.invalidateQueries({ queryKey: DELIVERIES });
   };
 }

@@ -45,18 +45,52 @@ PREVIEW = ROOT / "web" / "preview"
 API = "/api/v2"
 KEY = "preview-recording-key"
 
-#: Not in the preview: they are about a server and who is signed in.
-LEFT_OUT = {"/session", "/sessions", "/settings"}
+#: Not in the preview: they are about a server and who is signed in, or what a model makes of a
+#: website.
+LEFT_OUT = {"/session", "/sessions", "/settings", "/brands/drafts/{draft_id}"}
+
+AUDIENCE = {
+    "name": "On the way to work",
+    "description": "People who buy a coffee or a bottle of water on the way to work.",
+    "criteria": ["Travel to work at least three days a week", "Order things online"],
+    "personas": [
+        {
+            "name": "The regular at the station",
+            "description": "Buys a coffee before the train, always at the same counter.",
+        }
+    ],
+}
+BRAND = {
+    "name": "EcoSip",
+    "voice": "Plain and friendly, a little dry. It says what a thing does and stops there.",
+    "tone_words": ["plain", "friendly", "dry"],
+    "audience": "Grown-ups who have enough things already.",
+    "values": ["Things that last", "No false promises"],
+    "guidelines": [
+        "Say what the bottle does before you say what it costs.",
+        "Use short sentences.",
+    ],
+    "avoid": ["Promise what nobody has measured.", "Make fun of people who buy their coffee."],
+    "preferred_terms": ["way to work", "four pieces"],
+    "banned_terms": ["perfect", "revolutionary", "game changer"],
+    "visual_style": "Morning light and plain tables. Nobody poses.",
+    "disclaimers": [{"text": "Questions? Just answer this email.", "required_in": ["email"]}],
+}
 
 BRIEF = {
     "product_name": "EcoSip bottle",
     "product_description": "A steel bottle for water, coffee and tea. It has a double wall, "
     "holds 500 ml and keeps drinks cold for 24 hours or hot for 12. It comes apart into four "
     "pieces, the lid too, and all of them go in the dishwasher.",
-    "target_audience": "People who buy a coffee or a bottle of water on the way to work",
     "goal": "500 orders from the online shop in the first six weeks",
     "tone": "Plain and friendly, a little dry",
     "channels": ["email", "instagram"],
+    "objective": "sales",
+    "budget": {"amount": 6000, "currency": "EUR"},
+    "duration_weeks": 6,
+    "key_messages": ["Water stays cold for 24 hours", "All of it goes in the dishwasher"],
+    "exclusions": ["eco-friendly"],
+    "language": "en",
 }
 FACTS = [
     ("Price", "price", "29 EUR", "Price list of October"),
@@ -69,6 +103,11 @@ FACTS = [
 
 #: So early that a visitor never comes before the last thing that happens in the sample.
 FIRST_DAY = datetime(2026, 10, 26, tzinfo=timezone.utc)
+
+
+#: The database counts them up, so that no two changes have the same time. How far depends on the
+#: threads of a run, and no page shows them.
+MICROSECONDS = re.compile(rb"(?<=:\d\d)\.\d{6}(?=Z|\+00:00)")
 
 
 class Clock(datetime):
@@ -126,9 +165,19 @@ class Recorder:
 
     def campaign(self) -> str:
         """What happens to the sample campaign, from its brief to its first results."""
+        at(1, 8, 30)
+        brand = self.ask("POST", "/brands", **BRAND)
+        audience = self.ask("POST", "/audiences", profile=AUDIENCE)
+        brief = {**BRIEF, "target_audience": audience["brief_text"]}
         at(1, 9, 0)
         created = self.ask(
-            "POST", "/campaigns", name="Bottle launch", workflow="full-campaign", brief=BRIEF
+            "POST",
+            "/campaigns",
+            name="Bottle launch",
+            workflow="full-campaign",
+            brief=brief,
+            brand_id=brand["id"],
+            audience={"id": audience["id"], "revision": audience["revision"]},
         )
         base = f"/campaigns/{created['id']}"
         at(1, 9, 20)
@@ -144,7 +193,7 @@ class Recorder:
         self._save(base, text, "The subject only spoke about water")
 
         at(3, 8, 50)
-        self._change(base, brief={**BRIEF, "channels": [*BRIEF["channels"], "google search"]})
+        self._change(base, brief={**brief, "channels": [*BRIEF["channels"], "google search"]})
         at(3, 9, 5)
         self._generate(base)
 
@@ -195,11 +244,12 @@ class Recorder:
         data = PREVIEW / "sample-data.csv"
         self.ask("POST", f"{base}/results/imports?name={data.name}", file=data.read_bytes())
 
-        # Something to do for whoever opens the preview: a text with a gap, not approved.
+        # Something to do for whoever opens the preview: a text with a gap and a word that the
+        # brand does not use, not approved.
         at(58, 16, 20)
         text = self._text(base, "ads")
         text["data"]["variants"][3]["description"] = (
-            "Comes apart into four pieces. We deliver to [countries]. 32 EUR."
+            "The perfect bottle for the way to work. We deliver to [countries]. 32 EUR."
         )
         self._save(base, text, "People ask where we deliver")
         return base
@@ -253,10 +303,12 @@ class Recorder:
                     name = re.search(
                         r'filename="?([^";]+)', answer.headers.get("content-disposition", "")
                     )
+                    is_json = answer.headers["content-type"].startswith("application/json")
+                    content = MICROSECONDS.sub(b"", answer.content) if is_json else answer.content
                     if name:
-                        files[key] = (name[1], answer.content)
+                        files[key] = (name[1], content)
                     else:
-                        answers[key] = answer.json()
+                        answers[key] = json.loads(content)
         return answers, files
 
     def _addresses(
@@ -310,9 +362,6 @@ def queries(
     schema: dict[str, Any], operation: dict[str, Any], answers: dict[str, Any], path: str
 ) -> list[dict[str, str]]:
     """The queries of the app for a path. A filter with fixed values needs no line here."""
-    if path.endswith("/plan"):
-        texts = [item["name"] for item in answers[path.removesuffix("/plan")]["content"]]
-        return [{}, {"fresh": "true"}, *({"only": name} for name in texts)]
     if path.endswith("/results/compare"):
         tags = [text["tag"] for text in answers[path.removesuffix("/compare")]["texts"]]
         usual = {"rate": "click", "lift": "0.2"}

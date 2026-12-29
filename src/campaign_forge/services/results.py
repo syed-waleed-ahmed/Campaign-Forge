@@ -1,7 +1,8 @@
 """Results of a campaign: only what the user imported, and what code computes from it (ADR-056).
 
-Nothing here is an estimate, a benchmark or a forecast, and no model reads the numbers or the
-names in a file. What was not measured is ``None``.
+Nothing here is an estimate, a benchmark or a forecast, and no model reads a file. Only the
+assistant is told the sums and the names of the channels, as data of a stranger (ADR-062).
+What was not measured is ``None``.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from ..domain.performance import (
     Summed,
 )
 from ..domain.scope import Scope
-from ..domain.tables import UnclearDatesError
+from ..domain.tables import TooManyRowsError, UnclearDatesError
 from ..exceptions import (
     ConfigurationError,
     NotFoundError,
@@ -379,18 +380,19 @@ def _read(data: bytes, day_first: bool | None) -> PerformanceTable:
             "This is an Excel workbook. Save the sheet as CSV and import that file."
         )
     try:
-        table = read_dated_performance(decode_text(data), day_first=day_first)
+        return read_dated_performance(
+            decode_text(data), day_first=day_first, max_rows=MAX_ROWS_PER_IMPORT
+        )
+    except TooManyRowsError as exc:
+        raise UnreadableFileError(
+            f"The file has {exc.rows:,} rows; the limit is {MAX_ROWS_PER_IMPORT:,}. "
+            "Export fewer days at once, or add up the rows of a day."
+        ) from None
     except UnclearDatesError as exc:
         raise UnclearDatesFileError(f"{exc}. Say how to read it.", example=exc.example) from None
     except ValueError as exc:
         # The message can repeat a cell, which can be as long as the file.
         raise UnreadableFileError(_sentence(str(exc)[:_MESSAGE_CHARS])) from None
-    if len(table.rows) > MAX_ROWS_PER_IMPORT:
-        raise UnreadableFileError(
-            f"The file has {len(table.rows):,} rows; the limit is {MAX_ROWS_PER_IMPORT:,}. "
-            "Export fewer days at once, or add up the rows of a day."
-        )
-    return table
 
 
 def _sentence(text: str) -> str:

@@ -20,7 +20,7 @@ in an issue.
 ## Getting started
 
 1. Fork and clone the repository.
-2. Create and activate a virtual environment (Python 3.10+):
+2. Create and activate a virtual environment (Python 3.11+):
 
    ```bash
    python -m venv .venv
@@ -56,8 +56,8 @@ campaign-forge bench full-campaign --offline --dataset injection \
   --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 ```
 
-These are the same checks that run in continuous integration on Python 3.10,
-3.11, 3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
+These are the same checks that run in continuous integration on Python 3.11,
+3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
 of the dependencies, and the checks of the campaign app below. A pull request will not be merged unless all of them pass. They
 also run once a week, so a new advisory or a dependency release that breaks the build
 shows up without a push. Every action is pinned to a full commit SHA; the repository's
@@ -82,6 +82,9 @@ python -m tests.prompt_digests --unreleased     # accept a version that was rais
 The first command refuses a changed prompt that still has its old version. After a merge, run it
 with `--unreleased`: it writes a file with a merge conflict again, so do not solve the conflict by
 hand. A new field of the brief or the brand needs a value in `tests/data/prompt_samples.json`.
+An optional field of the brief is only in the scenario `options`. If that is the only digest that
+is new or changed, every other brief still gives the same prompt: keep the version, and run the
+command with `--unreleased`.
 
 **The campaign app** is in `web/` (Node.js 22.22 or newer). It has checks of its own, and CI
 runs them too:
@@ -115,12 +118,13 @@ npm run preview:e2e                # a browser on the files, below a path like t
 that a page can ask for. Record it again then, and read what changed in it. The script finds the
 new addresses itself, unless one needs a query whose values are not fixed: that takes a line in
 `queries`. A new page needs nothing here: visitors can read it, but its buttons are hidden and its
-fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out.
+fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out. A new
+control on a page that works there, such as the page of a text, is visible: hide it in
+`web/preview/preview.css` if it needs the server.
 
 **The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
-CI runs Python 3.11+ with a newer Streamlit than 3.10 can install, so type-check UI
-changes on 3.11 too if you can. The look lives in `.streamlit/config.toml` (colours,
+CI installs the newest Streamlit, so type-check UI changes with that one. The look lives in `.streamlit/config.toml` (colours,
 type, and the Archivo font the app serves from `app/static/fonts/`), in `app/style.css`
 (the one rule the theme cannot express) and, for the workflow graph, in
 `src/campaign_forge/ui/views.py`. Keep text at 4.5:1 and control borders at 3:1 in both

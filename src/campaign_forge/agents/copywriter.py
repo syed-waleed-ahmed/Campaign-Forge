@@ -8,6 +8,7 @@ from ..exceptions import OutputParsingError
 from ..models import CampaignBrief, CopyContent
 from ..parsing import parse_json_object
 from .base import BaseAgent
+from .brief_rules import WRITING, writing_rules
 
 #: How many times to re-ask the model to fix malformed output before giving up.
 #: Weaker/cheaper models occasionally emit not-quite-valid JSON; a single
@@ -36,9 +37,10 @@ class CopywriterAgent(BaseAgent):
             OutputParsingError: if the output still cannot be parsed/validated
                 after the repair attempts are exhausted.
         """
+        rules = f"{asked.strip()}\n\n" if (asked := writing_rules(brief, WRITING)) else ""
         user_prompt = (
             "Campaign brief:\n"
-            f"{self._data(brief.as_prompt_context(), 'campaign brief')}\n\n"
+            f"{self._data(brief.as_prompt_context(WRITING), 'campaign brief')}\n\n"
             "Research summary:\n"
             f"{self._data(research_summary, 'research summary')}\n\n"
             "Task: create campaign copy and return it as a JSON object with EXACTLY "
@@ -47,7 +49,7 @@ class CopywriterAgent(BaseAgent):
             '- "primary_message": 2-3 sentences summarising the campaign message.\n'
             '- "headlines": an array of 3-5 short ad headlines.\n'
             '- "body_copy": a paragraph suitable for a landing page or social caption.\n'
-            '- "call_to_action": a strong CTA phrase.\n\n'
+            f'- "call_to_action": a strong CTA phrase.\n\n{rules}'
             "Return ONLY valid JSON, no extra text."
         )
 

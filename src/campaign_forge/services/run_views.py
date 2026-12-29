@@ -80,7 +80,7 @@ class Origin:
     """The earlier run that a result was taken over from (ADR-051)."""
 
     run_id: str
-    #: Unknown once its campaign is deleted.
+    #: Unknown after ``memory forget``, which deletes the campaign and can leave its runs.
     started_at: datetime | None
 
 

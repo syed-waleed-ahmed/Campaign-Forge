@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type Content, type Note, api, isSignedOut } from "../api/client";
+import { type Content, type KeyMessage, type Note, api, isSignedOut } from "../api/client";
 import { keys } from "../api/queries";
 import type { Problems } from "./limits";
 import { type Data, at, same } from "./places";
@@ -15,10 +15,13 @@ interface Answer {
   data: Data;
   notes: Note[];
   problems: Problems;
+  messages: KeyMessage[];
 }
 
 export interface Check {
   notes: Note[];
+  /** Where the key messages of the brief stand in the text. */
+  messages: KeyMessage[];
   problems: Problems;
   /** Why the last change could not be checked. */
   failed: string | null;
@@ -29,7 +32,8 @@ export interface Check {
 /**
  * The notes and the problems of a text while it is edited. The server finds them, a moment after
  * the last change. An answer about an older text is thrown away if a newer one is on its way. What
- * is on the page meanwhile is the part of the last answer that is still true.
+ * is on the page meanwhile is the part of the last answer that is still true. For the key
+ * messages it is the whole last answer.
  */
 export function useCheck(
   campaign: string,
@@ -55,6 +59,7 @@ export function useCheck(
     ? known.filter((note) => holds(note, draft) && !marked(note))
     : (saved?.notes ?? []);
   const problems = draft && answer ? stillWrong(answer, draft) : {};
+  const messages = (draft && answer?.messages) || (saved?.key_messages ?? []);
 
   const latest = useRef({ notes, onNew });
   useEffect(() => {
@@ -75,6 +80,7 @@ export function useCheck(
               data: draft,
               notes: found.notes,
               problems: Object.fromEntries(found.problems.map((p) => [p.path, p.message])),
+              messages: found.key_messages,
             });
           });
           const isNew = (note: Note) =>
@@ -96,9 +102,10 @@ export function useCheck(
 
   return {
     notes,
+    messages,
     problems,
     failed: draft ? failed : null,
-    refuse: (data, found) => setLast({ version, data, notes, problems: found }),
+    refuse: (data, found) => setLast({ version, data, notes, messages, problems: found }),
   };
 }
 

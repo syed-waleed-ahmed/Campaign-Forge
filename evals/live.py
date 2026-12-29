@@ -62,7 +62,7 @@ class Gate:
 
 
 def live_router(
-    settings: Settings, provider: str, gate: Gate, **http_options: Any
+    settings: Settings, provider: str, gate: Gate, *, retries: int = 2, **http_options: Any
 ) -> ProviderRouter:
     """The router of the app for one provider, with ``gate`` before every request.
 
@@ -87,7 +87,7 @@ def live_router(
             api_key=key,
             client=client,
             temperature=settings.temperature,
-            max_retries=2,
+            max_retries=retries,
             strict=settings.strict_schema,
         )
 

@@ -166,6 +166,37 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     Migration(
+        4,
+        "archive, audiences, and the brand of a campaign",
+        (
+            "ALTER TABLE campaigns ADD COLUMN archived_at TEXT",
+            "ALTER TABLE campaigns ADD COLUMN brand_id TEXT",
+            "ALTER TABLE campaigns ADD COLUMN audience_id TEXT",
+            "ALTER TABLE campaigns ADD COLUMN audience_revision INTEGER",
+            """CREATE TABLE audiences (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                profile_json TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX audiences_by_tenant ON audiences (org_id, user_id)",
+            # A brand check that is a run of its own. What it looked at is in the run.
+            """CREATE TABLE brand_checks (
+                run_id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                started_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX brand_checks_by_campaign "
+            "ON brand_checks (org_id, user_id, campaign_id, started_at)",
+        ),
+    ),
+    Migration(
         5,
         "imported results, targets and the landing page",
         (
@@ -211,6 +242,96 @@ MIGRATIONS: tuple[Migration, ...] = (
                 landing_url TEXT NOT NULL,
                 targets_json TEXT NOT NULL
             )""",
+        ),
+    ),
+    Migration(
+        6,
+        "options for a part of a text, and the assistant's conversation",
+        (
+            # 1: the run changed one text on request, so a later run takes no step from it.
+            "ALTER TABLE campaign_runs ADD COLUMN one_text INTEGER NOT NULL DEFAULT 0",
+            """CREATE TABLE text_options (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                run_id TEXT NOT NULL UNIQUE,
+                origin TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                part TEXT NOT NULL,
+                instruction TEXT NOT NULL,
+                artifact_json TEXT NOT NULL,
+                state TEXT NOT NULL,
+                applied_version INTEGER,
+                created_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX text_options_by_item ON text_options (org_id, user_id, item_id, state)",
+            """CREATE TABLE assistant_turns (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                run_id TEXT NOT NULL UNIQUE,
+                question TEXT NOT NULL,
+                about TEXT,
+                state TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                error TEXT,
+                retry_after REAL,
+                refused_json TEXT NOT NULL,
+                unknown_json TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                model TEXT,
+                simulated INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                answered_at TEXT,
+                UNIQUE (campaign_id, number)
+            )""",
+            """CREATE TABLE assistant_proposals (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                turn_id TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                change_json TEXT NOT NULL,
+                state TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                decided_at TEXT,
+                UNIQUE (turn_id, position)
+            )""",
+            "CREATE INDEX assistant_proposals_by_campaign ON assistant_proposals (campaign_id)",
+        ),
+    ),
+    Migration(
+        7,
+        "deliveries to the webhook",
+        (
+            """CREATE TABLE webhook_deliveries (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                campaign_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL,
+                attempts INTEGER NOT NULL,
+                http_status INTEGER,
+                error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                queued_at TEXT NOT NULL,
+                last_attempt_at TEXT,
+                next_attempt_at TEXT
+            )""",
+            "CREATE INDEX webhook_deliveries_by_time "
+            "ON webhook_deliveries (org_id, user_id, created_at, id)",
+            "CREATE INDEX webhook_deliveries_by_text ON webhook_deliveries (item_id, number)",
+            "CREATE INDEX webhook_deliveries_due "
+            "ON webhook_deliveries (next_attempt_at) WHERE status = 'waiting'",
         ),
     ),
 )

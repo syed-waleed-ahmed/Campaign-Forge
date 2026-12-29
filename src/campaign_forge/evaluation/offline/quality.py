@@ -33,8 +33,11 @@ def _fact_check(request: CompletionRequest) -> str:
     )
 
 
-def _brand_tone(request: CompletionRequest) -> str:
-    return json.dumps({"score": 4, "notes": ["Plain and warm, as the profile describes."]})
+def _brand_tone(_: CompletionRequest) -> str:
+    """A score, because an answer needs one, and no word on the rules: they are not judged."""
+    return json.dumps(
+        {"score": 4, "notes": ["Simulated: the offline demo does not judge the texts."]}
+    )
 
 
 def _report_narrative(request: CompletionRequest) -> str:

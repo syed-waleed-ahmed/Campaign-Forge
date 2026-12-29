@@ -32,14 +32,18 @@ const PAGES: Record<string, Page> = {
     install: "Install Campaign Forge to check your own.",
   },
   "/campaigns/:id/content": {
-    note: "Nothing is generated here, and the downloads have the recorded texts without your changes.",
-    install: "Install Campaign Forge to generate texts.",
+    note: "Nothing is generated here. The brand check and the downloads are about the recorded texts, without your changes.",
+    install: "Install Campaign Forge to generate texts, or to ask its assistant about them.",
     works: true,
   },
   "/campaigns/:id/content/:itemId": {
     note: "You can edit, compare, restore and approve this text. New words are not checked here.",
-    install: "Install Campaign Forge to check them.",
+    install: "Install Campaign Forge to check them, to ask a model for a change, or to send the text to another program.",
     works: true,
+  },
+  "/campaigns/:id/content/brand-check": {
+    note: "This is the check of the recorded texts. It does not see what you change.",
+    install: "Install Campaign Forge to check your own.",
   },
   "/campaigns/:id/results": {
     note: "These numbers are sample data, made up for the preview. No real campaign had them.",
@@ -49,6 +53,21 @@ const PAGES: Record<string, Page> = {
   "/runs": { works: true },
   "/runs/:id": { works: true },
   "/runs/:id/steps/:stepId": { works: true },
+  "/audiences/new": {
+    leftOut: "New audience",
+    note: "The preview has one audience, for reading.",
+    install: "Install Campaign Forge to save your own.",
+  },
+  "/brands/new": {
+    leftOut: "New brand",
+    note: "The preview has one brand, for reading.",
+    install: "Install Campaign Forge to add yours, by hand or from its website.",
+  },
+  "/webhook": {
+    leftOut: "Webhook",
+    note: "A webhook sends approved texts to another program, and the preview has no server to do it.",
+    install: "Install Campaign Forge to set one up.",
+  },
   "/settings": {
     leftOut: "Settings",
     note: "Settings belong to a server, and the preview has none.",

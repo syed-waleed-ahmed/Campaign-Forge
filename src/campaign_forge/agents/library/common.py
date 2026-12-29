@@ -27,6 +27,7 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact, ProducedBy
 from ...domain.brand import BRAND_KIND, BrandProfile
 from ...domain.provenance import Claim, Evidence
+from ...domain.refine import CHANGE_INPUT, CHANGE_KIND
 from ...domain.review import (
     PREVIOUS_DRAFT_INPUT,
     REVIEW_FEEDBACK_INPUT,
@@ -38,7 +39,9 @@ from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
-from ..fields import BANNED_TERMS, content_text
+from ..brief_rules import writing_rules
+from ..claims import checked_as, why_unchecked
+from ..fields import BANNED_TERMS, FOR_THE_TEAM, content_text
 from ..schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
@@ -47,7 +50,16 @@ from ..schemas import (
     KEYWORDS_KIND,
     MODELS_BY_KIND,
     POSITIONING_KIND,
+    SEO_PLAN_KIND,
     rule_flags,
+)
+from .refine import (
+    PART_EDIT,
+    PROMPT_VERSION,
+    TASK,
+    PartAnswer,
+    change_request,
+    part_shape,
 )
 
 _WHAT_AND_WHY = ("product_name", "product_description", "target_audience", "goal")
@@ -66,6 +78,14 @@ BRIEF_WITH_TONE = _brief("tone")
 BRIEF_WITH_CHANNELS = _brief("channels")
 BRIEF_WITHOUT_STYLE = _brief()
 OPTIONAL_BRIEF = _brief("tone", "channels", required=False)
+OPTIONAL_BRIEF_WITH_TONE = _brief("tone", required=False)
+
+
+def with_options(brief: InputSpec, *options: str) -> InputSpec:
+    """``brief`` with the optional fields that the agent reads as well (ADR-058)."""
+    return brief.model_copy(update={"fields": (*(brief.fields or ()), *options)})
+
+
 AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND)
 OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
 POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
@@ -77,6 +97,7 @@ OPTIONAL_KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND, required=Fals
 OPTIONAL_BRAND = InputSpec(name="brand", kind=BRAND_KIND, required=False)
 OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
 _FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
+_CHANGE = InputSpec(name=CHANGE_INPUT, kind=CHANGE_KIND, required=False)
 
 #: Characters of the version under revision that go into one request.
 MAX_DRAFT_CHARS = 6000
@@ -84,6 +105,9 @@ MAX_DRAFT_CHARS = 6000
 MAX_SOURCE_CHARS = 6000
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
+
+#: What is written in the language of the brief. Everything else is for the team: English.
+_IN_LANGUAGE = CONTENT_KINDS | {KEYWORDS_KIND, SEO_PLAN_KIND}
 
 
 def product_rule(source: str) -> str:
@@ -118,7 +142,7 @@ def make_spec(
 ) -> AgentSpec:
     if reviewable:
         draft = InputSpec(name=PREVIOUS_DRAFT_INPUT, kind=output_kind, required=False)
-        inputs = (*inputs, _FEEDBACK, draft)
+        inputs = (*inputs, _FEEDBACK, draft, _CHANGE)
     return AgentSpec(
         id=agent_id,
         name=name,
@@ -162,12 +186,16 @@ def framed_brand(inputs: Mapping[str, Artifact]) -> str:
 
 def brand_rule(inputs: Mapping[str, Artifact]) -> str:
     """What a writer must do with the brand profile, or "" when there is none."""
-    if "brand" not in inputs:
+    brand = brand_of(inputs)
+    if brand is None:
         return ""
-    return (
+    rule = (
         " Write in the brand profile's voice, use its preferred terms where they fit, and "
         "never use its banned terms."
     )
+    if brand.disclaimers:
+        rule += " Put its required sentences word for word into the texts that it names."
+    return rule
 
 
 def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:
@@ -280,11 +308,15 @@ def feedback_section(inputs: Mapping[str, Artifact]) -> str:
     )
 
 
-def risk_notes(kind: str, data: Any) -> tuple[str, ...]:
-    """A step note naming the phrases in a content deliverable that need proof (no model call)."""
+def risk_notes(kind: str, data: Any, language: str | None = None) -> tuple[str, ...]:
+    """A step note naming the phrases in a content deliverable that need proof, or saying that
+    no word rules exist for its language (no model call)."""
     if kind not in CONTENT_KINDS:
         return ()
-    phrases = sorted({f.quote.casefold() for f in rule_flags(kind, content_text(data))})
+    text = content_text(data)
+    if unchecked := why_unchecked(checked_as(text, language)):
+        return (f"{unchecked} Read the claims in this text yourself before you publish it.",)
+    phrases = sorted({flag.quote.casefold() for flag in rule_flags(kind, text, language)})
     if not phrases:
         return ()
     return (f"check before publishing: {', '.join(map(repr, phrases))} may need proof",)
@@ -298,6 +330,7 @@ def agent_output(
     notes: Sequence[str] = (),
     claims: tuple[Claim, ...] = (),
     evidence: tuple[Evidence, ...] = (),
+    language: str | None = None,
 ) -> AgentOutput:
     """``value`` as the agent's artifact, with the model calls behind it as provenance."""
     last = responses[-1] if responses else None
@@ -318,6 +351,7 @@ def agent_output(
         claims=claims,
         usage=usage,
         evidence=evidence,
+        language=language,
     )
     return AgentOutput(artifact=artifact, notes=tuple(notes))
 
@@ -335,6 +369,27 @@ class StructuredAgent(ABC):
     @abstractmethod
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         """The user prompt: framed context plus the task."""
+
+    def rules(self, brief: CampaignBrief) -> str:
+        """What the optional fields of the brief ask for, after the task ("" without them)."""
+        team: list[str] = []
+        if self.spec.output_kind in CONTENT_KINDS:
+            team = [name for name in FOR_THE_TEAM if f'"{name}"' in self.shape]
+        return writing_rules(brief, for_the_team=team)
+
+    def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
+        """What the model must return, and the example of it in the prompt. ``given``: the
+        optional fields of the brief that are set, for a contract that depends on one."""
+        return self.output_model, self.shape
+
+    def request(self, inputs: Mapping[str, Artifact]) -> str:
+        """The task with the rules that hold for all of this agent's texts. A changed text and
+        options are asked for with the same words, so no rule is lost there (ADR-061)."""
+        rule = brand_rule(inputs) if self.spec.output_kind in CONTENT_KINDS else ""
+        brief = brief_of(inputs) if "brief" in inputs else None
+        if brief is not None and brief.given():
+            rule += self.rules(brief)
+        return f"{self.task(inputs)}{rule}"
 
     def notes(self, value: Any) -> tuple[str, ...]:
         """Concise, user-facing status notes about the result (never private reasoning)."""
@@ -357,40 +412,64 @@ class StructuredAgent(ABC):
 
         With a brand, a writer is told to follow it, and a banned term is a contract
         violation, so the repair loop asks for a rewrite.
+
+        When a person asked for a change (ADR-061), the draft and the instruction take the
+        place of the feedback. For one part of the text the model returns only that part.
         """
-        rule = ""
-        if self.spec.output_kind in CONTENT_KINDS and (rule := brand_rule(inputs)):
+        spec = self.spec
+        if spec.output_kind in CONTENT_KINDS and brand_rule(inputs):
             validation_context = {
                 **(validation_context or {}),
                 BANNED_TERMS: banned_terms(inputs),
             }
+        given = brief_of(inputs).given() if "brief" in inputs else {}
+        if given:
+            validation_context = {**(validation_context or {}), **given}
+        answer_model, shape = self.contract(given)
+        ending = feedback_section(inputs)
+        metadata: dict[str, str] = {}
+        change = change_request(inputs, spec.output_kind, banned_terms(inputs))
+        edit = change.edit if change else None
+        if change:
+            ending, metadata = change.ending, {"task": TASK}
+            version = f"{spec.prompt_version}+{PROMPT_VERSION}"
+            spec = spec.model_copy(update={"prompt_version": version})
+        if edit:
+            shape, answer_model = part_shape(edit), PartAnswer
+            validation_context = {PART_EDIT: edit}
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
-            f"{self.task(inputs)}{rule}{extra}{feedback_section(inputs)}\n\n"
-            f"Return ONLY a JSON object of this shape:\n{self.shape}"
+            f"{self.request(inputs)}{extra}{ending}\n\n"
+            f"Return ONLY a JSON object of this shape:\n{shape}"
         )
         result = ctx.complete_structured(
-            self.spec,
-            CompletionRequest.from_prompts(system, user),
-            self.output_model,
+            spec,
+            CompletionRequest.from_prompts(system, user, metadata=metadata),
+            answer_model,
             validation_context=validation_context,
         )
         value = result.value
+        if edit and isinstance(value, PartAnswer):
+            value = edit.put(value.item)
         claims_fn = getattr(value, "claims", None)
         claims: tuple[Claim, ...] = claims_fn() if callable(claims_fn) else ()
         cited = {eid for claim in claims for eid in claim.evidence_ids}
         all_notes = [*notes, *self.notes(value)]
-        if left_out := getattr(value, "left_out", []):
+        if (left_out := getattr(value, "left_out", [])) and not edit:
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
-        all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json")))
+        language = given.get("language") if spec.output_kind in _IN_LANGUAGE else None
+        if change and (edit or not language):  # one new email does not translate the others
+            language = inputs[PREVIOUS_DRAFT_INPUT].language
+        all_notes.extend(risk_notes(spec.output_kind, value.model_dump(mode="json"), language))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         output = agent_output(
-            self.spec,
+            spec,
             value,
             result.responses,
             notes=all_notes,
             claims=claims,
             evidence=tuple(e for e in evidence if e.id in cited),
+            language=language,
         )
         return output.model_copy(update={"complete": not left_out})

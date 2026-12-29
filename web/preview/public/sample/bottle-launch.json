@@ -6,14 +6,28 @@
     "brief": {
       "product_name": "EcoSip bottle",
       "product_description": "A steel bottle for water, coffee and tea. It has a double wall, holds 500 ml and keeps drinks cold for 24 hours or hot for 12. It comes apart into four pieces, the lid too, and all of them go in the dishwasher.",
-      "target_audience": "People who buy a coffee or a bottle of water on the way to work",
+      "target_audience": "People who buy a coffee or a bottle of water on the way to work.\nCriteria: Travel to work at least three days a week; Order things online.\nThe regular at the station: Buys a coffee before the train, always at the same counter.",
       "goal": "500 orders from the online shop in the first six weeks",
       "tone": "Plain and friendly, a little dry",
       "channels": [
         "email",
         "instagram",
         "google search"
-      ]
+      ],
+      "objective": "sales",
+      "budget": {
+        "amount": 6000,
+        "currency": "EUR"
+      },
+      "duration_weeks": 6,
+      "key_messages": [
+        "Water stays cold for 24 hours",
+        "All of it goes in the dishwasher"
+      ],
+      "exclusions": [
+        "eco-friendly"
+      ],
+      "language": "en"
     }
   },
   "content": [
@@ -46,7 +60,9 @@
               "Clicks to the product page",
               "Orders"
             ],
-            "share_percent": 40
+            "share_percent": 40,
+            "budget_weight": 0,
+            "budget_amount": 0
           },
           {
             "channel": "instagram",
@@ -55,7 +71,9 @@
             "kpis": [
               "Visits to the product page"
             ],
-            "share_percent": 40
+            "share_percent": 40,
+            "budget_weight": 6,
+            "budget_amount": 3600
           },
           {
             "channel": "google search",
@@ -65,7 +83,9 @@
               "Orders",
               "Cost of an order"
             ],
-            "share_percent": 20
+            "share_percent": 20,
+            "budget_weight": 4,
+            "budget_amount": 2400
           }
         ],
         "phases": [
@@ -89,7 +109,11 @@
               "Stop the weaker ad of each pair"
             ]
           }
-        ]
+        ],
+        "budget": {
+          "amount": 6000,
+          "currency": "EUR"
+        }
       },
       "claims": [],
       "evidence": [],
@@ -99,8 +123,10 @@
         "prompt_version": "2",
         "provider": "fake",
         "model": "fake-model",
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": null
     },
     {
       "name": "copy",
@@ -132,8 +158,10 @@
         "prompt_version": "0",
         "provider": null,
         "model": null,
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
     },
     {
       "name": "ads",
@@ -176,7 +204,7 @@
             "platform": "google search",
             "headline": "Steel bottle, cold for 24 h",
             "primary_text": "For people who want cold water at four in the afternoon.",
-            "description": "Comes apart into four pieces. We deliver to [countries]. 32 EUR.",
+            "description": "The perfect bottle for the way to work. We deliver to [countries]. 32 EUR.",
             "call_to_action": "Order now",
             "warnings": []
           }
@@ -191,8 +219,10 @@
         "prompt_version": "0",
         "provider": null,
         "model": null,
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
     },
     {
       "name": "social",
@@ -206,7 +236,7 @@
       "created_at": "2026-10-29T11:30:00+00:00",
       "kind": "content.social@1",
       "data": {
-        "weeks": 2,
+        "weeks": 4,
         "posts": [
           {
             "platform": "instagram",
@@ -286,8 +316,10 @@
         "prompt_version": "0",
         "provider": null,
         "model": null,
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
     },
     {
       "name": "email",
@@ -308,7 +340,7 @@
             "purpose": "Say what it is",
             "subject": "Cold till tomorrow, hot till tonight",
             "preview_text": "A steel bottle for the way to work.",
-            "body": "Hello,\n\nwe have a new bottle. It is called EcoSip, and it is for the way to work.\n\nWater stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it at home at seven, and it is still good at four.\n\nIt is made of steel, holds 500 ml and costs 32 EUR.",
+            "body": "Hello,\n\nwe have a new bottle. It is called EcoSip, and it is for the way to work.\n\nWater stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it at home at seven, and it is still good at four.\n\nIt is made of steel, holds 500 ml and costs 32 EUR.\n\nQuestions? Just answer this email.",
             "call_to_action": "See the bottle",
             "warnings": []
           },
@@ -317,7 +349,7 @@
             "purpose": "Answer the question about cleaning",
             "subject": "Four pieces, one dishwasher",
             "preview_text": "How to clean it. This is a short email.",
-            "body": "Hello,\n\nmost people stop using a bottle because it is hard to clean. So this one comes apart.\n\nThere are four pieces, and the lid is one of them. All four go in the dishwasher. In the morning you put them back together and fill in your coffee.\n\nThat is all there is to say about it.",
+            "body": "Hello,\n\nmost people stop using a bottle because it is hard to clean. So this one comes apart.\n\nThere are four pieces, and the lid is one of them. All four go in the dishwasher. In the morning you put them back together and fill in your coffee.\n\nThat is all there is to say about it.\n\nQuestions? Just answer this email.",
             "call_to_action": "See the four pieces",
             "warnings": []
           },
@@ -326,7 +358,7 @@
             "purpose": "Ask for the order",
             "subject": "Coffee from home, on Monday",
             "preview_text": "What the bottle costs, and what it does.",
-            "body": "Hello,\n\nif you order this week, you can take your own coffee to work soon.\n\nThe EcoSip bottle costs 32 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.\n\nIf it is not for you, that is fine too. This is the last email about it.",
+            "body": "Hello,\n\nif you order this week, you can take your own coffee to work soon.\n\nThe EcoSip bottle costs 32 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.\n\nIf it is not for you, that is fine too. This is the last email about it.\n\nQuestions? Just answer this email.",
             "call_to_action": "Order your bottle",
             "warnings": []
           }
@@ -340,8 +372,10 @@
         "prompt_version": "0",
         "provider": null,
         "model": null,
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
     },
     {
       "name": "visuals",
@@ -401,8 +435,10 @@
         "prompt_version": "2",
         "provider": "fake",
         "model": "fake-model",
-        "fallback_from": null
-      }
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": null
     }
   ]
 }

@@ -3,14 +3,15 @@ import {
   QueryCache,
   QueryClient,
   keepPreviousData,
-  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, type Campaign, type Extent, api, isSignedOut } from "./client";
+import { ApiError, type Campaign, type Extent, type Run, api, isSignedOut } from "./client";
 
 /** How often a list asks for news while a run is executing. */
 export const POLL_MS = 3000;
+/** How often the assistant's panel asks for an answer that is being written. */
+const ANSWER_MS = 2000;
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page
@@ -44,6 +45,16 @@ export const keys = {
   plan: (id: string, revision: number, extent: Extent) => ["campaign", id, "plan", revision, extent],
   versions: (id: string, item: string, newest: number) => ["campaign", id, "versions", item, newest],
   content: (id: string, item: string, version: number) => ["content", id, item, version],
+  refinable: (id: string, item: string, newest: number, run: Run | null) => [
+    "campaign",
+    id,
+    "refinable",
+    item,
+    newest,
+    run?.id,
+    run?.status,
+  ],
+  assistant: (id: string) => ["campaign", id, "assistant"],
   comparison: (id: string, item: string, old: number, newer: number) => [
     "comparison",
     id,
@@ -61,19 +72,9 @@ export function useCampaignTypes() {
   return useQuery({ queryKey: ["types"], queryFn: api.types, staleTime: Infinity });
 }
 
-export function useCampaigns() {
-  return useInfiniteQuery({
-    queryKey: keys.campaigns,
-    queryFn: ({ pageParam }) => api.campaigns(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.next,
-    refetchInterval: (query) =>
-      query.state.data?.pages.some((page) =>
-        page.campaigns.some((c) => c.run_status === "running" || c.run_status === "starting"),
-      )
-        ? POLL_MS
-        : false,
-  });
+/** What the optional fields of a brief can be. */
+export function useBriefOptions() {
+  return useQuery({ queryKey: ["brief-options"], queryFn: api.briefOptions, staleTime: Infinity });
 }
 
 export function useCampaign(id: string, enabled = true) {
@@ -84,8 +85,15 @@ export function useCampaign(id: string, enabled = true) {
 export function useStoreCampaign() {
   const client = useQueryClient();
   return (campaign: Campaign) => {
+    // The notes on a text depend on the brand of its campaign.
+    const before = client.getQueryData<Campaign>(keys.campaign(campaign.id));
+    if (before && before.brand?.id !== campaign.brand?.id) {
+      void client.invalidateQueries({ queryKey: ["content", campaign.id] });
+    }
     client.setQueryData(keys.campaign(campaign.id), campaign);
     void client.invalidateQueries({ queryKey: keys.campaigns });
+    // The notes on a text name what the brief excludes, so they are asked for again.
+    void client.invalidateQueries({ queryKey: ["content", campaign.id] });
   };
 }
 
@@ -123,5 +131,23 @@ export function useComparison(campaign: string, item: string, old: number, newer
     queryKey: keys.comparison(campaign, item, old, newer),
     queryFn: () => api.compare(campaign, item, old, newer),
     staleTime: Infinity,
+  });
+}
+
+/** What can be asked for in a text. `run` is the campaign's last run, if it was for this text. */
+export function useRefinable(campaign: string, item: string, newest: number, run: Run | null) {
+  return useQuery({
+    queryKey: keys.refinable(campaign, item, newest, run),
+    queryFn: () => api.refinable(campaign, item),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAssistant(campaign: string) {
+  return useQuery({
+    queryKey: keys.assistant(campaign),
+    queryFn: () => api.assistant(campaign),
+    refetchInterval: (query) =>
+      query.state.data?.turns.at(-1)?.state === "working" ? ANSWER_MS : false,
   });
 }

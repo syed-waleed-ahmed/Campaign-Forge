@@ -22,9 +22,9 @@ from .figures import Figure, agrees, find_figures, find_quantities, read_value, 
 from .properties import Property, not_given
 from .rewrite import Change, rewritten
 
-#: The fields of the brief that describe what is sold. The goal is not among them: "sell 500
-#: bottles by June" is nobody's fact yet.
-BRIEF_FIELDS = ("product_name", "product_description", "target_audience")
+#: The fields of the brief whose figures the texts may state: what is sold, and what the texts
+#: must say. The goal is not among them: "sell 500 bottles by June" is nobody's fact yet.
+BRIEF_FIELDS = ("product_name", "product_description", "target_audience", "key_messages")
 #: Fields of a deliverable that nobody publishes, and hashtags, which are no sentences.
 _NOT_PUBLISHED = frozenset({"purpose", "source", "target_keyword", "hashtags"})
 #: How much of the text around an old value is shown.
@@ -47,7 +47,11 @@ _ASK_FOR = {
 
 
 def published_fields(data: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
-    """The texts of a deliverable that people will read, each with its place."""
+    """The texts of a deliverable that people will read, each with its place.
+
+    Also the idea for a picture, unlike ``agents.fields.fields_for_readers``: an old price in it
+    ends up in the picture.
+    """
     for path, text in content_fields(data):
         if not _NOT_PUBLISHED.intersection(path.split(".")):
             yield path, text
@@ -120,7 +124,7 @@ class FactSheet:
         brief = brief or BriefDraft()
         self.given = _given(brief, dates or CampaignDates())
         self._words = (
-            *(getattr(brief, name) for name in BRIEF_FIELDS),
+            *(text for _, text in _texts(brief)),
             *(f"{fact.label} {fact.value}" for fact in self.facts),
         )
         self._claims = [_phrase(f.value) for f in self.facts if f.kind is FactKind.CLAIM]
@@ -178,9 +182,12 @@ class FactSheet:
         found += self._old_claims(text)
         return sorted(found, key=lambda finding: finding.start)
 
-    def properties(self, text: str, accepted: Collection[str] = ()) -> list[Property]:
+    def properties(
+        self, text: str, accepted: Collection[str] = (), *, english: bool = True
+    ) -> list[Property]:
         """The absolute properties in ``text`` that neither the brief nor a fact has."""
-        return [found for found in not_given(text, self._words) if found.key not in accepted]
+        found = not_given(text, self._words, english=english)
+        return [item for item in found if item.key not in accepted]
 
     def from_brief(self, text: str, accepted: Collection[str] = ()) -> list[Figure]:
         """The figures in ``text`` that the brief backs and the fact sheet does not have."""
@@ -224,11 +231,15 @@ class FactSheet:
     # ------------------------------------------------------------------ #
     # Notes
     # ------------------------------------------------------------------ #
-    def notes(self, data: Mapping[str, Any], accepted: Collection[str] = ()) -> list[TextNote]:
+    def notes(
+        self, data: Mapping[str, Any], accepted: Collection[str] = (), *, english: bool = True
+    ) -> list[TextNote]:
+        """``english``: whether the text is in English (see :func:`.properties.find_properties`)."""
         notes = []
         for path, text in published_fields(data):
             notes += [self.note(path, finding) for finding in self.check(text, accepted)]
-            notes += [property_note(path, found) for found in self.properties(text, accepted)]
+            found = self.properties(text, accepted, english=english)
+            notes += [property_note(path, item) for item in found]
         return notes
 
     def note(self, path: str, finding: Finding) -> TextNote:
@@ -327,12 +338,24 @@ def _changes(figure: Figure, former: Figure, value: Figure) -> dict[int, Change]
     }
 
 
+def described(brief: BriefDraft) -> dict[str, Any]:
+    """The fields of the brief whose figures count as facts."""
+    return brief.model_dump(include=set(BRIEF_FIELDS))
+
+
+def _texts(brief: BriefDraft) -> Iterator[tuple[str, str]]:
+    """Those fields as single texts, each with its name. The key messages are several."""
+    for name, value in described(brief).items():
+        for _, text in content_fields({name: value}):
+            yield name, text
+
+
 def _given(brief: BriefDraft, dates: CampaignDates) -> list[Known]:
     """The figures in the brief and the dates of the campaign. Nobody has to type them again."""
     found = [
         Known("brief", name, figure)
-        for name in BRIEF_FIELDS
-        for figure in find_figures(getattr(brief, name))
+        for name, text in _texts(brief)
+        for figure in find_figures(text)
     ]
     for label, day in (("start", dates.start), ("end", dates.end)):
         if day is not None:

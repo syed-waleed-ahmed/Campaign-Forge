@@ -158,7 +158,16 @@
     "game-changing",
     "cheap"
    ],
-   "visual_style": "Natural light, real people, uncluttered backgrounds."
+   "visual_style": "Natural light, real people, uncluttered backgrounds.",
+   "disclaimers": [
+    {
+     "text": "Bulb sold separately.",
+     "required_in": [
+      "ads",
+      "email"
+     ]
+    }
+   ]
   },
   "content.ads@1": {
    "variants": [
@@ -890,7 +899,20 @@
     "tiktok",
     "email",
     "blog"
-   ]
+   ],
+   "objective": "sales",
+   "budget": {
+    "amount": 5000,
+    "currency": "EUR"
+   },
+   "duration_weeks": 4,
+   "key_messages": [
+    "Folds flat to the size of a book"
+   ],
+   "exclusions": [
+    "study smarter"
+   ],
+   "language": "it"
   },
   "input.sources@1": {
    "documents": [
@@ -903,6 +925,22 @@
      "content": "channel,impressions,clicks,conversions,spend,revenue\nInstagram,10000,250,10,120.50,600\nEmail,5000,400,30,0,1500"
     }
    ]
+  },
+  "input.text_change@1": {
+   "item_id": "itm-1",
+   "version": 1,
+   "part": "",
+   "instruction": "Shorter, and mention the 2-year warranty."
+  },
+  "input.campaign_question@1": {
+   "question": "Which texts follow the old brief?",
+   "context": [
+    {
+     "label": "campaign brief",
+     "text": "Tone: calm and factual"
+    }
+   ],
+   "summarise": true
   }
  },
  "answers": {
@@ -927,6 +965,105 @@
      "heading": "Before you buy",
      "points": [
       "Check the return period"
+     ]
+    }
+   ]
+  },
+  "BudgetedPlan": {
+   "objectives": [
+    "Grow awareness of Lumo Fold"
+   ],
+   "kpis": [
+    "reach",
+    "conversion rate"
+   ],
+   "channels": [
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "google ads",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "linkedin",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "x",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "tiktok",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "email",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "blog",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    }
+   ],
+   "phases": [
+    {
+     "name": "Launch",
+     "weeks": 2,
+     "focus": "Awareness",
+     "activities": [
+      "Announce"
+     ]
+    },
+    {
+     "name": "Sustain",
+     "weeks": 2,
+     "focus": "Conversion",
+     "activities": [
+      "Retarget"
      ]
     }
    ]
@@ -1025,6 +1162,27 @@
    "score": 4,
    "notes": [
     "Calm, as described."
+   ],
+   "rules": [
+    {
+     "number": 1,
+     "kept": true,
+     "reason": "It opens with the dimmer."
+    }
+   ]
+  },
+  "WrittenProfile": {
+   "name": "Lumo Fold",
+   "voice": "Lumo Fold speaks plainly and warmly, like a friend who knows the product."
+  },
+  "AssistantReply": {
+   "answer": "All of them follow the brief.",
+   "proposals": [],
+   "summary": "The user asked about old texts."
+  },
+  "OptionsAnswer": {
+   "options": [
+    "Another one"
    ]
   }
  },

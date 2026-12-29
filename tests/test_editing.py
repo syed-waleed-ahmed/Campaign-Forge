@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from campaign_forge.agents.fields import COMPUTED_FIELDS
+from campaign_forge.agents.fields import COMPUTED_FIELDS, FOR_THE_TEAM
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
@@ -33,13 +33,14 @@ from campaign_forge.agents.schemas import (
 from campaign_forge.api.v2.models import LimitsInfo
 from campaign_forge.config import Settings
 from campaign_forge.domain import Artifact, Scope
+from campaign_forge.domain.brief import Budget
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.exceptions import EditProblem, InvalidEditError, NotFoundError
 from campaign_forge.orchestration.edits import edited_artifact
 from campaign_forge.services import Platform
 from campaign_forge.services.campaigns import ADOPTED_KINDS, Content
 from campaign_forge.services.compare import compare
-from campaign_forge.services.limits import CaseLimit, TextLimits, text_limits
+from campaign_forge.services.limits import CaseLimit, TextLimits, limits_of, text_limits
 from campaign_forge.storage import CampaignStore, Database, Output
 
 from .agent_helpers import artifact, offline_answer
@@ -75,6 +76,19 @@ def text_of(kind: str) -> Artifact:
     return artifact(kind, MODELS_BY_KIND[kind].model_validate(answer))
 
 
+def plan_with_a_budget() -> Artifact:
+    """A plan as the model gives it when the brief has a budget, which code divides."""
+    answer = offline_answer(AGENTS[PLAN_KIND])
+    (first,) = answer["channels"]
+    answer["channels"] = [
+        {**first, "budget_weight": 6},
+        {**first, "channel": "instagram", "budget_weight": 3},
+        {**first, "channel": "referrals", "budget_weight": 0},
+    ]
+    brief = {"budget": Budget(amount=5000, currency="EUR")}
+    return artifact(PLAN_KIND, MODELS_BY_KIND[PLAN_KIND].model_validate(answer, context=brief))
+
+
 def changed(text: Artifact, path: str, value: Any) -> dict[str, Any]:
     """The data of ``text`` with another value at ``path``."""
     data: dict[str, Any] = json.loads(json.dumps(text.data))
@@ -104,7 +118,7 @@ def first(path: str) -> str:
 # --------------------------------------------------------------------------- #
 # Limits
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("kind", [*KINDS, "with a budget"])
 def test_every_field_of_a_text_has_a_rule_or_is_computed(kind: str) -> None:
     def paths(value: Any, path: str) -> Iterator[str]:
         if path:
@@ -117,9 +131,12 @@ def test_every_field_of_a_text_has_a_rule_or_is_computed(kind: str) -> None:
             for part in value:
                 yield from paths(part, f"{path}[]")
 
-    rules = text_limits(kind).fields
+    text = plan_with_a_budget() if kind == "with a budget" else text_of(kind)
+    rules = limits_of(text).fields
     containers = {path.rpartition(".")[0] for path in rules}
-    assert set(paths(text_of(kind).data, "")) == set(rules) | (containers - {""})
+    # A plan without a budget has no use for the weights that would divide it.
+    unused = set() if text.data.get("budget") else {"channels[].budget_weight"}
+    assert set(paths(text.data, "")) - unused == set(rules) | (containers - {""})
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -208,12 +225,19 @@ def test_the_form_in_the_web_app_is_tested_with_the_current_contracts() -> None:
     """After a change of a contract, run this test once with CF_WRITE_FIXTURES=1."""
     texts = {}
     for kind in KINDS:
-        limits = LimitsInfo.model_validate(text_limits(kind), from_attributes=True)
-        texts[kind] = {"data": text_of(kind).data, "limits": limits.model_dump(mode="json")}
+        text = plan_with_a_budget() if kind == PLAN_KIND else text_of(kind)
+        limits = LimitsInfo.model_validate(limits_of(text), from_attributes=True)
+        texts[kind] = {"data": text.data, "limits": limits.model_dump(mode="json")}
     current = json.dumps(texts, indent=1) + "\n"
     if os.environ.get("CF_WRITE_FIXTURES"):
         WEB_TEXTS.write_text(current, encoding="utf-8", newline="\n")
     assert WEB_TEXTS.read_text(encoding="utf-8") == current, "run with CF_WRITE_FIXTURES=1"
+
+
+def test_the_form_marks_the_same_fields_as_being_for_the_team() -> None:
+    form = (WEB_TEXTS.parents[2] / "lib" / "forms.ts").read_text(encoding="utf-8")
+    marked = re.findall(r'name: "(\w+)",(?:(?!name: ")[^{}])*?team: true', form)
+    assert set(marked) == set(FOR_THE_TEAM) and form.count("team: true") == len(FOR_THE_TEAM)
 
 
 def test_recommended_lengths_and_kinds_without_a_contract() -> None:
@@ -286,6 +310,22 @@ def test_values_from_code_are_computed_again_and_never_lost() -> None:
     kept = Artifact(kind=ADS_KIND, data=left_out, produced_by=ads.produced_by)
     edited = edited_artifact(kept, changed(kept, "variants.0.headline", "New"))
     assert edited.data["left_out"] == ["Meta ad: too long"]
+
+
+def test_a_person_can_divide_the_budget_in_another_way_but_not_change_it() -> None:
+    plan = plan_with_a_budget()
+    amounts = [channel["budget_amount"] for channel in plan.data["channels"]]
+    assert amounts == [3333, 1667, 0]
+    data = changed(plan, "channels.0.budget_weight", 3)
+    data["budget"]["amount"] = 9
+    edited = edited_artifact(plan, data).data
+    assert edited["budget"] == {"amount": 5000, "currency": "EUR"}
+    assert edited["channels"][0]["budget_amount"] == edited["channels"][1]["budget_amount"] == 2500
+    nothing = changed(plan, "channels.0.budget_weight", None)
+    assert list(problems(plan, nothing)) == ["channels.0.budget_weight"]
+    plain = text_of(PLAN_KIND)
+    added = {**plain.data, "budget": {"amount": 9, "currency": "EUR"}}
+    assert set(problems(plain, added)) == {"budget.amount", "budget.currency"}
 
 
 def test_a_comparison_shows_what_a_person_changed_and_not_what_follows_from_it() -> None:

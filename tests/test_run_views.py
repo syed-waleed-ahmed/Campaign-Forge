@@ -22,6 +22,7 @@ from campaign_forge.core import InputSpec, RunContext
 from campaign_forge.core.events import Event, EventType
 from campaign_forge.domain import Artifact, Scope
 from campaign_forge.exceptions import QuotaExhaustedError, RunNotFoundError, RunStateError
+from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import RunRecord, RunStatus, StepStatus, WorkflowEngine
 from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.state import MAX_EVENTS
@@ -283,6 +284,41 @@ def test_a_text_of_a_campaign_names_its_version(client: TestClient, platform: Pl
     assert texts["Email sequence"] == {"id": email["id"], "version": 1}
 
 
+def test_a_change_of_one_text_is_a_run_with_its_campaign(
+    client: TestClient, platform: Platform
+) -> None:
+    body = {"name": "Summer", "workflow": "email-sequence", "brief": BRIEF}
+    campaign = client.post("/api/v2/campaigns", json=body, headers=A).json()
+    url = f"/api/v2/campaigns/{campaign['id']}"
+    client.post(f"{url}/generate", json={"revision": 1}, headers=A)
+    assert platform.runs.wait(30)
+    email = next(c for c in _get(client, url)["content"] if c["name"] == "email")
+    text = f"{url}/content/{email['id']}"
+    change = {"base_version": 1, "instruction": "Shorter", "part": "emails.1"}
+    client.post(f"{text}/refine", json=change, headers=A)
+    assert platform.runs.wait(30)
+    client.post(f"{text}/options", json={"base_version": 2, "part": "emails.0"}, headers=A)
+    assert platform.runs.wait(30)
+
+    options, changed, _ = _get(client, RUNS)["runs"]
+    for run in (options, changed):
+        assert run["campaign"] == {"id": campaign["id"], "name": "Summer"}
+        assert (run["status"], run["steps_done"], run["steps_total"]) == ("completed", 1, 1)
+        assert run["llm_calls"] == 1
+    assert (options["workflow"], changed["workflow"]) == (
+        "Options for Email sequence",
+        "Change of Email sequence",
+    )
+    (step,) = _get(client, f"{RUNS}/{changed['id']}")["steps"]
+    assert step["name"] == "Email marketing"
+    assert step["result"]["text"] == {"id": email["id"], "version": 2}
+    (step,) = _get(client, f"{RUNS}/{options['id']}")["steps"]
+    assert (step["result"]["title"], step["result"]["text"]) == ("Options", None)
+    html = _get(client, f"{RUNS}/{options['id']}/steps/{step['id']}")["html"]
+    assert "<h3>Option 3</h3>" in html and "<strong>Preview text:</strong>" in html
+    assert "<code" not in html
+
+
 # --------------------------------------------------------------------------- #
 # Approving
 # --------------------------------------------------------------------------- #
@@ -323,6 +359,26 @@ def test_a_person_edits_and_approves_a_waiting_step(client: TestClient, platform
     assert ads["step"]["detail"] == "Shorter" and not ads["can_decide"]
     again = client.post(f"{url}/steps/ads/approve", json={}, headers=A)
     _error(again, 409, "conflict")
+
+
+def test_a_waiting_result_has_its_language_and_the_limits_of_its_budget(
+    client: TestClient, platform: Platform
+) -> None:
+    definition = get_template("full-campaign")
+    steps = [s.model_copy(update={"approval": s.id == "strategy"}) for s in definition.steps]
+    gated = definition.model_copy(update={"steps": tuple(steps)})
+    options = {"language": "it", "budget": {"amount": 5000, "currency": "EUR"}}
+    brief = CampaignBrief.model_validate({**EXAMPLE_BRIEF.model_dump(mode="json"), **options})
+    platform.engine.start(gated, {"brief": brief}, scope=MINE, run_id="run-1")
+    url = f"{RUNS}/run-1/steps"
+    plan = _get(client, f"{url}/strategy")
+    assert plan["can_decide"] and plan["data"]["budget"] == options["budget"]
+    assert "channels[].budget_weight" in plan["limits"]["fields"]
+    assert plan["language"] is None  # it is for the team, in English
+    answer = client.post(f"{url}/strategy/approve", json={"data": plan["data"]}, headers=A)
+    assert answer.status_code == 202, answer.text
+    assert platform.runs.wait(30)
+    assert _get(client, f"{url}/email")["language"] == "it"
 
 
 def test_a_rejection_ends_the_run_and_keeps_its_results(

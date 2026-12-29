@@ -118,7 +118,9 @@ class Desk {
     const from = this.newest(text.path);
     const kept = inOrder(from.kind, data);
     const edited = { ...from, data: kept };
-    return this.add(text, { ...edited, html: readable(edited) }, "edited", note);
+    // Where the key messages stand now is for the server to say. The notes are looked at below.
+    const unknown = { key_messages: [], html: readable(edited) };
+    return this.add(text, { ...edited, ...unknown }, "edited", note);
   }
 
   private restore(text: Text, number: number): Content {
@@ -213,6 +215,7 @@ class Desk {
               origin,
               simulated,
               outdated: newest.outdated,
+              outdated_by: newest.outdated_by,
               review: newest.review,
               updated_at: created_at,
             }
@@ -220,16 +223,19 @@ class Desk {
       ),
     }));
     const id = text.campaign.replace("/campaigns/", "");
-    this.update<CampaignList>("/campaigns", (list) => ({
-      ...list,
-      campaigns: list.campaigns.map((campaign) =>
-        campaign.id === id ? { ...campaign, updated_at: at } : campaign,
-      ),
-    }));
+    for (const key of [...this.answers.keys()].filter((key) => /^\/campaigns(\?|$)/.test(key))) {
+      this.update<CampaignList>(key, (list) => ({
+        ...list,
+        campaigns: list.campaigns.map((campaign) =>
+          campaign.id === id ? { ...campaign, updated_at: at } : campaign,
+        ),
+      }));
+    }
     this.update<{ entries: Activity[] }>(`${text.campaign}/activity`, (page) => {
       const [last] = page.entries;
       const nothing = { run_id: null, status: null, open_points: null, fields: [] };
-      const entry = { ...nothing, fact: null, before: null, after: null, by: "person" as const };
+      const none = { fact: null, before: null, after: null, copy_of: null };
+      const entry = { ...nothing, ...none, by: "person" as const };
       const now = { ...entry, id: (last?.id ?? 0) + 1, at, kind, item_id: text.id, version, note };
       return { ...page, entries: [now, ...page.entries] };
     });

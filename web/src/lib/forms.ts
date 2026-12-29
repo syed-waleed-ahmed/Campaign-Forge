@@ -11,6 +11,10 @@ interface Named {
   name: string;
   label: string;
   hint?: string;
+  /** Only the team reads it. It is in English, whatever the language of the text is. */
+  team?: boolean;
+  /** Only a text that has this one too has the field. */
+  given?: string;
 }
 
 export type Leaf = Named &
@@ -37,7 +41,8 @@ export type Leaf = Named &
     | { part: "platform" }
     /** A list of short words in one field. */
     | { part: "words"; separator: string; optional?: boolean }
-    /** The share of the effort that the server computes from all weights. */
+    /** A part of a whole that the server computes from all weights: of the effort in percent, or
+     * of the budget. */
     | { part: "share"; from: string }
   );
 
@@ -144,12 +149,13 @@ export const FORMS: Record<string, Part[]> = {
           name: "visual_idea",
           label: "Idea for the picture (not part of the post)",
           rows: 2,
+          team: true,
         },
       ],
     },
   ],
   "content.email_sequence@1": [
-    { part: "text", name: "name", label: "Name of the sequence" },
+    { part: "text", name: "name", label: "Name of the sequence", team: true },
     {
       part: "items",
       name: "emails",
@@ -165,7 +171,7 @@ export const FORMS: Record<string, Part[]> = {
         { part: "text", name: "preview_text", label: "Preview text", optional: true },
         { part: "text", name: "body", label: "Body", rows: 10 },
         CALL_TO_ACTION,
-        { part: "text", name: "purpose", label: "Purpose (not part of the email)" },
+        { part: "text", name: "purpose", label: "Purpose (not part of the email)", team: true },
       ],
     },
   ],
@@ -268,7 +274,7 @@ export const FORMS: Record<string, Part[]> = {
     },
   ],
   "content.repurposed@1": [
-    { part: "text", name: "source", label: "Made from" },
+    { part: "text", name: "source", label: "Made from", team: true },
     {
       part: "items",
       name: "pieces",
@@ -342,6 +348,24 @@ export const FORMS: Record<string, Part[]> = {
                 { part: "text", name: "channel", label: "Channel" },
                 { part: "number", name: "weight", label: "Weight" },
                 { part: "share", name: "share_percent", label: "Share of the effort", from: "weight" },
+              ],
+            },
+            {
+              part: "row",
+              parts: [
+                {
+                  part: "number",
+                  name: "budget_weight",
+                  label: "Weight in the budget",
+                  given: "budget",
+                },
+                {
+                  part: "share",
+                  name: "budget_amount",
+                  label: "Share of the budget",
+                  from: "budget_weight",
+                  given: "budget",
+                },
               ],
             },
             { part: "text", name: "role", label: "Role", rows: 2 },
@@ -439,11 +463,17 @@ function small(label: string): string {
   return /^[A-Z][A-Z]/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
 
-/** A new item for a list, with everything that its form asks for. */
-export function blankItem(items: Items, list: unknown[]): Data {
+/** Whether a text has the field of a form. */
+export function has(data: Data, part: Part): boolean {
+  if (part.part === "row") return part.parts.some((leaf) => has(data, leaf));
+  return !("given" in part && part.given) || Boolean(data[part.given]);
+}
+
+/** A new item for a list of a text, with everything that its form asks for. */
+export function blankItem(items: Items, list: unknown[], data: Data): Data {
   const last = list[list.length - 1] as Data | undefined;
   const item: Data = {};
-  for (const part of named(items.parts)) {
+  for (const part of named(items.parts).filter((part) => has(data, part))) {
     if (items.carry?.includes(part.name) && last) {
       item[part.name] = last[part.name];
       continue;

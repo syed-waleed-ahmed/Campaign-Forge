@@ -188,6 +188,7 @@ export function Editor({
           data,
           saved: saved.data,
           limits: saved.limits,
+          lang: saved.language ?? undefined,
           problems,
           notes: check.notes,
           tried,

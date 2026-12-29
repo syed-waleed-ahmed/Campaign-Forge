@@ -13,7 +13,9 @@ from campaign_forge.agents.library import LIBRARY_AGENTS, CriticAgent
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
 from campaign_forge.config import AgentRoute, isolated_settings
 from campaign_forge.core import AgentOutput, AgentSpec, InputSpec
+from campaign_forge.core.agent import visible
 from campaign_forge.domain import Artifact, ProducedBy
+from campaign_forge.domain.brief import Budget, Objective
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
 from campaign_forge.exceptions import RateLimitedError
 from campaign_forge.models import CampaignBrief
@@ -30,7 +32,7 @@ from campaign_forge.orchestration import (
     fingerprint,
     get_template,
 )
-from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key, visible
+from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key
 from campaign_forge.providers import BUILTIN_PROFILES, FakeProvider, ModelClass, ProviderRouter
 from campaign_forge.tools import ToolBox
 
@@ -56,28 +58,43 @@ MARKED: dict[str, Any] = {
     "goal": "marked goal",
     "tone": "marked tone",
     "channels": ["marked channel", "email"],
+    "objective": "leads",
+    "budget": {"amount": 4321, "currency": "CHF"},
+    "duration_weeks": 7,
+    "key_messages": ["marked message"],
+    "exclusions": ["marked exclusion"],
+    "language": "eu",
 }
 _STYLE = {"tone", "channels"}
+_OPTIONS = {"objective", "budget", "duration_weeks", "key_messages", "exclusions", "language"}
+_FOR_THE_PLAN = {"budget", "duration_weeks"}
 #: The fields that an agent does not read, on purpose. The others are declared.
 NOT_READ: dict[str, set[str]] = {
-    "audience_research": _STYLE,
-    "market_research": _STYLE,
-    "competitor_research": _STYLE,
-    "positioning": _STYLE,
-    "keyword_research": _STYLE,
-    "seo_content_planner": _STYLE,
-    "marketing_strategist": {"tone"},
-    "funnel_strategist": {"tone"},
-    "growth_strategist": {"tone"},
-    "experiment_designer": {"tone"},
-    "copywriter": {"channels"},
-    "email_marketing": {"channels"},
-    "brand_strategist": {"channels"},
-    "landing_page": {"channels"},
-    "product_description": {"channels"},
-    "repurposer": {"channels"},
-    "blog_writer": {"channels"},
+    "audience_research": _STYLE | _OPTIONS,
+    "market_research": _STYLE | _OPTIONS,
+    "competitor_research": _STYLE | _OPTIONS,
+    "positioning": _STYLE | _FOR_THE_PLAN | {"objective", "language"},
+    "keyword_research": _STYLE | _OPTIONS - {"language"},
+    "seo_content_planner": _STYLE | _OPTIONS - {"exclusions", "language"},
+    "marketing_strategist": {"tone", "key_messages", "exclusions", "language"},
+    "funnel_strategist": {"tone"} | _OPTIONS - {"objective"},
+    "growth_strategist": {"tone"} | _OPTIONS,
+    "experiment_designer": {"tone"} | _OPTIONS,
+    "copywriter": {"channels"} | _FOR_THE_PLAN,
+    "ad_copy": _FOR_THE_PLAN,
+    "social_media": {"budget"},
+    "email_marketing": {"channels", "budget"},
+    "brand_strategist": {"channels"} | _OPTIONS - {"language"},
+    "landing_page": {"channels"} | _FOR_THE_PLAN,
+    "product_description": {"channels", "objective"} | _FOR_THE_PLAN,
+    "repurposer": {"channels", "objective"} | _FOR_THE_PLAN,
+    "blog_writer": {"channels", "objective"} | _FOR_THE_PLAN,
+    "art_director": _OPTIONS,
+    "campaign_reporter": _OPTIONS,
+    "performance_analyst": _OPTIONS,
+    "critic": _FOR_THE_PLAN,
     "cro_advisor": set(MARKED),
+    "option_writer": {"budget"},
 }
 BRIEF_READERS = [a for a in LIBRARY_AGENTS if any(i.name == "brief" for i in a.spec.inputs)]
 
@@ -98,7 +115,12 @@ def test_every_field_of_the_brief_is_read_or_left_out_on_purpose() -> None:
         )
 
 
-@pytest.mark.parametrize("agent", BRIEF_READERS, ids=lambda a: a.spec.id)
+@pytest.mark.parametrize(
+    "agent",
+    # What the option writer reads depends on the text: see tests/test_refine_agents.py.
+    [a for a in BRIEF_READERS if a.spec.id != "option_writer"],
+    ids=lambda a: a.spec.id,
+)
 def test_an_agent_reads_exactly_the_fields_that_it_declares(agent: type) -> None:
     """As in a run: with only the declared fields, and every one of them is in a prompt."""
     spec: AgentSpec = agent.spec  # type: ignore[attr-defined]
@@ -109,12 +131,13 @@ def test_an_agent_reads_exactly_the_fields_that_it_declares(agent: type) -> None
     ctx, fake = run_context()
     agent().run({**inputs, **visible(spec, inputs)}, ctx)
     prompts = "\n".join(m.content for r in fake.requests for m in r.messages)
-    read = {
-        name
-        for name, value in MARKED.items()
-        if (value if isinstance(value, str) else value[0]) in prompts
-    }
+    read = {name for name in MARKED if _line(name) in prompts}
     assert read == set(MARKED) - NOT_READ.get(spec.id, set())
+
+
+def _line(name: str) -> str:
+    """What a prompt says about one field of the marked brief."""
+    return CampaignBrief.part({name: getattr(CampaignBrief(**MARKED), name)}).as_prompt_context()
 
 
 def _data_for(spec: AgentSpec) -> dict[str, Artifact]:
@@ -133,10 +156,14 @@ def test_a_field_that_was_not_declared_cannot_be_read() -> None:
     assert brief.as_prompt_context() == "- Product name: EcoSip\n- Channels: email"
     with pytest.raises(AttributeError, match="reads 'tone' of the brief without declaring it"):
         _ = brief.tone
-    assert CampaignBrief.part(MARKED).as_prompt_context() == (
+    whole = CampaignBrief(**MARKED)
+    assert CampaignBrief.part(dict(whole)).as_prompt_context() == whole.as_prompt_context()
+    assert whole.as_prompt_context() == (
         "- Product name: Marked Bottle\n- Product description: marked description\n"
         "- Target audience: marked audience\n- Goal: marked goal\n- Tone: marked tone\n"
-        "- Channels: marked channel, email"
+        "- Channels: marked channel, email\n- Main objective: Leads\n- Budget: CHF 4,321\n"
+        "- Duration: 7 weeks\n- Key messages:\n  - marked message\n"
+        "- Must not be said:\n  - marked exclusion\n- Language of the texts: Basque"
     )
 
 
@@ -158,7 +185,7 @@ def test_a_critic_judges_with_what_the_writer_was_given() -> None:
     writer = default_registry().spec("copywriter")
     inputs = {"brief": artifact(BRIEF_KIND, CampaignBrief(**MARKED))}
     seen = visible(CriticAgent.spec, inputs, within=writer)
-    assert set(seen["brief"].data) == set(MARKED) - {"channels"}
+    assert set(seen["brief"].data) == set(MARKED) - NOT_READ["copywriter"]
     # One that declares nothing, such as a critic from a plugin, still gets everything.
     open_input = InputSpec(name="brief", kind=BRIEF_KIND)
     plugin = CriticAgent.spec.model_copy(update={"inputs": (open_input,)})
@@ -290,6 +317,8 @@ def _ran(record: RunRecord) -> set[str]:
 
 #: What a full campaign writes again when only its channels change.
 AFTER_CHANNELS = {"strategy", "ads", "social", "visuals", "report"}
+#: What it writes again when only the tone or the language of its texts changes.
+AFTER_TONE = {"copy", "ads", "social", "email", "visuals", "report"}
 
 
 @pytest.fixture(scope="module")
@@ -304,11 +333,7 @@ def first() -> RunRecord:
     ("change", "calls", "ran"),
     [
         ({}, 0, set()),
-        (
-            {"tone": "calm"},
-            8,
-            {"copy", "ads", "social", "email", "visuals", "report"},
-        ),
+        ({"tone": "calm"}, 8, AFTER_TONE),
         (
             {"channels": ["linkedin", "email"]},
             6,
@@ -319,6 +344,12 @@ def first() -> RunRecord:
             ({name: "something else"}, 14, set(FULL.step_ids()) - {"brand_check"})
             for name in ("product_name", "product_description", "target_audience", "goal")
         ),
+        ({"language": "it"}, 8, AFTER_TONE),
+        ({"objective": Objective.LEADS}, 9, {"strategy", *AFTER_TONE}),
+        ({"budget": Budget(amount=5000, currency="EUR")}, 2, {"strategy", "report"}),
+        ({"duration_weeks": 3}, 4, {"strategy", "social", "email", "report"}),
+        ({"key_messages": ["Made in Turin"]}, 10, {"positioning", "strategy", *AFTER_TONE}),
+        ({"exclusions": ["cheap"]}, 10, {"positioning", "strategy", *AFTER_TONE}),
     ],
 )
 def test_a_changed_field_runs_exactly_the_steps_that_depend_on_it(

@@ -23,7 +23,7 @@ from pydantic import ValidationError
 
 from ..agents.schemas import BRIEF_KIND, MODELS_BY_KIND
 from ..config import AgentRoute
-from ..core.agent import AgentSpec
+from ..core.agent import AgentSpec, visible
 from ..domain.artifacts import Artifact
 from ..exceptions import ConfigurationError
 from ..providers.profiles import FAKE
@@ -31,30 +31,6 @@ from ..providers.router import ProviderRouter
 from ..tools.base import ToolBox
 from .definition import StepDefinition
 from .state import RunRecord, StepState, StepStatus
-
-
-def visible(
-    spec: AgentSpec, inputs: Mapping[str, Artifact], *, within: AgentSpec | None = None
-) -> dict[str, Artifact]:
-    """Those of ``inputs`` that ``spec`` takes, each with only the fields it declares.
-
-    ``within`` is the agent whose work a critic judges. A critic that declares its fields
-    sees only those that this agent read too: a text cannot be measured against a part of
-    the brief that its writer never got.
-    """
-    limits = {item.name: item.fields for item in within.inputs} if within else {}
-    seen: dict[str, Artifact] = {}
-    for item in spec.inputs:
-        if item.name not in inputs:
-            continue
-        artifact = inputs[item.name]
-        if item.fields is not None:
-            limit = limits.get(item.name)
-            names = [name for name in item.fields if limit is None or name in limit]
-            data = {name: artifact.data[name] for name in names if name in artifact.data}
-            artifact = artifact.model_copy(update={"data": data})
-        seen[item.name] = artifact
-    return seen
 
 
 def fingerprint(
@@ -160,13 +136,17 @@ def _identity(spec: AgentSpec) -> list[str]:
 
 def _contents(inputs: Mapping[str, Artifact]) -> dict[str, Any]:
     """What the inputs say, without who made them, when, and under which id."""
+    parts = {"kind", "data", "claims", "evidence", "language"}
     contents = {
-        name: artifact.model_dump(mode="json", include={"kind", "data", "claims", "evidence"})
-        for name, artifact in inputs.items()
+        name: artifact.model_dump(mode="json", include=parts) for name, artifact in inputs.items()
     }
     for content in contents.values():
         if content["kind"] == BRIEF_KIND:
-            content["data"] = {n: comparable(n, value) for n, value in content["data"].items()}
+            content["data"] = {
+                name: comparable(name, value)
+                for name, value in content["data"].items()
+                if value not in (None, [])  # not set: the same as a brief without the field
+            }
     return contents
 
 

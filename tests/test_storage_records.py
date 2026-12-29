@@ -8,7 +8,7 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -162,7 +162,9 @@ def test_an_older_database_is_upgraded_with_its_campaigns(
         assert version.artifact.data == {"body": "one"}
         # What happened before the log existed is not invented.
         assert ActivityStore(database).page(ME, "cmp-1", limit=10) == ([], None)
-        ReviewStore(database).approve(ME, "cmp-1", item.id, version=1, brief=BRIEF)
+        ReviewStore(database).approve(
+            ME, "cmp-1", item.id, version=1, brief=BRIEF, settings=BRIEF.digest()
+        )
         fact = facts.add(ME, "cmp-1", PRICE)
     with contextlib.closing(Database(path)) as again:
         assert FactStore(again).all(ME, "cmp-1") == [fact]
@@ -289,7 +291,7 @@ def test_an_approval_belongs_to_one_version(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     for _ in range(2):  # the second time changes nothing
-        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
+        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest())
     assert list(reviews.approvals(ME, campaign.id)) == [(item.id, 1)]
     source = campaigns.version(ME, item)
     campaigns.add_version(
@@ -297,8 +299,8 @@ def test_an_approval_belongs_to_one_version(
     )
     assert (item.id, 2) not in reviews.approvals(ME, campaign.id)
     with pytest.raises(ConflictError, match="Read it before you approve it"):
-        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
-    reviews.approve(ME, campaign.id, item.id, version=2, brief=BRIEF)
+        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest())
+    reviews.approve(ME, campaign.id, item.id, version=2, brief=BRIEF, settings=BRIEF.digest())
     for _ in range(2):
         reviews.withdraw(ME, campaign.id, item.id, version=2)
     assert list(reviews.approvals(ME, campaign.id)) == [(item.id, 1)]
@@ -320,7 +322,7 @@ def test_the_table_knows_the_brief_that_a_text_was_approved_for(
     _update(campaigns, campaign, brief=dry)
     first, second = BRIEF.digest(), dry.digest()
     assert campaigns.page(ME, limit=1).rows[0].items == (("email", (first,)),)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief=dry)
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=dry, settings=dry.digest())
     (row,) = campaigns.page(ME, limit=1).rows
     assert row.items == (("email", (first, second)),)
     # No run has this brief. It is kept with the approval, to see later what has changed.
@@ -339,7 +341,9 @@ def test_a_text_that_a_run_brings_back_is_not_logged_as_a_persons_work(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     source = campaigns.version(ME, item)
-    for run_id in (None, "run-2"):
+    who: tuple[tuple[str | None, Literal["person", "program"]], ...]
+    who = ((None, "person"), ("run-2", "program"))
+    for run_id, by in who:
         campaigns.add_version(
             ME,
             item,
@@ -348,6 +352,7 @@ def test_a_text_that_a_run_brings_back_is_not_logged_as_a_persons_work(
             origin=VersionOrigin.RESTORED,
             source=source,
             run_id=run_id,
+            by=by,
         )
     told = [(e.kind.value, e.by, e.run_id, e.version) for e in _log(activity, campaign)[-2:]]
     assert told == [
@@ -493,7 +498,7 @@ def test_another_tenant_reaches_none_of_it(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     fact = facts.add(ME, campaign.id, PRICE)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest())
     reviews.accept(ME, campaign.id, item.id, key="k", quote="q")
     (accepted,) = reviews.accepted(ME, campaign.id)
     before = _log(activity, campaign)
@@ -504,7 +509,9 @@ def test_another_tenant_reaches_none_of_it(
         lambda: facts.update(OTHER, campaign.id, fact.id, PRICE, revision=1),
         lambda: facts.remove(OTHER, campaign.id, fact.id, revision=1),
         lambda: reviews.approvals(OTHER, campaign.id),
-        lambda: reviews.approve(OTHER, campaign.id, item.id, version=1, brief=BRIEF),
+        lambda: reviews.approve(
+            OTHER, campaign.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest()
+        ),
         lambda: reviews.withdraw(OTHER, campaign.id, item.id, version=1),
         lambda: reviews.accepted(OTHER, campaign.id),
         lambda: reviews.accept(OTHER, campaign.id, item.id, key="z", quote="z"),
@@ -533,7 +540,7 @@ def test_a_fact_is_only_found_in_its_own_campaign(
     with pytest.raises(NotFoundError):
         facts.get(ME, other.id, fact.id)
     with pytest.raises(NotFoundError):
-        reviews.approve(ME, other.id, item.id, version=1, brief=BRIEF)
+        reviews.approve(ME, other.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest())
 
 
 def test_deleting_a_tenant_removes_every_table_of_a_campaign(
@@ -542,7 +549,7 @@ def test_deleting_a_tenant_removes_every_table_of_a_campaign(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     facts.add(ME, campaign.id, PRICE)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF, settings=BRIEF.digest())
     reviews.accept(ME, campaign.id, item.id, key="k", quote="q")
     theirs = _campaign(campaigns, OTHER)
     facts.add(OTHER, theirs.id, PRICE)

@@ -17,7 +17,16 @@
     <title>Campaign Forge preview</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Until the app has started. It never does if its script is missing. -->
+      <main>
+        <p class="loading">Loading the preview...</p>
+        <div class="late">
+          <h1>The preview has not started</h1>
+          <p>It may have been replaced by a newer one a moment ago. Load this page again.</p>
+        </div>
+      </main>
+    </div>
     <noscript>Campaign Forge needs JavaScript.</noscript>
     <script type="module" src="/main.tsx"></script>
   </body>

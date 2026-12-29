@@ -5,8 +5,8 @@ Campaign Forge runs in three places. Each runs on free tiers only.
 | Target | What runs | How it is checked |
 | --- | --- | --- |
 | **Streamlit Community Cloud** | The web app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
-| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.10-3.13, and the campaign app in a browser |
-| **Docker** | The HTTP API with SQLite on a volume | CI builds the image, starts it and calls it on every push |
+| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.11-3.13, and the campaign app in a browser |
+| **Docker** | The campaign app and the HTTP API, with SQLite on a volume | CI builds the image, starts it, and calls the app and the API on every push |
 
 The hosting choices and their limits were checked against each provider's own documentation ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting)). The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md#deployment).
 
@@ -32,7 +32,7 @@ flowchart LR
    - **Branch:** `main`;
    - **Main file path:** `app/streamlit_app.py`;
    - **App URL:** the subdomain you want.
-4. In **Advanced settings**, pick a Python version. The public demo uses 3.13; any of 3.10-3.13 works. Leave **Secrets** empty for a demo-only app.
+4. In **Advanced settings**, pick a Python version. The public demo uses 3.13; any of 3.11-3.13 works. Leave **Secrets** empty for a demo-only app.
 5. Choose **Deploy**.
    - Streamlit installs `app/requirements.txt`, which sits next to the entry point and lists the core dependencies plus Streamlit.
    - The app imports `campaign_forge` from `src/`, so the package itself is not installed.
@@ -123,18 +123,91 @@ campaign-forge serve                                  # with CF_PROVIDER=fake: s
 
 Local mode of the Streamlit app is also where live benchmarks run (`campaign-forge bench ...`). The quota is then your own.
 
-## The HTTP API in Docker
+## Docker
+
+The image holds the campaign app and the HTTP API. The app is built inside, so your machine needs only Docker.
 
 ```bash
 CF_API_KEYS=change-me-0123456789 docker compose up --build
+# The app: open http://127.0.0.1:8000 and sign in with the key. The API:
 curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/status
 ```
 
-- The container runs as a non-root user and has a health check. Runs and memory live in SQLite on the `forge-data` volume.
-- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine, and set `FORWARDED_ALLOW_IPS` to the proxy's address: the limit on wrong API keys counts by client address.
-- Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, the API is key-free and simulated. CI uses that mode for its smoke test.
-- The image has the API only. It does not contain the campaign app yet.
+- The container runs as a non-root user and has a health check. Everything that is stored lives on the `forge-data` volume; [back it up](#back-up-and-restore).
+- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine ([below](#behind-a-proxy)).
+- Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, texts are simulated and no provider key is needed. CI uses that mode for its smoke test.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
+
+## Back up and restore
+
+```bash
+campaign-forge backup                                 # campaign-forge-<time>.zip in this folder
+campaign-forge restore FILE --check                   # is the file good? Changes nothing
+campaign-forge restore FILE                           # stop the server first
+```
+
+- **What is in it:** the database with campaigns, versions, brands, notes and history; the runs; and the briefs that `run` and `batch` saved. Your own files in `CF_OUTPUT_DIR` are not.
+- **What is not:** settings and keys. Keep `.env` in a safe place of its own. A configured key that somebody typed into a text is replaced with `[REDACTED]`. Nobody is signed in after a restore.
+- **Campaigns of an API key** can be opened only with the same key in `CF_API_KEYS`.
+- A backup can be made while the server runs. It shows the database at one moment, and it is read again before the command says that it is done.
+- A restore first checks every file against its hash, and the database as a whole. It refuses a damaged file, and one from a newer version.
+- **A restore never deletes anything.** If there is data, it stops. With `--replace`, the present data is renamed to `<name>.replaced-<time>` beside the new data. Delete it yourself when you no longer need it.
+- The file is not encrypted, and it has all your campaigns: keep it where only you can read it.
+
+In Docker:
+
+```bash
+docker compose exec api campaign-forge backup /data/backup.zip
+docker compose cp api:/data/backup.zip .
+docker compose exec api rm /data/backup.zip
+
+docker compose stop api                               # to restore
+docker compose cp backup.zip api:/data/backup.zip
+docker compose run --rm --user root api chown forge /data/backup.zip
+docker compose run --rm api campaign-forge restore /data/backup.zip --replace
+docker compose start api
+```
+
+## A package with the app
+
+`pip wheel --no-deps .` makes a package from the source. It contains the campaign app if you built it before; without a build, `campaign-forge serve` says what is missing, and the API works without it.
+
+## Behind a proxy
+
+The server speaks plain HTTP. For other people, put a proxy with a certificate in front of it. The proxy has three duties:
+
+1. **Say who the client is.** It sets `X-Forwarded-For` and `X-Forwarded-Proto`, and replaces or extends what the client sent. Caddy does so by itself; nginx needs the lines below.
+2. **Be believed.** Set the environment variable `FORWARDED_ALLOW_IPS` to the address that the proxy has for the server. It is a list of addresses or networks; without it only `127.0.0.1` is believed.
+   - Proxy and server on one machine, no container: nothing to set.
+   - The server in the container, the proxy on the host: the container sees the gateway of Docker's network, so `FORWARDED_ALLOW_IPS=172.16.0.0/12` in `.env`. This is safe because Compose opens the port on `127.0.0.1` only.
+   - Started without Docker, the server does not take this variable from `.env`: set it in the environment.
+   - Not `*`: then the server believes the first address in the header, which a client can make up.
+3. **Insist on HTTPS.** It redirects HTTP, and sends `Strict-Transport-Security`. The server does not send it, because the header binds the whole host name for months, other programs under that name included.
+
+```
+# Caddyfile
+campaigns.example.com {
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+```nginx
+# nginx, in the server block with the certificate
+add_header Strict-Transport-Security "max-age=31536000" always;
+location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
+
+## Webhook
+
+The server can hand approved texts to another program, such as a CMS or n8n. It is off until `CF_WEBHOOK_URL` and `CF_WEBHOOK_SECRET` are set: [WEBHOOK.md](WEBHOOK.md). Every tenant of the server uses the same one, so turn it on only if all of them may.
 
 ## The preview on a static host
 
@@ -150,14 +223,26 @@ The preview is the campaign app with a recorded sample campaign and no server ([
 Logs go to stderr, and secrets are redacted in all of them, also in tracebacks and in the error log of uvicorn. `CF_LOG_FORMAT=json` writes one JSON object per line for a log collector, and adds two things that would be noise for a person: a line for each request below `/api/` and one for each event of a run.
 
 ```json
-{"timestamp": "2026-12-29T10:15:02.114+00:00", "level": "INFO", "logger": "campaign_forge.run", "message": "run-5d1e0c9a7b42: copywriter: groq/openai/gpt-oss-120b in 2.9 s", "run_id": "run-5d1e0c9a7b42", "step_id": "copy", "event": "llm_call_finished", "gen_ai.operation.name": "chat", "gen_ai.provider.name": "groq", "gen_ai.response.model": "openai/gpt-oss-120b", "gen_ai.agent.id": "copywriter", "gen_ai.usage.input_tokens": 1412, "gen_ai.usage.output_tokens": 388, "duration_s": 2.9, "retries": 0}
+{"timestamp": "2026-12-29T10:15:02.114+00:00", "level": "INFO", "logger": "campaign_forge.run", "message": "run-5d1e0c9a7b42: copywriter: groq/openai/gpt-oss-120b in 2.9 s", "request_id": "9f1c2b7e4a5d4c0e8b3a6d2f1e7c5a90", "run_id": "run-5d1e0c9a7b42", "step_id": "copy", "event": "llm_call_finished", "gen_ai.operation.name": "chat", "gen_ai.provider.name": "groq", "gen_ai.response.model": "openai/gpt-oss-120b", "gen_ai.agent.id": "copywriter", "gen_ai.usage.input_tokens": 1412, "gen_ai.usage.output_tokens": 388, "duration_s": 2.9, "retries": 0}
 ```
 
-- `request_id` is the `X-Request-ID` of the answer. The line `run_started` has it together with `run_id`, so a run leads back to the request that started it.
+- `request_id` is the `X-Request-ID` of the answer. Every line of a run has the id of the request that started the run, also after that request was answered. A run that goes on after an approval or a resume has the id of that request from then on.
+- The webhook sends from a thread that belongs to no request. Its lines name the delivery by the id that the API gives it.
 - A failed step, a fallback to another provider and other problems of a run have the level `WARNING`.
 - `duration_s` of a model call includes its retries. A value that the provider did not report is left out.
 - Prompts, answers and briefs are in no line. The message of an error can quote what a provider answered.
 - Nothing is sent anywhere. Collect the lines with the tool you already use.
+
+## Load
+
+One process with SQLite is meant for a person or a small team. On a desktop computer that was also busy with other work:
+
+- 8 people who read, 2 who write and generate, and a second program that writes into the same database get at least 102 answers per second, from an account with 1,000 campaigns (the limit). Half of the lists of 50 campaigns come within 18 ms, and 95% within 74 ms.
+- Reading does not wait for a write. A save that gets no turn within about 10 seconds fails with a message that says so.
+- Two servers can share one database file on the same computer. Each has its own limits for requests and runs.
+- The page of the results gets slower with the rows that were imported: about 0.7 seconds for 90,000 rows. For a year of five channels and ten texts (18,250 rows) it is about an eighth of a second.
+
+[BENCHMARKS.md](BENCHMARKS.md#speed-of-the-server) has all numbers. `scripts/load_test.py` and `scripts/load_pages.py` measure the same on your machine.
 
 ## Secrets checklist
 

@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 class Approval(BaseModel):
     """A person has read one version of a text and wants to publish it.
 
-    It belongs to that version, so a new version is not approved. ``brief_digest`` is the
-    brief at that moment: a text for an older brief that was approved since then is fine.
+    It belongs to that version, so a new version is not approved. ``brief_digest`` stands for
+    the brief and the brand at that moment (:meth:`Campaign.settings_digest`): a text for an
+    older brief that was approved since then is fine.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -41,6 +42,7 @@ class AcceptedNote(BaseModel):
 class ActivityKind(str, Enum):
     CREATED = "created"
     BRIEF_CHANGED = "brief_changed"
+    #: With ``item_id``: it only changes this text, as a person asked.
     RUN_STARTED = "run_started"
     #: The run is over, or it paused. ``status`` says which.
     RUN_STOPPED = "run_stopped"
@@ -48,14 +50,24 @@ class ActivityKind(str, Enum):
     TEXT_RESTORED = "text_restored"
     #: A fact changed, and its old value was replaced in a text.
     TEXT_CORRECTED = "text_corrected"
+    #: The model changed the text as a person asked.
+    TEXT_REFINED = "text_refined"
+    #: A person picked one of several options that the model wrote.
+    TEXT_PICKED = "text_picked"
     TEXT_APPROVED = "text_approved"
     APPROVAL_WITHDRAWN = "approval_withdrawn"
     FACT_ADDED = "fact_added"
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    ARCHIVED = "archived"
+    #: Back in the table of campaigns.
+    UNARCHIVED = "unarchived"
     RESULTS_IMPORTED = "results_imported"
     IMPORT_DELETED = "import_deleted"
+    #: The webhook took a text, or it was given up. ``note`` says why.
+    TEXT_DELIVERED = "text_delivered"
+    DELIVERY_FAILED = "delivery_failed"
 
 
 class ActivityEntry(BaseModel):
@@ -74,6 +86,8 @@ class ActivityEntry(BaseModel):
     #: What the person wrote about it: the note of an edit, the reason of a launch. For an
     #: import it is the name of the file.
     note: str = ""
+    #: The name of the campaign that a new one is a copy of.
+    copy_of: str | None = None
     #: How many points of the launch check were open when the campaign went live.
     open_points: int | None = None
     #: The fields of the campaign that changed.

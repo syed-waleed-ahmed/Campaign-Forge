@@ -59,7 +59,7 @@ export function CompareView({ kind, comparison }: { kind: string; comparison: Co
   );
 }
 
-function Change({ kind, change }: { kind: string; change: FieldChange }) {
+export function Change({ kind, change }: { kind: string; change: FieldChange }) {
   return (
     <li>
       <h3>

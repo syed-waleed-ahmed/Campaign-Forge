@@ -5,7 +5,7 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 [![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge/graph/badge.svg)](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge)
 [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://campaign-forge.streamlit.app/)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![Types: mypy strict](https://img.shields.io/badge/types-mypy%20strict-blue)](https://mypy-lang.org/)
 [![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -41,7 +41,7 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 
 Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four share one engine.
 
-**What you give it:** a brief (product, audience, goal, tone, channels), plus optionally a brand profile and your own notes or files.
+**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and your own notes or files.
 
 **How it works:**
 - A planner picks a workflow.
@@ -73,10 +73,10 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
-| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what no longer fits the brief, and a form for every text with its limits and what to check at the field, its versions, a word-by-word comparison, restore and export. The posts and emails on a calendar, tagged links, and the results that you import, compared with your targets. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
+| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what is out of date, and a form for every text with its limits and what to check at the field, its versions, a word-by-word comparison, restore and export. The posts and emails on a calendar, tagged links, and the results that you import, compared with your targets. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
 | **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
-| **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |
+| **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image that also has the campaign app. |
 | **Evaluation** | Deterministic checks shared with the critic, a corpus of briefs, an injection set, regression baselines in CI, and dated live benchmarks |
 
 ## Architecture
@@ -225,7 +225,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
 | Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
-| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer` |
+| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
 | Analytics | `performance_analyst`, `experiment_designer`, `cro_advisor` |
@@ -333,7 +333,7 @@ sequenceDiagram
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Language | Python 3.10-3.13, `mypy --strict`, `ruff` | Typed end to end |
+| Language | Python 3.11-3.13, `mypy --strict`, `ruff` | Typed end to end |
 | Data and validation | Pydantic v2, pydantic-settings | Every input, artifact and setting is validated |
 | LLM access | `openai` SDK against OpenAI-compatible endpoints, `tenacity` | One client for every free provider; bounded retries that honour `Retry-After` |
 | Default provider | Groq free tier: `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` for long answers | Fast, no card, no regional restriction found (ADR-019) |
@@ -359,7 +359,7 @@ You need **no paid account, and no card**.
 
 ## Installation
 
-Requires Python 3.10 or newer.
+Requires Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
@@ -394,6 +394,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
+| `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed ([`docs/WEBHOOK.md`](docs/WEBHOOK.md)) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
 | `CF_LOG_FORMAT` | `text` | `json` writes one JSON object per line, also for each API request and model call ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#logs)) |
 
@@ -401,7 +402,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ### Campaign app
 
-Create a campaign, approve its plan, edit the texts and compare versions. A fact sheet finds prices, percentages, dates and words such as "leak-proof" that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. The app needs a build, once, with Node.js 22.22 or newer:
+Create a campaign, give it a brand or a saved audience, approve its plan, edit the texts or ask for a change of one, and compare versions. A fact sheet finds prices, percentages, dates and words such as "leak-proof" that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. An assistant answers questions about the campaign and proposes changes that you apply. The app needs a build, once, with Node.js 22.22 or newer:
 
 ```bash
 cd web && npm ci && npm run build && cd ..
@@ -431,6 +432,7 @@ campaign-forge memory search "summer launch"               # also: memory brand 
 campaign-forge workflows validate my_flow.json             # also: workflows list, agents list
 campaign-forge run --product-name "EcoSip" ...             # the 1.x pipeline
 campaign-forge batch examples/batch_campaigns.json --workers 8
+campaign-forge backup                                      # everything in one file; also: restore
 ```
 
 `execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to wait out free-tier rate limits automatically.
@@ -439,7 +441,7 @@ campaign-forge batch examples/batch_campaigns.json --workers 8
 
 ```bash
 CF_API_KEYS=dev-key-0123456789 CF_PROVIDER=fake python -m campaign_forge.api   # docs at :8000/docs
-CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # SQLite on a volume
+CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # with the campaign app, at :8000
 ```
 
 `/api/v2` has campaigns, plans, versions and exports. The endpoints of `/api/v1` cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
@@ -508,7 +510,7 @@ pytest --cov=campaign_forge          # offline: no keys, no network
   - SSRF blocking and tenant isolation;
   - the API, campaigns and their migrations, live-mode caps, and secrets kept out of logs, errors, records and exports.
 - **The campaign app** has component tests, and browser tests that go through the whole path on the real server ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
-- **CI** runs every gate on Python 3.10-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
+- **CI** runs every gate on Python 3.11-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
 
 ## Evaluation
 
@@ -520,7 +522,8 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   - grounding in the brief;
   - labeled claims, and citations that exist in the retrieved evidence;
   - required report sections and platform limits;
-  - phrases that need proof before publishing (advisory).
+  - phrases that need proof before publishing (advisory, in English; [other languages](docs/CLAIM_RULES.md));
+  - the language, the exclusions and the key messages of the brief, if it names them.
 
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:
@@ -534,6 +537,7 @@ Tests check the code. The evaluation suite checks what the workflows produce.
 python evals/run_eval.py --offline --workflow full-campaign
 campaign-forge bench full-campaign --offline --dataset injection --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 campaign-forge bench landing-page --only baseline-ecommerce      # live, on your quota
+campaign-forge claims                                            # how well the word rules for claims work
 campaign-forge bench --dataset revision                          # live: one text, one change
 ```
 
@@ -550,7 +554,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Campaign app.** It uses neither brand profiles nor your own sources yet. Results come only from CSV files that you import. The Docker image does not contain it. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
+- **Campaign app.** It does not use your own sources yet. Results come only from CSV files that you import. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
 
@@ -570,7 +574,8 @@ Ideas, not commitments:
 | [Decisions](docs/DECISIONS.md) | Why it is built this way, one record per decision |
 | [Agent catalog](docs/AGENT_CATALOG.md) | Every agent, its contract, and the workflow templates |
 | [HTTP API](docs/API.md) | Endpoints, authentication, limits and errors |
-| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, secrets |
+| [Webhook](docs/WEBHOOK.md) | Handing approved texts to a CMS, n8n or a script |
+| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, backups, a proxy, secrets |
 | [Security](docs/SECURITY.md) | Threat model, controls and live-mode limits |
 | [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
 | [Benchmarks](docs/BENCHMARKS.md) | Dated results of live runs |

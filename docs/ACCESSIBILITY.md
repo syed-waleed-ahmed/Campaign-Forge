@@ -19,6 +19,8 @@ It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark
 - **The page stays still while you type.** What to check appears below its field, and a screen reader hears of it once.
 - **Status is never colour alone.** States have a name and a shape. In a comparison, removed text is struck through and added text is underlined.
 - **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
+- **A text says which language it is in**, when the brief names one, so a screen reader can read it with the right voice.
+- **The assistant** is a panel that opens with its button and closes with Escape, which gives the focus back to the button. On a narrow screen it takes the place of the page. Its answers are announced, and what you typed is kept while it is closed.
 - **The chart of the results is never the only source.** Its days are in a table below it. A table that is wider than the screen moves inside its own frame, also with the arrow keys. The calendar is a list.
 - **Known limitations.** While a run executes, the number of finished steps is announced when it changes. On a phone the main pages are in a line below "Sign out". Browsers without the CSS property `reading-flow` go through them with the keyboard before it, not after it.
 

@@ -1,6 +1,6 @@
 # HTTP API
 
-Campaign Forge's FastAPI service runs the same workflows as the CLI and the web apps. `/api/v1` starts and reads single runs. `/api/v2` is for campaigns that you keep working on ([below](#campaigns-apiv2)); the campaign app uses it. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`.
+Campaign Forge's FastAPI service runs the same workflows as the CLI and the web apps. `/api/v1` starts and reads single runs. `/api/v2` is for campaigns that you keep working on ([below](#campaigns-apiv2)); the campaign app uses it. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`, whose code the browser loads from jsDelivr in one checked version.
 
 ## Run it
 
@@ -11,7 +11,7 @@ export CF_PROVIDER=fake                        # optional: simulated, no provide
 python -m campaign_forge.api --port 8000       # or: uvicorn campaign_forge.api.app:create_app --factory
 ```
 
-With Docker, using SQLite on a named volume:
+With Docker, using SQLite on a named volume. The image also serves the campaign app at `/`:
 
 ```bash
 CF_API_KEYS=dev-key-0123456789 docker compose up --build
@@ -25,7 +25,7 @@ python scripts/api_smoke.py http://127.0.0.1:8000 dev-key-0123456789
 
 ## Endpoints
 
-All paths except `/health` require the `X-API-Key` header.
+All of these paths except `/health` require the `X-API-Key` header.
 
 | Method and path | What it does | Success |
 | --- | --- | --- |
@@ -75,10 +75,16 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
 | `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
-| `GET /campaigns` | Your campaigns, last changed first. `next` in the answer is the `cursor` of the next page. | 200 |
+| `GET /brief-options` | The objectives, currencies and languages that a brief can name | 200 |
+| `GET /campaigns` | A page of your campaigns. `search`, `status`, `workflow` and `archived` filter; `sort` is `updated`, `name` or `created`. `next` in the answer is the `cursor` of the next page. | 200 |
+| `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
-| `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates or the skipped steps. Needs `revision`. | 200 |
+| `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
+| `POST /campaigns/{id}/duplicate` | A new draft with the same settings and facts and, with `texts`, the newest texts. The landing page comes along; dates, targets, results, approvals and the log do not. | 201 |
+| `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
+| `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions and runs | 200 |
+| `DELETE /campaigns/{id}` | Delete the campaign with all of that. 409 while a run is active. | 204 |
 | `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. `?fresh=true` for everything again, `?only=email` for one text again. | 200 |
 | `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run. Takes `fresh` and `only` like the plan, and its `expected_calls`. | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
@@ -101,6 +107,14 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
 | `POST /campaigns/{id}/status` | Set the campaign to `active`, `completed` or back to `planned` | 200 |
 | `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
+| `GET /campaigns/{id}/brand-check` | Every rule of the brand and whether the newest texts keep it, with the places. Calls no model. | 200 |
+| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. One call; read the result with `GET`. | 202 |
+| `GET /brands`, `POST /brands` | Your brand profiles, and a new one | 200, 201 |
+| `GET`, `PUT`, `DELETE /brands/{id}` | Read, change or delete one. A change needs `base`, the `version` you read. | 200, 200, 204 |
+| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. One call, and nothing is saved as a brand. | 202, 200 |
+| `GET /audiences`, `POST /audiences` | Your saved audiences, and a new one | 200, 201 |
+| `GET`, `PUT`, `DELETE /audiences/{id}` | Read, change or delete one. A change needs `revision`. | 200, 200, 204 |
+| `GET /campaigns/{id}/audience-draft` | An audience from the brief and the personas of the last run. Not saved. | 200 |
 | `GET /campaigns/{id}/results` | Imported numbers by channel, day and text, with targets and test sizes | 200 |
 | `POST /campaigns/{id}/results/preview` | Read a CSV file and say what was understood. Saves nothing. | 200 |
 | `POST /campaigns/{id}/results/imports?name=week.csv` | Save the rows of the file | 201 |
@@ -111,17 +125,36 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/links` | The tagged link of every ad, post and email | 200 |
 | `GET /campaigns/{id}/calendar` | The posts and emails by day | 200 |
 | `GET /campaigns/{id}/exports/{file}` | `ads.csv`, `social-calendar.csv`, `emails.zip` or `calendar.ics` | 200 |
+| `GET /campaigns/{id}/content/{item}/refine` | What can be asked for in this text: its `parts`, the model calls, and in `offers` what waits for your decision | 200 |
+| `POST .../refine` | Change the text, or one `part` of it, as `instruction` says. Needs `base_version`. | 202 |
+| `POST .../options` | Write 2 to 5 options for one `part`. Needs `base_version`. | 202 |
+| `POST .../options/{id}/pick`, `/dismiss` | Put an option into the text as a new version (needs `base_version`), or drop them all | 201, 204 |
+| `GET /campaigns/{id}/assistant` | The conversation with the assistant, with the proposals in each answer | 200 |
+| `POST .../assistant/messages` | Ask about the campaign, or for a change of it: `question`, and in `about` the id of the text that is open | 202 |
+| `POST .../assistant/retry`, `/stop` | Ask the last question again if it has no answer, or wait no longer | 202, 200 |
+| `POST .../assistant/proposals/{id}/apply`, `/dismiss` | Carry out a proposal (needs `revision`), or note that you do not want it | 200, 204 |
+| `DELETE /campaigns/{id}/assistant` | Delete the conversation. What was applied stays. | 204 |
+| `POST /campaigns/{id}/content/{item}/deliveries` | Send an approved `version` to the [webhook](WEBHOOK.md) of the server | 202 |
+| `GET /webhook` | Where approved texts go, and whether it works | 200 |
+| `GET /webhook/deliveries` | What was sent and what waits, newest first. `next_before` is `before` for the next page. | 200 |
+| `POST /webhook/deliveries/{id}/repeat` | Send one again | 202 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
-- **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If every text still fits the brief, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
+- **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If nothing has changed, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
 - **Send `expected_calls` of the plan you approve.** An edit or another model can change the plan without a new `revision`. If the number is different now, the answer is 409 and nothing starts.
-- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if the brief changed in a field that the text depends on, until someone approves it for the current brief.
+- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if something that it depends on has changed since: a field of the brief, or the brand. `outdated_by` says which of the two. It ends when someone approves the text for the brief and the brand as they are now. A text that is not outdated is not written again, unless a text it was made from was edited.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
+- **The brief has six optional fields**: `objective`, `budget` (`{"amount": 5000, "currency": "EUR"}`), `duration_weeks`, `key_messages`, `exclusions` and `language` (a tag such as `it`). `GET /brief-options` lists what they can be, and `brief_options` of a campaign type which of them it uses. `duration_problem` of a campaign says when `duration_weeks` and `dates` differ by a week or more; nothing is changed or refused.
+- **What was not checked is said.** `notes` of a text are advice from code. `word_rules` says whether rules for risky claims exist in its language; if its `message` is not empty, no note does not mean no problem. `key_messages` has the fields that hold each key message word for word. The check of a draft answers with `notes` and `key_messages` too.
 - **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
-- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
-- **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `figure`, `old_value`, `property` or `placeholder`. If `can_accept` is true, a person can mark the words as right.
+- **A change on request** ([ADR-061](DECISIONS.md)) is a run of the campaign with `run.change` set. Poll, resume and cancel it like any other. A part is a place in `data`, such as `emails.1` or `emails.1.subject`; everything outside of it stays word for word. If the text gets a newer version while the run writes, the result is not added: it waits in `offers`. `language` of an offer is the language of its options, if the brief named one.
+- **The assistant** ([ADR-062](DECISIONS.md)) changes nothing itself. Its answer is plain text with typed `proposals`: `change_brief`, `change_fact`, `refine_text` and `generate_text`. `change_fact` changes the fact sheet and no text. A changed field of the brief has its values as in the brief (`old`, `new`) and in words (`old_text`, `new_text`); an empty one is `null` and `""`. `apply` checks one again before it carries it out: 409 `conflict` if what it is about has changed. `outdated` says so in advance. Poll the conversation while the `state` of its last message is `working`; `failed` comes with `error`, and with `retry_after` in seconds if the provider named a time. `unknown_numbers` are the numbers in the answer that the campaign does not have. Questions count as run starts.
+- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
+- **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `exclusion`, `language`, `figure`, `old_value`, `property`, `placeholder` or `brand`. If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
 - **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
+- **A brand is a link, an audience is a copy.** A changed brand counts at once for every campaign with its `brand_id`. For an audience, you put its `brief_text` into the brief and send `audience` with its `id` and `revision`; later changes of the audience do not reach the campaign.
+- A page of `GET /campaigns` begins with the campaigns that changed since the page before and that would otherwise be missed. So it can have more than `limit`, and a campaign can come twice: the later one is right. A cursor works only with the `sort` it was made for.
 - **The strategy has no store of its own.** It is read from the record of the run. `made_by` of a part is the run that found it out, which is an earlier one if `taken_over` is true. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since in a field that the research depends on.
 - **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
 
@@ -151,8 +184,8 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 ### Links, calendar and files
 
 - **`utm_content`** names the text and its version: `ads-2-v3` is the second ad in version 3. In an import, the same column connects a row with its text.
-- **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text.
-- **`emails.zip`** has an HTML and a text file for each email, and `emails.json` with subjects, days and links.
+- **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text. A formula inside a cell, after a semicolon, a tab or a line break, has a `'` of its own.
+- **`emails.zip`** has an HTML and a text file for each email, and `emails.json` with subjects, days and links. The HTML names the language of the text if the brief does.
 - **`calendar.ics`** needs the first day of the campaign (`dates.start`). Without it the answer is 409.
 - Every file says who wrote the text: AI with the name of the model, or AI and a person who edited it. It also says whether the version is approved ([ADR-057](DECISIONS.md)).
 
@@ -193,7 +226,8 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 
 - **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint except `/health` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
-- **Behind a proxy.** The limit on wrong keys counts by client address. Set uvicorn's `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one.
+- **Behind a proxy.** The limit on wrong keys counts by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
+- **Headers.** Every answer, errors too, forbids caching (`no-store`), frames and use by other sites. There is no CORS: a browser app on another address cannot use the API.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
 
 ## Limits
@@ -207,7 +241,8 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4 | 503 with `Retry-After: 30` |
 | Custom workflows per key | (fixed) | 50 | 503 |
 | Imports per campaign | (fixed) | 50 | 503 |
-| Rows in one import | (fixed) | 20,000 | 422 |
+| Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
+| Different channels in one import | (fixed) | 1,000 | 422 |
 
 Limits live in process memory. They reset on restart and apply per process; the API is designed for a single node (ADR-009).
 
@@ -242,7 +277,7 @@ Every error has the same shape:
 
 Error messages are passed through the secret redactor before they leave the server.
 
-Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
+Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request and of a run that it starts carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
 
 ## Notes
 

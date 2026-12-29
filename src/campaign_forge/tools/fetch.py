@@ -3,26 +3,31 @@
 Every request is defended:
 
 * **SSRF:** the URL safety check runs on the first URL **and on every redirect
-  target**, and the number of redirects is capped.
+  target**, the connection goes to an address that was checked, and the number of
+  redirects is capped.
 * **robots.txt** is honoured, following RFC 9309: 4xx means no restrictions;
   5xx or an unreachable server means fetch nothing.
-* **Bounded responses:** a timeout, a byte cap enforced while streaming, and a
-  content-type allowlist.
+* **Bounded responses:** a timeout for each read and one for the whole body, a byte cap
+  enforced while streaming, and a content-type allowlist.
 * **No credentials:** cookies and auth headers are never sent.
 """
 
 from __future__ import annotations
 
 import threading
+import time
+from typing import Protocol
 from urllib.parse import urljoin, urlsplit
+from urllib.request import getproxies
 from urllib.robotparser import RobotFileParser
 
 import httpx
 
 from ..domain.sources import trim
 from ..exceptions import ToolError
-from ..security.url_safety import Resolver, check_url
+from ..security.url_safety import Resolver, UnsafeURLError, check_url
 from .html_text import html_to_text
+from .pinned import PinnedTransport
 
 USER_AGENT = "CampaignForge/2.0 (+https://github.com/syed-waleed-ahmed/Campaign-Forge)"
 ROBOTS_AGENT = "CampaignForge"
@@ -30,6 +35,17 @@ ALLOWED_CONTENT_TYPES = frozenset(
     {"text/html", "application/xhtml+xml", "text/plain", "text/markdown", "application/json"}
 )
 DEFAULT_MAX_BYTES = 1_000_000
+#: A server that sends a byte now and then must not hold a worker for hours.
+MAX_BODY_SECONDS = 30.0
+#: How much of a robots.txt is read. RFC 9309 asks for at least 500 KiB.
+MAX_ROBOTS_BYTES = 512_000
+
+
+class PageReader(Protocol):
+    """What can read a page: :class:`SafeFetcher`, or the offline demo."""
+
+    def fetch_text(self, url: str) -> tuple[str, str, str]:
+        """Return ``(final_url, title, readable_text)``, or raise :class:`ToolError`."""
 
 
 class SafeFetcher:
@@ -45,7 +61,11 @@ class SafeFetcher:
         max_redirects: int = 3,
         respect_robots: bool = True,
     ) -> None:
-        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False)
+        # A proxy resolves the names itself, so there the check of the URL has to be enough.
+        transport = None if getproxies() else PinnedTransport(resolver=resolver)
+        self._client = client or httpx.Client(
+            timeout=timeout, follow_redirects=False, transport=transport
+        )
         self._resolver = resolver
         self._max_bytes = max_bytes
         self._max_redirects = max_redirects
@@ -82,12 +102,10 @@ class SafeFetcher:
                     )
                     if content_type not in ALLOWED_CONTENT_TYPES:
                         raise ToolError(f"{current} has unsupported content type {content_type!r}.")
-                    body = bytearray()
-                    for chunk in response.iter_bytes():
-                        body.extend(chunk)
-                        if len(body) > self._max_bytes:
-                            raise ToolError(f"{current} is larger than {self._max_bytes} bytes.")
-                    text = bytes(body).decode(response.encoding or "utf-8", errors="replace")
+                    body = _read(response, self._max_bytes)
+                    if len(body) > self._max_bytes:
+                        raise ToolError(f"{current} is larger than {self._max_bytes} bytes.")
+                    text = body.decode(response.encoding or "utf-8", errors="replace")
                     return current, content_type, text
             except httpx.HTTPError as exc:
                 raise ToolError(f"Could not fetch {current}: {type(exc).__name__}.") from exc
@@ -120,8 +138,13 @@ class SafeFetcher:
         """``None`` means "no restrictions"; a parser that disallows everything means "none"."""
         parser = RobotFileParser()
         try:
-            response = self._client.get(f"{origin}/robots.txt", headers={"User-Agent": USER_AGENT})
-        except httpx.HTTPError:
+            with self._client.stream(
+                "GET", f"{origin}/robots.txt", headers={"User-Agent": USER_AGENT}
+            ) as response:
+                body = _read(response, MAX_ROBOTS_BYTES)
+        except UnsafeURLError:  # the name leads to another address now
+            raise
+        except (httpx.HTTPError, ToolError):
             parser.parse(["User-agent: *", "Disallow: /"])
             return parser
         if 400 <= response.status_code < 500:
@@ -129,5 +152,22 @@ class SafeFetcher:
         if response.status_code >= 500:
             parser.parse(["User-agent: *", "Disallow: /"])
             return parser
-        parser.parse(response.text.splitlines())
+        parser.parse(body.decode("utf-8", errors="replace").splitlines())
         return parser
+
+
+def _read(response: httpx.Response, limit: int) -> bytes:
+    """The body, or its start: a little more than ``limit`` bytes if it is longer.
+
+    Raises:
+        ToolError: if the body takes too long.
+    """
+    started = time.monotonic()
+    body = bytearray()
+    for chunk in response.iter_bytes():
+        body.extend(chunk)
+        if len(body) > limit:
+            break
+        if time.monotonic() - started >= MAX_BODY_SECONDS:
+            raise ToolError(f"{response.url} takes too long to answer.")
+    return bytes(body)

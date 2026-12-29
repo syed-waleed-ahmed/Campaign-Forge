@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Activity } from "../src/api/activity";
-import type { Campaign, Comparison, Content, Version } from "../src/api/client";
+import type { Campaign, CampaignList, Comparison, Content, Version } from "../src/api/client";
 import { type Data, at, put, textAt } from "../src/lib/places";
 import { type Sample, compare, createBackend } from "./backend";
 import recording from "./sample.json?raw";
@@ -50,6 +50,20 @@ test("an edited text is the newest version on every page", async () => {
   const { entries } = await ask<{ entries: Activity[] }>("GET", `${campaign}/activity`);
   expect(entries[0]).toMatchObject({ kind: "text_edited", version: 3, note: "Shorter" });
   expect(entries[0]?.id).toBe((entries[1]?.id ?? 0) + 1);
+  // The table asks for an order, so its answer is another one.
+  for (const list of ["/campaigns?sort=updated", "/campaigns?sort=name"]) {
+    const { campaigns } = await ask<CampaignList>("GET", list);
+    expect(campaigns[0]?.updated_at, list).toBe(entries[0]?.at);
+  }
+});
+
+test("nothing is said about key messages in new words", async () => {
+  const { ask, path, newest, version, save } = open("copy");
+  const { data, key_messages } = await version(newest);
+  expect(key_messages.some(({ places }) => places.length > 0)).toBe(true);
+  expect((await save({ ...data, body_copy: "Nothing." })).key_messages).toEqual([]);
+  const back = await ask<Content>("POST", `${path}/versions/${newest}/restore`, {});
+  expect(back.key_messages).toEqual(key_messages);
 });
 
 test("each visit starts with the recorded texts", async () => {
@@ -63,17 +77,17 @@ test("a recorded note stays while its words are there, and a person can mark the
   const { ask, path, newest, version, save } = open("ads");
   const { data, notes } = await version(newest);
   const quotes = (content: Content) => content.notes.map(({ quote }) => quote);
-  expect(notes.map(({ quote }) => quote)).toEqual(["[countries]"]);
+  expect(notes.map(({ quote }) => quote)).toEqual(["perfect", "[countries]"]);
 
-  const place = notes[0]?.path ?? "";
+  const place = notes[1]?.path ?? "";
   const headline = put(data, "variants.0.headline", "Hot at noon");
-  expect(quotes(await save(headline))).toEqual(["[countries]"]);
+  expect(quotes(await save(headline))).toEqual(["perfect", "[countries]"]);
   const marked = await ask<Content>("POST", `${path}/accepted`, { quote: "[countries]" });
-  expect(quotes(marked)).toEqual([]);
-  expect(quotes(await save(headline))).toEqual([]);
+  expect(quotes(marked)).toEqual(["perfect"]);
+  expect(quotes(await save(headline))).toEqual(["perfect"]);
   const mark = marked.accepted[0]?.id ?? "";
   const again = await ask<Content>("DELETE", `${path}/accepted/${mark}`);
-  expect(quotes(again)).toEqual(["[countries]"]);
+  expect(quotes(again)).toEqual(["perfect", "[countries]"]);
   expect(quotes(await save(put(data, place, "To Italy.")))).toEqual([]);
 });
 

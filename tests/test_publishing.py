@@ -487,10 +487,12 @@ def test_an_email_without_a_landing_page_has_no_link(platform: Platform) -> None
     campaign = campaign_data.campaign(platform, emails=emails, provider="fake")
     content = platform.publishing.export(ME, campaign, "emails.zip").content
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
-        page = _Page(archive.read("email-1.html").decode())
+        whole = archive.read("email-1.html").decode()
         plain = archive.read("email-1.txt").decode()
         contents = json.loads(archive.read("emails.json"))
+    page = _Page(whole)
     assert page.links == [] and "Take a look" in page.text
+    assert "lang=" not in whole  # the brief names no language, so nobody knows it
     assert plain.startswith("Subject: Letter 1\r\n\r\nHello.") and plain.endswith("Take a look\r\n")
     assert contents["emails"][0]["link"] is None
     # The offline demo is no model, so nothing says that one wrote this.
@@ -585,6 +587,24 @@ def test_a_text_that_a_person_changed_at_the_approval_is_not_only_the_models(
         update={"artifact": version.artifact.model_copy(update={"produced_by": person})}
     )
     assert (written_by(changed), source_type(changed)) == ("AI, edited by a person", BY_BOTH)
+
+
+def test_a_copied_text_keeps_its_author(platform: Platform) -> None:
+    source = campaign_data.campaign(platform)
+    copy_id = campaign_data.item_id(platform, source, "copy")
+    text = platform.campaigns.content(ME, source, copy_id).version
+    data = {**text.artifact.data, "tagline": "Water, all day"}
+    platform.campaigns.edit(ME, source, copy_id, base=1, data=data)
+    copy = platform.manager.duplicate(ME, source, texts=True).id
+    texts = {t.item.name: t.version for t in platform.campaigns.view(ME, copy).content}
+    assert (written_by(texts["ads"]), source_type(texts["ads"])) == (
+        "AI (gemini-2.5-flash)",
+        BY_A_MODEL,
+    )
+    assert (written_by(texts["copy"]), source_type(texts["copy"])) == (
+        "AI, edited by a person",
+        BY_BOTH,
+    )
 
 
 # --------------------------------------------------------------------------- #

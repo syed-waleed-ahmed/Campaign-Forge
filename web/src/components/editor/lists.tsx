@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { type Items, type Lines, type Part, blankItem } from "../../lib/forms";
+import { type Items, type Lines, type Part, blankItem, has } from "../../lib/forms";
 import { join, listAt, moved, ruleOf } from "../../lib/places";
 import { capital, count } from "../../lib/text";
 import { LeafField, TextField } from "./fields";
@@ -9,7 +9,9 @@ import { WithPreview } from "./previews";
 
 /** The parts of a form, one below the other. */
 export function Parts({ parts, place = "" }: { parts: Part[]; place?: string }) {
+  const { data } = useForm();
   return parts.map((part, index) => {
+    if (!has(data, part)) return null;
     switch (part.part) {
       case "group":
         return <Group key={index} part={part} />;
@@ -79,6 +81,7 @@ function useList(list: string, one: string) {
   const title = (index: number) => capital(name(index));
   const button = (index: number, tool: string) => idOf(`${list}.${index}-${tool}`);
   return {
+    data: form.data,
     items,
     min,
     max,
@@ -218,7 +221,7 @@ function ListFrame({
       </button>
     </p>
   );
-  const add = () => its.add(part.part === "items" ? blankItem(part, items) : "");
+  const add = () => its.add(part.part === "items" ? blankItem(part, items, its.data) : "");
   return (
     <div
       className={className}

@@ -23,10 +23,11 @@ from ...core.agent import AgentCategory, AgentOutput
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.review import REVIEW_KIND, REVIEW_SUBJECT_INPUT, ReviewAnswer, ReviewResult
-from ...evaluation.checklists import Question, checklist_for
+from ...evaluation.checklists import LONGEST_LIST, Question, checklist_for
 from ...evaluation.checks import check_artifact, critical_failures
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..brief_rules import SELLING
 from ..fields import context_of, may_leave_out
 from .common import (
     CUT_NOTICE,
@@ -44,6 +45,7 @@ from .common import (
     rendered,
     source_notes,
     source_text,
+    with_options,
 )
 from .quality import (
     CRITICAL_FAILURE_CAP,
@@ -146,11 +148,15 @@ def checked(
 
 
 def review_score(checklist: Sequence[ReviewAnswer]) -> float:
-    """The share of counted answers that are yes (0-1), capped by a "no" where it must be yes."""
+    """The share of counted answers that are yes (0-1), capped by a "no" where it must be yes.
+
+    A brief can add questions. They do not make a "no" to one of the others count for less.
+    """
     counted = [item for item in checklist if item.passed is not None]
     if not counted:
         return 0.0
-    share = sum(1 for item in counted if item.passed) / len(counted)
+    wrong = sum(1 for item in counted if not item.passed)
+    share = max(0.0, 1 - wrong / min(len(counted), LONGEST_LIST))
     if any(item.must and not item.passed for item in counted):
         share = min(share, MUST_CAP)
     return round(share, 3)
@@ -162,7 +168,7 @@ class CriticAgent:
         "Critic",
         "Checks any deliverable with code and with a list of yes/no questions for its kind.",
         category=AgentCategory.QUALITY,
-        inputs=(OPTIONAL_BRIEF, OPTIONAL_BRAND, OPTIONAL_SOURCES),
+        inputs=(with_options(OPTIONAL_BRIEF, *SELLING), OPTIONAL_BRAND, OPTIONAL_SOURCES),
         output_kind=REVIEW_KIND,
         capabilities=("review", "quality_assurance"),
         rubric=("calibration",),
@@ -180,7 +186,8 @@ class CriticAgent:
         brief = brief_of(inputs) if "brief" in inputs else None
         checks = check_artifact(subject, brief, material=source_text(inputs))
         failures = critical_failures(checks)
-        questions = checklist_for(subject.kind, inputs["brief"].data if brief else None)
+        said = [name for name, value in inputs["brief"].data.items() if value] if brief else None
+        questions = checklist_for(subject.kind, said)
         text = rendered(subject) or digest(subject)
         name = "work under review"
         fitted, cuts = fit_texts({name: text}, MAX_REVIEW_CHARS)

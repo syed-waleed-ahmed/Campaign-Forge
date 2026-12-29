@@ -8,7 +8,9 @@ main > :where(.works, fieldset) > * + * {
 
 /* A button needs the server, unless it is on a page that works here. A single control of such a
    page that does need the server is left out with a line of its own. */
-main :is(button, .button):not(.works *) {
+main :is(button, .button):not(.works *),
+.works .refine,
+.works .texts :is(th, td):nth-child(4) {
   display: none;
 }
 
@@ -16,7 +18,13 @@ main :is(button, .button):not(.works *) {
 fieldset:disabled .saveline,
 fieldset:disabled .field:has([type="file"]),
 fieldset:disabled .targets ~ form,
-fieldset:disabled .signoff:has(textarea) {
+fieldset:disabled .signoff:is(:has(form), [aria-labelledby="approve"]) {
+  display: none;
+}
+
+/* There is one campaign: nothing to search or sort, and its menu is one of the buttons above. */
+fieldset:disabled .filters,
+fieldset:disabled .campaigns :is(th, td):last-child {
   display: none;
 }
 

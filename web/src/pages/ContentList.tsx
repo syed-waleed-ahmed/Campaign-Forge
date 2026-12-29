@@ -3,15 +3,30 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
+import { BrandLine } from "../components/brands/BrandLine";
 import { Exports } from "../components/Exports";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
-import { blocksNewRun, count, moment, runLabel, runMark, stepState } from "../lib/text";
+import {
+  blocksNewRun,
+  changedSettings,
+  count,
+  duration,
+  list,
+  moment,
+  runLabel,
+  runMark,
+  settingNames,
+  stepState,
+} from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 const ORIGINS = {
   generated: "Generated",
   edited: "Edited",
   restored: "Restored",
+  copied: "Copied",
+  refined: "Changed on request",
+  variation: "Picked from options",
   corrected: "Corrected",
 };
 
@@ -19,6 +34,7 @@ export function ContentList() {
   const campaign = useCurrentCampaign();
   const { run, content } = campaign;
   const outdated = content.filter((item) => item.outdated).length;
+  const changed = changedSettings(content);
   const canWrite = campaign.missing.length === 0 && !blocksNewRun(run);
   return (
     <>
@@ -26,10 +42,10 @@ export function ContentList() {
       {outdated > 0 && !run?.running && (
         <Notice
           kind="warning"
-          title={`${count(outdated, "text answers", "texts answer")} an older brief`}
+          title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Approve what still fits, or generate them again.
+          {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -64,7 +80,7 @@ export function ContentList() {
                     <Link id={item.id} to={`/campaigns/${campaign.id}/content/${item.id}`}>
                       {item.title}
                     </Link>{" "}
-                    {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
                     {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
@@ -86,6 +102,7 @@ export function ContentList() {
               ))}
             </tbody>
           </table>
+          {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
           <Exports campaign={campaign} />
         </>
       )}
@@ -93,7 +110,7 @@ export function ContentList() {
   );
 }
 
-function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
+export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const store = useStoreCampaign();
   const [asking, setAsking] = useState(false);
   const resume = useMutation({ mutationFn: () => api.resume(campaign.id), onSuccess: store });
@@ -103,6 +120,7 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const taken = run.steps.length - own.length;
   const done = own.filter((step) => step.status !== "pending" && step.status !== "running");
   const over = run.status === "completed" && !run.running;
+  const only = campaign.content.find((item) => item.id === run.change?.content_id);
   const usage = `${count(run.llm_calls, "model call")}, ${count(run.total_tokens, "token")}${
     run.usage_complete ? "" : " or more (the provider did not report all)"
   }`;
@@ -118,7 +136,8 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
         </span>
       </h2>
       <p className="hint">
-        Started {moment(run.started_at)}. {usage}.
+        Started {moment(run.started_at)}
+        {only && `, only for: ${only.title}`}. {usage}.
         {taken > 0 && ` ${count(taken, "step was", "steps were")} taken over from earlier runs.`}{" "}
         <Link to={`/runs/${run.id}`}>Details of this run</Link>
       </p>
@@ -193,10 +212,4 @@ function Reason({ run }: { run: Run }) {
       </p>
     </Notice>
   );
-}
-
-function duration(seconds: number): string {
-  if (seconds < 90) return count(Math.ceil(seconds), "second");
-  if (seconds < 5400) return count(Math.ceil(seconds / 60), "minute");
-  return count(Math.ceil(seconds / 3600), "hour");
 }

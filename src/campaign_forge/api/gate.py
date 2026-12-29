@@ -172,8 +172,11 @@ class RequestGate:
 
     async def _limited(self, connection: Connection, receive: Receive) -> Receive:
         """``receive`` for the routes, once the body is known to be within the limit."""
-        declared = Headers(scope=connection).get("content-length", "")
-        if declared.isdecimal():  # the server never passes on more than was declared
+        headers = Headers(scope=connection)
+        declared = headers.get("content-length", "")
+        # The server passes on no more than was declared, unless the body also comes in chunks:
+        # then the length means nothing (RFC 9112, 6.3).
+        if declared.isdecimal() and "transfer-encoding" not in headers:
             if int(declared) > self._max_body:
                 raise self._too_large()
             return receive

@@ -39,10 +39,18 @@ class ReviewStore:
         return {(row["item_id"], row["number"]): _approval(row) for row in rows}
 
     def approve(
-        self, scope: Scope, campaign_id: str, item_id: str, *, version: int, brief: BriefDraft
+        self,
+        scope: Scope,
+        campaign_id: str,
+        item_id: str,
+        *,
+        version: int,
+        brief: BriefDraft,
+        settings: str,
     ) -> None:
-        """Approve the newest version. Approving it again for the same ``brief`` changes
-        nothing. The brief is kept with the approval, to see later what has changed since.
+        """Approve the newest version. Approving it again for the same ``settings`` (the
+        digest of brief and brand) changes nothing. The brief is kept with the approval, to
+        see later what has changed since.
 
         Raises:
             ConflictError: if ``version`` is not the newest any more.
@@ -59,7 +67,7 @@ class ReviewStore:
                 "WHERE item_id = ? AND number = ? AND org_id = ? AND user_id = ?",
                 (item_id, version, *owner(scope)),
             ).fetchone()
-            if known is not None and known["brief_digest"] == brief.digest():
+            if known is not None and known["brief_digest"] == settings:
                 return
             conn.execute(
                 "INSERT OR REPLACE INTO approvals "
@@ -70,7 +78,7 @@ class ReviewStore:
                     version,
                     *owner(scope),
                     campaign_id,
-                    brief.digest(),
+                    settings,
                     json.dumps(self._database.clean(brief.model_dump(mode="json"))),
                     now(),
                 ),

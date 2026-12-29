@@ -18,10 +18,12 @@ from ..core.agent import AgentCategory, AgentLimits, AgentOutput, AgentSpec, Inp
 from ..core.context import RunContext
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact, ProducedBy
+from ..domain.brief import OPTION_LABELS
 from ..domain.usage import TokenUsage
 from ..models import CampaignBrief, CopyContent
 from ..providers.base import CompletionRequest, CompletionResponse, ModelClass
 from .art_director import ArtDirectorAgent
+from .brief_rules import WRITING
 from .copywriter import CopywriterAgent
 from .manager import ManagerAgent
 from .research import ResearchAgent
@@ -121,7 +123,11 @@ def _output(spec: AgentSpec, client: ContextChatClient, payload: BaseModel) -> A
     return AgentOutput(artifact=artifact)
 
 
-_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
+_WHOLE_BRIEF = tuple(CampaignBrief.model_fields)
+_WITHOUT_OPTIONS = tuple(name for name in _WHOLE_BRIEF if name not in OPTION_LABELS)
+_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, fields=_WITHOUT_OPTIONS)
+_WRITERS_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, fields=(*_WITHOUT_OPTIONS, *WRITING))
+_MANAGERS_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, fields=_WHOLE_BRIEF)
 _RESEARCH = InputSpec(name="research", kind=RESEARCH_KIND)
 _COPY = InputSpec(name="copy", kind=COPY_KIND)
 _PROMPTS = InputSpec(name="prompts", kind=PROMPTS_KIND)
@@ -150,7 +156,7 @@ class LegacyCopywriterAgent:
         "legacy.copywriter",
         "Copywriter (v1)",
         "Tagline, primary message, headlines, body copy and call to action as validated JSON.",
-        (_BRIEF, _RESEARCH),
+        (_WRITERS_BRIEF, _RESEARCH),
         COPY_KIND,
     )
 
@@ -186,7 +192,7 @@ class LegacyManagerAgent:
         "legacy.manager",
         "Campaign Manager (v1)",
         "Synthesises research, copy and visuals into the final Markdown campaign brief.",
-        (_BRIEF, _RESEARCH, _COPY, _PROMPTS),
+        (_MANAGERS_BRIEF, _RESEARCH, _COPY, _PROMPTS),
         FINAL_BRIEF_KIND,
         # Measured live: the final brief overflows 1,000 tokens even when asked to be
         # concise, and qwen3.8 is capped at 1,000 output tokens a minute on the free tier.

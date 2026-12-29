@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from ..config import Settings
 from ..core.agent import AgentSpec
 from ..domain.scope import Scope
+from ..evaluation.offline import OfflinePages
 from ..exceptions import (
     CampaignForgeError,
     ConfigurationError,
@@ -31,22 +32,42 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, PerformanceStore, SessionStore, WorkflowStore
+from ..storage import (
+    AssistantStore,
+    AudienceStore,
+    BrandCheckStore,
+    CampaignStore,
+    Database,
+    DeliveryStore,
+    OptionStore,
+    PerformanceStore,
+    SessionStore,
+    WorkflowStore,
+)
 from ..storage.run_links import RunLinks
+from ..tools.fetch import PageReader, SafeFetcher
+from .assistant import AssistantService
+from .audiences import AudienceService
+from .brand_check import BrandChecker
+from .brand_draft import BrandDrafter
+from .brands import BrandService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .facts import FactService
 from .installation import Installation
 from .launch import LaunchService
 from .locks import RunLocks
+from .manage import CampaignManager
 from .plans import customize, tighten
 from .publishing import PublishingService
+from .refine import RefineService
 from .results import ResultsService
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
 from .strategy import StrategyService
+from .webhooks import ApprovedText, WebhookService
 
 
 @dataclass(frozen=True)
@@ -103,6 +124,7 @@ class Platform:
         engine: WorkflowEngine | None = None,
         memory: MemoryStore | None = None,
         background: bool = True,
+        pages: PageReader | None = None,
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -115,6 +137,7 @@ class Platform:
             )
             memory = self._own_memory
         self.memory = memory
+        locks = RunLocks.beside(settings.memory_db)
         self.runs = RunService(
             self.engine,
             memory,
@@ -122,25 +145,66 @@ class Platform:
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
             secrets=settings.secret_values(),
-            locks=RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running")),
+            locks=locks,
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        campaigns = CampaignStore(self._database)
+        store = self._campaign_store = CampaignStore(self._database)
         self.reviews = ReviewService(self._database)
-        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.campaigns = CampaignService(store, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
-        self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
-        self.results = ResultsService(PerformanceStore(self._database), campaigns)
+        self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
+        self.launch = LaunchService(
+            self.campaigns, store, self.reviews, on_approval=self.webhooks.approved
+        )
+        self.results = ResultsService(PerformanceStore(self._database), store)
         self.publishing = PublishingService(self.campaigns, self.results)
+        self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
+        self.brands = BrandService(memory, store)
+        # The offline demo reads no page: it needs no network, and nothing leaves the server.
+        pages = pages or (OfflinePages() if self.simulated else SafeFetcher())
+        self.brand_drafts = BrandDrafter(self.runs, pages)
+        self.brand_checks = BrandChecker(BrandCheckStore(self._database), self.campaigns, self.runs)
+        self.manager = CampaignManager(store, self.campaigns, self.runs)
+        self.refine = RefineService(self.campaigns, store, OptionStore(self._database), self.runs)
+        self.assistant = AssistantService(
+            self.campaigns,
+            self.facts,
+            self.results,
+            self.refine,
+            AssistantStore(self._database),
+            self.engine,
+            lambda engine: RunService(
+                engine,
+                memory,
+                background=background,
+                history=False,
+                max_active=settings.api_max_active_runs,
+                secrets=settings.secret_values(),
+                locks=locks,
+            ),
+        )
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
-        self.strategy = StrategyService(self.campaigns, self.runs, campaigns)
-        self.installation = Installation(settings, self.engine.router, self.engine.registry)
+        self.strategy = StrategyService(self.campaigns, self.runs, store)
+        self.installation = Installation(
+            settings, self.engine.router, self.engine.registry, self.assistant.runs.engine.registry
+        )
 
     @property
     def simulated(self) -> bool:
         return self.engine.router.simulated
+
+    def _approved_text(
+        self, scope: Scope, campaign_id: str, item_id: str, version: int
+    ) -> ApprovedText | None:
+        """A version that a person approved for the brief and the brand as they are now, for the
+        webhook."""
+        text = self.campaigns.content(scope, campaign_id, item_id, version)
+        if text.approval is None or text.outdated:
+            return None
+        name = self._campaign_store.get(scope, campaign_id).name
+        return ApprovedText(name, text, text.approval.approved_at)
 
     # ------------------------------------------------------------------ #
     # Agents
@@ -307,6 +371,8 @@ class Platform:
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
+        self.assistant.runs.wait(timeout)
+        self.webhooks.close(timeout)
         self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

@@ -66,7 +66,7 @@ def _fields(old: Any, new: Any, path: str) -> Iterator[tuple[str, Any, Any]]:
                 yield from _fields(old.get(name), new.get(name), place)
     elif isinstance(old, list) or isinstance(new, list):
         old, new = old or [], new or []
-        for i, j in _pairs(old, new):
+        for i, j in pairs(old, new):
             yield from _fields(
                 None if i is None else old[i],
                 None if j is None else new[j],
@@ -79,7 +79,7 @@ def _fields(old: Any, new: Any, path: str) -> Iterator[tuple[str, Any, Any]]:
             yield path, before, after
 
 
-def _pairs(old: Sequence[Any], new: Sequence[Any]) -> list[tuple[int | None, int | None]]:
+def pairs(old: Sequence[Any], new: Sequence[Any]) -> list[tuple[int | None, int | None]]:
     """Which item of ``old`` became which of ``new``, in the order of ``new``, then what is gone.
 
     Items with the most text in common go together. The rest are matched in order: a

@@ -160,7 +160,7 @@ class PerformanceStore:
         return sum(count for day, channel, count in found if (day, channel) in new)
 
     def delete(self, scope: Scope, campaign_id: str, import_id: str) -> None:
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             check_campaign(conn, scope, campaign_id)
             row = conn.execute(
                 f"SELECT name FROM performance_imports WHERE id = ? AND {_OWNED}",
@@ -300,6 +300,19 @@ class PerformanceStore:
         if row is None:
             return Measurement()
         return Measurement(landing_url=row["landing_url"], targets=json.loads(row["targets_json"]))
+
+
+def copy_landing_page(
+    conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_id: str
+) -> None:
+    """Give the copy of a campaign the same landing page. Its targets are for another time, so
+    they stay behind like the results."""
+    conn.execute(
+        "INSERT INTO campaign_measurement (campaign_id, org_id, user_id, landing_url, "
+        "targets_json) SELECT ?, org_id, user_id, landing_url, '{}' FROM campaign_measurement "
+        f"WHERE landing_url != '' AND {_OWNED}",
+        (copy_id, *_owner(scope, campaign_id)),
+    )
 
 
 def _owner(scope: Scope, campaign_id: str) -> tuple[str, str, str]:

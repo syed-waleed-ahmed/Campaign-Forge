@@ -58,6 +58,40 @@ def test_the_two_ways_differ_only_in_the_rule(scripts: Any) -> None:
         assert _plain(_plain(other).replace(rule, old if core else "")) == _plain(one)
 
 
+def test_for_the_pages_the_two_ways_differ_only_in_the_rule_too(scripts: Any) -> None:
+    script = scripts("measure_writers")
+    router, fake = _router()
+    texts, problems = script.measure(_products(script), router, pages=True)
+    assert problems == [] and len(texts) == len(fake.requests) == 24  # nobody judges
+    prompts = [request.messages[-1].content for request in fake.requests]
+    for name, one, other in zip(script.PAGES, prompts[0:8:2], prompts[1:8:2], strict=True):
+        rule, before = script.RULES[name]
+        assert rule not in one and other.count(rule) == 1
+        assert _plain(_plain(other).replace(rule, before)) == _plain(one)
+        assert "24 hours cold" in one  # the core copy that is given
+    assert "leak on the laptop" in prompts[0] and "leak on the laptop" in prompts[4]
+    # Nobody counts what a picture promises, so every scene is shown.
+    out = script.summary(_products(script), texts)
+    assert "bottle    a leak in the bag               0 of 4      0 of 4" in out
+    assert out.count("the rule:\n") == 6 and "as a hint" not in out
+
+
+def test_a_stop_leaves_both_ways_of_every_page_before_it(scripts: Any) -> None:
+    script, live = scripts("measure_writers"), scripts("live")
+    left = iter(range(6))
+
+    def respond(request: CompletionRequest) -> str:
+        if next(left, None) is None:
+            raise live.RequestLimitReached("30 requests are used")
+        return _respond(request)
+
+    texts, problems = script.measure(_products(script), _router(respond)[0], pages=True)
+    ways = {name: [t.way for t in texts if t.writer == name] for name in script.PAGES}
+    both = ["without", "with"]
+    assert ways == {"landing": both, "product": both, "repurposed": both, "visuals": []}
+    assert problems == ["stopped at bottle, visuals, without the rule: 30 requests are used"]
+
+
 def _plain(prompt: str) -> str:
     """Without the random marks around the framed data, and with single spaces."""
     return " ".join(word for word in prompt.split() if not word.endswith("]>>>"))
@@ -90,13 +124,18 @@ def test_code_counts_the_problems_that_the_product_does_not_solve(scripts: Any) 
     assert (
         'bottle, copy, without the rule: "...Body: it is 100% leak-proof. No weight...."' in lines
     )
+    # What the pieces were made of is no promise.
+    made_of = "**Source:** Notes about bottles that leak"
+    assert script.place(f"{made_of}\n\n**Faq:**\n\nIt is made of steel.", ["leak"]) is None
+    assert script.place(f"{made_of}\n\n**Faq:**\n\nIt never leaks.", ["leak"]) == (
+        "**Faq:** It never leaks."
+    )
     # The research names every problem, and the brief solves none of them.
     for product in products:
         research = json.dumps([product["audience"], product["positioning"]])
         for item in product["unsolved"]:
             assert script.place(json.dumps(product["brief"]), item["words"]) is None
-            assert item["words"]
-        assert script.place(research, product["unsolved"][0]["words"])
+            assert script.place(research, item["words"])
 
 
 def test_the_saved_run_has_the_numbers_of_the_benchmarks(
@@ -111,6 +150,20 @@ def test_the_saved_run_has_the_numbers_of_the_benchmarks(
     assert "jacket    drivers do not see the child    4 of 4      0 of 4" in out
     # The judge missed all of the first.
     assert 'the rule: "leak' not in out.partition("as a hint")[2].casefold()
+
+
+def test_the_saved_run_of_the_pages_has_the_numbers_of_the_benchmarks(
+    scripts: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = scripts("measure_writers")
+    name = "docs/benchmarks/2026-12-29-writers-pages-gemini-live.json"
+    assert script.main(["--read", str(Path(__file__).parents[1] / name)]) == 0
+    out = capsys.readouterr().out
+    assert "bottle    a leak in the bag               1 of 4      1 of 4" in out
+    assert "jacket    drivers do not see the child    1 of 4      0 of 4" in out
+    assert "invoices  clients pay late                1 of 4      0 of 0" in out
+    places = [line for line in out.splitlines() if 'the rule: "...' in line]
+    assert len(places) == 10 and all(", repurposed, " in line for line in places)
 
 
 def test_a_failure_and_the_limit_are_reported(scripts: Any) -> None:
@@ -133,6 +186,9 @@ def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     assert "30 calls and the repairs at gemini" in out and "at most 40 requests" in out
     assert "Nothing was sent" in out
+    assert scripts("measure_writers").main(["--writers", "pages"]) == 0
+    out = capsys.readouterr().out
+    assert "24 calls and the repairs at gemini" in out and "at most 30 requests" in out
 
 
 def test_a_live_run_prints_the_result_and_writes_every_text(

@@ -1,5 +1,5 @@
 import { type Page, expect } from "@playwright/test";
-import { check } from "../e2e/page";
+import { check, fits } from "../e2e/page";
 import { PATH, test } from "./host";
 
 const INSTALL = "https://github.com/syed-waleed-ahmed/Campaign-Forge#installation";
@@ -28,12 +28,12 @@ test("a visitor changes a text, and a reload brings the recorded one back", asyn
   await page.goto(site);
   await page.getByRole("link", { name: "Bottle launch" }).click();
   await page.getByRole("link", { name: "Ads", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "To check (1)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "To check (2)" })).toBeVisible();
 
-  // The recorded note goes with its words. New words are not checked, and the page says so.
+  // A recorded note goes with its words. New words are not checked, and the page says so.
   const gap = page.getByLabel("Description").last();
-  await gap.fill("Comes apart into four pieces. We deliver to Italy. 32 EUR.");
-  await expect(page.getByRole("heading", { name: "To check" })).toHaveCount(0);
+  await gap.fill("The perfect bottle for the way to work. We deliver to Italy. 32 EUR.");
+  await expect(page.getByRole("heading", { name: "To check (1)" })).toBeVisible();
   await expect(page.getByText("The preview does not check new words.")).toBeVisible();
   await page.getByRole("button", { name: "Save as version 5" }).click();
   await expect(page.getByText("Version 5 is not approved")).toBeVisible();
@@ -90,6 +90,11 @@ test("every page opens by its address, and none offers what needs a server", asy
     );
     // What the pages say when an answer is missing.
     await expect(main.getByRole("alert"), address).toHaveCount(0);
+    // What is folded away belongs to the page too.
+    await page.evaluate(() => {
+      for (const details of document.querySelectorAll("details")) details.open = true;
+    });
+    await fits(page);
     // One of each kind of page is enough for the long check.
     const kind = address.replace(/\b(itm|run)-\w+|steps\/\w+|[?#].*/g, "");
     if (!kinds.has(kind)) await check(page, ["scrollable-region-focusable"]);
@@ -100,7 +105,7 @@ test("every page opens by its address, and none offers what needs a server", asy
       await expect(region).toBeFocused();
     }
 
-    for (const link of await main.locator("..").locator("a[href]").all()) {
+    for (const link of await main.locator("..").locator("a[href]:visible").all()) {
       const url = new URL((await link.getAttribute("href")) ?? "", address);
       url.hash = "";
       if (url.href.startsWith(INSTALL.split("#")[0] ?? "")) continue;
@@ -119,6 +124,56 @@ test("every page opens by its address, and none offers what needs a server", asy
   expect(kinds.size).toBeGreaterThan(12);
 });
 
+test("what needs a model or another program is not offered, and a sentence says so", async ({
+  page,
+  site,
+}) => {
+  await page.goto(site);
+  const main = page.getByRole("main");
+  // There is one campaign: no search, no order and no menu.
+  await expect(main.getByRole("search")).toHaveCount(0);
+  await expect(main.getByRole("columnheader")).toHaveText([
+    "Name",
+    "Status",
+    "Texts",
+    "Started",
+    "Last change",
+  ]);
+  await page.getByRole("link", { name: "Bottle launch" }).click();
+  await expect(main.getByRole("link", { name: /to ask its assistant/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Assistant" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Write again" })).toHaveCount(0);
+
+  // The brand check is a recorded answer. Only a model can judge the rest of it.
+  await expect(main).toContainText("1 rule of EcoSip is not kept.");
+  await main.getByRole("link", { name: "Brand check" }).click();
+  await expect(main.getByRole("row", { name: /Banned perfect/ })).toContainText("Found");
+  await expect(main.getByText("Not judged")).toHaveCount(4);
+  await expect(main.getByRole("button")).toHaveCount(0);
+
+  await main.getByRole("link", { name: "Content", exact: true }).click();
+  await main.getByRole("link", { name: "Core copy" }).click();
+  await expect(main.getByText("Version 2 is approved")).toBeVisible();
+  await expect(main.getByRole("link", { name: /to ask a model for a change/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Ask for a change" })).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Webhook" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+
+  // A plan with something to write, and nothing to approve.
+  await main.getByRole("link", { name: "Plan", exact: true }).click();
+  await expect(main.getByRole("table", { name: "Steps of the plan" })).toBeVisible();
+  await expect(main.getByText("Runs", { exact: true }).first()).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Approve" })).toHaveCount(0);
+});
+
+test("a page whose script is gone says what to do", async ({ page, site }) => {
+  await page.route("**/*.js", (route) => route.abort());
+  await page.goto(site);
+  await expect(page.getByRole("heading", { name: "The preview has not started" })).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
 test("a page for reading has no controls, and says where they are", async ({
   page,
   site,
@@ -126,9 +181,20 @@ test("a page for reading has no controls, and says where they are", async ({
   await page.goto(site);
   const campaign = await page.getByRole("link", { name: "Bottle launch" }).getAttribute("href");
   const base = (campaign ?? "").replace(/content$/, "").replace(PATH, site);
-  for (const address of ["", "settings", ...["brief", "plan", "facts", "launch"].map((p) => base + p)]) {
+  const own = ["brief", "plan", "facts", "launch", "content/brand-check", "calendar", "results"];
+  const main = page.getByRole("main");
+  for (const address of [
+    "",
+    "settings",
+    "webhook",
+    "brands",
+    "brands/ecosip",
+    "brands/new",
+    "audiences",
+    "audiences/new",
+    ...own.map((name) => base + name),
+  ]) {
     await page.goto(new URL(address, site).href);
-    const main = page.getByRole("main");
     await expect(main.getByRole("link", { name: /^Install Campaign Forge to/ })).toBeVisible();
     await expect(main.getByRole("button")).toHaveCount(0);
     await expect(main.locator(":is(input, select, textarea):enabled")).toHaveCount(0);

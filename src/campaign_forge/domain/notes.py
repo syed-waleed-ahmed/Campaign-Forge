@@ -5,10 +5,28 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-#: Which check wrote the note: a risky phrase, a figure that no fact backs, a figure that is
-#: the old value of a fact, an absolute property that no fact backs, or a gap that nobody
-#: filled in.
-NoteSource = Literal["claim", "figure", "old_value", "property", "placeholder"]
+#: Which check wrote the note: a risky phrase, words that the brief excludes, a field in another
+#: language than the brief asked for, a figure that no fact backs, a figure that is the old value
+#: of a fact, an absolute property that no fact backs, a gap that nobody filled in, or a word
+#: that the brand never uses.
+NoteSource = Literal[
+    "claim", "exclusion", "language", "figure", "old_value", "property", "placeholder", "brand"
+]
+#: What can be wrong with a claim. ``targeting`` and ``other`` come only from a model.
+SafetyCategory = Literal[
+    "health",
+    "finance",
+    "environmental",
+    "superlative",
+    "price",
+    "scarcity",
+    "reviews",
+    "targeting",
+    "other",
+]
+#: Whether the word rules of a language run. ``off``: they are written, but no one who speaks
+#: the language well has read them yet.
+RuleState = Literal["on", "off", "none"]
 
 
 @dataclass(frozen=True)

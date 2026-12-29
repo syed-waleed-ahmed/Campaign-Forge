@@ -6,10 +6,16 @@
 
 - **Product:** EcoSip bottle
 - **Description:** A steel bottle for water, coffee and tea. It has a double wall, holds 500 ml and keeps drinks cold for 24 hours or hot for 12. It comes apart into four pieces, the lid too, and all of them go in the dishwasher.
-- **Audience:** People who buy a coffee or a bottle of water on the way to work
+- **Audience:** People who buy a coffee or a bottle of water on the way to work. Criteria: Travel to work at least three days a week; Order things online. The regular at the station: Buys a coffee before the train, always at the same counter.
 - **Goal:** 500 orders from the online shop in the first six weeks
 - **Tone:** Plain and friendly, a little dry
 - **Channels:** email, instagram, google search
+- **Main objective:** Sales
+- **Budget:** EUR 6,000
+- **Duration:** 6 weeks
+- **Key messages:** Water stays cold for 24 hours; All of it goes in the dishwasher
+- **Must not be said:** eco-friendly
+- **Language of the texts:** English
 
 ## Marketing plan
 
@@ -21,11 +27,13 @@
 - Visits to the product page
 - Orders per 100 visits
 
-| Channel | Share of effort | Role | KPIs |
-| --- | --- | --- | --- |
-| email | 40% | Tells people who already know the shop, and answers their questions | Clicks to the product page; Orders |
-| instagram | 40% | Shows the bottle on a normal working day | Visits to the product page |
-| google search | 20% | Is there when somebody looks for a steel bottle | Orders; Cost of an order |
+**Budget:** EUR 6,000 for the whole campaign
+
+| Channel | Share of effort | Budget | Role | KPIs |
+| --- | --- | --- | --- | --- |
+| email | 40% | EUR 0 | Tells people who already know the shop, and answers their questions | Clicks to the product page; Orders |
+| instagram | 40% | EUR 3,600 | Shows the bottle on a normal working day | Visits to the product page |
+| google search | 20% | EUR 2,400 | Is there when somebody looks for a steel bottle | Orders; Cost of an order |
 
 **Phases:**
 
@@ -68,7 +76,7 @@ _Version 2 of 2026-10-29 11:30 UTC, written by the offline demo, edited by a per
 | instagram | Your coffee, still hot at noon | Fill it at seven. It is still hot at noon, and at four. The EcoSip bottle keeps coffee hot for 12 hours. 32 EUR. | Steel, 500 ml. | Order now | - |
 | instagram | It goes in the dishwasher. All of it. | Four pieces, the lid too. Water stays cold for 24 hours, and the washing up takes care of itself. 32 EUR. | Steel, 500 ml. | See the four pieces | - |
 | google search | Coffee hot for 12 hours | For people who buy a coffee on the way to work and would like it at their desk. | Steel bottle, 500 ml. Every piece goes in the dishwasher. 32 EUR. | Order now | - |
-| google search | Steel bottle, cold for 24 h | For people who want cold water at four in the afternoon. | Comes apart into four pieces. We deliver to [countries]. 32 EUR. | Order now | - |
+| google search | Steel bottle, cold for 24 h | For people who want cold water at four in the afternoon. | The perfect bottle for the way to work. We deliver to [countries]. 32 EUR. | Order now | - |
 
 _Version 4 of 2026-12-22 16:20 UTC, written by the offline demo, edited by a person. Not approved._
 
@@ -107,6 +115,8 @@ Water stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it
 
 It is made of steel, holds 500 ml and costs 32 EUR.
 
+Questions? Just answer this email.
+
 **Call to action:** See the bottle
 
 ### Email 2: Four pieces, one dishwasher
@@ -121,6 +131,8 @@ There are four pieces, and the lid is one of them. All four go in the dishwasher
 
 That is all there is to say about it.
 
+Questions? Just answer this email.
+
 **Call to action:** See the four pieces
 
 ### Email 3: Coffee from home, on Monday
@@ -134,6 +146,8 @@ if you order this week, you can take your own coffee to work soon.
 The EcoSip bottle costs 32 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.
 
 If it is not for you, that is fine too. This is the last email about it.
+
+Questions? Just answer this email.
 
 **Call to action:** Order your bottle
 

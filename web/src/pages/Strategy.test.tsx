@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Campaign, Run } from "../api/client";
 import type { Strategy } from "../api/strategy";
+import { NO_OPTIONS } from "../test-content";
 import { openPage } from "./open-page";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -12,6 +13,7 @@ const RUN: Run = {
   reason: null,
   error: null,
   resume_after: null,
+  change: null,
   can_resume: false,
   can_cancel: false,
   simulated: false,
@@ -29,6 +31,7 @@ const CAMPAIGN: Campaign = {
   status: "planned",
   revision: 2,
   dates: { start: null, end: null },
+  duration_problem: null,
   brief: {
     product_name: "Bottle",
     product_description: "Steel",
@@ -36,13 +39,17 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
+  brand: null,
+  audience: null,
   run: RUN,
   content: [],
   created_at: NOW,
   updated_at: NOW,
+  archived_at: null,
 };
 const PART = {
   step_id: "audience",

@@ -15,8 +15,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PREVIEW = ROOT / "web" / "preview"
 AGAIN = "The preview needs a new recording: python scripts/record_preview.py"
-#: Not in the preview: they are about a server and who is signed in. The script has them too.
-LEFT_OUT = {"/api/v2/session", "/api/v2/sessions", "/api/v2/settings"}
+#: Not in the preview, as in the script.
+LEFT_OUT = {
+    "/api/v2/session",
+    "/api/v2/sessions",
+    "/api/v2/settings",
+    "/api/v2/brands/drafts/{draft_id}",
+}
 
 SAMPLE: dict[str, Any] = json.loads((PREVIEW / "sample.json").read_text(encoding="utf-8"))
 SCHEMA: dict[str, Any] = json.loads((ROOT / "docs" / "openapi.json").read_text(encoding="utf-8"))

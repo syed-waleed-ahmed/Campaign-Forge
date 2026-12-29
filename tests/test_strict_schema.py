@@ -13,8 +13,9 @@ from pydantic import BaseModel, Field
 
 from campaign_forge.agents.library import LIBRARY_AGENTS
 from campaign_forge.agents.library.common import StructuredAgent
-from campaign_forge.agents.schemas import BRIEF_KIND
+from campaign_forge.agents.schemas import BRIEF_KIND, BudgetedPlan, MarketingPlan
 from campaign_forge.config import Settings
+from campaign_forge.domain.brief import Budget
 from campaign_forge.domain.sources import SOURCES_KIND
 from campaign_forge.exceptions import ProviderBadRequestError
 from campaign_forge.orchestration.factory import simulated_engine
@@ -41,8 +42,9 @@ QWEN = "qwen/qwen3.8-27b"
 WAYS = {
     "AdPack": "schema",
     "ArticleOutline": "schema",
+    "AssistantReply": "json",  # code checks its proposals one by one
     "AudienceResearch": "schema",
-    "BrandProfile": "schema",
+    "BudgetedPlan": "schema",
     "ChecklistVerdict": "schema",
     "CompetitorResearch": "schema",
     "CoreCopy": "schema",
@@ -57,6 +59,8 @@ WAYS = {
     "MarketResearch": "schema",
     "MarketingPlan": "schema",
     "ModelSafetyFlags": "schema",
+    "OptionsAnswer": "json",  # an option has the shape of the part that it is for
+    "PartAnswer": "json",  # so has the new text of a part
     "PerformanceNarrative": "schema",
     "PlanProposal": "schema",
     "Positioning": "schema",
@@ -68,6 +72,7 @@ WAYS = {
     "SocialCalendar": "schema",
     "ToneVerdict": "schema",
     "VisualConcepts": "schema",
+    "WrittenProfile": "schema",
 }
 
 
@@ -76,14 +81,22 @@ WAYS = {
 # --------------------------------------------------------------------------- #
 @pytest.fixture(scope="module")
 def contracts() -> dict[str, type[BaseModel]]:
-    """Every contract that a workflow, the planner or an agent of the library asks for."""
-    found: dict[str, type[BaseModel]] = {m.__name__: m for m in (PlanProposal, *_output_models())}
+    """Every contract that a workflow, the planner, an agent of the library or a person who
+    asks for something makes necessary."""
+    from campaign_forge.agents.library.options import OptionsAnswer
+    from campaign_forge.agents.library.refine import PartAnswer
+    from campaign_forge.domain.assistant import AssistantReply
+
+    asked = (PlanProposal, PartAnswer, OptionsAnswer, AssistantReply)
+    found: dict[str, type[BaseModel]] = {m.__name__: m for m in (*asked, *_output_models())}
     for info in BUILTIN_TEMPLATES.values():
         engine = simulated_engine()
         definition = info.build()
         documents = sources_of(("results.csv", PERFORMANCE_CSV))
+        # The plan has another contract when the brief has a budget.
+        brief = BRIEF.model_copy(update={"budget": Budget(amount=5000, currency="EUR")})
         inputs: dict[str, Any] = {
-            name: BRIEF if kind == BRIEF_KIND else documents
+            name: brief if kind == BRIEF_KIND else documents
             for name, kind in {**definition.inputs, **definition.optional_inputs}.items()
             if kind in (BRIEF_KIND, SOURCES_KIND)
         }
@@ -151,13 +164,20 @@ def _keys(node: Any, path: str = "") -> set[str]:
 )
 def test_the_schema_asks_for_the_keys_that_the_prompt_shows(agent: Any) -> None:
     """A field that code fills would make the model write something that is thrown away."""
-    schema = strict_schema(agent.output_model)
-    assert schema is not None
-    asked, shown = _keys(schema), _keys(json.loads(agent.shape))
-    assert shown <= asked
-    # The example leaves out where a finding can come from, when that is always the same.
-    findings = {"statement", "basis", "evidence_ids"}
-    assert {key for key in asked - shown if key.rpartition(".")[2] not in findings} == set()
+    for given in ({}, {"budget": Budget(amount=5000, currency="EUR")}):
+        contract, shape = agent().contract(given)
+        schema = strict_schema(contract)
+        assert schema is not None
+        asked, shown = _keys(schema), _keys(json.loads(shape))
+        assert shown <= asked
+        # The example leaves out where a finding can come from, when that is always the same.
+        findings = {"statement", "basis", "evidence_ids"}
+        assert {key for key in asked - shown if key.rpartition(".")[2] not in findings} == set()
+
+
+def test_only_a_plan_with_a_budget_is_asked_to_divide_one() -> None:
+    plain, budgeted = (strict_schema(plan) for plan in (MarketingPlan, BudgetedPlan))
+    assert _keys(budgeted) - _keys(plain) == {"channels.budget_weight"}
 
 
 # --------------------------------------------------------------------------- #

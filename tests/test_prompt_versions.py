@@ -20,6 +20,7 @@ from .prompt_digests import FOLDER, NO_VERSION, OTHERS, SAMPLES, Prompt, prompts
 SRC = Path(agents.__file__).resolve().parents[2]
 #: Every file that writes a prompt. The agents of the registry are found by themselves.
 WRITERS = {
+    "campaign_forge/agents/assistant.py",
     "campaign_forge/agents/legacy.py",
     "campaign_forge/core/context.py",  # the note after an answer that was cut off
     "campaign_forge/llm.py",  # passes on the prompts of the 1.x agents

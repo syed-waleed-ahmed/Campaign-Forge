@@ -17,6 +17,7 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.sources import SourceBundle
 from ...exceptions import AgentError
+from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
@@ -44,6 +45,7 @@ from .common import (
     framed_sources,
     make_spec,
     source_notes,
+    with_options,
 )
 
 _ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
@@ -56,7 +58,7 @@ class KeywordResearchAgent(StructuredAgent):
         "Seed keywords, search intent and topic clusters. Volumes only from your CSV, never "
         "invented.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "language"), OPTIONAL_SOURCES),
         output_kind=KEYWORDS_KIND,
         capabilities=("keyword_research", "keyword_clustering", "search_intent"),
         rubric=("on_brief", "relevance", "coverage"),
@@ -75,11 +77,20 @@ class KeywordResearchAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_sources(inputs, 3000)}"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_sources(inputs, 3000)}"
             "Task: propose 2-5 seed keywords and 3-6 topic clusters of 3-8 related keywords "
             "each, with the search intent of each cluster (informational, commercial, "
             "transactional or navigational). Put the most important cluster first and its "
             "most important keyword first. Do not include search volumes."
+        )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        if brief.language is None:
+            return ""
+        return (
+            f"{super().rules(brief)} The keywords are what people type into a search engine in "
+            "that language, not translations of English ones."
         )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -109,7 +120,7 @@ class SeoContentPlannerAgent(StructuredAgent):
         "SEO content planner",
         "Content briefs with outlines and internal links, scheduled one per week by code.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF_WITHOUT_STYLE, KEYWORDS),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "exclusions", "language"), KEYWORDS),
         output_kind=SEO_PLAN_KIND,
         capabilities=("seo_content_planning", "content_calendar"),
         rubric=("on_brief", "coverage", "actionability"),
@@ -128,7 +139,8 @@ class SeoContentPlannerAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{context(inputs, 'keywords')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{context(inputs, 'keywords')}\n\n"
             "Task: plan 4-6 content pieces from these keyword clusters, most important first. "
             "Give each a title (max 70 characters), its target keyword, the intent, a 3-6 point "
             "outline, and up to 3 internal links (titles of other pieces in this plan)."

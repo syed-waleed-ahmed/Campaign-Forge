@@ -62,11 +62,11 @@ function Figure({ title, children }: { title: string; children: ReactNode }) {
 
 /** A text as people see it at first: "..." is where it is cut off, and the rest is pale. */
 function Cut({ place, or = "" }: { place: string; or?: string }) {
-  const { data, limits } = useForm();
+  const { data, limits, lang } = useForm();
   const { max, recommended } = roomAt(limits, data, place);
   const [shown, rest] = cutAt(textAt(data, place).trim() || or, recommended ?? max);
   return (
-    <>
+    <span lang={lang}>
       {shown}
       {rest && (
         <>
@@ -74,7 +74,7 @@ function Cut({ place, or = "" }: { place: string; or?: string }) {
           <span className="rest">{rest}</span>
         </>
       )}
-    </>
+    </span>
   );
 }
 
@@ -91,7 +91,7 @@ const SHOWN_ONLY: Record<string, { fields: string[]; says: string }> = {
 };
 
 function AdPreview({ place, platform = "" }: { place: string; platform: string | undefined }) {
-  const { data } = useForm();
+  const { data, lang } = useForm();
   const only = SHOWN_ONLY[platform];
   const shows = (name: string) =>
     textAt(data, join(place, name)).trim() && (!only || only.fields.includes(name));
@@ -103,7 +103,9 @@ function AdPreview({ place, platform = "" }: { place: string; platform: string |
         </p>
       ))}
       {shows("call_to_action") && (
-        <p className="pressed">{textAt(data, join(place, "call_to_action"))}</p>
+        <p className="pressed" lang={lang}>
+          {textAt(data, join(place, "call_to_action"))}
+        </p>
       )}
       {only && <p className="hint">{only.says}</p>}
     </Figure>
@@ -111,7 +113,7 @@ function AdPreview({ place, platform = "" }: { place: string; platform: string |
 }
 
 function PostPreview({ place }: { place: string }) {
-  const { data, limits } = useForm();
+  const { data, limits, lang } = useForm();
   const caption = join(place, "caption");
   const hashtags = listAt(data, join(place, "hashtags"));
   const [, rest] = cutAt(textAt(data, caption), roomAt(limits, data, caption).recommended);
@@ -120,13 +122,17 @@ function PostPreview({ place }: { place: string }) {
       <p>
         <Cut place={caption} />
       </p>
-      {hashtags.length > 0 && <p className={rest && "rest"}>{hashtags.join(" ")}</p>}
+      {hashtags.length > 0 && (
+        <p className={rest && "rest"} lang={lang}>
+          {hashtags.join(" ")}
+        </p>
+      )}
     </Figure>
   );
 }
 
 function EmailPreview({ place }: { place: string }) {
-  const { data, limits } = useForm();
+  const { data, limits, lang } = useForm();
   const text = (name: string) => textAt(data, join(place, name)).trim();
   const room = roomAt(limits, data, join(place, "preview_text"));
   const [start] = cutAt(text("body").replace(/\s+/g, " "), room.recommended);
@@ -141,8 +147,8 @@ function EmailPreview({ place }: { place: string }) {
       {!text("preview_text") && start && (
         <p className="hint">Without a preview text, people see the start of the email here.</p>
       )}
-      <details>
-        <summary>Opened</summary>
+      <details lang={lang}>
+        <summary lang="en">Opened</summary>
         <p className="strong">{text("subject")}</p>
         {paragraphs(text("body")).map((paragraph, index) => (
           <p key={index}>{paragraph}</p>
@@ -168,14 +174,14 @@ function SearchPreview({ title }: { title: string }) {
 
 /** A blank line in the text starts the next post, which is easy to miss in the field. */
 function ThreadPreview({ place }: { place: string }) {
-  const { data, limits } = useForm();
+  const { data, limits, lang } = useForm();
   const { max } = roomAt(limits, data, place);
   return (
     <Figure title="The posts of the thread">
       <ol>
         {paragraphs(textAt(data, place)).map((post, index) => (
           <li key={index}>
-            {post}{" "}
+            <span lang={lang}>{post}</span>{" "}
             <span className={max !== null && lengthOf(post) > max ? "error" : "sub"}>
               {lengthOf(post)} of {max}
             </span>

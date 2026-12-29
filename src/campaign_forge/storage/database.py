@@ -7,6 +7,9 @@
   copy has. Backups are never deleted by the application.
 * **One writer.** The transaction takes the write lock before it looks at the state, so of
   two processes that start together one migrates and the other finds the work done.
+
+After that it has one connection for writing and one for reading. A write may have to wait
+for another process (the command line, a second server), and reading goes on meanwhile.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,16 +28,21 @@ from ..exceptions import StorageError
 from ..logging_config import get_logger
 from ..memory import sqlite as memory_sqlite
 from ..security.redaction import redact
+from .listing import add_functions
 from .migrations import MIGRATIONS, Migration
 
 #: Tables that hold user data written by earlier versions, or by this package.
-_DATA_TABLES = ("brands", "documents", "runs", "campaigns")
+DATA_TABLES = ("brands", "documents", "runs", "campaigns", "audiences")
 
 _log = get_logger("storage")
+_last_moment = datetime.min.replace(tzinfo=timezone.utc)
+_moment_lock = threading.Lock()
 
 
 class Database:
-    """One connection to the campaign database, guarded by a lock.
+    """The campaign database: a connection for writing and one for reading, each with a lock.
+
+    A database in memory has only one connection for both.
 
     Args:
         path: A database file, or ``":memory:"``.
@@ -56,23 +64,37 @@ class Database:
         self.path = str(path)
         self._secrets = tuple(secrets)
         self._lock = threading.Lock()
-        with _database_errors():
-            self._conn = memory_sqlite.connect(path)
+        with database_errors():
+            self._conn = _connect(path)
         try:
-            with _database_errors():
+            with database_errors():
                 self._migrate(migrations)
         except BaseException:
             self._conn.close()  # never leave a connection open behind a failed constructor
             raise
+        self._reader, self._read_lock = self._conn, self._lock
+        if self.path != memory_sqlite.IN_MEMORY:
+            try:
+                with database_errors():
+                    self._reader = _connect(path)
+            except BaseException:
+                self._conn.close()
+                raise
+            self._read_lock = threading.Lock()
 
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+        with self._read_lock:
+            self._reader.close()
 
     @contextmanager
-    def write(self) -> Iterator[sqlite3.Connection]:
-        """A transaction that has the write lock from the start, so what it reads stays true."""
-        with self._lock, _database_errors():
+    def write(self, *, deletes: bool = False) -> Iterator[sqlite3.Connection]:
+        """A transaction that has the write lock from the start, so what it reads stays true.
+
+        ``deletes``: what it deletes leaves the file at once (:func:`~.memory.sqlite.erase`).
+        """
+        with self._lock, database_errors():
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 yield self._conn
@@ -80,11 +102,29 @@ class Database:
             except BaseException:
                 self._conn.rollback()
                 raise
+            if deletes:
+                memory_sqlite.erase(self._conn)
 
     @contextmanager
     def read(self) -> Iterator[sqlite3.Connection]:
-        with self._lock, _database_errors():
-            yield self._conn
+        """Queries that all see the database as it was at the first of them."""
+        with self._read_lock, database_errors():
+            self._reader.execute("BEGIN")
+            try:
+                yield self._reader
+            finally:
+                self._reader.rollback()
+
+    def compact(self) -> None:
+        """Write the file again without free space. In a file that an earlier version used, the
+        space of deleted rows still has their text.
+
+        Raises:
+            StorageError: if another program uses the file at that moment.
+        """
+        with self._lock, database_errors():
+            self._conn.execute("VACUUM")
+            memory_sqlite.erase(self._conn)
 
     def clean(self, value: Any) -> Any:
         """``value`` with secrets removed from every string in it."""
@@ -101,12 +141,12 @@ class Database:
     # ------------------------------------------------------------------ #
     def _migrate(self, migrations: tuple[Migration, ...]) -> None:
         known = {migration.number for migration in migrations}
-        if self._applied() == known:  # the usual case needs no write lock
+        if applied_to(self._conn) == known:  # the usual case needs no write lock
             return
         backup: Path | None = None
         self._conn.execute("BEGIN IMMEDIATE")
         try:
-            applied = self._applied()  # another process may have migrated in the meantime
+            applied = applied_to(self._conn)  # another process may have migrated meanwhile
             if applied - known:
                 raise StorageError(
                     f"The campaign database {self.path} has format {max(applied)}; this version "
@@ -138,23 +178,11 @@ class Database:
         if backup is not None:
             _log.info("Upgraded %s to format %d; backup: %s", self.path, max(known), backup.name)
 
-    def _applied(self) -> set[int]:
-        """The numbers of the migrations this file has."""
-        if not self._has_table("storage_migrations"):
-            return set()
-        return {int(n) for (n,) in self._conn.execute("SELECT number FROM storage_migrations")}
-
-    def _has_table(self, name: str) -> bool:
-        found = self._conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
-        ).fetchone()
-        return found is not None
-
     def _holds_data(self) -> bool:
         return self.path != memory_sqlite.IN_MEMORY and any(
-            self._has_table(table)
+            has_table(self._conn, table)
             and self._conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None
-            for table in _DATA_TABLES
+            for table in DATA_TABLES
         )
 
     def _back_up(self, state: int) -> Path:
@@ -165,7 +193,7 @@ class Database:
         partial = target.with_name(target.name + ".part")
         try:
             with (
-                contextlib.closing(memory_sqlite.connect(self.path)) as source,
+                contextlib.closing(_connect(self.path)) as source,
                 contextlib.closing(sqlite3.connect(partial)) as copy,
             ):
                 source.backup(copy)
@@ -176,8 +204,29 @@ class Database:
         return target
 
 
+def _connect(path: Path | str) -> sqlite3.Connection:
+    """The only way to open the file here: some queries need functions that SQLite lacks."""
+    conn = memory_sqlite.connect(path)
+    add_functions(conn)
+    return conn
+
+
+def has_table(conn: sqlite3.Connection, name: str) -> bool:
+    found = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+    ).fetchone()
+    return found is not None
+
+
+def applied_to(conn: sqlite3.Connection) -> set[int]:
+    """The numbers of the migrations that this file has."""
+    if not has_table(conn, "storage_migrations"):
+        return set()
+    return {int(number) for (number,) in conn.execute("SELECT number FROM storage_migrations")}
+
+
 @contextmanager
-def _database_errors() -> Iterator[None]:
+def database_errors() -> Iterator[None]:
     """A locked, full or damaged database, as the package's own error."""
     try:
         yield
@@ -186,4 +235,12 @@ def _database_errors() -> Iterator[None]:
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    """The time, and always later than the call before: some clocks stand still for 15 ms.
+
+    The order of two changes is read from their times, so they must not be the same.
+    """
+    global _last_moment
+    with _moment_lock:
+        moment = datetime.now(timezone.utc)
+        _last_moment = max(moment, _last_moment + timedelta(microseconds=1))
+        return _last_moment.isoformat(timespec="microseconds")

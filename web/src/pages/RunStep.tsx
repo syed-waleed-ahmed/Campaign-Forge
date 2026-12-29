@@ -115,7 +115,7 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
       {detail.can_decide || draft ? (
         <Decide detail={detail} draft={draft} setDraft={setDraft} reload={reload} />
       ) : (
-        <Reading html={detail.html} />
+        <Reading html={detail.html} lang={detail.language ?? undefined} />
       )}
       <Findings claims={detail.claims} sources={detail.sources} />
       {detail.review_html && (
@@ -228,6 +228,7 @@ function Decide({
         <TextForm
           parts={parts}
           limits={draft.limits}
+          lang={detail.language ?? undefined}
           saved={draft.saved}
           data={draft.data}
           problems={problems}
@@ -242,7 +243,7 @@ function Decide({
           onChange={(path, value) => change(withValue(draft.data, path, value), path.join("."))}
         />
       ) : (
-        <Reading html={detail.html} />
+        <Reading html={detail.html} lang={detail.language ?? undefined} />
       )}
       {detail.can_decide ? (
         decide.error && <Refusal error={decide.error} reload={reload} />

@@ -55,7 +55,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | --- | --- | --- |
 | `positioning` | `strategy.positioning@1` | Positioning statement, value propositions, messaging pillars, a ladder from feature to benefit, proof points needed |
 | `marketing_strategist` | `strategy.plan@1` | Objectives, KPIs, channel mix and phases. Code turns the proposed weights into effort shares that add up to 100%. |
-| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. Saved to memory with `memory brand save --run`. |
+| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. It works from a brief, or from the text of the brand's website. Saved to memory with `memory brand save --run`. |
 | `funnel_strategist` | `strategy.funnel@1` | Funnel stages with content, conversion points and metrics, and lead-magnet ideas |
 | `growth_strategist` | `strategy.growth@1` | A backlog of growth experiments. Code computes the ICE scores and the ranking. |
 
@@ -71,6 +71,11 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | `product_description` | `content.product_descriptions@1` | Title, short and long descriptions, bullets, SEO title and meta description within marketplace limits |
 | `repurposer` | `content.repurposed@1` | The core copy, or the user's own text, in other formats within each platform's limits |
 | `blog_writer` | `content.article@1` | A long article: one call for the outline, then one per section, so each call fits a free tier's output cap |
+| `option_writer` | `content.options@1` | 2 to 5 versions of one part of a text, such as a subject line or an ad, to choose from. Code drops the ones that repeat a text, are over a limit or off brand (ADR-061). |
+
+A person can ask every agent of this table except `blog_writer` and `option_writer`, and the art director, to change its text or one part of it (ADR-061).
+
+The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`). It answers questions about a campaign and proposes changes that the user applies (ADR-062). It is not in the library, so no workflow can use it.
 
 ### SEO
 
@@ -100,8 +105,8 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | --- | --- | --- |
 | `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
-| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
-| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable. Flags are not legal advice. |
+| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
+| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
 
 ### Synthesis
 

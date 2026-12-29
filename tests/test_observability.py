@@ -26,6 +26,7 @@ from campaign_forge.logging_config import (
 )
 from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.run_log import model_call_fields
+from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import Platform
 from campaign_forge.ui.views import EXAMPLE_BRIEF
 
@@ -137,12 +138,52 @@ def test_a_run_can_be_traced_from_the_request_to_its_model_calls(
     assert record is not None and len(calls) == record.llm_calls > 0
     for call in calls:
         assert (call["run_id"], call["gen_ai.provider.name"]) == (run_id, "fake")
+        # A step runs in a thread of its own, and after the request was answered.
+        assert call["request_id"] == started.headers["X-Request-ID"]
         assert call["gen_ai.operation.name"] == "chat" and call["gen_ai.agent.id"]
         assert call["step_id"] in record.steps
         assert call["retries"] == 0 and call["duration_s"] >= 0
         assert call["gen_ai.usage.input_tokens"] > 0 and call["gen_ai.usage.output_tokens"] > 0
     # The product is in every prompt and the brand of the fake answers in every text.
     assert EXAMPLE_BRIEF.product_name not in json.dumps(lines)
+
+
+def test_after_an_approval_a_run_has_the_id_of_that_request(
+    client: TestClient, platform: Platform, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_server_logs(platform.settings)
+    workflow = json.loads(get_template("ad-pack").model_dump_json())
+    workflow["id"] = "gated-ads"
+    next(step for step in workflow["steps"] if step["id"] == "copy")["approval"] = True
+    assert client.post("/api/v1/workflows", json=workflow, headers=A).status_code == 201
+    run = {"brief": RUN["brief"]}
+    started = client.post("/api/v1/workflows/gated-ads/run", json=run, headers=A)
+    assert platform.runs.wait(30)
+    approve = f"/api/v1/executions/{started.json()['id']}/approve"
+    approved = client.post(approve, json={"step_id": "copy"}, headers=A)
+    assert approved.status_code == 202 and platform.runs.wait(30)
+    calls = [line for line in _lines(capsys) if line.get("event") == "llm_call_finished"]
+    ids = [answer.headers["X-Request-ID"] for answer in (started, approved)]
+    assert list(dict.fromkeys(call["request_id"] for call in calls)) == ids
+
+
+def test_a_call_of_the_assistant_is_logged_without_the_question(
+    client: TestClient, platform: Platform, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_server_logs(platform.settings)
+    brief = {"product_name": "Glowcap"}
+    body = {"name": "Summer", "workflow": "email-sequence", "brief": brief}
+    campaign = client.post("/api/v2/campaigns", json=body, headers=A).json()
+    url = f"/api/v2/campaigns/{campaign['id']}/assistant/messages"
+    asked = client.post(url, json={"question": "Is Glowcap ready?"}, headers=A)
+    assert asked.status_code == 202 and platform.assistant.runs.wait(30)
+    lines = _lines(capsys)
+    (begun,) = (line for line in lines if line.get("event") == "run_started")
+    assert begun["request_id"] == asked.headers["X-Request-ID"]
+    (call,) = (line for line in lines if line.get("event") == "llm_call_finished")
+    assert (call["gen_ai.agent.id"], call["run_id"]) == ("campaign_assistant", begun["run_id"])
+    assert call["request_id"] == begun["request_id"]
+    assert "Glowcap" not in json.dumps(lines)
 
 
 # --------------------------------------------------------------------------- #

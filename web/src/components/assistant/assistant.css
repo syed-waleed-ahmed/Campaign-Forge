@@ -1,0 +1,94 @@
+.assistant {
+  display: grid;
+  gap: 1rem;
+}
+.assistant .log {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+.assistant .empty {
+  padding: 0;
+}
+.assistant ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.assistant form {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+.assistant form > * {
+  margin-top: 0;
+}
+.assistant textarea {
+  min-height: 4.5rem;
+  max-height: 14rem;
+}
+@media (hover: none) {
+  .assistant .keys {
+    display: none;
+  }
+}
+.message {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.message > .notice,
+.message > .proposal {
+  width: 100%;
+}
+.message h3,
+.answer {
+  white-space: pre-wrap;
+}
+.message h3 {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--edge);
+}
+.proposal {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ink);
+}
+.proposal h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.proposal dl {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* On a narrow screen the panel takes the place of the page, which keeps its state. */
+@media (width < 75rem) {
+  main:has(> .assistant) > :not(.assistant, .campaign-title) {
+    display: none;
+  }
+}
+/* With room for both, the page moves to the side. */
+@media (width >= 75rem) {
+  body:has(.assistant) {
+    padding-inline-end: 25rem;
+  }
+  .assistant {
+    position: fixed;
+    inset: 0 0 0 auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: 25rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    background: var(--paper);
+    border-inline-start: 1px solid var(--ink);
+  }
+  .assistant .log {
+    overflow-y: auto;
+  }
+}
