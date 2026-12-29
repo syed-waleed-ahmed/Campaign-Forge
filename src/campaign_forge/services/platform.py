@@ -114,7 +114,7 @@ class Platform:
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
             secrets=settings.secret_values(),
-            locks=RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running")),
+            locks=RunLocks.beside(settings.memory_db),
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         self.campaigns = CampaignService(CampaignStore(self._database), self.runs)

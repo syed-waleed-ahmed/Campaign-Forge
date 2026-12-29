@@ -37,6 +37,7 @@ from ..orchestration.state import RUN_ID_PATTERN
 from ..orchestration.store import JsonFileRunStore
 from ..security.redaction import redact
 from ..storage.snapshot import check_snapshot, holds_data, is_open, snapshot
+from .locks import RunLocks
 
 #: Raised when an older version could not restore the file.
 FORMAT = 1
@@ -182,7 +183,8 @@ def restore_backup(settings: Settings, source: Path, *, replace: bool = False) -
     with _file_errors(), _folder_beside(settings.memory_db) as folder:
         manifest = _unpack(source, folder)
         database = settings.memory_db
-        if database.is_file() and is_open(database):
+        locks = RunLocks.beside(database)
+        if locks.any_held() or (database.is_file() and is_open(database)):
             raise ConflictError(
                 f"{database} is in use. Stop the server and every other program that uses it."
             )
@@ -209,7 +211,9 @@ def restore_backup(settings: Settings, source: Path, *, replace: bool = False) -
                 f"There is data already: {', '.join(found)}. Nothing was changed. To use the "
                 "backup in its place, add --replace; the present data is then renamed and kept."
             )
-        return Restored(manifest, _move_in(moves))
+        kept = _move_in(moves)
+        locks.remove()  # they were about the runs that are gone now
+        return Restored(manifest, kept)
 
 
 def _move_in(moves: Iterable[tuple[Path, Path]]) -> tuple[Path, ...]:

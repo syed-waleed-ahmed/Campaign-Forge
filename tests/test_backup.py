@@ -20,9 +20,12 @@ from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.exceptions import ConflictError, NotFoundError, StorageError
 from campaign_forge.memory import SqliteMemoryStore
+from campaign_forge.orchestration.state import RunStatus
 from campaign_forge.services import Platform, backup
 from campaign_forge.services.backup import Manifest, check_backup, restore_backup
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database
+from campaign_forge.storage.database import applied_to
 
 ME = Scope.local()
 THEM = Scope(org_id="api", user_id="key-0123456789abcdef")
@@ -156,6 +159,55 @@ def test_a_database_in_use_is_left_alone(full: Settings, tmp_path: Path) -> None
             restore_backup(full, tmp_path / "all.zip", replace=True)
         assert platform.memory.get_brand(ME, "EcoSip").voice == "Warm."
         platform.memory.add_document(ME, kind="note", title="Goes on", text="Still works.")
+    finally:
+        platform.close()
+
+
+def test_locks_of_runs_stay_where_they_are(full: Settings, tmp_path: Path) -> None:
+    """They say which process executes a run, and that is nothing to keep."""
+    folder = full.memory_db.with_name("campaign_forge.db.running")
+    lock = RunLocks.beside(full.memory_db).acquire("run-1")
+    assert lock is not None and [path.name for path in folder.iterdir()] == ["run-1.lock"]
+    _backup(full, tmp_path / "all.zip")
+    with zipfile.ZipFile(tmp_path / "all.zip") as archive:
+        assert not [name for name in archive.namelist() if "run-1" in name or "running" in name]
+    with pytest.raises(ConflictError, match="in use. Stop the server"):
+        restore_backup(full, tmp_path / "all.zip", replace=True)
+    assert folder.is_dir()
+    lock.release()
+    # What a crash leaves: the record says "running", and the file of the lock is still there.
+    (folder / "run-1.lock").touch()
+    restored = restore_backup(full, tmp_path / "all.zip", replace=True)
+    assert not folder.exists() and not [p for p in restored.kept if "running" in p.name]
+
+
+def test_a_run_that_was_going_on_can_be_resumed_after_a_restore(
+    full: Settings, tmp_path: Path
+) -> None:
+    platform = Platform(full)
+    (line,), _ = platform.campaigns.page(ME, limit=5)
+    run = platform.campaigns.view(ME, line.campaign.id).run
+    assert run is not None and run.record is not None
+    record = run.record.model_copy(update={"status": RunStatus.RUNNING})
+    platform.engine.store.save(record)
+    lock = RunLocks.beside(full.memory_db).acquire(record.run_id)
+    assert lock is not None
+    _backup(full, tmp_path / "all.zip")
+    lock.release()
+    platform.close()
+
+    new = _settings(tmp_path / "new")
+    left = new.memory_db.with_name("campaign_forge.db.running") / f"{record.run_id}.lock"
+    left.parent.mkdir(parents=True)
+    left.touch()
+    restore_backup(new, tmp_path / "all.zip")
+    platform = Platform(new)
+    try:
+        view = platform.campaigns.view(ME, line.campaign.id)
+        assert view.run is not None and not view.run.running
+        platform.runs.resume(record.run_id, scope=ME)
+        assert platform.runs.wait(60)
+        assert platform.engine.store.load(record.run_id, ME).status is RunStatus.COMPLETED
     finally:
         platform.close()
 
@@ -344,6 +396,7 @@ def test_a_backup_of_a_newer_version_is_refused(
     damaged("newer version")
     for statement in (
         f"INSERT INTO storage_migrations VALUES ({MIGRATIONS[-1].number + 1}, 'later', 'now')",
+        "INSERT INTO storage_migrations VALUES (0, 'unknown, and not the last one', 'now')",
         "UPDATE memory_meta SET value = '99' WHERE key = 'schema_version'",
     ):
         file.write_bytes(good)
@@ -366,6 +419,24 @@ def test_a_backup_of_the_released_version_can_be_used(tmp_path: Path) -> None:
     restore_backup(new, tmp_path / "all.zip")
     with closing(SqliteMemoryStore(new.memory_db)) as memory:
         assert memory.list_brands(ME)
+
+
+def test_a_backup_without_some_migrations_is_upgraded_when_it_is_opened(tmp_path: Path) -> None:
+    """Such as one from a program that had number 7 before it had the numbers in between."""
+    old = _settings(tmp_path / "old")
+    some = tuple(migration for migration in MIGRATIONS if migration.number in (1, 7))
+    with closing(Database(old.memory_db, migrations=some)) as database:
+        campaign = CampaignStore(database).create(
+            ME, name="Summer", workflow="email-sequence", brief=BRIEF
+        )
+    _backup(old, tmp_path / "all.zip")
+    new = _settings(tmp_path / "new")
+    restore_backup(new, tmp_path / "all.zip")
+    with closing(Database(new.memory_db)) as database:
+        assert CampaignStore(database).get(ME, campaign.id) == campaign
+        with database.read() as conn:
+            assert applied_to(conn) == {migration.number for migration in MIGRATIONS}
+    assert list(new.memory_db.parent.glob("*.bak"))
 
 
 # --------------------------------------------------------------------------- #
