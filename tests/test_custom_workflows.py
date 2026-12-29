@@ -16,11 +16,14 @@ from fastapi.testclient import TestClient
 
 from campaign_forge.cli import main as cli_main
 from campaign_forge.domain import Scope
+from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
-from campaign_forge.storage import WorkflowStore
+from campaign_forge.storage import BrandCheckStore, WorkflowStore
+from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
 
 from .test_api import _custom
 from .test_api_v2 import BRIEF, A, B, _client, _error, _settings
@@ -158,8 +161,19 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         campaign = platform.campaigns.create(scope, name="Summer", workflow="ad-pack", brief=brief)
         platform.campaigns.generate(scope, campaign.id, revision=1)
         assert platform.runs.wait(30)
+        price = FactDraft(label="Price", kind=FactKind.PRICE, value="29 EUR")
+        platform.facts.add(scope, campaign.id, price)
+        text = platform.campaigns.view(scope, campaign.id).content[0]
+        platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
+        platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
+        platform.audiences.create(scope, AudienceText(name="Commuters", description="By train"))
+        BrandCheckStore(platform._database).add(
+            scope, campaign.id, f"run-{scope.user_id}", after=None
+        )
     platform.close()
-    assert _rows(tmp_path, mine) == _rows(tmp_path, theirs) and _rows(tmp_path, mine)
+    assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
+    everything = {*CAMPAIGN_TABLES, *TENANT_TABLES}
+    assert everything <= set(_rows(tmp_path, mine)), "fill the new table"
 
     monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
     monkeypatch.setenv("CF_PROVIDER", "fake")

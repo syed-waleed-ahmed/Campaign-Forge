@@ -18,7 +18,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import audiences, brand_check, brands, manage, progress
+from . import audiences, brand_check, brands, facts, launch, manage, progress
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -211,6 +211,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             skip_steps=None if body.skip_steps is None else tuple(dict.fromkeys(body.skip_steps)),
             brand_id=body.brand_id if "brand_id" in body.model_fields_set else KEEP,
             audience=body.audience if "audience" in body.model_fields_set else KEEP,
+            dates=body.dates,
         )
         return detail(scope, campaign_id)
 
@@ -386,6 +387,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    facts.add_routes(router, platform, caller)
+    launch.add_routes(router, platform, caller)
     progress.add_routes(router, platform, caller)
     manage.add_routes(router, platform, caller)
     audiences.add_routes(router, platform, caller)

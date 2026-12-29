@@ -26,7 +26,9 @@ export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief"> & {
 };
 /** What a text can be older than. */
 export type Setting = Content["outdated_by"][number];
-export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps">>;
+export type CampaignChange = { revision: number } & Partial<
+  NewCampaign & Pick<Campaign, "skip_steps" | "dates">
+>;
 
 /** What a run writes: by default only what is out of date. */
 export interface Extent {

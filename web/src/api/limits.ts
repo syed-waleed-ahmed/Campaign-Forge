@@ -1,4 +1,4 @@
-/** The lengths of the brief's fields. A test compares them with docs/openapi.json. */
+/** The lengths of the fields. A test compares them with docs/openapi.json. */
 export const BRIEF_LIMITS = {
   product_name: 200,
   product_description: 4000,
@@ -9,3 +9,5 @@ export const BRIEF_LIMITS = {
 export const NAME_LIMIT = 200;
 export const CHANNEL_LIMIT = 60;
 export const CHANNELS_LIMIT = 25;
+export const FACT_LIMITS = { label: 120, value: 500, source: 500 } as const;
+export const REASON_LIMIT = 500;

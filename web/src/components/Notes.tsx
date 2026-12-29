@@ -1,4 +1,5 @@
 import type { Note } from "../api/client";
+import { NoteAction } from "./NoteAction";
 
 /**
  * What to look at before the text is published. It is advice: nothing here blocks a save.
@@ -33,7 +34,13 @@ export function Notes({
               .filter((note) => note.path === place)
               .map((note) => (
                 <span key={keyOf(note)}>
-                  <q>{note.quote}</q> {!open && note.message}
+                  <q>{note.quote}</q>{" "}
+                  {!open && (
+                    <>
+                      {note.message}
+                      <NoteAction note={note} />
+                    </>
+                  )}
                 </span>
               ))}
           </li>
@@ -50,7 +57,7 @@ export function FieldNotes({ notes }: { notes: Note[] }) {
       {notes.map((note) => (
         <li key={keyOf(note)}>
           <q>{note.quote}</q> {note.message}
-          {/* A button for what a person can do about the note has its place here. */}
+          <NoteAction note={note} />
         </li>
       ))}
     </ul>

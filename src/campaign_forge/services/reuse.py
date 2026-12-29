@@ -249,26 +249,31 @@ def what_is_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> d
 
 def outdated_by(
     campaign: Campaign,
-    written_from: str,
+    right_for: Sequence[str],
     brands: Mapping[str, str],
     behind: Behind | None,
     briefs: Mapping[str, BriefDraft],
 ) -> tuple[Setting, ...]:
     """What has changed since a text was written, and makes a new run write it again.
 
-    ``written_from`` is the settings digest of the run that wrote the text, and ``briefs`` has
-    the briefs of the runs by theirs. The brief counts field by field, the brand as a whole,
-    and neither where nothing before the text reads it. Without the old brief, or without
-    ``behind``, every change counts.
+    ``right_for`` has the settings digest of the run that wrote the text and, if a person
+    approved it later, the one of that moment (ADR-049). One that still holds is enough.
+    ``briefs`` has the briefs by those digests. The brief counts field by field, the brand as
+    a whole, and neither where nothing before the text reads it. Without the old brief, or
+    without ``behind``, every change counts.
     """
-    changed = changed_settings(written_from, campaign.settings_digest(brands))
-    if behind is None:
-        return changed
-    counts: dict[Setting, bool] = {
-        "brief": _differ(briefs.get(written_from), campaign.brief, behind.brief),
-        "brand": behind.brand,
-    }
-    return tuple(setting for setting in changed if counts[setting])
+    changed: tuple[Setting, ...] = ()
+    for settings in right_for:
+        changed = changed_settings(settings, campaign.settings_digest(brands))
+        if behind is not None:
+            counts: dict[Setting, bool] = {
+                "brief": _differ(briefs.get(settings), campaign.brief, behind.brief),
+                "brand": behind.brand,
+            }
+            changed = tuple(setting for setting in changed if counts[setting])
+        if not changed:
+            break
+    return changed
 
 
 def _differ(old: BriefDraft | None, new: BriefDraft, fields: Iterable[str]) -> bool:

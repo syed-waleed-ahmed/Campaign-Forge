@@ -38,7 +38,10 @@ export function Duplicate({
           max={NAME_LIMIT}
           error={name.trim() ? undefined : "The copy needs a name"}
         />
-        <p>The copy is a new draft with the same brief and settings.</p>
+        <p>
+          The copy is a new draft with the same brief, settings and facts. It has no dates and no
+          approvals.
+        </p>
         {campaign.items > 0 && (
           <label className="choice">
             <input

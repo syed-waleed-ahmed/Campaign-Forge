@@ -6,16 +6,20 @@ keeps. :mod:`.database` opens it and applies the numbered migrations.
 
 from __future__ import annotations
 
+from .activity import ActivityStore
 from .audiences import AudienceStore
 from .brand_checks import BrandCheckStore
 from .campaigns import CampaignExtent, CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
+from .facts import FactStore
 from .migrations import MIGRATIONS, Migration
+from .reviews import ReviewStore
 from .sessions import SessionStore
 from .workflows import WorkflowStore
 
 __all__ = [
     "MIGRATIONS",
+    "ActivityStore",
     "AudienceStore",
     "BrandCheckStore",
     "CampaignExtent",
@@ -23,8 +27,10 @@ __all__ = [
     "CampaignRow",
     "CampaignStore",
     "Database",
+    "FactStore",
     "Migration",
     "Output",
+    "ReviewStore",
     "SessionStore",
     "WorkflowStore",
 ]

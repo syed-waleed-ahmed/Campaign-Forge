@@ -14,9 +14,11 @@ from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.domain.brand import BrandProfile, Disclaimer
 from campaign_forge.domain.campaign import BriefDraft, Campaign
+from campaign_forge.evaluation.launch import LaunchRule
 from campaign_forge.exceptions import (
     ConfigurationError,
     ConflictError,
+    InvalidEditError,
     MemoryNotFoundError,
     MemoryStoreError,
     NotFoundError,
@@ -266,6 +268,115 @@ def test_a_changed_brand_marks_the_texts_like_a_changed_brief(platform: Platform
     platform.brands.change(ME, brand.id, BRAND, base=louder.fingerprint())
     platform.campaigns.update(ME, campaign.id, revision=2, brief=BRIEF)
     assert not _email(platform, campaign.id).outdated
+
+
+def test_an_approval_is_for_the_brand_too(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BRAND).brand
+    campaign = _campaign(platform, brand_id=brand.id)
+    _generate(platform, campaign.id)
+    email = _email(platform, campaign.id)
+    platform.brands.ban_term(ME, brand.id, "free")
+    assert _email(platform, campaign.id).outdated_by == ("brand",)
+    platform.launch.approve(ME, campaign.id, email.item.id, version=1)
+    approved = _email(platform, campaign.id)
+    assert approved.approval is not None and not approved.outdated
+    ((line,), _) = platform.campaigns.page(ME, limit=10)
+    assert (line.items, line.outdated) == (2, 1)
+
+    # What counts from now on is what has changed since the approval.
+    revision = platform.campaigns.view(ME, campaign.id).campaign.revision
+    brief = BRIEF.model_copy(update={"goal": "Sell more"})
+    platform.campaigns.update(ME, campaign.id, revision=revision, brief=brief)
+    assert _email(platform, campaign.id).outdated_by == ("brief",)
+    platform.brands.ban_term(ME, brand.id, "best")
+    assert _email(platform, campaign.id).outdated_by == ("brief", "brand")
+
+
+def test_the_launch_check_has_the_rules_of_the_brand(platform: Platform) -> None:
+    def rule(campaign_id: str) -> LaunchRule | None:
+        check = platform.launch.view(ME, campaign_id).check
+        assert check is not None
+        return next((rule for rule in check.rules if rule.id == "brand"), None)
+
+    plain = _campaign(platform)
+    _generate(platform, plain.id)
+    assert rule(plain.id) is None
+
+    brand = platform.brands.create(ME, BRAND).brand
+    campaign = _campaign(platform, brand_id=brand.id)
+    _generate(platform, campaign.id)
+    kept = rule(campaign.id)
+    assert kept is not None and kept.status == "passed"
+    strict = BRAND.model_copy(
+        update={"disclaimers": [Disclaimer(text="Hand wash only.", required_in=["email"])]}
+    )
+    platform.brands.change(ME, brand.id, strict, base=BRAND.fingerprint())
+    email = _email(platform, campaign.id)
+    data = email.version.artifact.data
+    for part in data["emails"][1:]:
+        part["body"] += " Hand wash only."
+    data["emails"][0]["subject"] = "Not cheap"
+    platform.campaigns.edit(ME, campaign.id, email.item.id, base=1, data=data)
+    broken = rule(campaign.id)
+    assert broken is not None
+    assert [(f.title, f.path, f.quote, f.message) for f in broken.findings] == [
+        ("Email sequence", "emails.0", "", 'This sentence is missing: "Hand wash only."'),
+        ("Email sequence", "emails.0.subject", "cheap", 'EcoSip never uses "cheap".'),
+    ]
+    platform.brands.delete(ME, brand.id)
+    gone = rule(campaign.id)
+    assert gone is not None
+    assert (gone.status, gone.unchecked) == (
+        "not_checked",
+        "The brand of this campaign was deleted.",
+    )
+
+
+def test_a_banned_term_is_added_once(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BRAND).brand
+    added = platform.brands.ban_term(ME, brand.id, " best in class ").brand
+    assert added.profile.banned_terms == [*BRAND.banned_terms, "best in class"]
+    assert platform.brands.ban_term(ME, brand.id, "CHEAP ").brand == added
+    assert added.profile.model_copy(update={"banned_terms": BRAND.banned_terms}) == BRAND
+    for term, problem in (
+        ("every day", "both preferred and banned: every day"),
+        ("  ", "at least 1 character"),
+        ("x" * 61, "at most 60 characters"),
+    ):
+        with pytest.raises(InvalidEditError, match=problem) as refused:
+            platform.brands.ban_term(ME, brand.id, term)
+        assert [p.path for p in refused.value.fields] == ["banned_terms"]
+    with pytest.raises(MemoryNotFoundError):
+        platform.brands.ban_term(OTHER, brand.id, "best")
+    assert platform.brands.get(ME, brand.id).brand == added
+
+
+def test_a_brand_that_changes_at_the_same_moment_is_not_overwritten(
+    platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    brand = platform.brands.create(ME, BRAND).brand
+    memory = platform.memory
+    louder = BRAND.model_copy(update={"voice": "Loud."})
+    read = memory.stored_brand
+
+    def slow(scope: Scope, brand_id: str) -> Any:
+        found = read(scope, brand_id)
+        monkeypatch.setattr(memory, "stored_brand", read)
+        platform.brands.change(ME, brand_id, louder, base=BRAND.fingerprint())
+        return found
+
+    monkeypatch.setattr(memory, "stored_brand", slow)
+    with pytest.raises(ConflictError, match="changed after you opened it"):
+        platform.brands.ban_term(ME, brand.id, "best")
+    assert platform.brands.get(ME, brand.id).brand.profile == louder
+
+
+def test_the_log_says_that_the_brand_was_changed(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BRAND).brand
+    campaign = _campaign(platform)
+    platform.campaigns.update(ME, campaign.id, revision=1, brand_id=brand.id)
+    ((newest, *_), _) = platform.reviews.activity(ME, campaign.id, limit=10)
+    assert (newest.kind.value, newest.fields) == ("brief_changed", ("brand",))
 
 
 def test_a_brand_that_is_taken_away_or_replaced_marks_the_texts(platform: Platform) -> None:

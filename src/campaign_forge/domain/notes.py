@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-#: Which check wrote the note.
-NoteSource = Literal["claim", "brand"]
+#: Which check wrote the note: a risky phrase, a figure that no fact backs, a figure that is
+#: the old value of a fact, a gap that nobody filled in, or a word that the brand never uses.
+NoteSource = Literal["claim", "figure", "old_value", "placeholder", "brand"]
 
 
 @dataclass(frozen=True)
@@ -19,3 +20,5 @@ class TextNote:
     #: The words the note is about, exactly as they are in the field.
     quote: str
     message: str
+    #: A person can mark it as right, and then it is not noted again.
+    can_accept: bool = False

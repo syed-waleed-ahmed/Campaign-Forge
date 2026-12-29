@@ -29,6 +29,7 @@ const text = (name: string, title: string): ContentSummary => ({
   origin: "generated",
   outdated: false,
   outdated_by: [],
+  review: null,
   simulated: false,
   updated_at: NOW,
 });
@@ -67,6 +68,7 @@ const CAMPAIGN: Campaign = {
   skip_steps: [],
   brand: null,
   audience: null,
+  dates: { start: null, end: null },
   run: RUN,
   content: [text("copy", "Core copy"), text("email", "Email sequence")],
   created_at: NOW,

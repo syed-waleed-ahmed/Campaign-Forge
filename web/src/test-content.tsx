@@ -44,9 +44,12 @@ export function contentOf(kind: string, changes: Partial<Content> = {}): Content
     newest_version: 1,
     outdated: false,
     outdated_by: [],
+    review: "draft",
+    approved_at: null,
     version: VERSION,
     html: "<p>Text</p>",
     notes: [],
+    accepted: [],
     ...text,
     ...changes,
   };
@@ -72,6 +75,7 @@ export function campaignWith(content: Content, version = 1): Campaign {
     skip_steps: [],
     brand: null,
     audience: null,
+    dates: { start: null, end: null },
     run: null,
     content: [
       {
@@ -83,6 +87,7 @@ export function campaignWith(content: Content, version = 1): Campaign {
         origin: "generated",
         outdated: false,
         outdated_by: [],
+        review: content.review,
         simulated: false,
         updated_at: NOW,
       },
@@ -154,8 +159,8 @@ export function acceptEdit(server: Server, content: Content, store = (data: Data
 }
 
 /** Opens the page of the text and waits for its form, or for something else on the page. */
-export async function openText(there = () => screen.findByText(/^Version 1\. /)) {
-  const router = createMemoryRouter(routes, { initialEntries: [ITEM] });
+export async function openText(there = () => screen.findByText(/^Version 1\. /), field = "") {
+  const router = createMemoryRouter(routes, { initialEntries: [`${ITEM}${field}`] });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />

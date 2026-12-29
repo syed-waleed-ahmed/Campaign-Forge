@@ -7,6 +7,8 @@ const PAUSE_MS = 250;
 const STATUSES: Record<Exclude<TableQuery["status"], "">, string> = {
   draft: "Draft",
   planned: "Planned",
+  active: "Active",
+  completed: "Completed",
   archived: "Archived",
 };
 

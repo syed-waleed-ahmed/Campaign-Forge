@@ -47,9 +47,12 @@ from .brand_draft import BrandDrafter
 from .brands import BrandService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .facts import FactService
+from .launch import LaunchService
 from .locks import RunLocks
 from .manage import CampaignManager
 from .plans import customize, tighten
+from .reviews import ReviewService
 from .runs import RunService
 from .sessions import SessionService
 
@@ -132,7 +135,10 @@ class Platform:
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         store = CampaignStore(self._database)
-        self.campaigns = CampaignService(store, self.runs)
+        self.reviews = ReviewService(self._database)
+        self.campaigns = CampaignService(store, self.runs, self.reviews)
+        self.facts = FactService(self.campaigns, self.reviews)
+        self.launch = LaunchService(self.campaigns, store, self.reviews)
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.

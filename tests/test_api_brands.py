@@ -133,6 +133,7 @@ def test_a_campaign_with_a_brand_over_http(client: TestClient, platform: Platfor
             "path": "emails.0.preview_text",
             "quote": "cheap",
             "message": 'EcoSip never uses "cheap".',
+            "can_accept": False,
         }
     ]
 

@@ -135,9 +135,10 @@ function Row({
   type: string;
   onChoose: (action: Action) => void;
 }) {
-  const { product, run_status: run } = campaign;
+  const { product, status } = campaign;
+  const run = runToShow(campaign);
   // A campaign without content is still at its brief.
-  const page = campaign.items === 0 && run === null ? "brief" : "content";
+  const page = campaign.items === 0 && campaign.run_status === null ? "brief" : "content";
   return (
     <tr>
       <td>
@@ -148,8 +149,8 @@ function Row({
         </span>
       </td>
       <td>
-        {capital(campaign.status)}
-        {run && run !== "completed" && (
+        {capital(status)}
+        {run && (
           <span className="sub">
             <State mark={runMark(run)}>
               {run === "failed" || run === "cancelled"
@@ -178,6 +179,14 @@ function Row({
       </td>
     </tr>
   );
+}
+
+/** The state of the last run, if it says more than the status of the campaign. */
+function runToShow({ status, run_status: run }: CampaignSummary): CampaignSummary["run_status"] {
+  if (run === "completed") return null;
+  // Whoever took the campaign live has decided about a run that is over.
+  const live = status === "active" || status === "completed";
+  return live && (run === "failed" || run === "cancelled") ? null : run;
 }
 
 /** What the table shows, as the address says it. */

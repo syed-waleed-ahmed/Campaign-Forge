@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from campaign_forge.config import Settings
+from campaign_forge.config import AgentRoute, Settings
 from campaign_forge.domain.brand import BrandProfile, Disclaimer
 from campaign_forge.domain.campaign import BriefDraft, Setting, VersionOrigin
 from campaign_forge.evaluation.offline import offline_responder
@@ -508,8 +508,11 @@ def test_another_model_writes_everything_again(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "settings, again",
     [
-        # Another way to judge can send back a text that the old one let pass.
-        ({"critic": "scores"}, {"copy", "ads", "social", "email", "visuals", "report"}),
+        # Another critic can send back a text that the old one let pass.
+        (
+            {"agent_overrides": {"critic": AgentRoute(model="another-critic")}},
+            {"copy", "ads", "social", "email", "visuals", "report"},
+        ),
         # How the provider is held to the form of an answer says nothing about the text.
         ({"strict_schema": False}, set()),
     ],

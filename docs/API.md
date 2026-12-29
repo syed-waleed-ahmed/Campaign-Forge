@@ -79,8 +79,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
-| `PATCH /campaigns/{id}` | Change the name, the type, the brief, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
-| `POST /campaigns/{id}/duplicate` | A new draft with the same settings and, with `texts`, the newest texts | 201 |
+| `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
+| `POST /campaigns/{id}/duplicate` | A new draft with the same settings and facts and, with `texts`, the newest texts. Dates, approvals and the log are not copied. | 201 |
 | `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
 | `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions and runs | 200 |
 | `DELETE /campaigns/{id}` | Delete the campaign with all of that. 409 while a run is active. | 204 |
@@ -95,6 +95,16 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/content/{item}/check` | What to check in a `data` that is not saved, and why it would be refused. Stores nothing and calls no model. | 200 |
 | `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
+| `GET /campaigns/{id}/facts` | The fact sheet, the figures in the brief, and for each fact what still has an older value: `old_texts` and `old_brief` | 200 |
+| `POST /campaigns/{id}/facts` | Add a fact. `replaces` names an older value to look for. | 201 |
+| `PUT`, `DELETE /campaigns/{id}/facts/{fact}` | Change or remove a fact. Needs `revision`. | 200 |
+| `POST /campaigns/{id}/facts/{fact}/replace` | Put the new value into one text, as a new version. Needs `revision`, `content_id` and `base_version`. | 201 |
+| `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts that depend on it are then `outdated`, until you approve them again. | 200 |
+| `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201 |
+| `POST /campaigns/{id}/content/{item}/approval` | Approve the newest version. Needs `version`. `DELETE .../approval?version=N` takes it back. | 200 |
+| `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
+| `POST /campaigns/{id}/status` | Set the campaign to `active`, `completed` or back to `planned` | 200 |
+| `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
 | `GET /campaigns/{id}/brand-check` | Every rule of the brand and whether the newest texts keep it, with the places. Calls no model. | 200 |
 | `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. One call; read the result with `GET`. | 202 |
 | `GET /brands`, `POST /brands` | Your brand profiles, and a new one | 200, 201 |
@@ -107,10 +117,13 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If nothing has changed, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
 - **Send `expected_calls` of the plan you approve.** An edit or another model can change the plan without a new `revision`. If the number is different now, the answer is 409 and nothing starts.
-- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if something that it depends on has changed since: a field of the brief, or the brand. `outdated_by` says which of the two. A text that is not outdated is not written again, unless a text it was made from was edited.
+- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if something that it depends on has changed since: a field of the brief, or the brand. `outdated_by` says which of the two. It ends when someone approves the text for the brief and the brand as they are now. A text that is not outdated is not written again, unless a text it was made from was edited.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
+- **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `figure`, `old_value`, `placeholder` or `brand`. If `can_accept` is true, a person can mark the words as right.
+- **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
+- **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
 - **A brand is a link, an audience is a copy.** A changed brand counts at once for every campaign with its `brand_id`. For an audience, you put its `brief_text` into the brief and send `audience` with its `id` and `revision`; later changes of the audience do not reach the campaign.
 - A page of `GET /campaigns` begins with the campaigns that changed since the page before and that would otherwise be missed. So it can have more than `limit`, and a campaign can come twice: the later one is right. A cursor works only with the `sort` it was made for.
 - **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
@@ -158,7 +171,7 @@ Every error has the same shape:
 | 404 | `not_found` | Unknown agent, workflow or run, including one owned by another key |
 | 409 | `conflict` | An illegal state change, such as cancelling or resuming a completed run, resuming one that is still executing, or approving a step that is not waiting for approval. The run stays as it is. In `/api/v2`, also a change that started from an older revision or version |
 | 413 | `too_large` | The body is over the limit |
-| 422 | `invalid_edit` | Edited data that breaks the contract of the deliverable (`details` lists every problem). The run keeps waiting |
+| 422 | `invalid_edit` | Edited data that breaks the contract of the deliverable (`details` lists every problem). A waiting run keeps waiting. Also a fact whose value cannot be read as its kind, or a missing `reason` |
 | 422 | `incomplete_brief` | The brief of a campaign has gaps (`details` names the fields) |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |

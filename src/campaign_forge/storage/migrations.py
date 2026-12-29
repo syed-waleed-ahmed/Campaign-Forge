@@ -89,6 +89,67 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     Migration(
+        2,
+        "campaign dates, fact sheets, approvals and the activity log",
+        (
+            "ALTER TABLE campaigns ADD COLUMN starts_on TEXT",
+            "ALTER TABLE campaigns ADD COLUMN ends_on TEXT",
+            """CREATE TABLE facts (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                value TEXT NOT NULL,
+                source TEXT NOT NULL,
+                former_json TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX facts_by_campaign ON facts (org_id, user_id, campaign_id, created_at)",
+            """CREATE TABLE approvals (
+                item_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                brief_digest TEXT NOT NULL,
+                brief_json TEXT NOT NULL,
+                approved_at TEXT NOT NULL,
+                PRIMARY KEY (item_id, number)
+            )""",
+            "CREATE INDEX approvals_by_campaign ON approvals (org_id, user_id, campaign_id)",
+            # item_id is empty for a note that is accepted in every text of the campaign.
+            """CREATE TABLE accepted_notes (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                key TEXT NOT NULL,
+                quote TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE (campaign_id, item_id, key)
+            )""",
+            # AUTOINCREMENT: a number is never given twice, so the pages of the log hold still.
+            """CREATE TABLE activity (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                run_id TEXT,
+                entry_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX activity_by_campaign ON activity (org_id, user_id, campaign_id, id)",
+            "CREATE TRIGGER activity_is_final BEFORE UPDATE ON activity "
+            "BEGIN SELECT RAISE(ABORT, 'an activity entry cannot be changed'); END",
+        ),
+    ),
+    Migration(
         3,
         "the brief of every run, and custom workflows",
         (

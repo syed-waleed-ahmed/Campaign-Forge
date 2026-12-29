@@ -999,11 +999,6 @@
     }
    ]
   },
-  "JudgeVerdict": {
-   "scores": {
-    "on_brief": 4
-   }
-  },
   "ModelSafetyFlags": {
    "flags": []
   },

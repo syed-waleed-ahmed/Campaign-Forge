@@ -7,13 +7,13 @@ import { BrandLine } from "../components/brands/BrandLine";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
 import {
   blocksNewRun,
-  capital,
   changedSettings,
   count,
   list,
   moment,
   runLabel,
   runMark,
+  settingNames,
   stepState,
 } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
@@ -23,6 +23,7 @@ const ORIGINS = {
   edited: "Edited",
   restored: "Restored",
   copied: "Copied",
+  corrected: "Corrected",
 };
 
 export function ContentList() {
@@ -40,8 +41,7 @@ export function ContentList() {
           title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          {capital(list(changed.map((setting) => `the ${setting}`)))}{" "}
-          {changed.length > 1 ? "have" : "has"} changed since. Check them, or generate them again.
+          {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -77,6 +77,7 @@ export function ContentList() {
                       {item.title}
                     </Link>{" "}
                     {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
+                    {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
                   <td>

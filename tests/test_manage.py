@@ -6,6 +6,7 @@ import contextlib
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,14 @@ import pytest
 
 from campaign_forge.config import Settings
 from campaign_forge.domain import Artifact, ProducedBy, Scope
+from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import (
     BriefDraft,
+    CampaignDates,
     CampaignStatus,
     VersionOrigin,
 )
+from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.domain.listing import CampaignQuery, CampaignSort, Position
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
@@ -96,9 +100,9 @@ def _names(store: CampaignStore, **query: Any) -> list[str]:
 def test_the_table_is_searched_filtered_and_sorted(store: CampaignStore) -> None:
     _add(store, "Spring launch", product="Nordlys lamp")
     ski = _add(store, "Ski trips", product="H\u00fctte Express", workflow="ad-pack")
+    store.set_status(ME, ski, CampaignStatus.PLANNED)
     _add(store, "autumn launch", product="Ember stove")
     _add(store, "Theirs: launch", scope=OTHER)
-    store.set_status(ME, ski, CampaignStatus.PLANNED)
     assert _names(store) == ["autumn launch", "Ski trips", "Spring launch"]
     assert _names(store, sort="name") == ["autumn launch", "Ski trips", "Spring launch"]
     _rename(store, ski, "Winter trips")
@@ -113,6 +117,10 @@ def test_the_table_is_searched_filtered_and_sorted(store: CampaignStore) -> None
     assert _names(store, search="%") == _names(store, search="' OR 1=1 --") == []
     assert _names(store, status=CampaignStatus.PLANNED) == ["Winter trips"]
     assert _names(store, workflow="ad-pack", status=CampaignStatus.DRAFT) == []
+    for status in (CampaignStatus.ACTIVE, CampaignStatus.COMPLETED):
+        assert _names(store, status=status) == []
+        store.set_status(ME, ski, status)
+        assert _names(store, status=status) == ["Winter trips"]
     assert _names(store, workflow="email-sequence", search="stove") == ["autumn launch"]
 
 
@@ -237,7 +245,7 @@ def test_a_copy_shares_nothing_with_its_source(database: Database, store: Campai
     source_id = _with_text(store)
     store.set_status(ME, source_id, CampaignStatus.PLANNED)
     source = store.get(ME, source_id)
-    copy = store.duplicate(ME, source_id, name="Autumn", texts=True)
+    copy = store.duplicate(ME, source_id, name="Autumn", texts={})
     assert (copy.name, copy.status, copy.revision) == ("Autumn", CampaignStatus.DRAFT, 1)
     assert (copy.brief, copy.workflow) == (source.brief, source.workflow)
     assert store.latest_run(ME, copy.id) is None
@@ -252,6 +260,7 @@ def test_a_copy_shares_nothing_with_its_source(database: Database, store: Campai
     assert not _rows_with(database, source_id).keys() & _rows_with(database, copy.id).keys() - {
         "campaigns",
         "content_items",
+        "activity",
     }
     # Each goes on alone: an edit of one, and the deletion of the other.
     store.add_version(ME, item, _text("Mine"), base=1, origin=VersionOrigin.EDITED, source=version)
@@ -263,7 +272,7 @@ def test_a_copy_shares_nothing_with_its_source(database: Database, store: Campai
 def test_a_copy_without_texts_has_only_the_settings(store: CampaignStore) -> None:
     source_id = _with_text(store)
     store.set_archived(ME, source_id, True)
-    copy = store.duplicate(ME, source_id, name="Autumn", texts=False)
+    copy = store.duplicate(ME, source_id, name="Autumn")
     assert store.items(ME, copy.id) == [] and copy.archived_at is None
     assert copy.brief == BRIEF
 
@@ -274,7 +283,7 @@ def test_a_copy_counts_against_the_limit(
     source_id = _with_text(store)
     monkeypatch.setattr(campaigns_module, "MAX_CAMPAIGNS_PER_SCOPE", 1)
     with pytest.raises(CapacityError, match="limit"):
-        store.duplicate(ME, source_id, name="Autumn", texts=True)
+        store.duplicate(ME, source_id, name="Autumn", texts={})
     assert store.count(ME) == 1
 
 
@@ -514,6 +523,60 @@ def test_a_copy_has_the_texts_that_were_not_taken_over_yet(platform: Platform) -
     assert len(platform.campaigns.view(ME, copy.id).content) == 2
 
 
+def test_a_copy_has_the_facts_but_no_decision_and_no_date(platform: Platform) -> None:
+    source = _new(platform)
+    _generate(platform, source)
+    price = FactDraft(label="Price", kind=FactKind.PRICE, value="29 EUR", source="Shop")
+    fact = platform.facts.add(ME, source, price)
+    platform.facts.update(
+        ME, source, fact.id, price.model_copy(update={"value": "35 EUR"}), revision=1
+    )
+    view = platform.campaigns.view(ME, source)
+    dates = CampaignDates(start=date(2026, 6, 1), end=date(2026, 6, 30))
+    platform.campaigns.update(ME, source, revision=view.campaign.revision, dates=dates)
+    text = view.content[0]
+    platform.launch.approve(ME, source, text.item.id, version=1)
+    platform.facts.accept(ME, source, text.item.id, "29 EUR")
+
+    copy = platform.manager.duplicate(ME, source, texts=True)
+    copied = platform.campaigns.view(ME, copy.id)
+    (line,) = platform.facts.view(ME, copy.id).lines
+    assert (line.fact.label, line.fact.value, line.fact.former) == ("Price", "35 EUR", ("29 EUR",))
+    assert (line.fact.revision, line.fact.source) == (1, "Shop") and line.fact.id != fact.id
+    assert copy.dates == CampaignDates()
+    assert [content.approval for content in copied.content] == [None, None]
+    assert copied.review.accepted == () and platform.campaigns.view(ME, source).review.accepted
+    ((entry,), _) = platform.reviews.activity(ME, copy.id, limit=10)
+    assert (entry.kind, entry.by, entry.copy_of) == (ActivityKind.CREATED, "person", "Summer")
+    # The facts go on alone too.
+    platform.facts.remove(ME, copy.id, line.fact.id, revision=1)
+    assert len(platform.facts.view(ME, source).lines) == 1
+
+
+def test_a_copied_text_is_as_outdated_as_its_source(platform: Platform) -> None:
+    """The copy knows no earlier brief, so it could not see that a change does not matter."""
+    source = _new(platform, workflow="full-campaign")
+    _generate(platform, source)
+
+    def outdated(campaign_id: str) -> set[str]:
+        content = platform.campaigns.view(ME, campaign_id).content
+        return {text.item.name for text in content if text.outdated}
+
+    def change(**fields: Any) -> None:
+        now = platform.campaigns.view(ME, source).campaign
+        brief = now.brief.model_copy(update=fields)
+        platform.campaigns.update(ME, source, revision=now.revision, brief=brief)
+
+    change(tone="dry")
+    copy = platform.manager.duplicate(ME, source, texts=True)
+    assert outdated(copy.id) == outdated(source) == {"copy", "ads", "social", "email", "visuals"}
+    # Someone read the email again and approved it. The copy is not approved, but right too.
+    email = next(c for c in platform.campaigns.view(ME, source).content if c.item.name == "email")
+    platform.launch.approve(ME, source, email.item.id, version=email.newest)
+    copy = platform.manager.duplicate(ME, source, texts=True)
+    assert outdated(copy.id) == outdated(source) == {"copy", "ads", "social", "visuals"}
+
+
 def test_a_campaign_is_not_deleted_while_its_run_is_active(tmp_path: Path) -> None:
     live = _platform(tmp_path, background=True)
     reached, go = threading.Event(), threading.Event()
@@ -584,6 +647,25 @@ def test_only_campaigns_that_wait_for_a_person_are_listed(platform: Platform) ->
     platform.campaigns.resume(ME, paused)
     platform.manager.set_archived(ME, outdated, True)
     assert _attention(platform) == [("Failed", "failed")]
+
+
+@pytest.mark.parametrize("status", [CampaignStatus.ACTIVE, CampaignStatus.COMPLETED])
+def test_a_live_campaign_needs_a_person_only_for_a_run_that_waits(
+    platform: Platform, status: CampaignStatus
+) -> None:
+    """Whoever takes it live has decided about its texts and about a run that failed."""
+    ids = {name: _new(platform, name) for name in ("Outdated", "Failed", "Paused")}
+    _generate(platform, ids["Outdated"])
+    brief = BRIEF.model_copy(update={"goal": "sell more"})
+    platform.campaigns.update(ME, ids["Outdated"], revision=1, brief=brief)
+    _fail(platform, ProviderAuthError("bad key", provider="fake"))
+    _generate(platform, ids["Failed"])
+    _fail(platform, RateLimitedError("slow down", retry_after=5.0))
+    _generate(platform, ids["Paused"])
+    assert len(_attention(platform)) == 3
+    for campaign_id in ids.values():
+        platform.campaigns._store.set_status(ME, campaign_id, status)
+    assert _attention(platform) == [("Paused", "paused")]
 
 
 def test_every_waiting_campaign_is_found_once(

@@ -64,6 +64,30 @@ it("shows what the address says, and writes the filters into it", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Search name or product").value).toBe("");
 });
 
+it("says where a campaign is, and what its last run did if that still matters", async () => {
+  answers["GET /campaigns?sort=updated"] = [
+    200,
+    {
+      campaigns: [
+        row("a", { status: "planned", run_status: "failed" }),
+        row("b", { status: "active", run_status: "failed" }),
+        row("c", { status: "active", run_status: "paused" }),
+        row("d", { status: "completed" }),
+      ],
+      next: null,
+    },
+  ];
+  answers["GET /campaigns?sort=updated&status=active"] = [200, { campaigns: [], next: null }];
+  const { user } = open("/");
+  const cells = within(await screen.findByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((line) => within(line).getAllByRole("cell")[1]?.textContent);
+  expect(cells).toEqual(["PlannedRun failed", "Active", "ActivePaused", "Completed"]);
+  await user.selectOptions(screen.getByLabelText("Status"), "Active");
+  expect(await screen.findByText("No campaign matches.")).toBeTruthy();
+});
+
 it("searches once after the typing, and follows the back button", async () => {
   answers["GET /campaigns?sort=updated&search=eco"] = [200, { campaigns: [row("b")], next: null }];
   const { router, user } = open("/");

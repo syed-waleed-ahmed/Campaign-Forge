@@ -26,6 +26,7 @@ from ..domain.scope import Scope
 from ..domain.usage import TokenUsage
 from ..exceptions import (
     AgentError,
+    InvalidJsonError,
     RunCancelledError,
     ToolError,
     TruncatedResponseError,
@@ -95,11 +96,11 @@ class CallCounter:
             self._calls += 1
 
 
-def _concise(request: CompletionRequest, max_tokens: int) -> CompletionRequest:
-    """The same request with a brevity instruction added to its last user message."""
+def _second_try(request: CompletionRequest, max_tokens: int, problem: str) -> CompletionRequest:
+    """The same request with half as much room again, and the wish for a shorter answer."""
     words = max(50, int(max_tokens * 0.55))
     note = (
-        "\n\nIMPORTANT: a previous answer to this request was cut off at the length limit. "
+        f"\n\nIMPORTANT: a previous answer to this request was {problem}. "
         f"Answer again completely, in at most {words} words, keeping any required format."
     )
     messages = list(request.messages)
@@ -107,7 +108,7 @@ def _concise(request: CompletionRequest, max_tokens: int) -> CompletionRequest:
         if messages[index].role == "user":
             messages[index] = ChatMessage(role="user", content=messages[index].content + note)
             break
-    return request.model_copy(update={"messages": tuple(messages)})
+    return request.model_copy(update={"messages": tuple(messages), "extra_tokens": max_tokens // 2})
 
 
 @dataclass
@@ -177,10 +178,10 @@ class RunContext:
         metadata = {**request.metadata, "agent": spec.id, "run_id": self.run_id}
         routed = request.model_copy(update={"max_tokens": max_tokens, "metadata": metadata})
 
-        def reserve() -> None:
+        def reserve(prepared: CompletionRequest) -> None:
             if self.call_counter is not None:
                 self.call_counter.charge(spec)
-            self.budget.reserve_call(max_tokens)
+            self.budget.reserve_call(max_tokens + prepared.extra_tokens)
 
         def call(prepared: CompletionRequest) -> CompletionResponse:
             try:
@@ -197,24 +198,24 @@ class RunContext:
                 self.budget.record_usage(exc.usage or TokenUsage.unreported())
                 raise
 
-        reserve()
+        reserve(routed)
         try:
             response = call(routed)
-        except TruncatedResponseError:
-            # One bounded recovery: ask again for a shorter, complete answer.
+        except (TruncatedResponseError, InvalidJsonError) as exc:
+            # One bounded recovery: ask again for a shorter, complete answer, with more room.
+            cut = isinstance(exc, TruncatedResponseError)
+            problem = "cut off at the length limit" if cut else "not valid JSON"
+            again = _second_try(routed, max_tokens, problem)
             self.budget.charge_repair()
-            reserve()
-            _log.warning(
-                "%s: answer truncated at %d tokens; asking once for a concise version",
-                spec.id,
-                max_tokens,
-            )
+            reserve(again)
+            _log.warning("%s: answer was %s; asking once more", spec.id, problem)
             self._publish(
                 EventType.WARNING,
-                f"{spec.id}: answer was truncated; asking once for a concise version",
+                f"{spec.id}: answer was {'truncated' if cut else problem}; "
+                "asking once for a concise version",
                 step_id,
             )
-            response = call(_concise(routed, max_tokens))
+            response = call(again)
         self.budget.record_usage(response.usage)
         self._publish(
             EventType.LLM_CALL_FINISHED,

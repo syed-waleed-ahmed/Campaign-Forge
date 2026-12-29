@@ -13,6 +13,11 @@ export function besideOf(place: string, rule: string): string {
   return rule.replaceAll("[]", () => `.${numbers[next++] ?? 0}`);
 }
 
+/** The page of a text, opened at one of its fields. */
+export function addressOf(campaign: string, text: string, place = ""): string {
+  return `/campaigns/${campaign}/content/${text}${place && `#${place}`}`;
+}
+
 export function join(...parts: (string | number)[]): string {
   return parts.filter((part) => part !== "").join(".");
 }

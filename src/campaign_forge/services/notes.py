@@ -6,13 +6,15 @@ and an edit cannot leave an old one behind. No model is called.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from ..agents.fields import content_fields
 from ..agents.schemas import SafetyCategory, rule_flags
 from ..domain.brand import BrandProfile, term_places
 from ..domain.notes import TextNote
+from ..evaluation.facts import FactSheet
+from ..evaluation.placeholders import placeholder_note, placeholders_in
 
 _CLAIMS: dict[SafetyCategory, str] = {
     "health": "A health claim. It needs evidence, and in many countries a legal review.",
@@ -22,21 +24,32 @@ _CLAIMS: dict[SafetyCategory, str] = {
 }
 
 
-def notes_for(data: Mapping[str, Any], *, brand: BrandProfile | None = None) -> list[TextNote]:
+def notes_for(
+    data: Mapping[str, Any],
+    sheet: FactSheet | None = None,
+    accepted: Collection[str] = (),
+    *,
+    brand: BrandProfile | None = None,
+) -> list[TextNote]:
     """Every note on a deliverable, in the order of the text.
 
-    With the ``brand`` of its campaign also those on words that the brand never uses.
+    With the ``brand`` of its campaign also those on words that the brand never uses. With
+    the fact ``sheet`` also those on figures and on gaps that nobody filled in, without the
+    ones that a person ``accepted``.
     """
-    notes = []
-    for path, text in content_fields(data):
-        found = [
-            TextNote("claim", path, flag.quote, _CLAIMS.get(flag.category, flag.note))
-            for flag in rule_flags("", text)
-        ]
-        if brand is not None:
-            found += _banned(brand, path, text)
-        notes += sorted(found, key=lambda note: text.find(note.quote))
-    return notes
+    fields = dict(content_fields(data))
+    notes = [
+        TextNote("claim", path, flag.quote, _CLAIMS.get(flag.category, flag.note))
+        for path, text in fields.items()
+        for flag in rule_flags("", sheet.without_claims(text) if sheet else text)
+    ]
+    if brand is not None:
+        notes += [note for path, text in fields.items() for note in _banned(brand, path, text)]
+    if sheet is not None:
+        notes += sheet.notes(data, accepted)
+        notes += [placeholder_note(path, gap) for path, gap in placeholders_in(data, accepted)]
+    order = {path: number for number, path in enumerate(fields)}
+    return sorted(notes, key=lambda note: (order[note.path], fields[note.path].find(note.quote)))
 
 
 def _banned(brand: BrandProfile, path: str, text: str) -> list[TextNote]:

@@ -1,4 +1,4 @@
-import type { Run, RunStatus, Setting, Version } from "../api/client";
+import type { BriefDraft, Run, RunStatus, Setting, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -26,6 +26,16 @@ export function capital(text: string): string {
 export function words(name: string): string {
   return name.replaceAll("_", " ");
 }
+
+/** What the fields of the brief are called. */
+export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
+  product_name: "Product name",
+  product_description: "Product description",
+  target_audience: "Audience",
+  goal: "Goal",
+  tone: "Tone",
+  channels: "Channels",
+};
 
 /** How a state is drawn: see `.mark` in styles.css. */
 export type Mark = "open" | "active" | "waiting" | "done" | "failed" | "skipped";
@@ -79,6 +89,11 @@ export function changedSettings(texts: { outdated_by: Setting[] }[]): Setting[] 
   return SETTINGS.filter((setting) => texts.some((text) => text.outdated_by.includes(setting)));
 }
 
+/** "The brief", or "The brief and the brand" */
+export function settingNames(settings: Setting[]): string {
+  return capital(list(settings.map((setting) => `the ${setting}`)));
+}
+
 export function originLabel(version: Version): string {
   switch (version.origin) {
     case "generated":
@@ -91,6 +106,8 @@ export function originLabel(version: Version): string {
       return `Restored from version ${version.restored_from ?? "?"}`;
     case "copied":
       return "Copied from another campaign";
+    case "corrected":
+      return "Corrected from the fact sheet";
   }
 }
 

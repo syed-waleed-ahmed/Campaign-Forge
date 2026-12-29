@@ -43,6 +43,7 @@ export const CAMPAIGN: Campaign = {
   skip_steps: [],
   brand: null,
   audience: null,
+  dates: { start: null, end: null },
   run: null,
   content: [
     {
@@ -54,6 +55,7 @@ export const CAMPAIGN: Campaign = {
       origin: "generated",
       outdated: false,
       outdated_by: [],
+      review: "draft",
       simulated: false,
       updated_at: NOW,
     },

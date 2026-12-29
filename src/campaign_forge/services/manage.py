@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from ..domain.campaign import Campaign
+from ..domain.campaign import Campaign, CampaignStatus
 from ..domain.listing import Position
 from ..domain.scope import Scope
 from ..exceptions import ConflictError
@@ -52,11 +52,18 @@ class CampaignManager:
     def duplicate(
         self, scope: Scope, campaign_id: str, *, name: str | None = None, texts: bool = False
     ) -> Campaign:
-        """A new draft with the same settings and, if asked for, the newest texts."""
-        if texts:  # what the last run has finished belongs to them
-            self._campaigns.state(scope, campaign_id)
+        """A new draft with the same settings and facts and, if asked for, the newest texts."""
         name = name or _copy_name(self._store.get(scope, campaign_id).name)
-        return self._store.duplicate(scope, campaign_id, name=name, texts=texts)
+        if not texts:
+            return self._store.duplicate(scope, campaign_id, name=name)
+        view = self._campaigns.view(scope, campaign_id)
+        # The copy knows no earlier brief, so it cannot see by field what a text depends on.
+        current = self._campaigns.settings(scope, view.campaign)
+        right_for = {
+            text.item.id: text.version.brief_digest if text.outdated else current
+            for text in view.content
+        }
+        return self._store.duplicate(scope, campaign_id, name=name, texts=right_for)
 
     def set_archived(self, scope: Scope, campaign_id: str, archived: bool) -> None:
         self._store.set_archived(scope, campaign_id, archived)
@@ -97,7 +104,7 @@ class CampaignManager:
             status = state.status if state else row.run.status if row.run else None
             outdated = self._campaigns.outdated(row, brands)
             reason = _BY_STATUS.get(status or "") or ("outdated" if outdated else None)
-            if reason is not None:
+            if reason is not None and not _is_settled(row.campaign, reason):
                 detail = _detail(state) if reason in ("paused", "failed") else None
                 since = row.campaign.updated_at
                 found.append(Attention(row.campaign, reason, detail, outdated, since))
@@ -111,6 +118,13 @@ class CampaignManager:
             after = page.next
             if after is None:
                 return
+
+
+def _is_settled(campaign: Campaign, reason: AttentionReason) -> bool:
+    """Whether a person has decided about it. Going live is a decision about the texts as they
+    are. A run that waits was started for something else, and still needs a look."""
+    live = campaign.status in (CampaignStatus.ACTIVE, CampaignStatus.COMPLETED)
+    return live and reason in ("failed", "outdated")
 
 
 def _detail(state: RunState | None) -> str | None:

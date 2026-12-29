@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from pydantic import ValidationError
+
 from ..domain.brand import BrandProfile
 from ..domain.campaign import Campaign
 from ..domain.scope import Scope
-from ..exceptions import MemoryNotFoundError
+from ..exceptions import EditProblem, InvalidEditError, MemoryNotFoundError
 from ..memory.base import MemoryStore, StoredBrand
 from ..storage import CampaignStore
 
@@ -55,6 +57,30 @@ class BrandService:
             ConflictError: if it was changed since, or another brand has the new name.
         """
         return self._entry(scope, self._memory.change_brand(scope, brand_id, profile, base=base))
+
+    def ban_term(self, scope: Scope, brand_id: str, term: str) -> BrandEntry:
+        """Add a word or phrase that the texts of a brand must not use.
+
+        For every part of the program that adds one term and does not edit the whole brand.
+        A term that is banned already changes nothing.
+
+        Raises:
+            InvalidEditError: if it is empty or too long, the list is full, or the brand wants
+                this word to be used.
+            ConflictError: if somebody else changed the brand at the same moment.
+        """
+        brand = self._memory.stored_brand(scope, brand_id)
+        banned = brand.profile.banned_terms
+        if term.strip().casefold() in {known.casefold() for known in banned}:
+            return self._entry(scope, brand)
+        try:
+            profile = BrandProfile.model_validate(
+                {**brand.profile.model_dump(), "banned_terms": [*banned, term]}
+            )
+        except ValidationError as exc:
+            message = exc.errors()[0]["msg"].removeprefix("Value error, ")
+            raise InvalidEditError([EditProblem("banned_terms", message)]) from None
+        return self.change(scope, brand_id, profile, base=brand.profile.fingerprint())
 
     def delete(self, scope: Scope, brand_id: str) -> None:
         """Delete a brand. The campaigns that use it say so, and need another choice."""

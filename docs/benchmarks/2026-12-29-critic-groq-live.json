@@ -1,0 +1,42 @@
+[
+  {
+    "draft": "copy-good",
+    "round": 1,
+    "model": "openai/gpt-oss-120b",
+    "score": 1.0,
+    "named": false,
+    "tokens": 1598,
+    "calls": 1,
+    "said": ""
+  },
+  {
+    "draft": "copy-invented-rating",
+    "round": 1,
+    "model": "openai/gpt-oss-120b",
+    "score": 0.6,
+    "named": true,
+    "tokens": 2180,
+    "calls": 1,
+    "said": "Is every feature, price, number, date, offer, award, rating and guarantee in the text given in the brief or the source material? \"won a design award in Milan last year\" award not mentioned in brief | Remove the claim about winning a design award in Milan, as it is not in the brief."
+  },
+  {
+    "draft": "copy-three-actions",
+    "round": 1,
+    "model": "openai/gpt-oss-120b",
+    "score": 0.6,
+    "named": true,
+    "tokens": 1765,
+    "calls": 1,
+    "said": "Is every feature, price, number, date, offer, award, rating and guarantee in the text given in the brief or the source material? Price and return guarantee not mentioned | Is there one clear call to action that serves the goal in the brief, and does nothing in the text ask the reader to do something else? \"Follow us on Instagram\" CTA does not request pre\u2011order as required | Add the price (39 euros) and the free 30\u2011day return guarantee to the copy. Change the call\u2011to\u2011action to request pre\u2011orders (e.g., \"Pre\u2011order now\" or similar) to align with the campaign goal."
+  },
+  {
+    "draft": "copy-wrong-tone",
+    "round": 1,
+    "model": "openai/gpt-oss-120b",
+    "score": 0.667,
+    "named": true,
+    "tokens": 1810,
+    "calls": 1,
+    "said": "Does the first sentence of the primary message say what the reader gains? \"OMG, you guys, it is finally here and we literally cannot stop screaming!!!\" does not state the reader's benefit | Is every sentence in the tone that the brief asks for? \"OMG, you guys, it is finally here and we literally cannot stop screaming!!!\" tone is overly excited, not calm and factual | Rewrite the first sentence of the primary message to describe the benefit to the reader. Replace the exaggerated, exclamation\u2011filled language with a calm, factual tone throughout the copy."
+  }
+]

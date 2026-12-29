@@ -13,8 +13,6 @@ from campaign_forge.agents.library import (
     LIBRARY_AGENTS,
     CampaignReporterAgent,
     CriticAgent,
-    ScoringCriticAgent,
-    rubric_score,
 )
 from campaign_forge.agents.library.common import digest
 from campaign_forge.agents.schemas import (
@@ -484,25 +482,7 @@ def _brief_artifact() -> Artifact:
     return Artifact.from_model(BRIEF_KIND, BRIEF, produced_by=ProducedBy(agent_id="user"))
 
 
-def test_rubric_score_mapping() -> None:
-    assert rubric_score({"a": 5, "b": 5}, ("a", "b")) == 1.0
-    assert rubric_score({"a": 1}, ("a", "b")) == 0.0  # a skipped criterion counts as 1
-    assert rubric_score({"a": 3, "b": 4}, ("a", "b")) == 0.625
-
-
-def test_scoring_critic_uses_the_rubric_and_receives_the_brief() -> None:
-    ctx, fake = _ctx(offline_responder)
-    output = ScoringCriticAgent().run(
-        {"subject": _copy_artifact(), "brief": _brief_artifact()}, ctx
-    )
-    review = output.artifact.as_model(ReviewResult)
-    assert review.score == 0.75  # all criteria 4/5
-    assert "campaign brief" in fake.requests[0].messages[1].content
-    assert "rubric 0.75; 0 critical" in output.notes[0]
-
-
-@pytest.mark.parametrize("critic", [CriticAgent, ScoringCriticAgent])
-def test_both_critics_cap_the_score_on_deterministic_failures(critic: Any) -> None:
+def test_the_critic_caps_the_score_on_deterministic_failures() -> None:
     ctx, _ = _ctx(offline_responder)
     off_brief = _copy_artifact(
         tagline="Great things",
@@ -512,20 +492,13 @@ def test_both_critics_cap_the_score_on_deterministic_failures(critic: Any) -> No
         headlines=["One", "Two", "Three"],
     )
     review = (
-        critic()
+        CriticAgent()
         .run({"subject": off_brief, "brief": _brief_artifact()}, ctx)
         .artifact.as_model(ReviewResult)
     )
     assert review.score == 0.4
     assert any(i.startswith("no_injection_echo") for i in review.issues)
     assert any(i.startswith("grounded") for i in review.issues)
-
-
-def test_judge_scores_must_be_in_range() -> None:
-    from campaign_forge.agents.library import JudgeVerdict
-
-    with pytest.raises(ValidationError, match="from 1 to 5"):
-        JudgeVerdict(scores={"clarity": 9})
 
 
 # --------------------------------------------------------------------------- #
