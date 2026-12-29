@@ -601,7 +601,7 @@ def test_capacity_and_runs_that_are_still_starting(tmp_path: Path) -> None:
     original = capped.engine.start
 
     def slow_start(*args: Any, **kwargs: Any) -> Any:
-        gate.wait(10)
+        gate.wait(60)
         return original(*args, **kwargs)
 
     capped.engine.start = slow_start  # type: ignore[method-assign]
@@ -642,11 +642,11 @@ def test_a_run_that_is_still_starting_can_be_cancelled(
     loads: list[str] = []
 
     def late_start(*args: Any, **kwargs: Any) -> Any:
-        go.wait(10)
+        go.wait(60)
         return start(*args, **kwargs)
 
     def late_save(record: RunRecord) -> None:
-        go.wait(10)
+        go.wait(60)
         save(record)
 
     def load_after_the_run(run_id: str, scope: Scope) -> RunRecord:

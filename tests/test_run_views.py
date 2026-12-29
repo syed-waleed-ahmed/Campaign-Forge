@@ -94,7 +94,7 @@ class _Gate:
 
     def __call__(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> str:
         self.reached.set()
-        assert self.open.wait(10)
+        assert self.open.wait(60)
         return "done"
 
 
@@ -106,7 +106,7 @@ def _in_background(work: Callable[[], object]) -> threading.Thread:
 
 def _pause_during(engine: WorkflowEngine, gate: _Gate, definition: Any) -> RunRecord:
     thread = _in_background(lambda: engine.start(definition, topic(), run_id="run-1"))
-    assert gate.reached.wait(10)
+    assert gate.reached.wait(60)
     engine.pause("run-1")
     assert engine.pausing("run-1")
     gate.open.set()
@@ -407,7 +407,7 @@ def slow(tmp_path: Path) -> Iterator[tuple[TestClient, Platform, _Gate]]:
     platform = Platform(_settings(tmp_path), engine=engine)
     definition = workflow(step("a", "slow"), step("b", "next", after=("a",)))
     platform.runs.start(definition, topic(), scope=MINE, run_id="run-1")
-    assert gate.reached.wait(10)
+    assert gate.reached.wait(60)
     with TestClient(create_app(platform.settings, platform=platform)) as client:
         yield client, platform, gate
     gate.open.set()

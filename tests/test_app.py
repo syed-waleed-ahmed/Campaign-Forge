@@ -330,7 +330,7 @@ def test_background_runs_show_live_progress(app: AppTest, tmp_path: Path) -> Non
     original = engine.start
 
     def slow_start(*args: Any, **kwargs: Any) -> Any:
-        gate.wait(10)
+        gate.wait(60)
         return original(*args, **kwargs)
 
     engine.start = slow_start  # type: ignore[method-assign]

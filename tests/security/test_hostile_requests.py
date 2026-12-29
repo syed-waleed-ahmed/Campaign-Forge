@@ -73,9 +73,13 @@ def client(platform: Platform) -> Iterator[TestClient]:
 
 
 def _send(client: TestClient, method: str, url: str, body: Any = None, **more: Any) -> Any:
-    """``json=`` of the client refuses NaN and the like, so the body is written here."""
+    """``json=`` of the client refuses NaN and the like, so the body is written here.
+
+    A body that is a text already is sent as it is.
+    """
     if body is not None:
-        more |= {"content": json.dumps(body), "headers": {"Content-Type": "application/json"}}
+        content = body if isinstance(body, str) else json.dumps(body)
+        more |= {"content": content, "headers": {"Content-Type": "application/json"}}
     return client.request(method, V2 + url, **more)
 
 
@@ -89,11 +93,9 @@ def _campaign(client: TestClient, **values: Any) -> dict[str, Any]:
     return _made(_send(client, "POST", "/campaigns", body))
 
 
-def _nested(depth: int) -> list[Any]:
-    value: list[Any] = []
-    for _ in range(depth):
-        value = [value]
-    return value
+def _nested(depth: int) -> str:
+    """As text: ``json.dumps`` of Python 3.11 cannot write a list that is nested this deeply."""
+    return "[" * depth + "]" * depth
 
 
 # --------------------------------------------------------------------------- #
@@ -122,15 +124,15 @@ def test_a_value_that_nothing_can_hold_is_refused(client: TestClient, platform: 
         assert answer.status_code == 422, (change, answer.text)
     for address in (f"{url}/content/{text}?version={HUGE}", f"{url}/activity?before={HUGE}"):
         assert _send(client, "GET", address).status_code == 422
-    for data in ({"emails": _nested(900)}, {"emails": _nested(1_500)}):
+    for depth in (900, 1_500):
+        data = f'"data": {{"emails": {_nested(depth)}}}'
         answer = _send(
-            client, "POST", f"{url}/content/{text}/versions", {"base_version": 1, "data": data}
+            client, "POST", f"{url}/content/{text}/versions", f'{{"base_version": 1, {data}}}'
         )
-        assert answer.status_code == 422, answer.text
-        assert _send(client, "POST", f"{url}/content/{text}/check", {"data": data}).status_code in (
-            200,
-            422,
-        )
+        # 400 from Python 3.11, whose JSON parser gives up before a model sees the value.
+        assert answer.status_code in (400, 422), answer.text
+        answer = _send(client, "POST", f"{url}/content/{text}/check", f"{{{data}}}")
+        assert answer.status_code in (200, 400, 422), answer.text
     for address in ("[]", "https://[/"):
         assert _send(client, "POST", "/brands/drafts", {"url": address}).status_code == 400
     # A revision of the audience that does not exist was kept once the campaign had the audience.

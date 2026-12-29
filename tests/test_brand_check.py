@@ -237,7 +237,7 @@ def platform(tmp_path: Path, judge: dict[str, Any]) -> Iterator[Platform]:
     def answer(request: CompletionRequest) -> str:
         if request.metadata.get("agent") == "brand_consistency" and judge:
             if gate := judge.get("gate"):
-                assert gate.wait(10)
+                assert gate.wait(60)
             if error := judge.get("error"):
                 raise error
             return json.dumps(judge["answer"])

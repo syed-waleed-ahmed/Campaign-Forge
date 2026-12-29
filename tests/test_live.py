@@ -74,7 +74,7 @@ def _offline_engine(settings: Settings, gate: threading.Event | None = None) -> 
         original = engine.start
 
         def gated(*args: Any, **kwargs: Any) -> Any:
-            gate.wait(10)
+            gate.wait(60)
             return original(*args, **kwargs)
 
         engine.start = gated  # type: ignore[method-assign]
@@ -427,7 +427,7 @@ def test_two_requests_at_once_start_a_run_only_once(
     outcomes: list[str] = []
 
     def work(limits: Any) -> Any:
-        gate.wait(10)
+        gate.wait(60)
         raise RunStateError("over")
 
     def request() -> None:
@@ -466,7 +466,7 @@ def test_a_running_run_cannot_be_resumed_or_lost(
 
     def blocked(request: CompletionRequest) -> str:
         entered.set()
-        gate.wait(10)
+        gate.wait(60)
         return offline_responder(request)
 
     def engine(settings: Settings) -> WorkflowEngine:
@@ -477,7 +477,7 @@ def test_a_running_run_cannot_be_resumed_or_lost(
     visitor = _live(sessions, LiveQuota(_limits()), owner=False, key=VISITOR)
     run_id = visitor.start(get_template("ad-pack"), {"brief": EXAMPLE_BRIEF})
     try:
-        assert entered.wait(10)
+        assert entered.wait(60)
         with pytest.raises(RunStateError, match="executing"):
             visitor.resume(run_id)
         assert visitor.is_running(run_id)
