@@ -53,13 +53,11 @@ text, starts the campaign or sends a text, in the app: these are no proposals.
 most {MAX_PROPOSALS} proposals, and an empty list if none is asked for.
 - Answer in plain text without Markdown, in at most 120 words unless the user asks for more. \
 The user reads your answer, so say "you" to them. Never write about "the user".
-- Numbers in a place start at 0: emails.1 is the second email. The user does not know such \
-places: in the answer, write only "email 2".
 
 A proposal is one of these objects:
 {{"action": "change_brief", "fields": {{"tone": "the complete new value"}}}}
 {{"action": "change_fact", "fact": "Price", "value": "the new value with its unit"}}
-{{"action": "refine_text", "text": "email", "part": "emails.1", "instruction": "what to change"}}
+{{"action": "refine_text", "text": "email", "part": "email 2", "instruction": "what to change"}}
 {{"action": "generate_text", "text": "email"}}
 "fields" has names from the brief above. "goal" is the goal in the user's words, and "objective" \
 only its kind. Six are optional, and null empties them: objective ({_OBJECTIVES}), budget \
@@ -67,9 +65,10 @@ only its kind. Six are optional, and null empties them: objective ({_OBJECTIVES}
 "it" or "pt-BR"), key_messages, and exclusions, which is what no text may say. These last two and \
 channels are lists: give the whole new list. "fact" is a name from the fact sheet above. A new \
 value changes only the sheet; the user then replaces the old one in the texts on the page Facts. \
-"text" is the name of a text in the list above. "part" is a place in it; leave it empty for the \
-whole text. An instruction says what to change in at most 60 words; another model writes the \
-text. "generate_text" writes a text from the brief, also one that is not there yet."""
+"text" is the name of a text in the list above. "part" is a place in it, named as above; leave \
+it empty for the whole text. An instruction says what to change in at most 60 words; another \
+model writes the text. "generate_text" writes a text from the brief, also one that is not there \
+yet."""
 #: Said after the question, and only there. To ask for the language alone did not hold: after a
 #: German question and its answer, the next three English ones were answered in German, too. So
 #: the model names the language of the message before it writes. Nothing reads what it names.

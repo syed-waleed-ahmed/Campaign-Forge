@@ -14,6 +14,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from ..agents.fields import content_text
+from ..agents.parts import part_name
 from ..agents.schemas import ChannelMetrics
 from ..domain.assistant import (
     AssistantTurn,
@@ -332,7 +333,7 @@ def _texts(contents: Sequence[Content], room: int) -> list[ContextBlock]:
             break
         lines = list(_lines(content.version.artifact.data))
         lines += [
-            f'To check at {note.path}: "{_one_line(note.quote)}". {note.message}'
+            f'To check at {part_name(note.path)}: "{_one_line(note.quote)}". {note.message}'
             for note in content.notes()
         ]
         text = _clip("\n".join(lines), room)
@@ -342,7 +343,8 @@ def _texts(contents: Sequence[Content], room: int) -> list[ContextBlock]:
 
 
 def _lines(data: Any, path: str = "") -> Iterator[str]:
-    """Every field of a text on a line of its own, with its place: ``emails.1.subject: ...``."""
+    """Every field of a text on a line of its own: ``email 2, subject: ...``. The model gets no
+    other name for it, because it writes to the user what it reads here."""
     if isinstance(data, Mapping):
         for name, value in data.items():
             yield from _lines(value, f"{path}.{name}" if path else str(name))
@@ -350,7 +352,7 @@ def _lines(data: Any, path: str = "") -> Iterator[str]:
         for number, value in enumerate(data):
             yield from _lines(value, f"{path}.{number}")
     elif data is not None and (text := _one_line(str(data))):
-        yield f"{path}: {text}"
+        yield f"{part_name(path)}: {text}"
 
 
 def _talk(turns: Sequence[AssistantTurn], proposals: Sequence[StoredProposal], room: int) -> str:

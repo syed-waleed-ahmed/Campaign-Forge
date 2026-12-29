@@ -369,7 +369,7 @@ def test_a_change_of_a_text_runs_like_one_asked_for_by_hand(
         {
             "action": "refine_text",
             "text": "email",
-            "part": "emails.1",
+            "part": "Email 2",
             "instruction": "Mention\nthe warranty",
         },
     )
@@ -416,10 +416,10 @@ def test_writing_one_text_again_writes_only_that_text(platform: Platform) -> Non
         ({"action": "change_brief", "fields": "tone"}, "not complete"),
         ({"action": "refine_text", "text": "itm-1", "instruction": "x"}, 'not there: "itm-1"'),
         (
-            {"action": "refine_text", "text": "email", "part": "emails.9", "instruction": "x"},
-            'no part "emails.9"',
+            {"action": "refine_text", "text": "email", "part": "email 9", "instruction": "x"},
+            'no part "email 9"',
         ),
-        ({"action": "refine_text", "text": "email", "part": "emails.1"}, "usable instruction"),
+        ({"action": "refine_text", "text": "email", "part": "email 2"}, "usable instruction"),
         (
             {"action": "refine_text", "text": "email", "instruction": "x" * 501},
             "usable instruction",
@@ -825,7 +825,7 @@ def test_a_long_fact_sheet_leaves_room_for_the_texts(
     _ask(platform, view, "Do the emails name the warranty?")
     sent = _prompt(provider)
     assert "Warranty (claim): Two years." in sent and "Part 59" not in sent
-    assert "emails.2.body: " in sent
+    assert "email 3, body: " in sent
     assert tokens(sent) <= MAX_CONTEXT_TOKENS + RULES_TOKENS
 
 
@@ -902,7 +902,7 @@ def test_of_many_channels_the_one_in_the_question_is_told(
     told = _results_block(provider)
     assert "Channels:\n- Zeppelin: " in told and "cost per click 0.0050" in told
     assert "Channel 39" not in told and told.endswith("[cut here: it goes on]")
-    assert "emails.2.body: " in _prompt(provider)
+    assert "email 3, body: " in _prompt(provider)
 
 
 def test_a_text_is_called_approved_only_in_the_version_that_a_person_approved(
@@ -971,9 +971,11 @@ def test_a_text_is_sent_with_its_places_and_what_to_check(
     provider = _script(platform)
     _ask(platform, view, "Is the email fine?")
     sent = _prompt(provider)
-    assert "emails.1.body: It is guaranteed to last." in sent
-    assert "emails.1.send_day: " in sent
-    assert "To check at emails.1.body: " in sent
+    assert "email 2, body: It is guaranteed to last." in sent
+    assert "email 2, send day: " in sent
+    assert "To check at email 2, body: " in sent
+    # The model writes to the user what it reads: a live answer named the "posts.4".
+    assert not re.search(r"\b[a-z_]+\.\d", sent)
     assert "1 notes to check" in sent
 
 

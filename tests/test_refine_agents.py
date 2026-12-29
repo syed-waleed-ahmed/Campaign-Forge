@@ -14,7 +14,15 @@ from campaign_forge.agents.library.common import product_rule
 from campaign_forge.agents.library.creative import PICTURE_RULE
 from campaign_forge.agents.library.options import MAX_SPARE_CHARS, WRITERS, OptionWriterAgent
 from campaign_forge.agents.library.refine import FACTS_RULE
-from campaign_forge.agents.parts import PartEdit, main_text, part_at, parts_of, without_computed
+from campaign_forge.agents.parts import (
+    PartEdit,
+    main_text,
+    part_at,
+    part_called,
+    part_name,
+    parts_of,
+    without_computed,
+)
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     BRIEF_KIND,
@@ -222,6 +230,30 @@ def test_an_answer_that_is_no_text_for_the_part_is_refused(bad: Any) -> None:
             assert bad == ""
         with pytest.raises(OutputParsingError, match="'item' must be"):
             _change(draft, part, lambda _: json.dumps({"item": bad}))
+
+
+@pytest.mark.parametrize(
+    ("part", "name"),
+    [
+        ("tagline", "tagline"),
+        ("body_copy", "body copy"),
+        ("headlines.0", "headline 1"),
+        ("variants.1.headline", "ad 2, headline"),
+        ("emails.11.preview_text", "email 12, preview text"),
+        ("faq.0.answer", "question 1, answer"),
+        ("proof.2", "proof point 3"),
+    ],
+)
+def test_a_part_has_the_name_that_the_app_uses(part: str, name: str) -> None:
+    assert part_name(part) == name
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_part_is_found_by_its_name(kind: str) -> None:
+    parts = list(parts_of(kind, _draft(kind).data))
+    assert [part_called(part_name(part).upper(), parts) for part in parts] == parts
+    assert [part_called(part, parts) for part in parts] == parts
+    assert part_called("email 99", parts) is None
 
 
 def test_a_part_that_is_not_there_is_an_error() -> None:

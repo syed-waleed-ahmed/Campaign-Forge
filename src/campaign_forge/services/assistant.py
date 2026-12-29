@@ -18,6 +18,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from ..agents.assistant import AGENT_ID, assistant_registry
+from ..agents.parts import part_called
 from ..core.budget import BudgetLimits
 from ..domain.assistant import (
     MAX_PROPOSALS,
@@ -411,9 +412,10 @@ class AssistantService:
         about = self._refine.about(scope, view.campaign.id, content.item.id)
         if about.refused:
             raise _Refused(f"A change of {content.title}. {about.refused}")
-        if wish.part and wish.part not in about.parts:
+        part = part_called(wish.part, about.parts) if wish.part else ""
+        if part is None:
             raise _Refused(f"{content.title} has no part {_quoted(wish.part)}.")
-        if not wish.part and about.whole_refused:
+        if not part and about.whole_refused:
             raise _Refused(f"A change of {content.title}. {about.whole_refused}")
         instruction = " ".join(strip_invisible(wish.instruction).split())
         if not 0 < len(instruction) <= MAX_INSTRUCTION:
@@ -421,7 +423,7 @@ class AssistantService:
         return RefineProposal(
             item_id=content.item.id,
             version=content.newest,
-            part=wish.part,
+            part=part,
             instruction=instruction,
         )
 

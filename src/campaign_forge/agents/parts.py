@@ -8,7 +8,8 @@ in the text can change (ADR-061).
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterator, Mapping
+import re
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,6 +55,15 @@ _MAIN_TEXTS = ("primary_text", "caption", "body", "content", "question", "text",
 #: Settings that are no text of their own. They change with the item they belong to.
 _SETTINGS = WRITTEN_BY_CODE | COMPUTED_FIELDS | {"aspect_ratio"}
 
+#: What the app calls an item, for the lists whose name does not say it.
+_ITEM_NAMES = {
+    "variants": "ad",
+    "faq": "question",
+    "proof": "proof point",
+    "bullets": "bullet point",
+    "activities": "activity",
+}
+
 
 class BannedTermError(ValueError):
     """A part uses words that the brand never uses or that the brief rules out."""
@@ -77,6 +87,28 @@ def parts_of(kind: str, data: Mapping[str, Any]) -> Iterator[str]:
                     for field, text in item.items():
                         if isinstance(text, str) and field not in fixed:
                             yield f"{place}.{field}"
+
+
+def part_name(part: str) -> str:
+    """A part as the app calls it: ``variants.1.headline`` is "ad 2, headline"."""
+    names: list[str] = []
+    for step in part.split("."):
+        if step.isdecimal() and names:
+            one = _ITEM_NAMES.get(names[-1], names[-1].removesuffix("s"))
+            names[-1] = f"{one} {int(step) + 1}"
+        else:
+            names.append(step.replace("_", " "))
+    return ", ".join(names)
+
+
+def part_called(name: str, parts: Iterable[str]) -> str | None:
+    """The part with this name, however its capitals and commas are written, or this place."""
+    wanted = _bare(name)
+    return next((part for part in parts if part == name or _bare(part_name(part)) == wanted), None)
+
+
+def _bare(name: str) -> list[str]:
+    return re.findall(r"\w+", name.casefold())
 
 
 def part_at(data: Any, part: str) -> Any:
