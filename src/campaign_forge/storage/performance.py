@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Literal
 
+from ..domain.activity import ActivityEntry, ActivityKind
 from ..domain.performance import (
     MEASURES,
     Counts,
@@ -27,7 +28,9 @@ from ..domain.performance import (
 )
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConflictError, NotFoundError
+from .activity import log
 from .database import Database, now
+from .scoped import check_campaign, touch
 
 MAX_IMPORTS_PER_CAMPAIGN = 50
 MAX_ROWS_PER_IMPORT = 20_000
@@ -76,7 +79,7 @@ class PerformanceStore:
         import_id = f"imp-{uuid.uuid4().hex[:12]}"
         clean = _once(self._database.clean)
         with self._database.write() as conn:
-            _check_campaign(conn, scope, campaign_id)
+            check_campaign(conn, scope, campaign_id)
             if found := self._same(conn, scope, campaign_id, rows):
                 raise ConflictError(
                     f"The same numbers are here already: {found.name}, imported on "
@@ -127,13 +130,13 @@ class PerformanceStore:
                     for row in rows
                 ),
             )
-            _touch(conn, scope, campaign_id)
+            self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
             return self._imports(conn, scope, campaign_id)[0]
 
     def imports(self, scope: Scope, campaign_id: str) -> list[PerformanceImport]:
         """Every import of the campaign, newest first."""
         with self._database.read() as conn:
-            _check_campaign(conn, scope, campaign_id)
+            check_campaign(conn, scope, campaign_id)
             return self._imports(conn, scope, campaign_id)
 
     def same(
@@ -141,7 +144,7 @@ class PerformanceStore:
     ) -> PerformanceImport | None:
         """The import that has exactly these rows, whatever its file was called."""
         with self._database.read() as conn:
-            _check_campaign(conn, scope, campaign_id)
+            check_campaign(conn, scope, campaign_id)
             return self._same(conn, scope, campaign_id, rows)
 
     def replaced(self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]) -> int:
@@ -158,18 +161,30 @@ class PerformanceStore:
 
     def delete(self, scope: Scope, campaign_id: str, import_id: str) -> None:
         with self._database.write() as conn:
-            _check_campaign(conn, scope, campaign_id)
-            deleted = conn.execute(
-                f"DELETE FROM performance_imports WHERE id = ? AND {_OWNED}",
+            check_campaign(conn, scope, campaign_id)
+            row = conn.execute(
+                f"SELECT name FROM performance_imports WHERE id = ? AND {_OWNED}",
                 (import_id, *_owner(scope, campaign_id)),
-            ).rowcount
-            if not deleted:
+            ).fetchone()
+            if row is None:
                 raise NotFoundError(f"Import {import_id!r} not found.")
-            conn.execute(
-                f"DELETE FROM performance_rows WHERE import_id = ? AND {_OWNED}",
-                (import_id, *_owner(scope, campaign_id)),
-            )
-            _touch(conn, scope, campaign_id)
+            for table, key in (("performance_rows", "import_id"), ("performance_imports", "id")):
+                conn.execute(
+                    f"DELETE FROM {table} WHERE {key} = ? AND {_OWNED}",
+                    (import_id, *_owner(scope, campaign_id)),
+                )
+            self._log(conn, scope, campaign_id, ActivityKind.IMPORT_DELETED, row["name"])
+
+    def _log(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        campaign_id: str,
+        kind: ActivityKind,
+        name: str,
+    ) -> None:
+        log(conn, self._database, scope, campaign_id, ActivityEntry(kind=kind, note=name))
+        touch(conn, scope, campaign_id, now())
 
     @staticmethod
     def _imports(
@@ -233,7 +248,7 @@ class PerformanceStore:
     # ------------------------------------------------------------------ #
     def measurement(self, scope: Scope, campaign_id: str) -> Measurement:
         with self._database.read() as conn:
-            _check_campaign(conn, scope, campaign_id)
+            check_campaign(conn, scope, campaign_id)
             return self._measurement(conn, scope, campaign_id)
 
     def set_target(
@@ -259,7 +274,7 @@ class PerformanceStore:
         self, scope: Scope, campaign_id: str, change: Callable[[Measurement], Measurement]
     ) -> Measurement:
         with self._database.write() as conn:
-            _check_campaign(conn, scope, campaign_id)
+            check_campaign(conn, scope, campaign_id)
             changed = change(self._measurement(conn, scope, campaign_id))
             conn.execute(
                 "INSERT INTO campaign_measurement (campaign_id, org_id, user_id, landing_url, "
@@ -273,7 +288,7 @@ class PerformanceStore:
                     json.dumps(changed.targets),
                 ),
             )
-            _touch(conn, scope, campaign_id)
+            touch(conn, scope, campaign_id, now())
         return changed
 
     @staticmethod
@@ -301,22 +316,6 @@ def _once(clean: Callable[[str], str]) -> Callable[[str], str]:
         return seen[text]
 
     return remembered
-
-
-def _check_campaign(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> None:
-    found = conn.execute(
-        "SELECT 1 FROM campaigns WHERE org_id = ? AND user_id = ? AND id = ?",
-        _owner(scope, campaign_id),
-    ).fetchone()
-    if found is None:
-        raise NotFoundError(f"Campaign {campaign_id!r} not found.")
-
-
-def _touch(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> None:
-    conn.execute(
-        "UPDATE campaigns SET updated_at = ? WHERE org_id = ? AND user_id = ? AND id = ?",
-        (now(), *_owner(scope, campaign_id)),
-    )
 
 
 def _digest(rows: Sequence[PerformanceRow]) -> str:

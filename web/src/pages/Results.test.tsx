@@ -34,6 +34,7 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  dates: { start: null, end: null },
   run: null,
   content: [],
   created_at: NOW,
@@ -515,6 +516,9 @@ it("lists the posts and emails by the day of the campaign", async () => {
     "/campaigns/cmp-1/content/itm-3",
   );
   expect(screen.queryByRole("link", { name: /iCalendar/ })).toBeNull();
+  expect(screen.getByRole("link", { name: "Enter the dates" }).getAttribute("href")).toBe(
+    "/campaigns/cmp-1/launch",
+  );
 });
 
 it("shows real days once the campaign has a start", async () => {
@@ -530,6 +534,7 @@ it("shows real days once the campaign has a start", async () => {
   expect(await screen.findByRole("heading", { name: /31.*2026 Day 1/ })).toBeTruthy();
   expect(screen.getByRole("heading", { name: /3.*2027 Day 4/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: /iCalendar/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Change the dates" })).toBeTruthy();
 });
 
 it("says what is missing for a calendar", async () => {

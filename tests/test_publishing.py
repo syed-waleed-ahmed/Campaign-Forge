@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import csv
 import io
+import itertools
 import json
 import zipfile
 from collections.abc import Iterator
@@ -19,12 +20,16 @@ import pytest
 
 from campaign_forge.agents.schemas import CORE_COPY_KIND
 from campaign_forge.domain.artifacts import ProducedBy
+from campaign_forge.domain.campaign import CampaignDates
 from campaign_forge.domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from campaign_forge.exceptions import ConflictError, InvalidAddressError, NotFoundError
-from campaign_forge.services import Platform, PublishingService
+from campaign_forge.services import Platform
 from campaign_forge.services.files import CalendarEvent, csv_file, harmless, ics_file, zip_file
 from campaign_forge.services.links import landing_address, tagged_link
 from campaign_forge.services.parts import Part, Tag, parts_of, read_tag
+from campaign_forge.storage import campaigns as campaign_storage
+from campaign_forge.storage import performance as performance_storage
+from campaign_forge.storage import reviews as review_storage
 from tests import campaign_data
 from tests.campaign_data import ME, OTHER
 from tests.test_campaigns import BRIEF, _generate, _new, _platform
@@ -40,8 +45,9 @@ def platform(tmp_path: Path) -> Iterator[Platform]:
     built.close()
 
 
-def _starting(platform: Platform, start: date | None) -> PublishingService:
-    return PublishingService(platform.campaigns, platform.results, lambda _: start)
+def _start(platform: Platform, campaign: str, day: date) -> None:
+    revision = platform.campaigns.view(ME, campaign).campaign.revision
+    platform.campaigns.update(ME, campaign, revision=revision, dates=CampaignDates(start=day))
 
 
 def _table(content: bytes) -> list[dict[str, str]]:
@@ -229,7 +235,8 @@ def test_real_days_are_counted_from_the_start(
     platform: Platform, start: date, days: list[str]
 ) -> None:
     campaign = campaign_data.campaign(platform)
-    view = _starting(platform, start).view(ME, campaign)
+    _start(platform, campaign, start)
+    view = platform.publishing.view(ME, campaign)
     dates = [entry.date for entry in view.calendar()]
     assert sorted({day.isoformat() for day in dates if day}) == days
     assert all(entry.date is None for entry in view.entries if entry.part.kind == "ad")
@@ -310,7 +317,8 @@ def test_the_social_calendar_file_has_every_post_on_its_day(platform: Platform) 
         ("11", "", ""),
     ]
     assert rows[0]["Hashtags"] == "#coldwater"
-    dated = _starting(platform, date(2026, 12, 29)).export(ME, campaign, "social-calendar.csv")
+    _start(platform, campaign, date(2026, 12, 29))
+    dated = platform.publishing.export(ME, campaign, "social-calendar.csv")
     days = [row["Date"] for row in _table(dated.content)]
     assert days == ["2026-12-29", "2027-01-01", "2027-01-08"]
 
@@ -325,8 +333,8 @@ def test_the_calendar_file_has_every_post_and_email_on_its_day(platform: Platfor
     )
     campaign = campaign_data.campaign(platform, social=social)
     platform.results.set_landing_url(ME, campaign, LANDING)
-    publishing = _starting(platform, date(2026, 12, 29))
-    file = publishing.export(ME, campaign, "calendar.ics")
+    _start(platform, campaign, date(2026, 12, 29))
+    file = platform.publishing.export(ME, campaign, "calendar.ics")
     assert (file.filename, file.media_type) == ("summer-sale-calendar.ics", "text/calendar")
     events = _events(file.content)
     assert [event["DTSTART;VALUE=DATE"] for event in events] == [
@@ -336,29 +344,58 @@ def test_the_calendar_file_has_every_post_and_email_on_its_day(platform: Platfor
     assert first["DTEND;VALUE=DATE"] == "20261230"
     assert social["posts"][0]["caption"] in first["DESCRIPTION"]
     assert "#coldwater" in first["DESCRIPTION"]
-    assert first["SUMMARY"].startswith("Instagram reel: Cold; hot, or both? BEGIN:VEVENT")
+    assert first["SUMMARY"].startswith(
+        "Not approved: Instagram reel: Cold; hot, or both? BEGIN:VEVENT"
+    )
     assert first["URL"] in first["DESCRIPTION"] and "utm_content=social-1-v1" in first["URL"]
     assert first["X-CAMPAIGN-FORGE-WRITTEN-BY"] == "AI (gemini-2.5-flash)"
     assert first["X-DIGITAL-SOURCE-TYPE"].endswith("/trainedAlgorithmicMedia")
-    assert email["SUMMARY"] == "Email: Letter 1"
+    assert email["SUMMARY"] == "Not approved: Email: Letter 1"
     assert email["DESCRIPTION"].startswith("Subject: Letter 1\nPreview: A quick note\n\nHello.")
     assert len({event["UID"] for event in events}) == 6
     # The same file again: a program that knows the entries finds nothing new.
-    assert publishing.export(ME, campaign, "calendar.ics").content == file.content
+    assert platform.publishing.export(ME, campaign, "calendar.ics").content == file.content
 
 
-def test_a_new_version_updates_the_entries_that_a_program_knows(platform: Platform) -> None:
+def test_every_change_updates_the_entries_that_a_program_knows(
+    platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A program leaves an entry as it is unless its number and its time are higher."""
+    moments = (datetime(2027, 1, 1, 0, m, tzinfo=timezone.utc) for m in itertools.count())
+
+    def later() -> str:
+        return next(moments).isoformat()
+
+    for module in (campaign_storage, performance_storage, review_storage):
+        monkeypatch.setattr(module, "now", later)
     campaign = campaign_data.campaign(platform)
-    publishing = _starting(platform, date(2026, 12, 29))
-    before = _events(publishing.export(ME, campaign, "calendar.ics").content)
+    _start(platform, campaign, date(2026, 12, 29))
+
+    def post() -> dict[str, str]:
+        return _events(platform.publishing.export(ME, campaign, "calendar.ics").content)[0]
+
+    seen = [post()]
     social = json.loads(json.dumps(campaign_data.SOCIAL))
     social["posts"][0]["caption"] = "Better words"
     campaign_data.edit(platform, campaign, "social", social)
-    after = _events(publishing.export(ME, campaign, "calendar.ics").content)
-    assert [e["UID"] for e in after] == [e["UID"] for e in before]
-    assert (before[0]["SEQUENCE"], after[0]["SEQUENCE"]) == ("1", "2")
-    assert after[0]["X-CAMPAIGN-FORGE-WRITTEN-BY"].endswith("edited by a person")
-    assert after[0]["X-DIGITAL-SOURCE-TYPE"].endswith("/compositeWithTrainedAlgorithmicMedia")
+    seen.append(post())
+    assert seen[-1]["SUMMARY"] == "Not approved: Instagram reel: Better words"
+    assert seen[-1]["X-CAMPAIGN-FORGE-WRITTEN-BY"].endswith("edited by a person")
+    assert seen[-1]["X-DIGITAL-SOURCE-TYPE"].endswith("/compositeWithTrainedAlgorithmicMedia")
+    _start(platform, campaign, date(2027, 1, 4))
+    seen.append(post())
+    assert seen[-1]["DTSTART;VALUE=DATE"] == "20270104"
+    social_id = campaign_data.item_id(platform, campaign, "social")
+    platform.launch.approve(ME, campaign, social_id, version=2)
+    seen.append(post())
+    assert seen[-1]["SUMMARY"] == "Instagram reel: Better words"
+    platform.results.set_landing_url(ME, campaign, LANDING)
+    seen.append(post())
+    assert seen[-1]["URL"]
+    assert len({event["UID"] for event in seen}) == 1
+    for older, newer in itertools.pairwise(seen):
+        assert int(older["SEQUENCE"]) < int(newer["SEQUENCE"]) < 2**31
+        assert older["DTSTAMP"] < newer["DTSTAMP"]
 
 
 def test_a_calendar_file_needs_real_days(platform: Platform) -> None:
@@ -374,12 +411,11 @@ def test_an_entry_can_have_letters_of_several_octets_and_no_link() -> None:
         day=date(2026, 12, 31),
         summary=f"{family}\x07 \u00e9" + "\u0633" * 100,
         description="",
-        written=datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1))),
-        version=1,
+        changed=datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1))),
     )
     (read,) = _events(ics_file("N", [event]))
     assert read["SUMMARY"] == f"{family} \u00e9" + "\u0633" * 100
-    # Written half an hour after midnight in Rome is still the old year in UTC.
+    # Half an hour after midnight in Rome is still the old year in UTC.
     assert read["DTSTAMP"] == "20261231T233000Z"
     assert "URL" not in read and "CATEGORIES" not in read
 
@@ -500,7 +536,7 @@ def test_file_names_work_on_windows(platform: Platform, name: str, stem: str) ->
 def test_a_tenant_gets_only_its_own_files(platform: Platform, file: Any) -> None:
     campaign = campaign_data.campaign(platform)
     with pytest.raises(NotFoundError):
-        _starting(platform, date(2027, 1, 1)).export(OTHER, campaign, file)
+        platform.publishing.export(OTHER, campaign, file)
 
 
 # --------------------------------------------------------------------------- #
@@ -549,6 +585,66 @@ def test_a_text_that_a_person_changed_at_the_approval_is_not_only_the_models(
         update={"artifact": version.artifact.model_copy(update={"produced_by": person})}
     )
     assert (written_by(changed), source_type(changed)) == ("AI, edited by a person", BY_BOTH)
+
+
+# --------------------------------------------------------------------------- #
+# Which texts are approved (ADR-049)
+# --------------------------------------------------------------------------- #
+def test_every_file_says_whether_a_text_is_approved(platform: Platform) -> None:
+    campaign = campaign_data.campaign(platform)
+
+    def told() -> list[object]:
+        files = {
+            name: _table(platform.publishing.export(ME, campaign, name).content)
+            for name in ("ads.csv", "social-calendar.csv")
+        }
+        return [
+            *({row["Approval"] for row in rows} for rows in files.values()),
+            _listed(platform, campaign)["review"],
+        ]
+
+    assert told() == [{"not approved"}, {"not approved"}, "draft"]
+    for name in ("ads", "social", "email"):
+        text = campaign_data.item_id(platform, campaign, name)
+        platform.launch.approve(ME, campaign, text, version=1)
+    assert told() == [{"approved"}, {"approved"}, "approved"]
+    # A new version needs an approval of its own.
+    ads = json.loads(json.dumps(campaign_data.ADS))
+    ads["variants"][0]["headline"] = "My words"
+    campaign_data.edit(platform, campaign, "ads", ads)
+    assert told() == [{"not approved"}, {"approved"}, "approved"]
+
+
+def test_the_full_export_says_whether_each_text_is_approved(platform: Platform) -> None:
+    campaign = campaign_data.campaign(platform)
+    text = campaign_data.item_id(platform, campaign, "ads")
+    platform.launch.approve(ME, campaign, text, version=1)
+    export = platform.campaigns.export
+    content = json.loads(export(ME, campaign, "json").text)["content"]
+    assert {entry["name"]: entry["review"] for entry in content} == {
+        "copy": "draft",
+        "ads": "approved",
+        "social": "draft",
+        "email": "draft",
+    }
+    lines = [line for line in export(ME, campaign, "md").text.split("\n") if "written by" in line]
+    assert [line.endswith("(gemini-2.5-flash). Approved._") for line in lines].count(True) == 1
+    assert [line.endswith("(gemini-2.5-flash). Not approved._") for line in lines].count(True) == 3
+    page = _Page(export(ME, campaign, "html").text).text
+    assert (page.count(". Approved."), page.count(". Not approved.")) == (1, 3)
+
+
+def test_a_text_that_nobody_publishes_needs_no_approval(tmp_path: Path) -> None:
+    with contextlib.closing(_platform(tmp_path)) as platform:
+        campaign = _new(platform, workflow="full-campaign")
+        _generate(platform, campaign)
+        content = json.loads(platform.campaigns.export(ME, campaign, "json").text)["content"]
+        assert {entry["name"] for entry in content if entry["review"] is None} == {
+            "plan",
+            "visuals",
+        }
+        text = platform.campaigns.export(ME, campaign, "md").text
+        assert text.count(". Not approved._") == len(content) - 2
 
 
 # --------------------------------------------------------------------------- #

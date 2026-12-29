@@ -57,10 +57,8 @@ class CalendarEvent:
     day: date
     summary: str
     description: str
-    #: When the text was written, and in which version. A program updates an entry that it
-    #: knows when the version is higher.
-    written: datetime
-    version: int
+    #: When anything in the entry last changed: the text, its day, its link, its approval.
+    changed: datetime
     url: str = ""
     category: str = ""
     #: Further properties. Their names begin with ``X-``.
@@ -80,8 +78,10 @@ def ics_file(name: str, events: Iterable[CalendarEvent]) -> bytes:
         lines += [
             "BEGIN:VEVENT",
             f"UID:{_escaped(event.uid)}",
-            f"DTSTAMP:{event.written.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}",
-            f"SEQUENCE:{event.version}",
+            f"DTSTAMP:{event.changed.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}",
+            # A program updates an entry that it knows only if this number is higher. Programs
+            # keep it in 32 bits, which minutes fit and seconds do not after 2038.
+            f"SEQUENCE:{int(event.changed.timestamp()) // 60}",
             f"DTSTART;VALUE=DATE:{event.day:%Y%m%d}",
             f"DTEND;VALUE=DATE:{event.day + timedelta(days=1):%Y%m%d}",
             f"SUMMARY:{_escaped(event.summary)}",

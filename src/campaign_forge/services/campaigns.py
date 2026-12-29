@@ -8,7 +8,7 @@ finished texts while the rest of the run goes on.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -26,13 +26,16 @@ from ..agents.schemas import (
     SOCIAL_KIND,
     VISUALS_KIND,
 )
+from ..domain.activity import Approval
 from ..domain.campaign import (
     BriefDraft,
     Campaign,
+    CampaignDates,
     CampaignRun,
     CampaignStatus,
     ContentItem,
     ContentVersion,
+    ReviewStatus,
     VersionOrigin,
 )
 from ..domain.notes import TextNote
@@ -60,6 +63,7 @@ from .compare import Difference, compare
 from .notes import notes_for
 from .plans import customize
 from .reuse import Draft, EarlierRuns, fields_behind, is_outdated
+from .reviews import Review, ReviewService, published
 from .runs import RunService
 
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
@@ -214,17 +218,35 @@ class Content:
     item: ContentItem
     version: ContentVersion
     newest: int
-    #: The brief has changed since this version was generated.
+    #: The brief has changed in something that the text depends on, since this version was
+    #: written and since it was approved.
     outdated: bool
+    review: Review = Review()
 
     @property
     def title(self) -> str:
         return _TITLES[self.item.kind]
 
+    @property
+    def approval(self) -> Approval | None:
+        """The approval of this version. A newer one is not approved with it."""
+        return self.review.approval(self.version)
+
+    @property
+    def review_status(self) -> ReviewStatus | None:
+        """Whether this version may be published. ``None``: nobody publishes this text."""
+        if not published(self.item):
+            return None
+        return ReviewStatus.APPROVED if self.approval else ReviewStatus.DRAFT
+
     def notes(self) -> list[TextNote]:
         """What to check in this text before it is published. The one place that asks for
         notes: a saved version and a text that is still being written both come here."""
-        return notes_for(self.version.artifact.data)
+        data = self.version.artifact.data
+        if not published(self.item):
+            return notes_for(data)
+        accepted = {note.key for note in self.review.accepted_in(self.item)}
+        return notes_for(data, self.review.sheet, accepted)
 
     def with_data(self, data: Mapping[str, Any]) -> Content:
         """The same text with other data, which is not saved and may break the contract."""
@@ -246,6 +268,7 @@ class CampaignView:
     campaign: Campaign
     run: RunState | None
     content: tuple[Content, ...]
+    review: Review = Review()
 
 
 @dataclass(frozen=True)
@@ -273,9 +296,10 @@ class Export:
 
 
 class CampaignService:
-    def __init__(self, store: CampaignStore, runs: RunService) -> None:
+    def __init__(self, store: CampaignStore, runs: RunService, reviews: ReviewService) -> None:
         self._store = store
         self._runs = runs
+        self._reviews = reviews
         self._earlier = EarlierRuns(store, runs)
         self._fields: dict[str, dict[str, set[str]]] = {}
         runs.when_executed(self._adopt)
@@ -311,6 +335,7 @@ class CampaignService:
         workflow: str | None = None,
         brief: BriefDraft | None = None,
         skip_steps: tuple[str, ...] | None = None,
+        dates: CampaignDates | None = None,
     ) -> Campaign:
         """Change what is given and keep the rest.
 
@@ -334,6 +359,7 @@ class CampaignService:
             workflow=workflow,
             brief=campaign.brief if brief is None else brief,
             skip_steps=skip_steps,
+            dates=dates,
         )
 
     def plan(
@@ -598,10 +624,9 @@ class CampaignService:
         for row in page.rows:
             state = open_runs.get(row.campaign.id)
             status = state.status if state else row.run.status if row.run else None
-            fields = self._fields_behind(row.campaign.workflow)
             outdated = sum(
-                is_outdated(row.campaign, digest, fields.get(name), row.briefs)
-                for name, digest in row.items
+                self._outdated(row.campaign, name, right_for, row.briefs)
+                for name, right_for in row.items
             )
             lines.append(CampaignLine(row.campaign, status, len(row.items), outdated))
         return lines, page.next
@@ -611,12 +636,13 @@ class CampaignService:
         self._store.get(scope, campaign_id)
         run = self._run_state(scope, campaign_id)
         campaign = self._store.get(scope, campaign_id)
+        review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
         content = [
-            self._content(campaign, item, version, version.number, briefs)
+            self._content(campaign, item, version, version.number, review, briefs)
             for item, version in self._store.items(scope, campaign_id)
         ]
-        return CampaignView(campaign, run, tuple(content))
+        return CampaignView(campaign, run, tuple(content), review)
 
     def content(
         self, scope: Scope, campaign_id: str, item_id: str, number: int | None = None
@@ -626,8 +652,9 @@ class CampaignService:
         item = self._store.item(scope, campaign_id, item_id)
         newest = self._store.version(scope, item)
         version = newest if number is None else self._store.version(scope, item, number)
+        review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
-        return self._content(campaign, item, version, newest.number, briefs)
+        return self._content(campaign, item, version, newest.number, review, briefs)
 
     def versions(self, scope: Scope, campaign_id: str, item_id: str) -> list[ContentVersion]:
         """Every version of a text, newest first."""
@@ -647,11 +674,22 @@ class CampaignService:
         item: ContentItem,
         version: ContentVersion,
         newest: int,
+        review: Review,
         briefs: Mapping[str, BriefDraft],
     ) -> Content:
-        fields = self._fields_behind(campaign.workflow).get(item.name)
-        outdated = is_outdated(campaign, version.brief_digest, fields, briefs)
-        return Content(item, version, newest, outdated)
+        outdated = self._outdated(campaign, item.name, review.right_for(version), briefs)
+        return Content(item, version, newest, outdated, review)
+
+    def _outdated(
+        self,
+        campaign: Campaign,
+        name: str,
+        right_for: Iterable[str],
+        briefs: Mapping[str, BriefDraft],
+    ) -> bool:
+        """Whether a text that is right for these briefs is behind the brief of today."""
+        fields = self._fields_behind(campaign.workflow).get(name)
+        return all(is_outdated(campaign, digest, fields, briefs) for digest in right_for)
 
     def _fields_behind(self, workflow: str) -> dict[str, set[str]]:
         """For each text of a workflow, the fields of the brief it depends on."""
@@ -672,6 +710,7 @@ class CampaignService:
         base: int,
         data: Mapping[str, Any],
         note: str = "",
+        origin: VersionOrigin = VersionOrigin.EDITED,
     ) -> Content:
         """Save ``data`` as a new version on top of ``base``. No change makes no version.
 
@@ -690,7 +729,7 @@ class CampaignService:
                 item,
                 artifact,
                 base=base,
-                origin=VersionOrigin.EDITED,
+                origin=origin,
                 source=newest,
                 note=note,
             )
@@ -744,7 +783,9 @@ class CampaignService:
         document = CampaignExport(
             name=view.campaign.name,
             brief=view.campaign.brief,
-            texts=tuple(ExportedText(c.item.name, c.title, c.version) for c in view.content),
+            texts=tuple(
+                ExportedText(c.item.name, c.title, c.version, c.review_status) for c in view.content
+            ),
             exported_at=datetime.now(timezone.utc),
         )
         media_type, text = {

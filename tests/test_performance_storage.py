@@ -15,7 +15,13 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.performance import Counts, Measurement, PerformanceRow
 from campaign_forge.exceptions import CapacityError, ConflictError, NotFoundError
-from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, PerformanceStore
+from campaign_forge.storage import (
+    MIGRATIONS,
+    ActivityStore,
+    CampaignStore,
+    Database,
+    PerformanceStore,
+)
 from campaign_forge.storage import performance as performance_module
 
 ME = Scope.local()
@@ -165,6 +171,23 @@ def test_a_deleted_import_leaves_no_rows_and_can_come_back(
         store.delete(ME, campaign, first)
     _add(store, campaign, _row(1))
     assert _clicks(store, campaign) == {"Email": 10}
+
+
+def test_the_log_tells_what_was_imported_and_what_was_deleted(
+    database: Database, store: PerformanceStore, campaign: str
+) -> None:
+    week = _add(store, campaign, _row(1), name="week 1.csv")
+    with pytest.raises(ConflictError):
+        _add(store, campaign, _row(1), name="copy.csv")
+    store.delete(ME, campaign, week)
+    with pytest.raises(NotFoundError):
+        store.delete(ME, campaign, week)
+    entries, _ = ActivityStore(database).page(ME, campaign, limit=10)
+    assert [(e.kind.value, e.by, e.note) for e in entries] == [
+        ("import_deleted", "person", "week 1.csv"),
+        ("results_imported", "person", "week 1.csv"),
+        ("created", "person", ""),
+    ]
 
 
 def test_a_number_that_one_row_lacks_is_missing_in_the_sum(

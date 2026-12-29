@@ -42,7 +42,8 @@ export function Exports({ campaign }: { campaign: Campaign }) {
         </p>
       )}
       <p className="hint">
-        Always the newest versions. Each file says which texts AI wrote and which a person edited.
+        Always the newest versions. Each file says which texts AI wrote, which a person edited and
+        which are not approved.
         {files.some(({ file }) => file === "emails.zip") &&
           " The ZIP has every email as HTML and as text."}
         {files.some(({ file }) => file.endsWith(".csv")) &&

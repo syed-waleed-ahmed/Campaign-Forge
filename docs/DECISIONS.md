@@ -57,6 +57,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 048 | A fact sheet for each campaign, compared with its texts by code | Accepted | 2026-12-29 |
+| 049 | Approved versions, campaign dates, a launch check and an activity log | Accepted | 2026-12-29 |
 | 050 | One form for every text, with its limits and notes from the server | Accepted | 2026-12-29 |
 | 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
 | 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
@@ -609,6 +611,42 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
 
+## ADR-048 A fact sheet for each campaign, compared with its texts by code
+
+- **Context.** A model writes prices, percentages and dates that nobody gave it, and a real price changes after the texts are written. Both errors look like correct text, so a person who reads quickly misses them. A model that checks the texts would cost calls and make errors of its own.
+- **Decision.**
+  - A campaign has a **fact sheet**: lines with a name, a kind (price, percentage, rating, date, number, or an approved claim), a value and a source. Only a person writes it. A line has a `revision`, so a change that started from an older state is refused.
+  - **Figures in the brief count too**, and so do the campaign dates. Code reads them from the product name, the description and the audience whenever they are needed; nothing is stored twice. The goal is left out, because "sell 500 bottles" is not a fact yet. A newer value for one of them is a fact that replaces it.
+  - **Code compares, no model.** `evaluation/figures.py` reads the figures of a text as values, so `EUR 29`, `29,00 EUR` and "29 euros" are the same. A figure that nothing backs gets a note at its field. It looks at prices, percentages, ratings, dates and large counts. "3 reasons" and "24/7" stay silent, because a note that is wrong too often is soon ignored.
+  - It compares **values, not meaning**. With "20%" on the sheet, every "20%" is backed, also a wrong one.
+  - A person can mark a figure as right in one text. The mark is kept and can be taken back.
+  - **A changed fact keeps its former values.** Texts that still have one are listed, and "replace" writes the new value in the notation of the text, as a new version (`corrected`). It changes one text at a time from the version that was read, so a text that somebody edited meanwhile gives a conflict of its own. The result is read again. If it does not say the new value, nothing is replaced and the place is left to the person.
+  - **No agent reads the fact sheet or the campaign dates.** They check texts, they do not write them. A run knows a price only from the brief, so the rules of ADR-051 hold without an exception: a changed fact alone makes no step run again, and the texts that still have the old value are listed.
+  - **The brief is corrected in the same way as a text.** A new run would bring the old price back from there into every text. So the brief is listed with the texts, and "replace" changes it like any other change of a brief: with its revision, its limits and its entry in the log. Only the fields whose figures count are looked at, so a goal stays as it is.
+  - **After that, the texts that depend on the changed field answer an older brief, also those that have the new value.** Code can tell that no older value is left in a text. It cannot tell that the text fits the changed brief. Approving it again says so, and a text that was corrected needs a new approval anyway. A second rule for "outdated" would have to be explained and would be wrong at times.
+  - The check was **measured before it was shown**, and a test holds the result ([BENCHMARKS.md](BENCHMARKS.md#checks-by-code)).
+- **Consequences.**
+  - Everything here is advice. No note blocks a save, an approval or a launch.
+  - A note on a figure can be marked as right in a text, but not in the brief. If the brief says "35 EUR instead of 29 EUR", it stays in the list.
+  - Numbers written as words and small numbers with a unit ("48 hours") are not found. The benchmark counts these misses.
+  - The rules know the currencies, months and separators of English, German, French, Spanish and Italian. Others are read only in part.
+
+## ADR-049 Approved versions, campaign dates, a launch check and an activity log
+
+- **Context.** What embarrasses in a launch is small: a text that nobody read, a price that differs between two texts, a `[City]` that nobody filled in, an email after the last day. Code can find these. It needs to know which version a person approved and when the campaign runs.
+- **Decision.**
+  - **An approval belongs to one version** of a text. A new version is not approved, wherever it comes from. It keeps the digest of the brief, so approving a text again after the brief changed also says that the text still fits.
+  - A text is a `draft` or `approved`. There is no `in_review`: one person works on a campaign, and nothing would read that state. The plan and the visual concepts need no approval, because nobody publishes them.
+  - A campaign gets a first and a last day, both optional, and the statuses `active` and `completed`. A planned campaign can go live, an active one can be completed or set back to planned, and a completed one can go live again. A status locks nothing.
+  - **The launch check** (`evaluation/launch.py`) has eight rules: every text approved, for the current brief, without gaps, within the lengths that people see, one price, a source for every other figure, a link in every email if one has it, and everything inside the campaign dates. Every finding names the text and the field. A rule that cannot be checked says why and does not count as passed. The lengths are those of the forms (`services/limits.py`, ADR-050). A long caption of a post is no open point: a feed folds it, people open it, and the writer is asked for up to 220 characters where the first 125 show.
+  - **It blocks nothing.** Going live with open points needs a reason, and names the check that the person read. If the check says something else by then, the answer is a conflict.
+  - **Merge fields are allowed once for the whole campaign.** `{first_name}` or `[City]` can be there for the tool that sends the text. A person says so once; after that they are silent in every text. "TBD", "lorem ipsum" and `example.com` can never be allowed.
+  - **An activity log** keeps what really happened: campaign created, brief changed, run started and stopped, text edited, restored, corrected or approved, fact changed, status changed with its reason. A trigger in the database refuses to change an entry. Brief changes within ten minutes are one entry, because the brief saves itself.
+- **Consequences.**
+  - "Active" is what a person decided. Campaign Forge publishes nothing and does not know what is online.
+  - A campaign from before this version has a log that starts now.
+  - `memory forget` deletes facts, approvals, marks and the log. Apart from that, only the entry of a run that could not start is taken out: it did not happen.
+
 ## ADR-050 One form for every text, with its limits and notes from the server
 
 - **Context.** Only emails had an editor in the campaign app. There are ten kinds of texts, with lists in lists, limits that depend on the platform of an ad, and values that code computes. Ten separate editors would each repeat the drafts, the conflicts, the focus and the limits. A form drawn from the JSON Schema would need none of them, but it reads like a table of a database.
@@ -697,6 +735,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The test counts every impression as independent. One person can see an ad several times, so the real uncertainty is somewhat larger than the numbers say.
   - One import can have 20,000 rows, a campaign 50 imports. On the development computer the page read 200,000 rows in under a second.
   - Migration 5 adds three tables. Money has no currency: the page says that it is the one of the file.
+  - An import and a deleted import are in the activity log (ADR-049), each with the name of the file. The name stays there after the numbers are gone.
 
 ## ADR-057 Files for other tools, and what they say about their origin
 
@@ -709,16 +748,17 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Decision.**
   - **Every export says who wrote the text**, where its format has a place for it: AI with the name of the model, or AI and a person who edited it. In the files for other tools these are columns in the CSV files, properties in the calendar, and `emails.json` and `meta` elements for the emails. The full export has a line in Markdown, fields in JSON and `meta` elements in HTML. Next to it is the term of the IPTC vocabulary for digital sources, which other programs can read.
   - **A run does not change the origin of a text it did not write.** A text that is taken over from an earlier run (ADR-051) stays the version it was. One that a run brings back is a new version, and the files name the version it was restored from and the day the text was written, not the day it came back.
+  - **Every export says whether a text is approved** (ADR-049): the CSV files in a column, the full export under each text, and `emails.json` and the JSON export in `review`. In the calendar the title of an entry begins with "Not approved:", because people see nothing else of it on the day. Nothing is held back: a draft often goes to a colleague to be read.
   - **The text itself stays as it is.** No label is written into an ad, a post or an email. If one is needed, for example for an article on a matter of public interest or for a claim about health, safety or sustainability, the person who publishes decides.
   - The origin is not signed, and there is no watermark. The program runs on the user's own computer, so a key in it would prove nothing, and the text comes from models whose sampling it does not control. Whoever wants to remove the origin can.
   - The app and the documents do not say that an export complies with a law. This is a product decision and not legal advice. If Campaign Forge is offered as a service, its operator has to check these duties again.
   - **Ads and the social calendar are CSV, the calendar is iCalendar, the emails are a ZIP** with HTML and text. All are made on request from the newest versions and are not stored.
   - **A cell that a spreadsheet would run as a formula gets a `'` in front.** Taking one away gives the text back. The hashtags and handles of posts begin with such characters, so removing or refusing them would damage real texts.
-  - Calendar entries are whole days without a time zone. An entry keeps its id over all versions, so a second import updates it instead of adding another one.
+  - Calendar entries are whole days without a time zone. An entry keeps its id over all versions, so a second import updates it instead of adding another one. A calendar program does that only if the number of the entry (`SEQUENCE`) went up. The number is therefore the minute of the campaign's last change and not the version of the text: moving the first day, an approval and a new landing page change the entries too.
 - **Consequences.**
   - A program that reads the CSV files has to take the `'` away.
   - The columns are separated by commas. Excel with Italian or German settings expects semicolons, so there the file has to be opened with "From Text/CSV".
-  - The calendar file needs the start date of the campaign. Without it the calendar shows "Day 1", "Day 4", and the file is refused with a reason.
+  - The calendar file needs the first day of the campaign. Without it the calendar shows "Day 1", "Day 4" with a link to the place where the dates are entered, and the file is refused with a reason.
   - The guidelines and the code are new and can change. The place to change is `domain/origin.py`.
 
 ## ADR-059 The critic is another model than the writer, and answers yes/no questions

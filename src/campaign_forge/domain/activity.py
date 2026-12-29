@@ -1,0 +1,91 @@
+"""What happened to a campaign, and what a person decided about its texts (ADR-049)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import Enum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Approval(BaseModel):
+    """A person has read one version of a text and wants to publish it.
+
+    It belongs to that version, so a new version is not approved. ``brief_digest`` is the
+    brief at that moment: a text for an older brief that was approved since then is fine.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    version: int = Field(ge=1)
+    brief_digest: str
+    approved_at: datetime
+
+
+class AcceptedNote(BaseModel):
+    """A figure or a merge field that a person has marked as right, although code noted it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    #: The text it is right in, or ``None`` for every text of the campaign.
+    item_id: str | None
+    #: What it means, whatever its notation.
+    key: str
+    quote: str
+    created_at: datetime
+
+
+class ActivityKind(str, Enum):
+    CREATED = "created"
+    BRIEF_CHANGED = "brief_changed"
+    RUN_STARTED = "run_started"
+    #: The run is over, or it paused. ``status`` says which.
+    RUN_STOPPED = "run_stopped"
+    TEXT_EDITED = "text_edited"
+    TEXT_RESTORED = "text_restored"
+    #: A fact changed, and its old value was replaced in a text.
+    TEXT_CORRECTED = "text_corrected"
+    TEXT_APPROVED = "text_approved"
+    APPROVAL_WITHDRAWN = "approval_withdrawn"
+    FACT_ADDED = "fact_added"
+    FACT_CHANGED = "fact_changed"
+    FACT_REMOVED = "fact_removed"
+    STATUS_CHANGED = "status_changed"
+    RESULTS_IMPORTED = "results_imported"
+    IMPORT_DELETED = "import_deleted"
+
+
+class ActivityEntry(BaseModel):
+    """What happened. Only the fields that belong to its kind are filled."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: ActivityKind
+    #: ``program``: it happened by itself, such as the end of a run.
+    by: Literal["person", "program"] = "person"
+    item_id: str | None = None
+    version: int | None = None
+    run_id: str | None = None
+    #: The new status of the campaign or of the run.
+    status: str | None = None
+    #: What the person wrote about it: the note of an edit, the reason of a launch. For an
+    #: import it is the name of the file.
+    note: str = ""
+    #: How many points of the launch check were open when the campaign went live.
+    open_points: int | None = None
+    #: The fields of the campaign that changed.
+    fields: tuple[str, ...] = ()
+    #: The label of a fact, and its value before and after.
+    fact: str | None = None
+    before: str | None = None
+    after: str | None = None
+
+
+class Activity(ActivityEntry):
+    """An entry of the campaign's log. The log only grows."""
+
+    id: int
+    at: datetime

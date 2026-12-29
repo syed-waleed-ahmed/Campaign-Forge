@@ -1,0 +1,53 @@
+.dates {
+  display: grid;
+  gap: 0.5rem;
+}
+main > :is(.dates, .check, .signoff) {
+  margin-top: 1.5rem;
+}
+.dates > * + *,
+.signoff form > * + * {
+  margin-top: 0;
+}
+.dates .cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.dates > button {
+  justify-self: start;
+}
+.rules,
+.rules ul {
+  padding: 0;
+  list-style: none;
+}
+.rules {
+  margin-top: 0.5rem;
+}
+.rules > li {
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rule);
+}
+.rules h3 {
+  font-weight: 550;
+}
+.rules h3 .sub {
+  font-weight: 400;
+}
+.rules > li > :is(p, ul) {
+  margin-inline-start: 1.125rem;
+}
+.rules ul li {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.signoff form {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 44rem;
+}
+.signoff form > button {
+  justify-self: start;
+}

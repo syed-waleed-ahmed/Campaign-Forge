@@ -68,6 +68,10 @@ class Case:
     equals: tuple[str, ...] = ()
     contains: tuple[str, ...] = ()
 
+    def holds_for(self, item: Mapping[str, Any]) -> bool:
+        value = str(item.get(self.field.rpartition(".")[2], "")).strip().casefold()
+        return value in self.equals or any(part in value for part in self.contains)
+
 
 @dataclass(frozen=True)
 class TextLimits:
@@ -94,6 +98,36 @@ def text_limits(kind: str) -> TextLimits:
     for path, length in _RECOMMENDED.get(kind, {}).items():
         fields[path] = replace(fields[path], recommended=length)
     return TextLimits(fields, tuple(_cases(kind)))
+
+
+#: A feed folds these, and people open them to read on. A longer one is normal there.
+_FOLDED = frozenset({"posts[].caption"})
+
+
+def shown_lengths(kind: str, data: Mapping[str, Any]) -> dict[str, int]:
+    """How much people see of each text in ``data`` that can be cut off, by its place, such as
+    ``variants.0.headline``."""
+    limits = text_limits(kind)
+    shown = {}
+    for place, path, item in _texts(data):
+        special = next((case.limits for case in limits.cases if case.holds_for(item)), {})
+        rule = special.get(path) or limits.fields.get(path)
+        if rule is not None and rule.recommended is not None and path not in _FOLDED:
+            shown[place] = rule.recommended
+    return shown
+
+
+def _texts(
+    item: Mapping[str, Any], place: str = "", path: str = ""
+) -> Iterator[tuple[str, str, Mapping[str, Any]]]:
+    """Each text with its place, the path of its rule and the item that it belongs to."""
+    for name, value in item.items():
+        if isinstance(value, str):
+            yield f"{place}{name}", f"{path}{name}", item
+        elif isinstance(value, list):
+            for number, part in enumerate(value):
+                if isinstance(part, Mapping):
+                    yield from _texts(part, f"{place}{name}.{number}.", f"{path}{name}[].")
 
 
 def _rules(

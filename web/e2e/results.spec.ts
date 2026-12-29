@@ -134,9 +134,24 @@ test("the calendar lists every post and email, and the files can be downloaded",
   page,
 }) => {
   await generated(page);
-  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  const calendar = page.getByRole("link", { name: "Calendar", exact: true });
+  await calendar.click();
   await expect(page.getByRole("heading", { name: "Day 1", exact: true })).toBeVisible();
   await check(page);
+
+  // With a first day there are real days, and a file for a calendar program.
+  await page.getByRole("link", { name: "Enter the dates" }).click();
+  await page.getByLabel("First day").fill("2027-01-04");
+  await page.getByRole("button", { name: "Save the dates" }).click();
+  await expect(page.getByText("The dates are saved.")).toBeVisible();
+  await calendar.click();
+  await expect(page.getByRole("heading", { name: /4.*2027 Day 1$/ })).toBeVisible();
+  await check(page);
+  const saving = page.waitForEvent("download");
+  await page.getByRole("link", { name: /iCalendar/ }).click();
+  const entries = await readFile(await (await saving).path(), "utf8");
+  expect(entries).toContain("DTSTART;VALUE=DATE:20270104");
+  expect(entries).toContain("SUMMARY:Not approved: ");
   await page.getByRole("listitem").filter({ hasText: "Email 1" }).getByRole("link").last().click();
   await expect(page.getByRole("heading", { name: "Email 1" })).toBeVisible();
 

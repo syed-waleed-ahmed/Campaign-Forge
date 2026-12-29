@@ -31,7 +31,7 @@ from markdown_it.utils import EnvType, OptionsDict
 
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
-from .domain.campaign import BriefDraft, ContentVersion
+from .domain.campaign import BriefDraft, ContentVersion, ReviewStatus
 from .domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from .orchestration.state import RunRecord
 
@@ -183,6 +183,13 @@ SIMULATED_CONTENT = (
 )
 
 
+_APPROVAL = {
+    None: "",
+    ReviewStatus.APPROVED: ". Approved.",
+    ReviewStatus.DRAFT: ". Not approved.",
+}
+
+
 @dataclass(frozen=True)
 class ExportedText:
     """One deliverable in a campaign export, in its newest version."""
@@ -190,6 +197,8 @@ class ExportedText:
     name: str
     title: str
     version: ContentVersion
+    #: ``None``: it is not for publishing, so it needs no approval.
+    review: ReviewStatus | None = None
 
 
 @dataclass(frozen=True)
@@ -221,7 +230,7 @@ class CampaignExport:
             parts.append(f"## {text.title}\n\n{artifact_markdown(text.version.artifact)}")
             parts.append(
                 f"_Version {text.version.number} of {text.version.created_at:%Y-%m-%d %H:%M} UTC, "
-                f"written by {_line(written_by(text.version))}_"
+                f"written by {_line(written_by(text.version))}{_APPROVAL[text.review]}_"
             )
         parts.append(f"---\n\nExported on {self.exported_at:%Y-%m-%d %H:%M} UTC")
         return "\n\n".join(parts) + "\n"
@@ -252,6 +261,7 @@ class CampaignExport:
                     "written_by": written_by(text.version),
                     "digital_source_type": source_type(text.version) or None,
                     "simulated": text.version.simulated,
+                    "review": text.review,
                     "created_at": text.version.created_at.isoformat(),
                     **text.version.artifact.model_dump(
                         mode="json",

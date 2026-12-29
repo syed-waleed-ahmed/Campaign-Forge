@@ -4,6 +4,8 @@
   history, a cap on active runs). :class:`RunSlots` caps runs across services.
 * :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
   :class:`SessionService` signs a browser in (ADR-042).
+* :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
+  :class:`LaunchService` approves texts and takes a campaign live (ADR-049).
 * :class:`ResultsService` keeps imported results (ADR-056), and :class:`PublishingService`
   makes links, a calendar and files for other tools (ADR-057).
 * :mod:`.live` holds the public demo's live-mode caps (ADR-037).
@@ -16,11 +18,14 @@ from __future__ import annotations
 
 from .campaigns import CampaignService
 from .catalog import MAX_CUSTOM_WORKFLOWS, CatalogEntry, WorkflowCatalog
+from .facts import FactService
+from .launch import LaunchService
 from .live import LiveLimits, LiveQuota
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
 from .publishing import PublishingService
 from .results import ResultsService
+from .reviews import ReviewService
 from .runs import RunService, RunSlots
 from .sessions import LoginLinks, SessionService
 
@@ -29,6 +34,8 @@ __all__ = [
     "CampaignService",
     "CatalogEntry",
     "Execution",
+    "FactService",
+    "LaunchService",
     "LiveLimits",
     "LiveQuota",
     "LoginLinks",
@@ -36,6 +43,7 @@ __all__ = [
     "ProviderInfo",
     "PublishingService",
     "ResultsService",
+    "ReviewService",
     "RunOptions",
     "RunService",
     "RunSlots",

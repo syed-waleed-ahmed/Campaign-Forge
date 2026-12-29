@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -80,26 +80,15 @@ class Download:
     content: bytes
 
 
-def no_start_date(campaign: Campaign) -> date | None:
-    """Campaigns do not have a start date yet."""
-    return None
-
-
 class PublishingService:
-    def __init__(
-        self,
-        campaigns: CampaignService,
-        results: ResultsService,
-        start_of: Callable[[Campaign], date | None] = no_start_date,
-    ) -> None:
+    def __init__(self, campaigns: CampaignService, results: ResultsService) -> None:
         self._campaigns = campaigns
         self._results = results
-        self._start_of = start_of
 
     def view(self, scope: Scope, campaign_id: str) -> Publication:
         view = self._campaigns.view(scope, campaign_id)
         landing = self._results.landing_url(scope, campaign_id)
-        start = self._start_of(view.campaign)
+        start = view.campaign.dates.start
         entries = []
         for content in view.content:
             for part in parts_of(content.version.artifact):
@@ -132,12 +121,18 @@ def _of_kind(published: Publication, kind: str, name: str) -> list[Entry]:
     return entries
 
 
-#: The last columns of both CSV files: where the text comes from.
-_ORIGIN = ("Text version", "Written by", "Written on")
+#: The last columns of both CSV files: where the text comes from, and if it may go out.
+_ORIGIN = ("Text version", "Written by", "Written on", "Approval")
 
 
-def _origin(version: ContentVersion) -> tuple[object, ...]:
-    return version.number, written_by(version), f"{_written_at(version):%Y-%m-%d}"
+def _origin(content: Content) -> tuple[object, ...]:
+    version = content.version
+    return (
+        version.number,
+        written_by(version),
+        f"{_written_at(version):%Y-%m-%d}",
+        "approved" if content.approval else "not approved",
+    )
 
 
 def _written_at(version: ContentVersion) -> datetime:
@@ -147,8 +142,8 @@ def _written_at(version: ContentVersion) -> datetime:
 
 def _ads_csv(published: Publication) -> bytes:
     entries = _of_kind(published, ADS_KIND, "ads")
-    version = entries[0].content.version
-    ads = version.artifact.as_model(AdPack).variants
+    content = entries[0].content
+    ads = content.version.artifact.as_model(AdPack).variants
     return csv_file(
         [
             "Ad",
@@ -169,7 +164,7 @@ def _ads_csv(published: Publication) -> bytes:
                 ad.description,
                 ad.call_to_action,
                 entry.link,
-                *_origin(version),
+                *_origin(content),
             )
             for entry, ad in zip(entries, ads, strict=True)
         ),
@@ -178,8 +173,8 @@ def _ads_csv(published: Publication) -> bytes:
 
 def _social_csv(published: Publication) -> bytes:
     entries = _of_kind(published, SOCIAL_KIND, "social posts")
-    version = entries[0].content.version
-    posts = version.artifact.as_model(SocialCalendar).posts
+    content = entries[0].content
+    posts = content.version.artifact.as_model(SocialCalendar).posts
     return csv_file(
         [
             "Post",
@@ -204,7 +199,7 @@ def _social_csv(published: Publication) -> bytes:
                 " ".join(post.hashtags),
                 post.visual_idea,
                 entry.link,
-                *_origin(version),
+                *_origin(content),
             )
             for entry, post in zip(entries, posts, strict=True)
         ),
@@ -218,22 +213,22 @@ def _calendar_ics(published: Publication) -> bytes:
     dated = [(entry, entry.date) for entry in entries if entry.date]
     if not dated:
         raise ConflictError(_NO_DATE)
-    return ics_file(published.campaign.name, _events(dated))
+    return ics_file(published.campaign.name, _events(dated, published.campaign.updated_at))
 
 
-def _events(entries: Iterable[tuple[Entry, date]]) -> Iterable[CalendarEvent]:
+def _events(entries: Iterable[tuple[Entry, date]], changed: datetime) -> Iterable[CalendarEvent]:
     for entry, day in entries:
         content, part = entry.content, entry.part
         version = content.version
         kind = "Email" if part.kind == "email" else f"{part.channel} {part.format}"
+        warning = "" if content.approval else "Not approved: "
         yield CalendarEvent(
             # The same for every version, so that a new export updates what is there.
             uid=f"{content.item.id}-{part.number}@campaign-forge",
             day=day,
-            summary=f"{kind}: {part.label}",
+            summary=f"{warning}{kind}: {part.label}",
             description=_whole_text(entry),
-            written=version.created_at,
-            version=version.number,
+            changed=changed,
             url=entry.link,
             category="Email" if part.kind == "email" else "Social post",
             extra={
@@ -292,7 +287,8 @@ def _email_html(email: Email, link: str, version: ContentVersion) -> str:
 
 def _emails_zip(published: Publication) -> bytes:
     entries = _of_kind(published, EMAIL_KIND, "emails")
-    version = entries[0].content.version
+    content = entries[0].content
+    version = content.version
     sequence = version.artifact.as_model(EmailSequence)
     files: dict[str, str] = {}
     listed = []
@@ -321,6 +317,7 @@ def _emails_zip(published: Publication) -> bytes:
         "digital_source_type": source_type(version) or None,
         "simulated": version.simulated,
         "written_at": _written_at(version).isoformat(),
+        "review": content.review_status,
         "emails": listed,
     }
     files["emails.json"] = json.dumps(contents, indent=2, ensure_ascii=True) + "\n"

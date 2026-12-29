@@ -31,7 +31,10 @@ export function Calendar() {
           ? "Day 1 is the first day of the campaign."
           : `The campaign starts on ${weekdayText(start)}.`}
         {entries.some((entry) => entry.kind === "email") &&
-          " An email sent on day 0 of its sequence goes out on day 1."}
+          " An email sent on day 0 of its sequence goes out on day 1."}{" "}
+        <Link to={`/campaigns/${campaign.id}/launch`}>
+          {start === null ? "Enter the dates" : "Change the dates"}
+        </Link>
       </p>
       {start !== null && (
         <p>
