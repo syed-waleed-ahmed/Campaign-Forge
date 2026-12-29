@@ -1,31 +1,31 @@
-.options {
+.brief-options {
   padding-block: 0.75rem;
   border-block: 1px solid var(--rule);
 }
-.options > summary {
+.brief-options > summary {
   width: max-content;
   max-width: 100%;
   font-weight: 600;
   cursor: pointer;
 }
-.options > * + * {
+.brief-options > * + * {
   margin-top: 1rem;
 }
-.options .short {
+.brief-options .short {
   width: 6rem;
 }
-.options .pair {
+.brief-options .pair {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 1rem;
 }
-.options .pair > :first-child {
+.brief-options .pair > :first-child {
   flex: 0 1 20rem;
 }
-.options :is(select, .field) + .hint {
+.brief-options :is(select, .field) + .hint {
   margin-top: 0.25rem;
 }
-.options :is(select, .field) + .hint:empty {
+.brief-options :is(select, .field) + .hint:empty {
   margin: 0;
 }

@@ -70,7 +70,7 @@ export function BrandCheckPage() {
         </h2>
         <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
       </div>
-      <section className="check" aria-labelledby="words">
+      <section className="brand-check" aria-labelledby="words">
         <h3 id="words">Words and sentences</h3>
         <p className="hint">
           Checked by code for the newest texts whenever this page opens. No model call.
@@ -88,7 +88,7 @@ export function BrandCheckPage() {
 
 function CodeRules({ campaign, rules }: { campaign: string; rules: Rule[] }) {
   return (
-    <table className="rules">
+    <table className="brand-rules">
       <caption className="hidden">Words and sentences of the brand</caption>
       <thead>
         <tr>
@@ -132,7 +132,7 @@ function Judged({ campaign, check }: { campaign: Campaign; check: BrandCheck }) 
   const start = useStartBrandCheck(campaign);
   const { verdict, running, problem, can_check, expected_calls } = check;
   return (
-    <section className="check" aria-labelledby="judged">
+    <section className="brand-check" aria-labelledby="judged">
       <h3 id="judged">Voice and guidelines {verdict?.simulated && <Tag>Simulated</Tag>}</h3>
       <p className="hint">
         {!verdict
@@ -192,7 +192,7 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
         </p>
       )}
       {verdict.rules.length > 0 && (
-        <table className="rules">
+        <table className="brand-rules">
           <caption className="hidden">Guidelines of the brand</caption>
           <thead>
             <tr>

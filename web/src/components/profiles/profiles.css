@@ -28,6 +28,3 @@
 .repeated .choices {
   margin-bottom: 0;
 }
-.field > select ~ button {
-  margin-top: 0.5rem;
-}

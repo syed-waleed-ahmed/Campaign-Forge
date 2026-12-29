@@ -146,6 +146,9 @@ test("a text of a campaign with a brand is checked against its rules", async ({ 
   await expect(page.getByRole("row", { name: /Hand wash only/ })).toContainText("email 2");
   await page.getByRole("button", { name: /^Check/ }).click();
   await expect(page.getByRole("row", { name: /Jokes about/ })).toContainText("Not judged");
+  // The styles of the list on the page Launch check do not reach this table.
+  const guidelines = page.getByRole("table", { name: "Guidelines of the brand" });
+  await expect(guidelines).toHaveCSS("list-style-type", "disc");
   await check(page);
 
   // Another brand profile marks the texts, a deleted one stops the next run.

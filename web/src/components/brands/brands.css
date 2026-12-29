@@ -1,18 +1,18 @@
 /* The brand check. */
-.check {
+.brand-check {
   margin-top: 1.5rem;
 }
-.check > * + * {
+.brand-check > * + * {
   margin-top: 0.75rem;
 }
-.rules th[scope="row"] {
+.brand-rules th[scope="row"] {
   width: 45%;
   font-weight: 500;
 }
-.rules td:nth-child(2) {
+.brand-rules td:nth-child(2) {
   width: 20%;
 }
-.rules :is(.place, .sub) {
+.brand-rules :is(.place, .sub) {
   display: block;
 }
 .website {

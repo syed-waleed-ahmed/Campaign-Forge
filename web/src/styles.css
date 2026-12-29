@@ -276,6 +276,9 @@ legend {
   max-width: 100%;
   margin-top: 0.25rem;
 }
+.field > select ~ button {
+  margin-top: 0.5rem;
+}
 textarea {
   min-height: 6rem;
   line-height: 1.55;
@@ -336,6 +339,9 @@ dialog {
   border-radius: var(--radius);
 }
 dialog > * + * {
+  margin-top: 0.75rem;
+}
+dialog form > * + * {
   margin-top: 0.75rem;
 }
 dialog::backdrop {

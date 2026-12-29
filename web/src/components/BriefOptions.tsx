@@ -44,7 +44,7 @@ export function BriefOptions({
   const objective = options.data?.objectives.find((choice) => choice.id === value.objective);
   return (
     <details
-      className="options"
+      className="brief-options"
       open={opened}
       onToggle={(event) => {
         // A field that needs a change must not be out of sight.

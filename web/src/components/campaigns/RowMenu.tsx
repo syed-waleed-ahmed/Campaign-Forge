@@ -34,7 +34,7 @@ export function RowMenu({
   };
   return (
     <>
-      <button ref={button} type="button" className="more" popoverTarget={id}>
+      <button ref={button} type="button" className="row-menu-button" popoverTarget={id}>
         <span aria-hidden="true">...</span>
         <span className="hidden">Actions for {name}</span>
       </button>

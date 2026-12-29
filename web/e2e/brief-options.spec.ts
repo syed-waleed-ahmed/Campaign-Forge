@@ -40,6 +40,9 @@ async function openEmails(page: Page) {
 
 test("the optional fields are kept, used and checked in the text", async ({ page }) => {
   await openBrief(page);
+  // The styles of the options for a text do not reach this box.
+  const box = page.locator("details", { hasText: "Language, budget and more" });
+  await expect(box).toHaveCSS("display", "block");
   await language(page).selectOption({ label: "English (United Kingdom)" });
   await page.getByLabel("Main objective").selectOption({ label: "Sales" });
   await page.getByLabel("Budget").fill("5.5");

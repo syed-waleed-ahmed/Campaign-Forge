@@ -86,6 +86,8 @@ test("a run that waits is edited, approved and finishes", async ({ page }) => {
   await page.getByRole("button", { name: "Approve with your changes" }).click();
 
   await expect(page.getByText("Completed: 4 steps done")).toBeVisible();
+  // The styles of the menu in the table of campaigns do not reach the second line of a step.
+  await expect(page.locator("tr.more").first()).toHaveCSS("min-width", "0px");
   await check(page);
   await page.getByRole("link", { name: "Positioning", exact: true }).click();
   await expect(page.getByRole("article")).toContainText("For people who refill, not rebuy.");
