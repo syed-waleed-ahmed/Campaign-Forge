@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response, Security, status
@@ -41,6 +38,8 @@ from .models import (
     type_info,
     version_info,
 )
+from .paging import cursor_of, position_of
+from .runs import add_run_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -146,10 +145,10 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         scope: Scope = Depends(caller),
     ) -> CampaignList:
         """Your campaigns, last changed first."""
-        lines, after = campaigns.page(scope, limit=limit, after=_position(cursor))
+        lines, after = campaigns.page(scope, limit=limit, after=position_of(cursor))
         return CampaignList(
             campaigns=[campaign_summary(line) for line in lines],
-            next=_cursor(after) if after else None,
+            next=cursor_of(after) if after else None,
         )
 
     @router.post(
@@ -332,18 +331,5 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    add_run_routes(router, platform, caller, run_starter)
     return router
-
-
-def _cursor(position: tuple[str, str]) -> str:
-    return base64.urlsafe_b64encode(json.dumps(position).encode()).decode()
-
-
-def _position(cursor: str | None) -> tuple[str, str] | None:
-    if cursor is None:
-        return None
-    try:
-        moment, campaign_id = json.loads(base64.urlsafe_b64decode(cursor))
-    except (binascii.Error, ValueError, TypeError):
-        raise ApiError(422, "invalid_request", "The cursor is not valid.") from None
-    return str(moment), str(campaign_id)

@@ -94,6 +94,24 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 
+### Runs
+
+Every run of yours, also those of `/api/v1`, and for the local user those of the command line and the Streamlit app. The paths are below `/api/v2`.
+
+| Method and path | What it does | Success |
+| --- | --- | --- |
+| `GET /runs` | Your runs, newest first, with their campaign. `status` filters, `next` is the `cursor` of the next page. `unreadable` names stored runs that cannot be read. | 200 |
+| `GET /runs/{id}` | The steps with time, models, calls, tokens, retries and errors, and what the run can do next | 200 |
+| `GET /runs/{id}/steps/{step}` | The result of a step as `data` and as HTML, its claims with their sources, its review and each model call | 200 |
+| `POST /runs/{id}/steps/{step}/approve` | Approve a waiting step. `data` is the whole result with your changes, as in [Approving a step](#approving-a-step). | 202 |
+| `POST /runs/{id}/steps/{step}/reject` | Reject a waiting step, which cancels the run | 200 |
+| `POST /runs/{id}/pause` | Stop after the steps that are running. The run can be resumed. | 202 |
+| `POST /runs/{id}/resume`, `/cancel` | Continue a run, or end it for good | 202, 200 |
+
+- **`interrupted`** means that the record says "running", but this server does not execute the run. Usually the process that did has stopped. If the command line or another server is still working on it, do not resume it here: both would write the same record.
+- A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
+- The numbers of a step come from the events in the record, which keeps the last 500. `events_cut` says when early ones are missing.
+
 ### Browser sessions
 
 `POST /api/v2/session` with an `X-API-Key` answers with a cookie that is valid for 7 days, `GET` says who is signed in, and `DELETE` ends the session. The cookie is `HttpOnly` and `SameSite=Strict`, and works only below `/api/v2`. Every request that uses it to change something also needs the header `X-CF-Client` (any value). A session ends early when its key is taken out of `CF_API_KEYS`. Programs should send a key instead.

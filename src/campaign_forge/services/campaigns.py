@@ -64,7 +64,7 @@ from .runs import RunService
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
 #: Reports and checks stay with the run.
 ADOPTED_KINDS = CONTENT_KINDS | {PLAN_KIND, VISUALS_KIND}
-_TITLES = {
+TITLES = {
     PLAN_KIND: "Marketing plan",
     CORE_COPY_KIND: "Core copy",
     ADS_KIND: "Ads",
@@ -171,7 +171,7 @@ class Content:
 
     @property
     def title(self) -> str:
-        return _TITLES[self.item.kind]
+        return TITLES[self.item.kind]
 
     def notes(self) -> list[TextNote]:
         """What to check in this version before it is published."""
@@ -323,7 +323,7 @@ class CampaignService:
             agent = agents.get(ref.removeprefix("step:"))
             kind = self._runs.engine.registry.spec(agent).output_kind if agent else None
             if kind in ADOPTED_KINDS:
-                found.append(Deliverable(name, kind, _TITLES[kind]))
+                found.append(Deliverable(name, kind, TITLES[kind]))
         return tuple(found)
 
     # ------------------------------------------------------------------ #

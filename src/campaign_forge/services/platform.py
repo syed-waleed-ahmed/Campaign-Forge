@@ -32,9 +32,11 @@ from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import CampaignStore, Database, SessionStore
+from ..storage.run_links import RunLinks
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .plans import customize, tighten
+from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
 
@@ -116,6 +118,7 @@ class Platform:
         self.workflows = WorkflowCatalog(self.engine.registry)
         self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
         self.sessions = SessionService(SessionStore(self._database))
+        self.run_views = RunViews(self.runs, RunLinks(self._database))
 
     @property
     def simulated(self) -> bool:
@@ -211,6 +214,9 @@ class Platform:
 
     def resume(self, scope: Scope, run_id: str) -> None:
         self.runs.resume(run_id, scope=scope)
+
+    def pause(self, scope: Scope, run_id: str) -> None:
+        self.runs.pause(run_id, scope=scope)
 
     def cancel(self, scope: Scope, run_id: str) -> RunRecord:
         return self.runs.cancel(run_id, scope=scope)

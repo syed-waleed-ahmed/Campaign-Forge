@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import urllib.request
 from collections.abc import Iterator
@@ -280,7 +281,7 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
-        url = path.format(campaign_id="c", content_id="i", number=1)
+        url = re.sub(r"\{\w+\}", "1", path)
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 
 

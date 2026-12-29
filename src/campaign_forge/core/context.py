@@ -51,14 +51,25 @@ _log = get_logger("context")
 
 
 class CancellationToken:
-    """Cooperative cancellation. A child token is cancelled when it or any parent is."""
+    """Cooperative cancellation. A child token is cancelled when it or any parent is.
+
+    The token of a run can also ask it to pause: the engine then starts no further step.
+    """
 
     def __init__(self, parent: CancellationToken | None = None) -> None:
         self._event = threading.Event()
+        self._pause = threading.Event()
         self._parent = parent
 
     def cancel(self) -> None:
         self._event.set()
+
+    def pause(self) -> None:
+        self._pause.set()
+
+    @property
+    def pausing(self) -> bool:
+        return self._pause.is_set()
 
     @property
     def cancelled(self) -> bool:

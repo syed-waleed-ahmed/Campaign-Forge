@@ -240,6 +240,15 @@ class RunService:
             ),
         )
 
+    def pause(self, run_id: str, *, scope: Scope) -> None:
+        """Let a run stop after its current steps. It can be resumed.
+
+        Raises:
+            RunNotFoundError: if the run is unknown in this scope.
+            RunStateError: if the run is not executing in this process.
+        """
+        self.engine.pause(run_id, scope=scope)
+
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
         """Cancel a run. One that is executing stops at its next safe point.
 

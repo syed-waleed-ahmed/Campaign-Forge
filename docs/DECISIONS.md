@@ -609,6 +609,8 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The events that a run record keeps are the only source. The log lines and the pages of a run both read them, so they cannot disagree, and there is no second store and no exporter.
   - `CF_LOG_FORMAT=json` turns each event and each API request into one JSON object per line. The default stays text for people, without these extra lines.
   - A model call uses the names of the conventions where one fits (`gen_ai.provider.name`, `gen_ai.response.model`, `gen_ai.usage.input_tokens` and others). What they have no name for, such as `retries`, has a plain name of ours. The keys in stored records stay as they are, so old records need no change.
+  - A person can pause a run. The engine then starts no further step and keeps what is running, so nothing that was paid for is lost. It is a flag in the process that executes the run, like a cancel, and not a new state.
+  - A record does not say which process works on it. If this one does not, the run is called interrupted, and the page says that another program may still be executing it. A lease in the record would settle it, but every store and every checkpoint would have to carry it for a case that one user on one computer can judge.
   - The server makes an id for each request. It is in the answer and in every log line of the request, also of the run that the request starts. An id from a client is ignored: a stranger's text does not belong in a log.
 - **Consequences.**
   - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
