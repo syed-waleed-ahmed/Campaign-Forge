@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import urllib.request
 from collections.abc import Iterator
@@ -280,7 +281,7 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
-        url = path.format(campaign_id="c", content_id="i", number=1)
+        url = re.sub(r"\{\w+\}", "1", path)
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 
 
@@ -294,6 +295,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "base_version": 1,
             "data": {},
         },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/deliveries": {"version": 1},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },
@@ -465,7 +467,7 @@ def built(tmp_path: Path) -> Path:
 
 def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> None:
     with _client(platform, web_root=built) as client:
-        for path in ("/", "/login", "/campaigns/new", "/campaigns/cmp-1/content/itm-1"):
+        for path in ("/", "/login", "/campaigns/new", "/campaigns/cmp-1/content/itm-1", "/webhook"):
             page = client.get(path)
             assert page.status_code == 200 and "<title>App</title>" in page.text
             policy = page.headers["content-security-policy"]

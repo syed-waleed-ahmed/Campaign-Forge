@@ -153,6 +153,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not scopes and links is None:
             _log.warning("CF_API_KEYS is not set: every /api/v1 endpoint will answer 401.")
+        platform.webhooks.start()
         yield
         platform.close()
 

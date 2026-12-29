@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 064 | A signed webhook for approved texts, sent when a person asks | Accepted | 2026-12-29 |
 | 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
 
 ---
@@ -601,6 +602,22 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-064 A signed webhook for approved texts, sent when a person asks
+
+- **Context.** An approved text had to be copied by hand into the program that publishes it. Connections to single services would each need an account, a library and a review of what they may do.
+- **Decision.**
+  - One webhook per server, set in the environment. The API cannot change the address: whoever has a key could otherwise send requests from the server to any place.
+  - **A person asks for every delivery.** An approval says that a text is right; sending says that it should go out now. Between the two there can be an open launch check, or other texts of the campaign. `CF_WEBHOOK_ON_APPROVAL` joins them for those who want that.
+  - The format is Standard Webhooks: HMAC-SHA256 over id, time and body. A format of our own would have no libraries.
+  - A delivery is a row in SQLite, and a thread of the server sends what is due. No queue server is needed. A row is claimed for two minutes before it is sent, so two servers on one database do not send it twice, and one that dies loses nothing.
+  - The row has no copy of the text. The version cannot change, and reading it again before each attempt also reads the approval again: one that was taken back stops the retries.
+  - The connection goes to the address that was checked (`PinnedTransport`), and redirects are not followed. Fetching web sources uses the same transport.
+  - Six attempts within about six hours. An answer such as 404 ends them at once, because a person has to correct something. What waited for more than a day is not sent: a text that goes out long after everybody forgot it does harm.
+- **Consequences.**
+  - A message can arrive twice, if an answer gets lost. Receivers have to compare the id.
+  - With several API keys, all tenants share the webhook.
+  - The answer of a receiver is not kept, only its status.
 
 ## ADR-065 Python 3.11, one image with the app, and backups in one file
 

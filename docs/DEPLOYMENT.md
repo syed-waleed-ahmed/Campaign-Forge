@@ -205,6 +205,10 @@ location / {
 
 If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
 
+## Webhook
+
+The server can hand approved texts to another program, such as a CMS or n8n. It is off until `CF_WEBHOOK_URL` and `CF_WEBHOOK_SECRET` are set: [WEBHOOK.md](WEBHOOK.md). Every tenant of the server uses the same one, so turn it on only if all of them may.
+
 ## Load
 
 One process with SQLite is meant for a person or a small team. `scripts/load_test.py` measures what that means on your machine: it fills an account with 1,000 campaigns (the limit) of 9 texts each, and reads with 8 clients while runs write, people save, and a second process writes into the same database.

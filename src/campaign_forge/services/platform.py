@@ -31,12 +31,13 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, SessionStore
+from ..storage import CampaignStore, Database, DeliveryStore, SessionStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .plans import customize, tighten
 from .runs import RunService
 from .sessions import SessionService
+from .webhooks import ApprovedText, WebhookService
 
 
 @dataclass(frozen=True)
@@ -116,10 +117,18 @@ class Platform:
         self.workflows = WorkflowCatalog(self.engine.registry)
         self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
         self.sessions = SessionService(SessionStore(self._database))
+        self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
 
     @property
     def simulated(self) -> bool:
         return self.engine.router.simulated
+
+    def _approved_text(
+        self, scope: Scope, campaign_id: str, item_id: str, version: int
+    ) -> ApprovedText | None:
+        """Texts cannot be approved yet, so there is none to send."""
+        self.campaigns.content(scope, campaign_id, item_id, version)
+        return None
 
     # ------------------------------------------------------------------ #
     # Agents
@@ -281,6 +290,7 @@ class Platform:
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
+        self.webhooks.close(timeout)
         self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

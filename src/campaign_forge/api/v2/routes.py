@@ -41,6 +41,7 @@ from .models import (
     type_info,
     version_info,
 )
+from .webhooks import add_webhook_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -332,6 +333,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    add_webhook_routes(router, platform, caller)
     return router
 
 

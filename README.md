@@ -394,6 +394,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
+| `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed ([`docs/WEBHOOK.md`](docs/WEBHOOK.md)) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
 
 ## Usage
@@ -566,6 +567,7 @@ Ideas, not commitments:
 | [Decisions](docs/DECISIONS.md) | Why it is built this way, one record per decision |
 | [Agent catalog](docs/AGENT_CATALOG.md) | Every agent, its contract, and the workflow templates |
 | [HTTP API](docs/API.md) | Endpoints, authentication, limits and errors |
+| [Webhook](docs/WEBHOOK.md) | Handing approved texts to a CMS, n8n or a script |
 | [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, backups, a proxy, secrets |
 | [Security](docs/SECURITY.md) | Threat model, controls and live-mode limits |
 | [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
