@@ -10,7 +10,7 @@ Campaign Forge turns a product brief into a marketing campaign that you can work
 [![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Live demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
+[Preview of the app](https://syed-waleed-ahmed.github.io/Campaign-Forge/) | [Streamlit demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
 ![The campaign app: the social calendar of a campaign, a note that post 5 repeats post 3, and the assistant with a proposal to change it](docs/images/app-assistant.jpg)
 
@@ -26,7 +26,7 @@ Campaign Forge turns a product brief into a marketing campaign that you can work
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Usage](#usage)
-- [Live demo](#live-demo)
+- [Live demos](#live-demos)
 - [Screenshots](#screenshots)
 - [Testing](#testing)
 - [Evaluation](#evaluation)
@@ -39,7 +39,7 @@ Campaign Forge turns a product brief into a marketing campaign that you can work
 
 ## Overview
 
-Campaign Forge is a web app that runs on your computer or your server. The same engine also works as a CLI, an HTTP API and a Python package, and a smaller Streamlit app is the [public demo](#live-demo).
+Campaign Forge is a web app that runs on your computer or your server. The same engine also works as a CLI, an HTTP API and a Python package, and there are two [live demos](#live-demos): a preview of the web app, and a smaller Streamlit app that runs the agents.
 
 **What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and, on the command line, in the API and in the Streamlit app, your own notes or files.
 
@@ -208,6 +208,7 @@ flowchart LR
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVEM["Live mode<br/>visitor key (session only)<br/>or owner key (secrets), capped"]
     LIVEM --> GROQ[("Groq free tier")]
+    CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
     DEV["Your machine"] --> LOCAL["CLI, campaign app,<br/>Streamlit app"]
     DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
     LOCAL --> PROV[("The provider you set:<br/>Groq, Gemini, Mistral, Cloudflare,<br/>or simulated")]
@@ -493,11 +494,17 @@ print(result.record.status, result.record.usage.total_tokens)
 
 `CampaignWorkflow().run(brief)` and `run_batch(...)` run the [classic pipeline](docs/ARCHITECTURE.md#the-classic-pipeline) in one call.
 
-## Live demo
+## Live demos
 
-The public demo is the Streamlit app. It shows the agents, the workflows and the checks; the campaign app needs a server that keeps your data, so it runs on [your own computer](#campaign-app). A preview of the campaign app that needs no server, with a recorded sample campaign, is in `web/preview` ([how to build it](docs/DEPLOYMENT.md#the-preview-on-a-static-host)).
+Both are free and need no key and no installation.
 
-Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It starts in demo mode, with no key and nothing stored on the server.
+### Preview of the campaign app
+
+Open **[syed-waleed-ahmed.github.io/Campaign-Forge](https://syed-waleed-ahmed.github.io/Campaign-Forge/)**. It is the app itself with one recorded sample campaign, marked as simulated. Edit, compare, restore and approve its texts, and look at the calendar, the launch check, the results and the runs. What you change stays in your browser tab, and a reload brings the sample back. It has no server, so it generates nothing and has no assistant: for these, [run the app yourself](#campaign-app).
+
+### Streamlit demo
+
+Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It runs the agents and the workflows, and starts in demo mode, with nothing stored on the server.
 
 1. **New Run.** The example brief is pre-filled; edit it or upload a JSON brief. Pick a workflow, or open a studio (Content, SEO, Analytics, ...) for its templates.
 2. **Read the plan.** You see the workflow graph, which steps are optional (you can skip them), and the budget.

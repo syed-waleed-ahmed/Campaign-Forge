@@ -1,6 +1,6 @@
 # Deployment
 
-Campaign Forge runs in three places, each on free tiers only. A preview without a server can go on a [static host](#the-preview-on-a-static-host).
+Campaign Forge runs in three places, each on free tiers only. A preview of the campaign app, which needs no server, is on [GitHub Pages](#the-preview-on-a-static-host).
 
 | Target | What runs | How it is checked |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ flowchart LR
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
     LIVE --> GROQ[("Groq free tier")]
+    CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
     DEV["Your machine"] --> CLI["CLI, campaign app,<br/>Streamlit app"]
     DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
 ```
@@ -211,12 +212,12 @@ The server can hand approved texts to another program, such as a CMS or n8n. It 
 
 ## The preview on a static host
 
-The preview is the campaign app with a recorded sample campaign and no server ([ADR-068](DECISIONS.md)). It is only files, so it does not sleep and keeps no data. It is not published yet.
+The preview is the campaign app with a recorded sample campaign and no server ([ADR-068](DECISIONS.md)). It is only files, so it does not sleep and keeps no data. It is public at https://syed-waleed-ahmed.github.io/Campaign-Forge/, and shows the state of its last publication: start the workflow again after each release.
 
 - `npm run preview:build` in `web/` writes the files to `web/preview/dist`. They work only below the path that they were built for: `/Campaign-Forge/`, or the value of `PREVIEW_BASE`, with a slash at both ends.
 - The host has to answer an unknown address with `404.html`, as GitHub Pages does. The app opens the right page from there.
 - The content security policy is in the page itself, because GitHub Pages sends no headers of ours. It allows scripts, styles, fonts and pictures from its own address, and no request for data. A page cannot forbid in this way that other sites show it in a frame.
-- **GitHub Pages:** set the source to "GitHub Actions" in the settings of the repository, once. Then start the workflow **Publish the preview** by hand. Nothing else starts it.
+- **GitHub Pages:** the source in the settings of the repository is "GitHub Actions"; in a fork, set it once. Then start the workflow **Publish the preview** by hand. Nothing else starts it.
 
 ## Logs
 

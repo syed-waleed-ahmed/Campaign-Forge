@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-29
+
 ### Fixed
 
 - `CF_PROVIDER=gemini`, `mistral` or `openai` sent the key and the prompts of that provider to Groq, because the default address is Groq's. Each provider now uses its own address. `CF_BASE_URL` still points one to a proxy, and an address that belongs to a different provider is refused. The 1.x client `LLMClient` follows the same rule: with several keys set it sent the Groq key to any address, and an OpenAI key alone went to Groq.
@@ -103,7 +105,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **What you keep of the texts.** The page Runs shows for each agent and prompt version how many of its words are in the versions that you approved, always with the counts, and a percentage only from 10 texts on. For each kind of text it says how often the critic's verdict was the same as yours. Prices that you replaced from the fact sheet do not count as changes. In the API it is `GET /api/v2/learning` ([ADR-067](docs/DECISIONS.md)).
 - **Suggested banned words.** The page of a brand names words that you keep removing from its texts, with the texts where you did. You ban or reject each one, and it is not suggested again. Only a hash of it is stored. In the API it is `/api/v2/brands/{brand}/suggestions`.
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
-- A preview of the campaign app that needs no server: files for a static host, with one recorded sample campaign that is marked as simulated. A visitor can edit, compare, restore and approve its texts. What they type stays in their browser tab. It is not published yet ([ADR-068](docs/DECISIONS.md)).
+- A preview of the campaign app that needs no server: files for a static host, with one recorded sample campaign that is marked as simulated. A visitor can edit, compare, restore and approve its texts. What they type stays in their browser tab. It is public at https://syed-waleed-ahmed.github.io/Campaign-Forge/ ([ADR-068](docs/DECISIONS.md)).
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). Behind a proxy with HTTPS the session cookie is always `Secure` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#behind-a-proxy)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
@@ -491,7 +493,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...v2.2.0
 [2.1.7]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.6...v2.1.7
 [2.1.6]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.5...v2.1.6
 [2.1.5]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.4...v2.1.5
