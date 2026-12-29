@@ -17,6 +17,8 @@ from urllib.parse import parse_qs, parse_qsl, urlsplit
 import pytest
 
 from campaign_forge.agents.schemas import CORE_COPY_KIND
+from campaign_forge.domain.artifacts import ProducedBy
+from campaign_forge.domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from campaign_forge.exceptions import ConflictError, InvalidAddressError, NotFoundError
 from campaign_forge.services import Platform, PublishingService
 from campaign_forge.services.files import CalendarEvent, csv_file, harmless, ics_file, zip_file
@@ -520,7 +522,28 @@ def test_the_full_export_says_who_wrote_each_text(platform: Platform) -> None:
         for text in json.loads(campaigns.export(ME, campaign, "json").text)["content"]
     }
     assert texts["ads"]["written_by"] == "AI (gemini-2.5-flash), restored from version 1"
+    # A restored text is as much the model's as it was before.
+    assert texts["ads"]["digital_source_type"].endswith("/trainedAlgorithmicMedia")
     assert texts["copy"]["digital_source_type"].endswith("/trainedAlgorithmicMedia")
+    campaigns.restore(ME, campaign, ads_id, number=2, base=3)
+    again = json.loads(campaigns.export(ME, campaign, "json").text)["content"]
+    ads_again = next(text for text in again if text["name"] == "ads")
+    assert ads_again["written_by"] == "AI, edited by a person, restored from version 2"
+    assert ads_again["digital_source_type"].endswith("/compositeWithTrainedAlgorithmicMedia")
     demo = campaign_data.campaign(platform, provider="fake")
     page = _Page(campaigns.export(ME, demo, "html").text)
     assert "digital-source-type" not in page.meta and "SIMULATED" in page.text
+
+
+def test_a_text_that_a_person_changed_at_the_approval_is_not_only_the_models(
+    platform: Platform,
+) -> None:
+    campaign = campaign_data.campaign(platform)
+    ads_id = campaign_data.item_id(platform, campaign, "ads")
+    version = platform.campaigns.content(ME, campaign, ads_id).version
+    assert (written_by(version), source_type(version)) == ("AI (gemini-2.5-flash)", BY_A_MODEL)
+    person = ProducedBy(agent_id="human", agent_version="edit")
+    changed = version.model_copy(
+        update={"artifact": version.artifact.model_copy(update={"produced_by": person})}
+    )
+    assert (written_by(changed), source_type(changed)) == ("AI, edited by a person", BY_BOTH)

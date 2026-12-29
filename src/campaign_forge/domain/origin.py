@@ -14,20 +14,30 @@ BY_A_MODEL = _TERMS + "trainedAlgorithmicMedia"
 #: A model wrote it, and a person worked on it.
 BY_BOTH = _TERMS + "compositeWithTrainedAlgorithmicMedia"
 
+#: The ``agent_id`` of what a person changed. The model is not known any more then.
+A_PERSON = "human"
+
 
 def written_by(version: ContentVersion) -> str:
-    """Who wrote this version, such as "AI (gemini-2.5-flash), edited by a person"."""
+    """Who wrote this version, such as "AI (gemini-2.5-flash)" or "AI, edited by a person"."""
     model = version.artifact.produced_by.model
-    writer = "the offline demo" if version.simulated else f"AI ({model})" if model else "AI"
-    if version.origin is VersionOrigin.GENERATED:
-        return writer
+    words = ["the offline demo" if version.simulated else f"AI ({model})" if model else "AI"]
+    if _edited(version):
+        words.append("edited by a person")
     if version.origin is VersionOrigin.RESTORED:
-        return f"{writer}, restored from version {version.restored_from}"
-    return f"{writer}, edited by a person"
+        words.append(f"restored from version {version.restored_from}")
+    return ", ".join(words)
 
 
 def source_type(version: ContentVersion) -> str:
     """The IPTC term for this version. Empty for the offline demo, which is no model."""
     if version.simulated:
         return ""
-    return BY_A_MODEL if version.origin is VersionOrigin.GENERATED else BY_BOTH
+    return BY_BOTH if _edited(version) else BY_A_MODEL
+
+
+def _edited(version: ContentVersion) -> bool:
+    """Whether a person changed the text: here, before it was restored, or at an approval."""
+    if version.artifact.produced_by.agent_id == A_PERSON:
+        return True
+    return version.origin not in (VersionOrigin.GENERATED, VersionOrigin.RESTORED)

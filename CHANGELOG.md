@@ -33,7 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
-- The Markdown export of a campaign says under each text who wrote it: AI with the name of the model, and whether a person edited it. The JSON export has it as `written_by` and `digital_source_type`, the HTML export in its `meta` elements ([ADR-057](docs/DECISIONS.md)).
+- The Markdown export of a campaign says under each text who wrote it: AI with the name of the model, or AI and a person who edited it. The JSON export has it as `written_by` and `digital_source_type`, the HTML export in its `meta` elements ([ADR-057](docs/DECISIONS.md)).
 - A campaign or product called `con`, `nul` or another name that Windows reserves gets file names that Windows can save, such as `con-campaign.md`.
 
 ### Added

@@ -131,7 +131,7 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 - **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text.
 - **`emails.zip`** has an HTML and a text file for each email, and `emails.json` with subjects, days and links.
 - **`calendar.ics`** needs a start date. Campaigns do not have one yet, so the answer is 409.
-- Every file says who wrote the text: the model, and whether a person edited it ([ADR-057](DECISIONS.md)).
+- Every file says who wrote the text: AI with the name of the model, or AI and a person who edited it ([ADR-057](DECISIONS.md)).
 
 ### Browser sessions
 
