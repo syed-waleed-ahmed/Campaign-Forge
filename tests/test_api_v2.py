@@ -461,6 +461,22 @@ def test_signing_in_has_the_limit_on_wrong_keys(platform: Platform) -> None:
             _error(client.post("/api/v2/session", headers=headers), 429, "rate_limited")
 
 
+def test_the_web_app_has_more_requests_than_a_key_and_its_own_count(tmp_path: Path) -> None:
+    """One page takes about five requests. A person who opened 24 pages in a minute was shut out."""
+    platform = Platform(_settings(tmp_path, api_rate_limit=2))
+    with _client(platform) as client:
+        key = {"X-API-Key": ALPHA}
+        assert client.post("/api/v2/session", headers=key).status_code == 200
+        assert client.get("/api/v2/campaigns", headers=key).status_code == 200
+        refused = client.get("/api/v2/campaigns", headers=key)
+        assert refused.status_code == 429 and "the limit is 2 per minute" in refused.text
+        assert [client.get("/api/v2/campaigns").status_code for _ in range(10)] == [200] * 10
+        refused = client.get("/api/v2/campaigns")
+        assert refused.status_code == 429 and "the limit is 10 per minute" in refused.text
+        assert int(refused.headers["Retry-After"]) > 0
+    platform.close()
+
+
 def test_an_expired_session_does_not_block_the_browser(client: TestClient) -> None:
     """A page that is left open goes on polling. Its old cookie is no guess of a key."""
     for _ in range(12):

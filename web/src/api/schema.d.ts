@@ -5243,8 +5243,16 @@ export interface components {
         };
         /** ServerLimits */
         ServerLimits: {
-            /** Requests Per Minute */
+            /**
+             * Requests Per Minute
+             * @description With one API key.
+             */
             requests_per_minute: number;
+            /**
+             * Browser Requests Per Minute
+             * @description Of one user of the web app.
+             */
+            browser_requests_per_minute: number;
             /** Run Starts Per Minute */
             run_starts_per_minute: number;
             /** Max Active Runs */

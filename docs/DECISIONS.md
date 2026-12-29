@@ -577,6 +577,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The key is sent in the `X-API-Key` header, not in a body, so the one gate that checks keys before any body is read also checks this one, with the same limit on wrong keys.
   - Every change that uses the cookie needs the header `X-CF-Client`. Another site cannot send it without permission, which this server never gives.
   - The cookie works only below `/api/v2`. `/api/v1` accepts keys only.
+  - **The web app has a limit of its own, five times the one of a key.** One page takes about five requests. With the limit of a key, a person who opened 24 pages in a minute was shut out, with nothing but an error on the screen. The two are counted apart, so a script with the same key does not stop the browser.
   - **On your own computer there is no key.** `campaign-forge serve` listens on 127.0.0.1 and prints a link that signs in one browser, once. Its token is in the fragment of the address, which a browser does not send, so it is in no log. The session uses the same local tenant as the command line.
 - **Consequences.**
   - Two versions of the API exist side by side, and both are in one schema.
