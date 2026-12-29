@@ -26,7 +26,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 013 | Revised session order | Accepted | 2026-11-10 |
 | 014 | Keep v1 (Part I) and the target design (Part II) in one architecture document during migration | Accepted | 2026-11-10 |
 | 015 | Workflow definitions in JSON plus Python templates; no YAML dependency | Accepted | 2026-11-10 |
-| 016 | Python floor stays at 3.10 | Accepted | 2026-11-10 |
+| 016 | Python floor stays at 3.10 | Superseded by 065 | 2026-11-10 |
 | 017 | Live LLM calls are never part of mandatory CI | Accepted | 2026-11-10 |
 | 018 | UI studios are workflow templates over shared views | Accepted | 2026-11-10 |
 | 019 | Groq, not Gemini, is the default provider for the public live mode | Accepted | 2026-11-10 |
@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +601,19 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-065 Python 3.11, one image with the app, and backups in one file
+
+- **Context.** On 2026-12-29 the newest FastAPI, Starlette, Uvicorn and Streamlit all needed Python 3.11, so on 3.10 pip installed old releases that get no fixes. The Docker image had no campaign app. Somebody who wanted to keep their data had to know which three places hold it, and could not copy the database safely while the server ran.
+- **Decision.**
+  - The floor is Python 3.11 (supersedes ADR-016).
+  - The image is built in two steps: Node.js builds the app, and the second image takes only the result. It serves the app and the API on one port (ADR-044 had left this open). All paths point to the volume.
+  - A wheel contains the app if it was built. The program says what is missing if not. Building the app inside `pip install` was rejected: it would make Node.js a hidden requirement of every installation from source.
+  - `campaign-forge backup` writes the database, the runs and the saved briefs into one ZIP file with a manifest of sizes and hashes. The database comes from SQLite's own online backup, in one step. The runs follow: a campaign takes over what its run has finished whenever it is read, so a run that is newer than the database does no harm, and the other way round it would.
+  - The copy is cleaned before it is written: no browser sessions, no configured key in any text, no space of deleted rows.
+  - `restore` checks everything first, refuses while another program uses the database, and renames what is there. It never merges two sets of data.
+- **Consequences.**
+  - Ruff's rules for `datetime.UTC` and `StrEnum` are off. The first is only another spelling. The second changes how a value prints.
+  - A backup needs free disk space for a copy of the database, and a restore for a second set of the data, until the person deletes the renamed one.
+  - The file is not encrypted. A password would be one more thing to lose, and programs for that exist.
+  - A backup from an older version can be restored by a newer one, not the other way round.

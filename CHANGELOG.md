@@ -27,12 +27,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
+- A request with a false `Content-Length` next to a body in chunks could pass the limit on the size of a body. It is now counted.
+- A run that failed on a file, for example because the disk was full, gave the path of that file on the server to the client of the API. The path is now only in the log.
+- `memory forget` left the deleted text in the free space of the database file. The file is now written again without it.
+- A save that had to wait for another process, such as the command line, stopped all reading in the server until then. In a test the list of campaigns took up to 4.9 seconds; it now stays under 0.02.
+- `/docs` loaded whatever version 5 of Swagger UI a CDN had that day, with access to the session of the campaign app. It now loads one exact version, and the browser checks its hash.
 
 ### Changed
 
+- **Python 3.11 is the oldest supported version.** The current releases of FastAPI, Uvicorn and Streamlit no longer install on 3.10 ([ADR-065](docs/DECISIONS.md)).
+- The Docker image also serves the campaign app, at `/`, and keeps saved briefs on the volume.
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
+- Every answer of the API has security headers, and no browser or proxy may store one ([docs/SECURITY.md](docs/SECURITY.md#http-api)).
+- Behind a proxy with HTTPS the session cookie is always `Secure`, and the log says when the proxy is missing in `FORWARDED_ALLOW_IPS` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#behind-a-proxy)).
 
 ### Added
 
@@ -43,6 +52,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
+- `campaign-forge backup` puts campaigns, brands, notes, history, runs and saved briefs into one file, also while the server runs. `campaign-forge restore` checks such a file and brings it back. It never overwrites data: with `--replace`, what was there is renamed ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#back-up-and-restore)).
+- A package that is built after the campaign app contains it. A server without it says so when it starts, and how to get it.
 - A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.

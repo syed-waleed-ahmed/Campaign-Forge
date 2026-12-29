@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
+
+logger = logging.getLogger(__name__)
 
 #: Where ``npm run build`` puts the app. The folder is not in the repository.
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web_dist"
@@ -38,8 +41,20 @@ def web_app_is_built(root: Path = WEB_ROOT) -> bool:
     return (root / "index.html").is_file()
 
 
+def how_to_get_the_app(root: Path = WEB_ROOT) -> str:
+    """What is missing, for the person who installed the package without a build."""
+    if (root.parents[2] / "web" / "package.json").is_file():
+        return "The web app is not built yet. In the folder web/ run: npm ci && npm run build"
+    return (
+        "This installation has no web app: the package was made before the app was built. "
+        "Take the source of Campaign Forge, run npm ci && npm run build in its folder web/, "
+        "and install it from there."
+    )
+
+
 def add_web_app(app: FastAPI, root: Path) -> None:
     if not web_app_is_built(root):
+        logger.warning("Only the API is served. %s", how_to_get_the_app())
         return
 
     def page() -> FileResponse:

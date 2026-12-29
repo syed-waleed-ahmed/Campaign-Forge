@@ -283,6 +283,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
 | `CampaignStore`, `SessionStore` | Campaigns, content versions and browser sessions, in the same file as the memory | SQLite |
 
+The database is in SQLite's write-ahead mode. A process has one connection for writing and one for reading, so reading never waits for a write of this or another process. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
 - A user can delete everything stored under their scope.

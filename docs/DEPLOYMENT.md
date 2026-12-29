@@ -5,8 +5,8 @@ Campaign Forge runs in three places. Each runs on free tiers only.
 | Target | What runs | How it is checked |
 | --- | --- | --- |
 | **Streamlit Community Cloud** | The web app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
-| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.10-3.13, and the campaign app in a browser |
-| **Docker** | The HTTP API with SQLite on a volume | CI builds the image, starts it and calls it on every push |
+| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.11-3.13, and the campaign app in a browser |
+| **Docker** | The campaign app and the HTTP API, with SQLite on a volume | CI builds the image, starts it, and calls the app and the API on every push |
 
 The hosting choices and their limits were checked against each provider's own documentation ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting)). The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md#deployment).
 
@@ -32,7 +32,7 @@ flowchart LR
    - **Branch:** `main`;
    - **Main file path:** `app/streamlit_app.py`;
    - **App URL:** the subdomain you want.
-4. In **Advanced settings**, pick a Python version. The public demo uses 3.13; any of 3.10-3.13 works. Leave **Secrets** empty for a demo-only app.
+4. In **Advanced settings**, pick a Python version. The public demo uses 3.13; any of 3.11-3.13 works. Leave **Secrets** empty for a demo-only app.
 5. Choose **Deploy**.
    - Streamlit installs `app/requirements.txt`, which sits next to the entry point and lists the core dependencies plus Streamlit.
    - The app imports `campaign_forge` from `src/`, so the package itself is not installed.
@@ -123,18 +123,103 @@ campaign-forge serve                                  # with CF_PROVIDER=fake: s
 
 Local mode of the Streamlit app is also where live benchmarks run (`campaign-forge bench ...`). The quota is then your own.
 
-## The HTTP API in Docker
+## Docker
+
+The image holds the campaign app and the HTTP API. The app is built inside, so your machine needs only Docker.
 
 ```bash
 CF_API_KEYS=change-me-0123456789 docker compose up --build
+# The app: open http://127.0.0.1:8000 and sign in with the key. The API:
 curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/status
 ```
 
-- The container runs as a non-root user and has a health check. Runs and memory live in SQLite on the `forge-data` volume.
-- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine, and set `FORWARDED_ALLOW_IPS` to the proxy's address: the limit on wrong API keys counts by client address.
-- Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, the API is key-free and simulated. CI uses that mode for its smoke test.
-- The image has the API only. It does not contain the campaign app yet.
+- The container runs as a non-root user and has a health check. Everything that is stored lives on the `forge-data` volume; [back it up](#back-up-and-restore).
+- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine ([below](#behind-a-proxy)).
+- Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, texts are simulated and no provider key is needed. CI uses that mode for its smoke test.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
+
+## Back up and restore
+
+```bash
+campaign-forge backup                                 # campaign-forge-<time>.zip in this folder
+campaign-forge restore FILE --check                   # is the file good? Changes nothing
+campaign-forge restore FILE                           # stop the server first
+```
+
+- **What is in it:** the database with campaigns, versions, brands, notes and history; the runs; and the briefs that `run` and `batch` saved. Your own files in `CF_OUTPUT_DIR` are not.
+- **What is not:** settings and keys. Keep `.env` in a safe place of its own. A configured key that somebody typed into a text is replaced with `[REDACTED]`. Nobody is signed in after a restore.
+- **Campaigns of an API key** can be opened only with the same key in `CF_API_KEYS`.
+- A backup can be made while the server runs. It shows the database at one moment, and it is read again before the command says that it is done.
+- A restore first checks every file against its hash, and the database as a whole. It refuses a damaged file, and one from a newer version.
+- **A restore never deletes anything.** If there is data, it stops. With `--replace`, the present data is renamed to `<name>.replaced-<time>` beside the new data. Delete it yourself when you no longer need it.
+- The file is not encrypted, and it has all your campaigns: keep it where only you can read it.
+
+In Docker:
+
+```bash
+docker compose exec api campaign-forge backup /data/backup.zip
+docker compose cp api:/data/backup.zip .
+docker compose exec api rm /data/backup.zip
+
+docker compose stop api                               # to restore
+docker compose cp backup.zip api:/data/backup.zip
+docker compose run --rm --user root api chown forge /data/backup.zip
+docker compose run --rm api campaign-forge restore /data/backup.zip --replace
+docker compose start api
+```
+
+## A package with the app
+
+`pip wheel --no-deps .` makes a package from the source. It contains the campaign app if you built it before; without a build, `campaign-forge serve` says what is missing, and the API works without it.
+
+## Behind a proxy
+
+The server speaks plain HTTP. For other people, put a proxy with a certificate in front of it. The proxy has three duties:
+
+1. **Say who the client is.** It sets `X-Forwarded-For` and `X-Forwarded-Proto`, and replaces or extends what the client sent. Caddy does so by itself; nginx needs the lines below.
+2. **Be believed.** Set the environment variable `FORWARDED_ALLOW_IPS` to the address that the proxy has for the server. It is a list of addresses or networks; without it only `127.0.0.1` is believed.
+   - Proxy and server on one machine, no container: nothing to set.
+   - The server in the container, the proxy on the host: the container sees the gateway of Docker's network, so `FORWARDED_ALLOW_IPS=172.16.0.0/12` in `.env`. This is safe because Compose opens the port on `127.0.0.1` only.
+   - Started without Docker, the server does not take this variable from `.env`: set it in the environment.
+   - Not `*`: then the server believes the first address in the header, which a client can make up.
+3. **Insist on HTTPS.** It redirects HTTP, and sends `Strict-Transport-Security`. The server does not send it, because the header binds the whole host name for months, other programs under that name included.
+
+```
+# Caddyfile
+campaigns.example.com {
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+```nginx
+# nginx, in the server block with the certificate
+add_header Strict-Transport-Security "max-age=31536000" always;
+location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
+
+## Load
+
+One process with SQLite is meant for a person or a small team. `scripts/load_test.py` measures what that means on your machine: it fills an account with 1,000 campaigns (the limit) of 9 texts each, and reads with 8 clients while runs write, people save, and a second process writes into the same database.
+
+Measured on 2026-12-29 on a desktop computer with Windows that was also busy with other work. No request failed.
+
+| Request | Quiet, median / 95% | Under load, median / 95% / slowest |
+|---|---|---|
+| List of 50 campaigns out of 1,000 | 8 / 10 ms | 20 / 126 / 645 ms |
+| One campaign with its texts | 3 / 5 ms | 22 / 185 / 612 ms |
+| One text | 4 / 5 ms | 16 / 128 / 356 ms |
+| Save a text | | 78 / 333 / 442 ms |
+| Start a run | | 325 / 580 / 684 ms |
+
+Under load the server answered 85 requests per second. Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 16 ms, and the slowest save 3.9 seconds. A save that gets no turn within 10 seconds fails with a message that says so.
 
 ## Secrets checklist
 
