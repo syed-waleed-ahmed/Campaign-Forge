@@ -120,6 +120,27 @@ def test_each_key_is_its_own_tenant(client: TestClient, platform: Platform) -> N
     assert client.get("/api/v1/executions", headers=B).json() == []
 
 
+def test_executions_come_in_pages_and_a_damaged_one_is_counted(
+    client: TestClient, platform: Platform, tmp_path: Path
+) -> None:
+    ids = []
+    for _ in range(3):
+        body = {"brief": BRIEF, "workflow": "classic-campaign"}
+        ids.append(client.post("/api/v1/campaigns", json=body, headers=A).json()["id"])
+        _done(platform)
+    page = client.get("/api/v1/executions?limit=1&offset=1", headers=A)
+    assert [e["id"] for e in page.json()] == [ids[1]]
+    assert page.headers["X-Total-Count"] == "3" and "X-Unreadable-Count" not in page.headers
+    _error(client.get("/api/v1/executions?limit=0", headers=A), 422, "invalid_request")
+
+    (path,) = (tmp_path / "runs").rglob(f"{ids[0]}.json")
+    path.write_text("{", encoding="utf-8")
+    page = client.get("/api/v1/executions", headers=A)
+    assert [e["id"] for e in page.json()] == [ids[2], ids[1]]
+    assert page.headers["X-Total-Count"] == "3" and page.headers["X-Unreadable-Count"] == "1"
+    _error(client.get(f"/api/v1/executions/{ids[0]}", headers=A), 500, "unreadable_run")
+
+
 # --------------------------------------------------------------------------- #
 # Agents, providers, status
 # --------------------------------------------------------------------------- #

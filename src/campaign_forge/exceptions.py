@@ -199,12 +199,17 @@ class RunNotFoundError(NotFoundError):
     """Raised when a run id is unknown in the given scope."""
 
 
+class RunStoreError(CampaignForgeError):
+    """Raised when a stored run cannot be read, for example because its file is damaged."""
+
+
 class ToolError(CampaignForgeError):
     """Raised when a research tool cannot return evidence (network, policy, limits)."""
 
 
 class MemoryStoreError(CampaignForgeError):
-    """Raised when the memory store refuses an operation (limits, invalid records)."""
+    """Raised when the memory store refuses an operation (limits, invalid records), or when
+    its database cannot be used (locked, full, damaged)."""
 
 
 class MemoryNotFoundError(MemoryStoreError, NotFoundError):

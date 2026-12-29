@@ -102,8 +102,21 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(target, check_same_thread=False, timeout=10.0)
     conn.row_factory = sqlite3.Row
     if target != IN_MEMORY:
-        conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+        except BaseException:  # not a database, or locked
+            conn.close()
+            raise
     return conn
+
+
+@contextmanager
+def _database_errors() -> Iterator[None]:
+    """A locked, full or damaged database, as the package's own error."""
+    try:
+        yield
+    except sqlite3.Error as exc:
+        raise MemoryStoreError(f"The memory database cannot be used: {exc}.") from exc
 
 
 def fts5_available(conn: sqlite3.Connection) -> bool:
@@ -151,11 +164,13 @@ class SqliteMemoryStore:
         secrets: Iterable[str] = (),
         use_fts: bool | None = None,
     ) -> None:
-        self._conn = connect(path)
+        with _database_errors():
+            self._conn = connect(path)
         self._lock = threading.Lock()
         self._secrets = tuple(secrets)
         try:
-            self._fts = use_fts is not False and fts5_available(self._conn)
+            with _database_errors():
+                self._fts = use_fts is not False and fts5_available(self._conn)
             self._create_schema()
         except BaseException:
             self._conn.close()  # never leave a connection open behind a failed constructor
@@ -262,9 +277,9 @@ class SqliteMemoryStore:
         return clean
 
     def get_brand(self, scope: Scope, name: str) -> BrandProfile:
-        with self._lock:
-            key = self._find_brand(self._brand_keys(self._conn, scope), name)
-            row = self._conn.execute(
+        with self._read() as conn:
+            key = self._find_brand(self._brand_keys(conn, scope), name)
+            row = conn.execute(
                 "SELECT profile_json FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
                 (scope.org_id, scope.user_id, key),
             ).fetchone()
@@ -273,8 +288,8 @@ class SqliteMemoryStore:
         return BrandProfile.model_validate_json(row["profile_json"])
 
     def list_brands(self, scope: Scope) -> list[BrandProfile]:
-        with self._lock:
-            rows = self._conn.execute(
+        with self._read() as conn:
+            rows = conn.execute(
                 "SELECT profile_json FROM brands WHERE org_id = ? AND user_id = ? "
                 "ORDER BY name COLLATE NOCASE",
                 (scope.org_id, scope.user_id),
@@ -375,8 +390,8 @@ class SqliteMemoryStore:
     def get_document(self, scope: Scope, doc_id: str) -> MemoryDocument:
         if not _DOC_ID_RE.match(doc_id):
             raise MemoryNotFoundError(f"Memory document {doc_id!r} not found.")
-        with self._lock:
-            row = self._conn.execute(
+        with self._read() as conn:
+            row = conn.execute(
                 "SELECT * FROM documents WHERE id = ? AND org_id = ? AND user_id = ?",
                 (doc_id, scope.org_id, scope.user_id),
             ).fetchone()
@@ -389,8 +404,8 @@ class SqliteMemoryStore:
     ) -> list[MemoryDocument]:
         kinds = (kind,) if kind else MEMORY_KINDS
         marks = ", ".join("?" for _ in kinds)
-        with self._lock:
-            rows = self._conn.execute(
+        with self._read() as conn:
+            rows = conn.execute(
                 "SELECT * FROM documents WHERE org_id = ? AND user_id = ? "
                 f"AND kind IN ({marks}) ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (scope.org_id, scope.user_id, *kinds, max(1, min(limit, 500))),
@@ -404,12 +419,12 @@ class SqliteMemoryStore:
 
     def counts(self, scope: Scope) -> dict[str, int]:
         """How many brands and documents of each kind this scope stores."""
-        with self._lock:
-            (brands,) = self._conn.execute(
+        with self._read() as conn:
+            (brands,) = conn.execute(
                 "SELECT count(*) FROM brands WHERE org_id = ? AND user_id = ?",
                 (scope.org_id, scope.user_id),
             ).fetchone()
-            rows = self._conn.execute(
+            rows = conn.execute(
                 "SELECT kind, count(*) AS n FROM documents WHERE org_id = ? AND user_id = ? "
                 "GROUP BY kind",
                 (scope.org_id, scope.user_id),
@@ -435,7 +450,7 @@ class SqliteMemoryStore:
         if not tokens or not kinds:
             return []
         limit = max(1, min(limit, MAX_SEARCH_RESULTS))
-        with self._lock:
+        with self._read():
             if self._fts:
                 return self._search_fts(scope, tokens, kinds, limit)
             return self._search_like(scope, tokens, kinds, limit)
@@ -512,13 +527,18 @@ class SqliteMemoryStore:
     # ------------------------------------------------------------------ #
     @contextmanager
     def _tx(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
+        with self._lock, _database_errors():
             try:
                 yield self._conn
                 self._conn.commit()
             except BaseException:
                 self._conn.rollback()
                 raise
+
+    @contextmanager
+    def _read(self) -> Iterator[sqlite3.Connection]:
+        with self._lock, _database_errors():
+            yield self._conn
 
     def _clean(self, value: Any) -> Any:
         """Redact secrets from every string in ``value`` (recursively)."""

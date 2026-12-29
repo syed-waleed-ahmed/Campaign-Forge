@@ -27,6 +27,7 @@ from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
 from ..orchestration.factory import build_engine
 from ..orchestration.state import RunRecord
+from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
 from .catalog import CatalogEntry, WorkflowCatalog
@@ -197,8 +198,8 @@ class Platform:
             raise RunNotFoundError(f"Run {run_id!r} not found.")
         return Execution(run_id, record, running, error)
 
-    def executions(self, scope: Scope) -> list[RunRecord]:
-        return self.runs.runs(scope=scope)
+    def executions(self, scope: Scope, *, limit: int | None = None, offset: int = 0) -> RunPage:
+        return self.runs.runs(scope=scope, limit=limit, offset=offset)
 
     def resume(self, scope: Scope, run_id: str) -> None:
         self.runs.resume(run_id, scope=scope)

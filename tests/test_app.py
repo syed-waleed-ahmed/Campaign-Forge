@@ -27,6 +27,7 @@ from campaign_forge.exceptions import RateLimitedError
 from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration import (
     InMemoryRunStore,
+    RunRecord,
     RunStatus,
     WorkflowEngine,
     default_registry,
@@ -116,6 +117,12 @@ def _session(at: AppTest) -> AppSession:
     return session
 
 
+def _latest(session: AppSession) -> RunRecord:
+    record = session.record(session.runs().runs[0].run_id)
+    assert record is not None
+    return record
+
+
 def _texts(at: AppTest) -> str:
     parts = [m.value for m in at.markdown] + [w.value for w in at.warning]
     parts += [i.value for i in at.info] + [s.value for s in at.success]
@@ -166,7 +173,7 @@ def test_a_demo_run_from_plan_to_downloads(app: AppTest) -> None:
     assert app.title[0].value == "Run Inspector"
     text = _texts(app)
     assert "SIMULATED" in text and "completed" in text
-    record = _session(app).runs()[0]
+    record = _latest(_session(app))
     assert record.status is RunStatus.COMPLETED
     assert record.steps["visuals"].status.value == "skipped"
     assert record.steps["brand_check"].status.value == "succeeded"
@@ -184,7 +191,7 @@ def test_an_invalid_brief_cannot_be_run(app: AppTest) -> None:
     _ok(app.run())
     assert "product_name" in app.error[0].value
     assert app.button(key="new-run").disabled
-    assert _session(app).runs() == []
+    assert _session(app).runs().runs == []
 
 
 def test_brand_kit_run_can_save_its_brand(app: AppTest) -> None:
@@ -212,9 +219,9 @@ def test_approval_gates_from_a_custom_workflow(app: AppTest) -> None:
     _ok(app.button(key="new-run").click().run())
     assert "waiting for your approval" in _texts(app)
     _follow(app, "inspector.py")
-    app.text_input(key=f"comment-{_session(app).runs()[0].run_id}-ads").set_value("Looks good")
+    app.text_input(key=f"comment-{_latest(_session(app)).run_id}-ads").set_value("Looks good")
     _ok(_button(app, "Approve").click().run())
-    assert _session(app).runs()[0].status is RunStatus.COMPLETED
+    assert _latest(_session(app)).status is RunStatus.COMPLETED
 
 
 @pytest.mark.parametrize(
@@ -238,7 +245,7 @@ def test_a_custom_workflow_with_a_small_limit_opens(
     assert app.selectbox(key="new-template").value == "custom"
     assert app.number_input(key=f"new-{field}").value == shown
     _ok(app.button(key="new-run").click().run())
-    used = _session(app).runs()[0].definition.limits
+    used = _latest(_session(app)).definition.limits
     assert used.max_total_tokens <= limits.max_total_tokens
     assert 0 < used.max_wall_seconds <= limits.max_wall_seconds
 
@@ -442,7 +449,7 @@ def test_workflow_builder_validates_and_hands_over_to_new_run(app: AppTest) -> N
     _follow(app, "new_run.py")
     _ok(app.run())
     _ok(app.button(key="new-run").click().run())
-    record = _session(app).runs()[0]
+    record = _latest(_session(app))
     assert {s for s, st in record.steps.items() if st.status.value == "skipped"} >= {
         "social",
         "visuals",
@@ -466,7 +473,7 @@ def test_a_fresh_demo_session_is_isolated() -> None:
     first, second = demo_session(), demo_session()
     try:
         first.start(get_template("ad-pack"), {"brief": EXAMPLE_BRIEF})
-        assert len(first.runs()) == 1 and second.runs() == []
+        assert first.runs().total == 1 and second.runs().total == 0
     finally:
         first.close()
         second.close()
@@ -525,12 +532,12 @@ def test_live_mode_on_the_demo_key_is_capped(app: AppTest, monkeypatch: pytest.M
     assert "Live runs left on the demo's key: 1" in _shown(app)
     _ok(_button(app, "Approve and run").click().run())
     assert live.service.wait(30) and live.live_runs == 1
-    assert live.runs()[0].definition.limits.max_llm_calls == 25
+    assert _latest(live).definition.limits.max_llm_calls == 25
 
     _ok(app.switch_page("views/new_run.py").run())
     _ok(_button(app, "Approve and run").click().run())
     assert "used its 1 live runs" in app.error[0].value
-    assert len(live.runs()) == 1
+    assert live.runs().total == 1
 
     _ok(app.switch_page("views/settings.py").run())
     assert OWNER_KEY not in _shown(app)
@@ -562,7 +569,7 @@ def test_live_mode_with_a_visitor_key(app: AppTest) -> None:
     _ok(app.switch_page("views/new_run.py").run())
     _ok(_button(app, "Approve and run").click().run())
     assert live.service.wait(30)
-    assert live.runs()[0].status is RunStatus.COMPLETED
+    assert _latest(live).status is RunStatus.COMPLETED
 
     _ok(app.switch_page("views/settings.py").run())
     _ok(_button(app, "Forget my key").click().run())

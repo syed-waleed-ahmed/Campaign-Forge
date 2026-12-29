@@ -40,6 +40,7 @@ from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
 from ..orchestration.factory import build_engine, live_engine, simulated_engine
 from ..orchestration.state import RunRecord
+from ..orchestration.store import RunPage
 from ..providers.router import ProviderRouter
 from ..services.live import LiveLimits, LiveQuota
 from ..services.runs import RunService
@@ -209,7 +210,8 @@ class AppSession:
         """The run's latest checkpoint, or ``None`` before its first save."""
         return self.service.record(run_id, scope=self.scope)
 
-    def runs(self) -> list[RunRecord]:
+    def runs(self) -> RunPage:
+        """An overview of this session's runs, newest first."""
         return self.service.runs(scope=self.scope)
 
     def is_running(self, run_id: str) -> bool:

@@ -124,6 +124,45 @@ class StepState(BaseModel):
         self.finished_at = None
 
 
+class RunSummary(BaseModel):
+    """What a list of runs shows. Hundreds can be read at once, unlike whole records."""
+
+    run_id: str
+    workflow_id: str
+    workflow_version: str
+    workflow_name: str
+    status: RunStatus
+    status_reason: str | None
+    resume_after: float | None
+    steps: dict[str, StepStatus]
+    #: The kind of each output that exists, by its name.
+    outputs: dict[str, str]
+    llm_calls: int
+    usage: TokenUsage
+    created_at: datetime
+    updated_at: datetime
+
+    @property
+    def workflow(self) -> str:
+        return f"{self.workflow_id}@{self.workflow_version}"
+
+    def as_dict(self) -> dict[str, Any]:
+        """The JSON-friendly overview that the command line prints."""
+        return {
+            "run_id": self.run_id,
+            "workflow": self.workflow,
+            "status": self.status.value,
+            "status_reason": self.status_reason,
+            "resume_after": self.resume_after,
+            "steps": {sid: status.value for sid, status in self.steps.items()},
+            "llm_calls": self.llm_calls,
+            "total_tokens": self.usage.total_tokens,
+            "usage_complete": self.usage.complete,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+        }
+
+
 class RunRecord(BaseModel):
     """Everything needed to inspect, resume, approve or cancel a run."""
 
@@ -215,17 +254,23 @@ class RunRecord(BaseModel):
         return kind == "input" or self.steps[name].status is StepStatus.SUCCEEDED
 
     def summary(self) -> dict[str, Any]:
-        """A compact, JSON-friendly overview (CLI and API listings)."""
-        return {
-            "run_id": self.run_id,
-            "workflow": f"{self.definition.id}@{self.definition.version}",
-            "status": self.status.value,
-            "status_reason": self.status_reason,
-            "resume_after": self.resume_after,
-            "steps": {sid: s.status.value for sid, s in self.steps.items()},
-            "llm_calls": self.llm_calls,
-            "total_tokens": self.usage.total_tokens,
-            "usage_complete": self.usage.complete,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-        }
+        """The overview as JSON-friendly data."""
+        return self.overview().as_dict()
+
+    def overview(self) -> RunSummary:
+        """A compact view for lists of runs."""
+        return RunSummary(
+            run_id=self.run_id,
+            workflow_id=self.definition.id,
+            workflow_version=self.definition.version,
+            workflow_name=self.definition.name,
+            status=self.status,
+            status_reason=self.status_reason,
+            resume_after=self.resume_after,
+            steps={sid: s.status for sid, s in self.steps.items()},
+            outputs={name: artifact.kind for name, artifact in self.outputs().items()},
+            llm_calls=self.llm_calls,
+            usage=self.usage,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+        )

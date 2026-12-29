@@ -78,17 +78,18 @@ def render_brand_memory() -> None:
                 session, lambda: parse_brand_json(json_text(uploaded.getvalue(), uploaded.name))
             )
     with run_tab:
-        candidates = [
-            r for r in session.runs() if any(a.kind == BRAND_KIND for a in r.outputs().values())
-        ]
+        candidates = [r for r in session.runs().runs if BRAND_KIND in r.outputs.values()]
         if not candidates:
             st.info("Run the brand-kit workflow to create a brand profile.")
         else:
             run_id = choose("Run", [r.run_id for r in candidates], key="brand-run")
-            if st.button("Save the run's brand", key="brand-save-run"):
-                record = next((r for r in candidates if r.run_id == run_id), candidates[0])
-                artifact = next(a for a in record.outputs().values() if a.kind == BRAND_KIND)
-                save_brand(session, lambda: artifact.as_model(BrandProfile))
+            if st.button("Save the run's brand", key="brand-save-run") and run_id:
+                save_brand(session, lambda: _brand_of_run(session, run_id))
+
+
+def _brand_of_run(session: AppSession, run_id: str) -> BrandProfile:
+    outputs = session.service.engine.get(run_id, scope=session.scope).outputs()
+    return next(a for a in outputs.values() if a.kind == BRAND_KIND).as_model(BrandProfile)
 
 
 def save_brand(session: AppSession, build: Callable[[], BrandProfile]) -> None:

@@ -37,6 +37,7 @@ from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
 from ..orchestration.history import remember_run
 from ..orchestration.state import RunRecord
+from ..orchestration.store import RunPage
 from ..security.redaction import redact
 
 #: A run shows its final status a moment before its thread ends (it is still being added
@@ -262,8 +263,9 @@ class RunService:
         except RunNotFoundError:
             return None
 
-    def runs(self, *, scope: Scope) -> list[RunRecord]:
-        return self.engine.list_runs(scope=scope)
+    def runs(self, *, scope: Scope, limit: int | None = None, offset: int = 0) -> RunPage:
+        """An overview of the runs, newest first."""
+        return self.engine.list_summaries(scope=scope, limit=limit, offset=offset)
 
     def is_running(self, run_id: str, *, scope: Scope | None = None) -> bool:
         """Whether a background run executes now (only for its own scope, when given)."""
@@ -402,6 +404,7 @@ class RunService:
     def _remember(self, record: RunRecord) -> None:
         if not self.history:
             return
-        # History is a convenience: a full memory never fails a run.
-        with contextlib.suppress(MemoryStoreError):
+        try:
             remember_run(self.memory, record)
+        except MemoryStoreError as exc:  # history is a convenience: it never fails a run
+            _log.warning("run %s is not in the campaign history: %s", record.run_id, exc)

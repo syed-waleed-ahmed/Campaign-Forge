@@ -14,7 +14,15 @@ from ...exports import SIMULATED_NOTICE, artifact_markdown, is_simulated, run_ht
 from ...exports import run_markdown as export_markdown
 from ...orchestration.state import RunRecord, RunStatus, StepStatus
 from ..session import AppSession
-from ..views import claim_rows, evidence_rows, provenance, shift_headings, step_rows, usage_summary
+from ..views import (
+    claim_rows,
+    evidence_rows,
+    provenance,
+    shift_headings,
+    step_rows,
+    unreadable_notice,
+    usage_summary,
+)
 from .brand_memory import save_brand
 from .common import (
     SELECTED_RUN,
@@ -31,22 +39,24 @@ from .common import (
 def render_inspector() -> None:
     session = current_session()
     st.title("Run Inspector")
-    runs = session.runs()
+    page = session.runs()
     selected = st.session_state.get(SELECTED_RUN)
-    ids = [r.run_id for r in runs]
+    by_id = {r.run_id: r for r in page.runs}
+    ids = list(by_id)
+    if notice := unreadable_notice(page):
+        st.warning(notice)
     if isinstance(selected, str) and selected not in ids and session.is_running(selected):
         ids.insert(0, selected)  # started in the background, not yet checkpointed
     if not ids:
         st.info("No runs yet in this session.")
         st.page_link(f"{VIEWS}/new_run.py", label="Start a new run", icon=":material/play_circle:")
         return
-    by_id = {r.run_id: r for r in runs}
 
     def label(run_id: str) -> str:
-        record = by_id.get(run_id)
-        if record is None:
+        run = by_id.get(run_id)
+        if run is None:
             return f"{run_id} (starting)"
-        return f"{run_id} - {record.definition.name} - {record.status.value.replace('_', ' ')}"
+        return f"{run_id} - {run.workflow_name} - {run.status.value.replace('_', ' ')}"
 
     index = ids.index(selected) if selected in ids else 0
     # Streamlit identifies a keyed select box by its key alone, and the browser keeps

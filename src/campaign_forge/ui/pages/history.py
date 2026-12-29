@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from ...exceptions import CampaignForgeError
-from ..views import run_rows
+from ..views import run_rows, unreadable_notice
 from .common import choose, current_session, open_run, table
 
 
@@ -16,7 +16,10 @@ def render_history() -> None:
         st.caption("History lasts only as long as this browser session.")
     runs_tab, campaigns_tab, notes_tab = st.tabs(["Runs", "Campaign history", "Notes"])
     with runs_tab:
-        runs = session.runs()
+        page = session.runs()
+        runs = page.runs
+        if notice := unreadable_notice(page):
+            st.warning(notice)
         if not runs:
             st.info("No runs yet.")
         else:

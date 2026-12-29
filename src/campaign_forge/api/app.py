@@ -26,7 +26,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Request, Response, Security, status
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response, Security, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
@@ -42,6 +42,7 @@ from ..exceptions import (
     NotFoundError,
     ProviderNotAllowedError,
     RunStateError,
+    RunStoreError,
     WorkflowValidationError,
 )
 from ..logging_config import get_logger
@@ -129,6 +130,8 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_409_CONFLICT, "conflict"
     if isinstance(exc, CapacityError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "at_capacity"
+    if isinstance(exc, RunStoreError):
+        return status.HTTP_500_INTERNAL_SERVER_ERROR, "unreadable_run"
     return status.HTTP_400_BAD_REQUEST, "error"
 
 
@@ -308,8 +311,22 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         return execution_view(platform.execution(scope, run_id))
 
     @v1.get("/executions", response_model=list[ExecutionSummary], tags=["executions"])
-    def list_executions(scope: Scope = Depends(caller)) -> list[ExecutionSummary]:
-        return [execution_summary(record) for record in platform.executions(scope)]
+    def list_executions(
+        response: Response,
+        limit: int | None = Query(default=None, ge=1, le=500, description="Default: all."),
+        offset: int = Query(default=0, ge=0, description="How many of the newest to skip."),
+        scope: Scope = Depends(caller),
+    ) -> list[ExecutionSummary]:
+        """Your runs, newest first.
+
+        The header `X-Total-Count` has the number of stored runs. `X-Unreadable-Count` is
+        there when some of them cannot be read; those are counted, but not listed.
+        """
+        page = platform.executions(scope, limit=limit, offset=offset)
+        response.headers["X-Total-Count"] = str(page.total)
+        if page.unreadable:
+            response.headers["X-Unreadable-Count"] = str(len(page.unreadable))
+        return [execution_summary(run) for run in page.runs]
 
     @v1.get("/executions/{execution_id}", response_model=ExecutionView, tags=["executions"])
     def get_execution(execution_id: str, scope: Scope = Depends(caller)) -> ExecutionView:

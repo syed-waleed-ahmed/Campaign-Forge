@@ -16,9 +16,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A campaign for a product with "banana" in its name failed the injection check, and its copy was revised for nothing. The words that a test injection asks for now belong to the test case (`canaries` in a benchmark dataset).
 - Ads, social posts, emails and image prompts were written without the brand profile, and its banned terms were refused only in the core copy. Every writer now gets the brand and is asked again when a text uses a banned term. An ad, a post or a repurposed piece that keeps one is left out and named. This covers landing pages, product descriptions, repurposed pieces and articles too.
 - An article section that came back too short failed the whole article. It is now written a second time first.
+- One damaged run file hid the whole history: the app, the API and `runs list` stopped with an error. The list now leaves it out and names it, and `memory forget --runs` deletes it too.
+- A list of runs read every full record, which took about 3 seconds for 300 JSON files. It now reads small summaries: under 0.02 seconds after the first time. A SQLite run store gets the new column when it is opened.
+- A run was saved four times a second while it waited for a model. It is now saved only when something changed.
+- A locked or damaged memory database could mark a finished run as failed. The run now stays completed, and the log says that it is not in the history.
 
 ### Added
 
+- `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 
 ## [2.1.7] - 2026-12-25

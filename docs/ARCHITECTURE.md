@@ -272,6 +272,9 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 - Secrets are redacted before anything is stored.
 - A user can delete everything stored under their scope.
 - The public demo stores no visitor data on the server; its state lives in the browser session (ADR-008).
+- A run is saved when a step, an event or its usage changed, not while it waits for a model.
+- A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.
+- The memory database reports a locked, full or damaged file as `MemoryStoreError`. A finished run stays finished when its history cannot be written.
 - A Postgres store is deferred until it can be tested against a real database (ADR-031).
 
 ## Interfaces

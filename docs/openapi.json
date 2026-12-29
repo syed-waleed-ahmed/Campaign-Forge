@@ -884,17 +884,58 @@
           "executions"
         ],
         "summary": "List Executions",
+        "description": "Your runs, newest first.\n\nThe header `X-Total-Count` has the number of stored runs. `X-Unreadable-Count` is\nthere when some of them cannot be read; those are counted, but not listed.",
         "operationId": "list_executions_api_v1_executions_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: all.",
+              "title": "Limit"
+            },
+            "description": "Default: all."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many of the newest to skip.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many of the newest to skip."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/ExecutionSummary"
                   },
-                  "type": "array",
                   "title": "Response List Executions Api V1 Executions Get"
                 }
               }
@@ -970,12 +1011,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "APIKeyHeader": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/executions/{execution_id}": {

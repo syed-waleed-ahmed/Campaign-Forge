@@ -38,7 +38,7 @@ All paths except `/health` require the `X-API-Key` header.
 | `POST /api/v1/workflows` | Store a custom workflow definition (validated) | 201 |
 | `GET /api/v1/workflows/{workflow_id}` | A definition, as JSON | 200 |
 | `POST /api/v1/workflows/{workflow_id}/run` | Start any workflow you can see | 202 |
-| `GET /api/v1/executions` | Your runs, newest first | 200 |
+| `GET /api/v1/executions` | Your runs, newest first. `limit` (1-500) and `offset` give pages; the header `X-Total-Count` has the number of all runs, and `X-Unreadable-Count` how many stored ones cannot be read | 200 |
 | `GET /api/v1/executions/{execution_id}` | Status, steps, usage, outputs with claims and evidence | 200 |
 | `POST /api/v1/executions/{execution_id}/resume` | Continue a paused, failed or interrupted run | 202 |
 | `POST /api/v1/executions/{execution_id}/cancel` | Cancel a run | 200 |
@@ -89,6 +89,7 @@ Every error has the same shape:
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A per-key limit was hit |
 | 503 | `at_capacity` | Too many runs executing at once |
+| 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |
 | 500 | `internal_error` | An unexpected error; no internals are returned |
 
 Error messages are passed through the secret redactor before they leave the server.

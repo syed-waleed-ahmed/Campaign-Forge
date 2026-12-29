@@ -72,7 +72,7 @@ from ..security.redaction import redact
 from ..tools.base import ToolBox
 from .definition import StepDefinition, WorkflowDefinition, parse_ref, validate_definition
 from .state import RunRecord, RunStatus, SkipReason, StepState, StepStatus
-from .store import InMemoryRunStore, RunStore
+from .store import InMemoryRunStore, RunPage, RunStore
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -447,7 +447,14 @@ class WorkflowEngine:
     def get(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
         return self._store.load(run_id, scope or Scope.local())
 
+    def list_summaries(
+        self, *, scope: Scope | None = None, limit: int | None = None, offset: int = 0
+    ) -> RunPage:
+        """An overview of the runs, newest first. Records that cannot be read are named."""
+        return self._store.list_summaries(scope or Scope.local(), limit=limit, offset=offset)
+
     def list_runs(self, *, scope: Scope | None = None) -> list[RunRecord]:
+        """Every record that can be read, newest first. Slow: prefer the summaries."""
         return self._store.list_runs(scope or Scope.local())
 
     # ------------------------------------------------------------------ #
@@ -502,9 +509,13 @@ class WorkflowEngine:
         bus = EventBus()
         record_lock = threading.Lock()
 
+        changes = 0
+
         def on_event(event: Event) -> None:
+            nonlocal changes
             with record_lock:
                 record.add_event(event)
+                changes += 1
             self._events.publish(event)
 
         bus.subscribe(on_event)
@@ -520,13 +531,22 @@ class WorkflowEngine:
         )
         base_usage, base_calls = record.usage, record.llm_calls
 
+        saved: object = None
+
         def save() -> None:
+            """Checkpoint the run, unless nothing changed since the last checkpoint."""
+            nonlocal saved
             snapshot = budget.snapshot()
             with record_lock:
                 record.usage = base_usage + snapshot.usage
                 record.llm_calls = base_calls + snapshot.llm_calls
+                steps = tuple((s.status, s.attempts) for s in record.steps.values())
+                state = (changes, record.status, record.usage, record.llm_calls, steps)
+                if state == saved:
+                    return
                 record.touch()
                 self._store.save(record)
+                saved = state
 
         def emit(kind: EventType, message: str, step_id: str | None = None, **data: Any) -> None:
             bus.publish(

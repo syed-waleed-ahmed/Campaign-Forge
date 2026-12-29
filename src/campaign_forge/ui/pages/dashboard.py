@@ -6,7 +6,7 @@ import streamlit as st
 
 from ...orchestration.state import RunStatus
 from ...orchestration.templates import BUILTIN_TEMPLATES
-from ..views import run_rows
+from ..views import run_rows, unreadable_notice
 from .common import VIEWS, current_session, deployment, live_label, table
 
 
@@ -38,7 +38,10 @@ def render_dashboard() -> None:
     st.page_link(f"{VIEWS}/new_run.py", label="Start a new run", icon=":material/play_circle:")
 
     st.subheader("This session")
-    runs = session.runs()
+    page = session.runs()
+    runs = page.runs
+    if notice := unreadable_notice(page):
+        st.warning(notice)
     if runs:
         needs_action = (RunStatus.PAUSED, RunStatus.WAITING_FOR_APPROVAL)
         cols = st.columns(4)

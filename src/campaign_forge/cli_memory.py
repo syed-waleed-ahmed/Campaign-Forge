@@ -233,7 +233,11 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
     with build_memory(settings) as memory:
         counts = memory.counts(_SCOPE)
         engine = build_engine(settings) if args.runs else None
-        runs = engine.list_runs(scope=_SCOPE) if engine is not None else []
+        runs: list[str] = []
+        if engine is not None:
+            page = engine.list_summaries(scope=_SCOPE)
+            # A run that cannot be read still holds the user's data, so it goes too.
+            runs = [*(run.run_id for run in page.runs), *page.unreadable]
         summary = ", ".join(f"{n} {kind}" for kind, n in counts.items())
         if args.runs:
             summary += f", {len(runs)} run(s)"
@@ -245,8 +249,8 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             return 1
         removed = memory.delete_scope(_SCOPE)
     if engine is not None:
-        for record in runs:
-            engine.store.delete(record.run_id, _SCOPE)
+        for run_id in runs:
+            engine.store.delete(run_id, _SCOPE)
     if args.json:
         print(json.dumps({"memory_records": removed, "runs": len(runs)}))
     else:

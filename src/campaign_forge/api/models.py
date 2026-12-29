@@ -13,7 +13,7 @@ from ..domain.brand import BrandProfile
 from ..domain.sources import MAX_SOURCES, SourceBundle, SourceDocument
 from ..exports import artifact_markdown, is_simulated
 from ..models import CampaignBrief
-from ..orchestration.state import RunRecord
+from ..orchestration.state import RunRecord, RunSummary
 from ..services import CatalogEntry, Execution, ProviderInfo, RunOptions
 from ..services.catalog import DEFAULT_CAMPAIGN
 
@@ -368,15 +368,15 @@ def campaign_view(execution: Execution) -> CampaignView:
     return CampaignView(**base, brief=brief, report_markdown=report)
 
 
-def execution_summary(record: RunRecord) -> ExecutionSummary:
+def execution_summary(run: RunSummary) -> ExecutionSummary:
     return ExecutionSummary(
-        id=record.run_id,
-        workflow=f"{record.definition.id}@{record.definition.version}",
-        status=record.status.value,
-        created_at=record.created_at,
-        updated_at=record.updated_at,
-        llm_calls=record.llm_calls,
-        total_tokens=record.usage.total_tokens,
+        id=run.run_id,
+        workflow=run.workflow,
+        status=run.status.value,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+        llm_calls=run.llm_calls,
+        total_tokens=run.usage.total_tokens,
     )
 
 
