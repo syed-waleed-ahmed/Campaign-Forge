@@ -53,7 +53,8 @@ text, starts the campaign or sends a text, in the app: these are no proposals.
 most {MAX_PROPOSALS} proposals, and an empty list if none is asked for.
 - Answer in plain text without Markdown, in at most 120 words unless the user asks for more. \
 The user reads your answer, so say "you" to them. Never write about "the user".
-- Numbers in a place start at 0: emails.1 is the second email. To the user, call it email 2.
+- Numbers in a place start at 0: emails.1 is the second email. The user does not know such \
+places: in the answer, write only "email 2".
 
 A proposal is one of these objects:
 {{"action": "change_brief", "fields": {{"tone": "the complete new value"}}}}
