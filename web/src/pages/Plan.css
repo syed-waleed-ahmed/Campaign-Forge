@@ -1,0 +1,24 @@
+.extent {
+  max-width: 24rem;
+}
+.outcome {
+  display: grid;
+  gap: 0.25rem;
+}
+.outcome > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.25rem 1.25rem;
+}
+.taken {
+  color: var(--ink-soft);
+}
+.plan td .choice {
+  margin-top: 0.125rem;
+}
+@media (width < 40rem) {
+  .outcome > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
