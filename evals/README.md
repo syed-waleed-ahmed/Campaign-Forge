@@ -29,3 +29,11 @@ The process exits with an error when the pass rate is below `--min-pass-rate` (d
 - **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps and low review scores are warnings, and the scorecard includes calls and tokens.
 
 `campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).
+
+## Comparisons with a real model
+
+`compare_refine.py` answers a question that only a real model can answer: does a text that is changed on request meet the request, and does the rest stay as it was (ADR-061)? It writes one email sequence, asks for four changes and two sets of options, and puts three questions to the assistant (ADR-062). It sends at most 40 requests and waits for a rate limit. Without `--live` it only says what it would send.
+
+```bash
+python evals/compare_refine.py --live
+```
