@@ -322,7 +322,7 @@ def test_it_pauses_at_a_rate_limit_and_goes_on(platform: Platform) -> None:
         _refine(platform, text, "emails.1")
     with pytest.raises(ConflictError, match="last run is paused"):
         platform.campaigns.generate(ME, view.campaign.id, revision=1)
-    platform.campaigns.resume(ME, view.campaign.id)
+    platform.resume(ME, run.run.run_id)  # as on the page of all runs
     assert _text(platform, view).version.origin is VersionOrigin.REFINED
 
 

@@ -9,8 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { ApiError, type Campaign, type Extent, type Run, api, isSignedOut } from "./client";
 
-/** How often the campaign table asks for news while a run is executing. */
-const POLL_MS = 3000;
+/** How often a list asks for news while a run is executing. */
+export const POLL_MS = 3000;
 /** How often the assistant's panel asks for an answer that is being written. */
 const ANSWER_MS = 2000;
 

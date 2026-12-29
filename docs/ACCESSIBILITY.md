@@ -13,14 +13,14 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark theme and runs [axe](https://github.com/dequelabs/axe-core) on it. A program finds only a part of the possible barriers. No test with people who use assistive technology was made.
 
-- **Everything works with the keyboard**, with a visible focus. A new page gets the focus, there is a link to skip the header, and Ctrl+S (Cmd+S) saves an edited text.
+- **Everything works with the keyboard**, with a visible focus. A new page gets the focus, there is a link to skip the header, the navigation says which page is open, and Ctrl+S (Cmd+S) saves an edited text.
 - **Problems are said where they are**, next to the field and connected to it, and the focus goes to the first one.
 - **Lists need no mouse.** Items are added, moved and removed with buttons that name the item. The focus goes along, and a removed item can be put back.
 - **The page stays still while you type.** What to check appears below its field, and a screen reader hears of it once.
 - **Status is never colour alone.** States have a name and a shape. In a comparison, removed text is struck through and added text is underlined.
 - **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
 - **The assistant** is a panel that opens with its button and closes with Escape, which gives the focus back to the button. On a narrow screen it takes the place of the page. Its answers are announced, and what you typed is kept while it is closed.
-- **Known limitation.** While a run executes, the number of finished steps is announced when it changes.
+- **Known limitations.** While a run executes, the number of finished steps is announced when it changes. On a phone the main pages are in a line below "Sign out". Browsers without the CSS property `reading-flow` go through them with the keyboard before it, not after it.
 
 ## The Streamlit app, the CLI and the API
 

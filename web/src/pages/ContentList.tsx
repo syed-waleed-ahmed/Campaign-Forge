@@ -136,7 +136,8 @@ export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
       <p className="hint">
         Started {moment(run.started_at)}
         {only && `, only for: ${only.title}`}. {usage}.
-        {taken > 0 && ` ${count(taken, "step was", "steps were")} taken over from earlier runs.`}
+        {taken > 0 && ` ${count(taken, "step was", "steps were")} taken over from earlier runs.`}{" "}
+        <Link to={`/runs/${run.id}`}>Details of this run</Link>
       </p>
       <Reason run={run} />
       <details open={!over}>

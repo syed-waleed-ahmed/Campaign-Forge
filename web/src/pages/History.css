@@ -1,0 +1,27 @@
+.history {
+  padding: 0;
+  list-style: none;
+}
+.history > li {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.history time {
+  color: var(--ink-soft);
+  font-size: var(--small);
+  line-height: 1.75;
+}
+.history blockquote {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 0.875rem;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--rule);
+}
+@media (width < 40rem) {
+  .history > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -127,8 +127,8 @@ class AssistantService:
     """One conversation per campaign and user.
 
     Args:
-        engine: Its router answers. Nothing else of it is used: the runs of the assistant are
-            kept in memory until they are over.
+        engine: Its router answers, and who listens to its events hears of these calls too.
+            The runs of the assistant are kept in memory until they are over.
         runs: Makes the service that runs an engine in the way of this process.
     """
 
@@ -146,7 +146,11 @@ class AssistantService:
         self._refine = refine
         self._store = store
         self._memory = InMemoryRunStore()
-        self.runs = runs(WorkflowEngine(assistant_registry(), engine.router, store=self._memory))
+        self.runs = runs(
+            WorkflowEngine(
+                assistant_registry(), engine.router, store=self._memory, events=engine.events
+            )
+        )
         self.runs.when_executed(self._finish)
         #: Between noting a question and starting its run, nobody may find it without one.
         self._starting = threading.RLock()

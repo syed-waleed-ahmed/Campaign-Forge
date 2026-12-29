@@ -65,6 +65,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
+| 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
 
 ---
 
@@ -792,7 +793,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **Versions.** Both make a new version, with the origin `refined` or `variation` and the instruction as its note. The version keeps the brief digest of the text it came from: one new email does not make the others follow a new brief.
   - **Edited meanwhile.** If there is a newer version when the change is finished, it is not added. It waits next to the options, with what it would change, and a person adds or drops it.
   - A request is a run of the campaign. So there is one run at a time, and it can be cancelled, paused and resumed. A failed or paused generation has to be resumed or cancelled first, because a new run takes its place. It is not added to the campaign history in the memory.
-  - **The next generation reads the changed text** (ADR-051). A person wanted these words, so they count as an edit: the steps after the text are written again from it. The run itself is marked in the database (`campaign_runs.one_text`). It is not one of the last 10 runs from which a generation takes steps over, or ten small changes would push the generation out.
+  - **The next generation reads the changed text** (ADR-051). A person wanted these words, so they count as an edit: the steps after the text are written again from it. The run itself is marked in the database (`campaign_runs.one_text`). It is not one of the last 10 runs from which a generation takes steps over, or ten small changes would push the generation out. The page Strategy leaves it out for the same reason. The page Runs lists it like any other run.
 - **Consequences.**
   - A request needs one model call when nothing has to be repaired, and at most four.
   - The marketing plan and the article are written in other ways and cannot be changed by a request. Neither can a text whose run file is gone.
@@ -812,7 +813,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **A new fact changes no text.** The proposal names a fact that is on the sheet, with its old and its new value. It cannot add or remove one. The texts keep the old value until the user replaces it on the page of the facts, one text at a time as in ADR-048.
   - **What it reads.** Code builds the prompt within 4,000 tokens, counted on the safe side: the brief, an overview with the dates and what is approved, the fact sheet with the texts that still have an older value, the texts that the question names or that is open, the last three questions with their answers, and a summary of the ones before. The summary comes with the answer, so it costs no call. All of it is framed as untrusted, earlier messages too. Only the new question is not.
   - **No invented numbers.** The prompt forbids results that are not in the data. Code also lists every number of the answer that the campaign does not have, and the app shows them under the answer.
-  - **Not a run of the campaign.** An answer is a run of one step with a budget of its own, so it can be stopped and it never takes the place of a generation. Its engine keeps runs in memory only: the conversation is in the database and in no run file.
+  - **Not a run of the campaign.** An answer is a run of one step with a budget of its own, so it can be stopped and it never takes the place of a generation. Its engine keeps runs in memory only: the conversation is in the database and in no run file. Its model calls are in the log like all others (ADR-063), without the question.
   - **Not in the library.** The agent is no step of a workflow, so it is in a registry of its own.
 - **Consequences.**
   - An answer needs one model call, at most three with a repair and a cut-off answer.
@@ -822,3 +823,21 @@ This file is an append-only log of the significant decisions behind Campaign For
   - When the server stops while it answers, the question stays and can be asked again. A second server on the same data sees by the lock of the run that it is still being answered (ADR-052).
   - Code cannot tell whether a proposal is what the user meant, or whether an instruction in the data led to it. The old and the new value are there to be read.
   - Finding the texts for a question is a comparison of words. A question that names none gets as many texts as fit.
+
+## ADR-063 Runs are observed through their record and the log, not through a new service
+
+- **Context.** To find out why a run was slow, expensive or broken, one had to open the Streamlit app or read a JSON file. The log of the API had no level, no redaction and nothing that joins a line to a request. OpenTelemetry has names for model calls, but on 2026-12-29 all of its GenAI conventions are still in development, and they moved to a repository of their own in the summer.
+- **Decision.**
+  - The events that a run record keeps are the only source. The log lines and the pages of a run both read them, so they cannot disagree, and there is no second store and no exporter.
+  - `CF_LOG_FORMAT=json` turns each event and each API request into one JSON object per line. The default stays text for people, without these extra lines.
+  - A model call uses the names of the conventions where one fits (`gen_ai.provider.name`, `gen_ai.response.model`, `gen_ai.usage.input_tokens` and others). What they have no name for, such as `retries`, has a plain name of ours. The keys in stored records stay as they are, so old records need no change.
+  - The page Strategy reads audience, market and positioning from the record too, from the newest run that has them. They get no versions and no editor: a person changes them at an approval, or with a new run. If a record was deleted, its research is gone, and the page says so.
+  - The page Settings only shows how the server is set. A key in `.env` stays where the operating system protects it, and a page that writes there would be a way to change it from a browser.
+  - A person can pause a run. The engine then starts no further step and keeps what is running, so nothing that was paid for is lost. It is a flag in the process that executes the run, like a cancel, and not a new state.
+  - A run of another server is shown as running, because its file lock says so (ADR-052), and only that server can pause or cancel it. The command line and the Streamlit app hold no lock. So a run without a campaign that no server executes is called "Interrupted, or runs elsewhere", and the app asks before it resumes one.
+  - A step that was taken over from an earlier run (ADR-051) names that run and is not counted as work of this one. The page Strategy names the run that found something out, not only the one that used it last.
+  - The server makes an id for each request. It is in the answer and in every log line of the request, also of the run that the request starts. An id from a client is ignored: a stranger's text does not belong in a log.
+- **Consequences.**
+  - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
+  - A record keeps its last 500 events. The log has all of them.
+  - There are no traces across services. The program is one process, so the run id and the request id say the same.

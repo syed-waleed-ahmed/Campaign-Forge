@@ -3,7 +3,7 @@ import { type Campaign, type Run, api } from "./client";
 import { keys } from "./queries";
 
 /** How often a page asks how far a run is (ADR-052). A hidden page does not ask. */
-const POLL_MS = 2000;
+export const FOLLOW_MS = 2000;
 
 /**
  * Follows the run of a campaign while it executes. An answer is small and holds only the run.
@@ -29,7 +29,7 @@ export function useRunProgress(campaign: Campaign | null) {
       return run;
     },
     enabled: campaign?.run?.running ?? false,
-    refetchInterval: POLL_MS,
+    refetchInterval: FOLLOW_MS,
     staleTime: 0,
     gcTime: 0,
   });

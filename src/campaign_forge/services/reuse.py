@@ -202,6 +202,18 @@ def _returns(
 # --------------------------------------------------------------------------- #
 def fields_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> dict[str, set[str]]:
     """For each output, the fields of the brief that it depends on, through every step."""
+    fields = fields_behind_steps(definition, registry)
+    return {
+        name: fields[source]
+        for name, (kind, source) in ((n, parse_ref(r)) for n, r in definition.outputs.items())
+        if kind == "step"
+    }
+
+
+def fields_behind_steps(
+    definition: WorkflowDefinition, registry: AgentRegistry
+) -> dict[str, set[str]]:
+    """The same for each step."""
     fields: dict[str, set[str]] = {}
     for step_id in definition.topological_order():
         step = definition.step(step_id)
@@ -214,11 +226,7 @@ def fields_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> di
             elif source == "brief":
                 read = declared.get(name)
                 fields[step_id] |= set(BriefDraft.model_fields if read is None else read)
-    return {
-        name: fields[source]
-        for name, (kind, source) in ((n, parse_ref(r)) for n, r in definition.outputs.items())
-        if kind == "step"
-    }
+    return fields
 
 
 def is_outdated(

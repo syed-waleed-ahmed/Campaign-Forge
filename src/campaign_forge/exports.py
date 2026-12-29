@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -28,9 +28,11 @@ from markdown_it.renderer import RendererHTML
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 
+from .agents.fields import prose
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
 from .domain.campaign import BriefDraft, ContentVersion
+from .domain.refine import OPTIONS_KIND, TextOptions
 from .orchestration.state import RunRecord
 
 SIMULATED_NOTICE = (
@@ -62,6 +64,8 @@ def artifact_markdown(artifact: Artifact) -> str:
     In order: the contract's ``to_markdown()``; a ``markdown`` or ``text`` field (reports
     and v1 text payloads); the contract's ``digest()``; a bullet list; JSON.
     """
+    if artifact.kind == OPTIONS_KIND:
+        return _options_markdown(artifact.as_model(TextOptions))
     model = MODELS_BY_KIND.get(artifact.kind)
     value: Any = artifact.as_model(model) if model is not None else None
     to_markdown = getattr(value, "to_markdown", None)
@@ -79,6 +83,19 @@ def artifact_markdown(artifact: Artifact) -> str:
         if isinstance(only, list) and all(isinstance(item, str) for item in only):
             return "\n".join(f"- {item}" for item in only)
     return "```json\n" + json.dumps(data, indent=2, ensure_ascii=True) + "\n```"
+
+
+def _options_markdown(found: TextOptions) -> str:
+    """Each option in full. It is a text, or a part with fields such as an email."""
+    parts = []
+    for number, option in enumerate(found.options, 1):
+        parts.append(f"### Option {number}")
+        fields = option if isinstance(option, Mapping) else {"": option}
+        for name, value in fields.items():
+            text = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
+            label = f"**{name.replace('_', ' ').capitalize()}:** " if name else ""
+            parts.append(label + prose(text))
+    return "\n\n".join(parts)
 
 
 def _title(record: RunRecord) -> str:
