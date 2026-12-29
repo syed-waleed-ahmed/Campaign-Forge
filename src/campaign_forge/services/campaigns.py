@@ -672,13 +672,13 @@ class CampaignService:
             CapacityError: if too many runs are executing. The campaign stays as it was.
         """
         last: CampaignRun | None = None
-        if after is not None:
-            last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
         run_id = new_run_id()
         linked = False
 
         def link() -> None:
-            nonlocal linked
+            nonlocal last, linked
+            if after is not None:
+                last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
             self._store.link_run(
                 scope,
                 campaign.id,
@@ -695,7 +695,7 @@ class CampaignService:
         except Exception:
             if linked:
                 self._store.unlink_run(scope, run_id)
-            if linked and after is not None and last is not None:  # it can go on after all
+            if after is not None and last is not None:  # a failed run can go on after all
                 self._store.adopt(
                     scope, last, (), status=after.run.status, settled=after.run.settled
                 )

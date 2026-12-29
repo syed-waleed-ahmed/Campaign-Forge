@@ -346,7 +346,7 @@ def test_a_run_that_never_started_can_be_repeated(
     """The process died between the note of the run and its first checkpoint."""
     first = _platform(tmp_path)
     campaign_id = _new(first)
-    monkeypatch.setattr(first.runs, "start", lambda *_, **__: "never")
+    monkeypatch.setattr(first.runs, "start", lambda *_, note, **__: note())
     first.campaigns.generate(ME, campaign_id, revision=1)
     first.close()
     second = _platform(tmp_path)
@@ -370,15 +370,18 @@ def test_a_server_at_capacity_leaves_the_campaign_as_it_was(live: Platform) -> N
     assert (after.run, after.campaign.status) == (None, before.campaign.status)
 
 
+@pytest.mark.parametrize("noted", [False, True])
 def test_a_refused_new_run_leaves_the_failed_one_as_it_was(
-    platform: Platform, monkeypatch: pytest.MonkeyPatch
+    platform: Platform, monkeypatch: pytest.MonkeyPatch, noted: bool
 ) -> None:
     """The failed run can still go on, and its texts are found also after a crash."""
     campaign_id = _new(platform)
     _fail(platform, ProviderAuthError("bad key", provider="fake"))
     failed = _generate(platform, campaign_id).run
 
-    def full(*_: Any, **__: Any) -> str:
+    def full(*_: Any, note: Callable[[], object], **__: Any) -> str:
+        if noted:
+            note()
         raise CapacityError("Too many runs.")
 
     with monkeypatch.context() as patch:

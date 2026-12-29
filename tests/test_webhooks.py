@@ -588,11 +588,25 @@ def test_the_log_is_read_in_pages_and_has_an_end(
     monkeypatch.setattr(deliveries, "MAX_DELIVERIES_PER_SCOPE", 4)
     with closing(Database(tmp_path / "log.db")) as database:
         store = DeliveryStore(database)
+        with database.write() as conn:  # the texts that are delivered
+            conn.executemany(
+                "INSERT INTO content_items VALUES (?, ?, ?, 'cmp-1', ?, 'content.ads@1', ?)",
+                [
+                    (f"item-{number}", scope.org_id, scope.user_id, str(number), NOW.isoformat())
+                    for number, scope in ((0, ME), (1, ME), (9, OTHER))
+                ],
+            )
 
         def add(n: int, scope: Scope = ME) -> Delivery:
             at = NOW + timedelta(seconds=n)
             return store.add(
-                scope, "cmp-1", f"item-{n % 2}", n, campaign_name="S", title="E", at=at
+                scope,
+                "cmp-1",
+                f"item-{9 if scope == OTHER else n % 2}",
+                n,
+                campaign_name="S",
+                title="E",
+                at=at,
             )
 
         def finish(n: int) -> None:

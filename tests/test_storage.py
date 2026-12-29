@@ -530,12 +530,12 @@ def test_another_tenant_sees_and_changes_nothing(store: CampaignStore) -> None:
     assert isinstance(run, CampaignRun)
     assert store.run(OTHER, "run-1") is None
     assert store.latest_run(OTHER, campaign.id) is None
-    assert store.versions(OTHER, item) == []
     calls: list[Any] = [
         lambda: store.get(OTHER, campaign.id),
         lambda: store.items(OTHER, campaign.id),
         lambda: store.item(OTHER, campaign.id, item.id),
         lambda: store.version(OTHER, item, 1),
+        lambda: store.versions(OTHER, item),
         lambda: store.link_run(OTHER, campaign.id, "run-2", revision=1, status="starting"),
         lambda: store.set_status(OTHER, campaign.id, CampaignStatus.PLANNED),
         lambda: store.adopt(
