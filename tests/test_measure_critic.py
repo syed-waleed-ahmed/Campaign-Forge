@@ -58,6 +58,18 @@ def test_the_result_counts_found_defects(scripts: Any) -> None:
     assert "same decision twice:    2 of 2" in result
 
 
+def test_the_critic_gets_the_brief_as_in_a_run(scripts: Any) -> None:
+    """The core copy is written without the channels, the ads with them."""
+    script = scripts("measure_critic")
+    brief, drafts = script.load()
+    fake = FakeProvider(_judge, name="groq")
+    router = ProviderRouter(_settings(provider="groq"), providers={"groq": fake})
+    script.measure(brief, script.choose(drafts, ["copy-good", "ads-good"]), router, rounds=1)
+    copy, ads = (request.messages[-1].content for request in fake.requests)
+    assert "calm and factual" in copy and "google ads" not in copy
+    assert "google ads" in ads
+
+
 def test_drafts_are_chosen_by_how_their_ids_begin(scripts: Any) -> None:
     script = scripts("measure_critic")
     _, drafts = script.load()

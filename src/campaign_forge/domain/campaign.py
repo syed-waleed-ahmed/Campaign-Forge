@@ -139,7 +139,7 @@ class ContentVersion(BaseModel):
     origin: VersionOrigin
     #: The brief it was written from (:meth:`BriefDraft.digest`).
     brief_digest: str
-    #: The run that generated it.
+    #: The run that generated it, or brought an older version back.
     run_id: str | None = None
     #: The offline demo wrote it, or the text it was edited or restored from.
     simulated: bool = False

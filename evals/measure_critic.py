@@ -35,6 +35,7 @@ from campaign_forge.domain import Artifact, ProducedBy, ReviewResult
 from campaign_forge.exceptions import CampaignForgeError, QuotaExhaustedError, RateLimitedError
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import default_registry
+from campaign_forge.orchestration.reuse import visible
 from campaign_forge.providers import ProviderRouter
 
 DRAFTS = Path(__file__).with_name("critic_drafts.json")
@@ -123,11 +124,11 @@ def subject_of(draft: Draft, router: ProviderRouter) -> Artifact:
 
 def judge(draft: Draft, number: int, brief: CampaignBrief, router: ProviderRouter) -> Verdict:
     ctx = RunContext.create(router)
-    inputs = {
-        "subject": subject_of(draft, router),
-        "brief": Artifact.from_model(BRIEF_KIND, brief, produced_by=ProducedBy(agent_id="user")),
-    }
-    artifact = CriticAgent().run(inputs, ctx).artifact
+    whole = Artifact.from_model(BRIEF_KIND, brief, produced_by=ProducedBy(agent_id="user"))
+    # As in a run, the critic sees of the brief what the writer was given.
+    writer = default_registry().spec(draft.writer)
+    given = visible(CriticAgent.spec, {"brief": whole}, within=writer)
+    artifact = CriticAgent().run({"subject": subject_of(draft, router), **given}, ctx).artifact
     review = artifact.as_model(ReviewResult)
     said = " | ".join([*review.issues, review.instructions])
     used = ctx.budget.snapshot()

@@ -88,4 +88,20 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        3,
+        "the brief of every run, and custom workflows",
+        (
+            # NULL for runs from before this change.
+            "ALTER TABLE campaign_runs ADD COLUMN brief_json TEXT",
+            """CREATE TABLE custom_workflows (
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                id TEXT NOT NULL,
+                definition_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (org_id, user_id, id)
+            )""",
+        ),
+    ),
 )

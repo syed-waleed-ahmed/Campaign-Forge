@@ -43,6 +43,7 @@ from campaign_forge.exceptions import AgentError
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import default_registry
 from campaign_forge.orchestration.planner import LLMPlanner
+from campaign_forge.orchestration.reuse import visible
 from campaign_forge.orchestration.templates import TemplateInfo, classic_campaign
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 from campaign_forge.providers.structured import repair_instruction
@@ -176,7 +177,8 @@ def _render(agent: Any, inputs: Mapping[str, Artifact], *, bad: bool, tools: boo
     ctx = RunContext.create(_router(fake))
     ctx.tools = ToolBox([_Search()]) if tools else None
     try:
-        agent().run(inputs, ctx)
+        # As in a run: of the brief, an agent gets only the fields that it declares.
+        agent().run({**inputs, **visible(agent.spec, inputs)}, ctx)
     except AgentError:
         if fake.requests:
             raise

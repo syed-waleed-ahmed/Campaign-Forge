@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from campaign_forge import agents
-from campaign_forge.agents.library import common, critic, evidence
+from campaign_forge.agents.library import MarketResearchAgent, common, critic, evidence
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.models import CampaignBrief
 from campaign_forge.security import untrusted
@@ -104,6 +104,19 @@ def test_a_change_in_a_shared_function_is_seen(
     prompts.cache_clear()
     try:
         assert prompts()["social_media"].as_file() != before
+    finally:
+        prompts.cache_clear()
+
+
+def test_a_change_of_the_declared_fields_is_seen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The engine leaves the other fields of the brief out, so they are not in the prompt."""
+    agent = MarketResearchAgent
+    before = prompts()[agent.spec.id].as_file()
+    inputs = tuple(common.BRIEF if i.name == "brief" else i for i in agent.spec.inputs)
+    monkeypatch.setattr(agent, "spec", agent.spec.model_copy(update={"inputs": inputs}))
+    prompts.cache_clear()
+    try:
+        assert prompts()[agent.spec.id].as_file() != before
     finally:
         prompts.cache_clear()
 

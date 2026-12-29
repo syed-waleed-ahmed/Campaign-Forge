@@ -22,6 +22,7 @@ from campaign_forge.exceptions import (
     TruncatedResponseError,
 )
 from campaign_forge.orchestration import (
+    Reuse,
     ReviewSpec,
     RunResult,
     RunStatus,
@@ -118,6 +119,23 @@ def test_a_revision_that_cannot_be_written_does_not_cost_the_first_version() -> 
     result = _run(_critic(0.5), write)
     assert result.ok and _text(result) == "first"
     assert result.record.steps["w"].review_score == 0.5
+
+
+def test_a_later_run_takes_the_text_over_and_still_says_that_it_was_not_reviewed() -> None:
+    writer = make_agent("writer", feedback=True, behaviour=lambda *_: "first")
+    review = ReviewSpec(critic="critic", threshold=0.8, max_revisions=1)
+    flow = workflow(step("w", "writer", review=review))
+    engine, _ = make_engine(writer, _critic(CUT, 0.9))
+    first = engine.start(flow, topic()).record
+    second = engine.start(flow, topic(), reuse=Reuse.of([first])).record
+    third = engine.start(flow, topic(), reuse=Reuse.of([second])).record
+    for record in (second, third):
+        state = record.steps["w"]
+        assert state.detail == f"taken over from {first.run_id}, not reviewed"
+        assert state.review_score is None and state.notes == first.steps["w"].notes
+    # Who asks for the text again gets one with a review.
+    again = engine.start(flow, topic(), reuse=Reuse.of([third], only="w")).record.steps["w"]
+    assert again.reused_from is None and again.review_score == 0.9 and again.detail is None
 
 
 @pytest.mark.parametrize(

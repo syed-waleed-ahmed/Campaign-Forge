@@ -26,7 +26,7 @@ version            semantic version of the agent
 prompt_version     raised on every prompt change; a test compares the prompts
 category           research | strategy | content | seo | creative | analytics | quality | synthesis
 capabilities       tags shown in the catalog
-inputs             named artifact kinds, required or optional
+inputs             named artifact kinds, required or optional, with the fields that are read
 output_kind        artifact kind; its Pydantic model is in campaign_forge.agents.schemas
 allowed_tools      tool allowlist (default: none)
 model_class        small | standard | strong

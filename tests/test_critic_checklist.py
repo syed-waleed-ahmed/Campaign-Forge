@@ -16,7 +16,7 @@ from campaign_forge.agents.library.critic import (
     checked,
     review_score,
 )
-from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
+from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND, PLAN_KIND
 from campaign_forge.core.agent import AgentOutput
 from campaign_forge.domain import ReviewResult
 from campaign_forge.domain.review import REVIEW_KIND, ReviewAnswer
@@ -70,6 +70,32 @@ def test_every_reviewed_kind_of_text_has_its_own_questions() -> None:
     }
     assert reviewed and reviewed <= set(CHECKLISTS)
     assert checklist_for("x.y@1") == DEFAULT_CHECKLIST
+
+
+def test_nobody_is_asked_about_a_part_of_the_brief_that_the_writer_never_got() -> None:
+    """A marketing plan is written without the tone, and the critic gets no tone either."""
+    asked = checklist_for(PLAN_KIND, {"product_name", "goal", "channels"})
+    assert [q for q in DEFAULT_CHECKLIST if q not in asked] == [
+        q for q in DEFAULT_CHECKLIST if "tone" in q.text
+    ]
+    assert checklist_for(PLAN_KIND, {"goal", "tone"}) == DEFAULT_CHECKLIST
+
+    registry = default_registry()
+    for spec in registry.specs():
+        for item in spec.inputs:
+            if item.name == "brief" and item.fields is not None and "tone" not in item.fields:
+                questions = checklist_for(spec.output_kind, item.fields)
+                assert not any(" tone" in q.text for q in questions), spec.id
+
+
+def test_the_critic_leaves_out_the_question_that_nobody_can_answer() -> None:
+    plan = artifact(PLAN_KIND, offline_answer("marketing_strategist"))
+    brief = artifact(BRIEF_KIND, BRIEF)
+    part = {name: value for name, value in brief.data.items() if name != "tone"}
+    for given, asks in ((brief, True), (brief.model_copy(update={"data": part}), False)):
+        ctx, fake = run_context()
+        CriticAgent().run({"subject": plan, "brief": given}, ctx)
+        assert ("in the tone that" in fake.requests[0].messages[-1].content) is asks
 
 
 @pytest.mark.parametrize("kind", [*CHECKLISTS, "x.y@1"])

@@ -179,7 +179,7 @@ class CriticAgent:
         brief = brief_of(inputs) if "brief" in inputs else None
         checks = check_artifact(subject, brief)
         failures = critical_failures(checks)
-        questions = checklist_for(subject.kind)
+        questions = checklist_for(subject.kind, inputs["brief"].data if brief else None)
         text = rendered(subject) or digest(subject)
         name = "work under review"
         fitted, cuts = fit_texts({name: text}, MAX_REVIEW_CHARS)

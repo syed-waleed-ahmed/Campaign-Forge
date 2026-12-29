@@ -495,6 +495,7 @@
           "workflows"
         ],
         "summary": "List Workflows",
+        "description": "The built-in workflows and your own.\n\nA workflow of yours can stop being valid, for example when a plugin is removed. It is\nthen not listed. The header `X-Invalid-Workflows` has the ids of such workflows, and\n`GET /workflows/{id}` says what is wrong.",
         "operationId": "list_workflows_api_v1_workflows_get",
         "responses": {
           "200": {
@@ -603,7 +604,7 @@
           "workflows"
         ],
         "summary": "Create Workflow",
-        "description": "Store a custom workflow for this key, validated against the agent registry.",
+        "description": "Store a custom workflow for this key, validated against the agent registry.\n\nOne of yours with the same id is replaced.",
         "operationId": "create_workflow_api_v1_workflows_post",
         "requestBody": {
           "content": {
@@ -747,6 +748,115 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including resources owned by another key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the run's state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, edit or workflow definition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Delete Workflow",
+        "description": "Delete a workflow of yours. Its runs stay.",
+        "operationId": "delete_workflow_api_v1_workflows__workflow_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workflow Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "400": {
             "description": "Bad request",
@@ -2689,7 +2799,7 @@
           "campaigns"
         ],
         "summary": "Update Campaign",
-        "description": "Change a campaign. Content that answers another brief is then `outdated`.",
+        "description": "Change a campaign. Content that depends on a changed field is then `outdated`.",
         "operationId": "update_campaign_api_v2_campaigns__campaign_id__patch",
         "security": [
           {
@@ -2830,7 +2940,7 @@
           "campaigns"
         ],
         "summary": "Get Plan",
-        "description": "What generating would do and use. Needs a complete brief; costs no model call.",
+        "description": "What generating would do and use. Needs a complete brief; costs no model call.\n\nSteps of earlier runs that still hold are `taken_over` and cost nothing.",
         "operationId": "get_plan_api_v2_campaigns__campaign_id__plan_get",
         "security": [
           {
@@ -2849,6 +2959,37 @@
               "type": "string",
               "title": "Campaign Id"
             }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Take nothing over from earlier runs.",
+              "default": false,
+              "title": "Fresh"
+            },
+            "description": "Take nothing over from earlier runs."
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name of the one text to write again.",
+              "title": "Only"
+            },
+            "description": "The name of the one text to write again."
           }
         ],
         "responses": {
@@ -4418,6 +4559,137 @@
           }
         }
       }
+    },
+    "/api/v2/campaigns/{campaign_id}/run": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Run",
+        "description": "The last run, without the brief and the texts: the light way to follow it.\n\nAsk every 2 seconds while `running` is true. When `texts` has grown or the run has\nstopped, read the campaign again. Every answer is the whole state, so an answer that got\nlost needs no repair.",
+        "operationId": "get_run_api_v2_campaigns__campaign_id__run_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5230,7 +5502,7 @@
           "outdated": {
             "type": "integer",
             "title": "Outdated",
-            "description": "Items written from another brief than the current one."
+            "description": "Items that depend on something the brief has changed."
           },
           "created_at": {
             "type": "string",
@@ -6274,6 +6546,38 @@
             "minimum": 1.0,
             "title": "Revision",
             "description": "The revision whose plan you approve."
+          },
+          "fresh": {
+            "type": "boolean",
+            "title": "Fresh",
+            "description": "Take nothing over from earlier runs.",
+            "default": false
+          },
+          "only": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only",
+            "description": "The name of the one text to write again."
+          },
+          "expected_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Calls",
+            "description": "What the plan said. If the run would now need another number: 409."
           }
         },
         "additionalProperties": false,
@@ -6376,7 +6680,7 @@
           },
           "deliverables": {
             "items": {
-              "$ref": "#/components/schemas/DeliverableInfo"
+              "$ref": "#/components/schemas/PlannedTextInfo"
             },
             "type": "array",
             "title": "Deliverables"
@@ -6385,6 +6689,16 @@
             "type": "integer",
             "title": "Expected Calls",
             "description": "Model calls if no text needs a revision."
+          },
+          "all_calls": {
+            "type": "integer",
+            "title": "All Calls",
+            "description": "The same if nothing is taken over from earlier runs."
+          },
+          "up_to_date": {
+            "type": "boolean",
+            "title": "Up To Date",
+            "description": "Every text fits the brief. Generating gets 409."
           },
           "max_calls": {
             "type": "integer",
@@ -6421,6 +6735,8 @@
           "steps",
           "deliverables",
           "expected_calls",
+          "all_calls",
+          "up_to_date",
           "max_calls",
           "max_tokens",
           "provider",
@@ -6451,10 +6767,28 @@
             "type": "string",
             "enum": [
               "runs",
+              "taken_over",
               "skipped",
-              "not_needed"
+              "not_needed",
+              "left_out"
             ],
             "title": "Status"
+          },
+          "taken_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier run that did this step."
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "A person edited the result. Later steps read their text."
           }
         },
         "type": "object",
@@ -6463,9 +6797,51 @@
           "name",
           "description",
           "optional",
-          "status"
+          "status",
+          "taken_from",
+          "edited"
         ],
         "title": "PlanStep"
+      },
+      "PlannedTextInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "written",
+              "kept",
+              "returns"
+            ],
+            "title": "Change",
+            "description": "`returns`: an older version fits the brief again and becomes the newest."
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "The newest version is a person's. It is never deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "title",
+          "change",
+          "edited"
+        ],
+        "title": "PlannedTextInfo"
       },
       "ProblemInfo": {
         "properties": {
@@ -6686,6 +7062,14 @@
             "type": "boolean",
             "title": "Usage Complete"
           },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Texts",
+            "description": "The names of the texts that are finished so far."
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/RunStep"
@@ -6709,9 +7093,29 @@
           "llm_calls",
           "total_tokens",
           "usage_complete",
+          "texts",
           "steps"
         ],
         "title": "RunInfo"
+      },
+      "RunReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at"
+        ],
+        "title": "RunReference"
       },
       "RunRequest": {
         "properties": {
@@ -6830,6 +7234,17 @@
               }
             ],
             "title": "Error"
+          },
+          "taken_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier run that did this step."
           }
         },
         "type": "object",
@@ -6838,7 +7253,8 @@
           "name",
           "status",
           "detail",
-          "error"
+          "error",
+          "taken_from"
         ],
         "title": "RunStep"
       },

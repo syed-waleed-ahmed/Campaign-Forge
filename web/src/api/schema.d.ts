@@ -102,12 +102,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Workflows */
+        /**
+         * List Workflows
+         * @description The built-in workflows and your own.
+         *
+         *     A workflow of yours can stop being valid, for example when a plugin is removed. It is
+         *     then not listed. The header `X-Invalid-Workflows` has the ids of such workflows, and
+         *     `GET /workflows/{id}` says what is wrong.
+         */
         get: operations["list_workflows_api_v1_workflows_get"];
         put?: never;
         /**
          * Create Workflow
          * @description Store a custom workflow for this key, validated against the agent registry.
+         *
+         *     One of yours with the same id is replaced.
          */
         post: operations["create_workflow_api_v1_workflows_post"];
         delete?: never;
@@ -127,7 +136,11 @@ export interface paths {
         get: operations["get_workflow_api_v1_workflows__workflow_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Workflow
+         * @description Delete a workflow of yours. Its runs stay.
+         */
+        delete: operations["delete_workflow_api_v1_workflows__workflow_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -378,7 +391,7 @@ export interface paths {
         head?: never;
         /**
          * Update Campaign
-         * @description Change a campaign. Content that answers another brief is then `outdated`.
+         * @description Change a campaign. Content that depends on a changed field is then `outdated`.
          */
         patch: operations["update_campaign_api_v2_campaigns__campaign_id__patch"];
         trace?: never;
@@ -393,6 +406,8 @@ export interface paths {
         /**
          * Get Plan
          * @description What generating would do and use. Needs a complete brief; costs no model call.
+         *
+         *     Steps of earlier runs that still hold are `taken_over` and cost nothing.
          */
         get: operations["get_plan_api_v2_campaigns__campaign_id__plan_get"];
         put?: never;
@@ -581,6 +596,30 @@ export interface paths {
          * @description What changed between two versions, field by field and word by word.
          */
         get: operations["compare_api_v2_campaigns__campaign_id__content__content_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description The last run, without the brief and the texts: the light way to follow it.
+         *
+         *     Ask every 2 seconds while `running` is true. When `texts` has grown or the run has
+         *     stopped, read the campaign again. Every answer is the whole state, so an answer that got
+         *     lost needs no repair.
+         */
+        get: operations["get_run_api_v2_campaigns__campaign_id__run_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -938,7 +977,7 @@ export interface components {
             items: number;
             /**
              * Outdated
-             * @description Items written from another brief than the current one.
+             * @description Items that depend on something the brief has changed.
              */
             outdated: number;
             /**
@@ -1365,6 +1404,22 @@ export interface components {
              * @description The revision whose plan you approve.
              */
             revision: number;
+            /**
+             * Fresh
+             * @description Take nothing over from earlier runs.
+             * @default false
+             */
+            fresh: boolean;
+            /**
+             * Only
+             * @description The name of the one text to write again.
+             */
+            only?: string | null;
+            /**
+             * Expected Calls
+             * @description What the plan said. If the run would now need another number: 409.
+             */
+            expected_calls?: number | null;
         };
         /** Health */
         Health: {
@@ -1423,12 +1478,22 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["PlanStep"][];
             /** Deliverables */
-            deliverables: components["schemas"]["DeliverableInfo"][];
+            deliverables: components["schemas"]["PlannedTextInfo"][];
             /**
              * Expected Calls
              * @description Model calls if no text needs a revision.
              */
             expected_calls: number;
+            /**
+             * All Calls
+             * @description The same if nothing is taken over from earlier runs.
+             */
+            all_calls: number;
+            /**
+             * Up To Date
+             * @description Every text fits the brief. Generating gets 409.
+             */
+            up_to_date: boolean;
             /**
              * Max Calls
              * @description The run pauses here.
@@ -1457,7 +1522,34 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "runs" | "skipped" | "not_needed";
+            status: "runs" | "taken_over" | "skipped" | "not_needed" | "left_out";
+            /** @description The earlier run that did this step. */
+            taken_from: components["schemas"]["RunReference"] | null;
+            /**
+             * Edited
+             * @description A person edited the result. Later steps read their text.
+             */
+            edited: boolean;
+        };
+        /** PlannedTextInfo */
+        PlannedTextInfo: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /**
+             * Change
+             * @description `returns`: an older version fits the brief again and becomes the newest.
+             * @enum {string}
+             */
+            change: "written" | "kept" | "returns";
+            /**
+             * Edited
+             * @description The newest version is a person's. It is never deleted.
+             */
+            edited: boolean;
         };
         /** ProblemInfo */
         ProblemInfo: {
@@ -1558,8 +1650,23 @@ export interface components {
             total_tokens: number;
             /** Usage Complete */
             usage_complete: boolean;
+            /**
+             * Texts
+             * @description The names of the texts that are finished so far.
+             */
+            texts: string[];
             /** Steps */
             steps: components["schemas"]["RunStep"][];
+        };
+        /** RunReference */
+        RunReference: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /**
          * RunRequest
@@ -1598,6 +1705,8 @@ export interface components {
             detail: string | null;
             /** Error */
             error: string | null;
+            /** @description The earlier run that did this step. */
+            taken_from: components["schemas"]["RunReference"] | null;
         };
         /** SessionInfo */
         SessionInfo: {
@@ -2515,6 +2624,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkflowDetail"];
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including resources owned by another key) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict with the run's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, edit or workflow definition */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_workflow_api_v1_workflows__workflow_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -4173,7 +4374,12 @@ export interface operations {
     };
     get_plan_api_v2_campaigns__campaign_id__plan_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Take nothing over from earlier runs. */
+                fresh?: boolean;
+                /** @description The name of the one text to write again. */
+                only?: string | null;
+            };
             header?: never;
             path: {
                 campaign_id: string;
@@ -5250,6 +5456,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief or invalid edit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_run_api_v2_campaigns__campaign_id__run_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"];
                 };
             };
             /** @description Bad request */

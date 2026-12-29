@@ -31,7 +31,7 @@ from ..schemas import (
     ToneVerdict,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITH_TONE,
     CUT_NOTICE,
     OPTIONAL_AUDIENCE,
     StructuredAgent,
@@ -63,7 +63,7 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, OPTIONAL_AUDIENCE),
+        inputs=(BRIEF_WITH_TONE, OPTIONAL_AUDIENCE),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),

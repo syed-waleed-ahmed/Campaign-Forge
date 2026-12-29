@@ -53,7 +53,7 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 | 2026-12-29 | The same questions at Groq | `qwen/qwen3.8-27b` for ads and emails, `openai/gpt-oss-120b` for the core copy | 9 drafts, 1 round, 12 requests | `qwen`: 5 of 5 judged as intended. `gpt-oss`: 2 of 4, and 2 without a review, because the tokens ran out. Changed since, and not measured again yet. |
 | 2026-12-29 | Does a JSON Schema that the provider enforces save repairs? ([ADR-060](DECISIONS.md)) | Gemini | 8 agents, 1 brief, 13 results each way, 40 requests | Repairs: 0 with the schema, 2 without. Tokens: 13,064 and 16,604. No schema was refused. [Report](benchmarks/2026-12-29-structured-output-gemini-live.json) |
 
-The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect.
+The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051).
 
 ## What the numbers do and do not show
 
