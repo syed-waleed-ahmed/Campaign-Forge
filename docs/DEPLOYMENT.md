@@ -5,7 +5,7 @@ Campaign Forge runs in three places. Each runs on free tiers only.
 | Target | What runs | How it is checked |
 | --- | --- | --- |
 | **Streamlit Community Cloud** | The web app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
-| **Your machine** | The CLI, the web app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.10-3.13 |
+| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.10-3.13, and the campaign app in a browser |
 | **Docker** | The HTTP API with SQLite on a volume | CI builds the image, starts it and calls it on every push |
 
 The hosting choices and their limits were checked against each provider's own documentation ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting)). The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md#deployment).
@@ -17,7 +17,7 @@ flowchart LR
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
     LIVE --> GROQ[("Groq free tier")]
-    DEV["Your machine"] --> CLI["CLI and web app"]
+    DEV["Your machine"] --> CLI["CLI, campaign app,<br/>Streamlit app"]
     DEV --> DOCKER["Docker: FastAPI + SQLite<br/>127.0.0.1:8000"]
 ```
 
@@ -109,7 +109,19 @@ cp .env.example .env                                  # add GROQ_API_KEY for liv
 | `campaign-forge execute full-campaign --brief brief.json` | One workflow from the CLI, checkpointed and resumable |
 | `CF_PROVIDER=fake campaign-forge execute full-campaign --brief brief.json` | The same with no key: simulated output, labeled as such |
 
-Local mode is also where live benchmarks run (`campaign-forge bench ...`). The quota is then your own.
+**The campaign app** has to be built once, and again after an update, with [Node.js](https://nodejs.org/) 22.22 or newer. The app itself needs no Node.js.
+
+```bash
+cd web && npm ci && npm run build && cd ..
+campaign-forge serve                                  # with CF_PROVIDER=fake: simulated, no key
+```
+
+- The command prints a link. Open it to sign in; it works once, and the browser stays signed in for a week.
+- It listens on 127.0.0.1 only and uses the same campaigns, brands and runs as the command line.
+- To let other people in, run `python -m campaign_forge.api` with `CF_API_KEYS` behind a TLS proxy. It serves the app at `/`, and everyone signs in with a key.
+- The first start after an update from 2.1 adds tables to `CF_MEMORY_DB`. It first writes a copy next to the file, named `campaign_forge.db.v0-<time>.bak`.
+
+Local mode of the Streamlit app is also where live benchmarks run (`campaign-forge bench ...`). The quota is then your own.
 
 ## The HTTP API in Docker
 
@@ -121,6 +133,7 @@ curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/st
 - The container runs as a non-root user and has a health check. Runs and memory live in SQLite on the `forge-data` volume.
 - Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine, and set `FORWARDED_ALLOW_IPS` to the proxy's address: the limit on wrong API keys counts by client address.
 - Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, the API is key-free and simulated. CI uses that mode for its smoke test.
+- The image has the API only. It does not contain the campaign app yet.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
 
 ## Secrets checklist

@@ -27,8 +27,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
 
+### Changed
+
+- The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
+- `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
+
 ### Added
 
+- **Campaigns.** A campaign keeps its brief, its runs and every version of its texts. The brief can have gaps and is saved while you write. You see the plan, with its steps and model calls, and approve it before anything is generated. Generating, editing and restoring add versions; none is ever changed. A change that started from an older state is refused instead of overwriting the newer one ([ADR-041](docs/DECISIONS.md)).
+- **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for emails with their limits, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
+- `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
+- `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.

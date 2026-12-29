@@ -4,19 +4,30 @@ Campaign Forge should be usable by everyone who wants to try it. This page says 
 
 ## Supported environments
 
-- **Web app** (the public demo and `streamlit run app/streamlit_app.py`): current desktop versions of Chrome, Edge, Firefox and Safari. The app is built on [Streamlit](https://streamlit.io/), so keyboard navigation, focus handling and screen-reader support are largely Streamlit's own.
+- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide.
+- **Streamlit app** (the public demo and `streamlit run app/streamlit_app.py`): current desktop versions of Chrome, Edge, Firefox and Safari. The app is built on [Streamlit](https://streamlit.io/), so keyboard navigation, focus handling and screen-reader support are largely Streamlit's own.
 - **CLI:** any terminal. Output is plain text and Markdown. `--json` gives machine-readable output for other tools, including screen-reader workflows.
 - **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`openapi.json`](openapi.json).
 
-## What is in place
+## The campaign app
+
+It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark theme and runs [axe](https://github.com/dequelabs/axe-core) on it. A program finds only a part of the possible barriers. No test with people who use assistive technology was made.
+
+- **Everything works with the keyboard**, with a visible focus. A new page gets the focus, there is a link to skip the header, and Ctrl+S (Cmd+S) saves an edited text.
+- **Problems are said where they are**, next to the field and connected to it, and the focus goes to the first one.
+- **Status is never colour alone.** States have a name and a shape. In a comparison, removed text is struck through and added text is underlined.
+- **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
+- **Known limitation.** While a run executes, the number of finished steps is announced when it changes.
+
+## The Streamlit app, the CLI and the API
 
 - **Charts are never the only source.** Every workflow graph (the plan preview and the Run Inspector) has a table next to it that lists every step, its agent, status, tries, review score and timing.
 - **Text in text form.** Results are Markdown text, and download as Markdown, JSON or HTML. None of the content is an image.
 - **Status is never colour alone.** Run and step states are written out ("succeeded", "failed", "waiting for approval"), not only coloured. In the workflow graph each state also has its own mark: filled when finished, a thick outline while running, a double outline while waiting for approval, a red outline when failed, dashed when skipped. A caption under the graph says what the marks mean.
 - **Contrast.** The app has a light and a dark theme and follows the system setting (the app menu at the top right switches it). In both, every text colour the theme sets holds at least 4.5:1 against the surface it sits on, and control borders and the focus colour at least 3:1; the two exceptions Streamlit imposes are listed below. The workflow graph is drawn on its own light sheet in both themes: its text holds at least 4.5:1, and its outlines and arrows at least 3:1.
-- **Read-only alternatives.** Everything the web app does is also available from the CLI and the API.
+- **Read-only alternatives.** Everything the Streamlit app does is also available from the CLI and the API.
 
-## Known limitations
+## Known limitations of the Streamlit app
 
 - **The workflow graphs** are drawn pictures. Each has a short text alternative (the workflow, its steps in order and, for a run, how many finished or were skipped), and the step table next to it carries the detail. On a phone the graph is scaled to the screen width and its labels are small; the full-screen button enlarges it, and the table reads at full size.
 - **Data tables** are Streamlit's interactive grid, which can be hard to navigate with a screen reader. The downloads (Markdown, JSON, HTML) contain the same data.

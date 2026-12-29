@@ -43,9 +43,11 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 ```mermaid
 flowchart LR
     Visitor["Visitor"] --> UI["Streamlit app"]
+    Marketer["Marketer"] --> WEB["Campaign app<br/>(React)"]
+    WEB --> API
     Dev["Developer or host system"] --> LIB["Python library"]
     Dev --> CLI["CLI"]
-    Integrator["Integrator"] --> API["FastAPI service<br/>(local or Docker)"]
+    Integrator["Integrator"] --> API["FastAPI service"]
 
     UI --> CORE
     LIB --> CORE
@@ -67,9 +69,10 @@ flowchart LR
 | Python library | Developers who embed the engine | Anywhere |
 | CLI (`campaign-forge`) | Developers, automation, CI | Local |
 | Streamlit app | Public demo, end users | Streamlit Community Cloud, or local |
-| FastAPI service | Integrators | Local or Docker |
+| Campaign app (`campaign-forge serve`) | Marketers who work on campaigns over time | Local, or any server that runs the API |
+| FastAPI service | Integrators, and the campaign app | Local or Docker |
 
-None of them contains business logic. The Streamlit app calls the core in-process, not through the API (ADR-006): free hosts run a single process, and an HTTP hop there would add a second moving part without benefit.
+None of them contains business logic. The Streamlit app calls the core in-process, not through the API (ADR-006): free hosts run a single process, and an HTTP hop there would add a second moving part without benefit. The campaign app is a browser app, so it uses the API like any other client (ADR-044).
 
 ## Layers
 
@@ -77,11 +80,11 @@ Imports point downward only: a module may import from its own layer or a lower o
 
 | Layer | Modules in `campaign_forge` | Contents |
 | --- | --- | --- |
-| 6 Interfaces | `cli*`, `ui`, `api` | Command line, web app, HTTP service |
-| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; background runs, catalog, live-mode limits, Evaluation Lab; the 1.x facade; Markdown, JSON and HTML renderers |
+| 6 Interfaces | `cli*`, `ui`, `api` | Command line, Streamlit app, HTTP service. The campaign app is in `web/`, outside the package; its build goes to `web_dist`. |
+| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the 1.x facade; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
-| 2 Capabilities | `providers`, `tools`, `memory`, `llm` | Model providers and routing; search and fetching; SQLite memory |
+| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions and their migrations |
 | 1 Configuration | `config`, `loaders` | Settings, reading of user files |
 | 0 Domain and security | `domain`, `models`, `security`, `parsing`, `exceptions`, `logging_config` | Artifacts, claims, evidence, scope; framing, redaction, URL safety; the exception hierarchy |
 
@@ -127,6 +130,17 @@ Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in 
 - retries and a timeout.
 
 `after` only orders steps: a step waits until the named steps finish, whatever their outcome. An input binding is a data dependency: if a required input's source did not succeed, the step is skipped; an optional input is left out. Built-in templates are written in Python, and user workflows are JSON (ADR-015).
+
+**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited or restored. Versions are only ever added. A version keeps a digest of the brief it was written from, so the app can mark a text that answers an older brief.
+
+```mermaid
+flowchart LR
+    B["Brief<br/>draft, saved with a revision"] --> P["Plan<br/>dry run on the offline responder"]
+    P -->|"a person approves<br/>this revision"| R["Run<br/>engine and checkpoints"]
+    R -->|"outputs, taken over once"| V["Content item<br/>version 1, 2, 3 ..."]
+    V -->|"edit or restore,<br/>based on the newest version"| V
+    V --> X["Export<br/>newest versions"]
+```
 
 ## Orchestration engine
 
@@ -267,6 +281,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | --- | --- | --- |
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
+| `CampaignStore`, `SessionStore` | Campaigns, content versions and browser sessions, in the same file as the memory | SQLite |
 
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
@@ -275,13 +290,15 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 - A run is saved when a step, an event or its usage changed, not while it waits for a model.
 - A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.
 - The memory database reports a locked, full or damaged file as `MemoryStoreError`. A finished run stays finished when its history cannot be written.
+- The campaign tables come with numbered migrations. They run in one transaction, after a copy of the file was written next to it (ADR-042).
 - A Postgres store is deferred until it can be tested against a real database (ADR-031).
 
 ## Interfaces
 
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
-- **Web app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
-- **HTTP API.** `/api/v1` with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
+- **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
+- **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
+- **Campaign app.** The brief, the plan and its approval, the run, and the texts with their editor, versions, comparison and export. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
 ## The 1.x pipeline
@@ -310,7 +327,7 @@ Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no ea
 
 ## Testing and evaluation
 
-The test suite is offline: providers are faked, HTTP is mocked, and the Streamlit pages run headlessly with `AppTest`. The evaluation suite (`evals/`, `campaign-forge bench` and the Evaluation Lab) runs workflows over a corpus of briefs and an injection set, and scores each result with the same deterministic checks the critic uses. It runs offline in CI against stored baselines, or live against a provider ([BENCHMARKS.md](BENCHMARKS.md)).
+The test suite is offline: providers are faked, HTTP is mocked, and the Streamlit pages run headlessly with `AppTest`. The campaign app has component tests, and browser tests that go through the whole path against the real server with the offline demo, with an accessibility check of every page. The evaluation suite (`evals/`, `campaign-forge bench` and the Evaluation Lab) runs workflows over a corpus of briefs and an injection set, and scores each result with the same deterministic checks the critic uses. It runs offline in CI against stored baselines, or live against a provider ([BENCHMARKS.md](BENCHMARKS.md)).
 
 ## Deployment
 
@@ -321,7 +338,7 @@ flowchart LR
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode (ADR-037)<br/>owner's or visitor's key,<br/>capped"]
     LIVE --> LLM2[("Groq free tier")]
-    DEV["Local or Docker"] --> CLI3["CLI and web app"]
+    DEV["Local or Docker"] --> CLI3["CLI, Streamlit app, campaign app"]
     DEV --> API3["FastAPI and SQLite"]
 ```
 

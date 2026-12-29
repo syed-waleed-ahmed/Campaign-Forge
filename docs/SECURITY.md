@@ -25,7 +25,7 @@ The threat model of Campaign Forge and the controls for each threat. To report a
 ## Threat actors and entry points
 
 - **Actors:** anonymous public-demo visitors; authenticated API clients; content authors whose web pages are fetched as research material (indirect injection); the supply chain (dependencies).
-- **Entry points:** Streamlit forms and file uploads; FastAPI endpoints; CLI arguments and brief files; fetched URLs and search results; stored memory read back into prompts; workflow definition files.
+- **Entry points:** Streamlit forms and file uploads; FastAPI endpoints; the campaign app and its session cookie; CLI arguments and brief files; fetched URLs and search results; stored memory read back into prompts; workflow definition files.
 
 ## Threats and controls
 
@@ -41,7 +41,7 @@ Every control below is implemented.
 | T6 | **Quota draining** of the public demo | Demo mode is the default. Live runs are capped per run, per session, per day and in concurrency ([below](#public-demo-and-live-mode)). |
 | T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger, every error message that the engine, the run service or the Lab records, and every string written to memory. `.env` and `.streamlit/secrets.toml` are git-ignored. |
 | T8 | **Visitor key misuse** | A visitor's key is entered in a masked field that clears on submit, must have the shape of a Groq key (so that redaction always matches), lives only in the live session's settings, and goes with "Forget my key" or the session. Live sessions use isolated settings, so a visitor's run cannot reach the deployment's other keys, fallbacks or overrides. |
-| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes` removes everything of a tenant. The public demo stores no visitor data on the server (ADR-008). |
+| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes` removes everything of a tenant, campaigns and their versions included. Copies of the database that an update made (`*.bak` next to it) have to be deleted by hand. The public demo stores no visitor data on the server (ADR-008). |
 | T10 | **Code execution** through generated output | The system never executes model-written Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. The architecture test enforces the first two. |
 | T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists. See [Human approval](#human-approval). |
 | T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. |
@@ -85,12 +85,19 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 
 ## HTTP API
 
-- **Closed by default.** Every `/api/v1` endpoint needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
+- **Closed by default.** Every endpoint except `/health` needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
 - **The key comes before the body.** `api/gate.py` checks it before anything reads or parses the body, so a stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also when it does not say its length.
 - **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request, with the right key too. Behind a proxy, configure `FORWARDED_ALLOW_IPS`, or all clients share one address.
 - **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
 - **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
 - **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback.
+- **Browser sessions.** The campaign app exchanges the key for a cookie, so no script can read either of them later.
+  - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it.
+  - A change with the cookie also needs the header `X-CF-Client`, which another site cannot send. There is no CORS.
+  - A session ends when the user signs out, or when its key leaves `CF_API_KEYS`.
+  - A wrong key at the sign-in counts for the limit on wrong keys.
+- **`campaign-forge serve`** has no key. It listens on 127.0.0.1 only, and prints a link that signs in one browser, once. Anyone who can use your account on the computer could also read the files directly.
+- **The app's pages** may load scripts, styles, fonts and data from their own address only (`Content-Security-Policy`), and no other site can show them in a frame. Generated text reaches them as text, or as HTML that the server rendered with raw HTML turned off.
 - **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.
 
 ## Human approval
@@ -104,5 +111,6 @@ Any future step with an external effect (publishing, messaging, financial or des
 - `tests/security/`: redaction, framing of untrusted content, SSRF blocking, and the architecture test, which also forbids `eval`, `exec`, `compile`, `os.system` and imports of `subprocess`, `pickle` and `marshal` in the package.
 - Tenant isolation, definition validation and the live-mode rules have tests of their own. One drives a live session whose provider echoes the key, and looks for it in logs, errors, run records, exports and memory.
 - The injection dataset runs offline in CI. Live runs are opt-in.
+- `npm audit` checks the packages that the campaign app ships with, on every push and once a week.
 - `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:
   - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix: nothing here pins Pillow, so CI and a new install then get the fixed release without a version change.

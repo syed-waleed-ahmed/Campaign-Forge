@@ -1,6 +1,6 @@
 # HTTP API
 
-Campaign Forge's FastAPI service runs the same workflows as the CLI and the web app. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`.
+Campaign Forge's FastAPI service runs the same workflows as the CLI and the web apps. `/api/v1` starts and reads single runs. `/api/v2` is for campaigns that you keep working on ([below](#campaigns-apiv2)); the campaign app uses it. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`.
 
 ## Run it
 
@@ -67,9 +67,42 @@ While a run waits, the execution lists what a person has to decide on in `awaiti
 - `edited_data` is the whole `data` object with your changes. It must meet the contract that the agent had to meet: field names, character limits, evidence ids that exist, and none of the brand's banned terms.
 - An edit that breaks the contract gets 422 `invalid_edit`, with every problem in `details`. The run keeps waiting, so you can correct it and send it again.
 
+## Campaigns: `/api/v2`
+
+A campaign keeps its brief, its runs and every version of its texts. These endpoints take the same `X-API-Key`, or the cookie of a [browser session](#browser-sessions).
+
+| Method and path, below `/api/v2` | What it does | Success |
+| --- | --- | --- |
+| `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
+| `GET /campaigns` | Your campaigns, last changed first. `next` in the answer is the `cursor` of the next page. | 200 |
+| `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
+| `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
+| `PATCH /campaigns/{id}` | Change the name, the type, the brief or the skipped steps. Needs `revision`. | 200 |
+| `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. | 200 |
+| `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run | 202 |
+| `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
+| `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
+| `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
+| `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
+| `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
+| `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
+| `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
+
+- **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
+- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
+- **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
+- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
+- Poll `GET /campaigns/{id}` while `run.running` is true.
+
+### Browser sessions
+
+`POST /api/v2/session` with an `X-API-Key` answers with a cookie that is valid for 7 days, `GET` says who is signed in, and `DELETE` ends the session. The cookie is `HttpOnly` and `SameSite=Strict`, and works only below `/api/v2`. Every request that uses it to change something also needs the header `X-CF-Client` (any value). A session ends early when its key is taken out of `CF_API_KEYS`. Programs should send a key instead.
+
+`campaign-forge serve` runs the API and the campaign app for you alone, on 127.0.0.1 and without a key. It prints a link that signs in one browser.
+
 ## Authentication and tenancy
 
-- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every `/api/v1` endpoint answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
+- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint except `/health` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
 - **Behind a proxy.** The limit on wrong keys counts by client address. Set uvicorn's `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
@@ -98,16 +131,19 @@ Every error has the same shape:
 | Status | `type` | Typical cause |
 | --- | --- | --- |
 | 400 | `bad_request` | A step that cannot be skipped, an input the workflow does not take, a built-in workflow id reused |
-| 401 | `unauthorized` | Missing or invalid `X-API-Key`, or no keys configured |
+| 401 | `unauthorized` | Missing or invalid `X-API-Key`, no keys configured, or a session that has ended |
+| 403 | `missing_header` | A change with a session cookie but without `X-CF-Client` |
 | 403 | `provider_not_allowed` | `FREE_ONLY` refused the configured provider |
 | 404 | `not_found` | Unknown agent, workflow or run, including one owned by another key |
-| 409 | `conflict` | An illegal state change, such as cancelling or resuming a completed run, resuming one that is still executing, or approving a step that is not waiting for approval. The run stays as it is |
+| 409 | `conflict` | An illegal state change, such as cancelling or resuming a completed run, resuming one that is still executing, or approving a step that is not waiting for approval. The run stays as it is. In `/api/v2`, also a change that started from an older revision or version |
 | 413 | `too_large` | The body is over the limit |
 | 422 | `invalid_edit` | Edited data that breaks the contract of the deliverable (`details` lists every problem). The run keeps waiting |
+| 422 | `incomplete_brief` | The brief of a campaign has gaps (`details` names the fields) |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
 | 503 | `at_capacity` | Too many runs executing at once |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |
+| 500 | `storage_error` | The campaign database is locked, full or damaged |
 | 500 | `internal_error` | An unexpected error; no internals are returned |
 
 Error messages are passed through the secret redactor before they leave the server.

@@ -73,8 +73,9 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
+| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, and every text with an editor for emails, its versions, a word-by-word comparison, restore and export. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
-| **Web app** | Plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
+| **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
 | **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |
 | **Evaluation** | Deterministic checks shared with the critic, a corpus of briefs, an injection set, regression baselines in CI, and dated live benchmarks |
 
@@ -89,11 +90,13 @@ flowchart TB
     subgraph IF["Interfaces"]
         CLI["CLI<br/>campaign-forge"]
         UI["Streamlit app<br/>demo, live, local"]
-        API["FastAPI<br/>/api/v1"]
+        WEB["Campaign app<br/>React"]
+        API["FastAPI<br/>/api/v1, /api/v2"]
     end
     subgraph SV["Services"]
         RS["RunService<br/>background runs, slots"]
         PF["Platform<br/>catalog, tenants"]
+        CS["CampaignService<br/>drafts, plans, versions"]
         LAB["Evaluation Lab"]
         LIVE["Live-mode caps"]
     end
@@ -114,7 +117,7 @@ flowchart TB
     subgraph INF["Providers, tools, memory"]
         ROUTER["ProviderRouter<br/>FREE_ONLY"]
         TOOLS["Search and fetch<br/>SSRF-safe"]
-        MEM[("Memory<br/>SQLite + FTS5")]
+        MEM[("Memory and campaigns<br/>SQLite + FTS5")]
     end
     subgraph BASE["Domain, security, config"]
         DOM["Artifacts, claims,<br/>evidence, scope"]
@@ -123,6 +126,7 @@ flowchart TB
     end
     CLI --> SV
     UI --> SV
+    WEB --> API
     API --> SV
     SV --> OR
     PLN --> TPL
@@ -134,6 +138,7 @@ flowchart TB
     CTX --> ROUTER
     CTX --> TOOLS
     RS --> MEM
+    CS --> MEM
     ROUTER --> BASE
     TOOLS --> SEC
 ```
@@ -196,7 +201,7 @@ flowchart LR
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVEM["Live mode<br/>visitor key (session only)<br/>or owner key (secrets), capped"]
     LIVEM --> GROQ[("Groq free tier")]
-    DEV["Your machine"] --> LOCAL["CLI and web app"]
+    DEV["Your machine"] --> LOCAL["CLI, campaign app,<br/>Streamlit app"]
     DEV --> DOCKER["Docker: FastAPI + SQLite<br/>127.0.0.1:8000"]
     LOCAL --> GROQ
     DOCKER --> GROQ
@@ -334,7 +339,8 @@ sequenceDiagram
 | Default provider | Groq free tier: `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` for long answers | Fast, no card, no regional restriction found (ADR-019) |
 | Research | Wikipedia API (Tavily optional), `httpx` | Free, citable evidence |
 | Persistence | SQLite with FTS5; JSON run checkpoints | No server to run; Postgres deferred (ADR-031) |
-| Web app | Streamlit (`[ui]` extra) | Free public hosting on Streamlit Community Cloud |
+| Campaign app | React, TypeScript, Vite (`web/`), served by FastAPI | An editor with versions needs state in the browser (ADR-044) |
+| Public demo | Streamlit (`[ui]` extra) | Free public hosting on Streamlit Community Cloud |
 | API | FastAPI and Uvicorn (`[api]` extra), Docker | Typed endpoints and a published OpenAPI schema |
 | CLI output | `rich` | Readable progress, tables and Markdown in the terminal |
 | CI | GitHub Actions | Free for public repositories |
@@ -360,7 +366,7 @@ git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
 cd Campaign-Forge
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
-pip install -e ".[ui,api]"             # core + web app + API ("[dev]" adds the test tools)
+pip install -e ".[ui,api]"             # core + Streamlit app + API ("[dev]" adds the test tools)
 cp .env.example .env                   # then add GROQ_API_KEY for live runs
 ```
 
@@ -381,7 +387,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_MAX_TOKENS`, `CF_TEMPERATURE` | `800`, `0.5` | Defaults for agents that do not set their own |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |
 | `CF_RUNS_DIR`, `CF_RUN_STORE` | `outputs/runs`, `json` | Where runs are checkpointed (`json` files or `sqlite`) |
-| `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for brands, campaign history and notes |
+| `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for campaigns, brands, campaign history and notes |
 | `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
 | `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md#public-demo-and-live-mode)) |
@@ -392,7 +398,19 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ## Usage
 
-### Web app
+### Campaign app
+
+Create a campaign, approve its plan, edit the emails, compare versions and export. It needs a build, once, with Node.js 22.22 or newer:
+
+```bash
+cd web && npm ci && npm run build && cd ..
+campaign-forge serve                                      # prints a link that signs you in
+CF_PROVIDER=fake campaign-forge serve                     # the same with simulated texts, no key
+```
+
+More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
+
+### Streamlit app
 
 ```bash
 streamlit run app/streamlit_app.py                        # demo mode, no key
@@ -421,7 +439,7 @@ CF_API_KEYS=dev-key-0123456789 CF_PROVIDER=fake python -m campaign_forge.api   #
 CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # SQLite on a volume
 ```
 
-The endpoints cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
+`/api/v2` has campaigns, plans, versions and exports. The endpoints of `/api/v1` cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
 
 ### Python library
 
@@ -485,7 +503,8 @@ pytest --cov=campaign_forge          # offline: no keys, no network
   - every agent's contract;
   - provider errors and routing;
   - SSRF blocking and tenant isolation;
-  - the API, live-mode caps, and secrets kept out of logs, errors, records and exports.
+  - the API, campaigns and their migrations, live-mode caps, and secrets kept out of logs, errors, records and exports.
+- **The campaign app** has component tests, and browser tests that go through the whole path on the real server ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
 - **CI** runs every gate on Python 3.10-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
 
 ## Evaluation
@@ -526,6 +545,7 @@ campaign-forge bench landing-page --only baseline-ecommerce      # live, on your
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
+- **Campaign app.** Only emails have an editor so far; other texts can be read, compared, restored and exported. It uses neither brand profiles nor your own sources yet. The Docker image does not contain it.
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
 

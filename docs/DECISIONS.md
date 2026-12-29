@@ -50,6 +50,11 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Accepted | 2026-11-11 |
 | 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Accepted | 2026-12-23 |
 | 039 | Items over a hard limit are left out when the repair fails (extends ADR-027) | Accepted | 2026-12-24 |
+| 040 | A revision starts from its draft, and the best version wins | Accepted | 2026-12-29 |
+| 041 | Campaigns are stored beside the runs, with append-only content versions | Accepted | 2026-12-29 |
+| 042 | Numbered migrations with a copy of the file first | Accepted | 2026-12-29 |
+| 043 | `/api/v2` for campaigns, and browser sessions in the same gate | Accepted | 2026-12-29 |
+| 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 
 ---
 
@@ -510,3 +515,62 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A revision costs more prompt tokens (at most 6,000 characters of draft).
   - The prompts changed, so `prompt_version` is 2 for these agents, and a run paused before the update runs their steps again.
   - Scores of email sequences from before this change are not comparable with later ones.
+
+## ADR-041 Campaigns are stored beside the runs, with append-only content versions
+
+- **Context.** A run has a brief and outputs, but nothing lasts beyond it: a brief cannot be a draft, a text cannot be changed after the run, and a second run knows nothing of the first. Working on a campaign needs all three.
+- **Decision.**
+  - A new package `storage` (layer 2) holds campaigns, their runs, content items and content versions. `CampaignService` is the only way to them, and every query takes a `Scope`.
+  - The tables are in the memory database (`CF_MEMORY_DB`). It already holds what a tenant owns, so one file is one backup, and `memory forget` deletes all of it.
+  - **Versions are append-only.** Generating, editing and restoring each add one. Nothing changes or deletes an old version, short of deleting everything of the tenant.
+  - **A stale change is refused.** A campaign has a `revision`, and an edit names the version it started from. If either is no longer the newest, the answer is a conflict and nothing is overwritten.
+  - **The plan is a dry run.** Which steps run depends on the brief, so the service runs the workflow on the offline responder and reads the result. That takes milliseconds and is the engine's own decision, not a second copy of its rules.
+  - **Outputs are taken over when the run ends, and again on every read.** A crash between the two loses nothing, because taking over twice adds nothing.
+  - A version keeps a digest of the brief it was written from. A different digest marks the text as written for an older brief. A counter would mark it also when the brief was changed and changed back.
+  - An edit goes through the same check as an edit at an approval gate (`orchestration/edits.py`).
+- **Consequences.**
+  - The engine, its checkpoints and `/api/v1` did not change. A run that a campaign started is an ordinary run.
+  - The status of a campaign is only `draft` or `planned`. What a run is doing comes from the run.
+  - An edited text stays marked as written for an older brief until it is generated again. The check compares briefs, not meanings.
+  - A tenant can have 1,000 campaigns, and a text 500 versions.
+
+## ADR-042 Numbered migrations with a copy of the file first
+
+- **Context.** The memory database created its tables with `CREATE TABLE IF NOT EXISTS`. That cannot change a table that exists, and people have files with data from 2.1.
+- **Decision.**
+  - Migrations are numbered, and the file lists the ones it has had (`storage_migrations`). All missing ones run in one transaction: the file has the old format or the new one, never something between.
+  - Before the first migration of a file with content, SQLite's own backup writes a copy next to it: `<file>.v<number>-<time>.bak`, with the number of the last migration that the copy has.
+  - A file with a migration that the program does not know is refused with a message.
+  - A test upgrades a file that the released 2.1.7 wrote, and another one fails in the middle and finds the old file unchanged.
+- **Consequences.**
+  - Going back to 2.1 works: it ignores the new tables, and an upgrade after that finds everything again. To get the exact old file, use the copy.
+  - The copies are not deleted by the program. They hold the same data as the file, so they belong to what you delete when you delete your data by hand.
+
+## ADR-043 `/api/v2` for campaigns, and browser sessions in the same gate
+
+- **Context.** The campaign app needs an API for drafts, plans, versions and exports. `/api/v1/campaigns` means something else: it starts a run. A browser app must also not keep an API key where a script can read it.
+- **Decision.**
+  - Campaigns get `/api/v2`. `/api/v1` stays as it is and is not deprecated: it is the API for starting and reading runs.
+  - **A browser exchanges its key for a session**: an `HttpOnly`, `SameSite=Strict` cookie for 7 days (and `Secure` over HTTPS). The database has only a hash of its token. A session ends when its key leaves `CF_API_KEYS`.
+  - The key is sent in the `X-API-Key` header, not in a body, so the one gate that checks keys before any body is read also checks this one, with the same limit on wrong keys.
+  - Every change that uses the cookie needs the header `X-CF-Client`. Another site cannot send it without permission, which this server never gives.
+  - The cookie works only below `/api/v2`. `/api/v1` accepts keys only.
+  - **On your own computer there is no key.** `campaign-forge serve` listens on 127.0.0.1 and prints a link that signs in one browser, once. Its token is in the fragment of the address, which a browser does not send, so it is in no log. The session uses the same local tenant as the command line.
+- **Consequences.**
+  - Two versions of the API exist side by side, and both are in one schema.
+  - Without `X-CF-Client`, a script that wants to use a cookie gets 403. Scripts should use a key.
+  - Restarting `serve` keeps the sessions, because they are in the database.
+
+## ADR-044 A React app for campaigns, next to the Streamlit app
+
+- **Context.** Streamlit runs the script again on every interaction. An editor with unsaved text, versions side by side, a warning before leaving and addresses for every page work against that. The public demo, however, depends on Streamlit's free hosting.
+- **Decision.**
+  - The Streamlit app stays: it is the public demo, the Run Inspector and the Evaluation Lab. Campaigns get an app of their own in `web/`: React, TypeScript, Vite, React Router and TanStack Query, in plain CSS. No component library, no chart library and no state library: the platform has dialogs, and the rest is small.
+  - FastAPI serves the built app from the same address as the API, so there is no CORS and one process to run. Its policy allows scripts, styles and requests of that address only.
+  - The types of the API are generated from `docs/openapi.json`. The lint step fails when they are out of date.
+  - The app has no rules of its own. Limits and states come from the server; what the app checks while you type, the server checks again.
+  - The build is not in the repository. Whoever installs from source builds it with Node.js; without it, `serve` says so, and the API works as before.
+- **Consequences.**
+  - A second language and toolchain, with lint, type, component and browser tests in CI.
+  - Features for runs exist in both apps for now, in a simpler form in the new one.
+  - The Docker image does not contain the app yet.

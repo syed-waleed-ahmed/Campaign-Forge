@@ -58,7 +58,7 @@ campaign-forge bench full-campaign --offline --dataset injection \
 
 These are the same checks that run in continuous integration on Python 3.10,
 3.11, 3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
-of the dependencies. A pull request will not be merged unless all of them pass. They
+of the dependencies, and the checks of the campaign app below. A pull request will not be merged unless all of them pass. They
 also run once a week, so a new advisory or a dependency release that breaks the build
 shows up without a push. Every action is pinned to a full commit SHA; the repository's
 settings refuse one that is not.
@@ -68,7 +68,24 @@ settings refuse one that is not.
 workflow's calls or tokens, rerun the benchmark with `--save-baseline` and say why
 in the pull request.
 
-**The web app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
+**The campaign app** is in `web/` (Node.js 22.22 or newer). It has checks of its own, and CI
+runs them too:
+
+```bash
+cd web
+npm ci
+npm run lint            # ESLint, types, and whether the API types are up to date
+npm test                # components, without a server
+npm run build           # into src/campaign_forge/web_dist, which FastAPI serves
+npm run e2e             # the whole path in a browser, on the real server with the offline demo
+```
+
+`npm run e2e` starts its own servers with temporary data. It uses the `python` on your path, or
+`CF_PYTHON`, and `CF_BROWSER=chrome` or `msedge` uses a browser that you have. While you work on
+it, `npm run dev` reloads on every change and sends API calls to a server on port 8000. After a
+change of the API, run `python scripts/export_openapi.py` and `npm run api`.
+
+**The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
 CI runs Python 3.11+ with a newer Streamlit than 3.10 can install, so type-check UI
 changes on 3.11 too if you can. The look lives in `.streamlit/config.toml` (colours,
