@@ -31,10 +31,12 @@ These scripts answer a question that only a real model can answer. Each sends at
 | --- | --- |
 | `compare_critics.py` | Does the critic with yes/no questions find planted defects at least as well as the one with scores from 1 to 5, without sending good drafts back? (ADR-059) |
 | `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
+| `compare_refine.py` | Does a text that is changed on request meet the request, and does the rest stay as it was? Do options differ, and does the assistant propose what was asked for? (ADR-061, ADR-062) |
 
 ```bash
 python evals/compare_critics.py --live --provider gemini      # about 4 minutes
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
+python evals/compare_refine.py --live --provider gemini       # about 2 minutes
 ```
 
 `critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each.
@@ -45,11 +47,3 @@ python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 - **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps and low review scores are warnings, and the scorecard includes calls and tokens.
 
 `campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).
-
-## Comparisons with a real model
-
-`compare_refine.py` answers a question that only a real model can answer: does a text that is changed on request meet the request, and does the rest stay as it was (ADR-061)? It writes one email sequence, asks for four changes and two sets of options, and puts three questions to the assistant (ADR-062). It sends at most 40 requests and waits for a rate limit. Without `--live` it only says what it would send.
-
-```bash
-python evals/compare_refine.py --live
-```

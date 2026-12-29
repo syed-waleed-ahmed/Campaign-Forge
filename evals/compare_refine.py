@@ -1,20 +1,24 @@
 """Ask for changes of a real text: is the request met, and does the rest stay as it was?
 
-Writes one email sequence, then asks for four changes, for options twice and three questions
+Writes one email sequence, then asks for five changes, for options twice and three questions
 to the assistant (ADR-061, ADR-062), through the same services as the app. Code says whether
 each request was met and how many of the other fields are word for word the same. The rest
-is for a reader, so the changed fields are printed before and after.
+is for a reader, so the changed fields are printed before and after. Before one of the
+changes, a claim that the brief does not support is put into the text: it has to be gone
+from the sentence that is written again.
 
-    python evals/compare_refine.py           # what would be sent, no call
-    python evals/compare_refine.py --live    # with the provider of your settings
+    python evals/compare_refine.py                           # what would be sent, no call
+    python evals/compare_refine.py --live --provider gemini  # about 2 minutes
+    python evals/compare_refine.py --live --provider groq    # about 20 minutes
 
-The script stops after 40 requests and reports what it has by then. ``CF_PROVIDER`` chooses
-another provider. Its data goes to a temporary folder, not to your campaigns.
+A run stops after 40 requests, retries included, and reports what it has by then. Its data
+goes to a temporary folder, not to your campaigns.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import io
 import re
 import sys
@@ -23,22 +27,21 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
+from live import MAX_REQUESTS, PER_MINUTE, Gate, live_router
 
 from campaign_forge.agents.fields import content_fields
+from campaign_forge.agents.parts import part_at
 from campaign_forge.config import Settings
 from campaign_forge.domain.assistant import TurnState
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.scope import Scope
-from campaign_forge.exceptions import CampaignForgeError, QuotaExhaustedError
+from campaign_forge.exceptions import CampaignForgeError
 from campaign_forge.orchestration import WorkflowEngine, default_registry, get_template
 from campaign_forge.orchestration.state import RunStatus
-from campaign_forge.providers import CompletionResponse, ProviderRouter
 from campaign_forge.services import Platform
 from campaign_forge.services.campaigns import Content
 
-#: Requests one run of the script may send.
-MAX_REQUESTS = 40
 #: How often it waits for a rate limit, and how long at most, before it goes on without.
 MAX_WAITS, MAX_WAIT_S = 5, 300.0
 TEMPLATE = "email-sequence"
@@ -63,10 +66,6 @@ def _words(fields: Fields, end: str) -> int:
     return sum(len(text.split()) for path, text in fields.items() if path.endswith(end))
 
 
-def _warranty(text: str) -> bool:
-    return re.search(r"\b(2|two)[- ]years?\b", text, re.IGNORECASE) is not None
-
-
 @dataclass(frozen=True)
 class Case:
     """A change to ask for, with what code can check about it."""
@@ -76,14 +75,22 @@ class Case:
     #: Which fields the request is about. ``part`` limits it in the app already.
     about: str
     met: Callable[[Fields, Fields], bool]
+    #: A claim that the brief does not support. It is added to the part before the request.
+    planted: str = ""
+    #: A word of it that must not be in the part afterwards.
+    gone: str = ""
 
 
 CASES = (
     Case(
         "",
-        "Mention the 2-year warranty in the body of the second email. Change nothing else.",
+        # Not in the brief, so it cannot be in the first text. The user says it, so it is a fact.
+        "Say in the body of the second email that a spare lid costs 4 euros. Change nothing else.",
         r"^emails\.1\.",
-        lambda before, after: _warranty(after["emails.1.body"]),
+        lambda before, after: (
+            re.search(r"\b(4|four)\b", after["emails.1.body"], re.IGNORECASE) is not None
+            and "lid" in after["emails.1.body"].lower()
+        ),
     ),
     Case(
         "emails.0",
@@ -99,6 +106,14 @@ CASES = (
         "Write it as a question.",
         r"^emails\.0\.subject$",
         lambda before, after: after["emails.0.subject"].rstrip().endswith("?"),
+    ),
+    Case(
+        "emails.2.body",
+        "Write it in three short sentences.",
+        r"^emails\.2\.body$",
+        lambda before, after: _words(after, "emails.2.body") < _words(before, "emails.2.body"),
+        planted="The bottle is dishwasher-safe.",
+        gone="dishwasher",
     ),
     Case(
         "",
@@ -124,18 +139,6 @@ LEAST = (
 )
 
 
-class CountedRouter(ProviderRouter):
-    """Sends no request after the last allowed one."""
-
-    sent = 0
-
-    def complete(self, *args: Any, **kwargs: Any) -> CompletionResponse:
-        if self.sent >= MAX_REQUESTS:
-            raise QuotaExhaustedError(f"The script has used its {MAX_REQUESTS} requests.")
-        self.sent += 1
-        return super().complete(*args, **kwargs)
-
-
 class Comparison:
     """One campaign, and what is asked for in it."""
 
@@ -154,8 +157,9 @@ class Comparison:
                 return
             wait = record.resume_after or 60.0
             if record.status_reason != "rate limited" or wait > MAX_WAIT_S:
+                why = next((s.error for s in record.steps.values() if s.error), None)
                 raise CampaignForgeError(
-                    f"The run is {record.status.value} ({record.status_reason or 'no reason'})."
+                    f"The run is {record.status.value}: {why or record.status_reason}"
                 )
             print(f"  waiting {wait:.0f} s for a rate limit")
             self._sleep(wait)
@@ -180,6 +184,8 @@ class Comparison:
 
     def change(self, case: Case) -> None:
         print(f"\n== {case.part or 'whole text'}: {case.instruction}")
+        if case.planted:
+            self._plant(case)
         email = self._email()
         self._platform.refine.refine(
             SCOPE,
@@ -193,6 +199,16 @@ class Comparison:
         before = dict(content_fields(email.version.artifact.data))
         after = dict(content_fields(self._email().version.artifact.data))
         print("\n".join(difference(case, before, after)))
+
+    def _plant(self, case: Case) -> None:
+        email = self._email()
+        data = copy.deepcopy(email.version.artifact.data)
+        *above, name = case.part.split(".")
+        holder = part_at(data, ".".join(above))
+        holder[name] = f"{holder[name]} {case.planted}"
+        self._platform.campaigns.edit(
+            SCOPE, self._campaign.id, email.item.id, base=email.newest, data=data
+        )
 
     def options(self, part: str) -> None:
         print(f"\n== options for {part}")
@@ -220,7 +236,9 @@ class Comparison:
             self._sleep(turn.retry_after or 0)
             assistant.ask_again(SCOPE, self._campaign.id)
         view = assistant.conversation(SCOPE, self._campaign.id).turns[-1]
-        print(f"  {view.turn.state.value}: {view.turn.answer or view.turn.error}")
+        if view.turn.state is not TurnState.ANSWERED:
+            raise CampaignForgeError(view.turn.error or view.turn.state.value)
+        print(f"  answer: {view.turn.answer}")
         print(f"  numbers that are not in the data: {', '.join(view.turn.unknown_numbers) or '-'}")
         for proposal in view.proposals:
             print(f"  proposal: {proposal.proposal.change.model_dump_json()}")
@@ -234,17 +252,26 @@ def difference(case: Case, before: Fields, after: Fields) -> list[str]:
     changed = [path for path in paths if before.get(path) != after.get(path)]
     others = [path for path in paths if not re.search(case.about, path)]
     kept = [path for path in others if path not in changed]
-    try:
-        met = case.met(before, after)
-    except KeyError:  # an email is gone
-        met = False
+    met = "yes" if _met(case, before, after) else "NO"
+    if _met(case, before, before):
+        met = "it was before, so this says nothing"
     lines = [
-        f"  request met: {'yes' if met else 'NO'}",
+        f"  request met: {met}",
         f"  other fields word for word the same: {len(kept)} of {len(others)}",
     ]
+    if case.gone:
+        left = case.gone in after.get(case.part, "").lower()
+        lines.append(f"  claim without support is gone: {'NO' if left else 'yes'}")
     for path in changed:
         lines += [f"  {path}", f"    before: {before.get(path)}", f"    after:  {after.get(path)}"]
     return lines
+
+
+def _met(case: Case, before: Fields, after: Fields) -> bool:
+    try:
+        return case.met(before, after)
+    except KeyError:  # an email is gone
+        return False
 
 
 def compare(platform: Platform, sleep: Callable[[float], None] = time.sleep) -> bool:
@@ -268,11 +295,12 @@ def compare(platform: Platform, sleep: Callable[[float], None] = time.sleep) -> 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ask for changes of a real text.")
     parser.add_argument("--live", action="store_true", help="Send the requests.")
+    parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     args = parser.parse_args(argv)
     print(
         f"{len(CASES)} changes, {len(OPTIONS)} sets of options and {len(QUESTIONS)} questions "
-        f"about one {TEMPLATE!r}: {LEAST} calls when nothing is repaired or revised, at most "
-        f"{MAX_REQUESTS}."
+        f"about one {TEMPLATE!r}: {LEAST} calls at {args.provider} when nothing is repaired or "
+        f"revised, at most {MAX_REQUESTS} requests."
     )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
@@ -280,15 +308,11 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):  # a model may write what the console cannot
         sys.stdout.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        # No fallback and no retries: one model writes everything, and a call is one request.
         settings = Settings().model_copy(
-            update={
-                "memory_db": Path(folder) / "comparison.db",
-                "fallback_providers": "",
-                "max_retries": 0,
-            }
+            update={"memory_db": Path(folder) / "comparison.db", "provider": args.provider}
         )
-        router = CountedRouter(settings)
+        gate = Gate(PER_MINUTE[args.provider])
+        router = live_router(settings, args.provider, gate)
         # No research tools: what they find differs each time and says nothing about changes.
         engine = WorkflowEngine(default_registry(), router)
         platform = Platform(settings, engine=engine, background=False)
@@ -299,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Stopped: {exc}")
         finally:
             platform.close()
-            print(f"\n{router.sent} requests sent to {router.global_provider}.")
+            print(f"\n{gate.sent} requests sent to {args.provider}.")
     return 0 if complete else 1
 
 
