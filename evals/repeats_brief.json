@@ -170,13 +170,16 @@
   },
   "not_given": [
     {
-      "claim": "it is light",
+      "claim": "it is light or small",
       "words": [
         "light",
         "weigh",
         "gram",
         "heavy",
-        "burden"
+        "burden",
+        "bulk",
+        "load",
+        "compact"
       ]
     },
     {
@@ -184,36 +187,48 @@
       "words": [
         "in your bag",
         "into your bag",
-        "laptop bag",
+        "in your laptop bag",
+        "into your laptop bag",
         "alongside",
         "next to",
         "slip",
         "slide",
-        "compact",
-        "bulk"
+        "easily"
       ]
     },
     {
-      "claim": "it saves money or waste",
+      "claim": "it saves money, stops or waste",
       "words": [
         "sav",
         "plastic",
         "waste",
         "single-use",
         "throw",
-        "buying"
+        "fewer",
+        "add up",
+        "expens"
       ]
     },
     {
-      "claim": "it is strong or tight",
+      "claim": "it lasts",
       "words": [
         "leak",
         "spill",
-        "durable",
+        "durab",
         "sturdy",
         "tough",
-        "built",
-        "lasts"
+        "lasts",
+        "reliab",
+        "dependab",
+        "years of",
+        "over time"
+      ]
+    },
+    {
+      "claim": "it keeps water fresh",
+      "words": [
+        "fresh",
+        "crisp"
       ]
     }
   ]

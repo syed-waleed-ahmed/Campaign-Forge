@@ -233,7 +233,8 @@ def test_a_writer_gives_every_email_a_point_of_its_own_when_it_is_asked() -> Non
     assert "No body repeats another one or the core copy." in task
     # With few facts, the day of the reader gives an email something to say.
     assert "a body of 40 to 90 words" in task
-    assert "Start each body with the reader: a moment or a problem" in task
+    assert "For each body, first take one given fact. Then look in the brief" in task
+    assert "A problem that no fact answers stays out" in task
 
 
 @pytest.mark.parametrize("second", [EMAILS, {"name": "no emails", "emails": []}])
@@ -409,10 +410,12 @@ def test_an_option_may_say_the_same_if_the_person_said_how_it_should_be() -> Non
     ("part", "told"),
     [("emails.2.body", True), ("emails.2", True), ("emails.2.subject", False), ("name", False)],
 )
-def test_options_for_a_body_start_with_the_reader_too(part: str, told: bool) -> None:
+def test_options_for_a_body_look_for_the_moment_of_the_reader_too(part: str, told: bool) -> None:
     new = {"body": POINTS[2]} if part == "emails.2" else POINTS[2][:60]
     _, requests = _options(EMAILS, part, [new])
-    assert ("Start each option with the reader" in requests[0].messages[1].content) is told
+    assert (
+        "For each option, first take one given fact." in requests[0].messages[1].content
+    ) is told
 
 
 def test_an_option_that_makes_an_email_repeat_another_one_is_no_option() -> None:

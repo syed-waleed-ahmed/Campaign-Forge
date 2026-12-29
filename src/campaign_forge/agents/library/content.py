@@ -56,9 +56,13 @@ def own_point(item: str) -> str:
 def from_the_reader(item: str) -> str:
     """What an email is made of when the product has few facts: the day of its reader."""
     return (
-        f"Start each {item} with the reader: a moment or a problem that the brief or the audience "
-        "research names and that a given fact answers. Then give that fact, and say what it "
-        "means in this moment. Do not invent numbers or results of readers."
+        f"For each {item}, first take one given fact. Then look in the brief and the audience "
+        "research for the moment in the reader's day where exactly this fact helps, and tell what "
+        "happens there. A problem that no fact answers stays out: if nothing is given about "
+        "noise, do not mention noise. A warranty is a promise to repair or replace, and no proof "
+        f"that something lasts. Every {item} begins in its own way: with the fact, with a short "
+        "statement or with a question, and never with 'When you'. Show the effect as a part of "
+        "the scene, without 'That means'. Do not invent numbers or results of readers."
     )
 
 

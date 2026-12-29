@@ -59,6 +59,8 @@ def _plain(prompt: str) -> str:
         ("options", "before", 6),
         ("emails", "after", 2),
         ("options", "after", 3),
+        ("emails", "reader", 1),
+        ("options", "reader", 2),
     ],
 )
 def test_the_ways_differ_only_in_their_sentences(
@@ -67,12 +69,12 @@ def test_the_ways_differ_only_in_their_sentences(
     script = scripts("measure_repeats")
     router, fake = _router(script)
     asked = {}
-    for name in ("reader", way):
+    for name in ("fact", way):
         fake.requests.clear()
         script.write(_given(script), what, name, 1, router)
         asked[name] = fake.requests[0].messages
-    assert asked["reader"][0] == asked[way][0]
-    now, before = asked["reader"][1].content, asked[way][1].content
+    assert asked["fact"][0] == asked[way][0]
+    now, before = asked["fact"][1].content, asked[way][1].content
     taken = script.WAYS[way]
     assert sum(sentence in now for sentence in taken) == sentences
     for sentence, old in taken.items():
@@ -99,15 +101,19 @@ def test_the_first_answer_and_what_is_left_are_counted(scripts: Any) -> None:
     assert len(set(runs[0].first)) == 1 and len(set(runs[0].kept)) == 3
     assert (len(runs[2].first), len(runs[2].kept)) == (3, 2)  # code dropped the old text
     lines = [line.split() for line in script.summary(given, runs).splitlines()]
-    #                   texts same copy words facts "every day" repairs texts same
-    assert ["emails", "before", "3", "2", "3", "35", "5.0", "3", "1", "3", "0"] in lines
-    assert ["emails", "after", "3", "0", "0", "22", "1.3", "0", "0", "3", "0"] in lines
-    assert ["options", "before", "3", "1", "1", "23", "2.3", "1", "0", "2", "0"] in lines
-    assert ["options", "after", "3", "0", "0", "19", "1.3", "0", "0", "3", "0"] in lines
-    assert "options, after, it is light: 0 of 3" in script.summary(given, runs)
-    light = script.Run("emails", "reader", 1, "m", (), ("The steel bottle adds no weight.",), 0)
-    assert """emails, reader, it is light: 1 of 1
-    "...The steel bottle adds no weight....\"""" in script.summary(given, [light])
+    #                   texts same copy words facts alike means "every day" repairs texts same
+    assert ["emails", "before", "3", "2", "3", "35", "5.0", "3", "0", "3", "1", "3", "0"] in lines
+    assert ["emails", "after", "3", "0", "0", "22", "1.3", "0", "0", "0", "0", "3", "0"] in lines
+    assert ["options", "before", "3", "1", "1", "23", "2.3", "2", "0", "1", "0", "2", "0"] in lines
+    assert ["options", "after", "3", "0", "0", "19", "1.3", "0", "0", "0", "0", "3", "0"] in lines
+    assert "options, after, it is light or small: 0 of 3" in script.summary(given, runs)
+    light = "When it rains, that means no weight."
+    run = script.Run("emails", "fact", 1, "m", (light, "When it snows.", ""), (light,), 0)
+    shown = script.summary(given, [run])
+    assert f'emails, fact, it is light or small: 1 of 1\n    "...{light}..."' in shown
+    assert "begin with: When it rains, | When it snows. | " in shown
+    row = next(line.split() for line in shown.splitlines() if line.startswith("emails  "))
+    assert row[7:9] == ["2", "1"]
 
 
 def test_an_answer_without_texts_counts_none(scripts: Any) -> None:
@@ -130,15 +136,15 @@ def test_a_failure_and_the_limit_are_reported(scripts: Any) -> None:
     fake = FakeProvider(respond, name="gemini")
     settings = Settings(_env_file=None, provider="gemini", gemini_api_key="k" * 24)  # type: ignore[call-arg]
     router = ProviderRouter(settings, providers={"gemini": fake})
-    runs, problems = script.measure(_given(script), router, 3, ("after", "reader"))
-    assert runs == [] and problems[0].startswith("no emails, after, round 1: ")
-    assert problems[1:] == ["stopped at emails, reader, round 1: 24 requests are used"]
+    runs, problems = script.measure(_given(script), router, 3, ("reader", "fact"))
+    assert runs == [] and problems[0].startswith("no emails, reader, round 1: ")
+    assert problems[1:] == ["stopped at emails, fact, round 1: 24 requests are used"]
 
 
 def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert scripts("measure_repeats").main([]) == 0
     out = capsys.readouterr().out
-    assert "after and reader: 12 calls and the repairs at gemini" in out
+    assert "reader and fact: 12 calls and the repairs at gemini" in out
     assert "at most 24 requests" in out and "Nothing was sent" in out
 
 

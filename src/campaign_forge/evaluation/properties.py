@@ -24,6 +24,7 @@ _LIGHT = (
     r"light-?weight|feather-?light|weightless"
     r"|(?:no|hardly any|barely any|(?:very )?little) (?:extra |added |additional )?weight"
     r"(?! (?:limit|loss|gain))"
+    r"|weighs? (?:(?:very |so )?little|(?:almost |next to )?nothing)"
     r"|(?:not|never|\w+n['\u2019]t|no longer|without) weigh(?:ing)? (?:you|your [a-z]+) down"
 )
 

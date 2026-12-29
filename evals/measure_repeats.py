@@ -3,11 +3,12 @@
 On 2026-12-29 a small model wrote one body into all three emails of a campaign with a brand, and
 three options for a body that said the same in other words. ``repeats_brief.json`` has what the
 writer read there. The emails and the options for the last body are written from it again, in two
-of three ways:
+of four ways:
 
 * ``before``: the prompts of that campaign,
 * ``after``: with the sentences against repeats,
-* ``reader``: also with the ones that start a body with its reader.
+* ``reader``: also with the first sentences that start a body with its reader,
+* ``fact``: with the ones of now, which take a fact first and then the moment where it helps.
 
 Code looks at the first answer of the model, and at what a person gets after the repair that the
 contract asks for in every way. It also shows each place with a word for something that the brief
@@ -15,7 +16,7 @@ does not say about the bottle. A word is no claim yet, so read the places.
 
     python evals/measure_repeats.py                                           # no call
     python evals/measure_repeats.py --live --provider gemini --report r.json  # 12 to 24 calls
-    python evals/measure_repeats.py --live --ways before after                # the first question
+    python evals/measure_repeats.py --live --ways before after                # another question
     python evals/measure_repeats.py --read r.json                             # no call
 
 A run stops after 24 requests, repairs and retries included. The ways come right after each
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -64,6 +66,12 @@ ROUNDS = 3
 WHAT = ("emails", "options")
 #: The part that options are asked for, and how many.
 PART, ASKED = "emails.2.body", 3
+#: The first wording of the sentences about the reader. Every text began with "When you".
+_FIRST = (
+    "Start each {} with the reader: a moment or a problem that the brief or the audience research "
+    "names and that a given fact answers. Then give that fact, and say what it means in this "
+    "moment. Do not invent numbers or results of readers."
+)
 #: The sentences about the reader, and what stood in their place before.
 _READER = {
     " a body of 40 to 90 words,": " a body under 90 words,",
@@ -83,8 +91,11 @@ _REPEATS = {
 WAYS: Mapping[str, Mapping[str, str]] = {
     "before": {**_READER, **_REPEATS},
     "after": _READER,
-    "reader": {},
+    "reader": {from_the_reader(item): _FIRST.format(item) for item in ("body", "option")},
+    "fact": {},
 }
+#: What a text says before it explains itself, and how many words of its beginning are shown.
+_EXPLAINS, _BEGINNING = re.compile(r"\b(?:that|this) means\b", re.IGNORECASE), 3
 
 
 class Without:
@@ -214,6 +225,16 @@ def repeated(texts: Sequence[str], known: Sequence[str], allowed: Sequence[str])
     )
 
 
+def _beginning(text: str) -> str:
+    return " ".join(text.split()[:_BEGINNING])
+
+
+def _alike(texts: Sequence[str]) -> int:
+    """How many texts begin with the first word of another one."""
+    words = [text.split()[0].casefold() for text in texts if text.split()]
+    return sum(words.count(word) > 1 for word in words)
+
+
 def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
     """The counts, and every text of a first answer for a reader."""
     allowed = may_repeat(_inputs(given))
@@ -221,8 +242,9 @@ def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
     copy = [given["copy"]["primary_message"], given["copy"]["body_copy"]]
     term = given["brand"]["preferred_terms"][0]
     lines = [
-        f"{'':18}{'first answer':53}after the repair",
+        f"{'':18}{'first answer':73}after the repair",
         f"{'what':10}{'way':8}{'texts':7}{'same':6}{'as the copy':13}{'words':7}{'facts':7}"
+        f"{'begin alike':13}{'means':7}"
         f"{chr(34) + term + chr(34):13}{'repairs':9}{'texts':7}same",
     ]
     for what, way in every(WHAT, dict.fromkeys(run.way for run in runs)):
@@ -240,12 +262,16 @@ def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
             f"{sum(repeated([text], copy, allowed) for text in texts):<13}"
             f"{sum(len(text.split()) for text in texts) / (len(texts) or 1):<7.0f}"
             f"{facts / (len(texts) or 1):<7.1f}"
+            f"{sum(_alike(run.first) for run in mine):<13}"
+            f"{sum(_EXPLAINS.search(text) is not None for text in texts):<7}"
             f"{sum(find_phrase(text, term) is not None for text in texts):<13}"
             f"{sum(run.repairs for run in mine):<9}"
             f"{sum(len(run.kept) for run in mine):<7}"
             f"{sum(repeated(run.kept, known, allowed) for run in mine)}"
         )
     lines.append(f"\nfacts: how many of the {len(given['facts'])} facts of the brief a text names")
+    lines.append("begin alike: with the first word of another text in the same answer")
+    lines.append("means: texts with 'that means' or 'this means'")
     lines += ["", "What a person would get, at each word for something that nobody gave:"]
     for what, way in every(WHAT, dict.fromkeys(run.way for run in runs)):
         kept = [text for r in runs if (r.what, r.way) == (what, way) for text in r.kept]
@@ -255,6 +281,7 @@ def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
             lines += [f'    "...{at}..."' for at in places]
     for run in runs:
         lines.append(f"\n{run.what}, {run.way}, round {run.round}, repairs: {run.repairs}")
+        lines.append("  begin with: " + " | ".join(_beginning(text) for text in run.first))
         lines += [f"  {number}. {text}" for number, text in enumerate(run.first, 1)]
         if run.repairs:
             lines += [f"  kept {number}. {text}" for number, text in enumerate(run.kept, 1)]
@@ -266,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--live", action="store_true", help="Send the requests.")
     parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
-    parser.add_argument("--ways", nargs="+", choices=tuple(WAYS), default=("after", "reader"))
+    parser.add_argument("--ways", nargs="+", choices=tuple(WAYS), default=("reader", "fact"))
     parser.add_argument("--report", type=Path, help="Write every text to this JSON file.")
     parser.add_argument("--read", type=Path, help="Count again in such a file. No call.")
     args = parser.parse_args(argv)

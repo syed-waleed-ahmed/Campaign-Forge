@@ -45,13 +45,14 @@ def _quotes(found: list[Property]) -> list[str]:
         ("Certified, patented and lab-tested", ["Certified", "patented", "lab-tested"]),
         ("Made of medical-grade steel, and unbreakable", ["medical-grade", "unbreakable"]),
         ("100% denim and 100% dairy-free", ["100% denim", "100% dairy-free"]),
-        # A light weight, about a bottle whose weight nobody gave: the same model, four texts.
+        # A light weight, about a bottle whose weight nobody gave: the same model.
         ("This 0.5 litre steel bottle adds almost no weight.", ["no weight"]),
         (
             "Every extra gram matters. It is cold without weighing you down.",
             ["without weighing you down"],
         ),
         ("Upgrade your commute with a lightweight bottle.", ["lightweight"]),
+        ("This steel bottle weighs little and keeps water cold.", ["weighs little"]),
         ("It is lightweight so it will not weigh you down", ["lightweight", "not weigh you down"]),
         ("It won\u2019t weigh your bag down.", ["won\u2019t weigh your bag down"]),
     ],
