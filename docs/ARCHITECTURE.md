@@ -302,10 +302,13 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | --- | --- | --- |
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
-| `CampaignStore`, `SessionStore` | Campaigns, content versions and browser sessions, in the same file as the memory | SQLite |
+| `CampaignStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
 | `FactStore`, `ReviewStore`, `ActivityStore` | Facts, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 | `PerformanceStore` | Imported results, targets and the landing page of a campaign, in the same file | SQLite |
 
+The database is in SQLite's write-ahead mode. A process has one connection for writing and one for reading, so reading never waits for a write of this or another process. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
+
+The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md) (`services/webhooks.py`). It takes them from the database, so a request never waits for a receiver, and a restart loses none ([ADR-064](DECISIONS.md)).
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
 - A user can delete everything stored under their scope.

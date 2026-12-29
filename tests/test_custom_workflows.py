@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import sqlite3
 from collections.abc import Iterator
@@ -9,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 pytest.importorskip("fastapi")
 
@@ -22,7 +24,7 @@ from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
 from campaign_forge.storage import WorkflowStore
-from campaign_forge.storage.campaigns import CAMPAIGN_TABLES
+from campaign_forge.storage.ownership import CAMPAIGN_TABLES
 
 from .test_api import _custom
 from .test_api_v2 import BRIEF, A, B, _client, _error, _settings
@@ -151,7 +153,12 @@ def test_a_secret_in_a_workflow_is_not_stored(tmp_path: Path, client: TestClient
 def test_forget_leaves_nothing_of_the_user_in_any_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    platform = Platform(_settings(tmp_path))
+    # Nothing is sent, because the platform is not a server: a delivery only waits.
+    webhook = {
+        "webhook_url": SecretStr("https://hooks.test/"),
+        "webhook_secret": SecretStr("whsec_" + base64.b64encode(b"k" * 32).decode()),
+    }
+    platform = Platform(_settings(tmp_path).model_copy(update=webhook))
     mine, theirs = Scope.local(), Scope(org_id="local", user_id="someone-else")
     for scope in (mine, theirs):
         platform.save_workflow(scope, WorkflowDefinition.model_validate(_custom()))
@@ -169,6 +176,7 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         platform.refine.offer(scope, campaign.id, text.item.id, base=text.newest, part=part)
         platform.assistant.ask(scope, campaign.id, "Change the tone to calm")
         assert platform.runs.wait(30) and platform.assistant.runs.wait(30)
+        platform.webhooks.send(scope, campaign.id, text.item.id, text.newest)
         report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
         platform.results.add(scope, campaign.id, report, name="week.csv")
         platform.results.set_target(scope, campaign.id, "clicks", 100)

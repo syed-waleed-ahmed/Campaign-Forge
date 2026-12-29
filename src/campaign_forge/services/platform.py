@@ -35,6 +35,7 @@ from ..storage import (
     AssistantStore,
     CampaignStore,
     Database,
+    DeliveryStore,
     OptionStore,
     PerformanceStore,
     SessionStore,
@@ -57,6 +58,7 @@ from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
 from .strategy import StrategyService
+from .webhooks import ApprovedText, WebhookService
 
 
 @dataclass(frozen=True)
@@ -125,7 +127,7 @@ class Platform:
             )
             memory = self._own_memory
         self.memory = memory
-        locks = RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running"))
+        locks = RunLocks.beside(settings.memory_db)
         self.runs = RunService(
             self.engine,
             memory,
@@ -136,11 +138,14 @@ class Platform:
             locks=locks,
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        campaigns = CampaignStore(self._database)
+        campaigns = self._campaign_store = CampaignStore(self._database)
         self.reviews = ReviewService(self._database)
         self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
-        self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
+        self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
+        self.launch = LaunchService(
+            self.campaigns, campaigns, self.reviews, on_approval=self.webhooks.approved
+        )
         self.results = ResultsService(PerformanceStore(self._database), campaigns)
         self.publishing = PublishingService(self.campaigns, self.results)
         self.refine = RefineService(
@@ -174,6 +179,16 @@ class Platform:
     @property
     def simulated(self) -> bool:
         return self.engine.router.simulated
+
+    def _approved_text(
+        self, scope: Scope, campaign_id: str, item_id: str, version: int
+    ) -> ApprovedText | None:
+        """A version that a person approved for the brief as it is now, for the webhook."""
+        text = self.campaigns.content(scope, campaign_id, item_id, version)
+        if text.approval is None or text.outdated:
+            return None
+        name = self._campaign_store.get(scope, campaign_id).name
+        return ApprovedText(name, text, text.approval.approved_at)
 
     # ------------------------------------------------------------------ #
     # Agents
@@ -341,6 +356,7 @@ class Platform:
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
         self.assistant.runs.wait(timeout)
+        self.webhooks.close(timeout)
         self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

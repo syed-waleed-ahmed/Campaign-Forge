@@ -675,7 +675,10 @@ def test_a_run_that_is_still_starting_can_be_cancelled(
 
 
 def test_background_errors_and_unexpected_failures_are_safe(
-    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    platform: Platform,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     def explode(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError(f"boom with {ALPHA}")
@@ -688,6 +691,19 @@ def test_background_errors_and_unexpected_failures_are_safe(
     failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
     assert failed["status"] == "failed" and failed["running"] is False
     assert failed["error"].startswith("Unexpected RuntimeError") and ALPHA not in failed["error"]
+
+    def no_access(*args: Any, **kwargs: Any) -> Any:
+        raise PermissionError(13, "Permission denied", "/home/owner/runs/run-1.json")
+
+    monkeypatch.setattr(platform.engine, "start", no_access)
+    with caplog.at_level("ERROR", logger="campaign_forge"):
+        run_id = client.post(
+            "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
+        ).json()["id"]
+        _done(platform)
+    failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
+    assert failed["error"] == "Unexpected PermissionError: Permission denied"
+    assert "/home/owner/runs" in caplog.text  # whoever runs the server can see which file
 
     monkeypatch.setattr(platform, "agents", explode)
     with _client(platform, raise_server_exceptions=False) as raw:

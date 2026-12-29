@@ -87,7 +87,7 @@ class AssistantStore:
 
     def withdraw(self, scope: Scope, run_id: str) -> None:
         """Take a question back whose run could not start."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             conn.execute(
                 "DELETE FROM assistant_turns WHERE run_id = ? AND org_id = ? AND user_id = ?",
                 (run_id, *_owner(scope)),
@@ -189,7 +189,7 @@ class AssistantStore:
 
     def clear(self, scope: Scope, campaign_id: str) -> None:
         """Delete the conversation about a campaign with all its proposals."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             for table in ("assistant_proposals", "assistant_turns"):
                 conn.execute(
                     f"DELETE FROM {table} WHERE campaign_id = ? AND org_id = ? AND user_id = ?",

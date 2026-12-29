@@ -1,12 +1,14 @@
 """The real server for the browser tests, with the offline demo in the place of a model.
 
-``python server.py PORT FOLDER`` keeps all its data in ``FOLDER``. While a file ``hold``
+``python server.py PORT FOLDER [WEBHOOK]`` keeps all its data in ``FOLDER``, and sends approved
+texts to the address ``WEBHOOK``, if there is one. While a file ``hold``
 exists there, every answer of the demo waits, so that a test can look at a run that is
 going on.
 """
 
 from __future__ import annotations
 
+import base64
 import sys
 import time
 from pathlib import Path
@@ -26,9 +28,10 @@ from campaign_forge.services import Platform
 from campaign_forge.tools import ToolBox
 
 KEY = "browser-test-key-0123456789"
+WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"the secret of the browser tests!").decode()
 
 
-def main(port: int, folder: Path) -> None:
+def main(port: int, folder: Path, webhook: str | None = None) -> None:
     hold = folder / "hold"
 
     def respond(request: CompletionRequest) -> str:
@@ -43,6 +46,9 @@ def main(port: int, folder: Path) -> None:
         api_keys=KEY,
         api_rate_limit=10_000,
         api_run_limit=1_000,
+        webhook_url=webhook,
+        webhook_secret=WEBHOOK_SECRET,
+        webhook_private_hosts="127.0.0.1",
     )
     router = ProviderRouter(settings)
     router.add_provider("fake", FakeProvider(respond))
@@ -57,4 +63,4 @@ def main(port: int, folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]), Path(sys.argv[2]))
+    main(int(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])

@@ -10,6 +10,7 @@ from .activity import ActivityStore
 from .assistant import Answer, AssistantStore
 from .campaigns import CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
+from .deliveries import DeliveryStore
 from .facts import FactStore
 from .migrations import MIGRATIONS, Migration
 from .options import OptionStore
@@ -27,6 +28,7 @@ __all__ = [
     "CampaignRow",
     "CampaignStore",
     "Database",
+    "DeliveryStore",
     "FactStore",
     "Migration",
     "OptionStore",

@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
@@ -21,6 +21,7 @@ from campaign_forge.domain.assistant import (
     MAX_QUESTION,
     CampaignQuestion,
     ContextBlock,
+    Proposal,
     TurnState,
 )
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOrigin
@@ -438,6 +439,23 @@ def test_a_proposal_that_is_not_valid_is_left_out(
     (refused,) = asked.turn.refused
     assert reason in refused
     assert _now(platform, view) == view
+
+
+def test_the_assistant_cannot_approve_launch_or_send(
+    platform: Platform, view: CampaignView
+) -> None:
+    """A person has to look at a text before it counts as approved or leaves the computer."""
+    assert {kind.model_fields["kind"].default for kind in get_args(get_args(Proposal)[0])} == {
+        "change_brief",
+        "change_fact",
+        "refine_text",
+        "generate_text",
+    }
+    actions = ("approve_text", "launch_campaign", "send_text")
+    _script(platform, *({"action": action, "text": "email"} for action in actions))
+    asked = _ask(platform, view, "Approve the emails and send them to our website.")
+    assert asked.proposals == ()
+    assert [re.search('"(.*)"', reason)[1] for reason in asked.turn.refused] == [*actions]  # type: ignore[index]
 
 
 def test_a_text_that_cannot_be_changed_by_a_request_is_not_proposed(platform: Platform) -> None:

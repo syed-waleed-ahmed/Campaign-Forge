@@ -32,25 +32,10 @@ from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
 from .activity import forget_run, log
 from .database import Database, now
+from .ownership import CAMPAIGN_TABLES
 
 MAX_CAMPAIGNS_PER_SCOPE = 1000
 MAX_VERSIONS_PER_ITEM = 500
-#: Everything that belongs to one campaign, apart from its own row.
-CAMPAIGN_TABLES = (
-    "content_versions",
-    "content_items",
-    "campaign_runs",
-    "facts",
-    "approvals",
-    "accepted_notes",
-    "activity",
-    "performance_rows",
-    "performance_imports",
-    "campaign_measurement",
-    "text_options",
-    "assistant_turns",
-    "assistant_proposals",
-)
 #: A run that is over, or that waits for a person.
 _STOPPED = frozenset({"completed", "failed", "cancelled", "paused"})
 _LOGGED_AS = {
@@ -630,7 +615,7 @@ class CampaignStore:
 
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             for table in (*CAMPAIGN_TABLES, "browser_sessions"):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
             deleted = conn.execute(

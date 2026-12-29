@@ -278,6 +278,7 @@ def test_the_settings_say_what_is_used_and_never_show_a_key(tmp_path: Path) -> N
         "OPENAI_API_KEY": False,
         "TAVILY_API_KEY": True,
         "CF_API_KEYS": True,
+        "CF_WEBHOOK_SECRET": False,
     }
     for secret in (*SECRETS.values(), ALPHA, BETA):
         assert secret not in text and secret[-6:] not in text and secret[4:12] not in text

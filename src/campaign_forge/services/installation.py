@@ -159,6 +159,11 @@ class Installation:
             *providers,
             KeyState("TAVILY_API_KEY", "Tavily search", bool(settings.secret("tavily_api_key"))),
             KeyState("CF_API_KEYS", "Access to this API", bool(settings.api_key_values)),
+            KeyState(
+                "CF_WEBHOOK_SECRET",
+                "Signature of the webhook",
+                bool(settings.secret("webhook_secret")),
+            ),
         )
 
     @cached_property
