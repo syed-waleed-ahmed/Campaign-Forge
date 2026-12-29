@@ -299,6 +299,24 @@ it("says that the spend is over its target although a channel has no number", as
   expect(within(row).getByText("Spend is missing for Newsletter")).toBeTruthy();
 });
 
+it("says that a goal is reached although a channel has no number", async () => {
+  const clicks: Target = {
+    metric: "clicks",
+    target: 100,
+    at_most: false,
+    measured: null,
+    state: "met",
+    known: 1818,
+    missing: ["Newsletter", "Radio"],
+  };
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, targets: [clicks] }];
+  open("results");
+  const row = await screen.findByRole("row", { name: /^Clicks at least 100/ });
+  expect(within(row).getByText("Reached")).toBeTruthy();
+  expect(within(row).getByText("At least 1,818")).toBeTruthy();
+  expect(within(row).getByText("Clicks are missing for Newsletter and Radio")).toBeTruthy();
+});
+
 it("names the channel without a spend when nothing can be said about the target", async () => {
   const spend: Target = {
     metric: "spend",

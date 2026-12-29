@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from campaign_forge.agents.schemas import sample_size
+from campaign_forge.domain.performance import MEASURES, Metric
 from campaign_forge.exceptions import (
     ConfigurationError,
     ConflictError,
@@ -444,6 +445,29 @@ def test_a_missing_spend_does_not_hide_that_the_target_is_exceeded(
     assert view.total is not None and (view.total.spend, spend.measured) == (total, total)
     # The cost per click of some channels is no limit for all of them, so it is not judged.
     assert (cpc.state, cpc.known, cpc.missing) == ("no_data" if missing else "not_met", None, ())
+
+
+@pytest.mark.parametrize("metric", ["impressions", "clicks", "conversions", "revenue"])
+@pytest.mark.parametrize(("target", "state"), [(15, "met"), (20, "met"), (20.5, "no_data")])
+def test_a_goal_is_reached_by_what_is_known_alone(
+    results: ResultsService, campaign: str, metric: Metric, target: float, state: str
+) -> None:
+    """12 and 8 are known, and a third channel does not say how many it had."""
+    lines = [
+        ",".join([day, channel, *(number if m == metric else "1" for m in MEASURES)])
+        for day, channel, number in (
+            ("2026-12-10", "Facebook", "12"),
+            ("2026-12-10", "Search", "8"),
+            ("2026-12-10", "News", ""),
+        )
+    ]
+    _add(results, campaign, "\n".join([f"Day,Channel,{','.join(MEASURES)}", *lines]))
+    results.set_target(ME, campaign, metric, target)
+    view = results.view(ME, campaign)
+    (goal,) = view.targets
+    assert (goal.state, goal.known, goal.missing) == (state, 20, ("News",))
+    # What is known is never shown as the total.
+    assert view.total is not None and (goal.measured, getattr(view.total, metric)) == (None, None)
 
 
 def test_a_day_says_how_many_channels_it_has(results: ResultsService, campaign: str) -> None:

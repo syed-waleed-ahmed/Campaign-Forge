@@ -27,6 +27,7 @@ from ..domain.performance import (
     COSTS,
     MEASURES,
     METRICS,
+    Counts,
     Measurement,
     Metric,
     PerformanceImport,
@@ -104,11 +105,11 @@ class TargetResult:
     target: float
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
-    #: Only for a spend that some rows lack: what the others add up to. It is never the total.
-    #: No spend is below 0, so the total cannot be lower, and may be over the target already.
-    known: float | None = None
+    #: Only for a count or an amount that some rows lack: what the others add up to. It is
+    #: never the total, but the total cannot be lower. That can be enough for a state.
+    known: float | None
     #: The channels of those rows.
-    missing: tuple[str, ...] = ()
+    missing: tuple[str, ...]
 
     @property
     def at_most(self) -> bool:
@@ -415,20 +416,31 @@ def _against_targets(
         if (target := measurement.targets.get(metric)) is None:
             continue
         measured: float | None = getattr(total, metric) if total else None
-        state: Literal["met", "not_met", "no_data"] = "no_data"
         known: float | None = None
         missing: tuple[str, ...] = ()
-        if measured is not None:
-            met = measured <= target if metric in COSTS else measured >= target
-            state = "met" if met else "not_met"
-        elif metric == "spend":
-            missing = tuple(c.name for c in channels if c.spend is None)
-            amounts = [c.known_spend for c in channels if c.known_spend is not None]
-            known = round(sum(amounts), 2) if amounts else None
-            if known is not None and known > target:
-                state = "not_met"
+        if measured is None and metric in MEASURES:
+            known = _known(metric, channels)
+            missing = tuple(c.name for c in channels if getattr(c, metric) is None)
+        state: Literal["met", "not_met", "no_data"] = "no_data"
+        value = known if measured is None else measured
+        if value is not None:
+            ceiling = metric in COSTS
+            met = value <= target if ceiling else value >= target
+            # The total is at least the known part: a ceiling that this exceeds stays
+            # exceeded, and a goal that it reaches stays reached.
+            if measured is not None or met != ceiling:
+                state = "met" if met else "not_met"
         results.append(TargetResult(metric, target, measured, state, known, missing))
     return tuple(results)
+
+
+def _known(metric: Metric, channels: Sequence[Summed]) -> float | None:
+    """What the rows with this number add up to, rounded as a total is."""
+    known = [v for c in channels if (v := getattr(c.known, metric)) is not None]
+    if not known:
+        return None
+    value: float = getattr(metrics_of("", Counts(**{metric: sum(known)})), metric)
+    return value
 
 
 def _share_of(metrics: ChannelMetrics, rate: Rate) -> tuple[float | None, int | None]:

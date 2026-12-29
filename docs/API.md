@@ -123,7 +123,7 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 - **Dates.** `2026-12-29` is always clear. If every date of a file can be read in two ways, the answer is 422 `ambiguous_dates` with an example in `details`. Send it again with `day_first=true` or `false`.
 - **The same rows** a second time are refused with 409. If two imports have the same day and channel, the newer one counts. Deleting it brings the older rows back.
 - **Targets** for `spend`, `cpc` and `cpa` are ceilings, all others are goals to reach. `ctr` and `cvr` are shares: 0.025 is 2.5%.
-- **A spend that is not complete.** If some rows have no spend, `measured` is `null`, `known` is what the other rows add up to, and `missing` names the channels without it. `known` is a lower limit and not the total. If it is above the target already, the state is `not_met`, otherwise `no_data`.
+- **A number that is not complete.** If some rows have no spend, `measured` is `null`, `known` is what the other rows add up to, and `missing` names the channels without it. `known` is a lower limit and not the total. If it is over a ceiling already, the state is `not_met`; if it reaches a goal already, `met`; otherwise `no_data`. The same holds for impressions, clicks, conversions and revenue, but not for rates and costs per click or conversion.
 - **`channels` of a day** says how many channels have a row for it. A day with fewer channels than others can have lower numbers for that reason alone.
 - **A comparison** is `not_enough` until both texts have the `needed` impressions (for `click`) or clicks (for `conversion`). Its reasons are in [ADR-056](DECISIONS.md).
 

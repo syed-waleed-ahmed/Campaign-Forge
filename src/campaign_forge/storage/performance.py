@@ -18,6 +18,7 @@ from typing import Literal
 
 from ..domain.performance import (
     MEASURES,
+    Counts,
     Measurement,
     Metric,
     PerformanceImport,
@@ -42,7 +43,9 @@ _COUNTED = (
 )
 #: A number that one of the rows does not have is NULL.
 _SUMS = ", ".join(
-    f"CASE WHEN count({name}) = count(*) THEN sum({name}) END AS {name}" for name in MEASURES
+    f"CASE WHEN count({name}) = count(*) THEN sum({name}) END AS {name}, "
+    f"sum({name}) AS known_{name}"
+    for name in MEASURES
 )
 _GROUPS = {"channel": "channel_key", "day": "day", "tag": "tag"}
 
@@ -210,7 +213,7 @@ class PerformanceStore:
         with self._database.read() as conn:
             rows = conn.execute(
                 f"{_COUNTED} SELECT max({by}) AS name, count(*) AS row_count, "
-                f"count(DISTINCT channel_key) AS channels, sum(spend) AS known_spend, {_SUMS} "
+                f"count(DISTINCT channel_key) AS channels, {_SUMS} "
                 f"FROM counted GROUP BY {group} ORDER BY {group}",
                 _owner(scope, campaign_id) * 2,
             ).fetchall()
@@ -219,7 +222,7 @@ class PerformanceStore:
                 name=row["name"],
                 rows=row["row_count"],
                 channels=row["channels"],
-                known_spend=row["known_spend"],
+                known=Counts(**{measure: row[f"known_{measure}"] for measure in MEASURES}),
                 **{measure: row[measure] for measure in MEASURES},
             )
             for row in rows

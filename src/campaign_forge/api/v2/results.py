@@ -112,10 +112,11 @@ class TargetInfo(BaseModel):
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
     known: float | None = Field(
-        description="Only for a `spend` that some rows lack: what the others add up to. It is a "
-        "lower limit and not the total. Above the target it makes the state `not_met`."
+        description="Only for a count or an amount that some rows lack: what the others add up "
+        "to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or "
+        "if it reaches a goal."
     )
-    missing: list[str] = Field(description="The channels of the rows without a spend.")
+    missing: list[str] = Field(description="The channels of the rows without the number.")
 
 
 class SampleSizeInfo(BaseModel):

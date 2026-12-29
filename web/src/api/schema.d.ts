@@ -2186,12 +2186,12 @@ export interface components {
             state: "met" | "not_met" | "no_data";
             /**
              * Known
-             * @description Only for a `spend` that some rows lack: what the others add up to. It is a lower limit and not the total. Above the target it makes the state `not_met`.
+             * @description Only for a count or an amount that some rows lack: what the others add up to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal.
              */
             known: number | null;
             /**
              * Missing
-             * @description The channels of the rows without a spend.
+             * @description The channels of the rows without the number.
              */
             missing: string[];
         };

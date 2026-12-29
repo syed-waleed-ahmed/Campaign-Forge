@@ -21,10 +21,10 @@ function stateOf(target: Target) {
   );
 }
 
-/** What was measured. A part of the spend is a lower limit, and is shown only if it decides. */
+/** What was measured. A part of it is a lower limit, and is shown only if it decides. */
 function measuredText({ metric, measured, known, state }: Target): string | null {
   if (measured !== null) return metricText(metric, measured);
-  return state === "not_met" && known !== null ? `At least ${metricText(metric, known)}` : null;
+  return state !== "no_data" && known !== null ? `At least ${metricText(metric, known)}` : null;
 }
 
 export function Targets({ campaign, targets }: { campaign: Campaign; targets: Target[] }) {
@@ -60,7 +60,8 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
                   <Value>{measuredText(target)}</Value>
                   {target.missing.length > 0 && (
                     <span className="sub">
-                      Spend is missing for{" "}
+                      {METRICS[target.metric].label}{" "}
+                      {METRICS[target.metric].unit === "money" ? "is" : "are"} missing for{" "}
                       {target.missing.length > 5
                         ? count(target.missing.length, "channel")
                         : list(target.missing)}

@@ -64,8 +64,9 @@ class Summed(Counts):
     name: str
     rows: int
     channels: int
-    #: The spend of the rows that have one: no more than a lower limit if ``spend`` is ``None``.
-    known_spend: float | None
+    #: The sums of only those rows that have the number. No number is below 0, so where the
+    #: sum itself is ``None``, this is a lower limit for it.
+    known: Counts
 
 
 class PerformanceImport(BaseModel):
