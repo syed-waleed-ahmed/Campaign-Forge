@@ -54,7 +54,8 @@ class SessionStore:
         with self._database.read() as conn:
             rows = conn.execute(
                 "SELECT created_at, expires_at, token_hash = ? AS current FROM browser_sessions "
-                "WHERE org_id = ? AND user_id = ? AND expires_at > ? ORDER BY created_at DESC",
+                "WHERE org_id = ? AND user_id = ? AND expires_at > ? "
+                "ORDER BY created_at DESC, rowid DESC",
                 (_hash(token or ""), scope.org_id, scope.user_id, _text(at)),
             ).fetchall()
         return [

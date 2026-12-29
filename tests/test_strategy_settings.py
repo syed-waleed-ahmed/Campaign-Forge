@@ -352,6 +352,20 @@ def test_signing_out_everywhere_ends_only_the_own_sessions(client: TestClient) -
     assert _get(client, "/sessions") == []
 
 
+def test_sessions_of_the_same_moment_are_listed_last_one_first(tmp_path: Path) -> None:
+    """The clock of Windows can give two sign-ins the same time."""
+    now = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    database = Database(tmp_path / "sessions.db")
+    try:
+        service = SessionService(SessionStore(database), clock=lambda: now)
+        tokens = [service.open(MINE)[0] for _ in range(4)]
+        for place, token in enumerate(reversed(tokens)):
+            listed = service.open_sessions(MINE, token=token)
+            assert [session.current for session in listed].index(True) == place
+    finally:
+        database.close()
+
+
 def test_a_session_that_ended_is_not_listed(tmp_path: Path) -> None:
     now = datetime(2026, 7, 1, tzinfo=timezone.utc)
     database = Database(tmp_path / "sessions.db")
