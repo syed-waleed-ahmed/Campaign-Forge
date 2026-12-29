@@ -714,8 +714,8 @@ export interface paths {
          * Accept
          * @description Mark the words of a note as right, if its `can_accept` says so.
          *
-         *     A figure is then right in this text. A field in brackets, such as `{first_name}`, is
-         *     right in every text of the campaign.
+         *     A figure or a property is then right in this text. A field in brackets, such as
+         *     `{first_name}`, is right in every text of the campaign.
          */
         post: operations["accept_api_v2_campaigns__campaign_id__content__content_id__accepted_post"];
         delete?: never;
@@ -1944,7 +1944,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "approved" | "current" | "complete" | "limits" | "figures" | "prices" | "links" | "dates";
+            id: "approved" | "current" | "complete" | "limits" | "figures" | "prices" | "properties" | "links" | "dates";
             /** Name */
             name: string;
             /**
@@ -1982,10 +1982,10 @@ export interface components {
         NoteInfo: {
             /**
              * Source
-             * @description Which check wrote it. `claim`: a risky phrase. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `placeholder`: a gap that nobody filled in.
+             * @description Which check wrote it. `claim`: a risky phrase. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in.
              * @enum {string}
              */
-            source: "claim" | "figure" | "old_value" | "placeholder";
+            source: "claim" | "figure" | "old_value" | "property" | "placeholder";
             /**
              * Path
              * @description The field in `data`, e.g. `emails.1.body`.

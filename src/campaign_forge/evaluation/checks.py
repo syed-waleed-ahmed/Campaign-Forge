@@ -235,7 +235,7 @@ def check_artifact(
             )
         )
     if artifact.kind in CONTENT_KINDS and brief is not None:
-        words = not_given(text, (brief.as_prompt_context(), material))
+        words = [found.quote for found in not_given(text, (brief.as_prompt_context(), material))]
         results.append(
             CheckResult(
                 "properties_given",

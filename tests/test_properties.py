@@ -12,7 +12,7 @@ from campaign_forge.agents.schemas import BRIEF_KIND, EMAIL_KIND
 from campaign_forge.domain import Artifact
 from campaign_forge.evaluation.checks import check_artifact, critical_failures
 from campaign_forge.evaluation.offline import offline_responder
-from campaign_forge.evaluation.properties import absolute_words, not_given
+from campaign_forge.evaluation.properties import Property, find_properties, not_given
 from campaign_forge.models import CampaignBrief
 
 from .agent_helpers import artifact, offline_answer, run_context, sources_of
@@ -27,6 +27,10 @@ BRIEF = CampaignBrief(
 )
 
 
+def _quotes(found: list[Property]) -> list[str]:
+    return [item.quote for item in found]
+
+
 @pytest.mark.parametrize(
     "text, found",
     [
@@ -34,36 +38,40 @@ BRIEF = CampaignBrief(
         ("We designed the bottle to be 100% leak-proof.", ["100% leak-proof"]),
         ("Zero leaks, zero worries in your bag", ["Zero leaks"]),
         ("No more leaks in your bag.", ["No more leaks"]),
+        ("No leaks for your laptop, with a spill-free lid", ["No leaks", "spill-free"]),
         ("A waterproof case with a scratch-resistant screen", ["waterproof", "scratch-resistant"]),
         ("The water-repellent recycled polyester", ["water-repellent"]),
         ("BPA-free and dishwasher safe", ["BPA-free", "dishwasher safe"]),
         ("Certified, patented and lab-tested", ["Certified", "patented", "lab-tested"]),
         ("Made of medical-grade steel, and unbreakable", ["medical-grade", "unbreakable"]),
+        ("100% denim and 100% dairy-free", ["100% denim", "100% dairy-free"]),
     ],
 )
 def test_absolute_words_are_found(text: str, found: list[str]) -> None:
-    assert absolute_words(text) == found
+    assert _quotes(find_properties(text)) == found
 
 
 @pytest.mark.parametrize(
     "text",
     [
         "100% of the energy for this packaging comes from renewable sources.",
+        "Il 100% dell'energia viene da fonti rinnovabili.",
         "A foolproof recipe for a future-proof plan.",
         "Keep the proof of purchase, and proofread your invoice.",
         "Hands-free, worry-free and free for 14 days.",
         "Take our bottle on a test ride.",
         "The lid stays shut when the bag tips over.",
+        "Easily seen by drivers on dark mornings.",  # a promise, but no word of the list
     ],
 )
 def test_other_sentences_are_not(text: str) -> None:
-    assert absolute_words(text) == []
+    assert find_properties(text) == []
 
 
 def test_what_was_given_is_not_noted_however_it_is_written() -> None:
     text = "100% leakproof, 100% recycled, waterproof and BPA-free. Waterproof!"
-    assert not_given(text, ["Leak-proof, of recycled steel"]) == ["waterproof", "BPA-free"]
-    assert not_given(text, ["A water bottle"]) == [
+    assert _quotes(not_given(text, ["Leak-proof, of recycled steel"])) == ["waterproof", "BPA-free"]
+    assert _quotes(not_given(text, ["A water bottle"])) == [
         "100% leakproof",
         "100% recycled",
         "waterproof",

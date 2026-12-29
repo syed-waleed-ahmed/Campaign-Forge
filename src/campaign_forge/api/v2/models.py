@@ -303,7 +303,8 @@ class NoteInfo(BaseModel):
     source: NoteSource = Field(
         description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
         "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
-        "`placeholder`: a gap that nobody filled in."
+        '`property`: an absolute property, such as "leak-proof", that neither the brief nor '
+        "the fact sheet has. `placeholder`: a gap that nobody filled in."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")

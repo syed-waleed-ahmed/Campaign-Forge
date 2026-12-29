@@ -150,9 +150,10 @@ flowchart LR
 | `evaluation/facts.py` | Says which of them nothing backs, and which are an older value of a fact |
 | `evaluation/rewrite.py` | Writes a new value in the notation of the text |
 | `evaluation/placeholders.py` | Finds gaps such as `[City]`, `{first_name}` or "TBD" |
-| `evaluation/launch.py` | The launch check: eight rules over all texts of a campaign |
+| `evaluation/properties.py` | Finds absolute properties such as "leak-proof", from a list of English words (ADR-059) |
+| `evaluation/launch.py` | The launch check: nine rules over all texts of a campaign |
 
-Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
+Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures, properties and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
 ## Orchestration engine
 

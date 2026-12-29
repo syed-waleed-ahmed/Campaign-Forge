@@ -400,7 +400,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ### Campaign app
 
-Create a campaign, approve its plan, edit the texts and compare versions. A fact sheet finds prices, percentages and dates that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. The app needs a build, once, with Node.js 22.22 or newer:
+Create a campaign, approve its plan, edit the texts and compare versions. A fact sheet finds prices, percentages, dates and words such as "leak-proof" that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. The app needs a build, once, with Node.js 22.22 or newer:
 
 ```bash
 cd web && npm ci && npm run build && cd ..
