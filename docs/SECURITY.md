@@ -85,7 +85,9 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 
 ## HTTP API
 
-- **Closed by default.** Every `/api/v1` endpoint needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys.
+- **Closed by default.** Every `/api/v1` endpoint needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
+- **The key comes before the body.** `api/gate.py` checks it before anything reads or parses the body, so a stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also when it does not say its length.
+- **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request, with the right key too. Behind a proxy, configure `FORWARDED_ALLOW_IPS`, or all clients share one address.
 - **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
 - **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
 - **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback.
@@ -93,7 +95,7 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 
 ## Human approval
 
-A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output.
+A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. The web app and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
 
 Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off. No such step exists.
 

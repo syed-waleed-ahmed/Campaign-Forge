@@ -7,6 +7,7 @@ Every test runs in demo mode unless it injects its own session.
 from __future__ import annotations
 
 import io
+import json
 import sys
 import threading
 from collections.abc import Iterator
@@ -222,6 +223,33 @@ def test_approval_gates_from_a_custom_workflow(app: AppTest) -> None:
     app.text_input(key=f"comment-{_latest(_session(app)).run_id}-ads").set_value("Looks good")
     _ok(_button(app, "Approve").click().run())
     assert _latest(_session(app)).status is RunStatus.COMPLETED
+
+
+def test_a_waiting_step_is_shown_and_can_be_edited(app: AppTest) -> None:
+    definition = get_template("ad-pack")
+    steps = tuple(s.model_copy(update={"approval": s.id == "ads"}) for s in definition.steps)
+    app.session_state[CUSTOM_DEFINITION] = definition.model_copy(
+        update={"steps": steps}
+    ).model_dump_json()
+    _ok(app.run())
+    _ok(app.switch_page("views/new_run.py").run())
+    _ok(app.button(key="new-run").click().run())
+    record = _latest(_session(app))
+    ads = record.artifacts[str(record.steps["ads"].artifact_id)].data
+    assert ads["variants"][0]["headline"] in _texts(app)  # what is approved can be read
+    _follow(app, "inspector.py")
+    field = f"edit-{record.run_id}-ads"
+    for text, reason in (("{", "not valid JSON"), ("[]", "one JSON object"), ("{}", "variants")):
+        app.text_area(key=field).set_value(text)
+        _button(app, "Approve with these changes").click().run()
+        assert not app.exception and reason in app.error[0].value
+        assert _latest(_session(app)).status is RunStatus.WAITING_FOR_APPROVAL
+    ads["variants"][0]["headline"] = "Edited by hand"
+    app.text_area(key=field).set_value(json.dumps(ads))
+    _ok(_button(app, "Approve with these changes").click().run())
+    done = _latest(_session(app))
+    assert done.status is RunStatus.COMPLETED
+    assert done.outputs()["ads"].data["variants"][0]["headline"] == "Edited by hand"
 
 
 @pytest.mark.parametrize(

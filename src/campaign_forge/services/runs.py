@@ -17,6 +17,7 @@ import contextlib
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -192,15 +193,21 @@ class RunService:
         scope: Scope,
         approved: bool,
         comment: str = "",
+        edited_data: Mapping[str, Any] | None = None,
         limits: LimitsSource | None = None,
     ) -> None:
         """Approve a step that waits for a human, or reject it, which cancels the run.
+
+        ``edited_data`` replaces the step's deliverable: all of its fields, as changed by
+        the person who approves it.
 
         Raises:
             RunStateError: if the run is executing already, or the step does not wait for
                 an approval. The run stays as it is.
             WorkflowValidationError: if an approved run's workflow is no longer valid. The
                 run stays as it is, and the step can still be rejected.
+            InvalidEditError: if the edit breaks the deliverable's contract. The run keeps
+                waiting.
         """
         self.engine.get(run_id, scope=scope)
         self._dispatch(
@@ -212,11 +219,12 @@ class RunService:
                 scope=scope,
                 approved=approved,
                 comment=comment or None,
+                edited_data=edited_data,
                 limits=budget,
             ),
             limits,
             check=lambda: self.engine.check_approval(
-                run_id, step_id, scope=scope, approved=approved
+                run_id, step_id, scope=scope, approved=approved, edited_data=edited_data
             ),
         )
 

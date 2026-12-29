@@ -28,6 +28,19 @@ def test_window_allows_up_to_the_limit_then_reports_the_wait() -> None:
     assert limiter.check("a") is None  # the first event left the window
 
 
+def test_a_look_at_the_limit_counts_nothing() -> None:
+    clock = Clock()
+    limiter = SlidingWindowLimiter(2, 60.0, clock=clock)
+    for _ in range(5):
+        assert limiter.blocked_for("a") is None
+    limiter.check("a")
+    clock.now += 20
+    limiter.check("a")
+    assert limiter.blocked_for("a") == pytest.approx(40.0)
+    clock.now += 41
+    assert limiter.blocked_for("a") is None and limiter.blocked_for("b") is None
+
+
 def test_idle_keys_are_pruned_and_bad_settings_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(limits, "_PRUNE_AT", 3)
     clock = Clock()

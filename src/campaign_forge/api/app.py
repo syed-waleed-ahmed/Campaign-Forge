@@ -7,10 +7,12 @@ docs/openapi.json.
 * **Authentication.** Every ``/api/v1`` endpoint needs an ``X-API-Key`` header
   matching one of ``CF_API_KEYS``. With no keys configured, they answer 401: the
   API is closed by default. ``/health`` is open.
+  The key is checked before the body is read, and a client that sends ten wrong keys in
+  a minute has to wait (:mod:`~campaign_forge.api.gate`).
 * **Tenancy.** Each key is its own scope, so clients never see each other's runs
   or workflows.
-* **Limits.** Requests per minute and run starts per minute per key, plus a cap
-  on background runs executing at once. A limited request gets 429 (503 when the
+* **Limits.** The size of a body, requests per minute and run starts per minute per key,
+  plus a cap on background runs executing at once. A limited request gets 429 (503 when the
   server is at capacity) with ``Retry-After``.
 * **Errors.** One JSON shape: ``{"error": {"type", "message", "details"}}``.
   Messages are redacted, and unexpected errors return a generic 500.
@@ -18,9 +20,6 @@ docs/openapi.json.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import math
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -39,6 +38,7 @@ from ..exceptions import (
     CampaignForgeError,
     CapacityError,
     ConfigurationError,
+    InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
     RunStateError,
@@ -50,6 +50,8 @@ from ..orchestration.definition import WorkflowDefinition
 from ..security.limits import SlidingWindowLimiter
 from ..security.redaction import redact
 from ..services import Platform
+from .errors import ApiError, enforce
+from .gate import API_KEY_HEADER, RequestGate, check_keys, scope_for
 from .models import (
     API_PREFIX,
     AgentDetail,
@@ -76,14 +78,14 @@ from .models import (
     workflow_view,
 )
 
-API_KEY_HEADER = "X-API-Key"
 _CAPACITY_RETRY_S = 30
 _ERROR_DESCRIPTIONS = {
     400: "Bad request",
     401: "Missing or invalid API key",
     404: "Not found (including resources owned by another key)",
     409: "Conflict with the run's state",
-    422: "Invalid request or workflow definition",
+    413: "The request body is too large",
+    422: "Invalid request, edit or workflow definition",
     429: "Rate limited",
     503: "At capacity",
 }
@@ -91,37 +93,13 @@ _ERROR_DESCRIPTIONS = {
 _log = get_logger("api")
 
 
-class ApiError(Exception):
-    """An error with an HTTP status, rendered in the API's error shape."""
-
-    def __init__(
-        self,
-        status_code: int,
-        error_type: str,
-        message: str,
-        *,
-        details: list[str] | None = None,
-        headers: dict[str, str] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.error_type = error_type
-        self.message = message
-        self.details = details or []
-        self.headers = headers or {}
-
-
-def _scope_for(key: str) -> Scope:
-    """A stable, non-reversible tenant id for an API key."""
-    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-    return Scope(org_id="api", user_id=f"key-{digest}")
-
-
 def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
     if isinstance(exc, NotFoundError):
         return status.HTTP_404_NOT_FOUND, "not_found"
     if isinstance(exc, WorkflowValidationError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"
+    if isinstance(exc, InvalidEditError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_edit"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
@@ -136,11 +114,16 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
 
 
 def create_app(settings: Settings | None = None, *, platform: Platform | None = None) -> FastAPI:
-    """Build the API. Tests pass their own ``platform``; production builds one from settings."""
+    """Build the API. Tests pass their own ``platform``; production builds one from settings.
+
+    Raises:
+        ConfigurationError: if a key in ``CF_API_KEYS`` is too short.
+    """
     settings = settings or Settings()
+    check_keys(settings.api_key_values)  # before the platform opens its databases
     platform = platform or Platform(settings)
     secrets = settings.secret_values()
-    scopes = {key: _scope_for(key) for key in settings.api_key_values}
+    scopes = {key: scope_for(key) for key in settings.api_key_values}
     requests = SlidingWindowLimiter(settings.api_rate_limit)
     run_starts = SlidingWindowLimiter(settings.api_run_limit)
 
@@ -175,6 +158,14 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         )
         return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=exc.headers)
 
+    app.add_middleware(
+        RequestGate,
+        tenants=scopes,
+        requests=requests,
+        max_body_bytes=settings.api_max_body_bytes,
+        render=render,
+    )
+
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
         return render(exc)
@@ -182,7 +173,9 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     @app.exception_handler(CampaignForgeError)
     async def _domain_error(request: Request, exc: CampaignForgeError) -> JSONResponse:
         code, kind = _status_for(exc)
-        details = list(exc.problems) if isinstance(exc, WorkflowValidationError) else []
+        details: list[str] = []
+        if isinstance(exc, (WorkflowValidationError, InvalidEditError)):
+            details = list(exc.problems)
         headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
         return render(ApiError(code, kind, str(exc), details=details, headers=headers))
 
@@ -207,27 +200,15 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
 
     api_key = APIKeyHeader(name=API_KEY_HEADER, auto_error=False)
 
-    def caller(key: str | None = Security(api_key)) -> Scope:
-        if not scopes:
-            raise ApiError(
-                401, "unauthorized", "API keys are not configured on this server (CF_API_KEYS)."
-            )
-        matched: Scope | None = None
-        for known, scope in scopes.items():  # compare against every key: constant time
-            if key is not None and hmac.compare_digest(key.encode(), known.encode()):
-                matched = scope
-        if matched is None:
-            raise ApiError(
-                401,
-                "unauthorized",
-                f"Missing or invalid {API_KEY_HEADER} header.",
-                headers={"WWW-Authenticate": API_KEY_HEADER},
-            )
-        _limit(requests, matched, "requests")
-        return matched
+    def caller(request: Request, _: str | None = Security(api_key)) -> Scope:
+        """The tenant that :class:`RequestGate` found; the header is named for the schema."""
+        tenant = getattr(request.state, "tenant", None)
+        if not isinstance(tenant, Scope):
+            raise ApiError(401, "unauthorized", f"Missing or invalid {API_KEY_HEADER} header.")
+        return tenant
 
     def run_starter(scope: Scope = Depends(caller)) -> Scope:
-        _limit(run_starts, scope, "run starts")
+        enforce(run_starts, scope.user_id, "run starts")
         return scope
 
     @app.get("/health", response_model=Health, tags=["system"])
@@ -357,9 +338,18 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     def approve_step(
         execution_id: str, body: ApprovalRequest, scope: Scope = Depends(run_starter)
     ) -> ExecutionView:
-        """Approve (or reject, which cancels the run) a step waiting for a human."""
+        """Approve, edit and approve, or reject (which cancels the run) a waiting step.
+
+        The deliverable is in `awaiting_approval` of the execution. An edit that breaks its
+        contract is refused with 422 `invalid_edit`, and the run keeps waiting.
+        """
         platform.approve(
-            scope, execution_id, body.step_id, approved=body.approved, comment=body.comment
+            scope,
+            execution_id,
+            body.step_id,
+            approved=body.approved,
+            comment=body.comment,
+            edited_data=body.edited_data,
         )
         return execution_view(platform.execution(scope, execution_id))
 
@@ -381,14 +371,3 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
 
     app.include_router(v1)
     return app
-
-
-def _limit(limiter: SlidingWindowLimiter, scope: Scope, what: str) -> None:
-    retry = limiter.check(scope.user_id)
-    if retry is not None:
-        raise ApiError(
-            429,
-            "rate_limited",
-            f"Too many {what}: the limit is {limiter.limit} per minute.",
-            headers={"Retry-After": str(math.ceil(retry))},
-        )

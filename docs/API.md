@@ -42,7 +42,7 @@ All paths except `/health` require the `X-API-Key` header.
 | `GET /api/v1/executions/{execution_id}` | Status, steps, usage, outputs with claims and evidence | 200 |
 | `POST /api/v1/executions/{execution_id}/resume` | Continue a paused, failed or interrupted run | 202 |
 | `POST /api/v1/executions/{execution_id}/cancel` | Cancel a run | 200 |
-| `POST /api/v1/executions/{execution_id}/approve` | Approve (or reject) a step that waits for a human | 202 |
+| `POST /api/v1/executions/{execution_id}/approve` | Approve, edit or reject a step that waits for a human ([below](#approving-a-step)) | 202 |
 | `GET /api/v1/providers` | Supported providers; keys appear only as configured or not | 200 |
 | `GET /api/v1/system/status` | Version, mode, provider, limits, active runs | 200 |
 
@@ -55,9 +55,23 @@ A run request carries:
 
 An execution reports `"status": "starting"` until its first checkpoint is saved, and `"failed"` if it stopped before that.
 
+### Approving a step
+
+While a run waits, the execution lists what a person has to decide on in `awaiting_approval`, by step id: the deliverable as Markdown and as `data`.
+
+```json
+{"step_id": "ads", "approved": true, "comment": "Shorter headline", "edited_data": {"variants": ["..."]}}
+```
+
+- Without `edited_data`, the deliverable is used as it is. With `"approved": false`, the run is cancelled.
+- `edited_data` is the whole `data` object with your changes. It must meet the contract that the agent had to meet: field names, character limits, evidence ids that exist, and none of the brand's banned terms.
+- An edit that breaks the contract gets 422 `invalid_edit`, with every problem in `details`. The run keeps waiting, so you can correct it and send it again.
+
 ## Authentication and tenancy
 
-- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every `/api/v1` endpoint answers 401, so the API is closed by default.
+- **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every `/api/v1` endpoint answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
+- **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
+- **Behind a proxy.** The limit on wrong keys counts by client address. Set uvicorn's `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
 
 ## Limits
@@ -65,6 +79,8 @@ An execution reports `"status": "starting"` until its first checkpoint is saved,
 | Limit | Setting | Default | When exceeded |
 | --- | --- | --- | --- |
 | Requests per minute, per key | `CF_API_RATE_LIMIT` | 120 | 429 with `Retry-After` |
+| Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
+| Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Run starts per minute, per key (start, resume, approve) | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4 | 503 with `Retry-After: 30` |
 | Custom workflows per key | (fixed) | 50 | 503 |
@@ -86,8 +102,10 @@ Every error has the same shape:
 | 403 | `provider_not_allowed` | `FREE_ONLY` refused the configured provider |
 | 404 | `not_found` | Unknown agent, workflow or run, including one owned by another key |
 | 409 | `conflict` | An illegal state change, such as cancelling or resuming a completed run, resuming one that is still executing, or approving a step that is not waiting for approval. The run stays as it is |
+| 413 | `too_large` | The body is over the limit |
+| 422 | `invalid_edit` | Edited data that breaks the contract of the deliverable (`details` lists every problem). The run keeps waiting |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
-| 429 | `rate_limited` | A per-key limit was hit |
+| 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
 | 503 | `at_capacity` | Too many runs executing at once |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |
 | 500 | `internal_error` | An unexpected error; no internals are returned |

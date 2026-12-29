@@ -59,6 +59,7 @@ from ..domain.scope import Scope
 from ..exceptions import (
     AgentError,
     BudgetExceededError,
+    InvalidEditError,
     QuotaExhaustedError,
     RateLimitedError,
     RunCancelledError,
@@ -71,6 +72,7 @@ from ..providers.router import ProviderRouter
 from ..security.redaction import redact
 from ..tools.base import ToolBox
 from .definition import StepDefinition, WorkflowDefinition, parse_ref, validate_definition
+from .edits import edited_artifact
 from .state import RunRecord, RunStatus, SkipReason, StepState, StepStatus
 from .store import InMemoryRunStore, RunPage, RunStore
 
@@ -345,20 +347,23 @@ class WorkflowEngine:
         """Approve (optionally with edits) or reject a step that waits for a human.
 
         Approval continues the run, within ``limits`` if given (a new budget for this
-        execution session, as in :meth:`resume`). Rejection cancels it.
+        execution session, as in :meth:`resume`). Rejection cancels it. ``edited_data`` is
+        the whole deliverable as changed by a person; it must meet the agent's contract.
 
         Raises:
             RunStateError: if the run is executing, or the step does not wait for a human.
+            InvalidEditError: if the edit breaks the contract. The run keeps waiting.
             WorkflowValidationError: if the step is approved, but the definition of the run
                 is no longer valid.
         """
         scope = scope or Scope.local()
         with self._claim(run_id, scope) as cancel_token:
             record = self._awaiting_approval(run_id, step_id, scope, approved=approved)
+            edited = self._edited(record, step_id, edited_data, approved=approved)
             if not approved:
                 self._reject(record, step_id, comment or "Rejected by reviewer.")
                 return RunResult(record)
-            self._accept(record, step_id, edited_data, comment or "approved")
+            self._accept(record, step_id, edited, comment or "approved")
             if limits is not None:
                 record.limits = limits
             if record.status is not RunStatus.WAITING_FOR_APPROVAL:
@@ -376,21 +381,28 @@ class WorkflowEngine:
         state.finished_at = _now()
         self._cancel_record(record, f"step {step_id} rejected")
 
+    @staticmethod
+    def _edited(
+        record: RunRecord, step_id: str, data: Mapping[str, Any] | None, *, approved: bool
+    ) -> Artifact | None:
+        """The checked edit of a waiting step, or ``None`` if its output stays as it is."""
+        artifact_id = record.steps[step_id].artifact_id
+        if data is None or artifact_id is None:
+            return None
+        if not approved:
+            raise InvalidEditError(["a step cannot be edited and rejected at once"])
+        original = record.artifacts[artifact_id]
+        ref = record.definition.step(step_id).inputs.get("brand")
+        brand = record.resolve(ref) if ref else None
+        banned = brand.data.get("banned_terms", ()) if brand is not None else ()
+        edited = edited_artifact(original, data, banned_terms=banned)
+        return None if edited is original else edited
+
     def _accept(
-        self,
-        record: RunRecord,
-        step_id: str,
-        edited_data: Mapping[str, Any] | None,
-        comment: str,
+        self, record: RunRecord, step_id: str, edited: Artifact | None, comment: str
     ) -> None:
         state = record.steps[step_id]
-        if edited_data is not None and state.artifact_id is not None:
-            original = record.artifacts[state.artifact_id]
-            edited = Artifact(
-                kind=original.kind,
-                data=dict(edited_data),
-                produced_by=ProducedBy(agent_id="human", agent_version="edit"),
-            )
+        if edited is not None:
             record.artifacts[edited.id] = edited
             state.artifact_id = edited.id
             state.notes = (*state.notes, "edited by reviewer")
@@ -399,7 +411,13 @@ class WorkflowEngine:
         self._publish_direct(record, EventType.STEP_FINISHED, f"{step_id} approved", step_id)
 
     def check_approval(
-        self, run_id: str, step_id: str, *, scope: Scope | None = None, approved: bool = True
+        self,
+        run_id: str,
+        step_id: str,
+        *,
+        scope: Scope | None = None,
+        approved: bool = True,
+        edited_data: Mapping[str, Any] | None = None,
     ) -> RunRecord:
         """The run, if :meth:`approve` accepts this answer for ``step_id`` as the run is now.
 
@@ -407,10 +425,13 @@ class WorkflowEngine:
             RunStateError: if the run is executing, or the step does not wait for a human.
             WorkflowValidationError: if the step is approved, but the definition of the run
                 is no longer valid. A rejection only cancels the run, so it is accepted.
+            InvalidEditError: if ``edited_data`` breaks the contract of the deliverable.
         """
         scope = scope or Scope.local()
         self._ensure_idle(run_id, scope)
-        return self._awaiting_approval(run_id, step_id, scope, approved=approved)
+        record = self._awaiting_approval(run_id, step_id, scope, approved=approved)
+        self._edited(record, step_id, edited_data, approved=approved)
+        return record
 
     def _awaiting_approval(
         self, run_id: str, step_id: str, scope: Scope, *, approved: bool

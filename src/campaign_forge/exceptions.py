@@ -183,6 +183,18 @@ class RunStateError(CampaignForgeError):
     """Raised for an illegal run-state transition or an operation the run's state forbids."""
 
 
+class InvalidEditError(CampaignForgeError):
+    """Raised when a person's edit of a deliverable breaks its contract. Nothing changed.
+
+    Attributes:
+        problems: Every problem found, so all of them can be fixed in one pass.
+    """
+
+    def __init__(self, problems: list[str]) -> None:
+        self.problems = problems
+        super().__init__("The edit was not accepted:\n- " + "\n- ".join(problems))
+
+
 class NotFoundError(CampaignForgeError):
     """Base class for an unknown run, workflow, agent, campaign, brand or memory document."""
 

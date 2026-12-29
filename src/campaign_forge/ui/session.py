@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -168,13 +168,22 @@ class AppSession:
             limits=lambda: self._remaining_budget(run_id, needs_calls=True),
         )
 
-    def approve(self, run_id: str, step_id: str, *, approved: bool, comment: str = "") -> None:
+    def approve(
+        self,
+        run_id: str,
+        step_id: str,
+        *,
+        approved: bool,
+        comment: str = "",
+        edited_data: Mapping[str, Any] | None = None,
+    ) -> None:
         self.service.approve(
             run_id,
             step_id,
             scope=self.scope,
             approved=approved,
             comment=comment,
+            edited_data=edited_data,
             # A run may finish after its last approval without another model call.
             limits=lambda: self._remaining_budget(run_id, needs_calls=False),
         )

@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from campaign_forge.api import create_app
 from campaign_forge.api.__main__ import main as api_main
-from campaign_forge.api.app import _scope_for
+from campaign_forge.api.gate import scope_for
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.evaluation.offline import offline_responder
@@ -202,7 +202,7 @@ def test_campaign_options_brand_sources_skips_and_tighter_limits(
     }
     run_id = client.post("/api/v1/campaigns", json=request, headers=A).json()["id"]
     _done(platform)
-    record = platform.execution(_scope_for(ALPHA), run_id).record
+    record = platform.execution(scope_for(ALPHA), run_id).record
     assert record is not None and record.status.value == "completed"
     assert {s for s, st in record.steps.items() if st.status.value == "skipped"} == {
         "visuals",
@@ -397,7 +397,7 @@ def test_a_waiting_run_refuses_everything_but_its_own_step(
 ) -> None:
     run_id = _gated_run(client, platform)
     assert "'adds'" in _refused(client, platform, run_id, "adds")  # a typing error
-    finished = platform.execution(_scope_for(ALPHA), run_id).record
+    finished = platform.execution(scope_for(ALPHA), run_id).record
     assert finished is not None and finished.steps["copy"].status.value == "succeeded"
     assert "'copy'" in _refused(client, platform, run_id, "copy")
     assert "is waiting for approval" in _refused(client, platform, run_id, None)
@@ -422,7 +422,7 @@ def test_a_run_whose_workflow_is_no_longer_valid_refuses_a_resume(
     client: TestClient, platform: Platform
 ) -> None:
     run_id = _gated_run(client, platform)
-    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    record = platform.engine.get(run_id, scope=scope_for(ALPHA))
     record.status = RunStatus.PAUSED
     first, *others = record.definition.steps
     gone = first.model_copy(update={"agent": "an_agent_of_an_older_version"})
@@ -439,7 +439,7 @@ def test_a_step_of_such_a_run_can_be_rejected_but_not_approved(
     client: TestClient, platform: Platform
 ) -> None:
     run_id = _gated_run(client, platform, "copy")
-    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    record = platform.engine.get(run_id, scope=scope_for(ALPHA))
     *done, ads = record.definition.steps
     assert ads.id == "ads" and record.steps["ads"].status.value == "pending"
     gone = ads.model_copy(update={"agent": "an_agent_of_an_older_version"})
@@ -464,7 +464,7 @@ def test_one_of_two_approvals_at_the_same_moment_is_refused(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run_id = _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     outcomes: list[str] = []
 
     def approve() -> None:
@@ -502,7 +502,7 @@ def test_a_slow_check_of_one_run_does_not_hold_up_the_others(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slow, other = _gated_run(client, platform), _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     check = platform.engine.check_approval
     in_time: list[bool] = []
 
@@ -548,7 +548,7 @@ def test_a_cancel_that_comes_first_after_all_is_no_error_of_the_run(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, action: str
 ) -> None:
     run_id = _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     if action == "resume":
         record = platform.engine.get(run_id, scope=scope)
         record.status = RunStatus.PAUSED

@@ -20,9 +20,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A list of runs read every full record, which took about 3 seconds for 300 JSON files. It now reads small summaries: under 0.02 seconds after the first time. A SQLite run store gets the new column when it is opened.
 - A run was saved four times a second while it waited for a model. It is now saved only when something changed.
 - A locked or damaged memory database could mark a finished run as failed. The run now stays completed, and the log says that it is not in the history.
+- The API read and parsed a request body of any size before it looked at the key. It now checks the key first, and refuses a body over 2 MB (`CF_API_MAX_BODY_BYTES`) with 413.
+- Nothing limited wrong API keys. A client address that sends 10 in a minute now gets 429 until the minute is over.
+- The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
+- The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
+- The Run Inspector asked for an approval without showing the text to approve.
 
 ### Added
 
+- A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 

@@ -90,8 +90,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -202,8 +212,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -304,8 +324,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -416,8 +446,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -511,8 +551,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -616,8 +666,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -728,8 +788,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -845,8 +915,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -981,8 +1061,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1088,8 +1178,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1196,8 +1296,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1303,8 +1413,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1342,7 +1462,7 @@
           "executions"
         ],
         "summary": "Approve Step",
-        "description": "Approve (or reject, which cancels the run) a step waiting for a human.",
+        "description": "Approve, edit and approve, or reject (which cancels the run) a waiting step.\n\nThe deliverable is in `awaiting_approval` of the execution. An edit that breaks its\ncontract is refused with 422 `invalid_edit`, and the run keeps waiting.",
         "operationId": "approve_step_api_v1_executions__execution_id__approve_post",
         "security": [
           {
@@ -1421,8 +1541,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1517,8 +1647,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1613,8 +1753,18 @@
               }
             }
           },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Invalid request or workflow definition",
+            "description": "Invalid request, edit or workflow definition",
             "content": {
               "application/json": {
                 "schema": {
@@ -1858,6 +2008,19 @@
             "maxLength": 2000,
             "title": "Comment",
             "default": ""
+          },
+          "edited_data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Data",
+            "description": "The deliverable with your changes: all fields of its `data` in `awaiting_approval`. It must meet the same contract as the agent's text."
           }
         },
         "additionalProperties": false,
@@ -2309,6 +2472,14 @@
             "type": "object",
             "title": "Outputs"
           },
+          "awaiting_approval": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ArtifactView"
+            },
+            "type": "object",
+            "title": "Awaiting Approval",
+            "description": "What a person has to approve, edit or reject, by step id."
+          },
           "links": {
             "additionalProperties": {
               "type": "string"
@@ -2353,6 +2524,7 @@
           "usage",
           "steps",
           "outputs",
+          "awaiting_approval",
           "links",
           "brief",
           "report_markdown"
@@ -2609,6 +2781,14 @@
             "type": "object",
             "title": "Outputs"
           },
+          "awaiting_approval": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ArtifactView"
+            },
+            "type": "object",
+            "title": "Awaiting Approval",
+            "description": "What a person has to approve, edit or reject, by step id."
+          },
           "links": {
             "additionalProperties": {
               "type": "string"
@@ -2632,6 +2812,7 @@
           "usage",
           "steps",
           "outputs",
+          "awaiting_approval",
           "links"
         ],
         "title": "ExecutionView"
