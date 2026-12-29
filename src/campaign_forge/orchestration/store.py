@@ -36,13 +36,15 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from ..domain.scope import Scope
 from ..exceptions import RunNotFoundError, RunStoreError
 from ..logging_config import get_logger
 from ..memory.sqlite import IN_MEMORY, connect
 from .state import RUN_ID_PATTERN, RunRecord, RunSummary
+
+T = TypeVar("T")
 
 _log = get_logger("runs")
 _RUN_ID_RE = re.compile(RUN_ID_PATTERN)
@@ -155,25 +157,26 @@ class InMemoryRunStore:
                 raise RunNotFoundError(f"Run {run_id!r} not found.")
 
 
-#: Attempts to replace a checkpoint file.
+#: Attempts to read or replace a checkpoint file.
 REPLACE_ATTEMPTS = 8
 
 
-def _replace(source: str, target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
-    """``os.replace`` that waits out a brief lock on Windows.
+def _patiently(action: Callable[[], T], *, sleep: Callable[[float], None] = time.sleep) -> T:
+    """Do ``action`` and wait out a brief lock on Windows.
 
-    A virus scanner or the search indexer can hold a freshly written file open for
-    a moment, and Windows then refuses the replace with "Access is denied". The
-    replace stays atomic: it is retried, never emulated.
+    A file cannot be replaced while a reader or a virus scanner has it open, nor read in the
+    moment it is replaced. Both raise ``PermissionError`` and work shortly after.
     """
-    for attempt in range(REPLACE_ATTEMPTS):
+    for attempt in range(REPLACE_ATTEMPTS - 1):
         try:
-            os.replace(source, target)
-            return
+            return action()
         except PermissionError:
-            if attempt == REPLACE_ATTEMPTS - 1:
-                raise
             sleep(0.05 * (attempt + 1))
+    return action()
+
+
+def _replace(source: str, target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
+    _patiently(lambda: os.replace(source, target), sleep=sleep)
 
 
 def _safe_component(value: str) -> str:
@@ -230,7 +233,7 @@ class JsonFileRunStore:
     def load(self, run_id: str, scope: Scope) -> RunRecord:
         path = self._path(run_id, scope)
         try:
-            raw = path.read_text(encoding="utf-8", errors="replace")
+            raw = _patiently(lambda: path.read_text(encoding="utf-8", errors="replace"))
         except FileNotFoundError:
             raise RunNotFoundError(f"Run {run_id!r} not found.") from None
         return _parse(run_id, raw)

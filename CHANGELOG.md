@@ -19,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - One damaged run file hid the whole history: the app, the API and `runs list` stopped with an error. The list now leaves it out and names it, and `memory forget --runs` deletes it too.
 - A list of runs read every full record, which took about 3 seconds for 300 JSON files. It now reads small summaries: under 0.02 seconds after the first time. A SQLite run store gets the new column when it is opened.
 - A run was saved four times a second while it waited for a model. It is now saved only when something changed.
+- On Windows, reading a run in the moment it was saved could fail with "Permission denied" (a 500 from the API). The read now waits for the file, as the save already did.
 - A locked or damaged memory database could mark a finished run as failed. The run now stays completed, and the log says that it is not in the history.
 - The API read and parsed a request body of any size before it looked at the key. It now checks the key first, and refuses a body over 2 MB (`CF_API_MAX_BODY_BYTES`) with 413.
 - Nothing limited wrong API keys. A client address that sends 10 in a minute now gets 429 until the minute is over.

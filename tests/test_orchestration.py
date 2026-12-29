@@ -446,3 +446,22 @@ def test_file_store_waits_out_a_brief_windows_file_lock(
     with pytest.raises(PermissionError):
         store.save(_record())
     assert not list(tmp_path.rglob(".tmp-*"))  # the temporary file is cleaned up
+
+
+def test_a_checkpoint_can_be_read_in_the_moment_it_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses to open a file that is being replaced. A page that polls a run hit it."""
+    store = JsonFileRunStore(tmp_path)
+    store.save(_record())
+    read, refusals = Path.read_text, [1, 2]
+
+    def busy(self: Path, *args: Any, **kwargs: Any) -> str:
+        if refusals:
+            refusals.pop()
+            raise PermissionError(13, "Permission denied")
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", busy)
+    assert store.load("run-test", Scope.local()).run_id == "run-test"
+    assert refusals == []
