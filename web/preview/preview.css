@@ -12,8 +12,10 @@ main :is(button, .button):not(.works *) {
   display: none;
 }
 
-/* On a page for reading: whether something is saved, and a question whose answer goes nowhere. */
+/* On a page for reading: whether something is saved, and what only asks for something new. */
 fieldset:disabled .saveline,
+fieldset:disabled .field:has([type="file"]),
+fieldset:disabled .targets ~ form,
 fieldset:disabled .signoff:has(textarea) {
   display: none;
 }

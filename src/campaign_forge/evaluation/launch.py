@@ -18,11 +18,15 @@ from typing import Any, Literal
 from ..agents.schemas import EMAIL_KIND, SOCIAL_KIND
 from ..domain.campaign import CampaignDates
 from ..domain.facts import FactKind
-from .facts import FactSheet, published_fields
+from .facts import FactSheet, property_note, published_fields
 from .figures import Day, Figure, written
 from .placeholders import placeholder_note, placeholders_in
 
-RuleId = Literal["approved", "current", "complete", "limits", "figures", "prices", "links", "dates"]
+RuleId = Literal[
+    "approved", "current", "complete", "limits", "figures", "prices", "properties", "links", "dates"
+]
+#: The words are a list, and it is English: the name says so, because "passed" would not.
+_PROPERTIES = 'English words such as "leak-proof" or "certified" have a source'
 _URL = re.compile(
     r"(?i)\bhttps?://|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|eu|it|de|fr|es|io|co|shop)/"
 )
@@ -38,7 +42,7 @@ class LaunchText:
     data: Mapping[str, Any]
     approved: bool
     outdated: bool
-    #: The figures and fields that a person marked as right in it.
+    #: The figures, properties and fields that a person marked as right in it.
     accepted: frozenset[str] = frozenset()
     #: How much people see of a field that can be cut off, by its place.
     shown: Mapping[str, int] = field(default_factory=dict)
@@ -90,8 +94,12 @@ def check_launch(
     """Check the texts of a campaign against each other, its fact sheet and its dates."""
     prices: list[LaunchFinding] = []
     figures: list[LaunchFinding] = []
+    properties: list[LaunchFinding] = []
     for text in texts:
         for path, value in published_fields(text.data):
+            for item in sheet.properties(value, text.accepted):
+                message = property_note(path, item).message
+                properties.append(_finding(text, path, item.quote, message))
             for finding in sheet.check(value, text.accepted):
                 note = sheet.note(path, finding)
                 found = _finding(text, note.path, note.quote, note.message)
@@ -122,6 +130,7 @@ def check_launch(
             ),
             LaunchRule("prices", "One price everywhere", tuple(prices)),
             LaunchRule("figures", "Every other figure has a source", tuple(figures)),
+            LaunchRule("properties", _PROPERTIES, tuple(properties)),
             _links(texts),
             _dates(texts, sheet, dates),
         )

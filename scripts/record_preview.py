@@ -59,7 +59,7 @@ BRIEF = {
     "channels": ["email", "instagram"],
 }
 FACTS = [
-    ("Price", "price", "29 EUR", "Price list of November"),
+    ("Price", "price", "29 EUR", "Price list of October"),
     ("Stays cold", "number", "24 hours", "Test by the maker"),
     ("Stays hot", "number", "12 hours", "Test by the maker"),
     ("Size", "number", "500 ml", "Data sheet"),
@@ -67,7 +67,8 @@ FACTS = [
 ]
 
 
-FIRST_DAY = datetime(2026, 11, 30, tzinfo=timezone.utc)
+#: So early that a visitor never comes before the last thing that happens in the sample.
+FIRST_DAY = datetime(2026, 10, 26, tzinfo=timezone.utc)
 
 
 class Clock(datetime):
@@ -117,14 +118,14 @@ class Recorder:
         self._client = TestClient(create_app(platform.settings, platform=platform))
         self._client.headers["X-API-Key"] = KEY
 
-    def ask(self, method: str, path: str, **body: Any) -> Any:
-        answer = self._client.request(method, API + path, json=body or None)
+    def ask(self, method: str, path: str, file: bytes | None = None, **body: Any) -> Any:
+        answer = self._client.request(method, API + path, content=file, json=body or None)
         if not answer.is_success:
             raise SystemExit(f"{method} {path}: {answer.status_code} {answer.text}")
         return answer.json()
 
     def campaign(self) -> str:
-        """What happens to the sample campaign, from its brief to the launch check."""
+        """What happens to the sample campaign, from its brief to its first results."""
         at(1, 9, 0)
         created = self.ask(
             "POST", "/campaigns", name="Bottle launch", workflow="full-campaign", brief=BRIEF
@@ -134,7 +135,7 @@ class Recorder:
         for label, kind, value, source in FACTS:
             self.ask("POST", f"{base}/facts", label=label, kind=kind, value=value, source=source)
         at(1, 9, 40)
-        self._change(base, dates={"start": "2027-01-11", "end": "2027-02-21"})
+        self._change(base, dates={"start": "2026-12-07", "end": "2027-01-17"})
         self._generate(base)
 
         at(2, 14, 10)
@@ -157,7 +158,7 @@ class Recorder:
             label="Price",
             kind="price",
             value="32 EUR",
-            source="Price list of December",
+            source="Price list of November",
         )
         price = next(fact for fact in sheet["facts"] if fact["label"] == "Price")
         for old in price["old_texts"]:
@@ -169,11 +170,38 @@ class Recorder:
                 base_version=old["version"],
             )
         at(4, 11, 45)
-        for name in ("copy", "email", "social"):
+        for name in ("copy", "ads", "email", "social"):
             text = self._text(base, name)
             self.ask(
                 "POST", f"{base}/content/{text['id']}/approval", version=text["newest_version"]
             )
+
+        at(8, 10, 0)
+        self.ask("PUT", f"{base}/landing-page", url="https://example.com/ecosip")
+        self.ask("PUT", f"{base}/results/targets/conversions", value=500)
+        self.ask("PUT", f"{base}/results/targets/cpa", value=12)
+
+        at(43, 7, 30)
+        check = self.ask("GET", f"{base}/launch")
+        self.ask(
+            "POST",
+            f"{base}/status",
+            status="active",
+            revision=check["revision"],
+            check=check["digest"],
+        )
+
+        at(57, 9, 15)
+        data = PREVIEW / "sample-data.csv"
+        self.ask("POST", f"{base}/results/imports?name={data.name}", file=data.read_bytes())
+
+        # Something to do for whoever opens the preview: a text with a gap, not approved.
+        at(58, 16, 20)
+        text = self._text(base, "ads")
+        text["data"]["variants"][3]["description"] = (
+            "Comes apart into four pieces. We deliver to [countries]. 32 EUR."
+        )
+        self._save(base, text, "People ask where we deliver")
         return base
 
     def _change(self, base: str, **change: Any) -> None:
@@ -205,13 +233,18 @@ class Recorder:
     # ------------------------------------------------------------------ #
     # What the API answers now
     # ------------------------------------------------------------------ #
-    def answers(self) -> tuple[dict[str, Any], dict[str, tuple[str, str]]]:
+    def answers(self) -> tuple[dict[str, Any], dict[str, tuple[str, bytes]]]:
         """Every answer by its path and query, and every download with its file name."""
         schema = self._client.get("/openapi.json").json()
         answers: dict[str, Any] = {}
-        files: dict[str, tuple[str, str]] = {}
+        files: dict[str, tuple[str, bytes]] = {}
         for template, operation in readable(schema).items():
-            for path in list(self._addresses(template, answers)):
+            fixed = {
+                parameter["name"]: choices(schema, parameter["schema"])
+                for parameter in operation.get("parameters", [])
+                if parameter["in"] == "path"
+            }
+            for path in list(self._addresses(template, fixed, answers)):
                 for query in queries(schema, operation, answers, path):
                     key = path + (f"?{urlencode(sorted(query.items()))}" if query else "")
                     answer = self._client.get(API + key)
@@ -221,28 +254,32 @@ class Recorder:
                         r'filename="?([^";]+)', answer.headers.get("content-disposition", "")
                     )
                     if name:
-                        files[key] = (name[1], answer.text)
+                        files[key] = (name[1], answer.content)
                     else:
                         answers[key] = answer.json()
         return answers, files
 
-    def _addresses(self, template: str, answers: dict[str, Any]) -> Iterator[str]:
-        """The template with every id in it that an answer for a part of this address names."""
+    def _addresses(
+        self, template: str, fixed: dict[str, list[str]], answers: dict[str, Any]
+    ) -> Iterator[str]:
+        """The template with all its ``fixed`` values, and every id that an answer for a part of
+        this address names.
+        """
         before, parameter, after = (
             re.split(r"\{(\w+)\}", template, maxsplit=1) if "{" in template else (template, "", "")
         )
         if not parameter:
             yield template
             return
-        found: dict[str, None] = {}
+        found: dict[str, None] = dict.fromkeys(fixed.get(parameter, []))
         prefix = before.rstrip("/")
-        while prefix:
+        while prefix and not found:
             if prefix in answers:
                 found.update(dict.fromkeys(ids_in(answers[prefix])))
                 break
             prefix = prefix.rpartition("/")[0]
         for value in found:
-            yield from self._addresses(f"{before}{value}{after}", answers)
+            yield from self._addresses(f"{before}{value}{after}", fixed, answers)
 
 
 def readable(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -276,7 +313,15 @@ def queries(
     if path.endswith("/plan"):
         texts = [item["name"] for item in answers[path.removesuffix("/plan")]["content"]]
         return [{}, {"fresh": "true"}, *({"only": name} for name in texts)]
-    asked = {parameter["name"]: parameter for parameter in operation.get("parameters", [])}
+    if path.endswith("/results/compare"):
+        tags = [text["tag"] for text in answers[path.removesuffix("/compare")]["texts"]]
+        usual = {"rate": "click", "lift": "0.2"}
+        return [{"first": a, "second": b, **usual} for a in tags for b in tags if a != b]
+    asked = {
+        parameter["name"]: parameter
+        for parameter in operation.get("parameters", [])
+        if parameter["in"] == "query"
+    }
     if "version" in asked or "old" in asked:
         item = path.removesuffix("/compare")
         campaign = item.partition("/content/")[0]
@@ -292,7 +337,7 @@ def queries(
         for name, parameter in asked.items()
         for value in choices(schema, parameter.get("schema", {}))
     ]
-    required = any(p.get("required") and p.get("in") == "query" for p in asked.values())
+    required = any(parameter.get("required") for parameter in asked.values())
     return fixed if required else [{}, *fixed]
 
 
@@ -304,7 +349,7 @@ def choices(schema: dict[str, Any], kind: dict[str, Any]) -> list[str]:
     return [str(value) for value in kind.get("enum", [])] + options
 
 
-def record(folder: Path) -> tuple[dict[str, Any], dict[str, tuple[str, str]]]:
+def record(folder: Path) -> tuple[dict[str, Any], dict[str, tuple[str, bytes]]]:
     """Run the sample campaign with its data in ``folder``, and ask for everything."""
     settings = isolated_settings(
         provider="fake",
@@ -338,8 +383,8 @@ def main() -> None:
     downloads = PREVIEW / "public" / "sample"
     shutil.rmtree(downloads, ignore_errors=True)
     downloads.mkdir(parents=True)
-    for name, text in files.values():
-        (downloads / name).write_text(text, encoding="utf-8", newline="\n")
+    for name, data in files.values():
+        (downloads / name).write_bytes(data)
     sample = {"answers": answers, "files": {key: name for key, (name, _) in files.items()}}
     text = json.dumps(sample, indent=1, ensure_ascii=True) + "\n"
     (PREVIEW / "sample.json").write_text(text, encoding="utf-8", newline="\n")

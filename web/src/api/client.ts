@@ -76,7 +76,15 @@ export function answerWith(other: Backend): void {
   backend = other;
 }
 
+/** Where the page finds a file to download. */
+export function fileUrl(path: string): string {
+  return backend.fileUrl(path);
+}
+
+/** One request. A `Blob` is sent as it is, anything else as JSON. */
 async function askServer(method: string, path: string, options: Options) {
+  const { body } = options;
+  const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {
@@ -87,10 +95,10 @@ async function askServer(method: string, path: string, options: Options) {
       // The server wants this header with every change that uses the cookie.
       headers: {
         "X-CF-Client": "web",
-        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || isFile ? {} : { "Content-Type": "application/json" }),
         ...options.headers,
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, "offline", "The server does not answer. Check that it is running.");
@@ -143,7 +151,7 @@ export const api = {
   resume: (id: string) => request<Campaign>("POST", `/campaigns/${id}/resume`),
   cancel: (id: string) => request<Campaign>("POST", `/campaigns/${id}/cancel`),
   exportUrl: (id: string, format: "md" | "html" | "json") =>
-    backend.fileUrl(`/campaigns/${id}/export?format=${format}`),
+    fileUrl(`/campaigns/${id}/export?format=${format}`),
   content: (campaign: string, item: string, version: number) =>
     request<Content>("GET", `${content(campaign, item)}?version=${version}`),
   versions: (campaign: string, item: string) =>

@@ -17,7 +17,7 @@ interface Page {
   leftOut?: string;
 }
 
-/** A page that is not in this list is for reading, and says so. */
+/** A page that is not in this list is for reading, with the recorded answers, and says so. */
 const PAGES: Record<string, Page> = {
   "/": {
     note: "The preview has this one campaign.",
@@ -41,7 +41,10 @@ const PAGES: Record<string, Page> = {
     install: "Install Campaign Forge to check them.",
     works: true,
   },
-  "/campaigns/:id/strategy": { works: true },
+  "/campaigns/:id/results": {
+    note: "These numbers are sample data, made up for the preview. No real campaign had them.",
+    install: "Install Campaign Forge to import your own.",
+  },
   "/campaigns/:id/history": { works: true },
   "/runs": { works: true },
   "/runs/:id": { works: true },
@@ -95,7 +98,7 @@ function PreviewFrame() {
 
 function PreviewPage({ page, children }: { page: Page; children: ReactNode }) {
   const { works, leftOut } = page;
-  const note = page.note ?? (works ? null : "In the preview this page is for reading.");
+  const note = page.note ?? (works ? null : "This page shows what was recorded, for reading only.");
   const about = note && (
     <div className="notice">
       <p>

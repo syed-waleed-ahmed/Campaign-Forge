@@ -112,9 +112,10 @@ npm run preview:e2e                # a browser on the files, below a path like t
 ```
 
 `tests/test_preview.py` fails if the recording does not fit `docs/openapi.json`, or lacks an answer
-that a page can ask for. Record it again then, and read what changed in it. A new page needs nothing
-here: visitors can read it, but its buttons and fields do not work. One line for it in
-`web/preview/pages.tsx` lets it work or leaves it out.
+that a page can ask for. Record it again then, and read what changed in it. The script finds the
+new addresses itself, unless one needs a query whose values are not fixed: that takes a line in
+`queries`. A new page needs nothing here: visitors can read it, but its buttons are hidden and its
+fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out.
 
 **The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).

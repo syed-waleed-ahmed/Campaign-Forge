@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
+from zipfile import ZipFile
 
 import pytest
 
@@ -101,7 +102,12 @@ def test_every_download_is_there_and_says_that_it_is_simulated() -> None:
     files = {path.name: path for path in (PREVIEW / "public" / "sample").iterdir()}
     assert set(files) == set(SAMPLE["files"].values()), AGAIN
     for path in files.values():
-        assert "simulated" in path.read_text(encoding="utf-8").lower()
+        parts = [path.read_bytes()]
+        if path.suffix == ".zip":
+            with ZipFile(path) as archive:
+                parts = [archive.read(name) for name in archive.namelist() if ".txt" not in name]
+        for part in parts:
+            assert re.search(rb"simulated|the offline demo", part, re.IGNORECASE), path.name
 
 
 def test_every_sample_text_is_marked_as_simulated() -> None:

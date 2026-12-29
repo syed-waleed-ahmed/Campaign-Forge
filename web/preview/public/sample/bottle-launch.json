@@ -1,6 +1,6 @@
 {
   "simulated": true,
-  "exported_at": "2026-12-03T11:45:00+00:00",
+  "exported_at": "2026-12-22T16:20:00+00:00",
   "campaign": {
     "name": "Bottle launch",
     "brief": {
@@ -22,8 +22,11 @@
       "title": "Marketing plan",
       "version": 2,
       "origin": "generated",
+      "written_by": "the offline demo",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-02T09:05:00+00:00",
+      "review": null,
+      "created_at": "2026-10-28T09:05:00+00:00",
       "kind": "strategy.plan@1",
       "data": {
         "objectives": [
@@ -104,8 +107,11 @@
       "title": "Core copy",
       "version": 2,
       "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-03T11:30:00+00:00",
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
       "kind": "content.core_copy@1",
       "data": {
         "tagline": "Cold till tomorrow.",
@@ -132,10 +138,13 @@
     {
       "name": "ads",
       "title": "Ads",
-      "version": 3,
-      "origin": "corrected",
+      "version": 4,
+      "origin": "edited",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-03T11:30:00+00:00",
+      "review": "draft",
+      "created_at": "2026-12-22T16:20:00+00:00",
       "kind": "content.ads@1",
       "data": {
         "variants": [
@@ -190,8 +199,11 @@
       "title": "Social calendar",
       "version": 3,
       "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-03T11:30:00+00:00",
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
       "kind": "content.social@1",
       "data": {
         "weeks": 2,
@@ -282,8 +294,11 @@
       "title": "Email sequence",
       "version": 3,
       "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-03T11:30:00+00:00",
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
       "kind": "content.email_sequence@1",
       "data": {
         "name": "Three emails for the first week",
@@ -333,8 +348,11 @@
       "title": "Visual concepts",
       "version": 2,
       "origin": "generated",
+      "written_by": "the offline demo",
+      "digital_source_type": null,
       "simulated": true,
-      "created_at": "2026-12-02T09:05:00+00:00",
+      "review": null,
+      "created_at": "2026-10-28T09:05:00+00:00",
       "kind": "creative.visual_concepts@1",
       "data": {
         "concepts": [

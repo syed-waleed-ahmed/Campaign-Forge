@@ -106,7 +106,7 @@
           {"platform": "instagram", "headline": "Your coffee, still hot at noon", "primary_text": "Fill it at seven. It is still hot at noon, and at four. The EcoSip bottle keeps coffee hot for 12 hours. 29 EUR.", "description": "Steel, 500 ml.", "call_to_action": "Order now"},
           {"platform": "instagram", "headline": "It goes in the dishwasher. All of it.", "primary_text": "Four pieces, the lid too. Water stays cold for 24 hours, and the washing up takes care of itself. 29 EUR.", "description": "Steel, 500 ml.", "call_to_action": "See the four pieces"},
           {"platform": "google search", "headline": "Coffee hot for 12 hours", "primary_text": "For people who buy a coffee on the way to work and would like it at their desk.", "description": "Steel bottle, 500 ml. Every piece goes in the dishwasher. 29 EUR.", "call_to_action": "Order now"},
-          {"platform": "google search", "headline": "Steel bottle, cold for 24 h", "primary_text": "For people who want cold water at four in the afternoon.", "description": "Comes apart into four pieces. We deliver to [countries]. 29 EUR.", "call_to_action": "Order now"}
+          {"platform": "google search", "headline": "Steel bottle, cold for 24 h", "primary_text": "For people who want cold water at four in the afternoon.", "description": "Comes apart into four pieces. All of them go in the dishwasher. 29 EUR.", "call_to_action": "Order now"}
         ]
       }
     ],

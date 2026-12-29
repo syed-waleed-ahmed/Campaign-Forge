@@ -38,7 +38,7 @@
    - Turn questions from the comments into posts
    - Stop the weaker ad of each pair
 
-_Version 2, generated on 2026-12-02 09:05 UTC_
+_Version 2 of 2026-10-28 09:05 UTC, written by the offline demo_
 
 ## Core copy
 
@@ -59,7 +59,7 @@ It is made of steel and holds 500 ml. It costs 32 EUR.
 
 **Call to action:** Order your bottle
 
-_Version 2, corrected on 2026-12-03 11:30 UTC_
+_Version 2 of 2026-10-29 11:30 UTC, written by the offline demo, edited by a person. Approved._
 
 ## Ads
 
@@ -70,7 +70,7 @@ _Version 2, corrected on 2026-12-03 11:30 UTC_
 | google search | Coffee hot for 12 hours | For people who buy a coffee on the way to work and would like it at their desk. | Steel bottle, 500 ml. Every piece goes in the dishwasher. 32 EUR. | Order now | - |
 | google search | Steel bottle, cold for 24 h | For people who want cold water at four in the afternoon. | Comes apart into four pieces. We deliver to [countries]. 32 EUR. | Order now | - |
 
-_Version 3, corrected on 2026-12-03 11:30 UTC_
+_Version 4 of 2026-12-22 16:20 UTC, written by the offline demo, edited by a person. Not approved._
 
 ## Social calendar
 
@@ -83,7 +83,7 @@ _Version 3, corrected on 2026-12-03 11:30 UTC_
 | 2 | 10 | instagram | post | 500 ml. Enough for the train, the first meeting and the walk back. | #commute | The bottle in a rucksack with a book and a set of keys |
 | 2 | 13 | instagram | post | 32 EUR, once. Then you fill it at home. | #coffeetogo | The bottle alone on a plain table, the price in small type |
 
-_Version 3, corrected on 2026-12-03 11:30 UTC_
+_Version 3 of 2026-10-29 11:30 UTC, written by the offline demo, edited by a person. Approved._
 
 ## Email sequence
 
@@ -137,7 +137,7 @@ If it is not for you, that is fine too. This is the last email about it.
 
 **Call to action:** Order your bottle
 
-_Version 3, corrected on 2026-12-03 11:30 UTC_
+_Version 3 of 2026-10-29 11:30 UTC, written by the offline demo, edited by a person. Approved._
 
 ## Visual concepts
 
@@ -168,8 +168,8 @@ A hand holds the bottle on a railway platform. The train is a blur, the bottle i
 - **Format:** 9:16
 - **Image prompt:** `Hand holding a matt steel bottle on a railway platform, passing train blurred in the background, grey morning light, winter coat sleeve, documentary photograph`
 
-_Version 2, generated on 2026-12-02 09:05 UTC_
+_Version 2 of 2026-10-28 09:05 UTC, written by the offline demo_
 
 ---
 
-Exported on 2026-12-03 11:45 UTC
+Exported on 2026-12-22 16:20 UTC

@@ -104,7 +104,9 @@ test("posts are kept in the order of their day", async () => {
 });
 
 test("the comparison finds the same fields as the server", () => {
-  const compared = Object.entries(sample.answers).filter(([path]) => path.includes("/compare?"));
+  const compared = Object.entries(sample.answers).filter(([path]) =>
+    /\/content\/[^/]+\/compare\?/.test(path),
+  );
   expect(compared.length).toBeGreaterThan(20);
   for (const [path, answer] of compared) {
     const [text = "", query] = path.split("/compare?");

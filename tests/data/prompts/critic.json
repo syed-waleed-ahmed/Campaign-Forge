@@ -1,18 +1,18 @@
 {
   "version": "3",
   "digests": {
-    "content.article@1": "4cc4be45acea84b5",
-    "content.core_copy@1": "5cfb5490496ac1a3",
-    "content.ads@1": "2b167e71dfdc164b",
-    "content.social@1": "6883122d43142b85",
-    "content.email_sequence@1": "79c6d571b31dae7a",
-    "content.landing_page@1": "6dd9658100faafc8",
-    "content.product_descriptions@1": "d44e359f67fe55a5",
-    "content.repurposed@1": "941acf000a55dc11",
-    "brand.profile@1": "69a6a79a628481b5",
-    "creative.visual_concepts@1": "4332597e5d985685",
-    "strategy.funnel@1": "b26f87d0c5639dad",
-    "strategy.growth@1": "24979b54e3ef1be1",
-    "long": "eeabdef01cffc990"
+    "content.article@1": "64064061c8f16863",
+    "content.core_copy@1": "28786379412d9ca3",
+    "content.ads@1": "e0ed43a6dc1dfb22",
+    "content.social@1": "faf759dd69542153",
+    "content.email_sequence@1": "f1826a2da8cb2b64",
+    "content.landing_page@1": "d729fdabdf44a1f5",
+    "content.product_descriptions@1": "fd5a4af531178766",
+    "content.repurposed@1": "457774085c383bc6",
+    "brand.profile@1": "6af77f7a017fce8a",
+    "creative.visual_concepts@1": "e5bf1d8fd79574e6",
+    "strategy.funnel@1": "1f27b74bc3afb955",
+    "strategy.growth@1": "554968e278f01204",
+    "long": "c8976882acce4ebe"
   }
 }

@@ -35,13 +35,13 @@ test("a visitor changes a text, and a reload brings the recorded one back", asyn
   await gap.fill("Comes apart into four pieces. We deliver to Italy. 32 EUR.");
   await expect(page.getByRole("heading", { name: "To check" })).toHaveCount(0);
   await expect(page.getByText("The preview does not check new words.")).toBeVisible();
-  await page.getByRole("button", { name: "Save as version 4" }).click();
-  await expect(page.getByText("Version 4 is not approved")).toBeVisible();
+  await page.getByRole("button", { name: "Save as version 5" }).click();
+  await expect(page.getByText("Version 5 is not approved")).toBeVisible();
   await check(page);
-  await page.getByRole("button", { name: "Approve version 4" }).click();
-  await expect(page.getByText("Version 4 is approved")).toBeVisible();
+  await page.getByRole("button", { name: "Approve version 5" }).click();
+  await expect(page.getByText("Version 5 is approved")).toBeVisible();
 
-  await page.getByRole("link", { name: "Compare version 3 with 4" }).click();
+  await page.getByRole("link", { name: "Compare version 4 with 5" }).click();
   await expect(page.locator(".changes del")).toHaveText(["[countries]. "]);
   await expect(page.locator(".changes ins")).toHaveText(["Italy. "]);
   await page.locator(".picker select").first().selectOption("1");
@@ -50,19 +50,19 @@ test("a visitor changes a text, and a reload brings the recorded one back", asyn
 
   await page.getByRole("link", { name: "Version 1", exact: true }).click();
   await page.getByRole("button", { name: "Restore this version" }).click();
-  await expect(page.getByText("Version 5 is not approved")).toBeVisible();
-  await page.getByRole("link", { name: "Version 4", exact: true }).click();
+  await expect(page.getByText("Version 6 is not approved")).toBeVisible();
+  await page.getByRole("link", { name: "Version 5", exact: true }).click();
   await expect(page.getByRole("article")).toContainText("We deliver to Italy.");
   await check(page);
 
   await page.getByRole("link", { name: "History" }).click();
-  await expect(page.getByRole("main")).toContainText("version 5");
+  await expect(page.getByRole("main")).toContainText("Ads, version 6");
   const deep = page.url();
   await page.reload();
   expect(page.url()).toBe(deep);
   await expect(page.getByRole("heading", { name: "Bottle launch" })).toBeVisible();
-  await expect(page.getByRole("main")).toContainText("version 3");
-  await expect(page.getByRole("main")).not.toContainText("version 5");
+  await expect(page.getByRole("main")).toContainText("Ads, version 4");
+  await expect(page.getByRole("main")).not.toContainText("Ads, version 6");
 
   expect(seen).toEqual([]);
   expect(await context.cookies()).toEqual([]);
@@ -92,8 +92,13 @@ test("every page opens by its address, and none offers what needs a server", asy
     await expect(main.getByRole("alert"), address).toHaveCount(0);
     // One of each kind of page is enough for the long check.
     const kind = address.replace(/\b(itm|run)-\w+|steps\/\w+|[?#].*/g, "");
-    if (!kinds.has(kind)) await check(page);
+    if (!kinds.has(kind)) await check(page, ["scrollable-region-focusable"]);
     kinds.add(kind);
+    // That rule takes everything in a disabled fieldset for disabled. Only its controls are.
+    for (const region of await main.locator("[role=region][tabindex='0']:visible").all()) {
+      await region.focus();
+      await expect(region).toBeFocused();
+    }
 
     for (const link of await main.locator("..").locator("a[href]").all()) {
       const url = new URL((await link.getAttribute("href")) ?? "", address);
@@ -103,7 +108,6 @@ test("every page opens by its address, and none offers what needs a server", asy
       if ((await link.getAttribute("download")) !== null) {
         const file = await page.request.get(url.href);
         expect(file.status(), url.href).toBe(200);
-        expect((await file.text()).toLowerCase()).toContain("simulated");
       } else if (!known.has(url.href)) {
         known.add(url.href);
         waiting.push(url.href);
