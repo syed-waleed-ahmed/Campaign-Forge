@@ -145,7 +145,7 @@ test("a text of a campaign with a brand is checked against its rules", async ({ 
   await expect(page.getByRole("row", { name: /cheap/ })).toContainText("email 1, body");
   await expect(page.getByRole("row", { name: /Hand wash only/ })).toContainText("email 2");
   await page.getByRole("button", { name: /^Check/ }).click();
-  await expect(page.getByRole("row", { name: /Jokes about/ })).toContainText("Kept");
+  await expect(page.getByRole("row", { name: /Jokes about/ })).toContainText("Not judged");
   await check(page);
 
   // Another brand profile marks the texts, a deleted one stops the next run.

@@ -87,6 +87,20 @@ it("asks a model on request, and says what its answer does not know", async () =
   ).toBeTruthy();
 });
 
+it("shows no verdict of the offline demo", async () => {
+  const rules = VERDICT.rules.map((rule) => ({ ...rule, kept: null, reason: "" }));
+  const verdict = { ...VERDICT, rules, voice: null, notes: [], simulated: true };
+  serve({
+    "GET /campaigns/cmp-1": [200, WITH_BRAND],
+    "GET /campaigns/cmp-1/brand-check": [200, { ...CHECK, verdict }],
+  });
+  open(ADDRESS);
+  await screen.findByText("A model judges them. The offline demo does not.");
+  expect(screen.getByText("Simulated")).toBeTruthy();
+  expect(screen.getAllByText("Not judged")).toHaveLength(3);
+  expect(screen.queryByText(/^Voice:|Judged by a model|changed since/)).toBeNull();
+});
+
 it("says why the last check has no result", async () => {
   serve({
     "GET /campaigns/cmp-1": [200, WITH_BRAND],
@@ -139,10 +153,12 @@ it("has the result in one line below the texts, also for a text that is new", as
     llm_calls: 1,
     total_tokens: 10,
     usage_complete: true,
+    texts: [] as string[],
     steps: [],
   };
   const server = serve({
     "GET /campaigns/cmp-1": [200, { ...WITH_BRAND, run }],
+    "GET /campaigns/cmp-1/run": [200, run],
     "GET /campaigns/cmp-1/brand-check": [200, CHECK],
   });
   open("/campaigns/cmp-1/content");
@@ -150,7 +166,12 @@ it("has the result in one line below the texts, also for a text that is new", as
   expect(screen.getByRole("link", { name: "Brand check" }).getAttribute("href")).toBe(ADDRESS);
   // The run writes a better version.
   server.answers["GET /campaigns/cmp-1/brand-check"] = [200, { ...CHECK, rules: [] }];
-  server.answers["GET /campaigns/cmp-1"] = [200, { ...WITH_BRAND, content: [{ ...text, version: 2 }] }];
+  const written = { ...run, texts: ["email"] };
+  server.answers["GET /campaigns/cmp-1/run"] = [200, written];
+  server.answers["GET /campaigns/cmp-1"] = [
+    200,
+    { ...WITH_BRAND, run: written, content: [{ ...text, version: 2 }] },
+  ];
   await screen.findByText("No rule of EcoSip is known to be broken.", undefined, { timeout: 4000 });
   expect(brokenRules({ ...CHECK, verdict: VERDICT })).toBe(2);
 });

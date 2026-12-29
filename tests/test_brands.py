@@ -225,7 +225,9 @@ def test_a_banned_term_is_noted_at_its_exact_words(platform: Platform) -> None:
     data = email.version.artifact.data
     data["emails"][0]["subject"] = "Cheap, but not CHEAP and never cheaper"
     data["emails"][1]["body"] = "A Game Changing bottle. The best, and guaranteed cheap."
+    draft = platform.campaigns.check(ME, campaign.id, email.item.id, data)
     edited = platform.campaigns.edit(ME, campaign.id, email.item.id, base=1, data=data)
+    assert list(draft.notes) == edited.notes()  # the same while it is still being written
     notes = [(n.source, n.path, n.quote) for n in edited.notes()]
     assert notes == [
         ("brand", "emails.0.subject", "Cheap"),

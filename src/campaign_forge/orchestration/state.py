@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -81,6 +81,8 @@ class SkipReason(str, Enum):
     CONDITION = "condition"
     DISABLED = "disabled"
     DEPENDENCY = "dependency"
+    #: The run was asked for one text only, and this step has no part in it.
+    NOT_REQUESTED = "not_requested"
 
 
 class StepState(BaseModel):
@@ -95,6 +97,15 @@ class StepState(BaseModel):
     review_artifact_id: str | None = None
     review_score: float | None = None
     input_fingerprint: str | None = None
+    #: The fingerprint with the models and tools that were used. A later run takes the
+    #: result over if it would use the same (ADR-051).
+    reuse_key: str | None = None
+    #: The earlier run that made the result. This run did not spend anything on it.
+    reused_from: str | None = None
+    #: The result as the agent wrote it, if ``artifact_id`` is what a person made of it.
+    generated_id: str | None = None
+    #: Parts of the result had to be left out, so a later run makes it again.
+    incomplete: bool = False
     skip_reason: SkipReason | None = None
     detail: str | None = None
     error: str | None = None
@@ -114,6 +125,10 @@ class StepState(BaseModel):
         self.review_artifact_id = None
         self.review_score = None
         self.input_fingerprint = None
+        self.reuse_key = None
+        self.reused_from = None
+        self.generated_id = None
+        self.incomplete = False
         self.skip_reason = None
         self.detail = None
         self.error = None
@@ -182,6 +197,9 @@ class RunRecord(BaseModel):
     usage: TokenUsage = TokenUsage()
     llm_calls: int = 0
     events: list[Event] = Field(default_factory=list)
+    #: How the fingerprints of the steps are made. 1: from the ids of the inputs, up to
+    #: version 2.1. 2: from what the inputs say.
+    fingerprint_format: Literal[1, 2] = 1
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 
@@ -203,6 +221,7 @@ class RunRecord(BaseModel):
             limits=limits,
             overrides=overrides or {},
             inputs=inputs,
+            fingerprint_format=2,
             steps={s.id: StepState(step_id=s.id, agent=s.agent) for s in definition.steps},
         )
 
@@ -240,14 +259,22 @@ class RunRecord(BaseModel):
             return None
         return self.artifacts.get(state.artifact_id)
 
-    def outputs(self) -> dict[str, Artifact]:
-        """The workflow's declared outputs that exist."""
+    def outputs(self, *, own: bool = False) -> dict[str, Artifact]:
+        """The workflow's declared outputs that exist. ``own``: only what this run made."""
         result: dict[str, Artifact] = {}
         for name, ref in self.definition.outputs.items():
             artifact = self.resolve(ref)
-            if artifact is not None and self._ref_succeeded(ref):
-                result[name] = artifact
+            if artifact is None or not self._ref_succeeded(ref):
+                continue
+            if own and (step := self.output_step(name)) and step.reused_from is not None:
+                continue
+            result[name] = artifact
         return result
+
+    def output_step(self, output: str) -> StepState | None:
+        """The step that makes an output (``None`` if it is an input of the workflow)."""
+        kind, name = parse_ref(self.definition.outputs[output])
+        return self.steps[name] if kind == "step" else None
 
     def _ref_succeeded(self, ref: str) -> bool:
         kind, name = parse_ref(ref)

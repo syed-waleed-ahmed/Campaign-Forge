@@ -239,6 +239,20 @@ class WorkflowDefinition(BaseModel):
             remaining = [s for s in remaining if s not in ready]
         return order
 
+    def step_ids(self) -> list[str]:
+        return [step.id for step in self.steps]
+
+    def ancestors(self, step_ids: Iterable[str]) -> set[str]:
+        """All steps that any of ``step_ids`` (transitively) waits for."""
+        dependencies = {step.id: step.dependencies() for step in self.steps}
+        result: set[str] = set()
+        open_ids = list(step_ids)
+        while open_ids:
+            new = dependencies[open_ids.pop()] - result
+            result |= new
+            open_ids.extend(new)
+        return result
+
     def descendants(self, step_ids: Iterable[str]) -> set[str]:
         """All steps that (transitively) depend on any of ``step_ids``."""
         targets = set(step_ids)

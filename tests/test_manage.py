@@ -26,10 +26,13 @@ from campaign_forge.exceptions import (
     NotFoundError,
     ProviderAuthError,
     RateLimitedError,
+    RunStateError,
 )
 from campaign_forge.models import MAX_NAME_LEN
+from campaign_forge.orchestration import RunStatus
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, Output
 from campaign_forge.storage import campaigns as campaigns_module
 from campaign_forge.storage import database as database_module
@@ -111,6 +114,18 @@ def test_the_table_is_searched_filtered_and_sorted(store: CampaignStore) -> None
     assert _names(store, status=CampaignStatus.PLANNED) == ["Winter trips"]
     assert _names(store, workflow="ad-pack", status=CampaignStatus.DRAFT) == []
     assert _names(store, workflow="email-sequence", search="stove") == ["autumn launch"]
+
+
+def test_every_connection_to_a_file_can_search_and_sort(tmp_path: Path) -> None:
+    """In memory there is one connection. A file may get another one that only reads."""
+    with contextlib.closing(Database(tmp_path / "campaign_forge.db")) as file:
+        store = CampaignStore(file)
+        _add(store, "winter", product="H\u00fctte Express")
+        _add(store, "Autumn")
+        assert _names(store, sort="name") == ["Autumn", "winter"]
+        assert _names(store, search="hutte") == ["winter"]
+        with file.write() as conn:
+            assert conn.execute("SELECT cf_fold('H\u00dcTTE')").fetchone()[0] == "hutte"
 
 
 @pytest.mark.parametrize("sort", ["updated", "name", "created"])
@@ -400,8 +415,14 @@ def _fail(platform: Platform, *failures: Exception) -> None:
 
 def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Platform) -> None:
     gone, kept = _new(platform), _new(platform, "Kept")
-    old, new = _generate(platform, gone), _generate(platform, gone)
+    old = _generate(platform, gone)
+    calm = BRIEF.model_copy(update={"tone": "calm"})
+    platform.campaigns.update(ME, gone, revision=1, brief=calm)
+    new = _generate(platform, gone)
+    assert _taken_from(platform, new) == {old}
+    # The brief of this one is the same, and still nothing comes from a run that will go.
     other = _generate(platform, kept)
+    assert _taken_from(platform, other) == set()
     assert platform.manager.extent(ME, gone) == campaigns_module.CampaignExtent(
         texts=2, versions=4, runs=2
     )
@@ -412,6 +433,58 @@ def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Pla
     assert platform.campaigns.view(ME, kept).content
     with pytest.raises(NotFoundError):
         platform.campaigns.view(ME, gone)
+
+
+def _taken_from(platform: Platform, run_id: str) -> set[str]:
+    """The earlier runs that did steps of this one."""
+    record = platform.runs.record(run_id, scope=ME)
+    assert record is not None and record.status.value == "completed"
+    return {state.reused_from for state in record.steps.values() if state.reused_from}
+
+
+def test_a_run_in_another_process_keeps_its_campaign(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    run_id = _generate(platform, campaign_id)
+    elsewhere = RunLocks(_locks_of(platform)).acquire(run_id)
+    assert elsewhere is not None
+    with pytest.raises(ConflictError, match="wait until it is over"):
+        platform.manager.delete(ME, campaign_id)
+    with pytest.raises(RunStateError, match="another process"):  # it starts at that moment
+        platform.runs.delete(run_id, scope=ME)
+    assert platform.runs.record(run_id, scope=ME) is not None
+    elsewhere.release()
+    platform.manager.delete(ME, campaign_id)
+    assert platform.runs.record(run_id, scope=ME) is None
+
+
+def test_a_crash_during_a_run_does_not_keep_the_campaign_for_ever(platform: Platform) -> None:
+    """The record says "running", and the file of the lock is there. Nobody holds it."""
+    campaign_id = _new(platform)
+    run_id = _generate(platform, campaign_id)
+    record = platform.runs.record(run_id, scope=ME)
+    assert record is not None
+    record.status = RunStatus.RUNNING
+    platform.engine.store.save(record)
+    left = _locks_of(platform) / f"{run_id}.lock"
+    left.parent.mkdir(exist_ok=True)
+    left.touch()
+    platform.manager.delete(ME, campaign_id)
+    assert platform.runs.record(run_id, scope=ME) is None and not left.exists()
+
+
+def _locks_of(platform: Platform) -> Path:
+    path = platform.settings.memory_db
+    return path.with_name(f"{path.name}.running")
+
+
+def test_a_copy_writes_its_texts_with_calls_of_its_own(platform: Platform) -> None:
+    source = _new(platform)
+    _generate(platform, source)
+    assert platform.campaigns.plan(ME, source).expected_calls == 0
+    plan = platform.campaigns.plan(ME, platform.manager.duplicate(ME, source, texts=True).id)
+    assert plan.expected_calls == plan.all_calls > 0
+    # They are there and fit the brief, but no run of the copy has written them.
+    assert [(text.change, text.edited) for text in plan.deliverables] == [("written", False)] * 2
 
 
 def test_a_copy_keeps_its_texts_when_the_source_is_deleted(platform: Platform) -> None:

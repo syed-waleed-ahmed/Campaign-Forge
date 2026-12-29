@@ -48,6 +48,9 @@ class CompletionRequest(BaseModel):
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     max_tokens: int | None = Field(default=None, gt=0, le=32_000)
     json_mode: bool = False
+    #: The model that the answer must validate against. A provider that can enforce its
+    #: schema does so (ADR-060); every other one ignores it.
+    contract: type[BaseModel] | None = Field(default=None, exclude=True, repr=False)
     metadata: dict[str, str] = Field(default_factory=dict)
 
     @classmethod
@@ -89,6 +92,8 @@ class CompletionResponse(BaseModel):
     latency_s: float = Field(default=0.0, ge=0.0)
     attempts: int = Field(default=1, ge=1)
     fallback_from: str | None = None
+    #: The provider held the answer to the schema of the contract while it was written.
+    schema_enforced: bool = False
 
 
 class HealthStatus(BaseModel):

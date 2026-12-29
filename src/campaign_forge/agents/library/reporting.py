@@ -96,6 +96,7 @@ class CampaignReporterAgent:
         max_tokens=1600,
         # A 350-600 word narrative does not fit a 1,000 output-token cap (ADR-032).
         model_class=ModelClass.STRONG,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:

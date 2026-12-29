@@ -88,24 +88,25 @@ class CampaignManager:
     def attention(self, scope: Scope) -> list[Attention]:
         """The campaigns that wait for a person, the most urgent first. Not archived ones."""
         found = []
+        brands = brand_digests(self._runs.memory, scope)
         # All rows first: to look at a run can change its campaign, and so its place.
         for row in {row.campaign.id: row for row in self._rows(scope)}.values():
             state = None
             if row.run is not None and not row.run.settled:
                 state = self._campaigns.state(scope, row.campaign.id)
             status = state.status if state else row.run.status if row.run else None
-            reason = _BY_STATUS.get(status or "") or ("outdated" if row.outdated else None)
+            outdated = self._campaigns.outdated(row, brands)
+            reason = _BY_STATUS.get(status or "") or ("outdated" if outdated else None)
             if reason is not None:
                 detail = _detail(state) if reason in ("paused", "failed") else None
                 since = row.campaign.updated_at
-                found.append(Attention(row.campaign, reason, detail, row.outdated, since))
+                found.append(Attention(row.campaign, reason, detail, outdated, since))
         return sorted(found, key=lambda entry: _URGENCY[entry.reason])  # keeps the newest first
 
     def _rows(self, scope: Scope) -> Iterator[CampaignRow]:
-        brands = brand_digests(self._runs.memory, scope)
         after: Position | None = None
         while True:
-            page = self._store.page(scope, limit=_PAGE, after=after, brands=brands)
+            page = self._store.page(scope, limit=_PAGE, after=after)
             yield from page.rows
             after = page.next
             if after is None:

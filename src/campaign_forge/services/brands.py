@@ -69,6 +69,11 @@ def brand_digests(memory: MemoryStore, scope: Scope) -> dict[str, str]:
     return {brand.id: brand.profile.fingerprint() for brand in memory.stored_brands(scope)}
 
 
+def digests_of(brand: StoredBrand | None) -> dict[str, str]:
+    """The same for one brand, or for none."""
+    return {brand.id: brand.profile.fingerprint()} if brand else {}
+
+
 def brand_of(memory: MemoryStore, scope: Scope, campaign: Campaign) -> StoredBrand | None:
     """The brand of a campaign as it is now. ``None`` if it has none, or if it was deleted."""
     if campaign.brand_id is None:

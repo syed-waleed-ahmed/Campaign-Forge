@@ -6,10 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, type Campaign, api, isSignedOut } from "./client";
-
-/** How often a page asks for news while a run is executing. */
-const POLL_MS = 1500;
+import { ApiError, type Campaign, type Extent, api, isSignedOut } from "./client";
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page
@@ -40,7 +37,7 @@ export const keys = {
   session: ["session"],
   campaigns: ["campaigns"],
   campaign: (id: string) => ["campaign", id],
-  plan: (id: string, revision: number) => ["campaign", id, "plan", revision],
+  plan: (id: string, revision: number, extent: Extent) => ["campaign", id, "plan", revision, extent],
   versions: (id: string, item: string, newest: number) => ["campaign", id, "versions", item, newest],
   content: (id: string, item: string, version: number) => ["content", id, item, version],
   comparison: (id: string, item: string, old: number, newer: number) => [
@@ -61,12 +58,7 @@ export function useCampaignTypes() {
 }
 
 export function useCampaign(id: string, enabled = true) {
-  return useQuery({
-    queryKey: keys.campaign(id),
-    queryFn: () => api.campaign(id),
-    enabled,
-    refetchInterval: (query) => (query.state.data?.run?.running ? POLL_MS : false),
-  });
+  return useQuery({ queryKey: keys.campaign(id), queryFn: () => api.campaign(id), enabled });
 }
 
 /** Puts a campaign that a change returned where every page finds it. */
@@ -83,11 +75,13 @@ export function useStoreCampaign() {
   };
 }
 
-export function usePlan(id: string, revision: number, enabled: boolean) {
+export function usePlan(id: string, revision: number, extent: Extent, enabled: boolean) {
   return useQuery({
-    queryKey: keys.plan(id, revision),
-    queryFn: () => api.plan(id),
+    queryKey: keys.plan(id, revision, extent),
+    queryFn: () => api.plan(id, extent),
     enabled,
+    // An edited text changes the plan, but not the revision of the campaign.
+    staleTime: 0,
     placeholderData: keepPreviousData,
   });
 }

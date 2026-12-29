@@ -36,17 +36,19 @@ class BrandRuleInfo(BaseModel):
 class JudgedRuleInfo(BaseModel):
     kind: Literal["always", "never"]
     rule: str
-    kept: bool | None = Field(description="Empty if the model has not judged it yet.")
+    kept: bool | None = Field(description="Empty if no model has judged it.")
     reason: str
 
 
 class BrandVerdict(BaseModel):
     rules: list[JudgedRuleInfo] = Field(description="The guidelines that the brand has now.")
-    voice: int | None = Field(description="1 (another brand) to 5 (unmistakably this one).")
+    voice: int | None = Field(
+        description="1 (another brand) to 5 (unmistakably this one). Empty if not judged."
+    )
     notes: list[str]
     texts: list[str] = Field(description="The titles of the texts it is about.")
     checked_at: datetime
-    simulated: bool
+    simulated: bool = Field(description="The offline demo made it, and does not judge.")
     changed: list[str] = Field(description="Texts that are new or have changed since.")
     brand_changed: bool
 

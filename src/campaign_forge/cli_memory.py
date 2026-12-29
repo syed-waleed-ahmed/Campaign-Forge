@@ -30,7 +30,7 @@ from .loaders import json_text
 from .memory.base import MEMORY_KINDS
 from .memory.sqlite import SqliteMemoryStore
 from .orchestration.factory import build_engine
-from .storage import CampaignStore, Database
+from .storage import CampaignStore, Database, WorkflowStore
 
 _SCOPE = Scope.local()
 
@@ -236,8 +236,12 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
         closing(Database(settings.memory_db)) as database,
         build_memory(settings) as memory,
     ):
-        campaigns = CampaignStore(database)
-        counts = {**memory.counts(_SCOPE), "saved campaigns": campaigns.count(_SCOPE)}
+        campaigns, workflows = CampaignStore(database), WorkflowStore(database)
+        counts = {
+            **memory.counts(_SCOPE),
+            "saved campaigns": campaigns.count(_SCOPE),
+            "custom workflows": workflows.count(_SCOPE),
+        }
         engine = build_engine(settings) if args.runs else None
         runs: list[str] = []
         if engine is not None:
@@ -254,19 +258,25 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             )
             return 1
         removed = memory.delete_scope(_SCOPE)
-        removed_campaigns = campaigns.delete_scope(_SCOPE)
+        removed_campaigns = campaigns.delete_scope(_SCOPE)  # and all else in this database
+        removed_workflows = counts["custom workflows"]
     if engine is not None:
         for run_id in runs:
             engine.store.delete(run_id, _SCOPE)
     if args.json:
         print(
             json.dumps(
-                {"memory_records": removed, "campaigns": removed_campaigns, "runs": len(runs)}
+                {
+                    "memory_records": removed,
+                    "campaigns": removed_campaigns,
+                    "workflows": removed_workflows,
+                    "runs": len(runs),
+                }
             )
         )
     else:
         console.print(
             f"[green]Deleted[/green] {removed} memory record(s), {removed_campaigns} saved "
-            f"campaign(s) and {len(runs)} run(s)."
+            f"campaign(s), {removed_workflows} custom workflow(s) and {len(runs)} run(s)."
         )
     return 0

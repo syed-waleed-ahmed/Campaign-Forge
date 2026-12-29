@@ -57,7 +57,10 @@ class RuleReport:
 
 @dataclass(frozen=True)
 class Verdict:
-    """What the model said last, for the guidelines that the brand has now."""
+    """What the model said last, for the guidelines that the brand has now.
+
+    The offline demo does not judge. A ``simulated`` one only shows where a verdict will be.
+    """
 
     rules: tuple[JudgedRule, ...]
     #: 1 (another brand) to 5 (unmistakably this one).
@@ -125,7 +128,7 @@ class BrandChecker:
         if not asked:
             raise ConflictError("This campaign has no text to check yet.")
         newest = self._store.newest(scope, campaign_id)
-        if newest is not None and self._runs.is_running(newest, scope=scope):
+        if newest is not None and self._is_running(scope, newest):
             raise ConflictError("A brand check is running already.")
         run_id = new_run_id()
         inputs = {name: text.version.artifact for name, text in asked.items()}
@@ -144,7 +147,7 @@ class BrandChecker:
         if run_id is None:
             return False, None
         # In this order: a run that has ended made its last checkpoint before.
-        if self._runs.is_running(run_id, scope=scope):
+        if self._is_running(scope, run_id):
             return True, None
         record = self._record(scope, run_id)
         if record is not None and record.status is RunStatus.COMPLETED:
@@ -154,6 +157,9 @@ class BrandChecker:
             step = next(iter(record.steps.values()))
             error = error or step.error or record.status_reason
         return False, error or _STOPPED
+
+    def _is_running(self, scope: Scope, run_id: str) -> bool:
+        return self._runs.runs_elsewhere(run_id) or self._runs.is_running(run_id, scope=scope)
 
     def _verdict(
         self, scope: Scope, campaign_id: str, brand: BrandProfile, asked: Mapping[str, Content]
@@ -230,7 +236,7 @@ def _compare(
     brand: BrandProfile,
     asked: Mapping[str, Content],
 ) -> Verdict:
-    said = {(rule.kind, rule.rule): rule for rule in check.judged}
+    said = {} if simulated else {(rule.kind, rule.rule): rule for rule in check.judged}
     rules = [
         *(JudgedRule(kind="always", rule=rule) for rule in brand.guidelines),
         *(JudgedRule(kind="never", rule=rule) for rule in brand.avoid),
@@ -240,11 +246,11 @@ def _compare(
         for name, text in asked.items()
         if name not in read or read[name].data != text.version.artifact.data
     ]
-    score = check.tone_score
+    score = None if simulated else check.tone_score
     return Verdict(
         rules=tuple(said.get((rule.kind, rule.rule), rule) for rule in rules),
         voice=None if score is None else round(score * 4) + 1,
-        notes=tuple(check.tone_notes),
+        notes=() if simulated else tuple(check.tone_notes),
         texts=tuple(text.title for name, text in asked.items() if name in read),
         checked_at=checked_at,
         simulated=simulated,

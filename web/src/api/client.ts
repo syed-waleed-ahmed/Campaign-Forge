@@ -6,6 +6,7 @@ export type Campaign = Omit<Schemas["CampaignDetail"], "brief"> & { brief: Brief
 export type CampaignList = Schemas["CampaignList"];
 export type CampaignSummary = Schemas["CampaignSummary"];
 export type CampaignType = Schemas["CampaignTypeInfo"];
+export type Check = Schemas["CheckInfo"];
 export type Comparison = Schemas["ComparisonInfo"];
 export type Content = Schemas["ContentDetail"];
 export type ContentSummary = Schemas["ContentSummary"];
@@ -13,6 +14,7 @@ export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
 export type Plan = Schemas["PlanInfo"];
+export type PlanStep = Plan["steps"][number];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
@@ -25,6 +27,14 @@ export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief"> & {
 /** What a text can be older than. */
 export type Setting = Content["outdated_by"][number];
 export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps">>;
+
+/** What a run writes: by default only what is out of date. */
+export interface Extent {
+  /** Nothing is taken over from earlier runs. */
+  fresh: boolean;
+  /** The name of the one text that is written again. */
+  only: string | null;
+}
 
 /** An answer that is not a success, or no answer at all (status 0). */
 export class ApiError extends Error {
@@ -52,6 +62,8 @@ interface Options {
   headers?: Record<string, string>;
   /** Finish the request even if the page is closed meanwhile. */
   keepalive?: boolean;
+  /** Gives up on the request when nobody waits for the answer any more. */
+  signal?: AbortSignal;
 }
 
 export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
@@ -61,6 +73,7 @@ export async function request<T>(method: string, path: string, options: Options 
       method,
       credentials: "same-origin",
       keepalive: options.keepalive ?? false,
+      signal: options.signal ?? null,
       // The server wants this header with every change that uses the cookie.
       headers: {
         "X-CF-Client": "web",
@@ -102,9 +115,13 @@ export const api = {
     request<Campaign>("POST", "/campaigns", { body, keepalive: true }),
   update: (id: string, body: CampaignChange) =>
     request<Campaign>("PATCH", `/campaigns/${id}`, { body, keepalive: true }),
-  plan: (id: string) => request<Plan>("GET", `/campaigns/${id}/plan`),
-  generate: (id: string, revision: number) =>
-    request<Campaign>("POST", `/campaigns/${id}/generate`, { body: { revision } }),
+  run: (id: string) => request<Run>("GET", `/campaigns/${id}/run`),
+  plan: (id: string, { fresh, only }: Extent) => {
+    const extent = only === null ? "" : `?only=${encodeURIComponent(only)}`;
+    return request<Plan>("GET", `/campaigns/${id}/plan${fresh ? "?fresh=true" : extent}`);
+  },
+  generate: (id: string, body: { revision: number; expected_calls: number } & Extent) =>
+    request<Campaign>("POST", `/campaigns/${id}/generate`, { body }),
   resume: (id: string) => request<Campaign>("POST", `/campaigns/${id}/resume`),
   cancel: (id: string) => request<Campaign>("POST", `/campaigns/${id}/cancel`),
   exportUrl: (id: string, format: "md" | "html" | "json") =>
@@ -115,6 +132,8 @@ export const api = {
     request<Version[]>("GET", `${content(campaign, item)}/versions`),
   edit: (campaign: string, item: string, body: { base_version: number; data: object; note: string }) =>
     request<Content>("POST", `${content(campaign, item)}/versions`, { body }),
+  check: (campaign: string, item: string, data: object, signal: AbortSignal) =>
+    request<Check>("POST", `${content(campaign, item)}/check`, { body: { data }, signal }),
   restore: (campaign: string, item: string, number: number, base_version: number) =>
     request<Content>("POST", `${content(campaign, item)}/versions/${number}/restore`, {
       body: { base_version },

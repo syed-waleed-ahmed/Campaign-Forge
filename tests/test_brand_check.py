@@ -33,6 +33,7 @@ from campaign_forge.orchestration.templates import default_registry
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 from campaign_forge.services import Platform
 from campaign_forge.services.brand_check import EXPECTED_CALLS, BrandReport
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import BrandCheckStore
 
 from .agent_helpers import artifact, offline_answer, run_context
@@ -203,20 +204,30 @@ def test_a_check_needs_a_text() -> None:
 # --------------------------------------------------------------------------- #
 # The check of a campaign
 # --------------------------------------------------------------------------- #
-def _platform(tmp_path: Path, responder: Callable[[CompletionRequest], str]) -> Platform:
+KEPT: dict[str, Any] = {
+    "score": 4,
+    "notes": ["Plain and warm."],
+    "rules": [{"number": n, "kept": True, "reason": "It does."} for n in (1, 2)],
+}
+
+
+def _platform(
+    tmp_path: Path, responder: Callable[[CompletionRequest], str], *, provider: str = "groq"
+) -> Platform:
+    """With answers that say they come from ``provider``. From "fake" they are simulated."""
     settings = Settings(
         _env_file=None,  # type: ignore[call-arg]
         provider="fake",
         memory_db=tmp_path / "memory.db",
         runs_dir=tmp_path / "runs",
     )
-    router = ProviderRouter(settings, providers={"fake": FakeProvider(responder)})
+    router = ProviderRouter(settings, providers={"fake": FakeProvider(responder, name=provider)})
     return Platform(settings, engine=WorkflowEngine(default_registry(), router))
 
 
 @pytest.fixture
 def judge() -> dict[str, Any]:
-    """What the brand judge answers in a test. Without an entry it is the offline demo."""
+    """What the brand judge answers in a test."""
     return {}
 
 
@@ -285,13 +296,37 @@ def test_code_rules_are_checked_again_without_a_call(platform: Platform) -> None
     assert len(platform.runs.runs(scope=ME).runs) == runs
 
 
-def test_the_verdict_of_the_campaigns_own_run_is_used(platform: Platform) -> None:
+def test_the_verdict_of_the_campaigns_own_run_is_used(platform: Platform, judge: Any) -> None:
+    judge["answer"] = KEPT
     campaign_id, _ = _written(platform, "full-campaign")
     verdict = _report(platform, campaign_id).verdict
     assert verdict is not None
-    assert (verdict.voice, verdict.simulated, verdict.changed) == (4, True, ())
+    assert (verdict.voice, verdict.simulated, verdict.changed) == (4, False, ())
     assert "Core copy" in verdict.texts and "Email sequence" in verdict.texts
     assert [(rule.kind, rule.kept) for rule in verdict.rules] == [("always", True), ("never", True)]
+
+
+@pytest.mark.parametrize("answer", [None, KEPT])
+def test_the_demo_does_not_judge(tmp_path: Path, answer: dict[str, Any] | None) -> None:
+    """Whatever its answer looks like, nobody may take it for a verdict."""
+
+    def respond(request: CompletionRequest) -> str:
+        judged = request.metadata.get("agent") == "brand_consistency"
+        return json.dumps(answer) if judged and answer else offline_responder(request)
+
+    demo = _platform(tmp_path, respond, provider="fake")
+    try:
+        campaign_id, _ = _written(demo, "full-campaign")
+        demo.brand_checks.start(ME, campaign_id)
+        verdict = _report(demo, campaign_id).verdict
+    finally:
+        demo.close()
+    assert verdict is not None and verdict.simulated
+    assert (verdict.voice, verdict.notes) == (None, ())
+    assert [(rule.rule, rule.kept, rule.reason) for rule in verdict.rules] == [
+        ("Lead with a concrete benefit", None, ""),
+        ("Jokes about other brands", None, ""),
+    ]
 
 
 def test_a_check_is_one_call_and_gives_a_verdict(platform: Platform, judge: Any) -> None:
@@ -319,7 +354,8 @@ def test_a_check_is_one_call_and_gives_a_verdict(platform: Platform, judge: Any)
     assert len(platform.memory.list_documents(ME)) == 1
 
 
-def test_a_verdict_says_what_has_changed_since(platform: Platform) -> None:
+def test_a_verdict_says_what_has_changed_since(platform: Platform, judge: Any) -> None:
+    judge["answer"] = KEPT
     campaign_id, brand_id = _written(platform)
     platform.brand_checks.start(ME, campaign_id)
     assert _report(platform, campaign_id).verdict is not None
@@ -353,6 +389,23 @@ def test_one_check_at_a_time(platform: Platform, judge: Any) -> None:
     judge["gate"].set()
     assert _report(platform, campaign_id).verdict is not None
     platform.brand_checks.start(ME, campaign_id)
+
+
+def test_a_check_in_another_process_is_running(platform: Platform, tmp_path: Path) -> None:
+    campaign_id, _ = _written(platform)
+    platform.brand_checks.start(ME, campaign_id)
+    assert not _report(platform, campaign_id).running
+    run_id = BrandCheckStore(platform._database).newest(ME, campaign_id)
+    assert run_id is not None
+    memory_db = platform.settings.memory_db
+    locks = RunLocks(memory_db.with_name(f"{memory_db.name}.running"))
+    elsewhere = locks.acquire(run_id)
+    assert elsewhere is not None
+    assert platform.brand_checks.report(ME, campaign_id).running
+    with pytest.raises(ConflictError, match="running already"):
+        platform.brand_checks.start(ME, campaign_id)
+    elsewhere.release()
+    assert not platform.brand_checks.report(ME, campaign_id).running
 
 
 def test_of_two_checks_at_once_one_starts(platform: Platform) -> None:

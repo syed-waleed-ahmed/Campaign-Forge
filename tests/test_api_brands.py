@@ -180,8 +180,8 @@ def test_a_brand_check_over_http(client: TestClient, platform: Platform) -> None
     assert platform.runs.wait(30)
     after = client.get(url).json()
     assert (after["running"], after["problem"]) == (False, None)
-    assert after["verdict"]["simulated"] and after["verdict"]["voice"] == 4
-    assert [(rule["rule"], rule["kept"]) for rule in after["verdict"]["rules"]] == [("Jokes", True)]
+    assert after["verdict"]["simulated"] and after["verdict"]["voice"] is None
+    assert [(rule["rule"], rule["kept"]) for rule in after["verdict"]["rules"]] == [("Jokes", None)]
 
     for method in ("GET", "POST"):
         assert client.request(method, url, headers=OTHER_KEY).status_code == 404

@@ -9,6 +9,7 @@ strongly-typed, already-validated data.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
@@ -82,13 +83,38 @@ class CampaignBrief(BaseModel):
 
     def as_prompt_context(self) -> str:
         """Render the brief as a bullet list for inclusion in an LLM prompt."""
-        return (
-            f"- Product name: {self.product_name}\n"
-            f"- Product description: {self.product_description}\n"
-            f"- Target audience: {self.target_audience}\n"
-            f"- Goal: {self.goal}\n"
-            f"- Tone: {self.tone}\n"
-            f"- Channels: {', '.join(self.channels)}"
+        lines = []
+        for name in CampaignBrief.model_fields:
+            if name in self.__dict__:  # a part of a brief has only some of them
+                value = getattr(self, name)
+                text = ", ".join(value) if isinstance(value, list) else value
+                lines.append(f"- {name.replace('_', ' ').capitalize()}: {text}")
+        return "\n".join(lines)
+
+    @classmethod
+    def part(cls, values: Mapping[str, Any]) -> CampaignBrief:
+        """A brief with only the fields in ``values``. Reading another one raises.
+
+        Raises:
+            ValidationError: if a value is not valid for its field.
+        """
+        required = {name: "-" for name, field in cls.model_fields.items() if field.is_required()}
+        whole = cls.model_validate({**required, **values})
+        part = _BriefPart.model_construct()  # type: ignore[call-arg]  # filled below
+        # Exactly these: a default for another field would hide that it was not declared.
+        part.__dict__.clear()
+        part.__dict__.update({name: getattr(whole, name) for name in values})
+        return part
+
+
+class _BriefPart(CampaignBrief):
+    """What an agent sees of a brief: the fields that it declares (``InputSpec.fields``)."""
+
+    def __getattr__(self, name: str) -> Any:  # only called for what is not there
+        raise AttributeError(
+            f"The agent reads {name!r} of the brief without declaring it in InputSpec.fields."
+            if name in CampaignBrief.model_fields
+            else name
         )
 
 

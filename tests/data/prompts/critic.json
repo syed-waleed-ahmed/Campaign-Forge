@@ -1,0 +1,18 @@
+{
+  "version": "3",
+  "digests": {
+    "content.article@1": "166e50be31d6c3f7",
+    "content.core_copy@1": "e1e350d7c936890f",
+    "content.ads@1": "efcbdb92361937f9",
+    "content.social@1": "03cfb2bf8d2bd015",
+    "content.email_sequence@1": "1904d8a1e90bf16f",
+    "content.landing_page@1": "782841ecbb6b21aa",
+    "content.product_descriptions@1": "f55d315f9b36e89e",
+    "content.repurposed@1": "8dcc5c7503588fd3",
+    "brand.profile@1": "3f7c3fe300b5ec1a",
+    "creative.visual_concepts@1": "cbb6ad0cb10e6b39",
+    "strategy.funnel@1": "022c0de84c03d4e8",
+    "strategy.growth@1": "61462a488feca7cc",
+    "long": "69dae3da99d73b52"
+  }
+}

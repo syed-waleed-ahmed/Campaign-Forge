@@ -133,7 +133,8 @@ def test_the_whole_path_over_http(client: TestClient, platform: Platform) -> Non
     assert campaign["run"]["simulated"] and all(c["simulated"] for c in campaign["content"])
 
     content = client.get(_email_url(campaign), headers=A).json()
-    assert content["limits"]["subject"] == {"max": 150, "recommended": 60}
+    subject = content["limits"]["fields"]["emails[].subject"]
+    assert (subject["max"], subject["recommended"]) == (150, 60)
     assert "<h3>Email 1" in content["html"] and content["version"]["model"] == "fake-model"
     data = content["data"]
     data["emails"][0]["subject"] = "A subject of my own"
@@ -205,6 +206,21 @@ def test_an_invalid_edit_names_every_problem(client: TestClient, platform: Platf
     )
     details = _error(answer, 422, "invalid_edit")["details"]
     assert [d.split(":")[0] for d in details] == ["emails.0.subject", "emails.1.body"]
+
+
+def test_a_draft_is_checked_without_saving_it(client: TestClient, platform: Platform) -> None:
+    url = _email_url(_generated(client, platform))
+    content = client.get(url, headers=A).json()
+    data = content["data"]
+    data["emails"][0]["subject"] = "x" * 151
+    data["emails"][1]["body"] = "Guaranteed."
+    answer = client.post(f"{url}/check", json={"data": data}, headers=A)
+    assert answer.status_code == 200, answer.text
+    checked = answer.json()
+    assert [(n["path"], n["quote"]) for n in checked["notes"]] == [("emails.1.body", "Guaranteed")]
+    assert [p["path"] for p in checked["problems"]] == ["emails.0.subject"]
+    assert len(client.get(f"{url}/versions", headers=A).json()) == 1
+    _error(client.post(f"{url}/check", json={"data": "text"}, headers=A), 422, "invalid_request")
 
 
 def test_wrong_requests_are_refused(client: TestClient) -> None:
@@ -292,6 +308,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         "PATCH /api/v2/campaigns/{campaign_id}": {"revision": 1, "name": "Mine"},
         "POST /api/v2/campaigns/{campaign_id}/generate": {"revision": 1},
         "POST /api/v2/campaigns/{campaign_id}/duplicate": {"texts": True},
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/check": {"data": {}},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions": {
             "base_version": 1,
             "data": {},

@@ -20,7 +20,12 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "brand_checks",
 )
 #: What belongs to the tenant as a whole.
-TENANT_TABLES: tuple[str, ...] = ("campaigns", "audiences", "browser_sessions")
+TENANT_TABLES: tuple[str, ...] = (
+    "campaigns",
+    "audiences",
+    "browser_sessions",
+    "custom_workflows",
+)
 
 #: How the rows of a campaign are found in a table without a ``campaign_id``.
 _FOUND_THROUGH = {

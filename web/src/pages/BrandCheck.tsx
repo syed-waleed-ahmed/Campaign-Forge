@@ -135,11 +135,13 @@ function Judged({ campaign, check }: { campaign: Campaign; check: BrandCheck }) 
     <section className="check" aria-labelledby="judged">
       <h3 id="judged">Voice and guidelines {verdict?.simulated && <Tag>Simulated</Tag>}</h3>
       <p className="hint">
-        {verdict
-          ? `Judged by a model, ${moment(verdict.checked_at)}: ${list(verdict.texts.map((title) => title.toLowerCase()))}.`
-          : "A model judges them. That has not been done for this campaign."}
+        {!verdict
+          ? "A model judges them. That has not been done for this campaign."
+          : verdict.simulated
+            ? "A model judges them. The offline demo does not."
+            : `Judged by a model, ${moment(verdict.checked_at)}: ${list(verdict.texts.map((title) => title.toLowerCase()))}.`}
       </p>
-      {verdict && <Stale verdict={verdict} />}
+      {verdict && !verdict.simulated && <Stale verdict={verdict} />}
       {verdict && <Verdicts verdict={verdict} />}
       {problem && !running && (
         <Notice kind="error" title="The last check has no result">

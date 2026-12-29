@@ -15,15 +15,17 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
+from pydantic import Field, field_validator
+
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
-from ...domain.brand import BRAND_KIND, BrandProfile, term_counts
+from ...domain.brand import BRAND_KIND, BrandProfile, Disclaimer, term_counts
 from ...exceptions import AgentError
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..brand_rules import CheckedText, check_rules
-from ..fields import content_text
+from ..fields import ByCode, content_text
 from ..schemas import (
     ADS_KIND,
     ARTICLE_KIND,
@@ -43,7 +45,7 @@ from ..schemas import (
 from .common import (
     CUT_NOTICE,
     OPTIONAL_AUDIENCE,
-    OPTIONAL_BRIEF,
+    OPTIONAL_BRIEF_WITH_TONE,
     OPTIONAL_SOURCES,
     StructuredAgent,
     agent_output,
@@ -81,6 +83,17 @@ CHECKED_KINDS: dict[str, str] = {
 _MAX_REVIEW_CHARS = 8000
 
 
+class WrittenProfile(BrandProfile):
+    """A profile as a model writes it. Which sentences a brand must print, a person decides."""
+
+    disclaimers: ByCode[list[Disclaimer]] = Field(default_factory=list)
+
+    @field_validator("disclaimers", mode="before")
+    @classmethod
+    def _none_from_a_model(cls, _: object) -> list[Disclaimer]:
+        return []
+
+
 class BrandStrategistAgent(StructuredAgent):
     spec = make_spec(
         "brand_strategist",
@@ -88,7 +101,7 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(OPTIONAL_BRIEF, OPTIONAL_AUDIENCE, OPTIONAL_SOURCES),
+        inputs=(OPTIONAL_BRIEF_WITH_TONE, OPTIONAL_AUDIENCE, OPTIONAL_SOURCES),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
@@ -96,7 +109,7 @@ class BrandStrategistAgent(StructuredAgent):
         reviewable=True,
         prompt_version="3",
     )
-    output_model: ClassVar[type[BrandProfile]] = BrandProfile
+    output_model: ClassVar[type[BrandProfile]] = WrittenProfile
     role = (
         "You are a brand strategist. You turn a product brief into a practical voice guide "
         "that any writer can follow, with concrete words to use and words to avoid."
