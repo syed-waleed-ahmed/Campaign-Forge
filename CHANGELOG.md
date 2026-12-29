@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-29
+
 ### Fixed
 
 - After a version of a text was restored in the campaign app, the keyboard focus could go back to the top of the page. This happened when the server answered at once. It now goes to the heading of the text, and the same holds on the pages Facts and Launch check.
@@ -497,7 +499,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.1...HEAD
+[2.2.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...v2.2.0
 [2.1.7]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.6...v2.1.7
 [2.1.6]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.5...v2.1.6
