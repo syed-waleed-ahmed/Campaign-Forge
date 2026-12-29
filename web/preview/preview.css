@@ -1,0 +1,26 @@
+/* What the public preview adds to the styles of the app (ADR-068). */
+
+/* A page is in a frame of its own here, so the space between its parts is set again. */
+main > fieldset,
+main > :where(.works, fieldset) > * + * {
+  margin-top: 1rem;
+}
+
+/* A button needs the server, unless it is on a page that works here. A single control of such a
+   page that does need the server is left out with a line of its own. */
+main :is(button, .button):not(.works *) {
+  display: none;
+}
+
+/* On a page for reading: whether something is saved, and a question whose answer goes nowhere. */
+fieldset:disabled .saveline,
+fieldset:disabled .signoff:has(textarea) {
+  display: none;
+}
+
+/* What a page for reading has in its fields is there to be read. */
+fieldset:disabled :is(input, select, textarea) {
+  color: var(--ink);
+  background: var(--surface);
+  opacity: 1;
+}

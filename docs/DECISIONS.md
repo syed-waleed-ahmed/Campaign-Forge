@@ -798,3 +798,25 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
   - A record keeps its last 500 events. The log has all of them.
   - There are no traces across services. The program is one process, so the run id and the request id say the same.
+
+## ADR-068 The preview is the app itself on a recording, without a server
+
+- **Context.** Someone who looks at the project wants to see the campaign app before installing it. The free hosts for a server sleep and lose their disk (ADR-030), and a public server would hold what strangers type. A static host such as GitHub Pages has none of these problems, but it cannot run Python.
+- **Decision.**
+  - The preview has the pages of the app and no copy of them. `web/src/api/client.ts` sends every request through one replaceable layer (`answerWith`). The entry of the preview puts a recording in its place. Nothing in `web/src` knows about it, a lint rule keeps it so, and the build of the app does not contain it.
+  - `scripts/record_preview.py` takes the real server through a sample campaign, with `CF_PROVIDER=fake` and the sample texts in `web/preview/texts.json`. It then asks for everything that the schema of the API can be asked for with GET, and writes the answers to `web/preview/sample.json`. The clock and the ids are fixed, so a new recording differs only where the program does.
+  - The texts of the offline demo are too thin to show an editor, so the sample has its own. They say nothing that the brief in the script does not say. One gap, `[countries]`, is there on purpose, so that the notes and the launch check have something to show.
+  - `tests/test_preview.py` compares every recorded answer with `docs/openapi.json`, with all its fields, and fails if a GET endpoint has no recorded answer.
+  - A visitor can save a text as a new version, restore, approve, mark words as right, and compare. This only stores and shows what the visitor did. The notes, the limits and the launch check are recorded, and no rule of the server is written again in TypeScript. So new words are not checked, and the page of a text says so.
+  - The comparison with a visitor's own version is the one exception, a short one: it names the same fields as the server, but marks one piece in each field and not every word. A test compares the fields with all recorded comparisons.
+  - Everything else is for reading. A page that is not in the list of `web/preview/pages.tsx` has no buttons, its fields are disabled, and one sentence links to the installation. A new page is therefore safe without a line, and gets one when it can do more.
+  - What a visitor changes is kept in memory. A reload brings the recorded texts back, and the banner on every page says so. Nothing is stored, so there is nothing to clean up, and a new recording never meets old data.
+  - The policy in the page allows scripts, styles, fonts and pictures from its own host, and no request (`connect-src` falls back to `'none'`). There are no cookies.
+- **Rejected.**
+  - *A service worker that answers `/api/v2`.* The app would need no change, but the first visit has to install it, private windows can refuse it, and an old one can stay after an update.
+  - *Python in the browser.* It would run the real rules, but needs many megabytes and a policy that allows compiling code.
+  - *Keeping the changes in the browser's storage.* It would need a way to reset them and a rule for old data after a new recording, for a visit of a few minutes.
+- **Consequences.**
+  - A change of the API can make the recording out of date. CI says so, and one command records it again.
+  - The recording is about 350 KB of JSON in the repository and in the script of the preview.
+  - Publishing is a workflow that only a person starts.

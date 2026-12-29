@@ -100,6 +100,22 @@ npm run e2e             # the whole path in a browser, on the real server with t
 it, `npm run dev` reloads on every change and sends API calls to a server on port 8000. After a
 change of the API, run `python scripts/export_openapi.py` and `npm run api`.
 
+**The preview** is the campaign app without a server, for a static host. In `web/preview/`, a
+recorded campaign answers in the place of the API ([ADR-068](docs/DECISIONS.md)):
+
+```bash
+python scripts/record_preview.py   # record the sample campaign again
+cd web
+npm run preview:build              # into web/preview/dist
+npm run preview:open               # look at it
+npm run preview:e2e                # a browser on the files, below a path like that of GitHub Pages
+```
+
+`tests/test_preview.py` fails if the recording does not fit `docs/openapi.json`, or lacks an answer
+that a page can ask for. Record it again then, and read what changed in it. A new page needs nothing
+here: visitors can read it, but its buttons and fields do not work. One line for it in
+`web/preview/pages.tsx` lets it work or leaves it out.
+
 **The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
 CI runs Python 3.11+ with a newer Streamlit than 3.10 can install, so type-check UI

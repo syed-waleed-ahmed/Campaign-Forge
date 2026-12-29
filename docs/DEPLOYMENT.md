@@ -136,6 +136,15 @@ curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/st
 - The image has the API only. It does not contain the campaign app yet.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
 
+## The preview on a static host
+
+The preview is the campaign app with a recorded sample campaign and no server ([ADR-068](DECISIONS.md)). It is only files, so it does not sleep and keeps no data. It is not published yet.
+
+- `npm run preview:build` in `web/` writes the files to `web/preview/dist`. They work only below the path that they were built for: `/Campaign-Forge/`, or the value of `PREVIEW_BASE`, with a slash at both ends.
+- The host has to answer an unknown address with `404.html`, as GitHub Pages does. The app opens the right page from there.
+- The content security policy is in the page itself, because GitHub Pages sends no headers of ours. It allows no request at all. A page cannot forbid in this way that other sites show it in a frame.
+- **GitHub Pages:** set the source to "GitHub Actions" in the settings of the repository, once. Then start the workflow **Publish the preview** by hand. Nothing else starts it.
+
 ## Logs
 
 Logs go to stderr, and secrets are redacted in all of them, also in tracebacks and in the error log of uvicorn. `CF_LOG_FORMAT=json` writes one JSON object per line for a log collector, and adds two things that would be noise for a person: a line for each request below `/api/` and one for each event of a run.
