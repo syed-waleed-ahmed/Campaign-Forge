@@ -828,7 +828,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop, so 200 stay below 2. There is no cache that could show old numbers.
   - For versions from before migration 8 the critic's verdict is unknown. They count for the share of kept words only.
-  - The share says how much people change, not how good a text is. Somebody who approves without reading gets 100%. Different people, brands and languages are in one number.
+  - The share says how much people change, not how good a text is. Somebody who approves without reading gets 100%. Different people, brands and languages are in one number. In a language that writes no spaces, a clause counts as one word.
   - The comparison says nothing about the revisions that the critic caused: only the last text is known.
   - A deleted campaign takes its counts with it.
 - **Left out: turning the critic off for one kind of text.** The critic is a setting of a step (`review`), and the settings are part of the step's fingerprint. Without it, every finished text of that kind would be written again in the next run, and the engine refuses a workflow with a disabled critic. It needs a stored choice for each kind, a rule in `orchestration/reuse.py` that a reviewed text also holds where no review is asked for, a line in the plan, and a switch. It would also end the comparison for that kind. It is worth it when somebody's numbers ask for it.

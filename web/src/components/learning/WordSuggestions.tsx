@@ -54,7 +54,7 @@ export function WordSuggestions({ brand }: { brand: string }) {
         <p>
           {view.edited < view.needed
             ? `Not enough yet: you removed words from ${view.edited} of ${view.needed} texts.`
-            : "There is no word that you keep removing."}
+            : "There is nothing to suggest now."}
         </p>
       )}
       {view && view.suggestions.length > 0 && (

@@ -65,11 +65,11 @@ it("says when the critic and the person often disagree", async () => {
   expect(within(await row(/Core copy/)).getByText("You agree on 9 of 12 texts")).toBeTruthy();
   const ads = within(await row(/Ads/));
   expect(ads.getByText("You often disagree: on 7 of 12 texts")).toBeTruthy();
-  expect(ads.getByText("6 passed, and you changed more or had it written again")).toBeTruthy();
-  expect(ads.getByText("1 not passed, and you approved it nearly as it was")).toBeTruthy();
+  expect(ads.getByText("Passed, but you changed more or had it written again: 6")).toBeTruthy();
+  expect(ads.getByText("Not passed, but you approved it nearly as it was: 1")).toBeTruthy();
   const article = within(await row(/Article/));
   expect(article.getByText("Not enough yet: 4 of 10 texts")).toBeTruthy();
-  expect(article.getByText("4 judged alike")).toBeTruthy();
+  expect(article.getByText("Judged alike: 4")).toBeTruthy();
 });
 
 it("says what to do while there is nothing to count", async () => {
@@ -130,7 +130,7 @@ it("bans a suggested word only when the person says so", async () => {
   await user.click(await press('Ban "groundbreaking"'));
   await screen.findByText('"groundbreaking" is a banned word of this brand now.');
   expect(sent).toEqual([[`POST ${PATH}`, { term: "groundbreaking", decision: "accept" }]]);
-  await screen.findByText("There is no word that you keep removing.");
+  await screen.findByText("There is nothing to suggest now.");
   await waitFor(() => expect(document.activeElement?.id).toBe("suggested-words"));
 });
 
@@ -150,7 +150,7 @@ it("says why a word could not be banned, and loads the list again", async () => 
   answers[`GET ${PATH}`] = [200, NONE];
   await user.click(ban);
   await screen.findByText(limit);
-  await screen.findByText("There is no word that you keep removing.");
+  await screen.findByText("There is nothing to suggest now.");
 });
 
 it("says how many texts are missing", async () => {

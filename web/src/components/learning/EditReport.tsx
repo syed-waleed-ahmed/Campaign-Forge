@@ -136,14 +136,12 @@ function Agreement({ row, needed }: { row: CriticRecord; needed: number }) {
         </strong>
       )}
       <ul className="sub">
-        {row.often === null && <li>{NUMBER.format(agreed)} judged alike</li>}
+        {row.often === null && <li>Judged alike: {agreed}</li>}
         {row.passed_changed > 0 && (
-          <li>
-            {NUMBER.format(row.passed_changed)} passed, and you changed more or had it written again
-          </li>
+          <li>Passed, but you changed more or had it written again: {row.passed_changed}</li>
         )}
         {row.failed_kept > 0 && (
-          <li>{NUMBER.format(row.failed_kept)} not passed, and you approved it nearly as it was</li>
+          <li>Not passed, but you approved it nearly as it was: {row.failed_kept}</li>
         )}
       </ul>
     </>
