@@ -58,6 +58,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
 | 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
+| 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
+| 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
 
 ---
 
@@ -623,3 +625,30 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The research agents no longer see the tone and the channels, and the copywriter and the email writer no longer see the channels, in every interface. Their prompts are shorter by those lines. `prompt_version` was not raised for this, because it is part of the old fingerprint: paused runs would have repeated their steps.
   - Raising `prompt_version` when a prompt changes is now more than a note in the artifact: without it, a campaign keeps the text of the old prompt until somebody asks for everything again.
   - `/api/v1`, the command line and the Streamlit app start every run from nothing, as before.
+
+## ADR-052 A run is followed with a light request, and a file lock says who executes it
+
+- **Context.** While a run executes, the campaign app read the whole campaign every 1.5 seconds: the brief and every text, to learn that nothing had changed. The plan was to replace this with server-sent events (SSE). A second problem came up on the way: another process on the same data, such as a second server, saw a run that was going on as "interrupted" and offered to resume it, which would have paid for its steps twice.
+- **Decision.**
+  - `GET /api/v2/campaigns/{id}/run` answers with the last run alone: its status, its steps, and the names of the finished texts. The app asks every 2 seconds, and only while a run executes and the page is visible. It reads the campaign again when one more text is finished or the run has stopped.
+  - **No event stream.** A stream would show a finished text about 1 second earlier, in a run whose steps take several seconds each. For that it would need a limit on open streams, a heartbeat, a bridge from the threads of the engine to the server, a way to send again what was missed, and this same endpoint: as the fallback, after a restart, and for a run of another process, whose events do not arrive here. The answer of the endpoint is always the whole state from the store, so none of these cases needs code of its own. A reason to look again would be texts that appear word by word.
+  - **The process that executes a run holds a lock on a file** (`<memory database>.running/<run id>.lock`). The operating system ends the lock with the process, however it ends. So a run whose record says "running" and whose lock is free was interrupted, and this is known at once: no heartbeat that has to be written, no waiting for a time limit. A resume takes the lock first, so two processes cannot execute the same run.
+- **Consequences.**
+  - Measured with a full campaign of 14 calls, 6 texts and 6 seconds per answer (a run of 54 seconds), with the old way of asking in brackets: 63 kB (95 kB), 229 SQL statements (424) and 38 requests (41) a minute. The answer is 1.5 kB instead of 3.2 kB. The limit is 120 requests a minute for each key.
+  - A finished text appears after 1 second on average and 2 at most, plus one request. Before, it was 0.75 and 1.5.
+  - With very fast answers most requests find a new text, and the two ways cost about the same.
+  - Only the process that executes a run can cancel it. The others answer 409 and say so.
+  - The folder of the locks is empty while nothing runs. After a crash, one empty file stays there until its run is resumed. It must not be on a file system without locks, but SQLite has the same condition.
+  - `/api/v1` uses the same locks. The Streamlit app does not, because each of its sessions has its own runs.
+
+## ADR-053 Custom workflows are stored, and checked again when they are read
+
+- **Context.** Custom workflows lived in the memory of the process: a restart lost them (ADR-034). `/api/v2` has a database now.
+- **Decision.**
+  - They are in the table `custom_workflows` of the memory database, by tenant and id, as the JSON that was checked. Configured secrets are removed from it, as everywhere.
+  - **A definition is checked again each time it is read.** Whether it is valid depends on the agents that are installed and enabled today. One that is not valid is left out of the list, and `X-Invalid-Workflows` has its id, in the same way as damaged runs are reported. It stays stored, so it is back when the missing plugin is back.
+  - A built-in workflow of a later version can get an id that somebody uses. The built-in one then wins, and theirs is reported as not valid.
+  - `DELETE /api/v1/workflows/{id}` is new. Before, a restart was the only way to get below the limit of 50, and now nothing would be.
+- **Consequences.**
+  - `memory forget` deletes the workflows of the local user too, and says how many. A test looks into every table that has an owner, so a table that is added later cannot be forgotten.
+  - A run keeps its own copy of its definition, so it can go on after its workflow was changed or deleted.

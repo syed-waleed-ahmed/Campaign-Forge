@@ -179,6 +179,13 @@ class RunState:
     step_names: Mapping[str, str] = field(default_factory=dict)
     #: The runs that steps were taken over from, by their id.
     earlier: Mapping[str, EarlierRun] = field(default_factory=dict)
+    #: Another process on the same data is executing it, and only that one can cancel it.
+    elsewhere: bool = False
+
+    @property
+    def texts(self) -> list[str]:
+        """The names of the campaign's texts that this run holds so far."""
+        return [] if self.record is None else [text.name for text in _texts_of(self.record)]
 
     @property
     def can_resume(self) -> bool:
@@ -186,7 +193,9 @@ class RunState:
 
     @property
     def can_cancel(self) -> bool:
-        return self.running or (self.record is not None and self.status not in _OVER)
+        if self.running:
+            return not self.elsewhere
+        return self.record is not None and self.status not in _OVER
 
     @property
     def blocks_new_run(self) -> bool:
@@ -485,19 +494,24 @@ class CampaignService:
 
     def resume(self, scope: Scope, campaign_id: str) -> None:
         """Continue a paused, failed or interrupted run. Finished steps are not repeated."""
-        state = self._current_run(scope, campaign_id)
+        state = self.current_run(scope, campaign_id)
         if not state.can_resume:
             raise ConflictError(f"The last run is {state.status}, so it cannot be resumed.")
         self._runs.resume(state.run.run_id, scope=scope)
 
     def cancel(self, scope: Scope, campaign_id: str) -> None:
         """Stop the run. The texts that are finished stay in the campaign."""
-        state = self._current_run(scope, campaign_id)
-        if not state.can_cancel:
+        state = self.current_run(scope, campaign_id)
+        if not state.can_cancel and not state.elsewhere:
             raise ConflictError(f"The last run is {state.status}, so there is nothing to cancel.")
         self._runs.cancel(state.run.run_id, scope=scope)
 
-    def _current_run(self, scope: Scope, campaign_id: str) -> RunState:
+    def current_run(self, scope: Scope, campaign_id: str) -> RunState:
+        """The last run as it is now, without the campaign's brief and texts.
+
+        Raises:
+            NotFoundError: if there is no such campaign in ``scope``, or no run yet.
+        """
         self._store.get(scope, campaign_id)
         state = self._run_state(scope, campaign_id)
         if state is None:
@@ -510,15 +524,16 @@ class CampaignService:
         if run is None:
             return None
         # In this order: a run that has ended made its last checkpoint before.
-        running = self._runs.is_running(run.run_id, scope=scope)
+        elsewhere = not run.settled and self._runs.runs_elsewhere(run.run_id)
+        running = elsewhere or self._runs.is_running(run.run_id, scope=scope)
         error = self._runs.error(run.run_id, scope=scope)
         try:
             record = self._runs.record(run.run_id, scope=scope)
         except RunStoreError as exc:  # the texts that were taken over are still there
-            return RunState(run, None, run.status, running, str(exc))
+            return RunState(run, None, run.status, running, str(exc), elsewhere=elsewhere)
         if record is None:
             if running or run.settled:
-                return RunState(run, None, run.status, running, error)
+                return RunState(run, None, run.status, running, error, elsewhere=elsewhere)
             failed = RunStatus.FAILED.value
             run = self._store.adopt(scope, run, (), status=failed, settled=True)
             return RunState(run, None, failed, False, error or _NEVER_STARTED)
@@ -534,7 +549,7 @@ class CampaignService:
             for step in record.definition.steps
         }
         earlier = self._runs_taken_from(scope, campaign_id, record)
-        return RunState(run, record, status, running, error, names, earlier)
+        return RunState(run, record, status, running, error, names, earlier, elsewhere)
 
     def _adopt(self, record: RunRecord) -> None:
         """Take over the outputs of a run that has just stopped, if a campaign started it."""
@@ -543,11 +558,8 @@ class CampaignService:
             self._take_over(record, run)
 
     def _take_over(self, record: RunRecord, run: CampaignRun) -> CampaignRun:
-        outputs = [
-            Output(name, artifact)
-            for name, artifact in record.outputs().items()
-            if artifact.kind in ADOPTED_KINDS and not _is_edited(record, name)
-        ]
+        # A person's version of a text is in the campaign already.
+        outputs = [text for text in _texts_of(record) if not _is_edited(record, text.name)]
         status = record.status.value
         return self._store.adopt(
             record.scope, run, outputs, status=status, settled=run.settled or status in _OVER
@@ -726,8 +738,17 @@ def planned_status(state: StepState) -> PlannedStatus:
     return _SKIPPED_AS[state.skip_reason]
 
 
+def _texts_of(record: RunRecord) -> list[Output]:
+    """The finished outputs of a run that a campaign keeps."""
+    return [
+        Output(name, artifact)
+        for name, artifact in record.outputs().items()
+        if artifact.kind in ADOPTED_KINDS
+    ]
+
+
 def _is_edited(record: RunRecord, output: str) -> bool:
-    """Whether the run holds a person's version of the text, which the campaign has already."""
+    """Whether the run took over the text as a person had edited it."""
     step = record.output_step(output)
     return step is not None and step.generated_id is not None
 

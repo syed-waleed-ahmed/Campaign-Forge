@@ -194,6 +194,14 @@ def test_nothing_runs_when_nothing_changed(platform: Platform, full: str) -> Non
     assert platform.campaigns.view(ME, full) == before
 
 
+def test_the_order_of_the_channels_is_not_a_change(platform: Platform, full: str) -> None:
+    turned = BRIEF.model_copy(update={"channels": [c.upper() for c in reversed(BRIEF.channels)]})
+    assert turned.channels != BRIEF.channels
+    _change(platform, full, turned)
+    assert platform.campaigns.plan(ME, full).up_to_date
+    assert not any(c.outdated for c in platform.campaigns.view(ME, full).content)
+
+
 def test_everything_again_takes_nothing_over(platform: Platform, full: str) -> None:
     plan = platform.campaigns.plan(ME, full, fresh=True)
     assert (plan.expected_calls, plan.all_calls) == (14, 14)

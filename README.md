@@ -73,7 +73,7 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
-| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, and every text with an editor for emails, its versions, a word-by-word comparison, restore and export. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
+| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what no longer fits the brief, and every text with an editor for emails, its versions, a word-by-word comparison, restore and export. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
 | **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
 | **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |

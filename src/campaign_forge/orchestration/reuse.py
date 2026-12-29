@@ -21,7 +21,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ..agents.schemas import MODELS_BY_KIND
+from ..agents.schemas import BRIEF_KIND, MODELS_BY_KIND
 from ..config import AgentRoute
 from ..core.agent import AgentSpec
 from ..domain.artifacts import Artifact
@@ -134,10 +134,19 @@ def _identity(spec: AgentSpec) -> list[str]:
 
 def _contents(inputs: Mapping[str, Artifact]) -> dict[str, Any]:
     """What the inputs say, without who made them, when, and under which id."""
-    return {
+    contents = {
         name: artifact.model_dump(mode="json", include={"kind", "data", "claims", "evidence"})
         for name, artifact in inputs.items()
     }
+    for content in contents.values():
+        if content["kind"] == BRIEF_KIND:
+            content["data"] = {n: comparable(n, value) for n, value in content["data"].items()}
+    return contents
+
+
+def comparable(name: str, value: Any) -> Any:
+    """A field of the brief as two briefs are compared: the order of the channels says nothing."""
+    return sorted(channel.casefold() for channel in value) if name == "channels" else value
 
 
 def _hash(payload: Mapping[str, Any]) -> str:

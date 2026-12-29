@@ -160,6 +160,7 @@ class RunInfo(BaseModel):
     llm_calls: int
     total_tokens: int
     usage_complete: bool
+    texts: list[str] = Field(description="The names of the texts that are finished so far.")
     steps: list[RunStep]
 
 
@@ -317,6 +318,7 @@ def run_info(state: RunState) -> RunInfo:
             "llm_calls": record.llm_calls if record else 0,
             "total_tokens": record.usage.total_tokens if record else 0,
             "usage_complete": record.usage.complete if record else True,
+            "texts": state.texts,
             "steps": [
                 {
                     "id": s.step_id,

@@ -23,7 +23,7 @@ from ..domain.scope import Scope
 from ..exceptions import ConfigurationError, ConflictError, NotFoundError, RunStoreError
 from ..logging_config import get_logger
 from ..orchestration.definition import WorkflowDefinition, parse_ref
-from ..orchestration.reuse import Reuse
+from ..orchestration.reuse import Reuse, comparable
 from ..orchestration.state import RunRecord
 from ..storage import CampaignStore
 from .runs import RunService
@@ -229,4 +229,7 @@ def is_outdated(
     old = briefs.get(written_from)
     if old is None or fields is None:
         return True
-    return any(getattr(old, name) != getattr(campaign.brief, name) for name in fields)
+    return any(
+        comparable(name, getattr(old, name)) != comparable(name, getattr(campaign.brief, name))
+        for name in fields
+    )

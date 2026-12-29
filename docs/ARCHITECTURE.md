@@ -84,7 +84,7 @@ Imports point downward only: a module may import from its own layer or a lower o
 | 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the 1.x facade; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
-| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions and their migrations |
+| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions, custom workflows and their migrations |
 | 1 Configuration | `config`, `loaders` | Settings, reading of user files |
 | 0 Domain and security | `domain`, `models`, `security`, `parsing`, `exceptions`, `logging_config` | Artifacts, claims, evidence, scope; framing, redaction, URL safety; the exception hierarchy |
 

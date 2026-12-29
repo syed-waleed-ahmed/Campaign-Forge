@@ -524,7 +524,6 @@ class CampaignStore:
                 "content_versions",
                 "content_items",
                 "campaign_runs",
-                "custom_workflows",
                 "browser_sessions",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))

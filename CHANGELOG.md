@@ -28,12 +28,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
 
+- Custom workflows were lost when the API restarted. They are now stored in the memory database, and `DELETE /api/v1/workflows/{id}` deletes one. A stored workflow that is not valid any more is named in the header `X-Invalid-Workflows` and does not hide the others ([ADR-053](docs/DECISIONS.md)).
+- A run that one server was executing looked interrupted to a second server on the same data, and could be started there a second time. It is now shown as running, and the second server refuses to resume or cancel it ([ADR-052](docs/DECISIONS.md)).
+- An export of a run did not say "simulated" when the run itself made no model call but holds results of the offline demo.
+
 ### Changed
 
 - The research agents no longer read the tone and the channels of the brief, and the copywriter and the email writer no longer read the channels. This is so in every interface ([ADR-051](docs/DECISIONS.md)).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
-- `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
+- `memory forget` deletes the campaigns and the custom workflows too, and its `--json` output has their numbers in `campaigns` and `workflows`.
 
 ### Added
 
