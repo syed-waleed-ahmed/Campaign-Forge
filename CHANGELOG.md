@@ -6,9 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The claim rules for Italian are in use, because someone who speaks Italian well has read [the sheet](docs/ITALIAN_CLAIM_RULES.md). An Italian text gets notes for phrases such as "clinicamente testato" and "risparmia il 40%", the critic's checks count them, and the safety review no longer says that only the model read the text.
+
 ### Fixed
 
 - The texts of a campaign could be listed in a different order from one campaign to the next, and so could the posts and emails of one day in the calendar and its file. Posts and emails are written at the same time, and the one that was ready first came first. The order is now always that of the campaign type.
+- For a longer Italian text of a brief that names no language, the app said that only the English word rules had read it. The Italian rules read such a text, and the app no longer says otherwise.
 
 ## [2.2.1] - 2026-12-29
 

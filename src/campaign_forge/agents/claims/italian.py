@@ -1,8 +1,8 @@
-"""The Italian word rules. They are written but not in use: see :data:`READ_BY_A_SPEAKER`.
+"""The Italian word rules. A person who speaks Italian well has read them.
 
 Each rule comes with the forms it finds, a sentence it must find and, where people could
 mistake it, one that it must leave alone. ``docs/ITALIAN_CLAIM_RULES.md`` shows them to the
-person who reads them, and a test keeps that sheet, the forms and the patterns the same.
+people who read them, and a test keeps that sheet, the forms and the patterns the same.
 """
 
 from __future__ import annotations
@@ -13,9 +13,10 @@ from dataclasses import dataclass
 from ...domain.notes import SafetyCategory
 from .phrases import MONEY, any_of
 
-#: The switch for all of them. Set it to ``True`` once someone who speaks Italian well has
-#: read ``docs/ITALIAN_CLAIM_RULES.md``. Until then the app says that Italian is not checked.
-READ_BY_A_SPEAKER = False
+#: The switch for all of them. It is ``True`` because someone who speaks Italian well has read
+#: ``docs/ITALIAN_CLAIM_RULES.md``. While it is ``False``, the app says that Italian is not
+#: checked.
+READ_BY_A_SPEAKER = True
 
 
 @dataclass(frozen=True)

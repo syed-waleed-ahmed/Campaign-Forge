@@ -853,6 +853,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Code knows 17 social networks and two search engines by their names in Latin letters. Another one is unknown until its name has "social" or "ads" in it, and the plan says so.
   - The offline demo writes only English. For another language it marks its texts, such as "EcoSip (German text)", and does not pretend.
   - The form of the Streamlit app does not offer the new fields. A JSON brief with them works there and in the CLI.
+- **Switched on (2026-12-29).** Someone who speaks Italian well has read the sheet and found the rules right. `READ_BY_A_SPEAKER` is `True`, and Italian texts get the same notes and checks as English ones.
 
 ## ADR-059 The critic is another model than the writer, and answers yes/no questions
 

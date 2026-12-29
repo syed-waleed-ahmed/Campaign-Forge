@@ -139,7 +139,7 @@ The brief, the brand, the audience and the core copy are those of a campaign in 
 - Everything that would be published was in Italian in both ways. So this shows no advantage of the field for the language itself.
 - What the field clearly added is the key message in every email.
 - Code counted this. Nobody has judged how good the Italian is.
-- The Italian claim rules, which are switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
+- The Italian claim rules found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
 - Both ways also wrote properties that the brief does not have, for example that nothing leaks in a backpack, or that the bottle fits in one easily. So the emails are not kept here as an example.
 
 The app asks for the purpose of an email in English, because it is a note for you, so the script leaves it out when it counts a new run.

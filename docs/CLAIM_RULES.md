@@ -7,7 +7,7 @@ The rules are lists of phrases by language, in `src/campaign_forge/agents/claims
 | Language | State |
 | --- | --- |
 | English | On |
-| Italian | Written, but switched off until someone who speaks Italian well has read them ([the sheet to read](ITALIAN_CLAIM_RULES.md)) |
+| Italian | On. Someone who speaks Italian well has read them ([the sheet with every rule](ITALIAN_CLAIM_RULES.md)) |
 | Every other language | None. The app says so at each text, because no note does not mean no problem |
 
 ## What the rules look for
@@ -31,7 +31,7 @@ The rules are lists of phrases by language, in `src/campaign_forge/agents/claims
 | On 2026-12-29 | Risky | Found | Recall | Ordinary | False alarms | Precision |
 | --- | --- | --- | --- | --- | --- | --- |
 | English | 135 | 126 | 93% | 107 | 0 | 100% |
-| Italian (switched off) | 143 | 133 | 93% | 112 | 0 | 100% |
+| Italian | 143 | 133 | 93% | 112 | 0 | 100% |
 
 **These numbers are too good.** The sentences and the rules have the same author, and the rules were extended until they fitted. Sentences written after the rules show better what to expect of new texts: at the first try the rules found 9 of 36 and then 13 of 24 in English, and 16 of 35 and then 8 of 24 in Italian. There were four false alarms in 88 ordinary and 119 risky sentences: three phrases noted under another kind, and a harmless "Number one:".
 

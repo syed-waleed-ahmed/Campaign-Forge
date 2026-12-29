@@ -562,7 +562,7 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   - grounding in the brief;
   - labeled claims, and citations that exist in the retrieved evidence;
   - required report sections and platform limits;
-  - phrases that need proof before publishing (advisory, in English; [other languages](docs/CLAIM_RULES.md));
+  - phrases that need proof before publishing (advisory, in English and Italian; [the rules](docs/CLAIM_RULES.md));
   - the language, the exclusions and the key messages of the brief, if it names them.
 
   A case passes when it completes with no critical failure.
