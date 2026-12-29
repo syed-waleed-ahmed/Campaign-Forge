@@ -87,12 +87,51 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
 | `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
+| `GET /campaigns/{id}/results` | Imported numbers by channel, day and text, with targets and test sizes | 200 |
+| `POST /campaigns/{id}/results/preview` | Read a CSV file and say what was understood. Saves nothing. | 200 |
+| `POST /campaigns/{id}/results/imports?name=week.csv` | Save the rows of the file | 201 |
+| `DELETE /campaigns/{id}/results/imports/{import}` | Delete an import with its rows | 200 |
+| `PUT`, `DELETE /campaigns/{id}/results/targets/{metric}` | Set or remove a target, such as `{"value": 500}` | 200 |
+| `GET /campaigns/{id}/results/compare?first=ads-1-v1&second=ads-2-v1` | Two texts by `rate=click` or `conversion` | 200 |
+| `PUT /campaigns/{id}/landing-page` | The page that the links lead to: `{"url": "https://..."}` | 200 |
+| `GET /campaigns/{id}/links` | The tagged link of every ad, post and email | 200 |
+| `GET /campaigns/{id}/calendar` | The posts and emails by day | 200 |
+| `GET /campaigns/{id}/exports/{file}` | `ads.csv`, `social-calendar.csv`, `emails.zip` or `calendar.ics` | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
+
+### Results
+
+Send the file itself as the body, with `Content-Type: text/csv`:
+
+```bash
+curl -X POST "http://localhost:8000/api/v2/campaigns/$ID/results/preview" \
+  -H "X-API-Key: $KEY" -H "Content-Type: text/csv" --data-binary @week.csv
+```
+
+```csv
+Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
+2026-12-29,Facebook,ads-1-v1,1200,31,2,14.50,58.00
+```
+
+- **Columns.** A day, a channel and at least one measure are needed. Other usual headings are read too, such as `Date`, `Platform` or `Cost`. The preview says which column was read as what, and names each row that is left out with the reason.
+- **Empty means not measured.** A measure is `null` when a file does not have it, when one of the added rows does not have it, or when it would be a division by zero. Write 0 in the file where there was none.
+- **Dates.** `2026-12-29` is always clear. If every date of a file can be read in two ways, the answer is 422 `ambiguous_dates` with an example in `details`. Send it again with `day_first=true` or `false`.
+- **The same rows** a second time are refused with 409. If two imports have the same day and channel, the newer one counts. Deleting it brings the older rows back.
+- **Targets** for `spend`, `cpc` and `cpa` are ceilings, all others are goals to reach. `ctr` and `cvr` are shares: 0.025 is 2.5%.
+- **A comparison** is `not_enough` until both texts have `needed` people. Its reasons are in [ADR-056](DECISIONS.md).
+
+### Links, calendar and files
+
+- **`utm_content`** names the text and its version: `ads-2-v3` is the second ad in version 3. In an import, the same column connects a row with its text.
+- **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text.
+- **`emails.zip`** has an HTML and a text file for each email, and `emails.json` with subjects, days and links.
+- **`calendar.ics`** needs a start date. Campaigns do not have one yet, so the answer is 409.
+- Every file says who wrote the text: the model, and whether a person edited it ([ADR-057](DECISIONS.md)).
 
 ### Browser sessions
 
@@ -117,6 +156,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Run starts per minute, per key (start, resume, approve) | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4 | 503 with `Retry-After: 30` |
 | Custom workflows per key | (fixed) | 50 | 503 |
+| Imports per campaign | (fixed) | 50 | 503 |
+| Rows in one import | (fixed) | 20,000 | 422 |
 
 Limits live in process memory. They reset on restart and apply per process; the API is designed for a single node (ADR-009).
 
@@ -139,9 +180,12 @@ Every error has the same shape:
 | 413 | `too_large` | The body is over the limit |
 | 422 | `invalid_edit` | Edited data that breaks the contract of the deliverable (`details` lists every problem). The run keeps waiting |
 | 422 | `incomplete_brief` | The brief of a campaign has gaps (`details` names the fields) |
+| 422 | `unreadable_file` | An imported file that cannot be understood as a whole. The message says why |
+| 422 | `ambiguous_dates` | Dates that can be read in two ways (`details` has an example) |
+| 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
-| 503 | `at_capacity` | Too many runs executing at once |
+| 503 | `at_capacity` | Too many runs executing at once, or no room for another custom workflow or import |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |
 | 500 | `storage_error` | The campaign database is locked, full or damaged |
 | 500 | `internal_error` | An unexpected error; no internals are returned |

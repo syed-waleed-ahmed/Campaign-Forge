@@ -33,12 +33,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
+- The Markdown export of a campaign says under each text who wrote it: AI with the name of the model, and whether a person edited it. The JSON export has it as `written_by` and `digital_source_type`, the HTML export in its `meta` elements ([ADR-057](docs/DECISIONS.md)).
+- A campaign or product called `con`, `nul` or another name that Windows reserves gets file names that Windows can save, such as `con-campaign.md`.
 
 ### Added
 
 - **Campaigns.** A campaign keeps its brief, its runs and every version of its texts. The brief can have gaps and is saved while you write. You see the plan, with its steps and model calls, and approve it before anything is generated. Generating, editing and restoring add versions; none is ever changed. A change that started from an older state is refused instead of overwriting the newer one ([ADR-041](docs/DECISIONS.md)).
 - **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for emails with their limits, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
 - Every text of a campaign shows what to check before you publish it: phrases such as "guaranteed" or "biodegradable", each with its field. In the API it is `notes` of a text. It is advice from code and blocks nothing.
+- **Results.** Import the reports of your ad, mail and analytics tools as CSV, with one row for each day and channel. You see how the file was read, and which rows are left out and why, before anything is saved. The page shows totals and rates by channel, by day and by text, and compares them with targets that you set. What a file does not say stays empty; nothing is estimated ([ADR-056](docs/DECISIONS.md)).
+- **Tagged links.** Give the address of your landing page and copy a link for each ad, post and email. Its `utm_content` names the text and its version, so an imported report can be matched to the text. Two texts are compared only when each has enough people for a test; until then the page says how many each one needs.
+- **Calendar.** The posts and emails of a campaign by day, each with a link to its text.
+- **Files for other tools:** ads and the social calendar as CSV, and emails as a ZIP with HTML and text. A cell that a spreadsheet would run as a formula gets a `'` in front. Every file says who wrote the text ([ADR-057](docs/DECISIONS.md)). The API can also write the calendar as iCalendar as soon as a campaign has a start date.
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
