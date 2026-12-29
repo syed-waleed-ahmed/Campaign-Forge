@@ -170,6 +170,9 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         BrandCheckStore(platform._database).add(
             scope, campaign.id, f"run-{scope.user_id}", after=None
         )
+        report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
+        platform.results.add(scope, campaign.id, report, name="week.csv")
+        platform.results.set_target(scope, campaign.id, "clicks", 100)
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
     everything = {*CAMPAIGN_TABLES, *TENANT_TABLES}

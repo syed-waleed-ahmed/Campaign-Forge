@@ -443,7 +443,7 @@ def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Pla
     other = _generate(platform, kept)
     assert _taken_from(platform, other) == set()
     assert platform.manager.extent(ME, gone) == campaigns_module.CampaignExtent(
-        texts=2, versions=4, runs=2
+        texts=2, versions=4, runs=2, imports=0
     )
     assert len(platform.memory.list_documents(ME, kind="campaign")) == 3
     platform.manager.delete(ME, gone)
@@ -549,6 +549,9 @@ def test_a_copy_has_the_facts_but_no_decision_and_no_date(platform: Platform) ->
     text = view.content[0]
     platform.launch.approve(ME, source, text.item.id, version=1)
     platform.facts.accept(ME, source, text.item.id, "29 EUR")
+    platform.results.add(ME, source, b"Day,Channel,Clicks\n2026-06-02,Email,3", name="june.csv")
+    platform.results.set_target(ME, source, "clicks", 100)
+    platform.results.set_landing_url(ME, source, "https://example.com/bottle")
 
     copy = platform.manager.duplicate(ME, source, texts=True)
     copied = platform.campaigns.view(ME, copy.id)
@@ -560,6 +563,12 @@ def test_a_copy_has_the_facts_but_no_decision_and_no_date(platform: Platform) ->
     assert copied.review.accepted == () and platform.campaigns.view(ME, source).review.accepted
     ((entry,), _) = platform.reviews.activity(ME, copy.id, limit=10)
     assert (entry.kind, entry.by, entry.copy_of) == (ActivityKind.CREATED, "person", "Summer")
+    # The links lead to the same page, and nothing is measured yet.
+    assert platform.results.landing_url(ME, copy.id) == "https://example.com/bottle"
+    results = platform.results.view(ME, copy.id)
+    assert (results.imports, results.targets, results.total) == ((), (), None)
+    assert platform.manager.extent(ME, source).imports == 1
+    assert platform.manager.extent(ME, copy.id).imports == 0
     # The facts go on alone too.
     platform.facts.remove(ME, copy.id, line.fact.id, revision=1)
     assert len(platform.facts.view(ME, source).lines) == 1

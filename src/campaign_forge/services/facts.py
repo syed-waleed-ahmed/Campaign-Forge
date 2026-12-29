@@ -17,6 +17,7 @@ from ..domain.scope import Scope
 from ..evaluation.facts import BRIEF_FIELDS, Known, OldValue, value_problem
 from ..evaluation.figures import find_figures, find_quantities
 from ..evaluation.placeholders import find_placeholders
+from ..evaluation.properties import find_properties
 from ..exceptions import ConflictError, EditProblem, InvalidEditError
 from .campaigns import CampaignService, Content
 from .reviews import ReviewService, published
@@ -207,18 +208,21 @@ class FactService:
     # Marking a note as right
     # ------------------------------------------------------------------ #
     def accept(self, scope: Scope, campaign_id: str, item_id: str, quote: str) -> Content:
-        """Mark a figure as right in one text, or a field in brackets in the whole campaign.
+        """Mark a figure or an absolute property as right in one text, or a field in brackets in
+        the whole campaign.
 
         A figure can be right in one text and wrong in the next. A merge field is a matter of
         the tool that sends the texts, so it is the same everywhere.
         """
-        figures = find_figures(quote) or find_quantities(quote)
-        fields = [gap for gap in find_placeholders(quote) if gap.field]
-        if len(figures) + len(fields) != 1:
-            raise InvalidEditError(["quote: This is neither a figure nor a field."])
+        words = [found for found in find_properties(quote) if found.quote == quote]
+        figures = [] if words else find_figures(quote) or find_quantities(quote)
+        fields = [gap.key for gap in find_placeholders(quote) if gap.field]
+        keys = [*(found.key for found in words), *(figure.key for figure in figures), *fields]
+        if len(keys) != 1:
+            raise InvalidEditError(["quote: This is no figure, no absolute property and no field."])
         self._campaigns.content(scope, campaign_id, item_id)  # the text is the caller's
-        key = (figures or fields)[0].key
-        where = item_id if figures else None
+        (key,) = keys
+        where = None if fields else item_id
         self._reviews.accept(scope, campaign_id, where, key=key, quote=quote)
         return self._campaigns.content(scope, campaign_id, item_id)
 

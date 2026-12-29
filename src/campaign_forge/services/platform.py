@@ -37,6 +37,7 @@ from ..storage import (
     BrandCheckStore,
     CampaignStore,
     Database,
+    PerformanceStore,
     SessionStore,
     WorkflowStore,
 )
@@ -54,6 +55,8 @@ from .launch import LaunchService
 from .locks import RunLocks
 from .manage import CampaignManager
 from .plans import customize, tighten
+from .publishing import PublishingService
+from .results import ResultsService
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
@@ -143,6 +146,8 @@ class Platform:
         self.campaigns = CampaignService(store, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
         self.launch = LaunchService(self.campaigns, store, self.reviews)
+        self.results = ResultsService(PerformanceStore(self._database), store)
+        self.publishing = PublishingService(self.campaigns, self.results)
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.

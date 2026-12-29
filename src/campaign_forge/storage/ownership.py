@@ -22,6 +22,9 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "accepted_notes",
     "activity",
     "brand_checks",
+    "performance_rows",
+    "performance_imports",
+    "campaign_measurement",
 )
 #: What belongs to the tenant as a whole.
 TENANT_TABLES: tuple[str, ...] = (

@@ -127,6 +127,15 @@ it("says where a copy is from, and what the archive did", async () => {
   ]);
 });
 
+it("names the file of an import once", async () => {
+  expect(
+    await told(
+      entry("results_imported", { note: "week 1.csv" }),
+      entry("import_deleted", { note: "<b>.csv" }),
+    ),
+  ).toEqual(["Results imported: week 1.csv", "Import deleted: <b>.csv"]);
+});
+
 it("tells what a run brought back from what a person restored", async () => {
   const text = { item_id: "itm-1", version: 3 };
   expect(

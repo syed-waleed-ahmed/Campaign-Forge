@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 import type { Campaign, CampaignSummary } from "../../api/client";
 import { NAME_LIMIT } from "../../api/limits";
-import { manageApi } from "../../api/manage";
+import { type Extent, manageApi } from "../../api/manage";
 import { keys } from "../../api/queries";
 import { count, list } from "../../lib/text";
 import { Dialog } from "../Dialog";
@@ -39,8 +39,8 @@ export function Duplicate({
           error={name.trim() ? undefined : "The copy needs a name"}
         />
         <p>
-          The copy is a new draft with the same brief, settings and facts. It has no dates and no
-          approvals.
+          The copy is a new draft with the same brief, settings and facts. It has no dates, no
+          approvals, no targets and no results.
         </p>
         {campaign.items > 0 && (
           <label className="choice">
@@ -112,12 +112,13 @@ export function Delete({
   );
 }
 
-function parts({ texts, versions, runs }: { texts: number; versions: number; runs: number }) {
+function parts({ texts, versions, runs, imports }: Extent) {
   return [
     "the brief",
     ...(texts > 0
       ? [`${count(texts, "text")} with ${count(versions, "version")}`]
       : []),
     ...(runs > 0 ? [`the ${runs === 1 ? "record of its run" : `records of ${runs} runs`}`] : []),
+    ...(imports > 0 ? [`${count(imports, "import")} of results`] : []),
   ];
 }

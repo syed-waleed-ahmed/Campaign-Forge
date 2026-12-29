@@ -99,6 +99,14 @@ it("marks a figure as right, and takes the mark back", async () => {
   expect(screen.getByText(FIGURE.message)).toBeTruthy();
 });
 
+it("names what is marked: a property is no figure", async () => {
+  const note: Note = { ...FIGURE, source: "property", quote: "leak-proof" };
+  serve({ [LOAD]: [200, { ...TEXT, notes: [note] }] });
+  open("content/itm-1");
+  const name = "This property is right leak-proof";
+  expect(await screen.findByRole("button", { name })).toBeTruthy();
+});
+
 it("offers no mark for a note that needs a change", async () => {
   const note = { ...FIGURE, source: "placeholder", quote: "TBD", can_accept: false };
   serve({ [LOAD]: [200, { ...TEXT, notes: [note] }] });

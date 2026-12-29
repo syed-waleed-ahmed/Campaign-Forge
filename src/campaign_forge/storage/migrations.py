@@ -196,4 +196,52 @@ MIGRATIONS: tuple[Migration, ...] = (
             "ON brand_checks (org_id, user_id, campaign_id, started_at)",
         ),
     ),
+    Migration(
+        5,
+        "imported results, targets and the landing page",
+        (
+            """CREATE TABLE performance_imports (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                digest TEXT NOT NULL,
+                row_count INTEGER NOT NULL,
+                skipped INTEGER NOT NULL,
+                first_day TEXT NOT NULL,
+                last_day TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE (campaign_id, number),
+                UNIQUE (campaign_id, digest)
+            )""",
+            """CREATE TABLE performance_rows (
+                import_id TEXT NOT NULL,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                day TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                channel_key TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                impressions INTEGER,
+                clicks INTEGER,
+                conversions REAL,
+                spend REAL,
+                revenue REAL
+            )""",
+            "CREATE INDEX performance_rows_by_day ON performance_rows "
+            "(org_id, user_id, campaign_id, day, channel_key, number)",
+            "CREATE INDEX performance_rows_by_import ON performance_rows (import_id)",
+            """CREATE TABLE campaign_measurement (
+                campaign_id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                landing_url TEXT NOT NULL,
+                targets_json TEXT NOT NULL
+            )""",
+        ),
+    ),
 )

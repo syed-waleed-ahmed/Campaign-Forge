@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from campaign_forge.agents.library import CriticAgent
+from campaign_forge.agents.library.common import feedback_section
 from campaign_forge.agents.library.critic import (
     MUST_CAP,
     ChecklistVerdict,
@@ -29,6 +30,7 @@ from campaign_forge.evaluation.checklists import (
 from campaign_forge.orchestration import default_registry
 from campaign_forge.orchestration.templates import BUILTIN_TEMPLATES
 from campaign_forge.providers import FakeProvider
+from campaign_forge.services.findings import readable
 
 from .agent_helpers import BRIEF, artifact, offline_answer, run_context, sources_of
 
@@ -187,7 +189,7 @@ def test_a_failed_question_reaches_the_writer_with_its_quote_and_reason() -> Non
     assert review.score == MUST_CAP
     assert review.summary == "5 of 6 questions answered with yes."
     [issue] = review.issues
-    assert issue.startswith("Is every feature, price,")
+    assert issue.startswith("Is every property, price,")
     assert issue.endswith('? "for only 9 euros" The brief has no price.')
     assert review.instructions == "Remove the price."
     assert output.notes[:2] == (f"{review.summary} 0 critical check failure(s).", issue)
@@ -208,8 +210,22 @@ def test_an_answer_that_does_not_count_is_noted() -> None:
     review, output, _ = _review(_answers(q1={"answer": "no", "quote": "half price today only"}))
     assert review.score == 1.0 and not review.issues
     assert review.checklist[0].passed is None
-    assert "- not counted: Is every feature" in review.to_markdown()
+    assert "- not counted: Is every property" in review.to_markdown()
     assert any(note.startswith("1 question(s) not counted") for note in output.notes)
+
+
+def test_nothing_is_to_be_changed_when_no_answer_counts_against_the_text() -> None:
+    """gemini-3.1-flash-lite, 2026-12-29: a "no" without a quote about a good text was not
+    counted, but the writer and the page were still told to add the price."""
+    no_price = {"answer": "no", "reason": "The price is not in the text."}
+    review, output, _ = _review(_answers(q1=no_price))
+    assert (review.score, review.issues, review.instructions) == (1.0, (), "")
+    feedback = feedback_section({"feedback": output.artifact})
+    assert "Remove the price" not in feedback + readable(output.artifact)
+    # An automated check that failed is a reason of its own.
+    leak_proof = artifact(CORE_COPY_KIND, {**COPY, "tagline": "EcoSip is leak-proof"})
+    review, _, _ = _review(_answers(q1=no_price), subject=leak_proof)
+    assert (review.issues, review.instructions) == ((), "Remove the price.")
 
 
 def test_missing_and_repeated_answers_are_repaired_once() -> None:

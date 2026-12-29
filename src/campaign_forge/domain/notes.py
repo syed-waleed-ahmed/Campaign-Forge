@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: Which check wrote the note: a risky phrase, a figure that no fact backs, a figure that is
-#: the old value of a fact, a gap that nobody filled in, or a word that the brand never uses.
-NoteSource = Literal["claim", "figure", "old_value", "placeholder", "brand"]
+#: the old value of a fact, an absolute property that no fact backs, a gap that nobody filled
+#: in, or a word that the brand never uses.
+NoteSource = Literal["claim", "figure", "old_value", "property", "placeholder", "brand"]
 
 
 @dataclass(frozen=True)

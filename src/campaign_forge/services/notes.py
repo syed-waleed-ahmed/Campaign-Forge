@@ -34,8 +34,8 @@ def notes_for(
     """Every note on a deliverable, in the order of the text.
 
     With the ``brand`` of its campaign also those on words that the brand never uses. With
-    the fact ``sheet`` also those on figures and on gaps that nobody filled in, without the
-    ones that a person ``accepted``.
+    the fact ``sheet`` also those on figures, on absolute properties and on gaps that nobody
+    filled in, without the ones that a person ``accepted``.
     """
     fields = dict(content_fields(data))
     notes = [

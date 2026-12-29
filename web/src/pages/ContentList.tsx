@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
 import { BrandLine } from "../components/brands/BrandLine";
+import { Exports } from "../components/Exports";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
 import {
   blocksNewRun,
@@ -99,21 +100,7 @@ export function ContentList() {
             </tbody>
           </table>
           {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
-          <p className="exports">
-            Download the brief and the newest version of every text:{" "}
-            <a href={api.exportUrl(campaign.id, "md")} download>
-              Markdown
-            </a>
-            ,{" "}
-            <a href={api.exportUrl(campaign.id, "html")} download>
-              HTML
-            </a>{" "}
-            or{" "}
-            <a href={api.exportUrl(campaign.id, "json")} download>
-              JSON
-            </a>
-            .
-          </p>
+          <Exports campaign={campaign} />
         </>
       )}
     </>

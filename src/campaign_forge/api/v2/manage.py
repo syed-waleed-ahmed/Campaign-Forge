@@ -34,6 +34,7 @@ class CampaignExtentInfo(BaseModel):
     texts: int
     versions: int
     runs: int
+    imports: int = Field(description="Imported files with results.")
 
 
 class AttentionInfo(BaseModel):

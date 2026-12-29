@@ -33,7 +33,6 @@ from ...services.campaigns import (
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
 from ...services.limits import text_limits
-from ...services.reviews import published
 
 RunStatusName = Literal[
     "starting",
@@ -328,7 +327,9 @@ class NoteInfo(BaseModel):
     source: NoteSource = Field(
         description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
         "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
-        "`placeholder`: a gap that nobody filled in. `brand`: a banned term."
+        '`property`: an absolute property, such as "leak-proof", that neither the brief nor '
+        "the fact sheet has. `placeholder`: a gap that nobody filled in. "
+        "`brand`: a banned term."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
@@ -475,7 +476,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 origin=c.version.origin,
                 outdated=c.outdated,
                 outdated_by=list(c.outdated_by),
-                review=_review(c),
+                review=c.review_status,
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
             )
@@ -529,7 +530,7 @@ def content_detail(content: Content) -> ContentDetail:
         newest_version=content.newest,
         outdated=content.outdated,
         outdated_by=list(content.outdated_by),
-        review=_review(content),
+        review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
@@ -541,12 +542,6 @@ def content_detail(content: Content) -> ContentDetail:
             for note in content.review.accepted_in(content.item)
         ],
     )
-
-
-def _review(content: Content) -> ReviewStatus | None:
-    if not published(content.item):
-        return None
-    return ReviewStatus.APPROVED if content.approval else ReviewStatus.DRAFT
 
 
 def check_info(check: TextCheck) -> CheckInfo:

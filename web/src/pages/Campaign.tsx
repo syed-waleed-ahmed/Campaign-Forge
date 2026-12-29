@@ -53,6 +53,8 @@ export function CampaignFrame() {
         {campaign && (
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}
+        {campaign && <NavLink to={`/campaigns/${id}/calendar`}>Calendar</NavLink>}
+        {campaign && <NavLink to={`/campaigns/${id}/results`}>Results</NavLink>}
         {campaign && <NavLink to={`/campaigns/${id}/history`}>History</NavLink>}
       </nav>
       {outOfDate && campaign && (

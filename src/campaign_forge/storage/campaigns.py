@@ -43,6 +43,7 @@ from .ownership import (
     delete_campaign_rows,
     delete_tenant_rows,
 )
+from .performance import copy_landing_page
 
 MAX_CAMPAIGNS_PER_SCOPE = 1000
 MAX_VERSIONS_PER_ITEM = 500
@@ -98,6 +99,8 @@ class CampaignExtent:
     texts: int
     versions: int
     runs: int
+    #: Files with results.
+    imports: int
 
 
 class CampaignStore:
@@ -246,8 +249,8 @@ class CampaignStore:
         newest texts. That is for each text, by its id, the digest of what it is right for.
 
         The copy shares no row with the campaign: every text starts again at version 1. What a
-        person decided about the texts stays behind, and so do the dates: a copy is mostly for
-        another time.
+        person decided about the texts stays behind, and so do the results, the targets and the
+        dates: a copy is mostly for another time.
         """
         copy_id = _new_campaign_id()
         with self._database.write() as conn:
@@ -272,6 +275,7 @@ class CampaignStore:
                 tuple(values.values()),
             )
             copy_facts(conn, scope, campaign_id, copy_id)
+            copy_landing_page(conn, scope, campaign_id, copy_id)
             if texts is not None:
                 self._copy_texts(conn, scope, campaign_id, copy_id, texts, source=row["name"])
             entry = ActivityEntry(kind=ActivityKind.CREATED, copy_of=row["name"])
@@ -332,8 +336,13 @@ class CampaignStore:
                 "(SELECT id FROM content_items WHERE campaign_id = ?)",
                 (*_owner(scope), campaign_id),
             ).fetchone()
+            (imports,) = conn.execute(
+                "SELECT count(*) FROM performance_imports "
+                "WHERE org_id = ? AND user_id = ? AND campaign_id = ?",
+                (*_owner(scope), campaign_id),
+            ).fetchone()
             runs = campaign_runs_of(conn, scope, campaign_id)
-        return CampaignExtent(texts, versions, len(runs))
+        return CampaignExtent(texts, versions, len(runs), imports)
 
     def runs_of(self, scope: Scope, campaign_id: str) -> set[str]:
         """The id of every run that worked for the campaign."""

@@ -18,7 +18,17 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import audiences, brand_check, brands, facts, launch, manage, progress
+from . import (
+    audiences,
+    brand_check,
+    brands,
+    facts,
+    launch,
+    manage,
+    progress,
+    publishing,
+    results,
+)
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -58,7 +68,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
         404: "Not found (including what belongs to someone else)",
         409: "Changed since you read it, or not possible in its state. Nothing was saved",
         413: "The request body is too large",
-        422: "Invalid request, incomplete brief or invalid edit",
+        422: "Invalid request, incomplete brief, invalid edit or unreadable file",
         429: "Rate limited",
         503: "At capacity",
     }.items()
@@ -397,6 +407,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     audiences.add_routes(router, platform, caller)
     brands.add_routes(router, platform, caller, run_starter)
     brand_check.add_routes(router, platform, caller, run_starter)
+    results.add_routes(router, platform, caller)
+    publishing.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)
     add_settings_routes(router, platform, caller)

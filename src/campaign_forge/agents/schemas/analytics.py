@@ -4,14 +4,24 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from statistics import NormalDist
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
+from ...domain.performance import MEASURES, Counts, Measure, PerformanceRow
 from ...domain.provenance import Basis, Claim
-from ...domain.tables import decimal_mark, parse_number, parse_whole_number, read_table
+from ...domain.tables import (
+    UnclearDatesError,
+    day_comes_first,
+    decimal_mark,
+    parse_day,
+    parse_number,
+    parse_whole_number,
+    read_table,
+)
 from ..fields import (
     ByCode,
     ChecklistItem,
@@ -20,6 +30,7 @@ from ..fields import (
     Text,
     cell,
     checklist_markdown,
+    clip,
     context_of,
     failed_checks,
 )
@@ -134,17 +145,31 @@ class ExperimentPlan(BaseModel):
         )
 
 
-def _ratio(numerator: float, denominator: float) -> float | None:
-    return round(numerator / denominator, 4) if denominator else None
+def two_sided_p(hits_a: float, base_a: int, hits_b: float, base_b: int) -> float:
+    """How often chance alone gives two shares that differ this much (two-proportion z-test,
+    the one that :func:`sample_size` plans for)."""
+    pooled = (hits_a + hits_b) / (base_a + base_b)
+    spread = math.sqrt(pooled * (1 - pooled) * (1 / base_a + 1 / base_b))
+    if spread == 0:  # nobody did it, or everybody: no difference to explain
+        return 1.0
+    return 2 * NormalDist().cdf(-abs(hits_a / base_a - hits_b / base_b) / spread)
+
+
+def _ratio(numerator: float | None, denominator: float | None) -> float | None:
+    if numerator is None or not denominator:
+        return None
+    return round(numerator / denominator, 4)
 
 
 class ChannelMetrics(BaseModel):
+    """Counts and what follows from them. A number that was not measured is ``None``."""
+
     name: str
-    impressions: int = Field(ge=0)
-    clicks: int = Field(ge=0)
+    impressions: int | None = Field(default=None, ge=0)
+    clicks: int | None = Field(default=None, ge=0)
     #: Attribution models report fractions of a conversion.
-    conversions: int | float = Field(ge=0)
-    spend: float = Field(ge=0)
+    conversions: int | float | None = Field(default=None, ge=0)
+    spend: float | None = Field(default=None, ge=0)
     revenue: float | None = Field(default=None, ge=0)
     ctr: float | None = None
     cvr: float | None = None
@@ -158,22 +183,106 @@ class ChannelMetrics(BaseModel):
         self.cvr = _ratio(self.conversions, self.clicks)
         self.cpc = _ratio(self.spend, self.clicks)
         self.cpa = _ratio(self.spend, self.conversions)
-        self.roas = _ratio(self.revenue, self.spend) if self.revenue is not None else None
+        self.roas = _ratio(self.revenue, self.spend)
         return self
 
 
 _COLUMNS = {
     "name": ("channel", "campaign", "name", "source"),
     "impressions": ("impressions", "impr"),
-    "clicks": ("clicks",),
-    "conversions": ("conversions", "purchases", "leads", "signups"),
+    "clicks": ("clicks", "link clicks"),
+    "conversions": ("conversions", "purchases", "leads", "signups", "key events"),
     "spend": ("spend", "cost", "amount spent"),
-    "revenue": ("revenue", "sales", "conversion value"),
+    "revenue": (
+        "revenue",
+        "sales",
+        "conversion value",
+        "conv. value",
+        "purchases conversion value",
+        "purchase revenue",
+        "total revenue",
+    ),
 }
+#: Columns that an import into a campaign reads in addition. A file of one campaign names the
+#: campaign in every row, so for the channel it comes last.
+_DATED_COLUMNS = {
+    "name": (
+        "channel",
+        "platform",
+        "publisher platform",
+        "utm_source",
+        "source",
+        "session source",
+        "session source / medium",
+        "session default channel group",
+        "campaign type",
+        "campaign",
+        "campaign name",
+        "name",
+    ),
+    "day": ("date", "day"),
+    "tag": ("utm_content", "content", "ad content", "session manual ad content"),
+}
+#: Exports add a unit or a point: "Amount spent (EUR)", "Impr.".
+_HEADER_NOISE_RE = re.compile(r"\s*(?:\([^()]*\)|\.)$")
+#: More columns than any export has.
+MAX_COLUMNS = 200
+#: Names are shown in tables. Nothing longer is a header, a channel or the tag of a link.
+MAX_LABEL_CHARS = 120
+#: No campaign counts more than this, and the database could not store it.
+MAX_VALUE = 1e12
 #: The row that exports add below the data. Counting it would double every total.
 _TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(].*)?", re.IGNORECASE)
 #: "Total - all campaigns" is such a row too, but "Total-Energies" is a name.
 _MAYBE_TOTAL_RE = re.compile(r"(?:grand )?totals?\s*-.*", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class _Table:
+    """The cells of a performance CSV by what they mean, before any of them is read."""
+
+    headers: list[str]
+    #: Which column of the file has each field.
+    columns: dict[str, int]
+    #: The decimal mark of the whole file.
+    mark: str
+    records: list[dict[str, str]]
+
+
+def _read_columns(
+    text: str, notation: Sequence[tuple[int, str]], known: Mapping[str, Sequence[str]]
+) -> _Table:
+    separator, table = read_table(text)
+    if not table:
+        raise ValueError("performance CSV has no data rows")
+    if len(table[0]) > MAX_COLUMNS:
+        raise ValueError(f"performance CSV has more than {MAX_COLUMNS} columns")
+    exact: dict[str, int] = {}
+    rough: dict[str, int] = {}
+    for index, name in enumerate(table[0]):  # the first of two columns with one name counts
+        exact.setdefault(name.casefold(), index)
+        if len(name) <= MAX_LABEL_CHARS:
+            rough.setdefault(_HEADER_NOISE_RE.sub("", name.casefold()), index)
+    columns = {
+        field: found[0]
+        for field, aliases in known.items()
+        if (found := [names[a] for names in (exact, rough) for a in aliases if a in names])
+    }
+    records = [
+        {field: row[index] if index < len(row) else "" for field, index in columns.items()}
+        for row in table[1:]
+    ]
+    measures = {field: index for field, index in columns.items() if field in MEASURES}
+    fields = {index: field for field, index in measures.items()}
+    whole = [r[f] for r in records for f in ("impressions", "clicks") if f in measures]
+    amounts = [r[f] for r in records for f in measures]
+    whole += [cell for index, cell in notation if fields.get(index) in ("impressions", "clicks")]
+    amounts += [cell for index, cell in notation if index in fields]
+    try:
+        mark = decimal_mark(amounts, whole, separator)
+    except ValueError as exc:
+        raise ValueError(f"performance CSV: {exc}") from exc
+    return _Table(table[0], columns, mark, records)
 
 
 def parse_performance_csv(
@@ -192,69 +301,161 @@ def parse_performance_csv(
     Raises:
         ValueError: with the missing columns, or the first malformed row.
     """
-    separator, table = read_table(text)
-    if not table:
-        raise ValueError("performance CSV has no data rows")
-    headers = {name.casefold(): index for index, name in reversed([*enumerate(table[0])])}
-    columns = {
-        field: next(headers[a] for a in aliases if a in headers)
-        for field, aliases in _COLUMNS.items()
-        if any(a in headers for a in aliases)
-    }
-    missing = [f for f in _COLUMNS if f not in columns and f != "revenue"]
+    table = _read_columns(text, notation, _COLUMNS)
+    missing = [f for f in _COLUMNS if f not in table.columns and f != "revenue"]
     if missing:
         raise ValueError(f"performance CSV is missing column(s): {', '.join(missing)}")
-    records = [
-        {field: row[index] if index < len(row) else "" for field, index in columns.items()}
-        for row in table[1:]
-    ]
-    whole = [r[field] for r in records for field in ("impressions", "clicks")]
-    amounts = [r[field] for r in records for field in columns if field != "name"]
-    fields = {index: field for field, index in columns.items() if field != "name"}
-    whole += [cell for index, cell in notation if fields.get(index) in ("impressions", "clicks")]
-    amounts += [cell for index, cell in notation if index in fields]
-    try:
-        mark = decimal_mark(amounts, whole, separator)
-    except ValueError as exc:
-        raise ValueError(f"performance CSV: {exc}") from exc
     rows = []
-    for number, record in enumerate(records, start=2):
+    for number, record in enumerate(table.records, start=2):
+        optional = () if record.get("revenue") else ("revenue",)
         try:
-            rows.append(_metrics(record, mark, number))
+            rows.append(
+                ChannelMetrics(
+                    name=record["name"] or f"row {number}",
+                    **_measures(record, table.mark, without=optional),
+                )
+            )
         except ValueError as exc:
             raise ValueError(f"performance CSV row {number} is not valid: {exc}") from exc
     if not rows:
         raise ValueError("performance CSV has no data rows")
-    return _without_totals(rows) or rows
+    total_rows = _total_rows([(r.name, r.impressions, r.clicks) for r in rows])
+    return [r for number, r in enumerate(rows) if number not in total_rows] or rows
 
 
-def _without_totals(rows: list[ChannelMetrics]) -> list[ChannelMetrics]:
-    rows = [r for r in rows if not _TOTAL_ROW_RE.fullmatch(r.name)]
-    named = [r for r in rows if not _MAYBE_TOTAL_RE.fullmatch(r.name)]
-    sums = (sum(r.impressions for r in named), sum(r.clicks for r in named))
-    return [
-        r
-        for r in rows
-        if not (_MAYBE_TOTAL_RE.fullmatch(r.name) and (r.impressions, r.clicks) == sums)
-    ]
+def _total_rows(rows: Sequence[tuple[str, int | None, int | None]]) -> set[int]:
+    """The places of the rows that add up the others, from (name, impressions, clicks)."""
+    found = {n for n, (name, *_) in enumerate(rows) if _TOTAL_ROW_RE.fullmatch(name)}
+    maybe = {n for n, (name, *_) in enumerate(rows) if _MAYBE_TOTAL_RE.fullmatch(name)}
+    named = [row for n, row in enumerate(rows) if n not in found | maybe]
+    sums = (sum(row[1] or 0 for row in named), sum(row[2] or 0 for row in named))
+    return found | {n for n in maybe if rows[n][1:] == sums}
 
 
-def _metrics(record: dict[str, str], mark: str, number: int) -> ChannelMetrics:
-    def read(field: str, parse: Callable[[str, str], float]) -> float:
+def _measures(record: dict[str, str], mark: str, without: Collection[str] = ()) -> dict[str, Any]:
+    """The numbers of a row by field, except those of the fields in ``without``."""
+    values: dict[str, Any] = {}
+    for field in MEASURES:
+        if field not in record or field in without:
+            continue
+        parse: Callable[[str, str], float] = (
+            parse_whole_number if field in ("impressions", "clicks") else parse_number
+        )
         try:
-            return parse(record[field], mark)
+            value = parse(record[field], mark)
+            if value > MAX_VALUE:
+                raise ValueError(f"{record[field]!r} is too large")
         except ValueError as exc:
             raise ValueError(f"{field}: {exc}") from exc
+        is_count = field in ("impressions", "clicks", "conversions")
+        values[field] = int(value) if is_count and value == int(value) else value
+    return values
 
-    conversions = read("conversions", parse_number)
-    return ChannelMetrics(
-        name=record["name"] or f"row {number}",
-        impressions=int(read("impressions", parse_whole_number)),
-        clicks=int(read("clicks", parse_whole_number)),
-        conversions=int(conversions) if conversions.is_integer() else conversions,
-        spend=read("spend", parse_number),
-        revenue=read("revenue", parse_number) if record.get("revenue") else None,
+
+@dataclass(frozen=True)
+class SkippedRow:
+    """A row that is not in the numbers. ``number`` counts as a spreadsheet does."""
+
+    number: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class PerformanceTable:
+    """A dated performance CSV as it was understood."""
+
+    #: The header in the file of ``day``, ``channel``, ``tag`` and the measures it has.
+    columns: dict[str, str]
+    #: The headers that nothing was read from.
+    unused: tuple[str, ...]
+    rows: tuple[PerformanceRow, ...]
+    skipped: tuple[SkippedRow, ...]
+
+
+def read_dated_performance(text: str, *, day_first: bool | None = None) -> PerformanceTable:
+    """The rows of a campaign's CSV, each for one day and channel.
+
+    It is as exact as :func:`parse_performance_csv`, but a file may have fewer columns, and a
+    row that cannot be read is skipped with the reason. An empty cell and a missing column are
+    ``None``.
+
+    Args:
+        text: the whole file.
+        day_first: how to read ``03/04/2026``, if the file does not show it by itself.
+
+    Raises:
+        UnclearDatesError: if the file does not show it and ``day_first`` is ``None``.
+        ValueError: if a needed column is missing, or the file mixes two notations.
+    """
+    table = _read_columns(text, (), {**_COLUMNS, **_DATED_COLUMNS})
+    if "day" not in table.columns:
+        raise ValueError(f'the file has no column "date" (or "day"). {_RENAME}')
+    if "name" not in table.columns:
+        raise ValueError(f'the file has no column "channel" (or "platform"). {_RENAME}')
+    if not any(field in table.columns for field in MEASURES):
+        raise ValueError(f"the file has none of the columns {', '.join(MEASURES)}")
+    try:
+        first = day_comes_first(record["day"] for record in table.records)
+    except UnclearDatesError:
+        if day_first is None:
+            raise
+        first = day_first
+    rows: list[tuple[int, PerformanceRow]] = []
+    skipped = []
+    for number, record in enumerate(table.records, start=2):
+        if _TOTAL_ROW_RE.fullmatch(record["day"]):
+            skipped.append(SkippedRow(number, _TOTAL_REASON))
+            continue
+        try:
+            rows.append((number, _dated_row(record, table.mark, first)))
+        except ValueError as exc:
+            total = _TOTAL_ROW_RE.fullmatch(record["name"])
+            # The reason repeats the cell, which can be as long as the file.
+            skipped.append(SkippedRow(number, _TOTAL_REASON if total else clip(str(exc), 200)))
+    total_rows = _total_rows([(row.channel, row.impressions, row.clicks) for _, row in rows])
+    skipped += [SkippedRow(rows[n][0], _TOTAL_REASON) for n in total_rows]
+    used = set(table.columns.values())
+    return PerformanceTable(
+        columns={
+            "channel" if field == "name" else field: table.headers[index]
+            for field, index in table.columns.items()
+        },
+        unused=tuple(h for i, h in enumerate(table.headers) if i not in used and h),
+        rows=tuple(row for n, (_, row) in enumerate(rows) if n not in total_rows),
+        skipped=tuple(sorted(skipped, key=lambda row: row.number)),
     )
+
+
+_RENAME = "If the column has another name, change its heading"
+_TOTAL_REASON = "a total. The rows above it are counted already"
+
+
+def _dated_row(record: dict[str, str], mark: str, day_first: bool) -> PerformanceRow:
+    if not record["day"]:
+        raise ValueError("no date")
+    if not record["name"]:
+        raise ValueError("no channel")
+    empty = [field for field in MEASURES if not record.get(field)]
+    if len(empty) == len(MEASURES):
+        raise ValueError("no numbers")
+    values = _measures(record, mark, without=empty)
+    for field, value in values.items():
+        if value < 0:
+            raise ValueError(f"{field}: {record[field]!r} is below 0")
+    return PerformanceRow(
+        day=parse_day(record["day"], day_first),
+        channel=_label(record["name"], "channel"),
+        tag=_label(record.get("tag", ""), "content"),
+        **values,
+    )
+
+
+def _label(cell: str, field: str) -> str:
+    """A name from the file on one line, without characters that nobody sees."""
+    text = " ".join("".join(c if c.isprintable() else " " for c in cell).split())
+    if len(text) > MAX_LABEL_CHARS:
+        raise ValueError(f"{field}: longer than {MAX_LABEL_CHARS} characters")
+    return text
 
 
 def _tidy(value: float) -> int | float:
@@ -263,16 +464,31 @@ def _tidy(value: float) -> int | float:
     return int(rounded) if rounded.is_integer() else rounded
 
 
-def totals(rows: list[ChannelMetrics]) -> ChannelMetrics:
-    has_revenue = all(r.revenue is not None for r in rows)
+def metrics_of(name: str, counts: Counts) -> ChannelMetrics:
+    """Counts that were added up elsewhere, with the metrics that follow from them."""
     return ChannelMetrics(
-        name="Total",
-        impressions=sum(r.impressions for r in rows),
-        clicks=sum(r.clicks for r in rows),
-        conversions=_tidy(sum(r.conversions for r in rows)),
-        spend=round(sum(r.spend for r in rows), 2),
-        revenue=round(sum(r.revenue or 0 for r in rows), 2) if has_revenue else None,
+        name=name,
+        impressions=counts.impressions,
+        clicks=counts.clicks,
+        conversions=None if counts.conversions is None else _tidy(counts.conversions),
+        spend=None if counts.spend is None else round(counts.spend, 2),
+        revenue=None if counts.revenue is None else round(counts.revenue, 2),
     )
+
+
+def add_up(rows: Iterable[Counts | ChannelMetrics]) -> Counts:
+    """The rows together. A number that one of them does not have is missing in the sum too."""
+    listed = list(rows)
+
+    def add(field: Measure) -> Any:
+        values = [getattr(row, field) for row in listed]
+        return None if None in values else sum(values)
+
+    return Counts(**{field: add(field) for field in MEASURES})
+
+
+def totals(rows: Iterable[Counts | ChannelMetrics]) -> ChannelMetrics:
+    return metrics_of("Total", add_up(rows))
 
 
 class PerformanceNarrative(BaseModel):
@@ -300,7 +516,8 @@ class PerformanceReport(BaseModel):
     def to_markdown(self) -> str:
         def row(m: ChannelMetrics) -> str:
             return (
-                f"| {cell(m.name)} | {m.impressions:,} | {m.clicks:,} | {_count(m.conversions)} | "
+                f"| {cell(m.name)} | {_count(m.impressions)} | {_count(m.clicks)} | "
+                f"{_count(m.conversions)} | "
                 f"{_money(m.spend)} | {_pct(m.ctr)} | {_pct(m.cvr)} | {_money(m.cpc)} | "
                 f"{_money(m.cpa)} | {_x(m.roas)} |"
             )
@@ -317,7 +534,9 @@ class PerformanceReport(BaseModel):
         )
 
 
-def _count(value: float) -> str:
+def _count(value: float | None) -> str:
+    if value is None:
+        return "n/a"
     return f"{value:,}" if float(value).is_integer() else f"{value:,.2f}".rstrip("0").rstrip(".")
 
 

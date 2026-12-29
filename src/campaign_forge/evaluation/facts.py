@@ -2,7 +2,8 @@
 
 A figure is backed when a fact, the brief or the dates of the campaign have the same value.
 What it is about is not read: with "20%" in the fact sheet, every "20%" is backed. A figure
-that is not backed may still be true, so all of this is advice.
+that is not backed may still be true, so all of this is advice. Absolute properties such as
+"leak-proof" are compared in the same way, word by word.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from ..domain.campaign import BriefDraft, CampaignDates
 from ..domain.facts import Fact, FactKind
 from ..domain.notes import TextNote
 from .figures import Figure, agrees, find_figures, find_quantities, read_value, written
+from .properties import Property, not_given
 from .rewrite import Change, rewritten
 
 #: The fields of the brief that describe what is sold. The goal is not among them: "sell 500
@@ -115,13 +117,18 @@ class FactSheet:
                 figures = read_value(fact.kind, fact.value)
                 self._former += [(fact, f) for v in fact.former for f in read_value(fact.kind, v)]
             self._sheet += [Known("sheet", fact.label, figure) for figure in figures]
-        self.given = _given(brief or BriefDraft(), dates or CampaignDates())
+        brief = brief or BriefDraft()
+        self.given = _given(brief, dates or CampaignDates())
+        self._words = (
+            *(getattr(brief, name) for name in BRIEF_FIELDS),
+            *(f"{fact.label} {fact.value}" for fact in self.facts),
+        )
         self._claims = [_phrase(f.value) for f in self.facts if f.kind is FactKind.CLAIM]
 
     def __eq__(self, other: object) -> bool:
-        """The same facts and the same figures. Everything else is read from these."""
+        """The same facts, words and figures. Everything else is read from these."""
         return isinstance(other, FactSheet) and (
-            (self.facts, self.given) == (other.facts, other.given)
+            (self.facts, self._words, self.given) == (other.facts, other._words, other.given)
         )
 
     @property
@@ -171,6 +178,10 @@ class FactSheet:
         found += self._old_claims(text)
         return sorted(found, key=lambda finding: finding.start)
 
+    def properties(self, text: str, accepted: Collection[str] = ()) -> list[Property]:
+        """The absolute properties in ``text`` that neither the brief nor a fact has."""
+        return [found for found in not_given(text, self._words) if found.key not in accepted]
+
     def from_brief(self, text: str, accepted: Collection[str] = ()) -> list[Figure]:
         """The figures in ``text`` that the brief backs and the fact sheet does not have."""
         brief = [known for known in self.given if known.origin == "brief"]
@@ -214,11 +225,11 @@ class FactSheet:
     # Notes
     # ------------------------------------------------------------------ #
     def notes(self, data: Mapping[str, Any], accepted: Collection[str] = ()) -> list[TextNote]:
-        return [
-            self.note(path, finding)
-            for path, text in published_fields(data)
-            for finding in self.check(text, accepted)
-        ]
+        notes = []
+        for path, text in published_fields(data):
+            notes += [self.note(path, finding) for finding in self.check(text, accepted)]
+            notes += [property_note(path, found) for found in self.properties(text, accepted)]
+        return notes
 
     def note(self, path: str, finding: Finding) -> TextNote:
         if finding.fact is not None:
@@ -282,6 +293,14 @@ class FactSheet:
         if any(change.new is change.old for change in changes.values()):
             return None  # one price became a range, or the other way round
         return rewritten(text, finding.figure, changes, whole=value)
+
+
+def property_note(path: str, found: Property) -> TextNote:
+    message = (
+        "This property is in neither the brief nor the fact sheet. Add it there if you can prove "
+        "it, or say it in another way."
+    )
+    return TextNote("property", path, found.quote, message, can_accept=True)
 
 
 def _comparable(one: Figure, other: Figure) -> bool:
