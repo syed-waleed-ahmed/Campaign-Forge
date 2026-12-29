@@ -37,15 +37,18 @@ from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
 from ..orchestration.history import remember_run
+from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..security.redaction import redact
+from .locks import RunLock, RunLocks
 
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
 #: How often a cancel looks for the first checkpoint of a run that was just accepted.
 _POLL_SECONDS = 0.01
+_ELSEWHERE = "Run {} is executing in another process on the same data. Wait, or cancel it there."
 #: Returns the budget for the next execution of a run (``None``: the run's own limits).
 LimitsSource = Callable[[], BudgetLimits | None]
 
@@ -96,6 +99,7 @@ class RunService:
         max_active: the most background runs executing at once (``None``: no cap).
         slots: a pool shared with other services; every execution holds one slot.
         secrets: values to redact from recorded errors (key-shaped strings always are).
+        locks: tell other processes on the same data which runs this one is executing.
     """
 
     def __init__(
@@ -108,6 +112,7 @@ class RunService:
         max_active: int | None = None,
         slots: RunSlots | None = None,
         secrets: Iterable[str] = (),
+        locks: RunLocks | None = None,
     ) -> None:
         self.engine = engine
         self.memory = memory
@@ -116,6 +121,7 @@ class RunService:
         self.max_active = max_active
         self.slots = slots
         self._secrets = tuple(secrets)
+        self._locks = locks
         self._threads: dict[str, threading.Thread] = {}
         self._errors: dict[str, str] = {}
         self._owners: dict[str, Scope] = {}
@@ -143,10 +149,12 @@ class RunService:
         *,
         scope: Scope,
         run_id: str | None = None,
+        reuse: Reuse | None = None,
     ) -> str:
         """Validate, then start a run. Returns its id (a background run may still execute).
 
         ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts.
+        ``reuse``: what it may take over from earlier runs.
 
         Raises:
             WorkflowValidationError: if the definition is invalid; no run is created.
@@ -160,7 +168,12 @@ class RunService:
         def work(_: BudgetLimits | None) -> RunResult:
             try:
                 return self.engine.start(
-                    definition, inputs, scope=scope, run_id=run_id, cancel_token=token
+                    definition,
+                    inputs,
+                    scope=scope,
+                    run_id=run_id,
+                    cancel_token=token,
+                    reuse=reuse,
                 )
             finally:
                 self._forget_start(run_id)
@@ -244,8 +257,10 @@ class RunService:
 
         Raises:
             RunNotFoundError: if the run is unknown in this scope.
-            RunStateError: if the run is over.
+            RunStateError: if the run is over, or another process is executing it.
         """
+        if self.runs_elsewhere(run_id):
+            raise RunStateError(_ELSEWHERE.format(run_id))
         if self.is_running(run_id, scope=scope) and self.record(run_id, scope=scope) is None:
             record = self._cancel_start(run_id, scope)
             if record is not None:
@@ -294,6 +309,10 @@ class RunService:
         if scope is not None and owner != scope:
             return False
         return thread is not None and thread.is_alive()
+
+    def runs_elsewhere(self, run_id: str) -> bool:
+        """Whether another process on the same data is executing the run now."""
+        return self._locks is not None and not self.is_running(run_id) and self._locks.held(run_id)
 
     def error(self, run_id: str, *, scope: Scope | None = None) -> str | None:
         """An error that stopped a background run outside the engine's own record."""
@@ -347,6 +366,7 @@ class RunService:
         ``check`` raises first if the run's state does not allow it.
         """
         budget: BudgetLimits | None = None
+        lock: RunLock | None = None
         if not self.background:
             budget = limits() if limits is not None else None
             if self.slots is not None:
@@ -379,6 +399,8 @@ class RunService:
             finally:
                 if self.slots is not None:
                     self.slots.release()
+                if lock is not None:
+                    lock.release()
 
         with self._lock:
             previous = self._threads.get(run_id)
@@ -388,12 +410,21 @@ class RunService:
         with self._claim(run_id):  # of two requests at once, the second sees the first
             if self.is_running(run_id):
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
-            # Both load the run, so not under the lock that every run shares.
-            if check is not None:
-                check()
-            budget = limits() if limits is not None else None
-            with self._lock:
-                self._launch(run_id, scope, thread)
+            if self._locks is not None:
+                lock = self._locks.acquire(run_id)
+                if lock is None:
+                    raise RunStateError(_ELSEWHERE.format(run_id))
+            try:
+                # Both load the run, so not under the lock that every run shares.
+                if check is not None:
+                    check()
+                budget = limits() if limits is not None else None
+                with self._lock:
+                    self._launch(run_id, scope, thread)
+            except BaseException:  # the thread was never started
+                if lock is not None:
+                    lock.release()
+                raise
 
     def _launch(self, run_id: str, scope: Scope, thread: threading.Thread) -> None:
         """Start and register the thread of a run, if there is room. Needs the lock.

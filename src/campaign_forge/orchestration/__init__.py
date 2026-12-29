@@ -11,8 +11,9 @@ from .definition import (
     parse_ref,
     validate_definition,
 )
-from .engine import RunResult, WorkflowEngine, fingerprint, new_run_id
+from .engine import RunResult, WorkflowEngine, new_run_id
 from .planner import ExecutionPlan, LLMPlanner, PlanProposal, RuleBasedPlanner
+from .reuse import Reuse, fingerprint
 from .state import (
     ALLOWED_TRANSITIONS,
     RunRecord,
@@ -42,6 +43,7 @@ __all__ = [
     "JsonFileRunStore",
     "LLMPlanner",
     "PlanProposal",
+    "Reuse",
     "ReviewSpec",
     "RuleBasedPlanner",
     "RunPage",

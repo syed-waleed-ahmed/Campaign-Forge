@@ -15,6 +15,8 @@ To produce an entry:
 campaign-forge bench <workflow> --only <case ids> --report report.json --markdown report.md
 ```
 
+The dataset `revision` needs no workflow: `campaign-forge bench --dataset revision` runs one agent for each of its eight cases, so it costs about eight model calls. Only a real model can follow an instruction, so an offline run checks the contracts and not the change.
+
 Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the entry.
 
 ## Provider and tier

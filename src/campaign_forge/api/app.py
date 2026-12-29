@@ -284,7 +284,15 @@ def create_app(
         return campaign_view(platform.execution(scope, campaign_id))
 
     @v1.get("/workflows", response_model=list[WorkflowView], tags=["workflows"])
-    def list_workflows(scope: Scope = Depends(caller)) -> list[WorkflowView]:
+    def list_workflows(response: Response, scope: Scope = Depends(caller)) -> list[WorkflowView]:
+        """The built-in workflows and your own.
+
+        A workflow of yours can stop being valid, for example when a plugin is removed. It is
+        then not listed. The header `X-Invalid-Workflows` has the ids of such workflows, and
+        `GET /workflows/{id}` says what is wrong.
+        """
+        if invalid := platform.workflows.invalid(scope):
+            response.headers["X-Invalid-Workflows"] = ", ".join(invalid)
         return [workflow_view(entry) for entry in platform.list_workflows(scope)]
 
     @v1.post(
@@ -296,7 +304,10 @@ def create_app(
     def create_workflow(
         definition: WorkflowDefinition, response: Response, scope: Scope = Depends(caller)
     ) -> WorkflowDetail:
-        """Store a custom workflow for this key, validated against the agent registry."""
+        """Store a custom workflow for this key, validated against the agent registry.
+
+        One of yours with the same id is replaced.
+        """
         entry = platform.save_workflow(scope, definition)
         response.headers["Location"] = f"{API_PREFIX}/workflows/{definition.id}"
         return workflow_detail(entry)
@@ -304,6 +315,13 @@ def create_app(
     @v1.get("/workflows/{workflow_id}", response_model=WorkflowDetail, tags=["workflows"])
     def get_workflow(workflow_id: str, scope: Scope = Depends(caller)) -> WorkflowDetail:
         return workflow_detail(platform.workflow(scope, workflow_id))
+
+    @v1.delete(
+        "/workflows/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["workflows"]
+    )
+    def delete_workflow(workflow_id: str, scope: Scope = Depends(caller)) -> None:
+        """Delete a workflow of yours. Its runs stay."""
+        platform.workflows.delete(scope, workflow_id)
 
     @v1.post(
         "/workflows/{workflow_id}/run",

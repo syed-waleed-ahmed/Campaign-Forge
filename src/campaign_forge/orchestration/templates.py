@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from ..agents.legacy import register_legacy_agents
-from ..agents.library import register_library_agents
+from ..agents.library import CriticKind, register_library_agents
 from ..agents.schemas import BRIEF_KIND
 from ..core.budget import BudgetLimits
 from ..core.registry import AgentRegistry
@@ -35,11 +35,13 @@ from ..exceptions import ConfigurationError
 from .definition import Condition, ReviewSpec, StepDefinition, WorkflowDefinition
 
 
-def default_registry(*, load_plugins: bool = False) -> AgentRegistry:
+def default_registry(
+    *, load_plugins: bool = False, critic: CriticKind = "checklist"
+) -> AgentRegistry:
     """A registry with the built-in agents (and, optionally, installed plugin agents)."""
     registry = AgentRegistry()
     register_legacy_agents(registry)
-    register_library_agents(registry)
+    register_library_agents(registry, critic=critic)
     if load_plugins:
         registry.load_entry_points(strict=False)
     return registry

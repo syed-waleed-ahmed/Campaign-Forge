@@ -5,12 +5,15 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from ...core.registry import AgentRegistry
 from .analytics import CroAdvisorAgent, ExperimentDesignerAgent, PerformanceAnalystAgent
 from .brand import BrandConsistencyAgent, BrandStrategistAgent
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
 from .creative import ArtDirectionAgent
-from .quality import CriticAgent, FactCheckerAgent, JudgeVerdict, rubric_score
+from .critic import CriticAgent
+from .quality import FactCheckerAgent, JudgeVerdict, ScoringCriticAgent, rubric_score
 from .reporting import CampaignReporterAgent
 from .research import AudienceResearchAgent, CompetitorResearchAgent, MarketResearchAgent
 from .safety import SafetyReviewerAgent
@@ -60,10 +63,15 @@ LIBRARY_AGENTS: tuple[type, ...] = (
 )
 
 
-def register_library_agents(registry: AgentRegistry) -> None:
-    """Register every agent of the library."""
+#: The two ways to review a text (``CF_CRITIC``): yes/no questions, or scores from 1 to 5.
+CriticKind = Literal["checklist", "scores"]
+
+
+def register_library_agents(registry: AgentRegistry, *, critic: CriticKind = "checklist") -> None:
+    """Register every agent of the library, with the chosen critic."""
     for agent_cls in LIBRARY_AGENTS:
-        registry.register(agent_cls)
+        scoring = agent_cls is CriticAgent and critic == "scores"
+        registry.register(ScoringCriticAgent if scoring else agent_cls)
 
 
 __all__ = [
@@ -78,6 +86,7 @@ __all__ = [
     "CompetitorResearchAgent",
     "CopywriterAgent",
     "CriticAgent",
+    "CriticKind",
     "CroAdvisorAgent",
     "EmailMarketingAgent",
     "ExperimentDesignerAgent",
@@ -94,6 +103,7 @@ __all__ = [
     "ProductDescriptionAgent",
     "RepurposerAgent",
     "SafetyReviewerAgent",
+    "ScoringCriticAgent",
     "SeoContentPlannerAgent",
     "SeoOptimizerAgent",
     "SocialMediaAgent",

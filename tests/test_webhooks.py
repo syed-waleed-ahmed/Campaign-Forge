@@ -33,6 +33,7 @@ from campaign_forge.services import Platform
 from campaign_forge.services import webhooks as webhooks_module
 from campaign_forge.services.webhooks import RETRY_AFTER, ApprovedText, WebhookService
 from campaign_forge.storage import CampaignStore, Database, DeliveryStore, deliveries
+from campaign_forge.storage.database import applied_to
 from campaign_forge.storage.migrations import MIGRATIONS
 from campaign_forge.tools.webhook import Webhook, sign
 
@@ -161,6 +162,14 @@ def world(tmp_path: Path, receiver: Receiver) -> Iterator[World]:
     built = World(tmp_path, receiver)
     yield built
     built.platform.close()
+
+
+def test_a_file_that_has_this_migration_still_gets_the_ones_before_it(tmp_path: Path) -> None:
+    path = tmp_path / "campaign_forge.db"
+    some = tuple(migration for migration in MIGRATIONS if migration.number in (1, 7))
+    Database(path, migrations=some).close()
+    with closing(Database(path)) as database, database.read() as conn:
+        assert applied_to(conn) == {migration.number for migration in MIGRATIONS}
 
 
 def test_a_database_with_campaigns_gets_the_table_and_keeps_its_data(tmp_path: Path) -> None:

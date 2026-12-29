@@ -4,6 +4,7 @@
     campaign-forge bench full-campaign --offline --dataset injection   # injection cases
     campaign-forge bench seo-content-pack --only baseline-ecommerce    # live: real provider
     campaign-forge bench full-campaign --offline --baseline PATH       # fail on regressions
+    campaign-forge bench --dataset revision                            # one text, one change
 
 Without ``--offline`` the configured provider is used, so the report is a real
 benchmark. It records the date, provider and models, and runs count against
@@ -25,7 +26,7 @@ from rich.table import Table
 from . import __version__
 from .config import Settings
 from .exceptions import ConfigurationError
-from .orchestration.definition import load_definition
+from .orchestration.definition import WorkflowDefinition, load_definition
 from .orchestration.factory import build_engine, simulated_engine
 from .orchestration.templates import get_template
 from .services.lab import (
@@ -36,15 +37,21 @@ from .services.lab import (
     load_report,
     run_benchmark,
 )
+from .services.lab_revisions import REVISION_DATASET
 
 
 def add_bench_command(subparsers: Any, common: Any) -> None:
     bench = subparsers.add_parser("bench", help="Benchmark a workflow on a dataset")
-    bench.add_argument("workflow", help="Template id or path to a JSON definition")
+    bench.add_argument(
+        "workflow",
+        nargs="?",
+        help=f"Template id or path to a JSON definition (not for the dataset {REVISION_DATASET})",
+    )
     bench.add_argument(
         "--dataset",
         default="corpus",
-        help=f"Bundled dataset ({', '.join(BUNDLED_DATASETS)}) or a JSON file of cases",
+        help=f"Bundled dataset ({', '.join((*BUNDLED_DATASETS, REVISION_DATASET))}) or a JSON "
+        "file of cases",
     )
     bench.add_argument("--only", nargs="*", default=[], help="Run only these case ids")
     bench.add_argument(
@@ -61,13 +68,8 @@ def add_bench_command(subparsers: Any, common: Any) -> None:
 
 
 def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    path = Path(args.workflow)
-    definition = (
-        load_definition(path)
-        if args.workflow.endswith(".json") or path.is_file()
-        else get_template(args.workflow)
-    )
     name, cases = load_dataset(args.dataset)
+    definition = _definition(args.workflow, bool(cases) and all(case.revision for case in cases))
     if args.only:
         cases = [c for c in cases if c.id in set(args.only)]
         if not cases:
@@ -82,7 +84,8 @@ def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) ->
 
     if not args.json:
         mode = "simulated" if engine.router.simulated else "live"
-        console.print(f"Benchmark: {definition.id} on {name} ({len(cases)} cases, {mode})")
+        what = definition.id if definition else "one agent for each case"
+        console.print(f"Benchmark: {what} on {name} ({len(cases)} cases, {mode})")
     report = run_benchmark(
         engine, definition, cases, dataset=name, version=__version__, on_case=progress
     )
@@ -103,6 +106,20 @@ def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) ->
         _render(console, report, regressions)
     ok = report.summary.passed == report.summary.cases and not regressions
     return 0 if ok else 1
+
+
+def _definition(workflow: str | None, revisions: bool) -> WorkflowDefinition | None:
+    """The workflow to run. Revision cases have their own, so naming one is a mistake."""
+    if revisions:
+        if workflow:
+            raise ConfigurationError("Revision cases run one agent each: leave the workflow out.")
+        return None
+    if not workflow:
+        raise ConfigurationError("Name the workflow to run, for example 'full-campaign'.")
+    path = Path(workflow)
+    if workflow.endswith(".json") or path.is_file():
+        return load_definition(path)
+    return get_template(workflow)
 
 
 def _render(console: Console, report: Any, regressions: list[str]) -> None:

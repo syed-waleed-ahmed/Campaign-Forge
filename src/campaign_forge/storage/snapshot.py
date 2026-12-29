@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..exceptions import StorageError
 from ..memory import sqlite as memory_sqlite
-from .database import DATA_TABLES, database_errors, has_table, state_of
+from .database import DATA_TABLES, applied_to, database_errors, has_table
 from .migrations import MIGRATIONS
 
 #: Who is signed in is nothing to keep: a restored session could be one that was ended.
@@ -66,8 +66,9 @@ def _clean_texts(copy: sqlite3.Connection, clean: Callable[[str], str]) -> None:
         copy.execute(sql)
 
 
-def check_snapshot(path: Path) -> int:
-    """The number of the last migration that a copy has, if this version can use it.
+def check_snapshot(path: Path) -> None:
+    """Whether this version can use a copy. One from an older version is upgraded when it is
+    opened.
 
     Raises:
         StorageError: if it is damaged, no database of Campaign Forge, or from a newer version.
@@ -76,16 +77,15 @@ def check_snapshot(path: Path) -> int:
         (result,) = copy.execute("PRAGMA integrity_check(1)").fetchone()
         if result != "ok":
             raise StorageError(f"The database in it is damaged: {result}.")
-        state = state_of(copy)
+        unknown = applied_to(copy) - {migration.number for migration in MIGRATIONS}
         if not any(has_table(copy, table) for table in DATA_TABLES):
             raise StorageError("It holds no database of Campaign Forge.")
         memory = 0
         if has_table(copy, "memory_meta"):
             found = copy.execute("SELECT value FROM memory_meta WHERE key = 'schema_version'")
             memory = int((found.fetchone() or (0,))[0])
-    if state > MIGRATIONS[-1].number or memory > memory_sqlite.SCHEMA_VERSION:
+    if unknown or memory > memory_sqlite.SCHEMA_VERSION:
         raise StorageError("A newer version of Campaign Forge wrote it. Upgrade to use it.")
-    return state
 
 
 def is_open(path: Path) -> bool:
