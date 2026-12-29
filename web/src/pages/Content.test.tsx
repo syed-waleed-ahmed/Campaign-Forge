@@ -2,12 +2,16 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Content, Note } from "../api/client";
 import {
+  CAMPAIGN,
   CHECK,
   EMAILS,
   SAVE,
   SESSION,
+  VERSION,
   acceptEdit,
+  campaignWith,
   contentOf,
+  loadOf,
   openText,
   refusal,
   serve,
@@ -138,4 +142,30 @@ it("names the language of what people read, and not of what is for the team", as
   expect(langOf("Name of the sequence")).toBe("");
   expect(screen.getAllByText("Opened")[0]?.lang).toBe("en");
   expect(screen.getAllByText("Opened")[0]?.parentElement?.lang).toBe("it");
+});
+
+it("keeps the focus near when a version is restored at once", async () => {
+  const content = contentOf(EMAILS);
+  const server = serve(content);
+  const version = (number: number): Content => ({
+    ...content,
+    newest_version: Math.max(number, 2),
+    version: { ...VERSION, number, origin: number === 1 ? "generated" : "restored" },
+  });
+  server.answers[CAMPAIGN] = [200, campaignWith(content, 2)];
+  server.answers[loadOf(1)] = [200, version(1)];
+  server.answers["POST /campaigns/cmp-1/content/itm-1/versions/1/restore"] = [201, version(3)];
+  server.answers[loadOf(3)] = [200, version(3)];
+  const user = await openText(
+    () => screen.findByRole("button", { name: "Restore this version" }),
+    "?version=1",
+  );
+  // The answer is here before the browser takes the focus from the button that waits for it.
+  server.answers[CAMPAIGN] = [200, campaignWith(content, 3)];
+  await user.click(screen.getByRole("button", { name: "Restore this version" }));
+  await screen.findByText("Version 1 is restored as version 3.");
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Restore this version" })).toBeNull(),
+  );
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Text/ }));
 });
