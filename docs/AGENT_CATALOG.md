@@ -75,6 +75,8 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 
 A person can ask every agent of this table except `blog_writer` and `option_writer`, and the art director, to change its text or one part of it (ADR-061).
 
+The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`). It answers questions about a campaign and proposes changes that the user applies (ADR-062). It is not in the library, so no workflow can use it.
+
 ### SEO
 
 | Agent | Output | What it does |

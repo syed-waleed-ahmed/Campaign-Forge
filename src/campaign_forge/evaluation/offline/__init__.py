@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from ...exceptions import ConfigurationError
 from ...providers.base import CompletionRequest
-from . import analytics, content, legacy, quality, refine, research, seo, strategy
+from . import analytics, assistant, content, legacy, quality, refine, research, seo, strategy
 from .request import Responder
 from .search import OFFLINE_COMPETITOR, OFFLINE_SEARCH_SPEC, OfflineSearch
 
@@ -24,6 +24,7 @@ RESPONDERS: dict[str, Responder] = {
     **analytics.RESPONDERS,
     **quality.RESPONDERS,
     **refine.RESPONDERS,
+    **assistant.RESPONDERS,
     **legacy.RESPONDERS,
 }
 

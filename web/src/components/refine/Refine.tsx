@@ -39,14 +39,15 @@ export function Refine({
   label?: (place: string) => string;
 }) {
   const { run } = campaign;
-  const mine = run?.change?.content_id === item.id ? run : null;
-  const state = useRefinable(campaign.id, item.id, item.version, mine);
   const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ run: string | null; part: string } | null>(null);
+  // The first answer after the start can come before the run says what it is for.
+  const seen = asked !== null && asked.run === run?.id;
+  const mine = seen || run?.change?.content_id === item.id ? run : null;
+  const state = useRefinable(campaign.id, item.id, item.version, mine);
   const opener = useRef<HTMLButtonElement>(null);
   const { data: about } = state;
   const outcome = mine?.status === "completed" && !state.isPlaceholderData ? about?.outcome : null;
-  const seen = asked !== null && asked === mine?.id;
 
   useEffect(() => {
     if (!seen || !outcome) return;
@@ -67,7 +68,9 @@ export function Refine({
 
   return (
     <div className="refine">
-      {mine?.running && <Working campaign={campaign} part={mine.change?.part ?? ""} label={label} />}
+      {mine?.running && (
+        <Working campaign={campaign} part={(mine.change ?? asked)?.part ?? ""} label={label} />
+      )}
       {mine && !mine.running && mine.status !== "completed" && mine.status !== "cancelled" && (
         <RunPanel campaign={campaign} run={mine} />
       )}
@@ -130,8 +133,8 @@ export function Refine({
               wholeRefused={about.whole_refused}
               blocked={blocked}
               label={label}
-              onStart={(started) => {
-                setAsked(started);
+              onStart={(started, part) => {
+                setAsked({ run: started, part });
                 setOpen(false);
                 tell("Working on it.");
               }}
@@ -184,7 +187,7 @@ function Form({
   wholeRefused: string | null;
   blocked: boolean;
   label: (place: string) => string;
-  onStart: (run: string | null) => void;
+  onStart: (run: string | null, part: string) => void;
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -212,7 +215,7 @@ function Form({
     },
     onSuccess: (updated) => {
       storeCampaign(updated);
-      onStart(updated.run?.id ?? null);
+      onStart(updated.run?.id ?? null, part);
     },
   });
   const { run } = campaign;

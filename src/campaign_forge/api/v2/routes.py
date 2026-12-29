@@ -19,6 +19,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
+from .assistant import add_assistant_routes
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -335,6 +336,9 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     add_refine_routes(
         router, platform.refine, caller=caller, run_starter=run_starter, detail=detail
+    )
+    add_assistant_routes(
+        router, platform.assistant, caller=caller, run_starter=run_starter, detail=detail
     )
     return router
 

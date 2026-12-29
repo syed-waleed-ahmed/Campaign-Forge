@@ -91,11 +91,17 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST .../refine` | Change the text, or one `part` of it, as `instruction` says. Needs `base_version`. | 202 |
 | `POST .../options` | Write 2 to 5 options for one `part`. Needs `base_version`. | 202 |
 | `POST .../options/{id}/pick`, `/dismiss` | Put an option into the text as a new version (needs `base_version`), or drop them all | 201, 204 |
+| `GET /campaigns/{id}/assistant` | The conversation with the assistant, with the proposals in each answer | 200 |
+| `POST .../assistant/messages` | Ask about the campaign, or for a change of it: `question`, and in `about` the id of the text that is open | 202 |
+| `POST .../assistant/retry`, `/stop` | Ask the last question again if it has no answer, or wait no longer | 202, 200 |
+| `POST .../assistant/proposals/{id}/apply`, `/dismiss` | Carry out a proposal (needs `revision`), or note that you do not want it | 200, 204 |
+| `DELETE /campaigns/{id}/assistant` | Delete the conversation. What was applied stays. | 204 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **A change on request** ([ADR-061](DECISIONS.md)) is a run of the campaign with `run.change` set. Poll, resume and cancel it like any other. A part is a place in `data`, such as `emails.1` or `emails.1.subject`; everything outside of it stays word for word. If the text gets a newer version while the run writes, the result is not added: it waits in `offers`.
+- **The assistant** ([ADR-062](DECISIONS.md)) changes nothing itself. Its answer is plain text with typed `proposals`, and `apply` checks one again before it carries it out: 409 `conflict` if what it is about has changed. `outdated` says so in advance. Poll the conversation while the `state` of its last message is `working`; `failed` comes with `error`, and with `retry_after` in seconds if the provider named a time. `unknown_numbers` are the numbers in the answer that the campaign does not have. Questions count as run starts.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 

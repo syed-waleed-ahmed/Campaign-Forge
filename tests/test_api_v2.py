@@ -316,6 +316,10 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "base_version": 1,
             "option": 0,
         },
+        "POST /api/v2/campaigns/{campaign_id}/assistant/messages": {"question": "Hello?"},
+        "POST /api/v2/campaigns/{campaign_id}/assistant/proposals/{proposal_id}/apply": {
+            "revision": 1
+        },
     }
     checked = 0
     for method, path in _operations(client):

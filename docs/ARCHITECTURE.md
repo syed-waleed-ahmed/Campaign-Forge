@@ -135,6 +135,8 @@ Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in 
 
 **A change on request.** The agent that wrote a text can change it, or one part of it, as a person asks (ADR-061). That is a run of one step with the text and the instruction as inputs. For one part, the model returns only that part and code puts it in its place.
 
+**The assistant.** It answers questions about one campaign and proposes changes to it (ADR-062). `services/assistant_context.py` chooses what the model reads, within a fixed number of tokens. `services/assistant.py` checks what it proposes, once when the answer arrives and again when the user applies it, and then calls the services that a click by hand calls. Its answers are runs of an engine of its own, which keeps them in memory, so they are not among the runs of the campaign.
+
 ```mermaid
 flowchart LR
     B["Brief<br/>draft, saved with a revision"] --> P["Plan<br/>dry run on the offline responder"]

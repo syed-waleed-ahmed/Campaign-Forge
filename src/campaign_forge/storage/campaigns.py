@@ -491,6 +491,8 @@ class CampaignStore:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
         with self._database.write() as conn:
             for table in (
+                "assistant_proposals",
+                "assistant_turns",
                 "text_options",
                 "content_versions",
                 "content_items",

@@ -31,7 +31,8 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, OptionStore, SessionStore
+from ..storage import AssistantStore, CampaignStore, Database, OptionStore, SessionStore
+from .assistant import AssistantService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .plans import customize, tighten
@@ -119,6 +120,20 @@ class Platform:
         self.campaigns = CampaignService(campaigns, self.runs)
         self.refine = RefineService(
             self.campaigns, campaigns, OptionStore(self._database), self.runs
+        )
+        self.assistant = AssistantService(
+            self.campaigns,
+            self.refine,
+            AssistantStore(self._database),
+            self.engine,
+            lambda engine: RunService(
+                engine,
+                memory,
+                background=background,
+                history=False,
+                max_active=settings.api_max_active_runs,
+                secrets=settings.secret_values(),
+            ),
         )
         self.sessions = SessionService(SessionStore(self._database))
 
@@ -286,6 +301,7 @@ class Platform:
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
+        self.assistant.runs.wait(timeout)
         self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

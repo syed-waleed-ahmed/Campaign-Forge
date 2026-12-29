@@ -616,3 +616,21 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The marketing plan and the article are written in other ways and cannot be changed by a request. Neither can a text whose run file is gone.
   - A whole text that is too long for one answer can only be changed in parts.
   - Code cannot check whether the change is what the user meant. The comparison of the two versions shows it.
+
+## ADR-062 The assistant proposes, code checks, the user applies
+
+- **Context.** Questions such as "which texts still follow the old brief?" and wishes such as "a calmer tone" are easier to write than to find in the app. But whoever answers them has read the brief, the texts and the notes, and any of them can hold words of a stranger, for example copied from a web page. A model that has read such words must not trigger anything that matters.
+- **Decision.**
+  - **Text and typed proposals.** An answer is plain text and up to three proposals: change fields of the brief, change a text or a part of it (ADR-061), or write a text from the brief. There is no other action, and the agent has no tool.
+  - **Checked twice.** When the answer arrives, code looks up every name in it, checks every new value with the rules of the brief, and adds the old value itself. What does not hold is left out, and the answer says what and why. When the user presses Apply, code checks again that everything is as it was shown: the revision of the campaign, the old values, the version of the text, the plan and its model calls. If not, it is refused with the reason, and the proposal stays open.
+  - **The same way as by hand.** A proposal is applied through the services that a click uses, so their rules, versions and limits hold. It is `open`, `applied` or `dismissed`, and of two clicks only the first counts.
+  - **What it reads.** Code builds the prompt within 4,000 tokens, counted on the safe side: the brief, an overview, the texts that the question names or that is open, the last three questions with their answers, and a summary of the ones before. The summary comes with the answer, so it costs no call. All of it is framed as untrusted, earlier messages too. Only the new question is not.
+  - **No invented numbers.** The prompt forbids results that are not in the data. Code also lists every number of the answer that the campaign does not have, and the app shows them under the answer.
+  - **Not a run of the campaign.** An answer is a run of one step with a budget of its own, so it can be stopped and it never takes the place of a generation. Its engine keeps runs in memory only: the conversation is in the database and in no run file.
+  - **Not in the library.** The agent is no step of a workflow, so it is in a registry of its own.
+- **Consequences.**
+  - An answer needs one model call, at most three with a repair and a cut-off answer.
+  - The conversation belongs to one campaign and one user. It can be deleted, and it goes with `memory forget`.
+  - When the server stops while it answers, the question stays and can be asked again.
+  - Code cannot tell whether a proposal is what the user meant, or whether an instruction in the data led to it. The old and the new value are there to be read.
+  - Finding the texts for a question is a comparison of words. A question that names none gets as many texts as fit.
