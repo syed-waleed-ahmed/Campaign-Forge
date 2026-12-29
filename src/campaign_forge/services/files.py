@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import unicodedata
 import zipfile
 from collections.abc import Iterable, Mapping, Sequence
@@ -17,6 +18,12 @@ from datetime import date, datetime, timedelta, timezone
 #: What starts a formula in Excel, LibreOffice or Google Sheets, also in its wide form.
 _FORMULA = tuple("=+-@\uff1d\uff0b\uff0d\uff20")
 _CONTROLS = ("\t", "\r", "\n")
+#: A formula in the middle of a cell. Excel separates cells with semicolons where the comma is
+#: the decimal mark, so there it cuts a text such as "Nice; =1+1" in two. Signs that begin a
+#: list, a hashtag or an amount are left alone: only ``=`` and a call of another program count.
+_INNER_FORMULA_RE = re.compile(
+    r"([;\t\r\n]\s*)(?=[=\uff1d]\s*[\w\"'(+\-@$\[{]|[+\-@\uff0b\uff0d\uff20][^;\t\r\n]*\w\|\S)"
+)
 #: RFC 5545: a longer line is folded.
 _LINE_OCTETS = 75
 
@@ -28,10 +35,12 @@ def harmless(cell: str) -> str:
     """The cell with a ``'`` in front if a spreadsheet would run it.
 
     A cell that has such a mark already gets one more. So taking one away always gives the
-    text back.
+    text back. A formula further inside gets a mark of its own.
     """
     text = cell.lstrip("'")
     risky = text.startswith(_CONTROLS) or text.lstrip().startswith(_FORMULA)
+    start = len(cell) - len(cell.lstrip())
+    cell = cell[:start] + _INNER_FORMULA_RE.sub(r"\1'", cell[start:])
     return f"'{cell}" if risky else cell
 
 
