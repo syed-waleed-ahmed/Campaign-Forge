@@ -23,7 +23,7 @@ Every agent of the library: what it returns, what it reads, and the rules it kee
 id                 snake_case, unique, stable          e.g. "ad_copy"
 name, description  catalog metadata
 version            semantic version of the agent
-prompt_version     raised on every prompt change
+prompt_version     raised on every prompt change; a test compares the prompts
 category           research | strategy | content | seo | creative | analytics | quality | synthesis
 capabilities       tags shown in the catalog
 inputs             named artifact kinds, required or optional
