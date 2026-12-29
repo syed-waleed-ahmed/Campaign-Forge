@@ -331,4 +331,4 @@ def test_the_answer_is_for_the_user_and_not_in_the_language_of_the_texts(
     _, prompt = _ask(platform, _generated(platform, language="it"))
     brief, _, ending = prompt.partition(QUESTION_MARK)
     assert "\nlanguage: it\n" in brief and LANGUAGE_RULE in ending
-    assert "language of this last message, even if" in LANGUAGE_RULE and "brief" in LANGUAGE_RULE
+    assert "of this last message alone" in LANGUAGE_RULE and "the brief" in LANGUAGE_RULE

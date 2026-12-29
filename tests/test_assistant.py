@@ -1008,14 +1008,16 @@ def test_the_conversation_is_told_and_then_summed_up(
 def test_every_answer_is_asked_for_in_the_language_of_the_last_message(
     platform: Platform, view: CampaignView
 ) -> None:
-    """In a live run, an English question after a German one was answered in German."""
+    """In a live run, an English question after a German one was answered in German. The model
+    has to name the language before it answers: to be told the rule alone was not enough."""
     provider = _script(platform, answer="Das steht nicht in den Daten.", summary="Nichts.")
     questions = ["How many people bought it?", "Wie viele Leute haben schon gekauft?"]
     for question in [*questions, *questions, "Make the goal more precise."]:
         _ask(platform, view, question)
         before, _, after = _prompt(provider).partition(f"{QUESTION_MARK}\n")
         # Only the shape of the answer stands between the rule and the end of the prompt.
-        asked = f"{question}\n\nReturn ONLY a JSON object of this shape. {LANGUAGE_RULE}\n{{"
+        asked = f"{question}\n\nReturn ONLY a JSON object of this shape. {LANGUAGE_RULE}\n"
+        asked += '{"language": "...", "answer": "..."'
         assert after.startswith(asked) and after.count("\n") == 3
         assert "language of" not in before.partition("\nRules:\n")[2], "one rule, in one place"
     assert "Assistant: Das steht nicht in den Daten." in before
