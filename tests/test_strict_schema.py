@@ -52,7 +52,6 @@ WAYS = {
     "FactCheckVerdicts": "schema",
     "FunnelPlan": "schema",
     "GrowthBacklog": "schema",
-    "JudgeVerdict": "json",  # its keys are the criteria of a rubric
     "KeywordPlan": "schema",
     "LandingPage": "schema",
     "MarketResearch": "schema",
@@ -78,11 +77,7 @@ WAYS = {
 @pytest.fixture(scope="module")
 def contracts() -> dict[str, type[BaseModel]]:
     """Every contract that a workflow, the planner or an agent of the library asks for."""
-    from campaign_forge.agents.library import JudgeVerdict
-
-    found: dict[str, type[BaseModel]] = {
-        m.__name__: m for m in (PlanProposal, JudgeVerdict, *_output_models())
-    }
+    found: dict[str, type[BaseModel]] = {m.__name__: m for m in (PlanProposal, *_output_models())}
     for info in BUILTIN_TEMPLATES.values():
         engine = simulated_engine()
         definition = info.build()

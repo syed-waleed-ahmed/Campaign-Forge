@@ -267,6 +267,13 @@ def run_workflow_entry(engine: WorkflowEngine, template_id: str, entry: dict[str
                     ),
                 )
             )
+        elif (
+            state.review_score is None
+            and state.status is StepStatus.SUCCEEDED
+            and record.definition.step(step_id).review
+        ):
+            detail = state.detail or "not reviewed"
+            checks.append(Check(f"{step_id}.review", False, critical=False, detail=detail))
     return Score(
         id=entry["id"],
         category=category,
