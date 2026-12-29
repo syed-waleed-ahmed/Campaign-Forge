@@ -33,7 +33,7 @@ from ..schemas import (
     seo_checks,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITHOUT_STYLE,
     KEYWORDS,
     OPTIONAL_KEYWORDS,
     OPTIONAL_SOURCES,
@@ -56,7 +56,7 @@ class KeywordResearchAgent(StructuredAgent):
         "Seed keywords, search intent and topic clusters. Volumes only from your CSV, never "
         "invented.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
         output_kind=KEYWORDS_KIND,
         capabilities=("keyword_research", "keyword_clustering", "search_intent"),
         rubric=("on_brief", "relevance", "coverage"),
@@ -108,7 +108,7 @@ class SeoContentPlannerAgent(StructuredAgent):
         "SEO content planner",
         "Content briefs with outlines and internal links, scheduled one per week by code.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF, KEYWORDS),
+        inputs=(BRIEF_WITHOUT_STYLE, KEYWORDS),
         output_kind=SEO_PLAN_KIND,
         capabilities=("seo_content_planning", "content_calendar"),
         rubric=("on_brief", "coverage", "actionability"),

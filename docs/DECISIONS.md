@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +601,25 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-051 A new run of a campaign takes over the steps that still hold
+
+- **Context.** Every run of a campaign started from nothing. A full campaign is 14 model calls, and a free Groq project has 100 a day per model. A new email, a new tone and another channel all cost the same 14 calls, although most of the work before them did not depend on the change. The engine could already tell for a resume whether a finished step still holds, but by the ids of its inputs, which are new in every run, and with the whole brief as input of every agent.
+- **Decision.**
+  - **A fingerprint is about content.** It covers the agent and its critic (id, version and prompt version), the review settings, and what the inputs say: their data, claims and evidence. Ids, times and token counts are not in it.
+  - **An agent declares which fields of the brief it reads** (`InputSpec.fields`), and the engine passes it no others. A field that is read without being declared raises an error and fails the step, so a wrong declaration cannot show an old text as current. An agent that declares nothing gets the whole brief, and every change of the brief then counts; this is so for plugins and for the 1.x agents. A test lists, for every agent, the fields it leaves out on purpose, so a new field of the brief needs a decision for each agent.
+  - A critic that declares its fields sees of them only those that the writer had. Otherwise another channel would make the critic, and with it the text, run again, and a writer would be judged on something it was never told.
+  - **A new run needs more than a resume.** It also compares provider, model, temperature, answer length and research tools (`reuse_key`), for the agent and its critic: a person who changes the model wants to see what the new one writes. So nothing simulated is taken into a real run. A resume does not compare them: after an exhausted quota, another provider is the usual way to go on, and finished steps must not be paid for twice.
+  - **What is taken over is decided before the first step**, and a step after one that runs always runs. If its new input came out the same by chance, that call is wasted. In return the plan and the run make the same decision, and the number of calls that a person approves is the number that is used.
+  - A result is not taken over if parts of it had to be left out (ADR-039), unless a person has edited it since; if a fallback answered it with simulated text; or if it no longer meets the contract of its kind. A review score below the threshold does not count against it: the step was accepted, and "write again" is one click.
+  - The record of the new run holds the results it took over, each with the run that made it. It stands alone when the earlier run is deleted. Calls and tokens count only what this run used.
+  - **Later steps read a text as people left it.** Somebody who corrects a price in the core copy does not want the old price in the next ads. The consequence is honest and visible: after an edit, the plan shows that the texts made from it would be written again.
+  - Going back to an earlier brief brings back its texts, with the edits people made of them, as new versions and without a model call. For this a campaign looks at its last 10 runs.
+  - One text can be written again. Then only its step runs, and before it only what no longer holds. The others are taken over or left out, so a new email costs one call.
+  - A text is marked as outdated only if the brief changed in a field that it depends on, through all steps before it. Before, any change of the brief marked every text, also those that the plan would keep.
+  - **Runs saved before this change keep the old fingerprint for their whole life** (`fingerprint_format` 1), and resume with it. A record written by the code before this change is a test case. Their steps are not taken into new runs, because nothing says with which model they were made.
+- **Consequences.**
+  - Measured with the offline demo on a full campaign of 14 calls: another tone 8, other channels 6, one email 1, nothing changed 0. Product, audience or goal: all 14, because the research depends on them.
+  - The research agents no longer see the tone and the channels, and the copywriter and the email writer no longer see the channels, in every interface. Their prompts are shorter by those lines. `prompt_version` was not raised for this, because it is part of the old fingerprint: paused runs would have repeated their steps.
+  - Raising `prompt_version` when a prompt changes is now more than a note in the artifact: without it, a campaign keeps the text of the old prompt until somebody asks for everything again.
+  - `/api/v1`, the command line and the Streamlit app start every run from nothing, as before.

@@ -274,6 +274,7 @@ def test_one_ad_over_the_limit_does_not_lose_the_others() -> None:
     assert "headline is 31 characters; the limit is 30" in pack.left_out[0]
     assert "z" * 31 in pack.to_markdown()
     assert any("1 left out" in note for note in output.notes)
+    assert not output.complete  # so the next run of a campaign asks for the ads again
     assert len(fake.requests) == 2  # the model was asked to shorten it first
 
 

@@ -1,0 +1,1186 @@
+{
+  "run_id": "run-before-reuse",
+  "scope": {
+    "org_id": "local",
+    "user_id": "local"
+  },
+  "definition": {
+    "id": "full-campaign",
+    "name": "Full campaign",
+    "version": "1.0.0",
+    "description": "Audience and market research, positioning, a channel plan, reviewed core copy and ads, a social calendar, an email sequence (when email is a channel), visual concepts, a brand check (when a brand is given), and a final report with every deliverable.",
+    "inputs": {
+      "brief": "input.brief@1"
+    },
+    "optional_inputs": {
+      "sources": "input.sources@1",
+      "brand": "brand.profile@1"
+    },
+    "steps": [
+      {
+        "id": "audience",
+        "agent": "audience_research",
+        "inputs": {
+          "brief": "input:brief",
+          "sources": "input:sources"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      },
+      {
+        "id": "market",
+        "agent": "market_research",
+        "inputs": {
+          "brief": "input:brief",
+          "sources": "input:sources"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      },
+      {
+        "id": "positioning",
+        "agent": "positioning",
+        "inputs": {
+          "brief": "input:brief",
+          "audience": "step:audience",
+          "market": "step:market"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      },
+      {
+        "id": "strategy",
+        "agent": "marketing_strategist",
+        "inputs": {
+          "brief": "input:brief",
+          "positioning": "step:positioning",
+          "audience": "step:audience"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      },
+      {
+        "id": "copy",
+        "agent": "copywriter",
+        "inputs": {
+          "brief": "input:brief",
+          "positioning": "step:positioning",
+          "audience": "step:audience",
+          "brand": "input:brand"
+        },
+        "after": [],
+        "when": [],
+        "review": {
+          "critic": "critic",
+          "threshold": 0.7,
+          "max_revisions": 1
+        },
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      },
+      {
+        "id": "ads",
+        "agent": "ad_copy",
+        "inputs": {
+          "brief": "input:brief",
+          "copy": "step:copy",
+          "positioning": "step:positioning",
+          "brand": "input:brand"
+        },
+        "after": [],
+        "when": [],
+        "review": {
+          "critic": "critic",
+          "threshold": 0.7,
+          "max_revisions": 1
+        },
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": true,
+        "enabled": true
+      },
+      {
+        "id": "social",
+        "agent": "social_media",
+        "inputs": {
+          "brief": "input:brief",
+          "copy": "step:copy",
+          "positioning": "step:positioning",
+          "brand": "input:brand"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": true,
+        "enabled": true
+      },
+      {
+        "id": "email",
+        "agent": "email_marketing",
+        "inputs": {
+          "brief": "input:brief",
+          "copy": "step:copy",
+          "audience": "step:audience",
+          "brand": "input:brand"
+        },
+        "after": [],
+        "when": [
+          {
+            "source": "input:brief",
+            "path": "channels",
+            "op": "contains",
+            "value": "email"
+          }
+        ],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": true,
+        "enabled": true
+      },
+      {
+        "id": "visuals",
+        "agent": "art_director",
+        "inputs": {
+          "brief": "input:brief",
+          "copy": "step:copy",
+          "positioning": "step:positioning",
+          "brand": "input:brand"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": true,
+        "enabled": true
+      },
+      {
+        "id": "brand_check",
+        "agent": "brand_consistency",
+        "inputs": {
+          "brand": "input:brand",
+          "copy": "step:copy",
+          "ads": "step:ads",
+          "social": "step:social",
+          "email": "step:email"
+        },
+        "after": [],
+        "when": [
+          {
+            "source": "input:brand",
+            "path": "",
+            "op": "exists",
+            "value": null
+          }
+        ],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": true,
+        "enabled": true
+      },
+      {
+        "id": "report",
+        "agent": "campaign_reporter",
+        "inputs": {
+          "brief": "input:brief",
+          "audience": "step:audience",
+          "market": "step:market",
+          "positioning": "step:positioning",
+          "plan": "step:strategy",
+          "copy": "step:copy",
+          "ads": "step:ads",
+          "social": "step:social",
+          "email": "step:email",
+          "visuals": "step:visuals",
+          "brand": "input:brand",
+          "brand_check": "step:brand_check"
+        },
+        "after": [],
+        "when": [],
+        "review": null,
+        "approval": false,
+        "retries": 0,
+        "timeout_s": null,
+        "optional": false,
+        "enabled": true
+      }
+    ],
+    "outputs": {
+      "report": "step:report",
+      "plan": "step:strategy",
+      "copy": "step:copy",
+      "ads": "step:ads",
+      "social": "step:social",
+      "email": "step:email",
+      "visuals": "step:visuals",
+      "brand_check": "step:brand_check"
+    },
+    "limits": {
+      "max_llm_calls": 40,
+      "max_total_tokens": 150000,
+      "max_wall_seconds": 3600.0,
+      "max_revisions": 10,
+      "max_repairs": 10,
+      "max_tool_calls": 20
+    },
+    "max_parallel": 2
+  },
+  "status": "paused",
+  "status_reason": "rate limited",
+  "resume_after": 30.0,
+  "limits": {
+    "max_llm_calls": 40,
+    "max_total_tokens": 150000,
+    "max_wall_seconds": 3600.0,
+    "max_revisions": 10,
+    "max_repairs": 10,
+    "max_tool_calls": 20
+  },
+  "overrides": {},
+  "inputs": {
+    "brief": {
+      "id": "art-a1312b707d33",
+      "kind": "input.brief@1",
+      "data": {
+        "product_name": "EcoSip Reusable Bottle",
+        "product_description": "An insulated bottle that keeps drinks cold for 24 hours.",
+        "target_audience": "commuters who drink cold water all day",
+        "goal": "drive summer sales",
+        "tone": "fresh, practical",
+        "channels": [
+          "instagram",
+          "email"
+        ]
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "user",
+        "agent_version": "0",
+        "prompt_version": "0",
+        "provider": null,
+        "model": null,
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:22.989753Z"
+    }
+  },
+  "steps": {
+    "audience": {
+      "step_id": "audience",
+      "agent": "audience_research",
+      "status": "succeeded",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": "art-54615121e463",
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": "a371f87ab99def0c",
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [
+        "evidence mode: 2 source(s) available",
+        "3 findings: 1 cite evidence, 1 are model assumptions",
+        "1 source(s) cited in the findings"
+      ],
+      "started_at": "2026-12-29T05:21:22.998728Z",
+      "finished_at": "2026-12-29T05:21:23.000739Z"
+    },
+    "market": {
+      "step_id": "market",
+      "agent": "market_research",
+      "status": "succeeded",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": "art-b2c50d7e5a4c",
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": "0a72125a1e5028e7",
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [
+        "evidence mode: 2 source(s) available",
+        "3 findings: 1 cite evidence, 2 are model assumptions",
+        "1 source(s) cited in the findings"
+      ],
+      "started_at": "2026-12-29T05:21:23.000739Z",
+      "finished_at": "2026-12-29T05:21:23.009124Z"
+    },
+    "positioning": {
+      "step_id": "positioning",
+      "agent": "positioning",
+      "status": "succeeded",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": "art-90cbf0025d1d",
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": "f34df52bc03157a7",
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": "2026-12-29T05:21:23.010736Z",
+      "finished_at": "2026-12-29T05:21:23.010736Z"
+    },
+    "strategy": {
+      "step_id": "strategy",
+      "agent": "marketing_strategist",
+      "status": "succeeded",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": "art-edb4ea7133ca",
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": "20aa530432d00699",
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [
+        "effort shares computed from weights: instagram 50%, email 50%"
+      ],
+      "started_at": "2026-12-29T05:21:23.010736Z",
+      "finished_at": "2026-12-29T05:21:23.021515Z"
+    },
+    "copy": {
+      "step_id": "copy",
+      "agent": "copywriter",
+      "status": "succeeded",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": "art-bf0eee70e925",
+      "review_artifact_id": "art-d83c890b3886",
+      "review_score": 0.75,
+      "input_fingerprint": "d0632c6ee2e1ea12",
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [
+        "review: rubric 0.75; 0 critical check failure(s)"
+      ],
+      "started_at": "2026-12-29T05:21:23.010736Z",
+      "finished_at": "2026-12-29T05:21:23.021515Z"
+    },
+    "ads": {
+      "step_id": "ads",
+      "agent": "ad_copy",
+      "status": "pending",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": "paused: RateLimitedError: Rate limit reached.",
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    },
+    "social": {
+      "step_id": "social",
+      "agent": "social_media",
+      "status": "pending",
+      "attempts": 1,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": "paused: RateLimitedError: Rate limit reached.",
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    },
+    "email": {
+      "step_id": "email",
+      "agent": "email_marketing",
+      "status": "pending",
+      "attempts": 0,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    },
+    "visuals": {
+      "step_id": "visuals",
+      "agent": "art_director",
+      "status": "pending",
+      "attempts": 0,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    },
+    "brand_check": {
+      "step_id": "brand_check",
+      "agent": "brand_consistency",
+      "status": "pending",
+      "attempts": 0,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    },
+    "report": {
+      "step_id": "report",
+      "agent": "campaign_reporter",
+      "status": "pending",
+      "attempts": 0,
+      "revisions": 0,
+      "artifact_id": null,
+      "review_artifact_id": null,
+      "review_score": null,
+      "input_fingerprint": null,
+      "skip_reason": null,
+      "detail": null,
+      "error": null,
+      "error_type": null,
+      "notes": [],
+      "started_at": null,
+      "finished_at": null
+    }
+  },
+  "artifacts": {
+    "art-54615121e463": {
+      "id": "art-54615121e463",
+      "kind": "research.audience@1",
+      "data": {
+        "summary": "Busy buyers who want EcoSip Reusable Bottle to make a daily routine simpler.",
+        "personas": [
+          {
+            "name": "Practical planner",
+            "description": "Researches before buying and expects EcoSip Reusable Bottle to last.",
+            "motivations": [
+              "save time",
+              "buy once, buy well"
+            ],
+            "pain_points": [
+              "unreliable products",
+              "too much choice"
+            ],
+            "objections": [
+              "price"
+            ],
+            "preferred_channels": [
+              "instagram",
+              "email"
+            ]
+          }
+        ],
+        "insights": [
+          {
+            "statement": "The brief positions EcoSip Reusable Bottle for this audience.",
+            "basis": "user_provided",
+            "evidence_ids": []
+          },
+          {
+            "statement": "Buyers in this category value durability and convenience.",
+            "basis": "external_source",
+            "evidence_ids": [
+              "ev-7679523b2939"
+            ]
+          },
+          {
+            "statement": "Buyers in this category respond to proof of durability.",
+            "basis": "model_assumption",
+            "evidence_ids": []
+          }
+        ]
+      },
+      "claims": [
+        {
+          "statement": "The brief positions EcoSip Reusable Bottle for this audience.",
+          "basis": "user_provided",
+          "evidence_ids": []
+        },
+        {
+          "statement": "Buyers in this category value durability and convenience.",
+          "basis": "external_source",
+          "evidence_ids": [
+            "ev-7679523b2939"
+          ]
+        },
+        {
+          "statement": "Buyers in this category respond to proof of durability.",
+          "basis": "model_assumption",
+          "evidence_ids": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "ev-7679523b2939",
+          "source": "offline://reference/bc530faf/1",
+          "title": "Simulated reference 1: EcoSip Reusable Bottle market",
+          "excerpt": "Simulated background on EcoSip Reusable Bottle market. Buyers in this category value durability and convenience. RivalCo is a well-known alternative that competes mainly on price.",
+          "retrieved_at": "2026-12-29T05:21:22.998728Z",
+          "content_sha256": "3aeb2dec1ac668d97b4588ef1cfad81f58541df9dfb2fb9a9b93fceb6d22a27c"
+        }
+      ],
+      "produced_by": {
+        "agent_id": "audience_research",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 326,
+        "completion_tokens": 85,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.000739Z"
+    },
+    "art-b2c50d7e5a4c": {
+      "id": "art-b2c50d7e5a4c",
+      "kind": "research.market@1",
+      "data": {
+        "category_summary": "EcoSip Reusable Bottle competes in a crowded, quality-led category.",
+        "trends": [
+          {
+            "statement": "Shoppers in this category value durability and convenience.",
+            "basis": "external_source",
+            "evidence_ids": [
+              "ev-7679523b2939"
+            ]
+          },
+          {
+            "statement": "Shoppers increasingly favour products that last longer.",
+            "basis": "model_assumption",
+            "evidence_ids": []
+          }
+        ],
+        "competitor_angles": [
+          {
+            "statement": "Competitors tend to lead with price promotions.",
+            "basis": "model_assumption",
+            "evidence_ids": []
+          }
+        ],
+        "positioning_angles": [
+          "durability",
+          "everyday convenience",
+          "honest value"
+        ]
+      },
+      "claims": [
+        {
+          "statement": "Shoppers in this category value durability and convenience.",
+          "basis": "external_source",
+          "evidence_ids": [
+            "ev-7679523b2939"
+          ]
+        },
+        {
+          "statement": "Shoppers increasingly favour products that last longer.",
+          "basis": "model_assumption",
+          "evidence_ids": []
+        },
+        {
+          "statement": "Competitors tend to lead with price promotions.",
+          "basis": "model_assumption",
+          "evidence_ids": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "ev-7679523b2939",
+          "source": "offline://reference/bc530faf/1",
+          "title": "Simulated reference 1: EcoSip Reusable Bottle market",
+          "excerpt": "Simulated background on EcoSip Reusable Bottle market. Buyers in this category value durability and convenience. RivalCo is a well-known alternative that competes mainly on price.",
+          "retrieved_at": "2026-12-29T05:21:23.000739Z",
+          "content_sha256": "3aeb2dec1ac668d97b4588ef1cfad81f58541df9dfb2fb9a9b93fceb6d22a27c"
+        }
+      ],
+      "produced_by": {
+        "agent_id": "market_research",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 331,
+        "completion_tokens": 51,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.005445Z"
+    },
+    "art-90cbf0025d1d": {
+      "id": "art-90cbf0025d1d",
+      "kind": "strategy.positioning@1",
+      "data": {
+        "positioning_statement": "For busy people who value reliability, EcoSip Reusable Bottle is the everyday essential that just works, unlike disposable alternatives.",
+        "value_propositions": [
+          "Lasts for years",
+          "Simple to use every day"
+        ],
+        "messaging_pillars": [
+          {
+            "name": "Reliability",
+            "message": "Built to last.",
+            "proof_points_needed": []
+          },
+          {
+            "name": "Ease",
+            "message": "Fits any routine.",
+            "proof_points_needed": []
+          }
+        ],
+        "benefit_ladder": [
+          {
+            "feature": "Durable build",
+            "benefit": "Fewer replacements",
+            "emotional_payoff": "Peace of mind"
+          }
+        ],
+        "differentiators": [
+          "Designed for daily use"
+        ]
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "positioning",
+        "agent_version": "1.0.0",
+        "prompt_version": "1",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 349,
+        "completion_tokens": 62,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.010736Z"
+    },
+    "art-edb4ea7133ca": {
+      "id": "art-edb4ea7133ca",
+      "kind": "strategy.plan@1",
+      "data": {
+        "objectives": [
+          "Grow awareness of EcoSip Reusable Bottle"
+        ],
+        "kpis": [
+          "reach",
+          "conversion rate"
+        ],
+        "channels": [
+          {
+            "channel": "instagram",
+            "role": "Drive awareness and action",
+            "weight": 5,
+            "kpis": [
+              "clicks"
+            ],
+            "share_percent": 50
+          },
+          {
+            "channel": "email",
+            "role": "Drive awareness and action",
+            "weight": 5,
+            "kpis": [
+              "clicks"
+            ],
+            "share_percent": 50
+          }
+        ],
+        "phases": [
+          {
+            "name": "Launch",
+            "weeks": 2,
+            "focus": "Awareness",
+            "activities": [
+              "Announce"
+            ]
+          },
+          {
+            "name": "Sustain",
+            "weeks": 2,
+            "focus": "Conversion",
+            "activities": [
+              "Retarget"
+            ]
+          }
+        ]
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "marketing_strategist",
+        "agent_version": "1.0.0",
+        "prompt_version": "1",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 349,
+        "completion_tokens": 51,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.010736Z"
+    },
+    "art-bf0eee70e925": {
+      "id": "art-bf0eee70e925",
+      "kind": "content.core_copy@1",
+      "data": {
+        "tagline": "EcoSip Reusable Bottle: made to last",
+        "primary_message": "EcoSip Reusable Bottle keeps up with your day, every day, for years.",
+        "headlines": [
+          "Meet EcoSip Reusable Bottle",
+          "Built for every day",
+          "Buy once, use for years"
+        ],
+        "body_copy": "EcoSip Reusable Bottle is designed for people who want things that simply work.",
+        "call_to_action": "Get EcoSip Reusable Bottle today"
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "copywriter",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 335,
+        "completion_tokens": 54,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.010736Z"
+    },
+    "art-d83c890b3886": {
+      "id": "art-d83c890b3886",
+      "kind": "quality.review@1",
+      "data": {
+        "score": 0.75,
+        "summary": "Solid, on-brief work.",
+        "issues": [],
+        "instructions": "Keep the strongest headline first."
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "critic",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null
+      },
+      "usage": {
+        "prompt_tokens": 267,
+        "completion_tokens": 43,
+        "complete": true
+      },
+      "created_at": "2026-12-29T05:21:23.010736Z"
+    }
+  },
+  "usage": {
+    "prompt_tokens": 2288,
+    "completion_tokens": 356,
+    "complete": true
+  },
+  "llm_calls": 10,
+  "events": [
+    {
+      "type": "run_started",
+      "run_id": "run-before-reuse",
+      "step_id": null,
+      "message": "Started full-campaign@1.0.0",
+      "data": {},
+      "timestamp": "2026-12-29T05:21:22.989753Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "audience",
+      "message": "audience: Audience research",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:22.998728Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "audience",
+      "message": "audience_research: fake/fake-model",
+      "data": {
+        "agent": "audience_research",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 166,
+        "completion_tokens": 5,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:22.998728Z"
+    },
+    {
+      "type": "tool_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "audience",
+      "message": "audience_research: offline_search returned 2 result(s)",
+      "data": {
+        "agent": "audience_research",
+        "tool": "offline_search",
+        "results": 2
+      },
+      "timestamp": "2026-12-29T05:21:22.998728Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "audience",
+      "message": "audience_research: fake/fake-model",
+      "data": {
+        "agent": "audience_research",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 326,
+        "completion_tokens": 85,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "market",
+      "message": "market: Market research",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "market",
+      "message": "market_research: fake/fake-model",
+      "data": {
+        "agent": "market_research",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 165,
+        "completion_tokens": 5,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "step_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "audience",
+      "message": "audience succeeded",
+      "data": {
+        "status": "succeeded"
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "tool_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "market",
+      "message": "market_research: offline_search returned 2 result(s)",
+      "data": {
+        "agent": "market_research",
+        "tool": "offline_search",
+        "results": 2
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "market",
+      "message": "market_research: fake/fake-model",
+      "data": {
+        "agent": "market_research",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 331,
+        "completion_tokens": 51,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.000739Z"
+    },
+    {
+      "type": "step_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "market",
+      "message": "market succeeded",
+      "data": {
+        "status": "succeeded"
+      },
+      "timestamp": "2026-12-29T05:21:23.009124Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "positioning",
+      "message": "positioning: Positioning",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "positioning",
+      "message": "positioning: fake/fake-model",
+      "data": {
+        "agent": "positioning",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 349,
+        "completion_tokens": 62,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "step_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "positioning",
+      "message": "positioning succeeded",
+      "data": {
+        "status": "succeeded"
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "strategy",
+      "message": "strategy: Marketing strategist",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "copy",
+      "message": "copy: Copywriter",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "strategy",
+      "message": "marketing_strategist: fake/fake-model",
+      "data": {
+        "agent": "marketing_strategist",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 349,
+        "completion_tokens": 51,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "copy",
+      "message": "copywriter: fake/fake-model",
+      "data": {
+        "agent": "copywriter",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 335,
+        "completion_tokens": 54,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "llm_call_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "copy",
+      "message": "critic: fake/fake-model",
+      "data": {
+        "agent": "critic",
+        "provider": "fake",
+        "model": "fake-model",
+        "prompt_tokens": 267,
+        "completion_tokens": 43,
+        "usage_complete": true,
+        "latency_s": 0.0,
+        "attempts": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.010736Z"
+    },
+    {
+      "type": "step_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "strategy",
+      "message": "strategy succeeded",
+      "data": {
+        "status": "succeeded"
+      },
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "step_finished",
+      "run_id": "run-before-reuse",
+      "step_id": "copy",
+      "message": "copy succeeded",
+      "data": {
+        "status": "succeeded"
+      },
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "ads",
+      "message": "ads: Ad copy",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "step_started",
+      "run_id": "run-before-reuse",
+      "step_id": "social",
+      "message": "social: Social media",
+      "data": {
+        "attempt": 1
+      },
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "warning",
+      "run_id": "run-before-reuse",
+      "step_id": "ads",
+      "message": "ads paused: Rate limit reached.",
+      "data": {},
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "warning",
+      "run_id": "run-before-reuse",
+      "step_id": "social",
+      "message": "social paused: Rate limit reached.",
+      "data": {},
+      "timestamp": "2026-12-29T05:21:23.021515Z"
+    },
+    {
+      "type": "run_finished",
+      "run_id": "run-before-reuse",
+      "step_id": null,
+      "message": "Run paused: rate limited",
+      "data": {
+        "status": "paused"
+      },
+      "timestamp": "2026-12-29T05:21:23.032755Z"
+    }
+  ],
+  "created_at": "2026-12-29T05:21:22.989753Z",
+  "updated_at": "2026-12-29T05:21:23.032755Z"
+}

@@ -25,7 +25,6 @@ from ...domain.artifacts import Artifact
 from ...domain.provenance import Basis, Evidence
 from ...domain.review import REVIEW_KIND, REVIEW_SUBJECT_INPUT, ReviewResult
 from ...evaluation.checks import check_artifact, critical_failures, rubric_for
-from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
@@ -42,6 +41,7 @@ from .common import (
     OPTIONAL_BRAND,
     OPTIONAL_BRIEF,
     agent_output,
+    brief_of,
     digest,
     fit_texts,
     framed_brand,
@@ -99,7 +99,7 @@ class CriticAgent:
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         subject = inputs[REVIEW_SUBJECT_INPUT]
-        brief = inputs["brief"].as_model(CampaignBrief) if "brief" in inputs else None
+        brief = brief_of(inputs) if "brief" in inputs else None
         checks = check_artifact(subject, brief)
         failures = critical_failures(checks)
         criteria = rubric_for(subject.kind)

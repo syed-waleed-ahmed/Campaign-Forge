@@ -114,7 +114,7 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 | Field | Purpose |
 | --- | --- |
 | `id`, `name`, `description`, `version`, `category`, `capabilities` | Identity and catalog metadata |
-| `inputs`, `output_kind` | Named required and optional artifact kinds, and the kind it returns |
+| `inputs`, `output_kind` | Named required and optional artifact kinds, and the kind it returns. `fields` of an input names the parts that the agent reads: it gets no others (ADR-051). |
 | `prompt_version` | Recorded with every artifact |
 | `allowed_tools` | Tool allowlist; the run context refuses any other tool |
 | `model_class`, `provider` | `small`, `standard` or `strong`, and an optional preferred provider |
@@ -177,7 +177,8 @@ The engine keeps these rules:
 5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, or an exhausted budget pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
 6. **Approval gates.** A step marked `approval` waits for a person, who can approve or edit its output, or reject it, which cancels the run. Other branches carry on meanwhile.
 7. **Cooperative cancellation.** A token is checked before each step and each provider call. Requests in flight are bounded by the request timeout. A step that exceeds its own timeout is abandoned: its token is set, and its thread ends at its next model call.
-8. **Idempotent resume.** A step's result is keyed by a fingerprint of its definition, the agent's version and its input artifacts. A resume reuses matching results and runs only what changed, failed or never ran.
+8. **Idempotent resume.** A step's result is keyed by a fingerprint of the agent, its critic and what its inputs say. A resume reuses matching results and runs only what changed, failed or never ran.
+9. **Reuse.** A new run can take over finished steps of earlier runs (`Reuse`): those with the same fingerprint, the same models and the same research tools, as long as nothing before them runs again. This is decided before the first step, so it can be shown and counted before anyone approves the run. The record marks each such step with the run that made it (`reused_from`). It can also be asked for one step only, with what that step needs. Runs start from nothing unless a caller asks for reuse; campaigns do (ADR-051).
 
 Only the main loop changes the run record. Worker threads run agents and return results. See ADR-022.
 
