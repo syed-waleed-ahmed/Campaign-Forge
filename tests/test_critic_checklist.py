@@ -187,7 +187,7 @@ def test_a_failed_question_reaches_the_writer_with_its_quote_and_reason() -> Non
     assert review.score == MUST_CAP
     assert review.summary == "5 of 6 questions answered with yes."
     [issue] = review.issues
-    assert issue.startswith("Is every feature, price,")
+    assert issue.startswith("Is every property, price,")
     assert issue.endswith('? "for only 9 euros" The brief has no price.')
     assert review.instructions == "Remove the price."
     assert output.notes[:2] == (f"{review.summary} 0 critical check failure(s).", issue)
@@ -208,7 +208,7 @@ def test_an_answer_that_does_not_count_is_noted() -> None:
     review, output, _ = _review(_answers(q1={"answer": "no", "quote": "half price today only"}))
     assert review.score == 1.0 and not review.issues
     assert review.checklist[0].passed is None
-    assert "- not counted: Is every feature" in review.to_markdown()
+    assert "- not counted: Is every property" in review.to_markdown()
     assert any(note.startswith("1 question(s) not counted") for note in output.notes)
 
 
