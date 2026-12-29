@@ -145,6 +145,12 @@ def test_profile_detection_from_base_url() -> None:
     assert profile_for_base_url("https://llm.internal.example/v1") is None
 
 
+def test_custom_profile_does_not_show_the_password_of_its_address() -> None:
+    profile = custom_profile("https://user:hunter2-secret@llm.internal.example:8443/v1")
+    assert profile.display_name == "Custom endpoint (llm.internal.example:8443)"
+    assert custom_profile("not an address").display_name == "Custom endpoint"
+
+
 def test_custom_profile_is_not_free_eligible() -> None:
     profile = custom_profile("https://llm.internal.example/v1")
     assert profile.name == "custom"

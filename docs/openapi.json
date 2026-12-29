@@ -5412,6 +5412,492 @@
           }
         }
       }
+    },
+    "/api/v2/campaigns/{campaign_id}/strategy": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Strategy",
+        "description": "Audience, market, competitors and positioning from the newest run that has them.\n\nThey are read from the record of the run. The claims of each part come with their\nbasis and sources. The marketing plan is the newest version of that text.",
+        "operationId": "get_strategy_api_v2_campaigns__campaign_id__strategy_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Settings",
+        "description": "How this server is set. To change a value, edit `.env` and start it again.",
+        "operationId": "get_settings_api_v2_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/sessions": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "List Sessions",
+        "description": "The browsers that are signed in with your key, or on this computer. Newest first.",
+        "operationId": "list_sessions_api_v2_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenSession"
+                  },
+                  "type": "array",
+                  "title": "Response List Sessions Api V2 Sessions Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Sign Out Everywhere",
+        "description": "End every session of yours, also the one of this request.",
+        "operationId": "sign_out_everywhere_api_v2_sessions_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5969,6 +6455,30 @@
           "retries"
         ],
         "title": "CallInfo"
+      },
+      "CallLimits": {
+        "properties": {
+          "max_tokens": {
+            "type": "integer",
+            "title": "Max Tokens",
+            "description": "Of one answer, for agents without a value of their own."
+          },
+          "max_retries": {
+            "type": "integer",
+            "title": "Max Retries"
+          },
+          "request_timeout_s": {
+            "type": "number",
+            "title": "Request Timeout S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_tokens",
+          "max_retries",
+          "request_timeout_s"
+        ],
+        "title": "CallLimits"
       },
       "CampaignBrief": {
         "properties": {
@@ -7244,6 +7754,31 @@
         ],
         "title": "Health"
       },
+      "KeyInfo": {
+        "properties": {
+          "setting": {
+            "type": "string",
+            "title": "Setting",
+            "description": "The name of the environment variable."
+          },
+          "used_for": {
+            "type": "string",
+            "title": "Used For"
+          },
+          "is_set": {
+            "type": "boolean",
+            "title": "Is Set",
+            "description": "No part of the key is ever in an answer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "setting",
+          "used_for",
+          "is_set"
+        ],
+        "title": "KeyInfo"
+      },
       "LimitInfo": {
         "properties": {
           "max": {
@@ -7268,6 +7803,55 @@
           "recommended"
         ],
         "title": "LimitInfo"
+      },
+      "LocationInfo": {
+        "properties": {
+          "database": {
+            "type": "string",
+            "title": "Database"
+          },
+          "runs": {
+            "type": "string",
+            "title": "Runs"
+          },
+          "env_file": {
+            "type": "string",
+            "title": "Env File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "database",
+          "runs",
+          "env_file"
+        ],
+        "title": "LocationInfo"
+      },
+      "ModelUseInfo": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Agents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "agents"
+        ],
+        "title": "ModelUseInfo"
       },
       "NoteInfo": {
         "properties": {
@@ -7300,6 +7884,32 @@
           "message"
         ],
         "title": "NoteInfo"
+      },
+      "OpenSession": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "description": "The session of this request."
+          }
+        },
+        "type": "object",
+        "required": [
+          "started_at",
+          "expires_at",
+          "current"
+        ],
+        "title": "OpenSession"
       },
       "PlanInfo": {
         "properties": {
@@ -7406,6 +8016,41 @@
           "status"
         ],
         "title": "PlanStep"
+      },
+      "ProviderUseInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Its key is set, or it needs none."
+          },
+          "refused": {
+            "type": "boolean",
+            "title": "Refused",
+            "description": "Not free, so CF_FREE_ONLY refuses it."
+          },
+          "data_use_notice": {
+            "type": "string",
+            "title": "Data Use Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "display_name",
+          "ready",
+          "refused",
+          "data_use_notice"
+        ],
+        "title": "ProviderUseInfo"
       },
       "ProviderView": {
         "properties": {
@@ -7529,6 +8174,34 @@
         ],
         "title": "ReviewSpec",
         "description": "Bounded critic review of a step's output."
+      },
+      "RunBudgetInfo": {
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "title": "Workflow"
+          },
+          "max_llm_calls": {
+            "type": "integer",
+            "title": "Max Llm Calls"
+          },
+          "max_total_tokens": {
+            "type": "integer",
+            "title": "Max Total Tokens"
+          },
+          "max_wall_seconds": {
+            "type": "number",
+            "title": "Max Wall Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workflow",
+          "max_llm_calls",
+          "max_total_tokens",
+          "max_wall_seconds"
+        ],
+        "title": "RunBudgetInfo"
       },
       "RunDetail": {
         "properties": {
@@ -8418,6 +9091,29 @@
         ],
         "title": "RunStepInfo"
       },
+      "ServerLimits": {
+        "properties": {
+          "requests_per_minute": {
+            "type": "integer",
+            "title": "Requests Per Minute"
+          },
+          "run_starts_per_minute": {
+            "type": "integer",
+            "title": "Run Starts Per Minute"
+          },
+          "max_active_runs": {
+            "type": "integer",
+            "title": "Max Active Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requests_per_minute",
+          "run_starts_per_minute",
+          "max_active_runs"
+        ],
+        "title": "ServerLimits"
+      },
       "SessionInfo": {
         "properties": {
           "user": {
@@ -8464,6 +9160,104 @@
           "version"
         ],
         "title": "SessionInfo"
+      },
+      "SettingsInfo": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated"
+          },
+          "free_only": {
+            "type": "boolean",
+            "title": "Free Only"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderUseInfo"
+          },
+          "fallbacks": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderUseInfo"
+            },
+            "type": "array",
+            "title": "Fallbacks",
+            "description": "In the order they are tried."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUseInfo"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why some agents have no model."
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/KeyInfo"
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "research_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Research Tools"
+          },
+          "call_limits": {
+            "$ref": "#/components/schemas/CallLimits"
+          },
+          "server_limits": {
+            "$ref": "#/components/schemas/ServerLimits"
+          },
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/RunBudgetInfo"
+            },
+            "type": "array",
+            "title": "Budgets",
+            "description": "Where a run of each workflow stops."
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paths on the server. Only for the user of this computer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "simulated",
+          "free_only",
+          "provider",
+          "fallbacks",
+          "models",
+          "problems",
+          "keys",
+          "research_tools",
+          "call_limits",
+          "server_limits",
+          "budgets",
+          "location"
+        ],
+        "title": "SettingsInfo"
       },
       "SourceDocument": {
         "properties": {
@@ -8796,6 +9590,177 @@
           "finished_at"
         ],
         "title": "StepView"
+      },
+      "StrategyInfo": {
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StrategyRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyPartInfo"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "lost": {
+            "type": "integer",
+            "title": "Lost",
+            "description": "Later runs whose record is deleted or cannot be read."
+          },
+          "has_run": {
+            "type": "boolean",
+            "title": "Has Run"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StrategyPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "parts",
+          "lost",
+          "has_run",
+          "plan"
+        ],
+        "title": "StrategyInfo"
+      },
+      "StrategyPartInfo": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimInfo"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "step_id": {
+            "type": "string",
+            "title": "Step Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "A person changed it before approving it."
+          },
+          "html": {
+            "type": "string",
+            "title": "Html"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "sources",
+          "step_id",
+          "kind",
+          "title",
+          "edited",
+          "html"
+        ],
+        "title": "StrategyPartInfo"
+      },
+      "StrategyPlan": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "outdated": {
+            "type": "boolean",
+            "title": "Outdated"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "html": {
+            "type": "string",
+            "title": "Html"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "outdated",
+          "updated_at",
+          "html"
+        ],
+        "title": "StrategyPlan",
+        "description": "The marketing plan: a text of the campaign, so it is edited there."
+      },
+      "StrategyRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated"
+          },
+          "outdated": {
+            "type": "boolean",
+            "title": "Outdated",
+            "description": "The brief has changed since that run."
+          },
+          "newest": {
+            "type": "boolean",
+            "title": "Newest",
+            "description": "False: a later run has no findings, or not yet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "finished_at",
+          "simulated",
+          "outdated",
+          "newest"
+        ],
+        "title": "StrategyRun",
+        "description": "The run that the findings come from."
       },
       "SystemStatus": {
         "properties": {

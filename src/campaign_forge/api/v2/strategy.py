@@ -1,0 +1,105 @@
+"""``/api/v2/campaigns/{campaign_id}/strategy``: what the campaign's runs found out."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from ...domain.scope import Scope
+from ...exports import markdown_to_html
+from ...services import Platform
+from ...services.findings import readable
+from ...services.strategy import Strategy, StrategyPart
+from .runs import FindingsInfo, findings_info
+
+
+class StrategyPartInfo(FindingsInfo):
+    step_id: str
+    kind: str
+    title: str
+    edited: bool = Field(description="A person changed it before approving it.")
+    html: str
+
+
+class StrategyRun(BaseModel):
+    """The run that the findings come from."""
+
+    id: str
+    finished_at: datetime
+    simulated: bool
+    outdated: bool = Field(description="The brief has changed since that run.")
+    newest: bool = Field(description="False: a later run has no findings, or not yet.")
+
+
+class StrategyPlan(BaseModel):
+    """The marketing plan: a text of the campaign, so it is edited there."""
+
+    id: str
+    version: int
+    outdated: bool
+    updated_at: datetime
+    html: str
+
+
+class StrategyInfo(BaseModel):
+    run: StrategyRun | None
+    parts: list[StrategyPartInfo]
+    lost: int = Field(description="Later runs whose record is deleted or cannot be read.")
+    has_run: bool
+    plan: StrategyPlan | None
+
+
+def _part(part: StrategyPart) -> StrategyPartInfo:
+    return StrategyPartInfo.model_validate(
+        {
+            "step_id": part.step_id,
+            "kind": part.artifact.kind,
+            "title": part.title,
+            "edited": part.edited,
+            "html": markdown_to_html(readable(part.artifact)),
+            **findings_info(part.findings),
+        }
+    )
+
+
+def _strategy(found: Strategy) -> StrategyInfo:
+    source, plan = found.source, found.plan
+    return StrategyInfo(
+        run=source
+        and StrategyRun(
+            id=source.run_id,
+            finished_at=source.finished_at,
+            simulated=source.simulated,
+            outdated=source.outdated,
+            newest=source.newest,
+        ),
+        parts=[_part(part) for part in found.parts],
+        lost=found.lost,
+        has_run=found.has_run,
+        plan=plan
+        and StrategyPlan(
+            id=plan.item.id,
+            version=plan.version.number,
+            outdated=plan.outdated,
+            updated_at=plan.version.created_at,
+            html=markdown_to_html(readable(plan.version.artifact)),
+        ),
+    )
+
+
+def add_strategy_routes(
+    router: APIRouter, platform: Platform, caller: Callable[..., Scope]
+) -> None:
+    @router.get(
+        "/campaigns/{campaign_id}/strategy", response_model=StrategyInfo, tags=["campaigns"]
+    )
+    def get_strategy(campaign_id: str, scope: Scope = Depends(caller)) -> StrategyInfo:
+        """Audience, market, competitors and positioning from the newest run that has them.
+
+        They are read from the record of the run. The claims of each part come with their
+        basis and sources. The marketing plan is the newest version of that text.
+        """
+        return _strategy(platform.strategy.read(scope, campaign_id))

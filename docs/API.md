@@ -81,6 +81,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. | 200 |
 | `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
+| `GET /campaigns/{id}/strategy` | Audience, market, competitors and positioning from the newest run that has them, each claim with its basis and sources, and the marketing plan | 200 |
 | `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
@@ -92,6 +93,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
+- **The strategy has no store of its own.** It is read from the record of the run. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 
 ### Runs
@@ -112,9 +114,15 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 - A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
 - The numbers of a step come from the events in the record, which keeps the last 500. `events_cut` says when early ones are missing.
 
+### Settings
+
+`GET /api/v2/settings` says how the server is set: provider, fallbacks and models, which keys are set (never a part of one), the limits, and the data use notice of each provider. The folders of the data are in it for the local user only. Nothing can be changed here: edit `.env` and start the server again.
+
 ### Browser sessions
 
 `POST /api/v2/session` with an `X-API-Key` answers with a cookie that is valid for 7 days, `GET` says who is signed in, and `DELETE` ends the session. The cookie is `HttpOnly` and `SameSite=Strict`, and works only below `/api/v2`. Every request that uses it to change something also needs the header `X-CF-Client` (any value). A session ends early when its key is taken out of `CF_API_KEYS`. Programs should send a key instead.
+
+`GET /api/v2/sessions` lists your open sessions with their start and end, and `DELETE /api/v2/sessions` ends all of them.
 
 `campaign-forge serve` runs the API and the campaign app for you alone, on 127.0.0.1 and without a key. It prints a link that signs in one browser.
 

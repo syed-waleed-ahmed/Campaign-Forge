@@ -246,9 +246,10 @@ def profile_for_base_url(base_url: str) -> ProviderProfile | None:
 
 def custom_profile(base_url: str) -> ProviderProfile:
     """A profile for an unrecognised endpoint. Its cost is unknown, so it is not free-eligible."""
+    host = urlsplit(base_url).netloc.rpartition("@")[2]  # without a name and a password
     return ProviderProfile(
         name="custom",
-        display_name=f"Custom endpoint ({urlsplit(base_url).netloc or base_url})",
+        display_name=f"Custom endpoint ({host})" if host else "Custom endpoint",
         base_url=base_url,
         api_key_field=None,
         free_tier=False,

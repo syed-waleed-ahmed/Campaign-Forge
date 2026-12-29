@@ -94,8 +94,9 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 - **Browser sessions.** The campaign app exchanges the key for a cookie, so no script can read either of them later.
   - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it.
   - A change with the cookie also needs the header `X-CF-Client`, which another site cannot send. There is no CORS.
-  - A session ends when the user signs out, or when its key leaves `CF_API_KEYS`.
+  - A session ends when the user signs out, there or everywhere (`DELETE /api/v2/sessions`), or when its key leaves `CF_API_KEYS`.
   - A wrong key at the sign-in counts for the limit on wrong keys.
+- **The settings page** (`/api/v2/settings`) says whether a key is set, and nothing else about it. Paths on the server are for its local user only.
 - **`campaign-forge serve`** has no key. It listens on 127.0.0.1 only, and prints a link that signs in one browser, once. Anyone who can use your account on the computer could also read the files directly.
 - **The app's pages** may load scripts, styles, fonts and data from their own address only (`Content-Security-Policy`), and no other site can show them in a frame. Generated text reaches them as text, or as HTML that the server rendered with raw HTML turned off.
 - **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.

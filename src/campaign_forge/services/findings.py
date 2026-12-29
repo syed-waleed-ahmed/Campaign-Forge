@@ -91,11 +91,17 @@ def findings(artifact: Artifact, checked: Mapping[str, tuple[str, str]]) -> Find
 
 
 def readable(artifact: Artifact) -> str:
-    """The result as Markdown. One that no longer meets its contract is shown as it is stored."""
+    """The result as Markdown. One that no longer meets its contract is shown as it is stored.
+
+    A citation is the number of its source in :attr:`Findings.sources`, not an id.
+    """
     try:
-        return artifact_markdown(artifact)
+        text = artifact_markdown(artifact)
     except ValueError:
         return "```json\n" + json.dumps(artifact.data, indent=2, ensure_ascii=True) + "\n```"
+    for number, source in enumerate(artifact.evidence, 1):
+        text = text.replace(source.id, str(number))
+    return text
 
 
 def web_address(source: str) -> str | None:

@@ -35,10 +35,12 @@ from ..storage import CampaignStore, Database, SessionStore
 from ..storage.run_links import RunLinks
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .installation import Installation
 from .plans import customize, tighten
 from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
+from .strategy import StrategyService
 
 
 @dataclass(frozen=True)
@@ -118,7 +120,10 @@ class Platform:
         self.workflows = WorkflowCatalog(self.engine.registry)
         self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
         self.sessions = SessionService(SessionStore(self._database))
-        self.run_views = RunViews(self.runs, RunLinks(self._database))
+        links = RunLinks(self._database)
+        self.run_views = RunViews(self.runs, links)
+        self.strategy = StrategyService(self.campaigns, self.runs, links)
+        self.installation = Installation(settings, self.engine.router, self.engine.registry)
 
     @property
     def simulated(self) -> bool:

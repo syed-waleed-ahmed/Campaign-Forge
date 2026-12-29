@@ -40,6 +40,8 @@ from .models import (
 )
 from .paging import cursor_of, position_of
 from .runs import add_run_routes
+from .settings import add_settings_routes
+from .strategy import add_strategy_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -332,4 +334,6 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
     add_run_routes(router, platform, caller, run_starter)
+    add_strategy_routes(router, platform, caller)
+    add_settings_routes(router, platform, caller)
     return router
