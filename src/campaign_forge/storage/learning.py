@@ -138,6 +138,15 @@ class LearningStore:
                 (*owner(scope), brand_id, phrase_hash(phrase), now()),
             )
 
+    def forget(self, scope: Scope, brand_id: str) -> None:
+        """Delete the answers for a brand that is gone."""
+        with self._database.write() as conn:
+            conn.execute(
+                "DELETE FROM answered_suggestions "
+                "WHERE org_id = ? AND user_id = ? AND brand_id = ?",
+                (*owner(scope), brand_id),
+            )
+
 
 def phrase_hash(phrase: Collection[str]) -> str:
     """Stored in place of the phrase, which comes from a private text."""

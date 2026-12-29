@@ -233,7 +233,7 @@ def _results(question: str, results: Results) -> str:
     No sentence is about "the user": a model copies it into its answer to them."""
     targets = [f"- {_target(target)}" for target in results.targets]
     targets = ["Targets:", *targets] if targets else ["No targets are set."]
-    if results.total is None:
+    if results.total is None or not results.days:  # also if they are just being deleted
         there_is_none = "There are no results yet: nothing has been imported on the page Results."
         return "\n".join([there_is_none, *targets])
     days = sorted(day.metrics.name for day in results.days)

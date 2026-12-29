@@ -15,7 +15,7 @@ from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact
 from ..domain.campaign import VersionOrigin
 from ..domain.scope import Scope
-from ..exceptions import ConflictError
+from ..exceptions import ConflictError, NotFoundError
 from ..storage import CampaignStore
 from ..storage.learning import (
     CriticVerdict,
@@ -261,7 +261,8 @@ class LearningService:
         """Ban a suggested word, or reject the suggestion. Neither is suggested again.
 
         Raises:
-            ConflictError: if this is not suggested (any more).
+            ConflictError: if this is not suggested (any more), or somebody else has banned the
+                word at the moment it was rejected.
             NotFoundError: if the caller has no such brand.
             InvalidEditError: if the brand has no room for another banned word.
         """
@@ -272,6 +273,13 @@ class LearningService:
         if accept:
             self._brands.ban_term(scope, brand_id, now[phrase])
         self._store.answer(scope, brand_id, phrase)
+        try:
+            banned = self._brands.get(scope, brand_id).brand.profile.banned_terms
+        except NotFoundError:  # deleted meanwhile, and the next brand has the same key
+            self._store.forget(scope, brand_id)
+            raise
+        if not accept and phrase in map(phrase_of, banned):
+            raise ConflictError(f"{term!r} was banned by somebody else. Load the page again.")
         return self.suggestions(scope, brand_id)
 
     # ------------------------------------------------------------------ #

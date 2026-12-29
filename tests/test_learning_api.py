@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -129,3 +129,76 @@ def test_a_brand_without_room_refuses_with_the_reason(
         _approve_without(platform, WORD)
     refused = _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "accept"}), 422)
     assert "which is the limit" in refused["error"]["details"][0]
+
+
+def _suggested(platform: Platform) -> None:
+    """A brand for which :data:`WORD` is suggested."""
+    platform.memory.save_brand(ME, BrandProfile(name="EcoSip", voice="plain"))
+    for _ in range(4):
+        _approve_without(platform, WORD)
+
+
+def _meanwhile(
+    platform: Platform, monkeypatch: pytest.MonkeyPatch, somebody_else: Callable[[], object]
+) -> None:
+    """``somebody_else`` acts at the last moment before an answer is stored."""
+    store = platform.learning._store
+    answer = store.answer
+
+    def later(*args: Any) -> None:
+        somebody_else()
+        answer(*args)
+
+    monkeypatch.setattr(store, "answer", later)
+
+
+def test_a_word_with_odd_characters_is_the_same_word_or_none(
+    platform: Platform, client: TestClient
+) -> None:
+    _suggested(platform)
+    half = '{"term": "\\ud83d", "decision": "accept"}'
+    _json(client.post(SUGGESTIONS, content=half, headers={"Content-Type": "application/json"}), 422)
+    for term in (
+        "!!!",
+        " ",
+        "\0",
+        "\u202e",
+        "quick; DROP TABLE brands",
+        "qu\u200bick",
+        "%",
+        "q_ick",
+    ):
+        refused = client.post(SUGGESTIONS, json={"term": term, "decision": "accept"})
+        assert refused.status_code == 409, term
+    for body in ({"term": ""}, {"term": "a" * 61}, {"term": [WORD]}, {}):
+        _json(client.post(SUGGESTIONS, json={"decision": "reject", **body}), 422)
+    assert platform.memory.get_brand(ME, "EcoSip").banned_terms == []
+    # What is stored is the word as it was suggested, not what came with the request.
+    _json(client.post(SUGGESTIONS, json={"term": f"\u202e{WORD.upper()}!", "decision": "accept"}))
+    assert platform.memory.get_brand(ME, "EcoSip").banned_terms == [WORD]
+
+
+def test_of_two_people_who_decide_at_once_the_one_who_bans_wins(
+    platform: Platform, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _suggested(platform)
+    _meanwhile(platform, monkeypatch, lambda: platform.brands.ban_term(ME, "ecosip", WORD))
+    # Both ban it: once is enough. One rejects it: that did not count, and the answer says so.
+    _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "accept"}))
+    assert platform.memory.get_brand(ME, "EcoSip").banned_terms == [WORD]
+    platform.brands.delete(ME, "ecosip")
+    platform.memory.save_brand(ME, BrandProfile(name="EcoSip", voice="plain"))
+    refused = _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "reject"}), 409)
+    assert "was banned by somebody else" in refused["error"]["message"]
+
+
+def test_an_answer_for_a_brand_that_was_just_deleted_leaves_nothing(
+    platform: Platform, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next brand with this name has the same key, and would never hear of the word."""
+    _suggested(platform)
+    with monkeypatch.context() as patch:
+        _meanwhile(platform, patch, lambda: platform.brands.delete(ME, "ecosip"))
+        _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "reject"}), 404)
+    platform.memory.save_brand(ME, BrandProfile(name="EcoSip", voice="plain"))
+    assert [s["term"] for s in _json(client.get(SUGGESTIONS))["suggestions"]] == [WORD]

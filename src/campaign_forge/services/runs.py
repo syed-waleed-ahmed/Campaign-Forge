@@ -151,10 +151,14 @@ class RunService:
         scope: Scope,
         run_id: str | None = None,
         reuse: Reuse | None = None,
+        note: Callable[[], object] | None = None,
     ) -> str:
         """Validate, then start a run. Returns its id (a background run may still execute).
 
-        ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts.
+        ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts, in
+        ``note``. Whoever finds the run by that note finds it executing: :meth:`is_still` says
+        no, and :meth:`delete` refuses. If ``note`` raises, the run does not start. If there is
+        no room for the run, the note is there already, and the caller takes it back.
         ``reuse``: what it may take over from earlier runs.
 
         Raises:
@@ -182,7 +186,9 @@ class RunService:
         with self._lock:
             self._start_tokens[run_id] = token
         try:
-            self._dispatch(run_id, scope, work)
+            if note is not None and not self.background:
+                note()
+            self._dispatch(run_id, scope, work, check=note)
         except Exception:  # no room, or no thread: ``work`` never ran
             self._forget_start(run_id)
             raise

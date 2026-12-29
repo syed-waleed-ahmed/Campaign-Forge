@@ -661,20 +661,27 @@ class CampaignService:
         if after is not None:
             last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
         run_id = new_run_id()
-        self._store.link_run(
-            scope,
-            campaign.id,
-            run_id,
-            revision=campaign.revision,
-            status=STARTING,
-            brands=brands,
-            change_of=change_of,
-        )
+        linked = False
+
+        def link() -> None:
+            nonlocal linked
+            self._store.link_run(
+                scope,
+                campaign.id,
+                run_id,
+                revision=campaign.revision,
+                status=STARTING,
+                brands=brands,
+                change_of=change_of,
+            )
+            linked = True
+
         try:
-            self._runs.start(definition, inputs, scope=scope, run_id=run_id, reuse=reuse)
+            self._runs.start(definition, inputs, scope=scope, run_id=run_id, reuse=reuse, note=link)
         except Exception:
-            self._store.unlink_run(scope, run_id)
-            if after is not None and last is not None:  # a failed run can go on after all
+            if linked:
+                self._store.unlink_run(scope, run_id)
+            if linked and after is not None and last is not None:  # it can go on after all
                 self._store.adopt(
                     scope, last, (), status=after.run.status, settled=after.run.settled
                 )

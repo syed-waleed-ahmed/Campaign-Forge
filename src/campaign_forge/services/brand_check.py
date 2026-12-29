@@ -132,10 +132,13 @@ class BrandChecker:
             raise ConflictError("A brand check is running already.")
         run_id = new_run_id()
         inputs = {name: text.version.artifact for name, text in asked.items()}
-        self._store.add(scope, campaign_id, run_id, after=newest)
         try:
             self._runs.start(
-                brand_check(), {"brand": view.brand.profile, **inputs}, scope=scope, run_id=run_id
+                brand_check(),
+                {"brand": view.brand.profile, **inputs},
+                scope=scope,
+                run_id=run_id,
+                note=lambda: self._store.add(scope, campaign_id, run_id, after=newest),
             )
         except Exception:
             self._store.remove(scope, run_id)

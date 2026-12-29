@@ -37,9 +37,20 @@ class DeliveryStore:
         title: str,
         at: datetime,
     ) -> Delivery:
-        """Note a new delivery, due at once. One that still waits for the same version is it."""
+        """Note a new delivery, due at once. One that still waits for the same version is it.
+
+        Raises:
+            NotFoundError: if the text was deleted meanwhile.
+        """
         owner = (scope.org_id, scope.user_id)
         with self._database.write() as conn:
+            there = conn.execute(
+                "SELECT 1 FROM content_items "
+                "WHERE id = ? AND campaign_id = ? AND org_id = ? AND user_id = ?",
+                (item_id, campaign_id, *owner),
+            ).fetchone()
+            if there is None:
+                raise NotFoundError(f"Content {item_id!r} not found.")
             waiting = conn.execute(
                 "SELECT * FROM webhook_deliveries WHERE item_id = ? AND number = ? "
                 "AND status = ? AND org_id = ? AND user_id = ?",
