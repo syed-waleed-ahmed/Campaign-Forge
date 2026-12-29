@@ -1,20 +1,13 @@
-"""Quality agents: the critic, which drives the engine's bounded review loop, and the fact checker.
+"""The fact checker, and the critic with scores that ``CF_CRITIC=scores`` still selects.
 
-The critic combines two layers:
-
-1. **Deterministic checks** (:mod:`campaign_forge.evaluation.checks`): schema,
-   injection echoes, grounding, labeled claims, platform limits. They are free
-   and reproducible. Any critical failure caps the score below every sensible
-   threshold, so the producing agent is asked to revise.
-2. **A model judge** that scores the kind's rubric criteria from 1 to 5. Code
-   converts those scores to a 0-1 score (ADR-011).
-
-The review is returned as ``quality.review@1`` (:class:`ReviewResult`).
+:class:`ScoringCriticAgent` is the critic before ADR-059: the checks by code that both critics
+share, and a model that scores the kind's rubric criteria from 1 to 5, which code turns into
+a 0-1 score (ADR-011). :mod:`.critic` has the one with a checklist, the default.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
 from pydantic import BaseModel, Field, field_validator
@@ -24,9 +17,11 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.provenance import Basis, Evidence
 from ...domain.review import REVIEW_KIND, REVIEW_SUBJECT_INPUT, ReviewResult
-from ...evaluation.checks import check_artifact, critical_failures, rubric_for
+from ...evaluation.checks import CheckResult, check_artifact, critical_failures, rubric_for
 from ...models import CampaignBrief
-from ...providers.base import CompletionRequest, ModelClass
+from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
+from ...providers.profiles import FAKE
+from ...providers.router import same_model
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
     COMPETITORS_KIND,
@@ -52,7 +47,8 @@ from .common import (
 
 #: Score ceiling when a deterministic critical check fails.
 CRITICAL_FAILURE_CAP = 0.4
-_MAX_REVIEW_CHARS = 6000
+#: Characters of the text under review that go into one request.
+MAX_REVIEW_CHARS = 6000
 
 
 class JudgeVerdict(BaseModel):
@@ -78,10 +74,32 @@ def rubric_score(scores: Mapping[str, int], criteria: tuple[str, ...]) -> float:
     return round((sum(values) / len(values) - 1) / 4, 3)
 
 
-class CriticAgent:
+def judged_own_text(subject: Artifact, answer: CompletionResponse) -> bool:
+    """Whether the model that wrote ``subject`` also judged it (a simulated answer never did)."""
+    written_by = subject.produced_by.model
+    return answer.provider != FAKE.name and same_model(written_by, answer.model)
+
+
+def own_text_note(subject: Artifact) -> str:
+    """The step note for a review by the model that wrote the text."""
+    return (
+        f"judged by the model that wrote the text ({subject.produced_by.model}): "
+        "no other model is set up for the critic"
+    )
+
+
+def checks_text(checks: Sequence[CheckResult]) -> str:
+    """The checks by code as a list for the judge."""
+    return (
+        "\n".join(f"- {c.name}: {'FAILED' if not c.passed else 'ok'} {c.detail}" for c in checks)
+        or "- none"
+    )
+
+
+class ScoringCriticAgent:
     spec = make_spec(
         "critic",
-        "Critic",
+        "Critic (scores)",
         "Reviews any artifact against deterministic checks and a kind-specific rubric.",
         category=AgentCategory.QUALITY,
         inputs=(OPTIONAL_BRIEF, OPTIONAL_BRAND),
@@ -104,18 +122,12 @@ class CriticAgent:
         failures = critical_failures(checks)
         criteria = rubric_for(subject.kind)
         brief_block = f"Campaign brief:\n{framed_brief(inputs)}\n\n" if brief else ""
-        automated = (
-            "\n".join(
-                f"- {c.name}: {'FAILED' if not c.passed else 'ok'} {c.detail}" for c in checks
-            )
-            or "- none"
-        )
         name = "work under review"
-        fitted, cuts = fit_texts({name: rendered(subject) or digest(subject)}, _MAX_REVIEW_CHARS)
+        fitted, cuts = fit_texts({name: rendered(subject) or digest(subject)}, MAX_REVIEW_CHARS)
         user = (
             f"{brief_block}{framed_brand(inputs)}Work under review ({subject.kind}):\n"
             f"{frame_untrusted(fitted[name], label=name)}\n\n{CUT_NOTICE if cuts else ''}"
-            f"Automated checks:\n{automated}\n\n"
+            f"Automated checks:\n{checks_text(checks)}\n\n"
             f"Score each criterion from 1 (poor) to 5 (excellent): {', '.join(criteria)}. "
             "List the most important issues and one paragraph of revision instructions.\n\n"
             'Return ONLY a JSON object: {"scores": {"criterion": 3}, "issues": ["..."], '
@@ -123,19 +135,26 @@ class CriticAgent:
         )
         system = with_untrusted_policy(f"{self.role} Respond with a single valid JSON object.")
         result = ctx.complete_structured(
-            self.spec, CompletionRequest.from_prompts(system, user), JudgeVerdict
+            self.spec,
+            CompletionRequest.from_prompts(system, user),
+            JudgeVerdict,
+            avoid_model=subject.produced_by.model,
         )
         verdict = result.value
         judged = rubric_score(verdict.scores, criteria)
         score = min(judged, CRITICAL_FAILURE_CAP) if failures else judged
         issues = [f"{c.name}: {c.detail}" for c in failures] + list(verdict.issues)
+        own_text = judged_own_text(subject, result.responses[-1])
         review = ReviewResult(
             score=score,
             summary=verdict.summary or f"Rubric score {judged:.2f}.",
             issues=tuple(issues[:10]),
             instructions=verdict.instructions,
+            same_model=own_text,
         )
         notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)", *cuts]
+        if own_text:
+            notes.append(own_text_note(subject))
         return agent_output(self.spec, review, result.responses, notes=notes)
 
 

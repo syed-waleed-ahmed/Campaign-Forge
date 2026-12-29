@@ -119,7 +119,7 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 | `allowed_tools` | Tool allowlist; the run context refuses any other tool |
 | `model_class`, `provider` | `small`, `standard` or `strong`, and an optional preferred provider |
 | `limits` | `max_tokens`, `max_calls`, `timeout_s`, `max_repairs` |
-| `rubric` | The criteria the critic scores it with |
+| `rubric` | The criteria of a good result (scored only with `CF_CRITIC=scores`, ADR-059) |
 
 Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in the run. New agents register with the `AgentRegistry`, directly or through the `campaign_forge.agents` entry-point group, so another package can add agents without touching the engine.
 
@@ -155,7 +155,7 @@ flowchart TB
     O -- "no, repairs left" --> X
     O -- no --> SF["Step fails, dependants skipped,<br/>other branches continue"]
     O -- yes --> RV{"Review block?"}
-    RV -- yes --> C["Critic scores against the rubric"]
+    RV -- yes --> C["Critic answers yes/no questions,<br/>code computes the score"]
     C --> T{"Score high enough,<br/>or revisions used up?"}
     T -- no --> X
     T -- yes --> AP
@@ -245,8 +245,9 @@ flowchart LR
   - `QuotaExhaustedError` (a daily or monthly limit) is not retried. A listed fallback answers, or the run pauses.
   - `ProviderAuthError` and `ProviderBadRequestError` fail at once.
   - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
-- **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem.
+- **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem. Groq and Gemini also enforce the JSON Schema of the contract while the model writes; if one refuses a schema, the request goes out in plain JSON mode (ADR-060).
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
+- **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
 - **No silent substitution.** The artifact records the provider and model that really answered, and the interfaces show it.
 
 ## Evidence-backed research

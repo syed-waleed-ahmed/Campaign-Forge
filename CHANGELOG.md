@@ -33,6 +33,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The critic no longer judges a text with the model that wrote it, if the provider has another default model. At Groq, `openai/gpt-oss-120b` now judges the core copy that `qwen/qwen3.8-27b` writes, also after a fallback in the middle of a run. If only one model is set up, the review and the notes of the step say so ([ADR-059](docs/DECISIONS.md)).
+- The critic answers yes/no questions about each kind of text instead of giving scores from 1 to 5, for example whether every price and number is in the brief, and whether there is one clear call to action. Each answer has a quote or a reason, and code computes the score from the answers. An invented fact or an unclear call to action is enough for a revision. `CF_CRITIC=scores` brings the old way back; saved reviews still open. In offline runs the review score is now 1.00 instead of 0.75, because the simulated critic answers every question with yes ([ADR-059](docs/DECISIONS.md)).
+- The critic also reads your source documents, so it no longer takes their facts for invented ones.
+- Groq and Gemini now hold a model to the JSON Schema of an answer while it writes, for the models whose documentation says so. This prevents wrong keys and types, which cost a second question. All checks of an answer stay. If a schema is refused, the request goes out in plain JSON mode, as before. `CF_STRICT_SCHEMA=false` switches it off ([ADR-060](docs/DECISIONS.md)).
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
@@ -51,6 +55,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
+- `campaign-forge bench --dataset revision` checks how a model revises a text: eight cases with an earlier version and an instruction, three of them with an injected instruction in the brief, a source or the earlier version. It needs no workflow, and costs about eight model calls.
 
 ## [2.1.7] - 2026-12-25
 

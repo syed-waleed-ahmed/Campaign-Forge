@@ -1,7 +1,7 @@
 """Deterministic quality checks, shared by the critic agent and the eval harness.
 
 These checks cost no tokens and give the same answer every time, so they run
-before any model-based judgement and cap its score (see ``CriticAgent``).
+before any model-based judgement and cap its score (see ``agents.library.critic``).
 
 Checks are critical or advisory. A critical failure means the artifact must not
 ship as is.

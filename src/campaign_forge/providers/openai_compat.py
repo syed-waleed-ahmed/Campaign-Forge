@@ -38,6 +38,7 @@ from openai import (
     RateLimitError,
     UnprocessableEntityError,
 )
+from pydantic import BaseModel
 from tenacity import (
     RetryCallState,
     Retrying,
@@ -73,8 +74,11 @@ from .base import (
 )
 from .profiles import ProviderProfile
 from .retry import retry_after_seconds
+from .strict_schema import strict_schema
 
 DEFAULT_MAX_BACKOFF_SECONDS = 60.0
+#: Groq's error code when a model did not write what the schema asks for.
+_GROQ_UNMET = "json_validate_failed"
 
 
 class OpenAICompatibleProvider(BaseProvider):
@@ -94,6 +98,7 @@ class OpenAICompatibleProvider(BaseProvider):
         max_backoff: float = DEFAULT_MAX_BACKOFF_SECONDS,
         client: OpenAI | None = None,
         max_concurrency: int | None = None,
+        strict: bool = True,
     ) -> None:
         """Create a provider.
 
@@ -103,6 +108,8 @@ class OpenAICompatibleProvider(BaseProvider):
             api_key: Required unless ``client`` is injected.
             base_url: Overrides the profile's endpoint (e.g. a resolved Cloudflare URL).
             client: A pre-built OpenAI-compatible client. Tests inject a fake here.
+            strict: Let the provider enforce the schema of a contract, where the profile
+                says that the model can.
         """
         if client is None and not api_key:
             raise ConfigurationError(
@@ -114,6 +121,9 @@ class OpenAICompatibleProvider(BaseProvider):
         self._max_tokens = max_tokens
         self._max_retries = max_retries
         self._max_backoff = max_backoff
+        self._strict = strict
+        #: Contracts whose schema a model refused. They stay in plain JSON mode.
+        self._refused: set[tuple[str, type[BaseModel]]] = set()
         self._secrets = (api_key,) if api_key else ()
         self._log = get_logger(f"providers.{profile.name}")
         self._fallback_wait = wait_exponential_jitter(initial=1.0, max=max_backoff)
@@ -147,6 +157,9 @@ class OpenAICompatibleProvider(BaseProvider):
     def complete(self, request: CompletionRequest) -> CompletionResponse:
         """Run one chat completion with bounded retries.
 
+        If the provider refuses the schema of the contract, or cannot meet it, the same
+        request goes out once more in plain JSON mode.
+
         Raises:
             ProviderError: (an ``LLMError``) on failure, already normalised.
         """
@@ -166,6 +179,9 @@ class OpenAICompatibleProvider(BaseProvider):
         }
         if request.json_mode and self._profile.json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        schema = self._enforceable(request, model)
+        if schema is not None:
+            kwargs["response_format"] = schema
         extra = self._profile.params_for(kwargs["model"])
         if extra:
             kwargs["extra_body"] = extra
@@ -181,10 +197,42 @@ class OpenAICompatibleProvider(BaseProvider):
                 return self._create_once(kwargs)
 
         start = time.perf_counter()
-        response = self._make_retrying()(attempt)
+        try:
+            response = self._make_retrying()(attempt)
+        except ProviderBadRequestError as exc:
+            if schema is None or not _about_the_format(exc):
+                raise
+            self._log.warning("%s; asking again in plain JSON mode", exc)
+            kwargs["response_format"] = {"type": "json_object"}
+            response = self._make_retrying()(attempt)
+            # Without the schema it works, so the schema was the reason. A model that only
+            # failed to meet it this time may meet it the next time.
+            if request.contract is not None and _GROQ_UNMET not in str(exc):
+                self._refused.add((model, request.contract))
+            schema = None
         return response.model_copy(
-            update={"latency_s": time.perf_counter() - start, "attempts": attempts}
+            update={
+                "latency_s": time.perf_counter() - start,
+                "attempts": attempts,
+                "schema_enforced": schema is not None,
+            }
         )
+
+    def _enforceable(self, request: CompletionRequest, model: str) -> dict[str, Any] | None:
+        """The ``response_format`` with the contract's schema, where this model can enforce it."""
+        contract = request.contract
+        if (
+            contract is None
+            or not self._strict
+            or model not in self._profile.strict_schema_models
+            or (model, contract) in self._refused
+        ):
+            return None
+        schema = strict_schema(contract)
+        if schema is None:
+            return None
+        named = {"name": contract.__name__, "strict": True, "schema": schema}
+        return {"type": "json_schema", "json_schema": named}
 
     def health_check(self) -> HealthStatus:
         """List models as a cheap reachability and credentials check."""
@@ -338,6 +386,14 @@ class OpenAICompatibleProvider(BaseProvider):
         ):
             return ProviderUnavailableError(f"{prefix}server error. {message}", provider=name)
         return ProviderError(f"{prefix}request failed. {message}", provider=name)
+
+
+def _about_the_format(exc: ProviderBadRequestError) -> bool:
+    """Whether a refused request may pass without its schema: not when it was too large, or
+    when the model does not exist."""
+    cause = exc.__cause__
+    status = cause.status_code if isinstance(cause, APIStatusError) else None
+    return status in (400, 422) and "too large" not in str(exc)
 
 
 def _extract_usage(response: object) -> TokenUsage:

@@ -124,11 +124,17 @@ class Settings(BaseSettings):
     agent_overrides: dict[str, AgentRoute] = Field(default_factory=dict)
     fallback_providers: str = ""
     free_only: bool = True
+    #: Let the provider enforce the JSON Schema of an answer where it can (ADR-060).
+    strict_schema: bool = True
     #: Per-provider limit on requests in flight, e.g. {"groq": 4} on a paid tier.
     provider_concurrency: dict[str, int] = Field(default_factory=dict)
 
     # --- Research tools -----------------------------------------------------
     research_tools: str = "wikipedia"
+
+    # --- Review -------------------------------------------------------------
+    #: How the critic judges a text: yes/no questions, or scores from 1 to 5 (ADR-059).
+    critic: Literal["checklist", "scores"] = "checklist"
 
     # --- Resilience ---------------------------------------------------------
     request_timeout: float = Field(default=60.0, gt=0.0)

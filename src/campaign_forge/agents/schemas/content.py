@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from ..fields import (
+    ByCode,
     FieldProblems,
     LeftOut,
     Long,
@@ -128,7 +129,7 @@ class AdVariant(BaseModel):
     primary_text: Long
     description: str = Field(default="", max_length=800)
     call_to_action: Short
-    warnings: list[str] = Field(default_factory=list)
+    warnings: ByCode[list[str]] = Field(default_factory=list)
 
     def over(self, kind: Literal["hard", "recommended"]) -> dict[str, str]:
         """The fields over a limit of this kind, each with "headline is 31 characters; ..."."""
@@ -199,7 +200,7 @@ class SocialPost(BaseModel):
     caption: Long
     hashtags: list[str] = Field(default_factory=list, max_length=12)
     visual_idea: Text
-    week: int | None = None
+    week: ByCode[int | None] = None
 
     @field_validator("hashtags", mode="before")
     @classmethod
@@ -290,7 +291,7 @@ class Email(BaseModel):
     preview_text: str = Field(default="", max_length=200)
     body: Long
     call_to_action: Short
-    warnings: list[str] = Field(default_factory=list)
+    warnings: ByCode[list[str]] = Field(default_factory=list)
 
 
 class EmailSequence(OnBrand):

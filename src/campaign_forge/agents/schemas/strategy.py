@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from ...models import MAX_CHANNELS
-from ..fields import FieldProblems, Long, Short, Text, bullets, cell, clip, prose
+from ..fields import ByCode, FieldProblems, Long, Short, Text, bullets, cell, clip, prose
 
 POSITIONING_KIND = "strategy.positioning@1"
 PLAN_KIND = "strategy.plan@1"
@@ -63,7 +63,7 @@ class ChannelPlan(BaseModel):
     role: Text
     weight: int = Field(ge=1, le=10)
     kpis: list[Text] = Field(min_length=1, max_length=4)
-    share_percent: int | None = Field(default=None, ge=0, le=100)
+    share_percent: ByCode[int | None] = Field(default=None, ge=0, le=100)
 
 
 class Phase(BaseModel):
@@ -203,7 +203,7 @@ class GrowthIdea(BaseModel):
     confidence: int = Field(ge=1, le=10)
     ease: int = Field(ge=1, le=10)
     #: Computed by code: the mean of impact, confidence and ease.
-    ice: float = 0.0
+    ice: ByCode[float] = 0.0
 
 
 class GrowthBacklog(BaseModel):
