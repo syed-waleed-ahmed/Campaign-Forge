@@ -41,6 +41,7 @@ class AcceptedNote(BaseModel):
 class ActivityKind(str, Enum):
     CREATED = "created"
     BRIEF_CHANGED = "brief_changed"
+    #: With ``item_id``: it only changes this text, as a person asked.
     RUN_STARTED = "run_started"
     #: The run is over, or it paused. ``status`` says which.
     RUN_STOPPED = "run_stopped"
@@ -48,12 +49,21 @@ class ActivityKind(str, Enum):
     TEXT_RESTORED = "text_restored"
     #: A fact changed, and its old value was replaced in a text.
     TEXT_CORRECTED = "text_corrected"
+    #: The model changed the text as a person asked.
+    TEXT_REFINED = "text_refined"
+    #: A person picked one of several options that the model wrote.
+    TEXT_PICKED = "text_picked"
     TEXT_APPROVED = "text_approved"
     APPROVAL_WITHDRAWN = "approval_withdrawn"
     FACT_ADDED = "fact_added"
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    RESULTS_IMPORTED = "results_imported"
+    IMPORT_DELETED = "import_deleted"
+    #: The webhook took a text, or it was given up. ``note`` says why.
+    TEXT_DELIVERED = "text_delivered"
+    DELIVERY_FAILED = "delivery_failed"
 
 
 class ActivityEntry(BaseModel):
@@ -69,7 +79,8 @@ class ActivityEntry(BaseModel):
     run_id: str | None = None
     #: The new status of the campaign or of the run.
     status: str | None = None
-    #: What the person wrote about it: the note of an edit, the reason of a launch.
+    #: What the person wrote about it: the note of an edit, the reason of a launch. For an
+    #: import it is the name of the file.
     note: str = ""
     #: How many points of the launch check were open when the campaign went live.
     open_points: int | None = None

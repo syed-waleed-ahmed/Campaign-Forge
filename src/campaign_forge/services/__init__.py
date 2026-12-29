@@ -6,6 +6,8 @@
   :class:`SessionService` signs a browser in (ADR-042).
 * :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
   :class:`LaunchService` approves texts and takes a campaign live (ADR-049).
+* :class:`ResultsService` keeps imported results (ADR-056), and :class:`PublishingService`
+  makes links, a calendar and files for other tools (ADR-057).
 * :class:`LearningService` counts what people changed in the texts (ADR-067).
 * :mod:`.live` holds the public demo's live-mode caps (ADR-037).
 * :class:`Platform` covers agents, workflows (built-in and per-tenant custom),
@@ -23,6 +25,8 @@ from .learning import LearningService
 from .live import LiveLimits, LiveQuota
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
+from .publishing import PublishingService
+from .results import ResultsService
 from .reviews import ReviewService
 from .runs import RunService, RunSlots
 from .sessions import LoginLinks, SessionService
@@ -40,6 +44,8 @@ __all__ = [
     "LoginLinks",
     "Platform",
     "ProviderInfo",
+    "PublishingService",
+    "ResultsService",
     "ReviewService",
     "RunOptions",
     "RunService",

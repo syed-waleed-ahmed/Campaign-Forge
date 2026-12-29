@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useSession } from "../api/queries";
 import {
   type ProviderUse,
@@ -9,6 +9,7 @@ import {
   useOpenSessions,
   useSettings,
 } from "../api/settings";
+import { useWebhook } from "../api/webhook";
 import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { took } from "../lib/runs";
 import { count, moment, words } from "../lib/text";
@@ -31,6 +32,7 @@ export function SettingsPage() {
         />
       )}
       {settings.data && <Values settings={settings.data} />}
+      <Receiver />
       <Sessions />
       {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
     </div>
@@ -262,6 +264,26 @@ function Provider({ use, simulated }: { use: ProviderUse; simulated: boolean }) 
       {!use.has_model && <Tag kind="warning">No model is set</Tag>}
       <p className="sub">{use.data_use_notice}</p>
     </>
+  );
+}
+
+/** Where approved texts go. The page behind the link says more, also what is wrong. */
+function Receiver() {
+  const { data } = useWebhook();
+  return (
+    <Part id="webhook" title="Webhook">
+      {data && (
+        <p>
+          {data.problem
+            ? "Nothing is sent, because the settings of the webhook are not right."
+            : data.host
+              ? `Approved texts can go to ${data.host}.`
+              : "Approved texts are sent nowhere."}{" "}
+          <Name>CF_WEBHOOK_URL</Name>
+        </p>
+      )}
+      <Link to="/webhook">Webhook and deliveries</Link>
+    </Part>
   );
 }
 

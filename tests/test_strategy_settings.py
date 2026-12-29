@@ -120,6 +120,24 @@ def test_the_strategy_comes_from_the_last_run(client: TestClient, platform: Plat
     assert found["plan"]["version"] == 1 and "Objectives" in found["plan"]["html"]
 
 
+def test_changes_of_one_text_are_no_newer_research(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    campaign = _campaign(client, "email-sequence")
+    run_id = _generate(client, platform, campaign)
+    monkeypatch.setattr("campaign_forge.services.strategy._MAX_RUNS", 1)
+    email = next(
+        c for c in _get(client, f"/campaigns/{campaign}")["content"] if c["name"] == "email"
+    )
+    body = {"base_version": 1, "instruction": "Shorter"}
+    url = f"/api/v2/campaigns/{campaign}/content/{email['id']}/refine"
+    assert client.post(url, json=body, headers=A).status_code == 202
+    assert platform.runs.wait(30)
+    assert _get(client, f"/campaigns/{campaign}")["run"]["id"] != run_id
+    found = _strategy(client, campaign)
+    assert (found["run"]["id"], found["run"]["newest"], found["lost"]) == (run_id, True, 0)
+
+
 def test_the_strategy_says_that_it_answers_an_older_brief(
     client: TestClient, platform: Platform
 ) -> None:
@@ -249,6 +267,8 @@ def test_the_settings_say_what_is_used_and_never_show_a_key(tmp_path: Path) -> N
     assert models["my-model"]["agents"] == ["Copywriter", "Copywriter (v1)"]
     assert "gemini-3.5-flash-lite" in models and "gemini-3.1-flash-lite" in models
     assert {use["provider"] for use in models.values()} == {"gemini"}
+    # It is in no workflow, but it uses the same models.
+    assert any("Campaign assistant" in use["agents"] for use in models.values())
     keys = {key["setting"]: key["is_set"] for key in shown["keys"]}
     assert keys == {
         "GROQ_API_KEY": True,
@@ -258,6 +278,7 @@ def test_the_settings_say_what_is_used_and_never_show_a_key(tmp_path: Path) -> N
         "OPENAI_API_KEY": False,
         "TAVILY_API_KEY": True,
         "CF_API_KEYS": True,
+        "CF_WEBHOOK_SECRET": False,
     }
     for secret in (*SECRETS.values(), ALPHA, BETA):
         assert secret not in text and secret[-6:] not in text and secret[4:12] not in text

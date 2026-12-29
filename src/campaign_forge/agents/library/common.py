@@ -27,6 +27,7 @@ from ...core.context import RunContext
 from ...domain.artifacts import Artifact, ProducedBy
 from ...domain.brand import BRAND_KIND, BrandProfile
 from ...domain.provenance import Claim, Evidence
+from ...domain.refine import CHANGE_INPUT, CHANGE_KIND
 from ...domain.review import (
     PREVIOUS_DRAFT_INPUT,
     REVIEW_FEEDBACK_INPUT,
@@ -48,6 +49,14 @@ from ..schemas import (
     MODELS_BY_KIND,
     POSITIONING_KIND,
     rule_flags,
+)
+from .refine import (
+    PART_EDIT,
+    PROMPT_VERSION,
+    TASK,
+    PartAnswer,
+    change_request,
+    part_shape,
 )
 
 _WHAT_AND_WHY = ("product_name", "product_description", "target_audience", "goal")
@@ -77,6 +86,7 @@ OPTIONAL_KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND, required=Fals
 OPTIONAL_BRAND = InputSpec(name="brand", kind=BRAND_KIND, required=False)
 OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
 _FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
+_CHANGE = InputSpec(name=CHANGE_INPUT, kind=CHANGE_KIND, required=False)
 
 #: Characters of the version under revision that go into one request.
 MAX_DRAFT_CHARS = 6000
@@ -84,6 +94,19 @@ MAX_DRAFT_CHARS = 6000
 MAX_SOURCE_CHARS = 6000
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
+
+
+def product_rule(source: str) -> str:
+    """What a writer may say about the product. The critic asks the same of the finished text.
+
+    Research names problems that the product does not solve, and a writer likes to solve them:
+    from "bottles leak in the bag" came a bottle that is "100% leak-proof".
+    """
+    return (
+        f"What the product is, does and promises comes only from {source}. A benefit may say what "
+        "a given fact means for the reader, but it adds no new property, guarantee or test. Do "
+        "not say that the product solves a problem of the audience if no given fact shows it."
+    )
 
 
 def make_spec(
@@ -105,7 +128,7 @@ def make_spec(
 ) -> AgentSpec:
     if reviewable:
         draft = InputSpec(name=PREVIOUS_DRAFT_INPUT, kind=output_kind, required=False)
-        inputs = (*inputs, _FEEDBACK, draft)
+        inputs = (*inputs, _FEEDBACK, draft, _CHANGE)
     return AgentSpec(
         id=agent_id,
         name=name,
@@ -164,7 +187,7 @@ def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:
 
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
     """The user's own documents, framed as data, or "" when there are none."""
-    text = _source_text(inputs)
+    text = source_text(inputs)
     if not text.strip():
         return ""
     return f"Your source material:\n{frame_untrusted(text[:limit], label='user sources')}\n\n"
@@ -172,13 +195,14 @@ def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS
 
 def source_notes(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> tuple[str, ...]:
     """A step note when :func:`framed_sources` shows the model only the start."""
-    size = len(_source_text(inputs))
+    size = len(source_text(inputs))
     if size <= limit:
         return ()
     return (f"read the first {limit:,} of {size:,} characters of your sources",)
 
 
-def _source_text(inputs: Mapping[str, Artifact]) -> str:
+def source_text(inputs: Mapping[str, Artifact]) -> str:
+    """All of the user's own documents, or "" when there are none."""
     if "sources" not in inputs:
         return ""
     bundle = inputs["sources"].as_model(SourceBundle)
@@ -322,6 +346,12 @@ class StructuredAgent(ABC):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         """The user prompt: framed context plus the task."""
 
+    def request(self, inputs: Mapping[str, Artifact]) -> str:
+        """The task with the rules that hold for all of this agent's texts. A changed text and
+        options are asked for with the same words, so no rule is lost there (ADR-061)."""
+        rule = brand_rule(inputs) if self.spec.output_kind in CONTENT_KINDS else ""
+        return f"{self.task(inputs)}{rule}"
+
     def notes(self, value: Any) -> tuple[str, ...]:
         """Concise, user-facing status notes about the result (never private reasoning)."""
         return ()
@@ -343,36 +373,53 @@ class StructuredAgent(ABC):
 
         With a brand, a writer is told to follow it, and a banned term is a contract
         violation, so the repair loop asks for a rewrite.
+
+        When a person asked for a change (ADR-061), the draft and the instruction take the
+        place of the feedback. For one part of the text the model returns only that part.
         """
-        rule = ""
-        if self.spec.output_kind in CONTENT_KINDS and (rule := brand_rule(inputs)):
+        spec = self.spec
+        if spec.output_kind in CONTENT_KINDS and brand_rule(inputs):
             validation_context = {
                 **(validation_context or {}),
                 BANNED_TERMS: banned_terms(inputs),
             }
+        ending, shape = feedback_section(inputs), self.shape
+        answer_model: type[BaseModel] = self.output_model
+        metadata: dict[str, str] = {}
+        change = change_request(inputs, spec.output_kind, banned_terms(inputs))
+        edit = change.edit if change else None
+        if change:
+            ending, metadata = change.ending, {"task": TASK}
+            version = f"{spec.prompt_version}+{PROMPT_VERSION}"
+            spec = spec.model_copy(update={"prompt_version": version})
+        if edit:
+            shape, answer_model = part_shape(edit), PartAnswer
+            validation_context = {PART_EDIT: edit}
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
-            f"{self.task(inputs)}{rule}{extra}{feedback_section(inputs)}\n\n"
-            f"Return ONLY a JSON object of this shape:\n{self.shape}"
+            f"{self.request(inputs)}{extra}{ending}\n\n"
+            f"Return ONLY a JSON object of this shape:\n{shape}"
         )
         result = ctx.complete_structured(
-            self.spec,
-            CompletionRequest.from_prompts(system, user),
-            self.output_model,
+            spec,
+            CompletionRequest.from_prompts(system, user, metadata=metadata),
+            answer_model,
             validation_context=validation_context,
         )
         value = result.value
+        if edit and isinstance(value, PartAnswer):
+            value = edit.put(value.item)
         claims_fn = getattr(value, "claims", None)
         claims: tuple[Claim, ...] = claims_fn() if callable(claims_fn) else ()
         cited = {eid for claim in claims for eid in claim.evidence_ids}
         all_notes = [*notes, *self.notes(value)]
-        if left_out := getattr(value, "left_out", []):
+        if (left_out := getattr(value, "left_out", [])) and not edit:
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
-        all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json")))
+        all_notes.extend(risk_notes(spec.output_kind, value.model_dump(mode="json")))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
         output = agent_output(
-            self.spec,
+            spec,
             value,
             result.responses,
             notes=all_notes,

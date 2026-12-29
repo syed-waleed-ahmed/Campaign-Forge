@@ -69,10 +69,12 @@ class Location:
 
 
 class Installation:
-    def __init__(self, settings: Settings, router: ProviderRouter, registry: AgentRegistry) -> None:
+    def __init__(
+        self, settings: Settings, router: ProviderRouter, *registries: AgentRegistry
+    ) -> None:
         self._settings = settings
         self._router = router
-        self._registry = registry
+        self._registries = registries
 
     @cached_property
     def provider(self) -> ProviderUse:
@@ -112,7 +114,10 @@ class Installation:
                 return None
 
         enabled = {
-            spec.id: spec for spec in self._registry.specs() if self._registry.is_enabled(spec.id)
+            spec.id: spec
+            for registry in self._registries
+            for spec in registry.specs()
+            if registry.is_enabled(spec.id)
         }
         reviewed = _reviewed_agents()
         for spec in enabled.values():
@@ -154,6 +159,11 @@ class Installation:
             *providers,
             KeyState("TAVILY_API_KEY", "Tavily search", bool(settings.secret("tavily_api_key"))),
             KeyState("CF_API_KEYS", "Access to this API", bool(settings.api_key_values)),
+            KeyState(
+                "CF_WEBHOOK_SECRET",
+                "Signature of the webhook",
+                bool(settings.secret("webhook_secret")),
+            ),
         )
 
     @cached_property

@@ -566,6 +566,21 @@ def test_a_correction_or_a_rewritten_text_is_no_evidence(desk: Desk) -> None:
     assert _terms(desk) == []
 
 
+@pytest.mark.parametrize("origin", [VersionOrigin.REFINED, VersionOrigin.VARIATION])
+def test_what_the_model_changed_on_request_is_a_change_but_no_evidence(
+    desk: Desk, origin: VersionOrigin
+) -> None:
+    for _ in range(MIN_SAMPLE):
+        item = desk.write(BODY.format(word="clever"))
+        desk.change(item, BODY.replace("{word} ", ""), origin)
+        desk.approve(item)
+    row = desk.writing()
+    assert (row.agent_id, row.approved, row.unchanged) == ("email_marketing", MIN_SAMPLE, 0)
+    # The person did not choose these words, so they say nothing about the word that went.
+    view = desk.learning.suggestions(ME, "ecosip")
+    assert (view.edited, view.suggestions) == (0, ())
+
+
 def test_a_rejected_suggestion_does_not_come_back(desk: Desk) -> None:
     _edit_out(desk, "best in class")
     view = desk.learning.answer(ME, "ecosip", "Best in class", accept=False)

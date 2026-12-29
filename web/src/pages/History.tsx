@@ -62,8 +62,16 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return "Campaign created";
     case "brief_changed":
       return `Changed: ${list(entry.fields.map(fieldName))}`;
-    case "run_started":
-      return <Run entry={entry}>Run started</Run>;
+    case "run_started": {
+      // A change of one text or options for it, as a person asked.
+      const only = campaign.content.find((item) => item.id === entry.item_id);
+      return (
+        <>
+          <Run entry={entry}>Run started</Run>
+          {only && `, only for: ${only.title}`}
+        </>
+      );
+    }
     case "run_stopped":
       return <Run entry={entry}>{`Run ${words(entry.status ?? "stopped")}`}</Run>;
     case "text_edited":
@@ -79,6 +87,10 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       );
     case "text_corrected":
       return <>Corrected from the fact sheet: {text}</>;
+    case "text_refined":
+      return <>Changed on request: {text}</>;
+    case "text_picked":
+      return <>Picked from options: {text}</>;
     case "text_approved":
       return <>Approved: {text}</>;
     case "approval_withdrawn":
@@ -91,13 +103,23 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return <>Fact removed: {fact(entry)}</>;
     case "status_changed":
       return `Status set to ${statusName(entry.status)}${openPoints(entry.open_points)}`;
+    case "results_imported":
+      return `Results imported: ${entry.note}`;
+    case "import_deleted":
+      return `Import deleted: ${entry.note}`;
+    case "text_delivered":
+      return <>Delivered to the webhook: {text}</>;
+    case "delivery_failed":
+      return <>Not delivered to the webhook: {text}</>;
   }
 }
 
-/** The words of a person, or what the program says about its correction. */
+/** The words of a person, or what the program says about its correction or a delivery. The note
+ * of an import is the name of its file, which its line has already. */
 function Note({ entry: { kind, note } }: { entry: Activity }) {
-  if (!note) return null;
-  return kind === "text_corrected" ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
+  if (!note || kind === "results_imported" || kind === "import_deleted") return null;
+  const ours = kind === "text_corrected" || kind === "delivery_failed";
+  return ours ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
 }
 
 /** The names of what can change in a campaign besides its brief. */

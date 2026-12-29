@@ -13,7 +13,12 @@ export type ContentSummary = Schemas["ContentSummary"];
 export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
+export type Assistant = Schemas["AssistantInfo"];
+export type OptionsOffer = Schemas["OptionsInfo"];
 export type Plan = Schemas["PlanInfo"];
+export type Proposal = Schemas["ProposalInfo"];
+export type Refinable = Schemas["RefineInfo"];
+export type Turn = Schemas["TurnInfo"];
 export type PlanStep = Plan["steps"][number];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];
@@ -63,7 +68,10 @@ interface Options {
   signal?: AbortSignal;
 }
 
+/** One request. A `Blob` is sent as it is, anything else as JSON. */
 export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+  const { body } = options;
+  const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {
@@ -74,10 +82,10 @@ export async function request<T>(method: string, path: string, options: Options 
       // The server wants this header with every change that uses the cookie.
       headers: {
         "X-CF-Client": "web",
-        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || isFile ? {} : { "Content-Type": "application/json" }),
         ...options.headers,
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, "offline", "The server does not answer. Check that it is running.");
@@ -140,4 +148,31 @@ export const api = {
     }),
   compare: (campaign: string, item: string, old: number, newer: number) =>
     request<Comparison>("GET", `${content(campaign, item)}/compare?old=${old}&new=${newer}`),
+  refinable: (campaign: string, item: string) =>
+    request<Refinable>("GET", `${content(campaign, item)}/refine`),
+  refine: (campaign: string, item: string, body: Schemas["RefineRequest"]) =>
+    request<Campaign>("POST", `${content(campaign, item)}/refine`, { body }),
+  askForOptions: (campaign: string, item: string, body: Schemas["OptionsRequest"]) =>
+    request<Campaign>("POST", `${content(campaign, item)}/options`, { body }),
+  pickOption: (campaign: string, item: string, options: string, body: Schemas["PickRequest"]) =>
+    request<Content>("POST", `${content(campaign, item)}/options/${options}/pick`, { body }),
+  dismissOptions: (campaign: string, item: string, options: string) =>
+    request<undefined>("POST", `${content(campaign, item)}/options/${options}/dismiss`),
+  assistant: (campaign: string) => request<Assistant>("GET", `/campaigns/${campaign}/assistant`),
+  ask: (campaign: string, question: string, about: string | null) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/messages`, {
+      body: { question, about },
+    }),
+  askAgain: (campaign: string) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/retry`),
+  stopAnswer: (campaign: string) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/stop`),
+  forgetConversation: (campaign: string) =>
+    request<undefined>("DELETE", `/campaigns/${campaign}/assistant`),
+  applyProposal: (campaign: string, proposal: string, revision: number) =>
+    request<Campaign>("POST", `/campaigns/${campaign}/assistant/proposals/${proposal}/apply`, {
+      body: { revision },
+    }),
+  dismissProposal: (campaign: string, proposal: string) =>
+    request<undefined>("POST", `/campaigns/${campaign}/assistant/proposals/${proposal}/dismiss`),
 };

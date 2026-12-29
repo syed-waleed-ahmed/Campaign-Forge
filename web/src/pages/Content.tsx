@@ -8,6 +8,8 @@ import { type Draft, Editor } from "../components/editor/Editor";
 import { focusOn } from "../components/editor/form";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { Refine } from "../components/refine/Refine";
+import { SendToWebhook } from "../components/SendToWebhook";
 import { TextReview } from "../components/TextReview";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
 import { Versions } from "../components/Versions";
@@ -143,6 +145,17 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       </p>
       <div className="workspace">
         <div>
+          {compared === null && !reading && content.data && (
+            <Refine
+              campaign={campaign}
+              item={item}
+              data={content.data.data}
+              blocked={draft !== null}
+              store={store}
+              tell={tell}
+              label={label}
+            />
+          )}
           {compared === null ? (
             text
           ) : (
@@ -176,6 +189,16 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             ))}
           {compared === null && content.data && (
             <TextReview campaign={campaign.id} content={content.data} unsaved={draft !== null} />
+          )}
+          {compared === null && content.data && content.data.review !== null && (
+            <SendToWebhook
+              campaign={campaign.id}
+              item={item.id}
+              version={content.data.version.number}
+              approved={content.data.review === "approved"}
+              outdated={content.data.outdated}
+              newest={content.data.version.number === newest}
+            />
           )}
           {/* What can be done with the whole text, such as other versions of it to choose from,
               has its place here. */}

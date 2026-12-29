@@ -1,0 +1,35 @@
+.agenda {
+  max-width: 48rem;
+  padding: 0;
+  list-style: none;
+}
+.agenda > li {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+.agenda h2 {
+  font-size: 0.9375rem;
+}
+.agenda h2 .sub {
+  display: block;
+  font-weight: 400;
+}
+.agenda ul {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.agenda ul li {
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+@media (width < 40rem) {
+  .agenda > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

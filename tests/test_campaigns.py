@@ -594,7 +594,7 @@ def test_an_export_has_the_brief_and_the_newest_texts(
     assert markdown.text.startswith("> SIMULATED")
     assert "# Summer" in markdown.text and "- **Channels:** instagram, email" in markdown.text
     assert "### Email 1: A subject of my own" in markdown.text
-    assert "_Version 2, edited on" in markdown.text
+    assert "UTC, written by the offline demo, edited by a person. Not approved._" in markdown.text
     page = campaigns.export(ME, campaign_id, "html").text
     assert "<h1>Summer</h1>" in page and "A subject of my own" in page
     assert '<p class="notice">SIMULATED' in page and page.count("SIMULATED") == 1
@@ -663,7 +663,9 @@ def test_forget_deletes_campaigns_too(
 ) -> None:
     platform = _platform(tmp_path)
     _generate(platform, _new(platform))
-    platform.campaigns.create(OTHER, name="Theirs", workflow="ad-pack", brief=BRIEF)
+    theirs = BriefDraft(product_name="Theirs")
+    platform.campaigns.create(OTHER, name="Theirs", workflow="ad-pack", brief=theirs)
+    platform.memory.add_document(ME, kind="note", title="Survey", text="Commuters like cold water.")
     platform.close()
     monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
     monkeypatch.setenv("CF_PROVIDER", "fake")
@@ -672,6 +674,8 @@ def test_forget_deletes_campaigns_too(
     assert "1 saved campaigns" in " ".join(capsys.readouterr().out.split())
     assert cli_main(["memory", "forget", "--yes", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["campaigns"] == 1
+    for file in tmp_path.glob("memory.db*"):  # not even in the space of the deleted rows
+        assert b"commuters" not in file.read_bytes().lower()
     again = _platform(tmp_path)
     try:
         assert again.campaigns.page(ME, limit=5) == ([], None)

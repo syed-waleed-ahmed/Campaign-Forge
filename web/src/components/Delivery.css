@@ -1,0 +1,19 @@
+.webhook {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.webhook .sub,
+.deliveries .sub {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.deliveries th:first-child,
+.deliveries th:nth-child(2) {
+  width: 35%;
+}
+@media (width < 40rem) {
+  .deliveries :is(th, td):nth-child(3) {
+    display: none;
+  }
+}

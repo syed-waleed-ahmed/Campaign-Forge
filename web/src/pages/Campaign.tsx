@@ -1,7 +1,9 @@
+import { useRef, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
 import { useRunProgress } from "../api/progress";
 import { useCampaign } from "../api/queries";
+import { Assistant } from "../components/assistant/Assistant";
 import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 
@@ -14,6 +16,9 @@ export function CampaignFrame() {
   const isNew = id === NEW;
   const query = useCampaign(id, !isNew);
   const campaign = query.data ?? null;
+  const [asking, setAsking] = useState(false);
+  const [question, setQuestion] = useState("");
+  const opener = useRef<HTMLButtonElement>(null);
   const progress = useRunProgress(campaign);
   const outOfDate = query.error ?? (campaign?.run?.running ? progress.error : null);
 
@@ -41,7 +46,20 @@ export function CampaignFrame() {
   // One tree for a new and a saved campaign: the form must survive its first save.
   return (
     <>
-      <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+      <div className="heading campaign-title">
+        <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+        {campaign && (
+          <button
+            ref={opener}
+            type="button"
+            aria-expanded={asking}
+            aria-controls={asking ? "assistant" : undefined}
+            onClick={() => setAsking(!asking)}
+          >
+            Assistant
+          </button>
+        )}
+      </div>
       {campaign && <CampaignStatus campaign={campaign} />}
       <nav className="tabs" aria-label="Campaign">
         <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
@@ -51,6 +69,8 @@ export function CampaignFrame() {
         {campaign && (
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}
+        {campaign && <NavLink to={`/campaigns/${id}/calendar`}>Calendar</NavLink>}
+        {campaign && <NavLink to={`/campaigns/${id}/results`}>Results</NavLink>}
         {campaign && <NavLink to={`/campaigns/${id}/history`}>History</NavLink>}
       </nav>
       {outOfDate && campaign && (
@@ -59,6 +79,17 @@ export function CampaignFrame() {
         </Notice>
       )}
       <Outlet context={campaign} />
+      {campaign && asking && (
+        <Assistant
+          campaign={campaign}
+          question={question}
+          onQuestion={setQuestion}
+          onClose={() => {
+            setAsking(false);
+            opener.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

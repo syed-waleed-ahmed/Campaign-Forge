@@ -7,11 +7,15 @@ keeps. :mod:`.database` opens it and applies the numbered migrations.
 from __future__ import annotations
 
 from .activity import ActivityStore
+from .assistant import Answer, AssistantStore
 from .campaigns import CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
+from .deliveries import DeliveryStore
 from .facts import FactStore
 from .learning import CriticVerdict, LearningStore
 from .migrations import MIGRATIONS, Migration
+from .options import OptionStore
+from .performance import PerformanceStore
 from .reviews import ReviewStore
 from .sessions import SessionStore
 from .workflows import WorkflowStore
@@ -19,15 +23,20 @@ from .workflows import WorkflowStore
 __all__ = [
     "MIGRATIONS",
     "ActivityStore",
+    "Answer",
+    "AssistantStore",
     "CampaignPage",
     "CampaignRow",
     "CampaignStore",
     "CriticVerdict",
     "Database",
+    "DeliveryStore",
     "FactStore",
     "LearningStore",
     "Migration",
+    "OptionStore",
     "Output",
+    "PerformanceStore",
     "ReviewStore",
     "SessionStore",
     "WorkflowStore",

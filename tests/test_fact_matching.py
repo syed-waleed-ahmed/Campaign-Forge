@@ -213,6 +213,20 @@ def test_a_note_names_what_is_known() -> None:
     assert sheet.notes({"body": "39 EUR"}, accepted={_keys("39,00 EUR")[0]}) == []
 
 
+def test_a_property_that_nobody_gave_is_noted_once_in_a_field() -> None:
+    text = {"body": "100% leak-proof, 100% recycled. Leak-proof!", "purpose": "Say certified"}
+
+    def noted(sheet: FactSheet, *accepted: str) -> list[tuple[str, str]]:
+        return [(note.source, note.quote) for note in sheet.notes(text, accepted)]
+
+    brief = BriefDraft(product_description="Of recycled steel.", goal="Sell a leak-proof bottle")
+    assert noted(FactSheet((), brief)) == [("property", "100% leak-proof")]
+    assert noted(FactSheet((), brief), "property:leakproof") == []
+    claim = _fact(FactKind.CLAIM, "The lid is leakproof", label="Lid")
+    assert noted(FactSheet([claim], brief)) == []
+    assert FactSheet((), brief) != FactSheet()  # no figure in it, but words
+
+
 def test_fields_that_nobody_publishes_are_not_read() -> None:
     sheet = FactSheet()
     data = {"emails": [{"purpose": "Sell 500 units", "body": "Hi"}], "hashtags": ["#Save20%"]}

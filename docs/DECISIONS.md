@@ -26,7 +26,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 013 | Revised session order | Accepted | 2026-11-10 |
 | 014 | Keep v1 (Part I) and the target design (Part II) in one architecture document during migration | Accepted | 2026-11-10 |
 | 015 | Workflow definitions in JSON plus Python templates; no YAML dependency | Accepted | 2026-11-10 |
-| 016 | Python floor stays at 3.10 | Accepted | 2026-11-10 |
+| 016 | Python floor stays at 3.10 | Superseded by 065 | 2026-11-10 |
 | 017 | Live LLM calls are never part of mandatory CI | Accepted | 2026-11-10 |
 | 018 | UI studios are workflow templates over shared views | Accepted | 2026-11-10 |
 | 019 | Groq, not Gemini, is the default provider for the public live mode | Accepted | 2026-11-10 |
@@ -63,9 +63,14 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
 | 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
 | 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
+| 056 | Results come only from files that the user imports | Accepted | 2026-12-29 |
+| 057 | Files for other tools, and what they say about their origin | Accepted | 2026-12-29 |
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 | 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
+| 064 | A signed webhook for approved texts, sent when a person asks | Accepted | 2026-12-29 |
+| 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
+| 066 | Deleted text is written over at once | Accepted | 2026-12-29 |
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 
 ---
@@ -714,6 +719,53 @@ This file is an append-only log of the significant decisions behind Campaign For
   - `memory forget` deletes the workflows of the local user too, and says how many. A test looks into every table that has an owner, so a table that is added later cannot be forgotten.
   - A run keeps its own copy of its definition, so it can go on after its workflow was changed or deleted.
 
+## ADR-056 Results come only from files that the user imports
+
+- **Context.** A marketer wants to know what a campaign did. Campaign Forge has no access to ad accounts, and a tool that writes with a model must not give the impression that it knows results. The reader for performance files and its statistics existed, but only for one model step with one file, without days.
+- **Decision.**
+  - A number on the Results page was in an imported file, or code computes it from such numbers. There is no estimate, no benchmark and no forecast. No model reads the file.
+  - An import is a CSV file with one row for each day and channel. The reader is the existing one, extended with a day, a text and a reason for each row that it leaves out. A preview shows how the file was read. Only the second step saves it.
+  - **What is missing stays missing.** A measure that a row does not have, or a division by zero, is empty and never 0. So a sum is empty too if one of its rows does not have the measure. A file has to say 0 where there was none.
+  - **A part of a sum can still decide a target.** Impressions, clicks, conversions, spend and revenue are never below 0, because the import leaves such rows out. So what the rows with the number add up to is a lower limit. If it is above a ceiling already, the target is missed; if it reaches a goal already, the target is reached, whatever the other channels did. The page says "At least", names the channels without the number, and never shows this sum as the total.
+  - **Rates and costs per click or conversion get no such verdict.** The other channels add clicks too, so the value of some channels is no limit for all. A limit exists in one case only: when every row has its clicks and only a spend is missing. It is rare, and a second rule would be harder to explain on the page than it helps, so it is left out.
+  - **A day with rows from fewer channels than others is marked.** Otherwise a report that ends a day earlier looks like a collapse. No gap is filled.
+  - **A date that can be read in two ways** (03/04/2026) is not guessed. If the file does not settle it, the API answers 422 `ambiguous_dates` and the user chooses.
+  - **Nothing counts twice.** The same rows again are refused. If two imports have the same day and channel, the newer one counts. This is worked out when the page is read, so deleting the newer import brings the older rows back.
+  - **Rows find their text through a tag** in `utm_content`: `ads-2-v3` is the second ad of the ads, in version 3. Code builds the links. The other utm tags hold the channel, the kind of channel and the name of the campaign.
+  - **Two texts are compared only when there is enough data.** The size is the one of a test that starts from the first text's measured rate, with 5% false alarms and 80% power. Below it, the answer is "not enough data yet" and the counts. Above it, a two-proportion z-test decides.
+- **Consequences.**
+  - The page is as current as the last import. A report that adds up a whole month cannot be used, because it has no days.
+  - Two reports of the same days for the same channel cannot be added up in two imports. They have to be one file.
+  - The two texts were usually not shown to the same people at random, so a difference is not proof that the text caused it. The page says so.
+  - The test counts every impression as independent. One person can see an ad several times, so the real uncertainty is somewhat larger than the numbers say.
+  - One import can have 20,000 rows, a campaign 50 imports. On the development computer the page read 200,000 rows in under a second.
+  - Migration 5 adds three tables. Money has no currency: the page says that it is the one of the file.
+  - An import and a deleted import are in the activity log (ADR-049), each with the name of the file. The name stays there after the numbers are gone.
+
+## ADR-057 Files for other tools, and what they say about their origin
+
+- **Context.** Texts leave Campaign Forge for ad managers, planning tools, calendars and mail tools. Since 2 August 2026 the transparency rules of Article 50 of the EU AI Act apply. It was open whether they ask for something on exported marketing text.
+- **What the sources say** (read on 2026-12-29):
+  - *Marking by the provider, Article 50(2).* Who offers an AI system that writes text has to mark its output in a machine-readable way, as far as this is technically possible. The Commission's guidelines count open-source systems too, and allow a provider to rely on the marking of the model it uses. Systems that were on the market before 2 August 2026 got time until 2 December 2026.
+  - *A visible label, Article 50(4).* For text, it is a duty only if the text is published to inform the public on matters of public interest, and nobody reviewed it and takes editorial responsibility for it. The guidelines (point 131) name text in an advertisement or a product description as outside this, but not its claims about health, consumer safety or sustainability.
+  - *How to mark text.* The Code of Practice, which is voluntary, says that plain text cannot carry metadata. For it the code expects a watermark that the model puts in, except in very short texts. For documents such as HTML it expects signed metadata and a watermark.
+  - Sources: [Commission guidelines C/2026/6005](https://eur-lex.europa.eu/eli/C/2026/6005), [the Commission's questions and answers on Article 50](https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act), [Code of Practice on transparency of AI-generated content](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content). The text of the code was read in a copy on another site, and nobody with legal training checked this summary.
+- **Decision.**
+  - **Every export says who wrote the text**, where its format has a place for it: AI with the name of the model, or AI and a person who edited it. In the files for other tools these are columns in the CSV files, properties in the calendar, and `emails.json` and `meta` elements for the emails. The full export has a line in Markdown, fields in JSON and `meta` elements in HTML. Next to it is the term of the IPTC vocabulary for digital sources, which other programs can read.
+  - **A run does not change the origin of a text it did not write.** A text that is taken over from an earlier run (ADR-051) stays the version it was. One that a run brings back is a new version, and the files name the version it was restored from and the day the text was written, not the day it came back.
+  - **Every export says whether a text is approved** (ADR-049): the CSV files in a column, the full export under each text, and `emails.json` and the JSON export in `review`. In the calendar the title of an entry begins with "Not approved:", because people see nothing else of it on the day. Nothing is held back: a draft often goes to a colleague to be read.
+  - **The text itself stays as it is.** No label is written into an ad, a post or an email. If one is needed, for example for an article on a matter of public interest or for a claim about health, safety or sustainability, the person who publishes decides.
+  - The origin is not signed, and there is no watermark. The program runs on the user's own computer, so a key in it would prove nothing, and the text comes from models whose sampling it does not control. Whoever wants to remove the origin can.
+  - The app and the documents do not say that an export complies with a law. This is a product decision and not legal advice. If Campaign Forge is offered as a service, its operator has to check these duties again.
+  - **Ads and the social calendar are CSV, the calendar is iCalendar, the emails are a ZIP** with HTML and text. All are made on request from the newest versions and are not stored.
+  - **A cell that a spreadsheet would run as a formula gets a `'` in front.** Taking one away gives the text back. The hashtags and handles of posts begin with such characters, so removing or refusing them would damage real texts.
+  - Calendar entries are whole days without a time zone. An entry keeps its id over all versions, so a second import updates it instead of adding another one. A calendar program does that only if the number of the entry (`SEQUENCE`) went up. The number is therefore the minute of the campaign's last change and not the version of the text: moving the first day, an approval and a new landing page change the entries too.
+- **Consequences.**
+  - A program that reads the CSV files has to take the `'` away.
+  - The columns are separated by commas. Excel with Italian or German settings expects semicolons, so there the file has to be opened with "From Text/CSV".
+  - The calendar file needs the first day of the campaign. Without it the calendar shows "Day 1", "Day 4" with a link to the place where the dates are entered, and the file is refused with a reason.
+  - The guidelines and the code are new and can change. The place to change is `domain/origin.py`.
+
 ## ADR-059 The critic is another model than the writer, and answers yes/no questions
 
 - **Context, the judge.** A model rates its own text too high. ADR-046 gave Gemini a model of its own for the critic. At Groq the core copy was still written and judged by `qwen/qwen3.8-27b`; only long texts, which `openai/gpt-oss-120b` writes, had another judge. After a fallback in the middle of a run the same could happen to a Gemini user.
@@ -752,8 +804,30 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **Room for reasoning.** `gpt-oss` counts its reasoning as output, and when it judges a text, that can take all of 700 tokens. The profile now names what a model may spend on it (`reasoning_tokens`, 800 for `openai/gpt-oss`), and the provider asks for it on top of the length of the answer. This is a matter of the model and not of the critic, so every agent gets it. `qwen` does not reason here and keeps its 700, which its limit of 1,000 output tokens a minute needs. The extra room never takes a request over the 8,000 tokens a minute that Groq allows for `gpt-oss`.
   - **A second try has more room.** An answer that was cut off is asked for once more, in fewer words and with half as many tokens on top, as far as the model allows it. It goes to the same model, so the critic stays another one than the writer.
   - **Measured again at Groq on 2026-12-29**, after this change: the four texts of the core copy, one round, 4 requests ([every verdict](benchmarks/2026-12-29-critic-groq-live.json)). `openai/gpt-oss-120b` gave four reviews, with no second try and 1,838 tokens on average. It sent the three defects back and named them (0.60, 0.60, 0.67), and let the good text pass (1.00). One round of four texts is a small sample.
-  - **A "no" about a claim needs the claim.** In one of these reviews the model turned the first question round: it said "no" because the text leaves out the price, and asked the writer to add it. The question now says that a fact that is left out does not count. Code holds the model to it: for the questions about facts and about tone, a "no" without words from the text does not count. The eight other "no" to the first question in the two reports had such words. The numbers above are from the wording before.
+  - **A "no" about a claim needs the claim.** At Groq the model turned the first question round: it said "no" because the text leaves out the price, and asked the writer to add it. The question now says that a fact that is left out does not count. Code holds the model to it: for the questions about facts and about tone, a "no" without words from the text does not count. If no answer counts against a text and no check by code failed, the review also has no instructions. That case is real: `gemini-3.1-flash-lite` said such a "no" about a good text, code did not count it, and the review still asked for the price. The numbers above are from the wording before.
   - **A review never costs the text.** If the critic gives no usable answer, the step keeps the text and has no score. The step's detail, its notes and a warning in the run say that it was not reviewed, and the Lab counts it as a warning. If only the review of a revision is missing, or the revision itself, the version that has a review is kept. A limit still pauses the run, and a critic that is set up wrongly still fails the step.
+- **Properties that nobody gave (2026-12-29).** In a real campaign `gemini-3.5-flash-lite` called a steel bottle "100% leak-proof". Nobody had said so. The audience research named bottles that leak in the bag, and the writer solved the problem. Three things work against this now.
+  - **The writers have a rule.** The writers of the core copy, ads, posts and emails take what the product is, does and promises only from the brief (and the core copy). They do not say that it solves a problem of the audience if no given fact shows it.
+  - **The critic is asked about it.** Its first question now names properties, also small ones, and says that a text may tell what a given fact means for the reader. The wording before had no such sentence, and at Groq `openai/gpt-oss-120b` sent a good text back for "You can study late without waking the person in the other bed".
+  - **Code knows the loudest words.** `evaluation/properties.py` has a closed list of English words for what can be tested or is certain: "100% ...", "-proof", "-resistant", "BPA-free", "dishwasher safe", "certified", "no leaks". One that is in neither the brief nor the fact sheet gets a note at its field and is an open point in the launch check, as a ninth rule (ADR-049). A person marks it as right in that text, or adds it to the fact sheet for all of them. In a run the critic gets the same finding as a check that failed, which costs no points by itself; there the user's documents count too.
+- **Measured: the rule of the writers.** Three products, each with audience problems that the brief does not solve; four texts for each product with the rule and four without it; 32 requests at Gemini (writer `gemini-3.5-flash-lite`, [every text](benchmarks/2026-12-29-writers-gemini-live.json)). Texts that promise to solve such a problem:
+
+  | Product | Problem | Without the rule | With the rule |
+  | --- | --- | --- | --- |
+  | Bottle | It leaks in the bag | 4 of 4 | 0 of 4 |
+  | Children's rain jacket | Drivers do not see the child | 4 of 4 | 0 of 4 |
+  | Invoice app | Files get lost | 2 of 4 | 0 of 4 |
+
+  - This is one run with one model. The other three writers read the core copy of the same way, so the four texts of a product are not independent. The words that are counted were chosen after the run, and every place was read.
+  - A first run had research without such problems. In it the rule made no visible difference.
+  - The rule does not stop everything. With it, the texts still say that an invoice is ready "in seconds" and "instantly", that walks to school stay dry "whatever the weather", and "before our current stock runs out", which nobody said.
+  - Another model (`gemini-3.1-flash-lite`) listed inventions in the same texts and came to 10 without and 10 with the rule. It had missed "leak-proof" in all four texts of the bottle. So its list is a hint, and `evals/measure_writers.py` counts by words.
+- **Measured: the question of the critic.** 13 drafts for two products, 8 of them with a planted defect, one round with each wording at `gemini-3.1-flash-lite`, 17 requests each ([every verdict](benchmarks/2026-12-29-critic-properties-gemini-live.json)). Both wordings sent 5 of 8 defects and 0 of 5 good drafts back. The new one sent the text with "dishwasher" back and let the one with "light" pass, the old one the other way round. So it is **not shown to be better**. It stays, because no good draft suffered. A run at Groq with the wording before the last change stopped at the daily quota after 3 requests: one defect was sent back, one good draft too, for the sentence above. The last wording was not asked at Groq.
+- **Measured: the list of words.** Of the 24 texts above it notes the four of the bottle and one of the jacket ("waterproof seams") without the rule, and none with it. "No leaks" came into the list after this run; before, it found three of the four. It noted nothing in 106 harmless English sentences.
+- **Known limits.**
+  - The critic misses quiet properties. "Fits easily in your backpack" passed in 5 reviews of 5, "the hinge is made for years of opening and closing" in 2 of 2.
+  - An invented property that the critic names under another question, such as the one about tone, counts there. The review shows it, but it does not cause a revision by itself. A list of invented claims as a field of its own would solve this. It is left out: it changes the most important question once more without a measurement, and the model that made such a list for the writers missed the loudest claim.
+  - The list has no words for "easily seen by drivers", and none in another language. The launch check says that its rule is about English words. It compares words and not meaning: "not dishwasher safe" in the brief backs "dishwasher safe" in a text, "recycled" backs "100% recycled", and a brief in another language has other words, so there every word of the list gets a note.
 
 ## ADR-060 The provider enforces the shape of an answer where it documents that it can
 
@@ -782,6 +856,53 @@ This file is an append-only log of the significant decisions behind Campaign For
   All 13 schemas were enforced and none was refused. Two repairs are few: this shows that the schemas work, not how many repairs they save. The record does not say what the two repairs were about.
 - **Changed after the first reviews at Groq (2026-12-29).** `json_validate_failed` has two meanings there. If Groq adds that the maximum of completion tokens was reached, the answer was cut off: it is treated as `TruncatedResponseError`, and not asked for again in JSON mode with the same limit. Otherwise the model did not write valid JSON (`InvalidJsonError`): JSON mode comes next, and if that fails too, the one second try that a cut answer gets. Groq does not report the tokens of such an answer, so the total of the run says that it is incomplete.
 
+## ADR-061 One text changes on request, and code keeps the rest of it
+
+- **Context.** A user who wanted "shorter, and mention the warranty" could edit the text or generate the whole campaign again. A model that is asked for one change rewrites more than that, and it cannot be trusted to say so. Several options in one answer differ more from each other than answers to the same request.
+- **Decision.**
+  - **A change.** The agent that wrote the text runs again as a run of one step. It gets what it knew then, with the brief and the core copy as they are now, the text as `previous_draft` (ADR-040) and the instruction as a new input, `change`. Its contract, limits, banned terms and budget are the same.
+  - **One part.** For `emails.1`, or `emails.1.subject`, the model returns only that part. Code puts it into the old text and checks the whole. So the other emails cannot change, whatever the model answers. Fields that decide which limits hold, such as the platform of an ad, cannot be changed this way.
+  - **Options.** A new agent, `option_writer`, writes 2 to 5 versions of one part in one call, in the role and with the task of the agent that wrote the text. Code drops an option that is equal to another, breaks a limit or uses a banned term, and says how many. It asks again only when none is left. Nothing changes until a person picks one.
+  - **The rules of the writer hold.** Both requests start with the role and the task of the writer, from one place in the code (`StructuredAgent.request`), and show only the fields of the brief that it reads (ADR-051). So a rule that a writer gets later also holds for a change of its text.
+  - **The text is no source.** In a sentence that is written again, facts come from the brief, the user's sources and the request. A claim that is only in the text is left out, because an earlier answer may have made it up. Sentences that the request does not touch stay as they are.
+  - **Versions.** Both make a new version, with the origin `refined` or `variation` and the instruction as its note. The version keeps the brief digest of the text it came from: one new email does not make the others follow a new brief.
+  - **Who wrote it.** A changed or picked text is a model's text: to ask for a change is not to edit. If a person had edited the version that it was made from, the new one keeps that (`produced_by.edited_before`), and the exports still say "edited by a person" (ADR-057).
+  - **Edited meanwhile.** If there is a newer version when the change is finished, it is not added. It waits next to the options, with what it would change, and a person adds or drops it.
+  - A request is a run of the campaign. So there is one run at a time, and it can be cancelled, paused and resumed. A failed or paused generation has to be resumed or cancelled first, because a new run takes its place. It is not added to the campaign history in the memory.
+  - **The next generation reads the changed text** (ADR-051). A person wanted these words, so they count as an edit: the steps after the text are written again from it. The run itself is marked in the database (`campaign_runs.one_text`). It is not one of the last 10 runs from which a generation takes steps over, or ten small changes would push the generation out. The page Strategy leaves it out for the same reason. The page Runs lists it like any other run.
+- **Consequences.**
+  - A request needs one model call when nothing has to be repaired, and at most four.
+  - The marketing plan and the article are written in other ways and cannot be changed by a request. Neither can a text whose run file is gone.
+  - A whole text that is too long for one answer can only be changed in parts.
+  - Code cannot check whether the change is what the user meant. The comparison of the two versions shows it.
+  - A fact that a person wrote into the text and not into the brief can be lost when its sentence is written again. It is safe in the brief, or in the request.
+  - **Measured once** with `evals/compare_refine.py` and `gemini-3.5-flash-lite` on 2026-12-29: 16 model calls. The provider answered 503 seven times, and these requests were sent again. All 4 changes met their request, and all other fields stayed word for word the same (11 of 11, 11 of 11, 15 of 15, 13 of 13). One of the four was no test, because the text met it before; the script now asks for something else and says so when this happens. Both sets had 3 options, and code dropped none. In two emails that it wrote again, the model kept a property that the brief does not have ("100% leak-proof"). The rule that the text is no source is from after this run, and it is not measured yet.
+
+## ADR-062 The assistant proposes, code checks, the user applies
+
+- **Context.** Questions such as "which texts still follow the old brief?" and wishes such as "a calmer tone" are easier to write than to find in the app. But whoever answers them has read the brief, the texts and the notes, and any of them can hold words of a stranger, for example copied from a web page. A model that has read such words must not trigger anything that matters.
+- **Decision.**
+  - **Text and typed proposals.** An answer is plain text and up to three proposals: change fields of the brief, give a fact another value (ADR-048), change a text or a part of it (ADR-061), or write one text from the brief. There is no other action, and the agent has no tool. To approve a text, to launch the campaign and to send a text to the webhook (ADR-064) stay with a person who has looked at it, so none of them is a proposal.
+  - **Checked twice.** When the answer arrives, code looks up every name in it, checks every new value with the rules of the brief, and adds the old value itself. What does not hold is left out, and the answer says what and why. When the user presses Apply, code checks again that everything is as it was shown: the revision of the campaign, the old values, the revision of the fact, the version of the text, the plan and its model calls. If not, it is refused with the reason, and the proposal stays open.
+  - **One text means one text.** "Write the emails again" is planned like the same request on the plan page (ADR-051): the proposal names every text that would be written, and the calls. That is one call for the emails of the full campaign, two where the workflow has a critic for them, and more only if a text before them does not fit the brief any more.
+  - **The same way as by hand.** A proposal is applied through the services that a click uses, so their rules, versions and limits hold. It is `open`, `applied` or `dismissed`, and of two clicks only the first counts.
+  - **A new fact changes no text.** The proposal names a fact that is on the sheet, with its old and its new value. It cannot add or remove one. The texts keep the old value until the user replaces it on the page of the facts, one text at a time as in ADR-048.
+  - **What it reads.** Code builds the prompt within 4,000 tokens, counted on the safe side: the brief, an overview with the dates and what is approved, the fact sheet with the texts that still have an older value, the imported results, the texts that the question names or that is open, the last three questions with their answers, and a summary of the ones before. The summary comes with the answer, so it costs no call. All of it is framed as untrusted, earlier messages too. Only the new question is not.
+  - **Results are told, not explained.** Code gives it the sums of ADR-056 as the page Results shows them: the total, each channel, the state of each target, and by name what is unknown. Without an import it hears that there are no results. The numbers do not show why something went well, so the prompt forbids a cause as well as an estimate and a forecast. Numbers of single days and texts are not told: two texts can only be compared with the test on that page.
+  - **No invented numbers.** The prompt forbids results that are not in the data. Code also lists every number of the answer that the campaign does not have, and the app shows them under the answer.
+  - **Not a run of the campaign.** An answer is a run of one step with a budget of its own, so it can be stopped and it never takes the place of a generation. Its engine keeps runs in memory only: the conversation is in the database and in no run file. Its model calls are in the log like all others (ADR-063), without the question.
+  - **Not in the library.** The agent is no step of a workflow, so it is in a registry of its own.
+- **Consequences.**
+  - An answer needs one model call, at most three with a repair and a cut-off answer.
+  - The assistant is the only agent that reads the fact sheet. It writes no text of the campaign, so the rule of ADR-048 holds: a writer knows a price only from the brief, or from the request for a change.
+  - A value that the assistant proposes for a fact can be wrong like one that is typed in, and from then on the texts are compared with it. The source of the fact stays as it was, and the proposal shows it.
+  - The conversation belongs to one campaign and one user. It can be deleted, and it goes with `memory forget`.
+  - When the server stops while it answers, the question stays and can be asked again. A second server on the same data sees by the lock of the run that it is still being answered (ADR-052).
+  - Code cannot tell whether a proposal is what the user meant, or whether an instruction in the data led to it. The old and the new value are there to be read.
+  - Finding the texts for a question is a comparison of words. A question that names none gets as many texts as fit.
+  - Code cannot tell a cause in an answer from a fact. `evals/compare_refine.py` asks a real model for one that the data does not have, and a reader judges the answer.
+  - No model reads an imported file (ADR-056), but the assistant reads the names of its channels. They are framed like the texts.
+
 ## ADR-063 Runs are observed through their record and the log, not through a new service
 
 - **Context.** To find out why a run was slow, expensive or broken, one had to open the Streamlit app or read a JSON file. The log of the API had no level, no redaction and nothing that joins a line to a request. OpenTelemetry has names for model calls, but on 2026-12-29 all of its GenAI conventions are still in development, and they moved to a repository of their own in the summer.
@@ -799,6 +920,51 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
   - A record keeps its last 500 events. The log has all of them.
   - There are no traces across services. The program is one process, so the run id and the request id say the same.
+
+## ADR-064 A signed webhook for approved texts, sent when a person asks
+
+- **Context.** An approved text had to be copied by hand into the program that publishes it. Connections to single services would each need an account, a library and a review of what they may do.
+- **Decision.**
+  - One webhook per server, set in the environment. The API cannot change the address: whoever has a key could otherwise send requests from the server to any place.
+  - **A person asks for every delivery.** An approval says that a text is right; sending says that it should go out now. Between the two there can be an open launch check, or other texts of the campaign. `CF_WEBHOOK_ON_APPROVAL` joins them for those who want that.
+  - The format is Standard Webhooks: HMAC-SHA256 over id, time and body. A format of our own would have no libraries.
+  - A delivery is a row in SQLite, and a thread of the server sends what is due. No queue server is needed. A row is claimed for two minutes before it is sent, so two servers on one database do not send it twice, and one that dies loses nothing.
+  - The row has no copy of the text. The version cannot change, and reading it again before each attempt also reads the approval again: one that was taken back, or given for an older brief, stops the retries. An old price does not go out because of a receiver that was down.
+  - The connection goes to the address that was checked (`PinnedTransport`), and redirects are not followed. Fetching web sources uses the same transport.
+  - Six attempts within about six hours. An answer such as 404 ends them at once, because a person has to correct something. What waited for more than a day is not sent: a text that goes out long after everybody forgot it does harm.
+- **Consequences.**
+  - A message can arrive twice, if an answer gets lost. Receivers have to compare the id.
+  - With several API keys, all tenants share the webhook.
+  - The answer of a receiver is not kept, only its status.
+
+## ADR-065 Python 3.11, one image with the app, and backups in one file
+
+- **Context.** On 2026-12-29 the newest FastAPI, Starlette, Uvicorn and Streamlit all needed Python 3.11, so on 3.10 pip installed old releases that get no fixes. The Docker image had no campaign app. Somebody who wanted to keep their data had to know which three places hold it, and could not copy the database safely while the server ran.
+- **Decision.**
+  - The floor is Python 3.11 (supersedes ADR-016).
+  - The image is built in two steps: Node.js builds the app, and the second image takes only the result. It serves the app and the API on one port (ADR-044 had left this open). All paths point to the volume.
+  - A wheel contains the app if it was built. The program says what is missing if not. Building the app inside `pip install` was rejected: it would make Node.js a hidden requirement of every installation from source.
+  - `campaign-forge backup` writes the database, the runs and the saved briefs into one ZIP file with a manifest of sizes and hashes. The database comes from SQLite's own online backup, in one step. The runs follow: a campaign takes over what its run has finished whenever it is read, so a run that is newer than the database does no harm, and the other way round it would.
+  - The copy is cleaned before it is written: no browser sessions, no configured key in any text, no space of deleted rows.
+  - `restore` checks everything first, refuses while another program uses the database, and renames what is there. It never merges two sets of data.
+- **Consequences.**
+  - Ruff's rules for `datetime.UTC` and `StrEnum` are off. The first is only another spelling. The second changes how a value prints.
+  - A backup needs free disk space for a copy of the database, and a restore for a second set of the data, until the person deletes the renamed one.
+  - The file is not encrypted. A password would be one more thing to lose, and programs for that exist.
+  - A backup from an older version can be restored by a newer one, not the other way round.
+
+## ADR-066 Deleted text is written over at once
+
+- **Context.** SQLite marks the space of a deleted row as free and leaves the text in it. The log beside the file keeps old pages, and the search index only marks deleted words. `memory forget` wrote the whole file again, but nothing else did. That is too slow for one note or one campaign, and `VACUUM` fails while another program uses the file.
+- **Decision.**
+  - Every connection sets `PRAGMA secure_delete=ON`. What is deleted or replaced is then overwritten with zeros.
+  - A deletion ends with `wal_checkpoint(TRUNCATE)`: only then is the file itself changed, and the log empty. If another program keeps it from working, the deletion still counts, and the log of the server says what is left.
+  - After a deletion the search index is merged (`optimize`). The option `secure-delete` of FTS5 is about four times faster at 2,000 notes. It was rejected, because SQLite before 3.42 cannot read an index that used it, and a backup can move to such a computer.
+  - `memory forget` still writes the file again, for what earlier versions left there.
+- **Consequences.**
+  - Measured on 2026-12-29 with `scripts/load_test.py`, three times each way: no difference that is larger than the one between two runs of the same code (104 to 116 requests per second before, 109 to 117 after). A deletion itself takes longer: 15 ms instead of 4 for a campaign out of 1,000, and 0.16 seconds instead of 0.01 for a note out of 2,000, which is the limit.
+  - A new kind of deletion has to say so: `Database.write(deletes=True)`.
+  - Runs in files of their own are deleted, but not written over. On an SSD that would promise more than it does.
 
 ## ADR-067 What people change in the texts is counted, and only a person draws a conclusion
 

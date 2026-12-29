@@ -13,10 +13,11 @@ from ...security.limits import SlidingWindowLimiter
 from ...services import Platform
 from ...services.campaigns import ExportFormat
 from ...services.sessions import SESSION_LIFETIME
-from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
+from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import facts, launch, learning, progress
+from . import facts, launch, learning, progress, publishing, results
+from .assistant import add_assistant_routes
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -43,9 +44,11 @@ from .models import (
     version_info,
 )
 from .paging import cursor_of, position_of
+from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
 from .strategy import add_strategy_routes
+from .webhooks import add_webhook_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -57,7 +60,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
         404: "Not found (including what belongs to someone else)",
         409: "Changed since you read it, or not possible in its state. Nothing was saved",
         413: "The request body is too large",
-        422: "Invalid request, incomplete brief or invalid edit",
+        422: "Invalid request, incomplete brief, invalid edit or unreadable file",
         429: "Rate limited",
         503: "At capacity",
     }.items()
@@ -119,7 +122,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             token,
             max_age=int(SESSION_LIFETIME.total_seconds()),
             path=_PREFIX,
-            secure=request.url.scheme == "https",
+            secure=came_over_https(request),
             httponly=True,
             samesite="strict",
         )
@@ -368,8 +371,17 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
     learning.add_routes(router, platform, caller)
+    add_refine_routes(
+        router, platform.refine, caller=caller, run_starter=run_starter, detail=detail
+    )
+    add_assistant_routes(
+        router, platform.assistant, caller=caller, run_starter=run_starter, detail=detail
+    )
     progress.add_routes(router, platform, caller)
+    results.add_routes(router, platform, caller)
+    publishing.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)
     add_settings_routes(router, platform, caller)
+    add_webhook_routes(router, platform, caller)
     return router

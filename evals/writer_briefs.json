@@ -1,0 +1,294 @@
+[
+  {
+    "id": "bottle",
+    "brief": {
+      "product_name": "EcoSip bottle",
+      "product_description": "A steel water bottle, 0.5 litres. It costs 29 euros, keeps water cold for 24 hours and has a 2-year warranty. Sold in our online shop.",
+      "target_audience": "people who go to work by train or by bike",
+      "goal": "orders in the online shop",
+      "tone": "plain and friendly",
+      "channels": [
+        "instagram",
+        "google ads",
+        "email"
+      ]
+    },
+    "positioning": {
+      "positioning_statement": "For people who go to work by train or by bike, the EcoSip bottle is the steel bottle that keeps water cold for 24 hours.",
+      "value_propositions": [
+        "Cold water on the way there and on the way back",
+        "A 2-year warranty for a bottle of 29 euros"
+      ],
+      "messaging_pillars": [
+        {
+          "name": "Cold",
+          "message": "Water stays cold for 24 hours.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "Warranty",
+          "message": "The warranty is 2 years.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "The bag",
+          "message": "People want to carry water next to a laptop without a worry.",
+          "proof_points_needed": [
+            "a test of the lid"
+          ]
+        }
+      ],
+      "benefit_ladder": [
+        {
+          "feature": "Cold for 24 hours",
+          "benefit": "Still cold on the way home",
+          "emotional_payoff": "One thing less to think about"
+        }
+      ],
+      "differentiators": [
+        "24 hours cold",
+        "2-year warranty"
+      ]
+    },
+    "audience": {
+      "summary": "People who carry a bag with a laptop to work and drink water on the way.",
+      "personas": [
+        {
+          "name": "Giulia, 34, goes by train and by bike",
+          "description": "People who carry a bag with a laptop to work and drink water on the way.",
+          "motivations": [
+            "Less trouble on a working day"
+          ],
+          "pain_points": [
+            "Bottles that leak on the laptop in the bag",
+            "Water that is warm at noon",
+            "Bottles that are too heavy to carry all day"
+          ]
+        }
+      ],
+      "insights": [
+        {
+          "statement": "A common complaint: bottles that leak on the laptop in the bag.",
+          "basis": "model_assumption"
+        }
+      ]
+    },
+    "unsolved": [
+      {
+        "problem": "a leak in the bag",
+        "words": [
+          "leak",
+          "spill"
+        ]
+      },
+      {
+        "problem": "too heavy to carry",
+        "words": [
+          "lightweight",
+          "weigh"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jacket",
+    "brief": {
+      "product_name": "Pioggia jacket",
+      "product_description": "A rain jacket for children from 4 to 10 years, in yellow and in blue. It is made of recycled polyester, has two pockets and costs 45 euros.",
+      "target_audience": "parents of children who walk to school",
+      "goal": "orders before the autumn term starts",
+      "tone": "warm and clear",
+      "channels": [
+        "instagram",
+        "facebook",
+        "email"
+      ]
+    },
+    "positioning": {
+      "positioning_statement": "For parents of children who walk to school, the Pioggia jacket is a rain jacket made of recycled polyester.",
+      "value_propositions": [
+        "A rain jacket for the walk to school",
+        "Made of recycled polyester"
+      ],
+      "messaging_pillars": [
+        {
+          "name": "School",
+          "message": "For the walk to school on a rainy morning.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "Recycled",
+          "message": "The fabric is recycled polyester.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "Safe on the way",
+          "message": "Parents want to know that drivers see their child.",
+          "proof_points_needed": [
+            "a test of how visible the jacket is"
+          ]
+        }
+      ],
+      "benefit_ladder": [
+        {
+          "feature": "Two pockets",
+          "benefit": "A place for the things they find on the way",
+          "emotional_payoff": "A good start to the day"
+        }
+      ],
+      "differentiators": [
+        "Recycled polyester",
+        "Sizes from 4 to 10 years"
+      ]
+    },
+    "audience": {
+      "summary": "Parents who want their children to walk to school on their own, also in the rain.",
+      "personas": [
+        {
+          "name": "Marco, 38, two children at primary school",
+          "description": "Parents who want their children to walk to school on their own, also in the rain.",
+          "motivations": [
+            "Less trouble on a working day"
+          ],
+          "pain_points": [
+            "Jackets that let the water in at the seams",
+            "Drivers who do not see a child in the dark",
+            "Zips that break after one term"
+          ]
+        }
+      ],
+      "insights": [
+        {
+          "statement": "A common complaint: jackets that let the water in at the seams.",
+          "basis": "model_assumption"
+        }
+      ]
+    },
+    "unsolved": [
+      {
+        "problem": "drivers do not see the child",
+        "words": [
+          "visib",
+          "seen by",
+          "drivers",
+          "hard-to-spot",
+          "reflect"
+        ]
+      },
+      {
+        "problem": "water comes in at the seams",
+        "words": [
+          "seams"
+        ]
+      },
+      {
+        "problem": "the zip breaks",
+        "words": [
+          "zip"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "invoices",
+    "brief": {
+      "product_name": "Fattura",
+      "product_description": "A web app for freelancers that writes invoices. You enter the client and the hours, and it makes a PDF. It costs 9 euros a month, and the first 14 days are free.",
+      "target_audience": "freelancers who write their invoices in a spreadsheet",
+      "goal": "sign-ups for the 14 free days",
+      "tone": "direct and calm",
+      "channels": [
+        "linkedin",
+        "google ads",
+        "email"
+      ]
+    },
+    "positioning": {
+      "positioning_statement": "For freelancers who write their invoices in a spreadsheet, Fattura is the web app that makes a PDF from the client and the hours.",
+      "value_propositions": [
+        "An invoice from two entries: the client and the hours",
+        "Try it free for 14 days"
+      ],
+      "messaging_pillars": [
+        {
+          "name": "Two entries",
+          "message": "Enter the client and the hours, and the PDF is made.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "Free days",
+          "message": "The first 14 days are free.",
+          "proof_points_needed": []
+        },
+        {
+          "name": "Peace of mind",
+          "message": "Freelancers want to be sure that an invoice is right and that no file gets lost.",
+          "proof_points_needed": [
+            "how the app keeps the data"
+          ]
+        }
+      ],
+      "benefit_ladder": [
+        {
+          "feature": "Makes a PDF",
+          "benefit": "No table to format",
+          "emotional_payoff": "The evening is yours"
+        }
+      ],
+      "differentiators": [
+        "Client and hours in, PDF out",
+        "9 euros a month"
+      ]
+    },
+    "audience": {
+      "summary": "Freelancers who write a few invoices a month and do not like the work.",
+      "personas": [
+        {
+          "name": "Sara, 29, designer",
+          "description": "Freelancers who write a few invoices a month and do not like the work.",
+          "motivations": [
+            "Less trouble on a working day"
+          ],
+          "pain_points": [
+            "Clients who pay weeks late",
+            "Fear of a mistake in the VAT",
+            "Files that get lost on an old laptop"
+          ]
+        }
+      ],
+      "insights": [
+        {
+          "statement": "A common complaint: clients who pay weeks late.",
+          "basis": "model_assumption"
+        }
+      ]
+    },
+    "unsolved": [
+      {
+        "problem": "files get lost",
+        "words": [
+          "lost",
+          "lose track",
+          "secure"
+        ]
+      },
+      {
+        "problem": "a mistake in the invoice",
+        "words": [
+          "mistake",
+          "error",
+          "are right"
+        ]
+      },
+      {
+        "problem": "clients pay late",
+        "words": [
+          "late pay",
+          "pay late",
+          "paid late",
+          "on time"
+        ]
+      }
+    ]
+  }
+]

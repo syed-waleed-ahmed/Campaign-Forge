@@ -295,6 +295,13 @@ def _operations(client: TestClient) -> list[tuple[str, str]]:
     ]
 
 
+class _Ids(dict[str, str]):
+    """Values for the places in a path. One that has no value here gets a number."""
+
+    def __missing__(self, name: str) -> str:
+        return "1"
+
+
 def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
@@ -314,8 +321,27 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "base_version": 1,
             "data": {},
         },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/deliveries": {"version": 1},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
+        },
+        "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 0.02},
+        "PUT /api/v2/campaigns/{campaign_id}/landing-page": {"url": "https://example.com"},
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/refine": {
+            "base_version": 1,
+            "instruction": "Shorter",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options": {
+            "base_version": 1,
+            "part": "name",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options/{options_id}/pick": {
+            "base_version": 1,
+            "option": 0,
+        },
+        "POST /api/v2/campaigns/{campaign_id}/assistant/messages": {"question": "Hello?"},
+        "POST /api/v2/campaigns/{campaign_id}/assistant/proposals/{proposal_id}/apply": {
+            "revision": 1
         },
         "POST /api/v2/campaigns/{campaign_id}/facts": {**FACT},
         "PUT /api/v2/campaigns/{campaign_id}/facts/{fact_id}": {**FACT, "revision": 1},
@@ -337,13 +363,15 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     sheet = client.post(f"{url}/facts", json=FACT, headers=A).json()
     accepted = client.post(f"{url}/content/{email}/accepted", json={"quote": "9 EUR"}, headers=A)
     ids = {"fact_id": sheet["facts"][0]["id"], "accepted_id": accepted.json()["accepted"][0]["id"]}
+    ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv"}
     campaign = client.get(url, headers=A).json()
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
             continue
-        url = path.format(campaign_id=campaign["id"], content_id=email, number=1, **ids)
-        params = {"old": 1, "new": 1, "revision": 1, "version": 1}
+        url = path.format_map(_Ids(ids, campaign_id=campaign["id"], content_id=email))
+        params = {"old": 1, "new": 1, "first": "ads-1-v1", "second": "ads-2-v1"}
+        params |= {"revision": 1, "version": 1}
         body = bodies.get(f"{method} {path}")
         answer = client.request(method, url, params=params, json=body, headers=B)
         _error(answer, 404, "not_found")
@@ -512,6 +540,7 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
             "/runs",
             "/runs/run-1/steps/plan",
             "/settings",
+            "/webhook",
         ):
             page = client.get(path)
             assert page.status_code == 200 and "<title>App</title>" in page.text
@@ -527,10 +556,21 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         assert "/login" not in client.get("/openapi.json").json()["paths"]
 
 
-def test_without_a_build_the_api_is_as_before(platform: Platform, tmp_path: Path) -> None:
+def test_without_a_build_the_api_is_as_before(
+    platform: Platform, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     with _client(platform, web_root=tmp_path / "missing") as client:
         for path in ("/", "/login", "/assets/app.js"):
             _error(client.get(path), 404, "not_found")
+    assert "Only the API is served." in caplog.text
+
+
+def test_what_is_missing_depends_on_how_it_was_installed(tmp_path: Path) -> None:
+    root = tmp_path / "src" / "campaign_forge" / "web_dist"
+    assert "This installation has no web app" in web_module.how_to_get_the_app(root)
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "package.json").touch()
+    assert "In the folder web/ run" in web_module.how_to_get_the_app(root)
 
 
 def test_serve_needs_a_build(

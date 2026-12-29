@@ -17,6 +17,7 @@ from ...domain.campaign import (
     VersionOrigin,
 )
 from ...domain.notes import NoteSource
+from ...domain.refine import OptionRequest, TextChange
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
 from ...services.campaigns import (
     CampaignLine,
@@ -31,7 +32,6 @@ from ...services.campaigns import (
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
 from ...services.limits import text_limits
-from ...services.reviews import published
 
 RunStatusName = Literal[
     "starting",
@@ -157,8 +157,18 @@ class RunStep(BaseModel):
     taken_from: RunReference | None = Field(description="The earlier run that did this step.")
 
 
+class ChangeInfo(BaseModel):
+    """What a person asked for in one text."""
+
+    content_id: str
+    part: str = Field(description="Empty: the whole text.")
+    instruction: str
+    options: int | None = Field(description="How many options to choose from. Null: a change.")
+
+
 class RunInfo(BaseModel):
     id: str
+    change: ChangeInfo | None = Field(description="Set if the run is only for one text.")
     status: RunStatusName
     running: bool
     reason: str | None = Field(description="Why it has this status, for example why it paused.")
@@ -303,7 +313,8 @@ class NoteInfo(BaseModel):
     source: NoteSource = Field(
         description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
         "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
-        "`placeholder`: a gap that nobody filled in."
+        '`property`: an absolute property, such as "leak-proof", that neither the brief nor '
+        "the fact sheet has. `placeholder`: a gap that nobody filled in."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
@@ -384,11 +395,23 @@ def campaign_summary(line: CampaignLine) -> CampaignSummary:
     )
 
 
+def _change_info(change: TextChange | OptionRequest | None) -> ChangeInfo | None:
+    if change is None:
+        return None
+    return ChangeInfo(
+        content_id=change.item_id,
+        part=change.part,
+        instruction=change.instruction,
+        options=change.count if isinstance(change, OptionRequest) else None,
+    )
+
+
 def run_info(state: RunState) -> RunInfo:
     record = state.record
     return RunInfo.model_validate(
         {
             "id": state.run.run_id,
+            "change": _change_info(state.change),
             "status": state.status,
             "running": state.running,
             "reason": record.status_reason if record else None,
@@ -443,7 +466,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 version=c.version.number,
                 origin=c.version.origin,
                 outdated=c.outdated,
-                review=_review(c),
+                review=c.review_status,
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
             )
@@ -495,7 +518,7 @@ def content_detail(content: Content) -> ContentDetail:
         kind=content.item.kind,
         newest_version=content.newest,
         outdated=content.outdated,
-        review=_review(content),
+        review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
@@ -507,12 +530,6 @@ def content_detail(content: Content) -> ContentDetail:
             for note in content.review.accepted_in(content.item)
         ],
     )
-
-
-def _review(content: Content) -> ReviewStatus | None:
-    if not published(content.item):
-        return None
-    return ReviewStatus.APPROVED if content.approval else ReviewStatus.DRAFT
 
 
 def check_info(check: TextCheck) -> CheckInfo:

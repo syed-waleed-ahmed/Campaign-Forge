@@ -283,6 +283,41 @@ def test_a_text_of_a_campaign_names_its_version(client: TestClient, platform: Pl
     assert texts["Email sequence"] == {"id": email["id"], "version": 1}
 
 
+def test_a_change_of_one_text_is_a_run_with_its_campaign(
+    client: TestClient, platform: Platform
+) -> None:
+    body = {"name": "Summer", "workflow": "email-sequence", "brief": BRIEF}
+    campaign = client.post("/api/v2/campaigns", json=body, headers=A).json()
+    url = f"/api/v2/campaigns/{campaign['id']}"
+    client.post(f"{url}/generate", json={"revision": 1}, headers=A)
+    assert platform.runs.wait(30)
+    email = next(c for c in _get(client, url)["content"] if c["name"] == "email")
+    text = f"{url}/content/{email['id']}"
+    change = {"base_version": 1, "instruction": "Shorter", "part": "emails.1"}
+    client.post(f"{text}/refine", json=change, headers=A)
+    assert platform.runs.wait(30)
+    client.post(f"{text}/options", json={"base_version": 2, "part": "emails.0"}, headers=A)
+    assert platform.runs.wait(30)
+
+    options, changed, _ = _get(client, RUNS)["runs"]
+    for run in (options, changed):
+        assert run["campaign"] == {"id": campaign["id"], "name": "Summer"}
+        assert (run["status"], run["steps_done"], run["steps_total"]) == ("completed", 1, 1)
+        assert run["llm_calls"] == 1
+    assert (options["workflow"], changed["workflow"]) == (
+        "Options for Email sequence",
+        "Change of Email sequence",
+    )
+    (step,) = _get(client, f"{RUNS}/{changed['id']}")["steps"]
+    assert step["name"] == "Email marketing"
+    assert step["result"]["text"] == {"id": email["id"], "version": 2}
+    (step,) = _get(client, f"{RUNS}/{options['id']}")["steps"]
+    assert (step["result"]["title"], step["result"]["text"]) == ("Options", None)
+    html = _get(client, f"{RUNS}/{options['id']}/steps/{step['id']}")["html"]
+    assert "<h3>Option 3</h3>" in html and "<strong>Preview text:</strong>" in html
+    assert "<code" not in html
+
+
 # --------------------------------------------------------------------------- #
 # Approving
 # --------------------------------------------------------------------------- #

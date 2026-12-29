@@ -92,6 +92,8 @@ it("says what happened in one line for each entry", async () => {
       entry("text_approved", { item_id: "itm-1", version: 3 }),
       entry("approval_withdrawn", { item_id: "itm-1", version: 3 }),
       entry("text_edited", { item_id: "gone", version: 1 }),
+      entry("text_delivered", { by: "program", item_id: "itm-1", version: 3 }),
+      entry("delivery_failed", { by: "program", item_id: "itm-1", version: 3, note: "HTTP 404." }),
     ),
   ).toEqual([
     "Campaign created",
@@ -103,7 +105,18 @@ it("says what happened in one line for each entry", async () => {
     "Approved: Ads, version 3",
     "Approval taken back: Ads, version 3",
     "Edited: a text, version 1",
+    "Delivered to the webhook: Ads, version 3",
+    "Not delivered to the webhook: Ads, version 3HTTP 404.",
   ]);
+});
+
+it("names the file of an import once", async () => {
+  expect(
+    await told(
+      entry("results_imported", { note: "week 1.csv" }),
+      entry("import_deleted", { note: "<b>.csv" }),
+    ),
+  ).toEqual(["Results imported: week 1.csv", "Import deleted: <b>.csv"]);
 });
 
 it("tells what a run brought back from what a person restored", async () => {
@@ -114,6 +127,21 @@ it("tells what a run brought back from what a person restored", async () => {
       entry("text_restored", { ...text, by: "program", run_id: "run-2" }),
     ),
   ).toEqual(["Restored: Ads, version 3", "Brought back by a run: Ads, version 3"]);
+});
+
+it("says what was asked for in one text, in the words of the person", async () => {
+  const text = { item_id: "itm-1", version: 3, note: "Shorter" };
+  expect(
+    await told(
+      entry("run_started", { run_id: "run-2", item_id: "itm-1" }),
+      entry("text_refined", { ...text, by: "program", run_id: "run-2" }),
+      entry("text_picked", { ...text, run_id: "run-3" }),
+    ),
+  ).toEqual([
+    "Run started, only for: Ads",
+    "Changed on request: Ads, version 3Shorter",
+    "Picked from options: Ads, version 3Shorter",
+  ]);
 });
 
 it("names the old value of a fact only if it was another", async () => {
