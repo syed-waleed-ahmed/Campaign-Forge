@@ -57,6 +57,7 @@ def _quotes(found: list[Property]) -> list[str]:
         ("Sliding it into the side pocket adds minimal burden.", ["minimal burden"]),
         ("It reduces extra weight on your shoulder.", ["reduces extra weight"]),
         ("It slips into your bag without adding bulk.", ["without adding bulk"]),
+        ("Sliding it inside adds very little bulk next to a laptop.", ["very little bulk"]),
         ("Ready to hold water without adding heavy bulk.", ["without adding heavy bulk"]),
         ("Easy hydration without unnecessary extra bulk.", ["without unnecessary extra bulk"]),
         ("It is lightweight so it will not weigh you down", ["lightweight", "not weigh you down"]),
@@ -81,6 +82,7 @@ def test_absolute_words_are_found(text: str, found: list[str]) -> None:
         "A lamp with a warm light. There is no weight limit for the parcel.",
         "A minimal design. Write invoices without adding a second app.",
         "Order in bulk. The parcel reduces waste.",
+        "There is no bulk discount.",
         "Easily seen by drivers on dark mornings.",  # a promise, but no word of the list
     ],
 )

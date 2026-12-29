@@ -350,6 +350,18 @@ dialog::backdrop {
 
 /* --------------------------------------------------------------- States */
 
+/* A name can be one long word, or be written from right to left. */
+h1,
+h2,
+h3,
+.state,
+:is(.campaigns, .profiles) td:first-child {
+  overflow-wrap: anywhere;
+}
+h1,
+:is(.campaigns, .profiles) td a {
+  unicode-bidi: plaintext;
+}
 .state {
   display: inline-flex;
   align-items: baseline;

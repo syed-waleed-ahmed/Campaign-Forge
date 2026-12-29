@@ -203,3 +203,22 @@ test("a saved audience fills a brief and changes it only when asked", async ({ p
   await page.getByRole("button", { name: 'Use "Commuters"' }).click();
   await expect(text).toHaveValue(/^People who take the bus\.\n/);
 });
+
+test("a name of one long word stays inside the window", async ({ page }) => {
+  await signIn(page);
+  const name = "Bottle".repeat(13);
+  const { id: brand } = await call<{ id: string }>(page, "POST", "/brands", { name, voice: "Plain." });
+  const { id } = await create(page, name.repeat(2).slice(0, 120), {
+    brand_id: brand,
+    brief: { ...BRIEF, product_name: name.repeat(2) },
+  });
+  await generate(page, id);
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const path of ["/", "/brands", `/campaigns/${id}/brief`, `/campaigns/${id}/content`]) {
+      await page.goto(path);
+      await expect(page.getByText(name).first()).toBeVisible();
+      await check(page);
+    }
+  }
+});
