@@ -13,7 +13,7 @@ from ..domain.brand import BrandProfile
 from ..domain.sources import MAX_SOURCES, SourceBundle, SourceDocument
 from ..exports import artifact_markdown, is_simulated
 from ..models import CampaignBrief
-from ..orchestration.state import RunRecord, RunSummary
+from ..orchestration.state import RunRecord, RunSummary, StepStatus
 from ..services import CatalogEntry, Execution, ProviderInfo, RunOptions
 from ..services.catalog import DEFAULT_CAMPAIGN
 
@@ -74,6 +74,11 @@ class ApprovalRequest(BaseModel):
     step_id: str = Field(min_length=1, max_length=60)
     approved: bool = True
     comment: str = Field(default="", max_length=2000)
+    edited_data: dict[str, Any] | None = Field(
+        default=None,
+        description="The deliverable with your changes: all fields of its `data` in "
+        "`awaiting_approval`. It must meet the same contract as the agent's text.",
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -191,6 +196,9 @@ class ExecutionView(BaseModel):
     usage: UsageView | None
     steps: list[StepView]
     outputs: dict[str, ArtifactView]
+    awaiting_approval: dict[str, ArtifactView] = Field(
+        description="What a person has to approve, edit or reject, by step id."
+    )
     links: dict[str, str]
 
 
@@ -324,6 +332,7 @@ def execution_view(execution: Execution) -> ExecutionView:
             usage=None,
             steps=[],
             outputs={},
+            awaiting_approval={},
             links=links,
         )
     usage = record.usage
@@ -347,6 +356,11 @@ def execution_view(execution: Execution) -> ExecutionView:
         ),
         steps=_steps(record),
         outputs={name: _artifact_view(a) for name, a in record.outputs().items()},
+        awaiting_approval={
+            step_id: _artifact_view(record.artifacts[state.artifact_id])
+            for step_id, state in record.steps.items()
+            if state.status is StepStatus.WAITING_FOR_APPROVAL and state.artifact_id
+        },
         links=links,
     )
 

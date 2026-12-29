@@ -1,0 +1,87 @@
+"""A person's edit of a deliverable, held to the contract the agent had to meet.
+
+An edit that breaks its contract would otherwise fail a later step, after the approval
+was used up. So it is checked before the run changes, and the run keeps waiting.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from pydantic import ValidationError
+
+from ..agents.fields import BANNED_TERMS
+from ..agents.schemas import MODELS_BY_KIND
+from ..domain.artifacts import Artifact, ProducedBy
+from ..domain.provenance import Claim
+from ..exceptions import InvalidEditError
+
+
+def edited_artifact(
+    original: Artifact, data: Mapping[str, Any], *, banned_terms: Iterable[str] = ()
+) -> Artifact:
+    """``original`` with ``data`` in place of its own, or ``original`` if nothing changed.
+
+    Values that code computes (such as warnings) are computed again. The claims are read
+    from the edited text, and the evidence stays with them. For a kind without a known
+    contract (from a plugin), only the names of the fields are checked.
+
+    Raises:
+        InvalidEditError: with every problem found.
+    """
+    model = MODELS_BY_KIND.get(original.kind)
+    claims: tuple[Claim, ...] = original.claims
+    if model is None:
+        _refuse_unknown(set(data), set(original.data))
+        if missing := sorted(set(original.data) - set(data)):
+            raise InvalidEditError([f"{name}: missing" for name in missing])
+        checked = dict(data)
+    else:
+        context = {
+            "evidence_ids": {e.id for e in original.evidence},
+            BANNED_TERMS: list(banned_terms),
+        }
+        try:
+            value = model.model_validate(dict(data), context=context)
+        except ValidationError as exc:
+            raise InvalidEditError(
+                [
+                    f"{'.'.join(map(str, e['loc'])) or 'the whole text'}: "
+                    f"{e['msg'].removeprefix('Value error, ')}"
+                    for e in exc.errors(include_url=False)
+                ]
+            ) from None
+        checked = value.model_dump(mode="json")
+        _refuse_unknown(_field_paths(data), _field_paths(checked))
+        read_claims = getattr(value, "claims", None)
+        if callable(read_claims):
+            claims = read_claims()
+    if checked == original.data:
+        return original
+    return Artifact(
+        kind=original.kind,
+        data=checked,
+        claims=claims,
+        evidence=original.evidence,
+        produced_by=ProducedBy(agent_id="human", agent_version="edit"),
+    )
+
+
+def _refuse_unknown(given: set[str], known: set[str]) -> None:
+    """A misspelled field would be dropped in silence, and the edit with it."""
+    if unknown := sorted(given - known):
+        raise InvalidEditError([f"{name}: unknown field" for name in unknown])
+
+
+def _field_paths(value: Any, path: str = "") -> set[str]:
+    """The names of all fields, with ``[]`` for the items of a list (code may sort them)."""
+    if isinstance(value, Mapping):
+        paths: set[str] = set()
+        for name, item in value.items():
+            field = f"{path}.{name}" if path else str(name)
+            paths |= {field} | _field_paths(item, field)
+        return paths
+    if isinstance(value, (list, tuple)):
+        return set().union(*(_field_paths(item, f"{path}[]") for item in value))
+    return set()

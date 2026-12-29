@@ -119,7 +119,7 @@ curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/st
 ```
 
 - The container runs as a non-root user and has a health check. Runs and memory live in SQLite on the `forge-data` volume.
-- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine.
+- Compose publishes the port on `127.0.0.1` only. Put a TLS-terminating reverse proxy in front before exposing it beyond your machine, and set `FORWARDED_ALLOW_IPS` to the proxy's address: the limit on wrong API keys counts by client address.
 - Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, the API is key-free and simulated. CI uses that mode for its smoke test.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
 

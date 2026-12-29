@@ -162,6 +162,8 @@ class Settings(BaseSettings):
     #: Requests per minute per key, and run starts per minute per key.
     api_rate_limit: int = Field(default=120, ge=1, le=10_000)
     api_run_limit: int = Field(default=10, ge=1, le=1_000)
+    #: The largest request body, in bytes. Ten full sources take about 1.2 MB at most.
+    api_max_body_bytes: int = Field(default=2_000_000, ge=1_000, le=100_000_000)
     #: Background runs executing at once in one API process.
     api_max_active_runs: int = Field(default=4, ge=1, le=64)
 

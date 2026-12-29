@@ -159,8 +159,8 @@ def test_python_files_are_ascii_only() -> None:
 #: core (library and CLI) works without the extra installed.
 EXTRA_IMPORTS: dict[str, str] = {
     "streamlit": "campaign_forge.ui.pages",
-    "fastapi": "campaign_forge.api.app",
-    "starlette": "campaign_forge.api.app",
+    "fastapi": "campaign_forge.api",
+    "starlette": "campaign_forge.api",
     "uvicorn": "campaign_forge.api.__main__",
 }
 

@@ -155,7 +155,7 @@ stateDiagram-v2
     running --> paused: rate limit, quota or budget
     running --> completed
     running --> failed
-    waiting_for_approval --> running: approve
+    waiting_for_approval --> running: approve or edit
     paused --> running: resume (finished steps are kept)
     failed --> running: resume or rerun steps
     pending --> cancelled
@@ -385,8 +385,9 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
 | `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md#public-demo-and-live-mode)) |
-| `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated; each key is its own tenant |
+| `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
+| `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
 
 ## Usage

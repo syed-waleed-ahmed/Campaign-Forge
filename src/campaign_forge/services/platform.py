@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -208,9 +209,23 @@ class Platform:
         return self.runs.cancel(run_id, scope=scope)
 
     def approve(
-        self, scope: Scope, run_id: str, step_id: str, *, approved: bool, comment: str = ""
+        self,
+        scope: Scope,
+        run_id: str,
+        step_id: str,
+        *,
+        approved: bool,
+        comment: str = "",
+        edited_data: Mapping[str, Any] | None = None,
     ) -> None:
-        self.runs.approve(run_id, step_id, scope=scope, approved=approved, comment=comment)
+        self.runs.approve(
+            run_id,
+            step_id,
+            scope=scope,
+            approved=approved,
+            comment=comment,
+            edited_data=edited_data,
+        )
 
     # ------------------------------------------------------------------ #
     # Providers and status

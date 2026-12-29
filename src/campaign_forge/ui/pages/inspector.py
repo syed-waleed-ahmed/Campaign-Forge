@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import zlib
 from collections.abc import Callable
 from functools import partial
@@ -9,7 +10,7 @@ from functools import partial
 import streamlit as st
 
 from ...domain.brand import BRAND_KIND, BrandProfile
-from ...exceptions import CampaignForgeError
+from ...exceptions import CampaignForgeError, InvalidEditError
 from ...exports import SIMULATED_NOTICE, artifact_markdown, is_simulated, run_html, run_json
 from ...exports import run_markdown as export_markdown
 from ...orchestration.state import RunRecord, RunStatus, StepStatus
@@ -171,12 +172,28 @@ def _render_actions(session: AppSession, record: RunRecord) -> None:
     for step in waiting:
         step_id = step.id
         st.warning(f"Step **{step_id}** is waiting for your approval.")
+        artifact = record.artifacts[str(record.steps[step_id].artifact_id)]
+        with st.container(border=True):
+            st.markdown(shift_headings(artifact_markdown(artifact), 3))
         comment = st.text_input("Comment (optional)", key=f"comment-{run_id}-{step_id}")
         cols = st.columns(3)
         if cols[0].button("Approve", type="primary", key=f"approve-{run_id}-{step_id}"):
             _act(partial(session.approve, run_id, step_id, approved=True, comment=comment))
         if cols[1].button("Reject (cancels the run)", key=f"reject-{run_id}-{step_id}"):
             _act(partial(session.approve, run_id, step_id, approved=False, comment=comment))
+        with st.expander("Change the text before you approve it"):
+            st.write(
+                "Edit the values and keep the names of the fields. The limits of each platform "
+                "and the brand's banned terms still apply."
+            )
+            edited = st.text_area(
+                "Deliverable (JSON)",
+                value=json.dumps(artifact.data, indent=2, ensure_ascii=False),
+                height=360,
+                key=f"edit-{run_id}-{step_id}",
+            )
+            if st.button("Approve with these changes", key=f"approve-edit-{run_id}-{step_id}"):
+                _act(partial(_approve_edited, session, run_id, step_id, edited, comment))
     resumable = record.status in (RunStatus.PAUSED, RunStatus.FAILED)
     active = (RunStatus.PAUSED, RunStatus.WAITING_FOR_APPROVAL, RunStatus.FAILED)
     if not (resumable or record.status in active):
@@ -186,6 +203,18 @@ def _render_actions(session: AppSession, record: RunRecord) -> None:
         _act(lambda: session.resume(run_id))
     if record.status in active and cols[1].button("Cancel run", key=f"cancel-{run_id}"):
         _act(lambda: session.cancel(run_id))
+
+
+def _approve_edited(
+    session: AppSession, run_id: str, step_id: str, text: str, comment: str
+) -> None:
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise InvalidEditError([f"this is not valid JSON ({exc})"]) from None
+    if not isinstance(data, dict):
+        raise InvalidEditError(["the text must stay one JSON object, in { }"])
+    session.approve(run_id, step_id, approved=True, comment=comment, edited_data=data)
 
 
 def _act(action: Callable[[], object]) -> None:
