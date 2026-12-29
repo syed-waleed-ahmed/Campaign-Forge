@@ -75,6 +75,67 @@ def test_everything_is_asked_with_the_calls_it_names(
     assert script.RESULTS in printed and "sales are unknown" in printed
 
 
+@pytest.mark.parametrize("only", ["changes", "options", "questions"])
+def test_one_group_can_be_asked_alone(
+    script: Any,
+    platform: Platform,
+    answers: Limited,
+    capsys: pytest.CaptureFixture[str],
+    only: str,
+) -> None:
+    assert script.main(["--only", only]) == 0
+    assert f"{script.GROUPS[only]} x {only}: {script.least(only)} calls" in capsys.readouterr().out
+    assert script.compare(platform, only=only)
+    assert answers.calls == script.least(only) < script.LEAST
+    printed = capsys.readouterr().out
+    asked = {"changes": "request met: ", "options": "  repeats: ", "questions": "\n  answer: "}
+    assert {group: printed.count(line) for group, line in asked.items()} == {
+        group: n if group == only else 0 for group, n in script.GROUPS.items()
+    }
+
+
+def test_options_that_repeat_a_line_are_named(script: Any) -> None:
+    """The three that a real model gave: code dropped none of them then."""
+    now = {
+        "emails.0.subject": "Want to keep your water cold on the go?",
+        "emails.1.subject": "Ice-cold water for 24 hours",
+        "emails.1.body": "The body.",
+        "emails.2.subject": "The 0.5-litre steel bottle for your commute",
+    }
+    older = {1: {**now, "emails.0.subject": "Keep your water cold on the go"}}
+    given = [
+        "Keep your water cold on the go",
+        "The 0.5-litre steel bottle for your commute.",
+        "ice-cold water for 24 hours",
+        "A line of its own",
+    ]
+    assert script.repeats(given, "emails.0.subject", now, older) == [
+        f"  1: {given[0]}",
+        "     it was in version 1",
+        f"  2: {given[1]}",
+        "     the text has this at emails.2.subject",
+        f"  3: {given[2]}",
+        "     the text has this at emails.1.subject",
+        f"  4: {given[3]}",
+        "  repeats: 2 of 4 in the text already, 1 in an older version",
+    ]
+    # A whole email is a repeat by its body. Its own place is no other place.
+    email = {"subject": "New", "body": "The body."}
+    assert "  repeats: 0 of 1" in script.repeats([email], "emails.1", now, {})[-1]
+    assert "  repeats: 1 of 1" in script.repeats([email], "emails.0", now, {})[-1]
+
+
+def test_a_text_is_shorter_when_a_fifth_of_it_is_gone(script: Any) -> None:
+    """In a live run, every body had to be shorter, and one lost a single word."""
+    *_, every = script.CASES
+    before = {f"emails.{n}.body": "word " * 20 for n in range(3)}
+    after = dict.fromkeys(before, "word " * 16)
+    assert every.met(before, after)
+    after["emails.0.body"] = "word " * 19
+    assert not every.met(before, after)
+    assert "  emails.0.body (20 words, now 19)" in script.difference(every, before, after)
+
+
 def test_a_rate_limit_is_waited_for(
     script: Any, platform: Platform, answers: Limited, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -14,7 +14,7 @@ from campaign_forge.agents.library.common import product_rule
 from campaign_forge.agents.library.creative import PICTURE_RULE
 from campaign_forge.agents.library.options import WRITERS, OptionWriterAgent
 from campaign_forge.agents.library.refine import FACTS_RULE
-from campaign_forge.agents.parts import PartEdit, part_at, parts_of, without_computed
+from campaign_forge.agents.parts import PartEdit, main_text, part_at, parts_of, without_computed
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     BRIEF_KIND,
@@ -324,6 +324,96 @@ def test_code_drops_what_cannot_be_used_and_counts_it() -> None:
     assert result.options == ["One", "Two"]
     assert result.dropped.model_dump() == {"same": 2, "limit": 2, "banned": 1}
     assert len(requests) == 1, "one good option is enough"
+
+
+#: One field for each kind of item, where a reader would take a repeat for a mistake.
+NOT_TWICE = {
+    ADS_KIND: ("variants", "headline", "primary_text"),
+    SOCIAL_KIND: ("posts", "caption", "caption"),
+    EMAIL_KIND: ("emails", "subject", "body"),
+    LANDING_KIND: ("faq", "question", "question"),
+    REPURPOSED_KIND: ("pieces", "content", "content"),
+    VISUALS_KIND: ("concepts", "name", "description"),
+}
+
+
+def _different(kind: str) -> Artifact:
+    """The draft with a text of its own in every field that has a place in ``NOT_TWICE``."""
+    draft = _draft(kind)
+    items, *fields = NOT_TWICE[kind]
+    listed = [
+        {**item, **{field: f"{field} number {n}" for field in fields}}
+        for n, item in enumerate(draft.data[items])
+    ]
+    return draft.model_copy(update={"data": {**draft.data, items: listed}})
+
+
+@pytest.mark.parametrize("kind", sorted(NOT_TWICE))
+def test_an_option_that_another_item_has_already_is_left_out(kind: str) -> None:
+    """As in a live run: asked for another subject, the model gave those of the other emails."""
+    draft = _different(kind)
+    items, field, main = NOT_TWICE[kind]
+    other = f"  {field.upper()}  number 2"
+    result, requests = _options(draft, f"{items}.0.{field}", [[other, "Something new"]])
+    assert result.options == ["Something new"]
+    assert result.dropped.model_dump() == {"same": 1, "limit": 0, "banned": 0}
+    assert "text already has in another place is no option" in requests[0].messages[1].content
+
+    # A whole item is a repeat if it says the same, also with another headline or name.
+    again = {field: "All new", main: f"{main} number 1"}
+    new = {field: "All new", main: "Something new"}
+    result, _ = _options(draft, f"{items}.0", [[again, new]])
+    assert [option[main] for option in result.options] == ["Something new"]
+    assert result.dropped.same == 1
+
+
+def test_a_line_of_a_list_is_no_option_for_another_line() -> None:
+    draft = _draft(CORE_COPY_KIND)
+    result, _ = _options(draft, "headlines.0", [[draft.data["headlines"][1], "Something new"]])
+    assert (result.options, result.dropped.same) == (["Something new"], 1)
+
+
+@pytest.mark.parametrize(
+    ("kind", "part"),
+    [
+        (EMAIL_KIND, "emails.0.call_to_action"),
+        (ADS_KIND, "variants.0.call_to_action"),
+        (ADS_KIND, "variants.0.description"),
+        (EMAIL_KIND, "emails.0.purpose"),
+        (VISUALS_KIND, "concepts.0.mood"),
+    ],
+)
+def test_an_option_may_be_what_other_items_have_where_that_is_normal(kind: str, part: str) -> None:
+    draft = _draft(kind)
+    items, _, field = part.split(".")
+    draft.data[items][1][field] = "Order now"
+    result, requests = _options(draft, part, [["Order now", "Something new"]])
+    assert result.options == ["Order now", "Something new"]
+    assert "is no option" not in requests[0].messages[1].content
+
+
+def test_an_item_that_says_what_another_one_says_can_still_get_a_new_subject() -> None:
+    draft = _draft(EMAIL_KIND)
+    first, second, *_ = draft.data["emails"]
+    assert first["body"] == second["body"], "as it is in the offline demo"
+    result, _ = _options(draft, "emails.0", [[{"subject": "One"}, {"subject": "Two"}]])
+    assert [option["subject"] for option in result.options] == ["One", "Two"]
+
+
+def test_every_item_has_a_text_that_it_is_compared_by() -> None:
+    for kind in KINDS:
+        draft = _draft(kind)
+        for part in parts_of(kind, draft.data):
+            item = part_at(draft.data, part)
+            assert isinstance(main_text(item), str), part
+
+
+def test_options_that_all_repeat_the_text_are_asked_for_once_more() -> None:
+    draft = _different(EMAIL_KIND)
+    answers = [["subject number 1", "subject number 2"], ["Something new"]]
+    result, requests = _options(draft, "emails.0.subject", answers)
+    assert result.options == ["Something new"]
+    assert "option 1 is already in another place of the text" in requests[1].messages[-1].content
 
 
 def test_more_options_than_asked_for_are_cut() -> None:

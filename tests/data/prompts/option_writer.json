@@ -1,13 +1,13 @@
 {
-  "version": "1",
+  "version": "2",
   "digests": {
     "content.core_copy@1": "f8ff7fe6736fe6eb",
-    "content.ads@1": "4efd7e98eed421b5",
-    "content.social@1": "63ee99310f4fa1dc",
+    "content.ads@1": "22dd81dbd17e82d7",
+    "content.social@1": "8ee9563423791b71",
     "content.email_sequence@1": "5f49d4d44a47a801",
     "content.landing_page@1": "9c54ecefdf89a6ae",
     "content.product_descriptions@1": "ba11f9ffcb1378e5",
     "content.repurposed@1": "b3a441f323833562",
-    "creative.visual_concepts@1": "287958ef67e975cc"
+    "creative.visual_concepts@1": "cfbf529224634b6d"
   }
 }

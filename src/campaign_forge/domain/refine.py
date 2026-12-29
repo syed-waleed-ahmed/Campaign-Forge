@@ -80,7 +80,7 @@ class Dropped(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    #: The same as another option or as the text there is.
+    #: The same as another option, as the part now, or as what another item of the text says.
     same: int = 0
     #: Over a limit, or against another rule of the text.
     limit: int = 0

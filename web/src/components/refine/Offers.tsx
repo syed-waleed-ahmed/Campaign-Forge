@@ -153,7 +153,7 @@ function Dropped({ dropped }: { dropped: OptionsOffer["dropped"] }) {
   const all = same + limit + banned;
   if (all === 0) return null;
   const reasons = [
-    same > 0 && `${same} ${same === 1 ? "was" : "were"} the same as another text here`,
+    same > 0 && `${same} ${same === 1 ? "was" : "were"} already in the text or the same as another option`,
     limit > 0 && `${limit} broke a limit or a rule of this text`,
     banned > 0 && `${banned} used a term that the brand never uses`,
   ].filter((reason) => typeof reason === "string");
