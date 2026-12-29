@@ -1,0 +1,250 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import type { RunDetail, RunListItem, RunStep, StepDetail } from "../api/runs";
+import { type Answers, openPage, refusal } from "./open-page";
+
+const NOW = "2026-07-01T10:00:00Z";
+const ITEM: RunListItem = {
+  id: "run-1",
+  workflow: "Full campaign",
+  status: "completed",
+  reason: null,
+  campaign: { id: "cmp-1", name: "Summer" },
+  steps_total: 3,
+  steps_done: 2,
+  steps_failed: 1,
+  steps_skipped: 0,
+  llm_calls: 12,
+  total_tokens: 34_567,
+  usage_complete: true,
+  created_at: NOW,
+  updated_at: NOW,
+};
+const STEP: RunStep = {
+  id: "positioning",
+  name: "Brand strategist",
+  status: "waiting_for_approval",
+  optional: false,
+  attempts: 1,
+  seconds: 3.2,
+  models: ["groq/some-model"],
+  calls: 1,
+  input_tokens: 900,
+  output_tokens: 300,
+  usage_complete: true,
+  retries: 2,
+  fallback_from: null,
+  detail: null,
+  error: null,
+  error_type: null,
+  notes: [],
+  review_score: null,
+  revisions: 0,
+  result: { title: "Positioning", kind: "strategy.positioning@1", text: null },
+};
+const RUN: RunDetail = {
+  id: "run-1",
+  workflow: "Full campaign",
+  status: "waiting_for_approval",
+  running: false,
+  pausing: false,
+  reason: null,
+  error: null,
+  resume_after: null,
+  can_resume: false,
+  can_pause: false,
+  can_cancel: true,
+  can_decide: true,
+  simulated: false,
+  campaign: null,
+  created_at: NOW,
+  updated_at: NOW,
+  llm_calls: 1,
+  input_tokens: 900,
+  output_tokens: 300,
+  usage_complete: true,
+  limits: { max_llm_calls: 60, max_total_tokens: 400_000, max_wall_seconds: 1800 },
+  events_cut: false,
+  steps: [STEP],
+};
+const DETAIL: StepDetail = {
+  run_id: "run-1",
+  run_status: "waiting_for_approval",
+  workflow: "Full campaign",
+  campaign: null,
+  simulated: false,
+  can_decide: true,
+  step: STEP,
+  data: {
+    positioning_statement: "The bottle for the way to work",
+    value_propositions: ["Cold for a day", "No leaks"],
+    messaging_pillars: [{ name: "Cold", message: "Stays cold", proof_points_needed: [] }],
+    opportunities: [{ statement: "A niche", basis: "model_assumption", evidence_ids: [] }],
+  },
+  html: "<p>The bottle for the way to work</p>",
+  review_html: null,
+  calls: [],
+  claims: [
+    {
+      statement: "Most bottles leak",
+      basis: "external_source",
+      verdict: "unsupported",
+      note: "The source does not say it.",
+      source_ids: ["ev-1"],
+    },
+  ],
+  sources: [
+    {
+      id: "ev-1",
+      title: "A test of bottles",
+      source: "https://example.org/test",
+      url: "https://example.org/test",
+      excerpt: "We tested bottles.",
+      retrieved_at: NOW,
+    },
+  ],
+};
+const page = (runs: RunListItem[], more: object = {}) => ({
+  runs,
+  total: runs.length,
+  unreadable: [],
+  next: null,
+  ...more,
+});
+
+it("lists every run with its campaign, filters them and shows more", async () => {
+  const other = { ...ITEM, id: "run-2", workflow: "Ads", campaign: null, steps_skipped: 1 };
+  const { user, router } = openPage("/runs", {
+    "GET /runs": [200, page([ITEM], { total: 2, next: "c+1", unreadable: ["run-9"] })],
+    "GET /runs?cursor=c%2B1": [200, page([other], { total: 2 })],
+    "GET /runs?status=failed": [200, page([])],
+  });
+  const first = (await screen.findByRole("link", { name: "Full campaign" })).closest("tr");
+  expect(first?.textContent).toContain("2 of 31 failed");
+  expect(within(first as HTMLElement).getByRole("link", { name: "Summer" })).toBeTruthy();
+  expect(screen.getByText(/1 stored run cannot be read/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Show more" }));
+  await screen.findByRole("link", { name: "Ads" });
+
+  await user.selectOptions(screen.getByLabelText("Status"), "Failed");
+  await screen.findByText(/No run has this status/);
+  expect(router.state.location.search).toBe("?status=failed");
+});
+
+it("shows long errors, waiting times and what a run can do", async () => {
+  const error = `Status 500\n${"trace ".repeat(200)}`;
+  const failed: RunDetail = {
+    ...RUN,
+    status: "paused",
+    reason: "The daily limit is reached.",
+    resume_after: 90.4,
+    can_resume: true,
+    can_decide: false,
+    events_cut: true,
+    steps: [{ ...STEP, status: "failed", error, attempts: 2, result: null }],
+  };
+  const { user, sent } = openPage("/runs/run-1", {
+    "GET /runs/run-1": [200, failed],
+    "POST /runs/run-1/resume": [202, { ...failed, status: "running", running: true }],
+  });
+  await screen.findByText(/The daily limit is reached/);
+  expect(screen.getByText(/asks to wait 1 min 31 s/)).toBeTruthy();
+  expect(screen.getByText("attempt 2")).toBeTruthy();
+  expect(screen.getByText(/of the first steps are too low/)).toBeTruthy();
+  const summary = screen.getByText("Status 500");
+  expect(summary.closest("details")?.open).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Resume" }));
+  await screen.findByText(/^Running/);
+  expect(sent).toEqual([["POST /runs/run-1/resume", null]]);
+});
+
+it("asks before it resumes a run that another program may execute", async () => {
+  const unknown: RunDetail = { ...RUN, status: "interrupted", can_resume: true, steps: [] };
+  const { user, sent } = openPage("/runs/run-1", { "GET /runs/run-1": [200, unknown] });
+  await user.click(await screen.findByRole("button", { name: "Resume" }));
+  const dialog = screen.getByRole("dialog", { name: "Is another program working on this run?" });
+  await user.click(within(dialog).getByRole("button", { name: "Leave it" }));
+  expect(sent).toEqual([]);
+});
+
+const STEP_URL = "/runs/run-1/steps/positioning";
+const WAITING: Answers = {
+  [`GET ${STEP_URL}`]: [200, DETAIL],
+  "GET /runs/run-1": [200, { ...RUN, status: "completed", can_cancel: false, steps: [] }],
+};
+
+it("shows a claim with its basis, the verdict and the source", async () => {
+  openPage(STEP_URL, WAITING);
+  // A claim in doubt opens the list by itself.
+  const summary = await screen.findByText(/^1 claim: 1 from a source/);
+  expect(summary.textContent).toContain("1 to check");
+  expect(summary.closest("details")?.open).toBe(true);
+  const claim = screen.getByText("Most bottles leak").closest("li") as HTMLElement;
+  expect(claim.textContent).toContain("From a source");
+  expect(claim.textContent).toContain("Not supported");
+  const target = within(claim).getByRole("link", { name: "Source 1" }).getAttribute("href");
+  const source = document.getElementById(target?.slice(1) ?? "") as HTMLElement;
+  expect(within(source).getByRole("link", { name: "A test of bottles" }).getAttribute("href")).toBe(
+    "https://example.org/test",
+  );
+});
+
+it("keeps an edit that the server refuses, at its field, and approves the next one", async () => {
+  const approve = `POST ${STEP_URL}/approve`;
+  const { user, sent, answers, router } = openPage(STEP_URL, {
+    ...WAITING,
+    [approve]: [
+      422,
+      refusal("invalid_edit", "The result does not fit.", ["value_propositions.1: Too short"]),
+    ],
+  });
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  // What an agent cites is not a field, and a group of one field is that field.
+  expect(screen.queryByLabelText("Basis")).toBeNull();
+  expect(screen.getByLabelText<HTMLInputElement>("Opportunity 1").value).toBe("A niche");
+  const lines = screen.getByLabelText<HTMLTextAreaElement>("Value propositions");
+  await user.clear(lines);
+  await user.type(lines, "Cold for a day{Enter}No{Enter}");
+  await user.type(screen.getByLabelText("Comment (optional)"), " Clearer ");
+  await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
+
+  await screen.findByText("Line 2: Too short");
+  expect(lines.value).toBe("Cold for a day\nNo\n");
+  expect(document.activeElement).toBe(lines);
+  const data = { ...DETAIL.data, value_propositions: ["Cold for a day", "No"] };
+  expect(sent).toEqual([[approve, { comment: "Clearer", data }]]);
+
+  answers[approve] = [202, { ...RUN, status: "running", running: true }];
+  await user.type(lines, "Easy to clean");
+  expect(screen.queryByText("Line 2: Too short")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/runs/run-1"));
+});
+
+it("sends no data when nothing was changed, and says when the run waits no longer", async () => {
+  const approve = `POST ${STEP_URL}/approve`;
+  const { user, sent } = openPage(STEP_URL, {
+    ...WAITING,
+    [approve]: [409, refusal("conflict", "The step does not wait.")],
+  });
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  await screen.findByText("The run no longer waits for this");
+  expect(sent).toEqual([[approve, { comment: "" }]]);
+});
+
+it("offers no decision while other steps run, and none for a finished step", async () => {
+  openPage(STEP_URL, {
+    ...WAITING,
+    [`GET ${STEP_URL}`]: [200, { ...DETAIL, can_decide: false, run_status: "running" }],
+  });
+  await screen.findByText(/when the steps that run beside it have finished/);
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+});
+
+it("says when there is no such run or result", async () => {
+  openPage("/runs/run-7", {});
+  await screen.findByRole("heading", { name: "Run not found" });
+  openPage("/runs/run-1/steps/nothing", {});
+  await screen.findByRole("heading", { name: "No result here" });
+});

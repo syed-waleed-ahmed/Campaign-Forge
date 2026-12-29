@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...domain.provenance import Basis
 from ...domain.scope import Scope
 from ...exports import markdown_to_html
+from ...orchestration.state import StepStatus
 from ...services import Platform
 from ...services.findings import Findings, readable, web_address
 from ...services.run_views import RunLine, RunReport, StepDetail, StepReport
@@ -62,6 +63,7 @@ class RunListItem(BaseModel):
     steps_total: int
     steps_done: int
     steps_failed: int
+    steps_skipped: int = Field(description="Not needed, or without the result of a failed one.")
     llm_calls: int
     total_tokens: int
     usage_complete: bool
@@ -205,8 +207,9 @@ def _line(line: RunLine) -> RunListItem:
             "reason": run.status_reason,
             "campaign": line.campaign and {"id": line.campaign.id, "name": line.campaign.name},
             "steps_total": len(run.steps),
-            "steps_done": line.steps_done,
-            "steps_failed": line.steps_failed,
+            "steps_done": line.steps(StepStatus.SUCCEEDED),
+            "steps_failed": line.steps(StepStatus.FAILED),
+            "steps_skipped": line.steps(StepStatus.SKIPPED),
             "llm_calls": run.llm_calls,
             "total_tokens": run.usage.total_tokens,
             "usage_complete": run.usage.complete,

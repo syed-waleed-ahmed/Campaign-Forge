@@ -104,7 +104,8 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
         </span>
       </h2>
       <p className="hint">
-        Started {moment(run.started_at)}. {usage}.
+        Started {moment(run.started_at)}. {usage}.{" "}
+        <Link to={`/runs/${run.id}`}>Details of this run</Link>
       </p>
       <Reason run={run} />
       <details open={!over}>

@@ -37,7 +37,6 @@ from .runs import RunService
 _EXECUTING = frozenset({RunStatus.PENDING, RunStatus.PLANNING, RunStatus.RUNNING})
 _RESUMABLE = frozenset({RunStatus.PAUSED.value, RunStatus.FAILED.value, INTERRUPTED})
 _OVER = frozenset({RunStatus.COMPLETED.value, RunStatus.CANCELLED.value})
-_DONE = frozenset({StepStatus.SUCCEEDED, StepStatus.SKIPPED})
 
 
 @dataclass(frozen=True)
@@ -48,13 +47,9 @@ class RunLine:
     status: str
     campaign: CampaignLink | None
 
-    @property
-    def steps_done(self) -> int:
-        return sum(status in _DONE for status in self.summary.steps.values())
-
-    @property
-    def steps_failed(self) -> int:
-        return sum(status is StepStatus.FAILED for status in self.summary.steps.values())
+    def steps(self, status: StepStatus) -> int:
+        """How many steps have this status."""
+        return sum(found is status for found in self.summary.steps.values())
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,55 @@
+.pages {
+  display: flex;
+  align-self: stretch;
+  gap: 0.25rem 1.25rem;
+  margin-block: -0.5rem;
+  margin-inline-start: 0.5rem;
+}
+.pages a {
+  display: flex;
+  align-items: center;
+  color: var(--ink-soft);
+  font-weight: 550;
+  text-decoration: none;
+  border-block: 3px solid transparent;
+}
+.pages a:hover {
+  color: var(--ink);
+}
+.pages a[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
+}
+
+/* The links get a line of their own, below the name of the app. */
+@media (width < 40rem) {
+  header > .top {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: 0;
+    /* The keyboard goes through them as they are seen. */
+    reading-flow: flex-visual;
+  }
+  .top .who {
+    display: none;
+  }
+  .top > button {
+    margin-inline-start: auto;
+  }
+  .pages {
+    flex-basis: 100%;
+    order: 1;
+    justify-content: space-between;
+    margin: 0.25rem 0 0;
+  }
+  .pages a {
+    min-height: 2.25rem;
+    font-size: var(--small);
+  }
+  /* All tabs of a campaign, in as many rows as they need. */
+  nav.tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+    gap: 0 0.5rem;
+  }
+}

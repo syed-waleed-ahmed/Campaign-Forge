@@ -1,0 +1,329 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { useNavigate } from "react-router";
+import { useSession } from "../api/queries";
+import {
+  type ProviderUse,
+  type Settings,
+  signOutEverywhere,
+  useOpenSessions,
+  useSettings,
+} from "../api/settings";
+import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
+import { took } from "../lib/runs";
+import { count, moment, words } from "../lib/text";
+import "./Settings.css";
+
+const NUMBER = new Intl.NumberFormat("en");
+
+/** How this installation is set, for reading, and who is signed in. */
+export function SettingsPage() {
+  const settings = useSettings();
+  return (
+    <div className="settings">
+      <PageTitle>Settings</PageTitle>
+      {settings.isPending && <Loading what="the settings" />}
+      {settings.error && (
+        <Problem
+          title="The settings could not be loaded"
+          error={settings.error}
+          retry={() => void settings.refetch()}
+        />
+      )}
+      {settings.data && <Values settings={settings.data} />}
+      <Sessions />
+      {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
+    </div>
+  );
+}
+
+function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** The environment variable that holds a value. */
+function Name({ children }: { children: string }) {
+  return <code className="sub">{children}</code>;
+}
+
+function Values({ settings }: { settings: Settings }) {
+  const { call_limits: call, server_limits: server, location } = settings;
+  return (
+    <>
+      <Notice title="These values are read only">
+        They come from the file <code>.env</code>
+        {location && (
+          <>
+            {" ("}
+            <code>{location.env_file}</code>)
+          </>
+        )}{" "}
+        and from the environment of the server. To change one, edit the file and start the server
+        again. The name beside a value is the one to use there.
+      </Notice>
+
+      <Part id="provider" title="Model provider">
+        <dl className="values">
+          <dt>
+            Asked first <Name>CF_PROVIDER</Name>
+          </dt>
+          <dd>
+            <Provider use={settings.provider} simulated={settings.simulated} />
+          </dd>
+          <dt>
+            If it does not answer <Name>CF_FALLBACK_PROVIDERS</Name>
+          </dt>
+          <dd>
+            {settings.fallbacks.length === 0 ? (
+              "No other provider"
+            ) : (
+              <ol>
+                {settings.fallbacks.map((use) => (
+                  <li key={use.name}>
+                    <Provider use={use} simulated={false} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </dd>
+          <dt>
+            Only free providers <Name>CF_FREE_ONLY</Name>
+          </dt>
+          <dd>{settings.free_only ? "Yes" : "No"}</dd>
+          <dt>Web research</dt>
+          <dd>{settings.research_tools.map(words).join(", ") || "None"}</dd>
+        </dl>
+      </Part>
+
+      <Part id="models" title="Models">
+        {settings.problems.length > 0 && (
+          <Notice kind="warning" title="Some agents have no model, so a run that needs them fails">
+            <ul>
+              {settings.problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        {settings.models.length > 0 && (
+          <table className="models">
+            <caption className="hidden">Models and the agents that use them</caption>
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Asked by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {settings.models.map((use) => (
+                <tr key={`${use.provider}/${use.model}`}>
+                  <th scope="row">
+                    {use.provider}/{use.model}
+                  </th>
+                  <td>
+                    <details>
+                      <summary>{count(use.agents.length, "agent")}</summary>
+                      {use.agents.join(", ")}
+                    </details>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Part>
+
+      <Part id="keys" title="Keys">
+        <p className="hint">Only whether a key is set. No part of a key is ever shown.</p>
+        <table>
+          <caption className="hidden">Keys and whether they are set</caption>
+          <thead>
+            <tr>
+              <th scope="col">Used for</th>
+              <th scope="col">State</th>
+            </tr>
+          </thead>
+          <tbody>
+            {settings.keys.map((key) => (
+              <tr key={key.setting}>
+                <th scope="row">
+                  {key.used_for} <Name>{key.setting}</Name>
+                </th>
+                <td>
+                  <State mark={key.is_set ? "done" : "open"}>{key.is_set ? "Set" : "Not set"}</State>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Part>
+
+      <Part id="limits" title="Limits">
+        <dl className="values">
+          <dt>
+            Longest answer of a model <Name>CF_MAX_TOKENS</Name>
+          </dt>
+          <dd>{count(call.max_tokens, "token")}, if the agent has no limit of its own</dd>
+          <dt>
+            Repeated requests of one call <Name>CF_MAX_RETRIES</Name>
+          </dt>
+          <dd>At most {call.max_retries}</dd>
+          <dt>
+            Wait for an answer <Name>CF_REQUEST_TIMEOUT</Name>
+          </dt>
+          <dd>{took(call.request_timeout_s)}</dd>
+          <dt>
+            Requests to this server <Name>CF_API_RATE_LIMIT</Name>
+          </dt>
+          <dd>{NUMBER.format(server.requests_per_minute)} a minute for each user</dd>
+          <dt>
+            Starts of a run <Name>CF_API_RUN_LIMIT</Name>
+          </dt>
+          <dd>{NUMBER.format(server.run_starts_per_minute)} a minute for each user</dd>
+          <dt>
+            Runs at the same time <Name>CF_API_MAX_ACTIVE_RUNS</Name>
+          </dt>
+          <dd>{server.max_active_runs}</dd>
+        </dl>
+        <details>
+          <summary>Limits of a run, for each type</summary>
+          <table className="limits">
+            <caption>
+              A run pauses when it reaches one of these. Each resume starts to count again.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Type of campaign or run</th>
+                <th scope="col">Model calls</th>
+                <th scope="col">Tokens</th>
+                <th scope="col">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {settings.budgets.map((budget) => (
+                <tr key={budget.workflow}>
+                  <th scope="row">{budget.workflow}</th>
+                  <td>{NUMBER.format(budget.max_llm_calls)}</td>
+                  <td>{NUMBER.format(budget.max_total_tokens)}</td>
+                  <td>{took(budget.max_wall_seconds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      </Part>
+
+      {location && (
+        <Part id="data" title="Your data">
+          <dl className="values">
+            <dt>
+              Campaigns, brands and notes <Name>CF_MEMORY_DB</Name>
+            </dt>
+            <dd>
+              <code>{location.database}</code>
+            </dd>
+            <dt>
+              Records of the runs <Name>CF_RUNS_DIR</Name>
+            </dt>
+            <dd>
+              <code>{location.runs}</code>
+            </dd>
+          </dl>
+        </Part>
+      )}
+    </>
+  );
+}
+
+function Provider({ use, simulated }: { use: ProviderUse; simulated: boolean }) {
+  return (
+    <>
+      {use.display_name}{" "}
+      {use.refused ? (
+        <Tag kind="warning">Refused, it is not free</Tag>
+      ) : use.ready ? (
+        !simulated && <span className="sub">key is set</span>
+      ) : (
+        <Tag kind="warning">Key is not set</Tag>
+      )}
+      <p className="sub">{use.data_use_notice}</p>
+    </>
+  );
+}
+
+/** Every browser that is signed in as this user. */
+function Sessions() {
+  const session = useSession();
+  const sessions = useOpenSessions();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const signOut = useMutation({
+    mutationFn: signOutEverywhere,
+    onSuccess: async () => {
+      await navigate("/login");
+      client.clear();
+    },
+  });
+  const local = session.data?.user === "local";
+  return (
+    <Part id="sessions" title="Signed in">
+      {sessions.isPending && <Loading what="the open sessions" />}
+      {sessions.error && (
+        <Problem
+          title="The open sessions could not be loaded"
+          error={sessions.error}
+          retry={() => void sessions.refetch()}
+        />
+      )}
+      {sessions.data && sessions.data.length > 0 && (
+        <>
+          <table>
+            <caption className="hidden">Open sessions, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Since</th>
+                <th scope="col">Ends</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sessions.data.map((open) => (
+                <tr key={open.started_at}>
+                  <td>
+                    {moment(open.started_at)} {open.current && <Tag>This browser</Tag>}
+                  </td>
+                  <td>{moment(open.expires_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {signOut.error && <Problem title="Nobody was signed out" error={signOut.error} />}
+          <button type="button" disabled={signOut.isPending} onClick={() => setAsking(true)}>
+            Sign out everywhere
+          </button>
+        </>
+      )}
+      {asking && (
+        <Confirm
+          title="Sign out everywhere?"
+          confirm="Sign out everywhere"
+          cancel="Stay signed in"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            signOut.mutate();
+          }}
+        >
+          {local
+            ? "Every browser is signed out, this one too. To sign in again, start campaign-forge serve once more: it prints a new link."
+            : "Every browser that uses your key is signed out, this one too. The key itself stays valid."}
+        </Confirm>
+      )}
+    </Part>
+  );
+}

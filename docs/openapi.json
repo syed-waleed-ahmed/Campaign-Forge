@@ -8647,6 +8647,11 @@
             "type": "integer",
             "title": "Steps Failed"
           },
+          "steps_skipped": {
+            "type": "integer",
+            "title": "Steps Skipped",
+            "description": "Not needed, or without the result of a failed one."
+          },
           "llm_calls": {
             "type": "integer",
             "title": "Llm Calls"
@@ -8680,6 +8685,7 @@
           "steps_total",
           "steps_done",
           "steps_failed",
+          "steps_skipped",
           "llm_calls",
           "total_tokens",
           "usage_complete",

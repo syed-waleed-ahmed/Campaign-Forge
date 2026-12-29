@@ -1930,6 +1930,11 @@ export interface components {
             steps_done: number;
             /** Steps Failed */
             steps_failed: number;
+            /**
+             * Steps Skipped
+             * @description Not needed, or without the result of a failed one.
+             */
+            steps_skipped: number;
             /** Llm Calls */
             llm_calls: number;
             /** Total Tokens */

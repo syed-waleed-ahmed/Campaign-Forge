@@ -505,7 +505,8 @@ def test_twenty_steps_with_long_errors(client: TestClient, platform: Platform) -
     assert ALPHA not in answer.text  # the engine redacts before it saves
     assert run["steps"][-1]["status"] == "skipped" and "s5" in run["steps"][-1]["detail"]
     line = _get(client, RUNS)["runs"][0]
-    assert (line["steps_total"], line["steps_done"], line["steps_failed"]) == (20, 17, 3)
+    assert (line["steps_total"], line["steps_done"], line["steps_failed"]) == (20, 16, 3)
+    assert line["steps_skipped"] == 1
     _error(client.get(f"{RUNS}/run-1/steps/s5", headers=A), 404, "not_found")
     _error(client.get(f"{RUNS}/run-1/steps/none", headers=A), 404, "not_found")
 

@@ -466,7 +466,14 @@ def built(tmp_path: Path) -> Path:
 
 def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> None:
     with _client(platform, web_root=built) as client:
-        for path in ("/", "/login", "/campaigns/new", "/campaigns/cmp-1/content/itm-1"):
+        for path in (
+            "/",
+            "/login",
+            "/campaigns/new",
+            "/runs",
+            "/runs/run-1/steps/plan",
+            "/settings",
+        ):
             page = client.get(path)
             assert page.status_code == 200 and "<title>App</title>" in page.text
             policy = page.headers["content-security-policy"]

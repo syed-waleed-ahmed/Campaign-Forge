@@ -11,6 +11,11 @@ import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
+import { RunPage } from "./pages/Run";
+import { Runs } from "./pages/Runs";
+import { RunStepPage } from "./pages/RunStep";
+import { SettingsPage } from "./pages/Settings";
+import { StrategyPage } from "./pages/Strategy";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -26,10 +31,15 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="content" replace /> },
           { path: "brief", element: <Brief /> },
           { path: "plan", element: <Plan /> },
+          { path: "strategy", element: <StrategyPage /> },
           { path: "content", element: <ContentList /> },
           { path: "content/:itemId", element: <ContentPage /> },
         ],
       },
+      { path: "/runs", element: <Runs />, errorElement: <Broken /> },
+      { path: "/runs/:id", element: <RunPage />, errorElement: <Broken /> },
+      { path: "/runs/:id/steps/:stepId", element: <RunStepPage />, errorElement: <Broken /> },
+      { path: "/settings", element: <SettingsPage />, errorElement: <Broken /> },
       { path: "*", element: <NotFound /> },
     ],
   },

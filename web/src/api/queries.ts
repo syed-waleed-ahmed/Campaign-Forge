@@ -10,7 +10,7 @@ import {
 import { ApiError, type Campaign, api, isSignedOut } from "./client";
 
 /** How often a page asks for news while a run is executing. */
-const POLL_MS = 1500;
+export const POLL_MS = 1500;
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page

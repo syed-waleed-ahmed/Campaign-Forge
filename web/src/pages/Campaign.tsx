@@ -41,6 +41,7 @@ export function CampaignFrame() {
       <nav className="tabs" aria-label="Campaign">
         <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
         {campaign && <NavLink to={`/campaigns/${id}/plan`}>Plan</NavLink>}
+        {campaign && <NavLink to={`/campaigns/${id}/strategy`}>Strategy</NavLink>}
         {campaign && (
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}
