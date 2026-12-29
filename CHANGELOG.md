@@ -29,7 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Run Inspector asked for an approval without showing the text to approve.
 - A request with a false `Content-Length` next to a body in chunks could pass the limit on the size of a body. It is now counted.
 - A run that failed on a file, for example because the disk was full, gave the path of that file on the server to the client of the API. The path is now only in the log.
-- `memory forget` left the deleted text in the free space of the database file. The file is now written again without it.
+- Deleted notes, brands, workflows and campaigns left their text in the free space of the database file, in its log and in the search index. It is now written over at once, and `memory forget` also removes what earlier versions left ([docs/SECURITY.md](docs/SECURITY.md#deleting-for-good)).
 - A save that had to wait for another process, such as the command line, stopped all reading in the server until then. In a test the list of campaigns took up to 4.9 seconds; it now stays under 0.02.
 - `/docs` loaded whatever version 5 of Swagger UI a CDN had that day, with access to the session of the campaign app. It now loads one exact version, and the browser checks its hash.
 - A person could not put a real testimonial or figure in the place of its placeholder on a landing page: the rule against invented proof refused it. It now holds for the answers of a model only.

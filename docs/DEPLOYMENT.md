@@ -213,17 +213,17 @@ The server can hand approved texts to another program, such as a CMS or n8n. It 
 
 One process with SQLite is meant for a person or a small team. `scripts/load_test.py` measures what that means on your machine: it fills an account with 1,000 campaigns (the limit) of 9 texts each, and reads with 8 clients while runs write, people save, and a second process writes into the same database.
 
-Measured on 2026-12-29 on a desktop computer with Windows that was also busy with other work. No request failed.
+Measured on 2026-12-29 on a desktop computer with Windows that was also busy with other work. The test ran three times, and each number is the worst of the three. No request failed.
 
 | Request | Quiet, median / 95% | Under load, median / 95% / slowest |
 |---|---|---|
-| List of 50 campaigns out of 1,000 | 8 / 10 ms | 20 / 126 / 645 ms |
-| One campaign with its texts | 3 / 5 ms | 22 / 185 / 612 ms |
-| One text | 4 / 5 ms | 16 / 128 / 356 ms |
-| Save a text | | 78 / 333 / 442 ms |
-| Start a run | | 325 / 580 / 684 ms |
+| List of 50 campaigns out of 1,000 | 8 / 10 ms | 16 / 66 / 184 ms |
+| One campaign with its texts | 3 / 4 ms | 8 / 54 / 236 ms |
+| One text | 4 / 5 ms | 7 / 53 / 161 ms |
+| Save a text | | 26 / 181 / 569 ms |
+| Start a run | | 86 / 337 / 717 ms |
 
-Under load the server answered 85 requests per second. Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 16 ms, and the slowest save 3.9 seconds. A save that gets no turn within 10 seconds fails with a message that says so.
+Under load the server answered at least 109 requests per second. Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 36 ms, but one save waited for 9 seconds. A save that gets no turn within about 10 seconds fails with a message that says so.
 
 ## Secrets checklist
 

@@ -86,8 +86,11 @@ class Database:
             self._reader.close()
 
     @contextmanager
-    def write(self) -> Iterator[sqlite3.Connection]:
-        """A transaction that has the write lock from the start, so what it reads stays true."""
+    def write(self, *, deletes: bool = False) -> Iterator[sqlite3.Connection]:
+        """A transaction that has the write lock from the start, so what it reads stays true.
+
+        ``deletes``: what it deletes leaves the file at once (:func:`~.memory.sqlite.erase`).
+        """
         with self._lock, database_errors():
             self._conn.execute("BEGIN IMMEDIATE")
             try:
@@ -96,6 +99,8 @@ class Database:
             except BaseException:
                 self._conn.rollback()
                 raise
+            if deletes:
+                memory_sqlite.erase(self._conn)
 
     @contextmanager
     def read(self) -> Iterator[sqlite3.Connection]:
@@ -108,14 +113,15 @@ class Database:
                 self._reader.rollback()
 
     def compact(self) -> None:
-        """Write the file again without the space of deleted rows, which still has their text.
+        """Write the file again without free space. In a file that an earlier version used, the
+        space of deleted rows still has their text.
 
         Raises:
             StorageError: if another program uses the file at that moment.
         """
         with self._lock, database_errors():
             self._conn.execute("VACUUM")
-            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            memory_sqlite.erase(self._conn)
 
     def clean(self, value: Any) -> Any:
         """``value`` with secrets removed from every string in it."""

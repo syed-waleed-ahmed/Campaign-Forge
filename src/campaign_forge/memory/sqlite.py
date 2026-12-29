@@ -11,6 +11,8 @@
   matches "words") ranked by term counts. If documents
   are written while FTS5 is unavailable, the index is marked stale and rebuilt
   the next time the database is opened with FTS5.
+* **Deleted is gone.** Deleted text is written over in the file and removed from the log and
+  the search index at once (docs/SECURITY.md, "Deleting for good").
 * **Concurrency.** One connection per store, guarded by a lock. File databases
   use WAL, so the CLI and a run store on the same file do not block readers.
 
@@ -37,6 +39,7 @@ from pydantic import ValidationError
 from ..domain.brand import BrandProfile, brand_slug, hashed_slug
 from ..domain.scope import Scope
 from ..exceptions import MemoryNotFoundError, MemoryStoreError
+from ..logging_config import get_logger
 from ..security.redaction import redact
 from .base import (
     MAX_BRANDS_PER_SCOPE,
@@ -53,6 +56,8 @@ IN_MEMORY = ":memory:"
 SCHEMA_VERSION = 1
 MAX_QUERY_TOKENS = 12
 _LIKE_CANDIDATES = 500
+
+_log = get_logger("memory")
 
 _TOKEN_RE = re.compile(r"\w+")
 _DOC_ID_RE = re.compile(r"^mem-[0-9a-f]{12}$")
@@ -90,6 +95,9 @@ _FTS_SCHEMA = (
     "doc_id UNINDEXED, org_id UNINDEXED, user_id UNINDEXED, kind UNINDEXED, title, body, "
     "tokenize = 'unicode61 remove_diacritics 2')"
 )
+#: The index only marks deleted words, until its parts are merged. SQLite 3.42 has an option
+#: that removes them at once, but older versions cannot read a file that used it.
+_FTS_FORGET = "INSERT INTO documents_fts (documents_fts) VALUES ('optimize')"
 #: BM25 column weights, in column order: the four UNINDEXED columns, title, body.
 _BM25 = "bm25(documents_fts, 0.0, 0.0, 0.0, 0.0, 2.0, 1.0)"
 
@@ -103,11 +111,33 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     if target != IN_MEMORY:
         try:
+            # What is deleted or replaced is written over, and not only marked as free.
+            conn.execute("PRAGMA secure_delete=ON")
             conn.execute("PRAGMA journal_mode=WAL")
         except BaseException:  # not a database, or locked
             conn.close()
             raise
     return conn
+
+
+def erase(conn: sqlite3.Connection) -> None:
+    """Take what was just deleted out of the files of a database, after the commit.
+
+    A deletion is first written to the log beside the file (``-wal``). Until the log is moved
+    into the file, the file still has the old text, and older parts of the log can have it
+    even longer. This moves the log and empties it. It waits while another connection reads
+    or writes, but not for ever: the next deletion, or the last program that closes the file,
+    does it then.
+    """
+    try:
+        (busy, *_) = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    except sqlite3.Error:  # the deletion itself is done, so it must not look failed
+        busy = True
+    if busy:
+        _log.warning(
+            "Deleted text is not yet out of the database file, because another program uses it. "
+            "It goes with the next deletion, or when every program has closed the file."
+        )
 
 
 @contextmanager
@@ -297,7 +327,7 @@ class SqliteMemoryStore:
         return [BrandProfile.model_validate_json(row["profile_json"]) for row in rows]
 
     def delete_brand(self, scope: Scope, name: str) -> None:
-        with self._tx() as conn:
+        with self._tx(deletes=True) as conn:
             key = self._find_brand(self._brand_keys(conn, scope), name)
             deleted = conn.execute(
                 "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
@@ -414,7 +444,7 @@ class SqliteMemoryStore:
 
     def delete_document(self, scope: Scope, doc_id: str) -> None:
         self.get_document(scope, doc_id)
-        with self._tx() as conn:
+        with self._tx(deletes=True) as conn:
             self._delete_documents(conn, [doc_id])
 
     def counts(self, scope: Scope) -> dict[str, int]:
@@ -507,17 +537,12 @@ class SqliteMemoryStore:
     # Deletion
     # ------------------------------------------------------------------ #
     def delete_scope(self, scope: Scope) -> int:
-        """Delete every brand and document in ``scope``. Returns how many records were removed.
-
-        The file keeps the text of deleted rows until it uses their space again:
-        :meth:`~campaign_forge.storage.Database.compact` removes it.
-        """
-        with self._tx() as conn:
+        """Delete every brand and document in ``scope``. Returns how many records were removed."""
+        with self._tx(deletes=True) as conn:
             params = (scope.org_id, scope.user_id)
             if self._fts:
                 conn.execute("DELETE FROM documents_fts WHERE org_id = ? AND user_id = ?", params)
-                # The index only marks deleted words, until its parts are merged.
-                conn.execute("INSERT INTO documents_fts (documents_fts) VALUES ('optimize')")
+                conn.execute(_FTS_FORGET)
             else:
                 self._set_meta(conn, "fts_stale", "1")
             documents = conn.execute(
@@ -532,7 +557,8 @@ class SqliteMemoryStore:
     # Internals
     # ------------------------------------------------------------------ #
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
+    def _tx(self, *, deletes: bool = False) -> Iterator[sqlite3.Connection]:
+        """A transaction. ``deletes``: what it deletes leaves the file at once."""
         with self._lock, _database_errors():
             try:
                 yield self._conn
@@ -540,6 +566,8 @@ class SqliteMemoryStore:
             except BaseException:
                 self._conn.rollback()
                 raise
+            if deletes:
+                erase(self._conn)
 
     @contextmanager
     def _read(self) -> Iterator[sqlite3.Connection]:
@@ -559,6 +587,7 @@ class SqliteMemoryStore:
     def _delete_documents(self, conn: sqlite3.Connection, ids: Sequence[str]) -> None:
         if self._fts:
             conn.executemany("DELETE FROM documents_fts WHERE doc_id = ?", [(i,) for i in ids])
+            conn.execute(_FTS_FORGET)
         else:
             self._set_meta(conn, "fts_stale", "1")
         conn.executemany("DELETE FROM documents WHERE id = ?", [(i,) for i in ids])
@@ -570,6 +599,7 @@ class SqliteMemoryStore:
             "INSERT INTO documents_fts (doc_id, org_id, user_id, kind, title, body) "
             "SELECT id, org_id, user_id, kind, title, body FROM documents"
         )
+        conn.execute(_FTS_FORGET)
         conn.execute("DELETE FROM memory_meta WHERE key = 'fts_stale'")
 
     @staticmethod

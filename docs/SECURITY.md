@@ -41,7 +41,7 @@ Every control below is implemented.
 | T6 | **Quota draining** of the public demo | Demo mode is the default. Live runs are capped per run, per session, per day and in concurrency ([below](#public-demo-and-live-mode)). |
 | T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger, every error message that the engine, the run service or the Lab records, and every string written to memory. A backup has no settings and no browser sessions, and a configured key in a stored text is replaced in it. **Not covered:** the web server's own log. When a request fails because of a defect, uvicorn prints the traceback there, with the text of the exception. `.env` and `.streamlit/secrets.toml` are git-ignored. |
 | T8 | **Visitor key misuse** | A visitor's key is entered in a masked field that clears on submit, must have the shape of a Groq key (so that redaction always matches), lives only in the live session's settings, and goes with "Forget my key" or the session. Live sessions use isolated settings, so a visitor's run cannot reach the deployment's other keys, fallbacks or overrides. |
-| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes --runs` deletes everything of the local user: brands, notes, history, campaigns with their versions, and runs. Without `--runs` the runs stay, and they hold briefs and texts too. The database file is then written again, so that the deleted text is not left in its free space. There is no such command for the tenant of an API key. Copies that an update (`*.bak`) or a restore (`*.replaced-*`) left next to the data, and your own backups, have to be deleted by hand. The public demo stores no visitor data on the server (ADR-008). |
+| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes --runs` deletes everything of the local user: brands, notes, history, campaigns with their versions, and runs. Without `--runs` the runs stay, and they hold briefs and texts too. There is no such command for the tenant of an API key. What is gone at which moment: [Deleting for good](#deleting-for-good). The public demo stores no visitor data on the server (ADR-008). |
 | T10 | **Code execution** through generated output | The system never executes model-written Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. The architecture test enforces the first two. |
 | T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists, and no agent can send anything. A person can send an approved text to the one webhook that the owner of the server set up. See [Human approval](#human-approval). |
 | T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. |
@@ -102,11 +102,31 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 - **Every answer, errors too,** has a policy of its own, `nosniff`, no referrer, and a ban on frames and on use by other sites. Answers with data are never stored by a browser or a proxy (`no-store`). `Strict-Transport-Security` is left to the proxy that has the certificate.
 - **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.
 
+## Deleting for good
+
+SQLite only marks the space of a deleted row as free, and its log and its search index keep old text even longer. Campaign Forge therefore writes over what is deleted ([ADR-066](DECISIONS.md)).
+
+| What | When the text is gone |
+| --- | --- |
+| A deleted note, brand or custom workflow, a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
+| The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
+| What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief that it was started with. |
+| A run in a file of its own (the default) | The file is deleted at once, but not written over |
+| What a version before this one deleted | With `memory forget`, which writes the whole file again |
+
+**What stays until you delete it yourself:**
+
+- copies next to the data, from an update (`*.bak`) or a restore (`*.replaced-*`), and your own backups;
+- briefs and reports in `CF_OUTPUT_DIR`, and exported files;
+- what already left the computer: prompts at the model provider, and texts at the receiver of the webhook.
+
+A disk or its snapshots can keep old blocks of a file. Only an encrypted disk helps against that.
+
 ## Human approval
 
 A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. The web app and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
 
-Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off. No such step exists.
+Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off.
 
 The only step that hands a finished text to another program is the [webhook](WEBHOOK.md). It takes only a version that a person approved, and looks again right before each attempt. By default a person also asks for every delivery. `CF_WEBHOOK_ON_APPROVAL` joins the two decisions; it does not replace the approval.
 
@@ -117,6 +137,7 @@ The only step that hands a finished text to another program is the [webhook](WEB
 - The injection dataset runs offline in CI. Live runs are opt-in.
 - `npm audit` checks the packages that the campaign app ships with, on every push and once a week. It leaves out the tools that only build and test it.
 - `tests/test_security_headers.py` checks the headers on every kind of answer, and sends raw requests to the real server: a false length, and a proxy that may or may not be believed. The browser tests fail when the app itself breaks its policy.
+- `tests/test_erase.py` looks for a deleted word in the bytes of every file of the database, while another program has it open.
 - `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved or whose approval was taken back.
 - `scripts/load_test.py` is not in CI. It fills an account with 1,000 campaigns and reads while runs, people and a second process write ([DEPLOYMENT.md](DEPLOYMENT.md#load)).
 - `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:

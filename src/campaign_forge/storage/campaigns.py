@@ -519,7 +519,7 @@ class CampaignStore:
 
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             for table in (
                 "content_versions",
                 "content_items",

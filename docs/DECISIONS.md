@@ -65,6 +65,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 | 064 | A signed webhook for approved texts, sent when a person asks | Accepted | 2026-12-29 |
 | 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
+| 066 | Deleted text is written over at once | Accepted | 2026-12-29 |
 
 ---
 
@@ -746,3 +747,16 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A backup needs free disk space for a copy of the database, and a restore for a second set of the data, until the person deletes the renamed one.
   - The file is not encrypted. A password would be one more thing to lose, and programs for that exist.
   - A backup from an older version can be restored by a newer one, not the other way round.
+
+## ADR-066 Deleted text is written over at once
+
+- **Context.** SQLite marks the space of a deleted row as free and leaves the text in it. The log beside the file keeps old pages, and the search index only marks deleted words. `memory forget` wrote the whole file again, but nothing else did. That is too slow for one note or one campaign, and `VACUUM` fails while another program uses the file.
+- **Decision.**
+  - Every connection sets `PRAGMA secure_delete=ON`. What is deleted or replaced is then overwritten with zeros.
+  - A deletion ends with `wal_checkpoint(TRUNCATE)`: only then is the file itself changed, and the log empty. If another program keeps it from working, the deletion still counts, and the log of the server says what is left.
+  - After a deletion the search index is merged (`optimize`). The option `secure-delete` of FTS5 is about four times faster at 2,000 notes. It was rejected, because SQLite before 3.42 cannot read an index that used it, and a backup can move to such a computer.
+  - `memory forget` still writes the file again, for what earlier versions left there.
+- **Consequences.**
+  - Measured on 2026-12-29 with `scripts/load_test.py`, three times each way: no difference that is larger than the one between two runs of the same code (104 to 116 requests per second before, 109 to 117 after). A deletion itself takes longer: 15 ms instead of 4 for a campaign out of 1,000, and 0.16 seconds instead of 0.01 for a note out of 2,000, which is the limit.
+  - A new kind of deletion has to say so: `Database.write(deletes=True)`.
+  - Runs in files of their own are deleted, but not written over. On an SSD that would promise more than it does.

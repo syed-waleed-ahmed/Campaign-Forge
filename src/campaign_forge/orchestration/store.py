@@ -41,7 +41,7 @@ from typing import Any, Protocol, TypeVar
 from ..domain.scope import Scope
 from ..exceptions import RunNotFoundError, RunStoreError
 from ..logging_config import get_logger
-from ..memory.sqlite import IN_MEMORY, connect
+from ..memory.sqlite import IN_MEMORY, connect, erase
 from .state import RUN_ID_PATTERN, RunRecord, RunSummary
 
 T = TypeVar("T")
@@ -423,5 +423,7 @@ class SqliteRunStore:
                 "DELETE FROM runs WHERE org_id = ? AND user_id = ? AND run_id = ?",
                 (scope.org_id, scope.user_id, run_id),
             ).rowcount
+            conn.commit()
+            erase(conn)
         if not deleted:
             raise RunNotFoundError(f"Run {run_id!r} not found.")
