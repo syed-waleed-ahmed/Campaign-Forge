@@ -6,7 +6,7 @@ import "./Exports.css";
 const FILES: { kind: string; file: ExportFile; label: string }[] = [
   { kind: "content.ads@1", file: "ads.csv", label: "Ads (CSV)" },
   { kind: "content.social@1", file: "social-calendar.csv", label: "Social calendar (CSV)" },
-  { kind: "content.email_sequence@1", file: "emails.zip", label: "Emails (ZIP with HTML and text)" },
+  { kind: "content.email_sequence@1", file: "emails.zip", label: "Emails (ZIP)" },
 ];
 
 export function Exports({ campaign }: { campaign: Campaign }) {
@@ -43,6 +43,8 @@ export function Exports({ campaign }: { campaign: Campaign }) {
       )}
       <p className="hint">
         Always the newest versions. Each file says which texts AI wrote and which a person edited.
+        {files.some(({ file }) => file === "emails.zip") &&
+          " The ZIP has every email as HTML and as text."}
         {files.some(({ file }) => file.endsWith(".csv")) &&
           " In a CSV file, a cell that a spreadsheet would run as a formula has a ' in front."}
       </p>
