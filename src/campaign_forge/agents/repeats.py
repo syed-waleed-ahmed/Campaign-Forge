@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..domain.brand import BrandProfile
-from ..domain.wording import says_the_same
+from ..domain.wording import Wording
 
 #: The lists whose items each say something of their own: the field that says it (none: the item
 #: is a text itself), and what one item is called. Not here: headlines and subject lines, which
@@ -25,6 +25,8 @@ _ITEMS: dict[str, tuple[str | None, str]] = {
     "faq": ("answer", "answer"),
     "bullets": (None, "bullet"),
 }
+#: No contract allows more items. A text that is checked while a person writes can have more.
+_MAX_ITEMS = 50
 
 
 @dataclass(frozen=True)
@@ -63,11 +65,12 @@ def repeats_in(data: Mapping[str, Any], may_repeat: Iterable[str] = ()) -> list[
         items = data.get(name)
         if not isinstance(items, list):
             continue
-        texts = [_said(item, field) for item in items]
+        said = [_said(item, field) for item in items[:_MAX_ITEMS]]
+        texts = [(platform, Wording(text, allowed)) for platform, text in said]
         end = f".{field}" if field else ""
         for number, (platform, text) in enumerate(texts):
             for before, (other_platform, other) in enumerate(texts[:number]):
-                if platform == other_platform and says_the_same(text, other, allowed):
+                if platform == other_platform and text.same_as(other):
                     found.append(
                         Repeat(
                             f"{name}.{number}{end}",

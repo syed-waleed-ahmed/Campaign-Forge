@@ -50,16 +50,29 @@ def says_the_same(one: str, other: str, may_repeat: Iterable[str] = ()) -> bool:
     two texts with the same words are the same whatever they consist of. A short text is only
     compared for being equal.
     """
-    words, others = _words(one), _words(other)
-    if words == others:
-        return min(len(one), len(other)) >= _MIN_CHARS
-    for pattern in filter(None, map(_pattern, may_repeat)):
-        one, other = pattern.sub(" ", one), pattern.sub(" ", other)
-    words, others = _words(one), _words(other)
-    if min(len(words), len(others)) < _MIN_WORDS:
-        return False
-    first, second = set(words), set(others)
-    return 2 * len(first & second) >= SAME_SHARE * (len(first) + len(second))
+    phrases = tuple(may_repeat)
+    return Wording(one, phrases).same_as(Wording(other, phrases))
+
+
+class Wording:
+    """A text made ready to be compared with several others (see :func:`says_the_same`)."""
+
+    def __init__(self, text: str, may_repeat: Iterable[str] = ()) -> None:
+        self._words = _words(text)
+        self._is_short = len(text) < _MIN_CHARS
+        for pattern in filter(None, map(_pattern, may_repeat)):
+            text = pattern.sub(" ", text)
+        own = _words(text)
+        self._own = set(own)
+        self._says_little = len(own) < _MIN_WORDS
+
+    def same_as(self, other: Wording) -> bool:
+        if self._words == other._words:
+            return not (self._is_short or other._is_short)
+        if self._says_little or other._says_little:
+            return False
+        both = len(self._own & other._own)
+        return 2 * both >= SAME_SHARE * (len(self._own) + len(other._own))
 
 
 def _words(text: str) -> list[str]:

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from campaign_forge.agents.claims import find_claims
+from campaign_forge.agents.repeats import repeats_in
 from campaign_forge.agents.schemas.content import SocialPost
 from campaign_forge.evaluation.figures import find_figures
 from campaign_forge.evaluation.launch import _URL
@@ -70,6 +71,14 @@ def test_many_hashtags_do_not_take_long() -> None:
                 "hashtags": [f"tag{number}" for number in range(SIZE)],
             }
         )
+    assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize("items", [["x"] * SIZE, [{}] * SIZE])
+def test_repeats_in_many_items_do_not_take_long(items: list[object]) -> None:
+    """A text that is checked while a person writes can have more items than its contract."""
+    started = time.perf_counter()
+    assert repeats_in({"bullets": items}, ["Terms apply."]) == []
     assert time.perf_counter() - started < 2
 
 
