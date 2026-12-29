@@ -15,6 +15,9 @@
     "lint": "node node_modules/eslint/bin/eslint.js . && npm run types && npm run api:check",
     "test": "node node_modules/vitest/vitest.mjs run",
     "e2e": "node node_modules/@playwright/test/cli.js test",
+    "preview:build": "npm run types && node node_modules/vite/bin/vite.js build --config preview/vite.config.ts",
+    "preview:open": "node node_modules/vite/bin/vite.js preview --config preview/vite.config.ts --open",
+    "preview:e2e": "node node_modules/@playwright/test/cli.js test --config preview/playwright.config.ts",
     "api": "node node_modules/openapi-typescript/bin/cli.js ../docs/openapi.json -o src/api/schema.d.ts",
     "api:check": "node node_modules/openapi-typescript/bin/cli.js ../docs/openapi.json -o src/api/schema.d.ts --check"
   },

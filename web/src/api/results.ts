@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { request } from "./client";
+import { fileUrl, request } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -69,7 +69,7 @@ export const resultsApi = {
   setLandingPage: (id: string, url: string) =>
     request<Links>("PUT", `${path(id)}/landing-page`, { body: { url } }),
   calendar: (id: string) => request<Calendar>("GET", `${path(id)}/calendar`),
-  exportUrl: (id: string, file: ExportFile) => `/api/v2${path(id)}/exports/${file}`,
+  exportUrl: (id: string, file: ExportFile) => fileUrl(`${path(id)}/exports/${file}`),
 };
 
 const keys = {

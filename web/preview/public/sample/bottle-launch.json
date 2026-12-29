@@ -1,0 +1,444 @@
+{
+  "simulated": true,
+  "exported_at": "2026-12-22T16:20:00+00:00",
+  "campaign": {
+    "name": "Bottle launch",
+    "brief": {
+      "product_name": "EcoSip bottle",
+      "product_description": "A steel bottle for water, coffee and tea. It has a double wall, holds 500 ml and keeps drinks cold for 24 hours or hot for 12. It comes apart into four pieces, the lid too, and all of them go in the dishwasher.",
+      "target_audience": "People who buy a coffee or a bottle of water on the way to work.\nCriteria: Travel to work at least three days a week; Order things online.\nThe regular at the station: Buys a coffee before the train, always at the same counter.",
+      "goal": "500 orders from the online shop in the first six weeks",
+      "tone": "Plain and friendly, a little dry",
+      "channels": [
+        "email",
+        "instagram",
+        "google search"
+      ],
+      "objective": "sales",
+      "budget": {
+        "amount": 6000,
+        "currency": "EUR"
+      },
+      "duration_weeks": 6,
+      "key_messages": [
+        "Water stays cold for 24 hours",
+        "All of it goes in the dishwasher"
+      ],
+      "exclusions": [
+        "eco-friendly"
+      ],
+      "language": "en"
+    }
+  },
+  "content": [
+    {
+      "name": "plan",
+      "title": "Marketing plan",
+      "version": 2,
+      "origin": "generated",
+      "written_by": "the offline demo",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": null,
+      "created_at": "2026-10-28T09:05:00+00:00",
+      "kind": "strategy.plan@1",
+      "data": {
+        "objectives": [
+          "500 orders from the online shop in the first six weeks"
+        ],
+        "kpis": [
+          "Orders per week",
+          "Visits to the product page",
+          "Orders per 100 visits"
+        ],
+        "channels": [
+          {
+            "channel": "email",
+            "role": "Tells people who already know the shop, and answers their questions",
+            "weight": 4,
+            "kpis": [
+              "Clicks to the product page",
+              "Orders"
+            ],
+            "share_percent": 40,
+            "budget_weight": 0,
+            "budget_amount": 0
+          },
+          {
+            "channel": "instagram",
+            "role": "Shows the bottle on a normal working day",
+            "weight": 4,
+            "kpis": [
+              "Visits to the product page"
+            ],
+            "share_percent": 40,
+            "budget_weight": 6,
+            "budget_amount": 3600
+          },
+          {
+            "channel": "google search",
+            "role": "Is there when somebody looks for a steel bottle",
+            "weight": 2,
+            "kpis": [
+              "Orders",
+              "Cost of an order"
+            ],
+            "share_percent": 20,
+            "budget_weight": 4,
+            "budget_amount": 2400
+          }
+        ],
+        "phases": [
+          {
+            "name": "Launch",
+            "weeks": 2,
+            "focus": "Say that it exists",
+            "activities": [
+              "Send the first two emails",
+              "Three posts a week",
+              "Start both search ads with the same budget"
+            ]
+          },
+          {
+            "name": "Keep going",
+            "weeks": 4,
+            "focus": "Answer what people ask",
+            "activities": [
+              "Send the last email",
+              "Turn questions from the comments into posts",
+              "Stop the weaker ad of each pair"
+            ]
+          }
+        ],
+        "budget": {
+          "amount": 6000,
+          "currency": "EUR"
+        }
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "marketing_strategist",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": null
+    },
+    {
+      "name": "copy",
+      "title": "Core copy",
+      "version": 2,
+      "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
+      "kind": "content.core_copy@1",
+      "data": {
+        "tagline": "Cold till tomorrow.",
+        "primary_message": "The EcoSip bottle keeps water cold for 24 hours and coffee hot for 12. What you fill in at home is still good when you want it.",
+        "headlines": [
+          "Fill it at seven. Drink it at four.",
+          "Cold for 24 hours, hot for 12",
+          "Four pieces. One dishwasher."
+        ],
+        "body_copy": "You leave the house with a full bottle and come back with an empty one. In between, the water stays cold for 24 hours, or the coffee hot for 12.\n\nIn the evening the bottle comes apart into four pieces, the lid too, and all of them go in the dishwasher.\n\nIt is made of steel and holds 500 ml. It costs 32 EUR.",
+        "call_to_action": "Order your bottle"
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "human",
+        "agent_version": "edit",
+        "prompt_version": "0",
+        "provider": null,
+        "model": null,
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
+    },
+    {
+      "name": "ads",
+      "title": "Ads",
+      "version": 4,
+      "origin": "edited",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": "draft",
+      "created_at": "2026-12-22T16:20:00+00:00",
+      "kind": "content.ads@1",
+      "data": {
+        "variants": [
+          {
+            "platform": "instagram",
+            "headline": "Your coffee, still hot at noon",
+            "primary_text": "Fill it at seven. It is still hot at noon, and at four. The EcoSip bottle keeps coffee hot for 12 hours. 32 EUR.",
+            "description": "Steel, 500 ml.",
+            "call_to_action": "Order now",
+            "warnings": []
+          },
+          {
+            "platform": "instagram",
+            "headline": "It goes in the dishwasher. All of it.",
+            "primary_text": "Four pieces, the lid too. Water stays cold for 24 hours, and the washing up takes care of itself. 32 EUR.",
+            "description": "Steel, 500 ml.",
+            "call_to_action": "See the four pieces",
+            "warnings": []
+          },
+          {
+            "platform": "google search",
+            "headline": "Coffee hot for 12 hours",
+            "primary_text": "For people who buy a coffee on the way to work and would like it at their desk.",
+            "description": "Steel bottle, 500 ml. Every piece goes in the dishwasher. 32 EUR.",
+            "call_to_action": "Order now",
+            "warnings": []
+          },
+          {
+            "platform": "google search",
+            "headline": "Steel bottle, cold for 24 h",
+            "primary_text": "For people who want cold water at four in the afternoon.",
+            "description": "The perfect bottle for the way to work. We deliver to [countries]. 32 EUR.",
+            "call_to_action": "Order now",
+            "warnings": []
+          }
+        ],
+        "left_out": []
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "human",
+        "agent_version": "edit",
+        "prompt_version": "0",
+        "provider": null,
+        "model": null,
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
+    },
+    {
+      "name": "social",
+      "title": "Social calendar",
+      "version": 3,
+      "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
+      "kind": "content.social@1",
+      "data": {
+        "weeks": 4,
+        "posts": [
+          {
+            "platform": "instagram",
+            "day": 1,
+            "format": "post",
+            "caption": "Seven in the morning, kitchen, coffee. Now it comes with you, and it is still hot at noon.",
+            "hashtags": [
+              "#coffeetogo",
+              "#commute"
+            ],
+            "visual_idea": "The bottle next to a kettle, early light",
+            "week": 1
+          },
+          {
+            "platform": "instagram",
+            "day": 3,
+            "format": "reel",
+            "caption": "One bottle, four pieces, one dishwasher. That is the whole manual.",
+            "hashtags": [
+              "#dishwasher",
+              "#steelbottle"
+            ],
+            "visual_idea": "Two hands take the bottle apart and put the pieces in the rack, in one shot",
+            "week": 1
+          },
+          {
+            "platform": "instagram",
+            "day": 5,
+            "format": "story",
+            "caption": "What was in your cup this morning? Coffee, tea, or water?",
+            "hashtags": [],
+            "visual_idea": "A question sticker over the open bottle",
+            "week": 1
+          },
+          {
+            "platform": "instagram",
+            "day": 8,
+            "format": "post",
+            "caption": "The water in this bottle was filled in yesterday. Yes, it is cold.",
+            "hashtags": [
+              "#water",
+              "#steelbottle"
+            ],
+            "visual_idea": "The bottle on a desk, with yesterday's date on a note",
+            "week": 2
+          },
+          {
+            "platform": "instagram",
+            "day": 10,
+            "format": "post",
+            "caption": "500 ml. Enough for the train, the first meeting and the walk back.",
+            "hashtags": [
+              "#commute"
+            ],
+            "visual_idea": "The bottle in a rucksack with a book and a set of keys",
+            "week": 2
+          },
+          {
+            "platform": "instagram",
+            "day": 13,
+            "format": "post",
+            "caption": "32 EUR, once. Then you fill it at home.",
+            "hashtags": [
+              "#coffeetogo"
+            ],
+            "visual_idea": "The bottle alone on a plain table, the price in small type",
+            "week": 2
+          }
+        ],
+        "left_out": []
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "human",
+        "agent_version": "edit",
+        "prompt_version": "0",
+        "provider": null,
+        "model": null,
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
+    },
+    {
+      "name": "email",
+      "title": "Email sequence",
+      "version": 3,
+      "origin": "corrected",
+      "written_by": "the offline demo, edited by a person",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": "approved",
+      "created_at": "2026-10-29T11:30:00+00:00",
+      "kind": "content.email_sequence@1",
+      "data": {
+        "name": "Three emails for the first week",
+        "emails": [
+          {
+            "send_day": 0,
+            "purpose": "Say what it is",
+            "subject": "Cold till tomorrow, hot till tonight",
+            "preview_text": "A steel bottle for the way to work.",
+            "body": "Hello,\n\nwe have a new bottle. It is called EcoSip, and it is for the way to work.\n\nWater stays cold in it for 24 hours. Coffee stays hot for 12. So you can fill it at home at seven, and it is still good at four.\n\nIt is made of steel, holds 500 ml and costs 32 EUR.\n\nQuestions? Just answer this email.",
+            "call_to_action": "See the bottle",
+            "warnings": []
+          },
+          {
+            "send_day": 3,
+            "purpose": "Answer the question about cleaning",
+            "subject": "Four pieces, one dishwasher",
+            "preview_text": "How to clean it. This is a short email.",
+            "body": "Hello,\n\nmost people stop using a bottle because it is hard to clean. So this one comes apart.\n\nThere are four pieces, and the lid is one of them. All four go in the dishwasher. In the morning you put them back together and fill in your coffee.\n\nThat is all there is to say about it.\n\nQuestions? Just answer this email.",
+            "call_to_action": "See the four pieces",
+            "warnings": []
+          },
+          {
+            "send_day": 7,
+            "purpose": "Ask for the order",
+            "subject": "Coffee from home, on Monday",
+            "preview_text": "What the bottle costs, and what it does.",
+            "body": "Hello,\n\nif you order this week, you can take your own coffee to work soon.\n\nThe EcoSip bottle costs 32 EUR. It holds 500 ml, keeps coffee hot for 12 hours, and all of it goes in the dishwasher.\n\nIf it is not for you, that is fine too. This is the last email about it.\n\nQuestions? Just answer this email.",
+            "call_to_action": "Order your bottle",
+            "warnings": []
+          }
+        ]
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "human",
+        "agent_version": "edit",
+        "prompt_version": "0",
+        "provider": null,
+        "model": null,
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": "en"
+    },
+    {
+      "name": "visuals",
+      "title": "Visual concepts",
+      "version": 2,
+      "origin": "generated",
+      "written_by": "the offline demo",
+      "digital_source_type": null,
+      "simulated": true,
+      "review": null,
+      "created_at": "2026-10-28T09:05:00+00:00",
+      "kind": "creative.visual_concepts@1",
+      "data": {
+        "concepts": [
+          {
+            "name": "Seven o'clock",
+            "description": "The bottle on a kitchen counter while the coffee runs through. Nobody is in the picture, but somebody has just been there.",
+            "image_prompt": "Matt steel bottle on a wooden kitchen counter beside a filter coffee maker, early morning side light, steam, a folded newspaper, quiet and plain, editorial photograph",
+            "mood": "Quiet",
+            "palette": [
+              "steel grey",
+              "warm white",
+              "coffee brown"
+            ],
+            "aspect_ratio": "4:5"
+          },
+          {
+            "name": "Four pieces",
+            "description": "The bottle taken apart and laid out in a row, like the parts of a small machine. It answers the question about cleaning without a word.",
+            "image_prompt": "Four parts of a steel bottle laid out in a straight row on a light grey table, seen from above, even daylight, soft short shadows, product photograph",
+            "mood": "Clear",
+            "palette": [
+              "light grey",
+              "steel grey"
+            ],
+            "aspect_ratio": "1:1"
+          },
+          {
+            "name": "Platform",
+            "description": "A hand holds the bottle on a railway platform. The train is a blur, the bottle is sharp.",
+            "image_prompt": "Hand holding a matt steel bottle on a railway platform, passing train blurred in the background, grey morning light, winter coat sleeve, documentary photograph",
+            "mood": "On the way",
+            "palette": [
+              "steel grey",
+              "dark blue",
+              "signal yellow"
+            ],
+            "aspect_ratio": "9:16"
+          }
+        ]
+      },
+      "claims": [],
+      "evidence": [],
+      "produced_by": {
+        "agent_id": "art_director",
+        "agent_version": "1.0.0",
+        "prompt_version": "2",
+        "provider": "fake",
+        "model": "fake-model",
+        "fallback_from": null,
+        "edited_before": false
+      },
+      "language": null
+    }
+  ]
+}

@@ -159,8 +159,8 @@ class CampaignReporterAgent:
 
     @staticmethod
     def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
-        title = " ".join(f"Campaign Brief - {product}".split())
-        parts = [f"# {title}", narrative, REPORT_DIVIDER]
+        report_title = " ".join(f"Campaign Brief - {product}".split())
+        parts = [f"# {report_title}", narrative, REPORT_DIVIDER]
         # The texts know it. The narrative must not read it, or it may be written in it as well.
         language = inputs["copy"].language
         if language is not None:
@@ -231,7 +231,7 @@ class CampaignReporterAgent:
         if missing:
             parts.append("## Not produced in this run\n\n" + "\n".join(f"- {m}" for m in missing))
         return CampaignReport(
-            title=clip(title, 120),  # a product may have a longer name than a title
+            title=clip(report_title, 120),  # a product may have a longer name than a title
             markdown="\n\n".join(parts) + "\n",
             missing_inputs=missing,
             assumptions=assumptions,

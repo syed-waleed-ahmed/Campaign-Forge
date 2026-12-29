@@ -129,6 +129,11 @@ jobs:
         env:
           CF_BROWSER: chrome
 
+      - name: The preview without a server, built and in the browser
+        run: npm run preview:build && npm run preview:e2e
+        env:
+          CF_BROWSER: chrome
+
   audit:
     # The rules of the branch main ask for this name: change both together.
     name: Dependency audit (pip-audit)

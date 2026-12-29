@@ -209,6 +209,15 @@ If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients co
 
 The server can hand approved texts to another program, such as a CMS or n8n. It is off until `CF_WEBHOOK_URL` and `CF_WEBHOOK_SECRET` are set: [WEBHOOK.md](WEBHOOK.md). Every tenant of the server uses the same one, so turn it on only if all of them may.
 
+## The preview on a static host
+
+The preview is the campaign app with a recorded sample campaign and no server ([ADR-068](DECISIONS.md)). It is only files, so it does not sleep and keeps no data. It is not published yet.
+
+- `npm run preview:build` in `web/` writes the files to `web/preview/dist`. They work only below the path that they were built for: `/Campaign-Forge/`, or the value of `PREVIEW_BASE`, with a slash at both ends.
+- The host has to answer an unknown address with `404.html`, as GitHub Pages does. The app opens the right page from there.
+- The content security policy is in the page itself, because GitHub Pages sends no headers of ours. It allows no request at all. A page cannot forbid in this way that other sites show it in a frame.
+- **GitHub Pages:** set the source to "GitHub Actions" in the settings of the repository, once. Then start the workflow **Publish the preview** by hand. Nothing else starts it.
+
 ## Logs
 
 Logs go to stderr, and secrets are redacted in all of them, also in tracebacks and in the error log of uvicorn. `CF_LOG_FORMAT=json` writes one JSON object per line for a log collector, and adds two things that would be noise for a person: a line for each request below `/api/` and one for each event of a run.

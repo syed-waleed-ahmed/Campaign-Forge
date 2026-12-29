@@ -522,6 +522,7 @@ def test_reporter_appends_code_rendered_deliverables_and_assumptions() -> None:
     report = output.artifact.data
     markdown = report["markdown"]
     assert markdown.startswith("# Campaign Brief - EcoSip Bottle")
+    assert report["title"] == "Campaign Brief - EcoSip Bottle"  # and not that of a section
     for heading in (
         "## Core copy",
         "## Ads",
