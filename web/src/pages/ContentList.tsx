@@ -7,7 +7,12 @@ import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
 import { blocksNewRun, count, moment, runLabel, runMark, stepState } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
-const ORIGINS = { generated: "Generated", edited: "Edited", restored: "Restored" };
+const ORIGINS = {
+  generated: "Generated",
+  edited: "Edited",
+  restored: "Restored",
+  corrected: "Corrected",
+};
 
 export function ContentList() {
   const campaign = useCurrentCampaign();
@@ -23,7 +28,7 @@ export function ContentList() {
           title={`${count(outdated, "text answers", "texts answer")} an older brief`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Check them, or generate them again.
+          The brief has changed since. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -59,6 +64,7 @@ export function ContentList() {
                       {item.title}
                     </Link>{" "}
                     {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
                   <td>

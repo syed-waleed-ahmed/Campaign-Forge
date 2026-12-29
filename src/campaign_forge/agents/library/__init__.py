@@ -5,15 +5,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from ...core.registry import AgentRegistry
 from .analytics import CroAdvisorAgent, ExperimentDesignerAgent, PerformanceAnalystAgent
 from .brand import BrandConsistencyAgent, BrandStrategistAgent
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
 from .creative import ArtDirectionAgent
 from .critic import CriticAgent
-from .quality import FactCheckerAgent, JudgeVerdict, ScoringCriticAgent, rubric_score
+from .quality import FactCheckerAgent
 from .reporting import CampaignReporterAgent
 from .research import AudienceResearchAgent, CompetitorResearchAgent, MarketResearchAgent
 from .safety import SafetyReviewerAgent
@@ -63,15 +61,10 @@ LIBRARY_AGENTS: tuple[type, ...] = (
 )
 
 
-#: The two ways to review a text (``CF_CRITIC``): yes/no questions, or scores from 1 to 5.
-CriticKind = Literal["checklist", "scores"]
-
-
-def register_library_agents(registry: AgentRegistry, *, critic: CriticKind = "checklist") -> None:
-    """Register every agent of the library, with the chosen critic."""
+def register_library_agents(registry: AgentRegistry) -> None:
+    """Register every agent of the library."""
     for agent_cls in LIBRARY_AGENTS:
-        scoring = agent_cls is CriticAgent and critic == "scores"
-        registry.register(ScoringCriticAgent if scoring else agent_cls)
+        registry.register(agent_cls)
 
 
 __all__ = [
@@ -86,14 +79,12 @@ __all__ = [
     "CompetitorResearchAgent",
     "CopywriterAgent",
     "CriticAgent",
-    "CriticKind",
     "CroAdvisorAgent",
     "EmailMarketingAgent",
     "ExperimentDesignerAgent",
     "FactCheckerAgent",
     "FunnelStrategistAgent",
     "GrowthStrategistAgent",
-    "JudgeVerdict",
     "KeywordResearchAgent",
     "LandingPageAgent",
     "MarketResearchAgent",
@@ -103,10 +94,8 @@ __all__ = [
     "ProductDescriptionAgent",
     "RepurposerAgent",
     "SafetyReviewerAgent",
-    "ScoringCriticAgent",
     "SeoContentPlannerAgent",
     "SeoOptimizerAgent",
     "SocialMediaAgent",
     "register_library_agents",
-    "rubric_score",
 ]

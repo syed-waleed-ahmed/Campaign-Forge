@@ -120,7 +120,8 @@ def reuse_key(
     The critic counts with the model that really judges, which is another one than the
     writer's where the provider has one (ADR-059). Whether the provider enforces the schema
     of an answer does not count: every answer meets the same contract, enforced or not, and
-    the provider may refuse it in one call and not in the next (ADR-060).
+    the provider may refuse it in one call and not in the next (ADR-060). The tokens for
+    reasoning, and those of a second try, depend on the model alone, which is in the key.
 
     ``None`` if an agent has no valid model: such a step can only fail.
     """

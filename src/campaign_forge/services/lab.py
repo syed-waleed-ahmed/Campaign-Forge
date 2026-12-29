@@ -270,6 +270,15 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseR
                         detail=f"critic score {state.review_score:.2f}",
                     )
                 )
+        elif state.status is StepStatus.SUCCEEDED and record.definition.step(step_id).review:
+            checks.append(
+                CheckView(
+                    name=f"{step_id}.review",
+                    passed=False,
+                    critical=False,
+                    detail=state.detail or "not reviewed",
+                )
+            )
     passed = all(c.passed for c in checks if c.critical)
     return CaseResult(
         id=case.id,

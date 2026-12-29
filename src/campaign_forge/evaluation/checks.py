@@ -22,20 +22,15 @@ from ..agents.fields import content_text, published_fields
 from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
     ADS_KIND,
-    ARTICLE_KIND,
     AUDIENCE_KIND,
     COMPETITORS_KIND,
     CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
     FACT_CHECK_KIND,
-    FUNNEL_KIND,
-    GROWTH_KIND,
-    LANDING_KIND,
     MARKET_KIND,
     MODELS_BY_KIND,
     POSITIONING_KIND,
-    PRODUCT_COPY_KIND,
     REPORT_DIVIDER,
     REPORT_KIND,
     REPURPOSED_KIND,
@@ -43,7 +38,6 @@ from ..agents.schemas import (
     rule_flags,
 )
 from ..domain.artifacts import Artifact
-from ..domain.brand import BRAND_KIND
 from ..domain.language import language_name
 from ..domain.provenance import unknown_evidence_ids
 from ..domain.wording import find_phrase
@@ -76,23 +70,6 @@ MUST_BE_GROUNDED = frozenset({CORE_COPY_KIND, REPORT_KIND})
 SHOULD_BE_GROUNDED = frozenset({ADS_KIND, SOCIAL_KIND, EMAIL_KIND, POSITIONING_KIND})
 RESEARCH_KINDS = frozenset({AUDIENCE_KIND, MARKET_KIND, COMPETITORS_KIND})
 
-#: Rubric criteria the critic scores 1-5, by artifact kind.
-DEFAULT_RUBRIC = ("on_brief", "clarity", "persuasiveness", "tone_match")
-RUBRICS: Mapping[str, tuple[str, ...]] = {
-    CORE_COPY_KIND: ("on_brief", "clarity", "persuasiveness", "tone_match", "memorability"),
-    ADS_KIND: ("on_brief", "platform_fit", "persuasiveness", "tone_match"),
-    SOCIAL_KIND: ("on_brief", "platform_fit", "variety", "tone_match"),
-    EMAIL_KIND: ("on_brief", "sequence_logic", "persuasiveness", "tone_match"),
-    REPORT_KIND: ("on_brief", "completeness", "actionability", "clarity"),
-    BRAND_KIND: ("on_brief", "distinctiveness", "usability", "consistency"),
-    LANDING_KIND: ("on_brief", "clarity", "persuasiveness", "tone_match"),
-    PRODUCT_COPY_KIND: ("on_brief", "clarity", "persuasiveness", "platform_fit"),
-    REPURPOSED_KIND: ("on_brief", "platform_fit", "variety", "tone_match"),
-    ARTICLE_KIND: ("on_brief", "clarity", "depth", "structure"),
-    FUNNEL_KIND: ("on_brief", "completeness", "actionability"),
-    GROWTH_KIND: ("on_brief", "actionability", "variety"),
-}
-
 #: Sections every campaign report must contain (heading keywords, case-insensitive).
 REPORT_SECTIONS: Mapping[str, str] = {
     "Overview": r"overview|summary",
@@ -111,10 +88,6 @@ class CheckResult:
     passed: bool
     critical: bool
     detail: str = ""
-
-
-def rubric_for(kind: str) -> tuple[str, ...]:
-    return RUBRICS.get(kind, DEFAULT_RUBRIC)
 
 
 def grounded(product_name: str, text: str) -> bool:

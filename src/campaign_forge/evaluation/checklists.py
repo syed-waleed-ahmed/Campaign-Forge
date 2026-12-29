@@ -31,6 +31,9 @@ from ..domain.brand import BRAND_KIND
 class Question:
     text: str
     must: bool = False
+    #: It is about what the text says and not about what is missing, so a "no" without a quote
+    #: from the text does not count.
+    quoted: bool = False
     #: The field of the brief that it is about, if it is about one that not every writer gets.
     about: str | None = None
 
@@ -42,10 +45,12 @@ class Question:
 
 #: Each kind of text has its own list; the questions below are in several of them.
 _SUPPORTED = Question(
-    "Is every feature, price, number, date, offer, award, rating and guarantee in the text "
-    "given in the brief or the source material? The same fact in other words is fine, and a "
-    "placeholder in [brackets] is not a claim.",
+    "Is every feature, price, number, date, offer, award, rating and guarantee that the text "
+    "claims given in the brief or the source material? Answer no only if you can quote a claim "
+    "that is not given there. A fact that the text leaves out does not count, the same fact in "
+    "other words is fine, and a placeholder in [brackets] is not a claim.",
     must=True,
+    quoted=True,
 )
 _GOAL = Question("Does the work serve the goal in the brief?", must=True)
 _AUDIENCE = Question(
@@ -54,6 +59,7 @@ _AUDIENCE = Question(
 _TONE = Question(
     "Is every sentence in the tone that the brief asks for? Answer no only if you can quote a "
     "sentence that breaks it.",
+    quoted=True,
     about="tone",
 )
 _PUBLISHABLE = Question(

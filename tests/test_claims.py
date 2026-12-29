@@ -218,7 +218,7 @@ def test_silence_is_explained_and_never_sold_as_good_news(italian_off: None) -> 
     rules = word_rules(text)
     assert (rules.language, rules.name, rules.state) == ("de", "German", "none")
     assert "Read its claims yourself" in rules.message
-    assert notes_for(german, "de") == []
+    assert notes_for(german, language="de") == []
 
     italian = word_rules(artifact(CORE_COPY_KIND, ITALIAN_COPY))
     assert italian.state == "off" and "Read its claims yourself" in italian.message
@@ -313,7 +313,7 @@ EMAILS = {
 
 def test_excluded_words_and_wrong_languages_are_noted_at_their_field(italian_off: None) -> None:
     brief = BriefDraft(exclusions=["Cheap"], language="it")
-    notes = notes_for(EMAILS, "it", brief)
+    notes = notes_for(EMAILS, language="it", brief=brief)
     assert [(n.source, n.path, n.quote) for n in notes] == [
         ("language", "emails.0.body", "This is our cheap bottle and it ships"),
         ("exclusion", "emails.0.body", "cheap"),
@@ -330,7 +330,7 @@ def test_excluded_words_and_wrong_languages_are_noted_at_their_field(italian_off
 
 def test_a_text_as_a_whole_can_be_in_the_wrong_language() -> None:
     short = {"title": "The bottle for you", "body": "Take it with you", "end": "and drink from it"}
-    (note,) = notes_for(short, "de", BriefDraft(language="de"))
+    (note,) = notes_for(short, language="de", brief=BriefDraft(language="de"))
     assert (note.source, note.path, note.quote) == ("language", "title", "The bottle for you")
 
 

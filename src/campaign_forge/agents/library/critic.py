@@ -132,8 +132,8 @@ def checked(
         quoted = _words(answer.quote)
         quote = "" if quoted in _NO_QUOTE else answer.quote.strip()
         passed: bool | None = answer.answer == "yes"
-        if not passed and quote and not _is_in(quoted, words):
-            passed = None  # the judge read words that are not there
+        if not passed and (not _is_in(quoted, words) if quote else question.quoted):
+            passed = None  # the judge read words that are not there, or names none
         results.append(
             ReviewAnswer(
                 question=question.short,
@@ -209,7 +209,7 @@ class CriticAgent:
             "words and exactly as they are in the work; leave it empty if something is missing. "
             "For a no, give the 'reason' in at most 15 words; for a yes, leave it empty. "
             "In 'instructions', say in one to three sentences what to change for every no and "
-            "every failed automated check, or leave it empty.\n\n"
+            "every failed automated check and nothing else, or leave it empty.\n\n"
             'Return ONLY a JSON object: {"answers": [{"question": 1, "quote": "...", '
             '"reason": "...", "answer": "yes"}], "instructions": "..."}'
         )
@@ -240,8 +240,8 @@ class CriticAgent:
         notes = [f"{summary} {len(failures)} critical check failure(s).", *problems, *cuts]
         if len(counted) < len(checklist):
             notes.append(
-                f"{len(checklist) - len(counted)} question(s) not counted: not answered, or the "
-                "quoted words are not in the text"
+                f"{len(checklist) - len(counted)} question(s) not counted: not answered, or "
+                "without words from the text that show it"
             )
         if own_text:
             notes.append(own_text_note(subject))

@@ -16,7 +16,7 @@ import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui"
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { optionsFit } from "../lib/brief";
 import { lengthOf } from "../lib/limits";
-import { count, list } from "../lib/text";
+import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
 const CHANNELS: Record<string, string> = {
@@ -42,16 +42,16 @@ const EMPTY: BriefDraft = {
   exclusions: [],
   language: null,
 };
-type Needed = keyof typeof LABELS;
 /** The fields that a plan needs. */
-const LABELS = {
-  product_name: "Product name",
-  product_description: "Product description",
-  target_audience: "Audience",
-  goal: "Goal",
-  tone: "Tone",
-  channels: "Channels",
-};
+const NEEDED = [
+  "product_name",
+  "product_description",
+  "target_audience",
+  "goal",
+  "tone",
+  "channels",
+] as const;
+type Needed = (typeof NEEDED)[number];
 const UNNAMED = "Untitled campaign";
 const SAVE = ["save-brief"];
 
@@ -132,7 +132,7 @@ function BriefForm({
   const updateBrief = (part: Partial<BriefDraft>) =>
     update({ brief: { ...form.brief, ...part } });
 
-  const missing = (Object.keys(LABELS) as Needed[]).filter((name) => {
+  const missing = NEEDED.filter((name) => {
     const value = form.brief[name];
     return typeof value === "string" ? !value.trim() : value.length === 0;
   });

@@ -1,6 +1,6 @@
 # Benchmarks
 
-This page lists **measured results from real runs only**. Each entry records:
+This page lists **measured results only**: runs with a real model, and [checks by code](#checks-by-code). Each entry for a run records:
 - the date;
 - the provider;
 - the models that answered;
@@ -21,7 +21,7 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 
 ## Provider and tier
 
-All runs below used **Groq's free tier**, with no billing attached:
+All workflow runs below used **Groq's free tier**, with no billing attached:
 - `qwen/qwen3.8-27b` is the default for the small and standard classes. It allows 1,000 output tokens per request and per minute, and 200,000 tokens per day.
 - `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
 
@@ -43,7 +43,43 @@ Durations include waits for free-tier rate limits, so on this tier they measure 
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
 
-## The language of the brief
+## Checks by code
+
+The notes about figures (ADR-048) come from code, so their quality can be measured exactly and does not depend on a provider. The set has 90 short marketing texts with a fact sheet and a brief for each: `src/campaign_forge/evaluation/datasets/facts.json`. In each text, the words that should get a note are labelled. A test holds the result, so CI fails when it gets worse.
+
+Measured on 2026-12-29:
+
+| Texts | Number | Wrong figures | Found | Notes on correct words |
+| --- | --- | --- | --- | --- |
+| Copy with seven wrong facts | 1 | 7 | 7 | 0 |
+| Correct copy, in different notations | 6 | 0 | - | 0 |
+| Numbers that need no fact: "3 reasons", "24/7", sizes, model names, phone numbers | 9 | 0 | - | 0 |
+| Copy that a model wrote | 7 | 3 | 3 | 0 |
+| First unseen set | 35 | 20 | 20 | 0 |
+| Second unseen set | 28 | 15 | 14 | 0 |
+| Known gaps | 4 | 4 | 0 | 0 |
+| **All** | **90** | **49** | **44** | **0** |
+
+- **Precision is 1.00 and recall 0.90** on this set.
+- **The first unseen set is not unseen any more.** On the first look, 19 of its 20 wrong figures were found, and one note was on correct words ("7455 and" in a list of colours). The rules were then corrected with it. The second set was written after that, and the rules were not changed for it, so its numbers are the better estimate: 14 of 15 found, no wrong note.
+- **What it misses:** numbers written as words ("forty thousand riders"), small numbers with a unit ("48 hours"), "25 pounds", which may be a weight, a date such as "31/12", and a right number about the wrong thing.
+- **The person who wrote the rules also wrote these texts.** Real copy will have notations that nobody thought of here. Most texts are English, with a few in Italian, German and French.
+
+## Measurements of one part
+
+Small questions with a few real calls ([`evals/`](../evals/README.md)). The decisions have the details and the limits.
+
+| Date (UTC) | Question | Model | Sample | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-29 | Does a critic with yes/no questions find more planted defects than one with scores from 1 to 5? ([ADR-059](DECISIONS.md)) | Gemini, `gemini-3.1-flash-lite` | 9 drafts (6 with a planted defect), 2 rounds, 37 requests | Sent back: 12 of 12 defects with questions, 6 of 12 with scores. Good drafts sent back: 0 of 6 both ways. 1,243 and 965 tokens for each review. [Report](benchmarks/2026-12-29-critics-gemini-live.json) |
+| 2026-12-29 | The same questions at Groq | `qwen/qwen3.8-27b` for ads and emails, `openai/gpt-oss-120b` for the core copy | 9 drafts, 1 round, 12 requests | `qwen`: 5 of 5 judged as intended. `gpt-oss`: 2 of 4, and 2 without a review, because the tokens ran out. |
+| 2026-12-29 | The core copy again, with room for reasoning | Groq, `openai/gpt-oss-120b` | 4 drafts (3 with a planted defect), 1 round, 4 requests | Sent back: 3 of 3 defects, 0 of 1 good draft. No cut answer. 1,838 tokens for each review. [Report](benchmarks/2026-12-29-critic-groq-live.json) |
+| 2026-12-29 | Does a JSON Schema that the provider enforces save repairs? ([ADR-060](DECISIONS.md)) | Gemini | 8 agents, 1 brief, 13 results each way, 40 requests | Repairs: 0 with the schema, 2 without. Tokens: 13,064 and 16,604. No schema was refused. [Report](benchmarks/2026-12-29-structured-output-gemini-live.json) |
+| 2026-12-29 | Does the language of the brief give Italian emails more reliably than "write in Italian" in the tone? ([ADR-058](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email campaign each way, 13 requests | Everything that would be published was Italian both ways. The key message was in 3 of 3 emails with its field, and in 1 of 3 without. [Details](#the-language-of-the-brief) |
+
+The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051). The question about invented facts got a clearer wording afterwards, because one review counted a missing price as an invented one.
+
+### The language of the brief
 
 `evals/compare_language.py` ran the template "Email sequence" twice for the same product: once with the language and a key message in their fields, and once with "Write every text in Italian." in the tone and the same key message. Date: 2026-12-29. Model: `gemini-3.5-flash-lite` for every call. **One run of each way**, 13 requests together. Both runs completed.
 
@@ -65,5 +101,5 @@ Since that day the purpose of an email is asked for in English, and the script n
 ## What the numbers do and do not show
 
 - **One case per workflow.** These are acceptance runs, not statistically meaningful comparisons. Many cases per workflow would exceed the free tier's 200,000-token daily quota.
-- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's rubric score (0-1), where one is reported.
+- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's score (0-1), where one is reported. Up to 2026-12-29 that was a rubric with scores from 1 to 5, since then it is a list of yes/no questions (ADR-059), so the two cannot be compared.
 - **Models.** Runs before 13:10 on 2026-11-11 used the strong model only for the manager of the 1.x pipeline and the campaign reporter (ADR-032). Later runs also use it for any answer longer than qwen's per-request cap (ADR-035).

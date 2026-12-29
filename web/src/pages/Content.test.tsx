@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Content, Note } from "../api/client";
 import {
@@ -46,7 +46,8 @@ it("lists what to check with its field and its words, and leads to the field", a
   const content = contentOf(EMAILS);
   const body = (content.data.emails as { body: string }[])[1]?.body ?? "";
   const quote = body.slice(0, 4);
-  const note: Note = { source: "claim", path: "emails.1.body", quote, message: "Why" };
+  const path = "emails.1.body";
+  const note: Note = { source: "claim", path, quote, message: "Why", can_accept: false };
   const { user } = await openEditor({ ...content, notes: [note] });
   const notes = screen.getByRole("region", { name: "To check (1)" });
   expect(within(notes).getByText(quote)).toBeTruthy();
@@ -56,6 +57,19 @@ it("lists what to check with its field and its words, and leads to the field", a
   // The reason is at the field, and part of what a screen reader says about it.
   const described = (field.getAttribute("aria-describedby") ?? "").split(" ");
   expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([`${quote} Why`]);
+});
+
+it("opens at the field that the address names, once", async () => {
+  const server = serve(contentOf(EMAILS));
+  acceptEdit(server, contentOf(EMAILS));
+  const user = await openText(undefined, "#emails.2.subject");
+  const subject = screen.getAllByLabelText("Subject line")[2];
+  await waitFor(() => expect(document.activeElement).toBe(subject));
+  const body = screen.getAllByLabelText("Body")[0] as HTMLTextAreaElement;
+  await user.type(body, "!");
+  await user.keyboard("{Control>}s{/Control}");
+  await screen.findByRole("link", { name: "Version 2" });
+  expect(document.activeElement).toBe(body);
 });
 
 it("keeps the text when the session has ended", async () => {

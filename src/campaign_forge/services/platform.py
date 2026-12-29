@@ -34,8 +34,11 @@ from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import CampaignStore, Database, SessionStore, WorkflowStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .facts import FactService
+from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
+from .reviews import ReviewService
 from .runs import RunService
 from .sessions import SessionService
 
@@ -116,7 +119,11 @@ class Platform:
             locks=RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running")),
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
+        campaigns = CampaignStore(self._database)
+        self.reviews = ReviewService(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.facts = FactService(self.campaigns, self.reviews)
+        self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
         self.sessions = SessionService(SessionStore(self._database))
 
     @property

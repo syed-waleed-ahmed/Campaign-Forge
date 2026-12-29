@@ -8,11 +8,18 @@ changed (ADR-041).
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from ..models import (
     MAX_CHANNELS,
@@ -34,10 +41,23 @@ _Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_L
 
 
 class CampaignStatus(str, Enum):
-    """Where a campaign is in its life. It becomes ``planned`` when a plan is approved."""
+    """Where a campaign is in its life.
+
+    It becomes ``planned`` when a plan is approved. A person says when it is ``active`` and
+    ``completed`` (ADR-049).
+    """
 
     DRAFT = "draft"
     PLANNED = "planned"
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class ReviewStatus(str, Enum):
+    """Whether the newest version of a text may be published."""
+
+    DRAFT = "draft"
+    APPROVED = "approved"
 
 
 class VersionOrigin(str, Enum):
@@ -46,6 +66,8 @@ class VersionOrigin(str, Enum):
     GENERATED = "generated"
     EDITED = "edited"
     RESTORED = "restored"
+    #: The old value of a fact was replaced in it (ADR-048).
+    CORRECTED = "corrected"
 
 
 class BriefDraft(BaseModel):
@@ -94,6 +116,21 @@ class BriefDraft(BaseModel):
         return hashlib.sha256(self.model_dump_json(exclude=unset).encode("utf-8")).hexdigest()[:16]
 
 
+class CampaignDates(BaseModel):
+    """When the campaign runs. The last day belongs to it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    start: date | None = None
+    end: date | None = None
+
+    @model_validator(mode="after")
+    def _in_order(self) -> CampaignDates:
+        if self.start and self.end and self.end < self.start:
+            raise ValueError("the campaign ends before it starts")
+        return self
+
+
 class Campaign(BaseModel):
     """A saved campaign. ``revision`` grows with every change a person makes to it."""
 
@@ -106,6 +143,7 @@ class Campaign(BaseModel):
     status: CampaignStatus = CampaignStatus.DRAFT
     brief: BriefDraft = BriefDraft()
     skip_steps: tuple[str, ...] = ()
+    dates: CampaignDates = CampaignDates()
     revision: int = Field(default=1, ge=1)
     created_at: datetime
     updated_at: datetime

@@ -469,7 +469,7 @@ def test_output_cap_clamps_requests_the_provider_would_reject() -> None:
     provider.complete(_request(model="qwen/qwen3.8-27b", max_tokens=1500))
     provider.complete(_request(model="openai/gpt-oss-120b", max_tokens=1500))
     assert client.calls[0]["max_tokens"] == 1000
-    assert client.calls[1]["max_tokens"] == 1500
+    assert client.calls[1]["max_tokens"] == 2300  # 800 more for its reasoning
     assert GROQ.output_cap_for("qwen/qwen3.8-27b") == 1000 and GROQ.output_cap_for("x") is None
 
 
