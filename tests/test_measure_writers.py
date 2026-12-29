@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from campaign_forge.agents.library.common import PRODUCT_RULE
+from campaign_forge.agents.library.common import product_rule
 from campaign_forge.config import Settings
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
@@ -48,13 +48,14 @@ def test_the_two_ways_differ_only_in_the_rule(scripts: Any) -> None:
     for way in script.WAYS:
         assert [t.writer for t in script.write(product, way, router)] == list(script.WRITERS)
     prompts = [request.messages[-1].content for request in fake.requests]
-    before, now = prompts[:4], prompts[4:]
-    old = "Only claim what the brief supports."
-    for name, one, other in zip(script.WRITERS, before, now, strict=True):
-        assert PRODUCT_RULE not in one and other.count(PRODUCT_RULE) == 1
-        assert (old in one) is (name == "copy") and old not in other
-        rest = _plain(other).replace(PRODUCT_RULE, old if name == "copy" else "")
-        assert _plain(rest) == _plain(one)
+    assert all("leak on the laptop" in prompts[n] for n in (0, 3))  # what tempts a writer
+    for name, one, other in zip(script.WRITERS, prompts[:4], prompts[4:], strict=True):
+        core = name == "copy"
+        rule = product_rule("the brief" if core else "the brief and the core copy")
+        old = "Only claim what the brief supports."
+        assert rule not in one and other.count(rule) == 1
+        assert (old in one) is core and old not in other
+        assert _plain(_plain(other).replace(rule, old if core else "")) == _plain(one)
 
 
 def _plain(prompt: str) -> str:

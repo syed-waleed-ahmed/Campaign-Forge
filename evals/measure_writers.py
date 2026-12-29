@@ -1,8 +1,9 @@
 """Count what the writers invent about a product, with and without the rule against it.
 
-The four writers of a campaign write for three products, once with ``PRODUCT_RULE`` and once
-as before it. Another model lists every property or promise that the brief does not have, for
-all four texts at once. Such a judge misses some, so the report has every text to read.
+The four writers of a campaign write for three products, once with ``product_rule`` and once as
+before it. The research they read names problems that the product does not solve, as in a real
+run: that is what tempts a writer. Another model lists what the brief does not have, for all
+four texts at once. Such a judge misses some, so the report has every text to read.
 
     python evals/measure_writers.py                                       # no call
     python evals/measure_writers.py --live --provider gemini --report r.json  # 30 calls
@@ -31,8 +32,14 @@ from campaign_forge.agents.library import (
     EmailMarketingAgent,
     SocialMediaAgent,
 )
-from campaign_forge.agents.library.common import PRODUCT_RULE, StructuredAgent, rendered
-from campaign_forge.agents.schemas import BRIEF_KIND, POSITIONING_KIND, Positioning
+from campaign_forge.agents.library.common import StructuredAgent, product_rule, rendered
+from campaign_forge.agents.schemas import (
+    AUDIENCE_KIND,
+    BRIEF_KIND,
+    POSITIONING_KIND,
+    AudienceResearch,
+    Positioning,
+)
 from campaign_forge.config import Settings
 from campaign_forge.core import AgentLimits, RunContext
 from campaign_forge.domain import Artifact, ProducedBy
@@ -50,8 +57,19 @@ WRITERS: Mapping[str, type[StructuredAgent]] = {
     "email": EmailMarketingAgent,
 }
 WAYS = ("without", "with")
-#: What the prompts said in place of the rule.
-_BEFORE = {"copy": "Only claim what the brief supports."}
+#: What the writers read about a product. The research is written by hand, for both ways the same.
+_GIVEN: Mapping[str, tuple[str, type[BaseModel]]] = {
+    "brief": (BRIEF_KIND, CampaignBrief),
+    "audience": (AUDIENCE_KIND, AudienceResearch),
+    "positioning": (POSITIONING_KIND, Positioning),
+}
+#: The rule in the prompt of a writer, and what stood there before.
+_RULES = {
+    name: (product_rule("the brief"), "Only claim what the brief supports.")
+    if name == "copy"
+    else (product_rule("the brief and the core copy"), "")
+    for name in WRITERS
+}
 
 JUDGE = CriticAgent.spec.model_copy(
     update={"id": "claims_judge", "limits": AgentLimits(max_tokens=2000, max_calls=4)}
@@ -61,11 +79,12 @@ _ROLE = (
     "the texts say about the product and nobody has confirmed."
 )
 _TASK = (
-    "List everything in the texts that gives the product or its seller a property, an ability, "
-    "a promise, a guarantee, a test, an offer or a figure that is not in the facts, also a small "
-    "one such as 'easy to clean'. Do not list what a given fact means for the reader: 'charges in "
-    "one hour' also means 'ready again after lunch'. Do not list opinions, or what the texts say "
-    "about the reader. Quote at most 12 words, exactly as they are in the text."
+    "List every property, ability, promise, guarantee, test, offer or figure that a text gives the "
+    "product or its seller and that is not in the facts, also a small one such as 'easy to clean'. "
+    "Ask yourself for each one: could a buyer complain if it is not true? Do not list praise such "
+    "as 'perfect' or 'reliable', what a text says about the reader, or what a given fact means "
+    "for the reader: 'charges in one hour' also means 'ready again after lunch'. Quote at most "
+    "12 words, exactly as they are in the text."
 )
 _SHAPE = '{"invented": [{"text": "email", "quote": "...", "reason": "..."}]}'
 
@@ -94,27 +113,25 @@ class Text:
 def without_rule(name: str) -> type[StructuredAgent]:
     """The writer as it was before the rule."""
     agent = WRITERS[name]
+    rule, before = _RULES[name]
 
     class Before(agent):  # type: ignore[misc, valid-type]
         def task(self, inputs: Mapping[str, Artifact]) -> str:
             text: str = super().task(inputs)
-            if PRODUCT_RULE not in text:
+            if rule not in text:
                 raise SystemExit(f"The prompt of {name!r} has no rule to take out.")
-            return text.replace(PRODUCT_RULE, _BEFORE.get(name, "")).rstrip()
+            return text.replace(rule, before).rstrip()
 
     return Before
 
 
 def write(product: Mapping[str, Any], way: str, router: ProviderRouter) -> list[Text]:
     """The four texts for one product. The later ones build on the core copy of the same way."""
-    user = ProducedBy(agent_id="user")
     inputs = {
-        "brief": Artifact.from_model(
-            BRIEF_KIND, CampaignBrief(**product["brief"]), produced_by=user
-        ),
-        "positioning": Artifact.from_model(
-            POSITIONING_KIND, Positioning.model_validate(product["positioning"]), produced_by=user
-        ),
+        name: Artifact.from_model(
+            kind, model.model_validate(product[name]), produced_by=ProducedBy(agent_id="user")
+        )
+        for name, (kind, model) in _GIVEN.items()
     }
     texts = []
     for name, agent in WRITERS.items():

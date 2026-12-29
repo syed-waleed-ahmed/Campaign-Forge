@@ -28,13 +28,13 @@ from .common import (
     OPTIONAL_BRAND,
     OPTIONAL_POSITIONING,
     POSITIONING,
-    PRODUCT_RULE,
     StructuredAgent,
     brief_of,
     context,
     framed_brand,
     framed_brief,
     make_spec,
+    product_rule,
 )
 
 
@@ -83,7 +83,8 @@ class CopywriterAgent(StructuredAgent):
             f"{context(inputs, 'positioning', 'audience')}\n\n"
             f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
-            f"action. Mention {brief.product_name} by name. {PRODUCT_RULE}"
+            f"action. Mention {brief.product_name} by name. "
+            f"{product_rule('the brief')}"
         )
 
 
@@ -119,7 +120,7 @@ class AdCopyAgent(StructuredAgent):
             f"{_limits_text(channels)}\n\n"
             f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
             "Keep the core message consistent but adapt the format to each platform. "
-            f"{PRODUCT_RULE}"
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -160,7 +161,7 @@ class SocialMediaAgent(StructuredAgent):
             f"they make sense: {', '.join(brief.channels)}. Use day numbers 1-14, vary the "
             "formats (post, reel, story, carousel, thread), keep captions under 220 characters and "
             "X posts under 280, and use at most 4 hashtags per post. "
-            f"{PRODUCT_RULE}"
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -198,7 +199,7 @@ class EmailMarketingAgent(StructuredAgent):
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "
             "under 90 characters, a body under 90 words, and a call to action. "
-            f"{PRODUCT_RULE}"
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

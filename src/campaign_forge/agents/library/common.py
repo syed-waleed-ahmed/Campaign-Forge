@@ -84,12 +84,19 @@ MAX_DRAFT_CHARS = 6000
 MAX_SOURCE_CHARS = 6000
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
-#: What a writer may say about the product. The critic asks the same of the finished text.
-PRODUCT_RULE = (
-    "What the product is, does and promises comes only from the brief and the material above. "
-    "A benefit may say what a given fact means for the reader, but it adds no new property, "
-    "guarantee or test."
-)
+
+
+def product_rule(source: str) -> str:
+    """What a writer may say about the product. The critic asks the same of the finished text.
+
+    Research names problems that the product does not solve, and a writer likes to solve them:
+    from "bottles leak in the bag" came a bottle that is "100% leak-proof".
+    """
+    return (
+        f"What the product is, does and promises comes only from {source}. A benefit may say what "
+        "a given fact means for the reader, but it adds no new property, guarantee or test. Do "
+        "not say that the product solves a problem of the audience if no given fact shows it."
+    )
 
 
 def make_spec(
