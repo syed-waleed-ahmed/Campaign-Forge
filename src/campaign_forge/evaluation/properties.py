@@ -2,8 +2,9 @@
 
 A closed list of English words that say something can be tested or is certain. It does not
 find a quiet property such as "fits in your backpack": for that the critic reads the text.
-Whether the words are in the brief is all that is compared, so a finding is advice, and no
-finding says nothing about a text in another language.
+Whether the words are in the brief is all that is compared, so a finding is advice. Texts in
+other languages have some of the words too, such as "BPA-free", but there no finding says
+nothing.
 """
 
 from __future__ import annotations
@@ -50,19 +51,25 @@ class Property:
         return f"property:{_joined(self.word)}"
 
 
-def find_properties(text: str) -> list[Property]:
-    """Every absolute property in ``text``, in its order."""
+def find_properties(text: str, *, english: bool = True) -> list[Property]:
+    """Every absolute property in ``text``, in its order.
+
+    "100%" with any word behind it counts only in an ``english`` text: a brief that says "100%
+    cotton" gives the "100% cotone" of an Italian text, but no code can see that.
+    """
     return [
-        Property(match.group(), match["all"] or match.group()) for match in _ABSOLUTE.finditer(text)
+        Property(match.group(), match["all"] or match.group())
+        for match in _ABSOLUTE.finditer(text)
+        if english or not match["all"]
     ]
 
 
-def not_given(text: str, given: Iterable[str]) -> list[Property]:
+def not_given(text: str, given: Iterable[str], *, english: bool = True) -> list[Property]:
     """The absolute properties in ``text`` whose words are in none of the ``given`` texts,
     each where it comes first."""
     known = _joined(" ".join(given))
     first: dict[str, Property] = {}
-    for found in find_properties(text):
+    for found in find_properties(text, english=english):
         if _joined(found.word) not in known:
             first.setdefault(found.key, found)
     return list(first.values())

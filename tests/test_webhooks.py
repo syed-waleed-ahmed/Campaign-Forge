@@ -102,7 +102,14 @@ def receiver() -> Iterator[Receiver]:
 class World:
     """A platform with one generated campaign, its approvals, and a clock."""
 
-    def __init__(self, folder: Path, receiver: Receiver, scope: Scope = ME, **values: Any) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        receiver: Receiver,
+        scope: Scope = ME,
+        language: str | None = None,
+        **values: Any,
+    ) -> None:
         self.scope = scope
         self.settings = Settings(  # type: ignore[call-arg]
             _env_file=None,
@@ -129,6 +136,7 @@ class World:
                 goal="Orders",
                 tone="Plain",
                 channels=["email"],
+                language=language,
             ),
         )
         self.platform.campaigns.generate(scope, campaign.id, revision=1)
@@ -220,6 +228,14 @@ def test_the_signature_is_that_of_the_specification() -> None:
     assert signature == "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
 
 
+def test_the_receiver_learns_the_language_of_the_text(tmp_path: Path, receiver: Receiver) -> None:
+    world = World(tmp_path, receiver, language="pt-BR")
+    world.send()
+    world.service.send_next()
+    world.platform.close()
+    assert json.loads(receiver.got[0][1])["data"]["language"] == "pt-BR"
+
+
 def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None:
     delivery = world.send()
     assert (delivery.status, delivery.title) == (WAITING, "Email sequence")
@@ -245,6 +261,7 @@ def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None
         1,
     )
     assert data["simulated"] is True
+    assert data["language"] is None
     assert data["content"]["emails"][0]["subject"] in data["markdown"]
 
     (logged,) = world.log()
@@ -493,7 +510,7 @@ def test_sending_at_approval_is_off_unless_it_is_turned_on(
 
     world.take_back()
     monkeypatch.setattr(DeliveryStore, "add", full)
-    assert world.approve() > world.approved_at
+    assert world.approve() >= world.approved_at  # the clock of Windows moves in steps of 16 ms
     assert "could not be queued" in caplog.text
 
 

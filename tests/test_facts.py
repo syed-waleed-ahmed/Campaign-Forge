@@ -622,10 +622,12 @@ def test_a_draft_is_compared_with_the_fact_sheet_and_the_marks(
         notes = _json(client.post(f"{url}/check", json={"data": data}))["notes"]
         return [(n["source"], n["quote"]) for n in notes if n["path"] == "emails.0.body"]
 
-    assert noted() == [("placeholder", "{name}"), ("old_value", "29 EUR"), ("figure", "40%")]
+    # The price reduction is one question, and where the figure comes from is another.
+    off = [("claim", "40% off"), ("figure", "40%")]
+    assert noted() == [("placeholder", "{name}"), ("old_value", "29 EUR"), *off]
     for quote in ("{name}", "29 EUR"):  # also words that no saved version has
         _json(client.post(f"{url}/accepted", json={"quote": quote}), 201)
-    assert noted() == [("figure", "40%")]
+    assert noted() == off
 
 
 def test_marks_over_http(client: TestClient, platform: Platform, campaign_id: str) -> None:

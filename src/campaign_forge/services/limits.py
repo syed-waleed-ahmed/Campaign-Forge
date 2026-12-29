@@ -19,12 +19,15 @@ from ..agents.schemas import (
     EMAIL_KIND,
     EMAIL_RECOMMENDED,
     MODELS_BY_KIND,
+    PLAN_KIND,
     PLATFORM_LIMITS,
     PLATFORM_NAMES,
     REPURPOSE_LIMITS,
     REPURPOSED_KIND,
     SOCIAL_KIND,
+    BudgetedPlan,
 )
+from ..domain import Artifact
 
 
 @dataclass(frozen=True)
@@ -87,10 +90,15 @@ _RECOMMENDED = {
 }
 
 
+def limits_of(text: Artifact) -> TextLimits:
+    """The limits of one text. A plan with a budget has a field more than one without."""
+    return text_limits(text.kind, budget=bool(text.data.get("budget")))
+
+
 @cache
-def text_limits(kind: str) -> TextLimits:
+def text_limits(kind: str, *, budget: bool = False) -> TextLimits:
     """The limits of every field that a person can write in a deliverable of this kind."""
-    model = MODELS_BY_KIND.get(kind)
+    model = BudgetedPlan if budget and kind == PLAN_KIND else MODELS_BY_KIND.get(kind)
     if model is None:
         return TextLimits()
     schema = model.model_json_schema()

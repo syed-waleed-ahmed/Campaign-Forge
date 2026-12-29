@@ -268,6 +268,7 @@ def _message(text: ApprovedText) -> bytes:
             "kind": item.kind,
             "title": text.content.title,
             "version": version.number,
+            "language": version.artifact.language,
             "simulated": version.simulated,  # the offline demo wrote it: never publish it
             "content": version.artifact.data,
             "markdown": artifact_markdown(version.artifact),

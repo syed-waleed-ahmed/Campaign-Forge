@@ -7,6 +7,7 @@ import type { Campaign, ContentSummary, Plan, PlanStep, Run } from "../api/clien
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
 import { moment } from "../lib/text";
+import { NO_OPTIONS } from "../test-content";
 
 const NOW = "2026-07-01T10:00:00Z";
 const FIRST_RUN = { id: "run-1", started_at: "2026-06-30T08:00:00Z" };
@@ -64,12 +65,14 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
   brand: null,
   audience: null,
   dates: { start: null, end: null },
+  duration_problem: null,
   run: RUN,
   content: [text("copy", "Core copy"), text("email", "Email sequence")],
   created_at: NOW,

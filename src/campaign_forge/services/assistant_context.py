@@ -8,6 +8,7 @@ question about one email does not send the landing page.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
@@ -155,10 +156,16 @@ def _digits(number: str) -> str:
 # The blocks
 # ---------------------------------------------------------------------- #
 def _brief(view: CampaignView) -> str:
+    """Every field with the name and the value that a proposal can have for it."""
     lines = []
     for name, value in view.campaign.brief.model_dump(mode="json").items():
-        text = ", ".join(value) if isinstance(value, list) else value
-        lines.append(f"{name}: {_shorten(str(text), _LONGEST_FIELD) if text else '(empty)'}")
+        if name == "channels":
+            text = ", ".join(value)
+        else:  # a key message can have a comma of its own
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        lines.append(f"{name}: {_shorten(text, _LONGEST_FIELD) if value else '(empty)'}")
+    if tokens("\n".join(lines)) > _BRIEF_TOKENS:
+        lines.sort(key=len)  # the end of the longest field is cut then, and no short one is lost
     return "\n".join(lines)
 
 

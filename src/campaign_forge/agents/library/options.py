@@ -28,6 +28,7 @@ from ...domain.refine import (
 from ...domain.review import PREVIOUS_DRAFT_INPUT, REVIEW_FEEDBACK_INPUT
 from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
+from ..brief_rules import SCHEDULED
 from ..fields import context_of
 from ..parts import BannedTermError, PartEdit
 from .common import (
@@ -37,10 +38,19 @@ from .common import (
     agent_output,
     banned_terms,
     make_spec,
+    with_options,
 )
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
 from .creative import ArtDirectionAgent
-from .refine import FACTS_RULE, PART_EDIT, PART_LABEL, as_json, shown_text
+from .refine import (
+    FACTS_RULE,
+    PART_EDIT,
+    PART_LABEL,
+    as_json,
+    excluded,
+    same_language,
+    shown_text,
+)
 from .web_content import LandingPageAgent, ProductDescriptionAgent, RepurposerAgent
 
 #: The agents whose texts can be changed in parts, by what they write.
@@ -132,7 +142,7 @@ class OptionWriterAgent:
         category=AgentCategory.CONTENT,
         inputs=(
             InputSpec(name=OPTION_REQUEST_INPUT, kind=OPTION_REQUEST_KIND),
-            BRIEF,
+            with_options(BRIEF, *SCHEDULED),
             *_context_inputs(),
         ),
         output_kind=OPTIONS_KIND,
@@ -147,12 +157,18 @@ class OptionWriterAgent:
         writer = WRITERS[request.kind]()
         # This agent declares what any writer reads. This text needs only what its own reads.
         inputs = visible(writer.spec, inputs)
-        edit = PartEdit(request.kind, request.data, request.part, tuple(banned_terms(inputs)))
+        edit = PartEdit(
+            request.kind,
+            request.data,
+            request.part,
+            tuple(banned_terms(inputs)),
+            excluded(inputs),
+        )
         result = ctx.complete_structured(
             self.spec,
             CompletionRequest.from_prompts(
                 with_untrusted_policy(f"{writer.role} {JSON_ONLY}"),
-                f"{writer.request(inputs)}{_ending(edit, request)}",
+                f"{writer.request(inputs)}{_ending(edit, request, same_language(inputs))}",
             ),
             OptionsAnswer,
             validation_context={PART_EDIT: edit},
@@ -162,10 +178,11 @@ class OptionWriterAgent:
         notes = [f"{len(options.options)} option(s)"]
         if result.repairs:
             notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
-        return agent_output(self.spec, options, result.responses, notes=notes)
+        language = inputs["brief"].data.get("language")
+        return agent_output(self.spec, options, result.responses, notes=notes, language=language)
 
 
-def _ending(edit: PartEdit, request: OptionRequest) -> str:
+def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
     wish = (
         f"The user says what they should be like:\n{neutralise_markers(request.instruction)}\n\n"
         if request.instruction
@@ -179,6 +196,7 @@ def _ending(edit: PartEdit, request: OptionRequest) -> str:
         f"{frame_untrusted(as_json(edit.old), label=PART_LABEL)}\n\n{wish}"
         f"Write {request.count} options for this part. Make them clearly different from each "
         "other and from the part now: another idea or angle, not other words for the same. Each "
-        f"one fits the rest of the text and the length limits of the task. {FACTS_RULE}\n\n"
+        f"one fits the rest of the text and the length limits of the task. {FACTS_RULE}"
+        f"{language_rule}\n\n"
         f"Return ONLY a JSON object of this shape, with {request.count} options:\n{shape}"
     )

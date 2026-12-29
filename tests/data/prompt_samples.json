@@ -899,7 +899,20 @@
     "tiktok",
     "email",
     "blog"
-   ]
+   ],
+   "objective": "sales",
+   "budget": {
+    "amount": 5000,
+    "currency": "EUR"
+   },
+   "duration_weeks": 4,
+   "key_messages": [
+    "Folds flat to the size of a book"
+   ],
+   "exclusions": [
+    "study smarter"
+   ],
+   "language": "it"
   },
   "input.sources@1": {
    "documents": [
@@ -952,6 +965,105 @@
      "heading": "Before you buy",
      "points": [
       "Check the return period"
+     ]
+    }
+   ]
+  },
+  "BudgetedPlan": {
+   "objectives": [
+    "Grow awareness of Lumo Fold"
+   ],
+   "kpis": [
+    "reach",
+    "conversion rate"
+   ],
+   "channels": [
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "google ads",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "linkedin",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "x",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "tiktok",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "email",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "blog",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    }
+   ],
+   "phases": [
+    {
+     "name": "Launch",
+     "weeks": 2,
+     "focus": "Awareness",
+     "activities": [
+      "Announce"
+     ]
+    },
+    {
+     "name": "Sustain",
+     "weeks": 2,
+     "focus": "Conversion",
+     "activities": [
+      "Retarget"
      ]
     }
    ]

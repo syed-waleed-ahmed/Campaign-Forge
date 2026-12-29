@@ -18,6 +18,9 @@ from ..domain.origin import A_PERSON
 from ..domain.provenance import Claim
 from ..exceptions import EditProblem, InvalidEditError
 
+#: Values that code took from the brief. They stay as they were.
+_FROM_THE_BRIEF = ("budget",)
+
 
 def edited_artifact(
     original: Artifact, data: Mapping[str, Any], *, banned_terms: Iterable[str] = ()
@@ -44,7 +47,7 @@ def edited_artifact(
             BANNED_TERMS: list(banned_terms),
         }
         try:
-            value = model.model_validate(dict(data), context=context)
+            value = model.model_validate(_with_brief_of(original, data), context=context)
         except ValidationError as exc:
             raise InvalidEditError(list(_problems(exc))) from None
         checked = value.model_dump(mode="json")
@@ -60,7 +63,14 @@ def edited_artifact(
         claims=claims,
         evidence=original.evidence,
         produced_by=ProducedBy(agent_id=A_PERSON, agent_version="edit"),
+        language=original.language,
     )
+
+
+def _with_brief_of(original: Artifact, data: Mapping[str, Any]) -> dict[str, Any]:
+    written = {name: value for name, value in data.items() if name not in _FROM_THE_BRIEF}
+    kept = {name: original.data[name] for name in _FROM_THE_BRIEF if name in original.data}
+    return {**written, **kept}
 
 
 def _problems(exc: ValidationError) -> Iterator[EditProblem]:

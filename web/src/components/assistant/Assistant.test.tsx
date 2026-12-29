@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Assistant, Campaign, Proposal, Turn } from "../../api/client";
 import { createQueryClient } from "../../api/queries";
 import { CampaignFrame } from "../../pages/Campaign";
+import { NO_OPTIONS } from "../../test-content";
 
 const NOW = "2026-07-01T10:00:00Z";
 const CAMPAIGN: Campaign = {
@@ -21,8 +22,10 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
+  duration_problem: null,
   skip_steps: [],
   dates: { start: null, end: null },
   brand: null,
@@ -69,8 +72,14 @@ const BRIEF: Proposal = {
   change: {
     kind: "change_brief",
     changes: [
-      { field: "tone", old: "Plain", new: "Calm" },
-      { field: "channels", old: ["email"], new: ["email", "linkedin"] },
+      { field: "tone", old: "Plain", new: "Calm", old_text: "Plain", new_text: "Calm" },
+      {
+        field: "channels",
+        old: ["email"],
+        new: ["email", "linkedin"],
+        old_text: "email",
+        new_text: "email, linkedin",
+      },
     ],
   },
   expected_calls: 0,
@@ -237,6 +246,32 @@ it("applies a change of the brief only when the user says so", async () => {
   expect(sent[applying]).toEqual({ revision: 4 });
   expect(within(card).queryByRole("button")).toBeNull();
   expect(document.activeElement).toBe(card);
+});
+
+it("shows the optional fields of the brief in words", async () => {
+  const changes: Proposal = {
+    ...BRIEF,
+    change: {
+      kind: "change_brief",
+      changes: [
+        { field: "language", old: null, new: "it", old_text: "", new_text: "Italian" },
+        {
+          field: "budget",
+          old: { amount: 5000, currency: "EUR" },
+          new: null,
+          old_text: "EUR 5,000",
+          new_text: "",
+        },
+      ],
+    },
+  };
+  answers[`GET ${AT}`] = [200, talk({ proposals: [changes] })];
+  await open();
+  const card = await screen.findByRole("region", { name: "Change the brief" });
+  within(card).getByText("Language of the texts");
+  expect(within(card).getByText("Italian").tagName).toBe("INS");
+  expect(within(card).getByText("EUR 5,000").tagName).toBe("DEL");
+  expect(within(card).getAllByText("(empty)")).toHaveLength(2);
 });
 
 it("shows a new value of a fact, and that the texts keep the old one", async () => {

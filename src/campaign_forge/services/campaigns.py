@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from ..agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
+    BRIEF_KIND,
     CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
@@ -31,6 +32,7 @@ from ..agents.schemas import (
 from ..domain.activity import Approval
 from ..domain.artifacts import Artifact
 from ..domain.brand import BrandProfile
+from ..domain.brief import OPTION_LABELS
 from ..domain.campaign import (
     KEEP,
     AudienceUse,
@@ -78,6 +80,7 @@ from .plans import customize
 from .reuse import Behind, Draft, EarlierRuns, outdated_by, what_is_behind
 from .reviews import Review, ReviewService, published
 from .runs import RunService
+from .text_check import KeyMessage, WordRules, key_messages, word_rules
 
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
 #: Reports and checks stay with the run.
@@ -129,6 +132,8 @@ class CampaignType:
     deliverables: tuple[Deliverable, ...]
     #: Whether its texts can follow a brand profile.
     takes_brand: bool
+    #: The optional fields of the brief that at least one of its agents reads.
+    brief_options: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -242,6 +247,8 @@ class Content:
     outdated_by: tuple[Setting, ...]
     #: The brand of the campaign as it is now.
     brand: BrandProfile | None = None
+    #: The campaign's brief as it is now, for a text that is published.
+    brief: BriefDraft | None = None
     review: Review = Review()
 
     @property
@@ -267,11 +274,26 @@ class Content:
     def notes(self) -> list[TextNote]:
         """What to check in this text before it is published. The one place that asks for
         notes: a saved version and a text that is still being written both come here."""
-        data = self.version.artifact.data
+        artifact = self.version.artifact
         if not published(self.item):
-            return notes_for(data, brand=self.brand)
+            return notes_for(artifact.data, language=artifact.language, brand=self.brand)
         accepted = {note.key for note in self.review.accepted_in(self.item)}
-        return notes_for(data, self.review.sheet, accepted, brand=self.brand)
+        return notes_for(
+            artifact.data,
+            self.review.sheet,
+            accepted,
+            language=artifact.language,
+            brief=self.brief,
+            brand=self.brand,
+        )
+
+    def word_rules(self) -> WordRules:
+        """Which word rules read this version for claims."""
+        return word_rules(self.version.artifact)
+
+    def key_messages(self) -> tuple[KeyMessage, ...]:
+        """Where the key messages of the brief stand in this version."""
+        return key_messages(self.version.artifact.data, self.brief) if self.brief else ()
 
     def with_data(self, data: Mapping[str, Any]) -> Content:
         """The same text with other data, which is not saved and may break the contract."""
@@ -284,6 +306,7 @@ class TextCheck:
     """What code says about a text that is not saved."""
 
     notes: tuple[TextNote, ...]
+    key_messages: tuple[KeyMessage, ...]
     #: Why it could not be saved like this. Empty: it could.
     problems: tuple[EditProblem, ...]
 
@@ -359,9 +382,19 @@ class CampaignService:
                         definition.description,
                         deliverables,
                         takes_brand="brand" in definition.optional_inputs,
+                        brief_options=self._brief_options(definition),
                     )
                 )
         return types
+
+    def _brief_options(self, definition: WorkflowDefinition) -> tuple[str, ...]:
+        """The optional fields of the brief that at least one step of this type reads."""
+        read: set[str] = set()
+        for step in definition.steps:
+            for item in self._runs.engine.registry.spec(step.agent).inputs:
+                if item.kind == BRIEF_KIND:
+                    read.update(OPTION_LABELS if item.fields is None else item.fields)
+        return tuple(name for name in OPTION_LABELS if name in read)
 
     def create(
         self,
@@ -810,8 +843,15 @@ class CampaignService:
         changed = self._outdated_by(
             campaign, item.name, review.right_for(version), digests_of(brand), briefs
         )
-        profile = brand.profile if brand else None
-        return Content(item, version, newest, changed, profile, review)
+        return Content(
+            item,
+            version,
+            newest,
+            changed,
+            brand=brand.profile if brand else None,
+            brief=campaign.brief if published(item) else None,
+            review=review,
+        )
 
     def outdated(self, row: CampaignRow, brands: Mapping[str, str]) -> int:
         """How many texts of a campaign are behind. ``brands``: the digests of the brands."""
@@ -886,7 +926,8 @@ class CampaignService:
             edited_artifact(content.version.artifact, data)
         except InvalidEditError as exc:
             problems = exc.fields
-        return TextCheck(tuple(content.with_data(data).notes()), problems)
+        draft = content.with_data(data)
+        return TextCheck(tuple(draft.notes()), draft.key_messages(), problems)
 
     def restore(
         self, scope: Scope, campaign_id: str, item_id: str, *, number: int, base: int

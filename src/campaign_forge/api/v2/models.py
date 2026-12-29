@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...domain.brief import duration_problem
 from ...domain.campaign import (
     AudienceUse,
     BriefDraft,
@@ -18,7 +19,7 @@ from ...domain.campaign import (
     Setting,
     VersionOrigin,
 )
-from ...domain.notes import NoteSource
+from ...domain.notes import NoteSource, RuleState
 from ...domain.refine import OptionRequest, TextChange
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
 from ...services.campaigns import (
@@ -33,7 +34,7 @@ from ...services.campaigns import (
     TextCheck,
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
-from ...services.limits import text_limits
+from ...services.limits import limits_of
 
 RunStatusName = Literal[
     "starting",
@@ -134,6 +135,9 @@ class CampaignTypeInfo(BaseModel):
     description: str
     deliverables: list[DeliverableInfo]
     takes_brand: bool = Field(description="Whether its texts can follow a brand.")
+    brief_options: list[str] = Field(
+        description="The optional fields of the brief that this type uses. Others change nothing."
+    )
 
 
 class CampaignSummary(BaseModel):
@@ -236,6 +240,10 @@ class CampaignDetail(BaseModel):
         description="The saved audience that the brief started from, and in which revision."
     )
     dates: CampaignDates
+    duration_problem: str | None = Field(
+        description="Why the dates and `duration_weeks` of the brief differ by a week or more. "
+        "It is advice: nothing is changed or refused."
+    )
     run: RunInfo | None
     content: list[ContentSummary]
     created_at: datetime
@@ -336,10 +344,11 @@ class ProblemInfo(BaseModel):
 
 class NoteInfo(BaseModel):
     source: NoteSource = Field(
-        description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
-        "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
-        '`property`: an absolute property, such as "leak-proof", that neither the brief nor '
-        "the fact sheet has. `placeholder`: a gap that nobody filled in. "
+        description="Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the "
+        "brief excludes. `language`: a field in another language than the brief asked for. "
+        "`figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact "
+        'has a newer value. `property`: an absolute property, such as "leak-proof", that neither '
+        "the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. "
         "`brand`: a banned term."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
@@ -354,6 +363,25 @@ class AcceptedInfo(BaseModel):
     id: str
     quote: str
     everywhere: bool = Field(description="In every text of the campaign: a merge field.")
+
+
+class WordRulesInfo(BaseModel):
+    """The word rules that read this text for risky phrases."""
+
+    language: str = Field(description="A language tag, e.g. `it`.")
+    name: str
+    state: RuleState = Field(
+        description="`on`: they ran. `off`: they are written, but nobody who speaks the language "
+        "has read them yet. `none`: there are none for this language."
+    )
+    message: str = Field(description="What the notes do not say. Empty when they are complete.")
+
+
+class KeyMessageInfo(BaseModel):
+    text: str
+    places: list[str] = Field(
+        description="The fields in `data` that have it word for word. Empty: not found like this."
+    )
 
 
 class ContentDetail(BaseModel):
@@ -373,6 +401,11 @@ class ContentDetail(BaseModel):
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
+    language: str | None = Field(
+        description="The language that the brief asked for. Empty when it named none."
+    )
+    word_rules: WordRulesInfo
+    key_messages: list[KeyMessageInfo]
     accepted: list[AcceptedInfo]
 
 
@@ -380,6 +413,7 @@ class CheckInfo(BaseModel):
     """What code says about a text that is not saved."""
 
     notes: list[NoteInfo]
+    key_messages: list[KeyMessageInfo]
     problems: list[ProblemInfo] = Field(description="Why it could not be saved. Empty: it could.")
 
 
@@ -488,6 +522,9 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         else None,
         audience=campaign.audience,
         dates=campaign.dates,
+        duration_problem=duration_problem(
+            campaign.brief.duration_weeks, campaign.dates.start, campaign.dates.end
+        ),
         run=run_info(view.run) if view.run else None,
         content=[
             ContentSummary(
@@ -558,8 +595,14 @@ def content_detail(content: Content) -> ContentDetail:
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),
-        limits=LimitsInfo.model_validate(text_limits(content.item.kind), from_attributes=True),
+        limits=LimitsInfo.model_validate(limits_of(artifact), from_attributes=True),
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
+        language=artifact.language,
+        word_rules=WordRulesInfo.model_validate(content.word_rules(), from_attributes=True),
+        key_messages=[
+            KeyMessageInfo.model_validate(message, from_attributes=True)
+            for message in content.key_messages()
+        ],
         accepted=[
             AcceptedInfo(id=note.id, quote=note.quote, everywhere=note.item_id is None)
             for note in content.review.accepted_in(content.item)

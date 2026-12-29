@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Content, Note } from "../api/client";
 import {
+  CHECK,
   EMAILS,
   SAVE,
   SESSION,
@@ -101,4 +102,40 @@ it("shows a text without a form to read", async () => {
   await openText(() => screen.findByRole("article"));
   expect(screen.getByRole("article").textContent).toBe("A note");
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("says what was not checked, and where the key messages stand", async () => {
+  const message = "There are no word rules for German.";
+  const { server, user, subject } = await openEditor(
+    contentOf(EMAILS, {
+      language: "de",
+      word_rules: { language: "de", name: "German", state: "none", message },
+      key_messages: [
+        { text: "Free returns", places: ["emails.0.body", "emails.1.body"] },
+        { text: "Made in Turin", places: [] },
+      ],
+    }),
+  );
+  const unchecked = screen.getByRole("region", { name: "Claims not checked" });
+  expect(within(unchecked).getByText(message)).toBeTruthy();
+  const messages = within(screen.getByRole("region", { name: "Key messages" }));
+  expect(messages.getByText("Word for word in: Email 1, body and Email 2, body.")).toBeTruthy();
+  expect(messages.getByText(/^Not found word for word\./)).toBeTruthy();
+
+  // While someone types, the places are those of the last check.
+  const key_messages = [{ text: "Made in Turin", places: ["emails.0.subject"] }];
+  server.answers[CHECK] = [200, { notes: [], problems: [], key_messages }];
+  await user.type(subject, " in Turin");
+  expect(await messages.findByText("Word for word in: Email 1, subject line.")).toBeTruthy();
+  expect(messages.queryByText(/^Not found/)).toBeNull();
+});
+
+it("names the language of what people read, and not of what is for the team", async () => {
+  await openEditor(contentOf(EMAILS, { language: "it" }));
+  const langOf = (label: string | RegExp) => screen.getAllByLabelText(label)[0]?.lang;
+  expect(langOf("Body")).toBe("it");
+  expect(langOf(/^Purpose/)).toBe("");
+  expect(langOf("Name of the sequence")).toBe("");
+  expect(screen.getAllByText("Opened")[0]?.lang).toBe("en");
+  expect(screen.getAllByText("Opened")[0]?.parentElement?.lang).toBe("it");
 });

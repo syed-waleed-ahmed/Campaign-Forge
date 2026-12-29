@@ -22,6 +22,7 @@ from . import (
     audiences,
     brand_check,
     brands,
+    brief,
     facts,
     launch,
     manage,
@@ -403,6 +404,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    brief.add_routes(router, caller)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
     add_refine_routes(

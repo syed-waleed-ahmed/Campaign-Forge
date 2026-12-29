@@ -4758,6 +4758,126 @@
         }
       }
     },
+    "/api/v2/brief-options": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Brief Options",
+        "description": "The objectives, currencies and languages that a brief can name.",
+        "operationId": "brief_options_api_v2_brief_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v2/campaigns/{campaign_id}/facts": {
       "get": {
         "tags": [
@@ -16212,12 +16332,109 @@
             "type": "array",
             "maxItems": 25,
             "title": "Channels"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 52.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Weeks"
+          },
+          "key_messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Key Messages"
+          },
+          "exclusions": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclusions"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "BriefDraft",
         "description": "A :class:`CampaignBrief` that may still have gaps, so it can be saved while typing."
+      },
+      "BriefOptions": {
+        "properties": {
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveInfo"
+            },
+            "type": "array",
+            "title": "Objectives"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageInfo"
+            },
+            "type": "array",
+            "title": "Languages",
+            "description": "By name. A brief also takes one of these with another region, e.g. `es-AR`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "objectives",
+          "currencies",
+          "languages"
+        ],
+        "title": "BriefOptions"
       },
       "BriefProposal": {
         "properties": {
@@ -16242,6 +16459,68 @@
         ],
         "title": "BriefProposal",
         "description": "Other words in the brief."
+      },
+      "Budget": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "AED",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EGP",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NGN",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PKR",
+              "PLN",
+              "RON",
+              "RSD",
+              "SAR",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "TWD",
+              "UAH",
+              "USD",
+              "VND",
+              "ZAR"
+            ],
+            "title": "Currency"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "Budget",
+        "description": "What the whole campaign may cost, in whole units of the currency."
       },
       "BudgetLimits": {
         "properties": {
@@ -16551,6 +16830,70 @@
             "maxItems": 25,
             "minItems": 1,
             "title": "Channels"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 52.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Weeks"
+          },
+          "key_messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Key Messages"
+          },
+          "exclusions": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclusions"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "additionalProperties": false,
@@ -16589,7 +16932,9 @@
               "target_audience": "",
               "goal": "",
               "tone": "",
-              "channels": []
+              "channels": [],
+              "key_messages": [],
+              "exclusions": []
             }
           },
           "brand_id": {
@@ -16718,6 +17063,18 @@
           "dates": {
             "$ref": "#/components/schemas/CampaignDates"
           },
+          "duration_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Problem",
+            "description": "Why the dates and `duration_weeks` of the brief differ by a week or more. It is advice: nothing is changed or refused."
+          },
           "run": {
             "anyOf": [
               {
@@ -16771,6 +17128,7 @@
           "brand",
           "audience",
           "dates",
+          "duration_problem",
           "run",
           "content",
           "created_at",
@@ -17078,6 +17436,14 @@
             "type": "boolean",
             "title": "Takes Brand",
             "description": "Whether its texts can follow a brand."
+          },
+          "brief_options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Brief Options",
+            "description": "The optional fields of the brief that this type uses. Others change nothing."
           }
         },
         "type": "object",
@@ -17086,7 +17452,8 @@
           "name",
           "description",
           "deliverables",
-          "takes_brand"
+          "takes_brand",
+          "brief_options"
         ],
         "title": "CampaignTypeInfo"
       },
@@ -17502,6 +17869,13 @@
             "type": "array",
             "title": "Notes"
           },
+          "key_messages": {
+            "items": {
+              "$ref": "#/components/schemas/KeyMessageInfo"
+            },
+            "type": "array",
+            "title": "Key Messages"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ProblemInfo"
@@ -17514,6 +17888,7 @@
         "type": "object",
         "required": [
           "notes",
+          "key_messages",
           "problems"
         ],
         "title": "CheckInfo",
@@ -17788,6 +18163,28 @@
             "title": "Notes",
             "description": "What to check before publishing. Advice from code; it blocks nothing."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language that the brief asked for. Empty when it named none."
+          },
+          "word_rules": {
+            "$ref": "#/components/schemas/WordRulesInfo"
+          },
+          "key_messages": {
+            "items": {
+              "$ref": "#/components/schemas/KeyMessageInfo"
+            },
+            "type": "array",
+            "title": "Key Messages"
+          },
           "accepted": {
             "items": {
               "$ref": "#/components/schemas/AcceptedInfo"
@@ -17812,6 +18209,9 @@
           "html",
           "limits",
           "notes",
+          "language",
+          "word_rules",
+          "key_messages",
           "accepted"
         ],
         "title": "ContentDetail"
@@ -18873,10 +19273,29 @@
                 "type": "string"
               },
               {
+                "type": "integer"
+              },
+              {
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Old"
@@ -18887,20 +19306,53 @@
                 "type": "string"
               },
               {
+                "type": "integer"
+              },
+              {
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "New"
+          },
+          "old_text": {
+            "type": "string",
+            "title": "Old Text",
+            "description": "`old` in words, such as `6 weeks` or `Italian`.",
+            "readOnly": true
+          },
+          "new_text": {
+            "type": "string",
+            "title": "New Text",
+            "description": "`new` in words. Empty: the field would be empty.",
+            "readOnly": true
           }
         },
         "type": "object",
         "required": [
           "field",
           "old",
-          "new"
+          "new",
+          "old_text",
+          "new_text"
         ],
         "title": "FieldChange",
         "description": "One field of the brief, as it is and as it would be."
@@ -19234,6 +19686,28 @@
         ],
         "title": "KeyInfo"
       },
+      "KeyMessageInfo": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "The fields in `data` that have it word for word. Empty: not found like this."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "places"
+        ],
+        "title": "KeyMessageInfo"
+      },
       "LandingPageRequest": {
         "properties": {
           "url": {
@@ -19249,6 +19723,36 @@
           "url"
         ],
         "title": "LandingPageRequest"
+      },
+      "LanguageInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "For the brief, e.g. `it` or `pt-BR`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "word_rules": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "none"
+            ],
+            "title": "Word Rules",
+            "description": "Whether code looks for risky claims in this language. `off`: the rules are written, but nobody who speaks it has read them yet. `none`: only a person can check."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "name",
+          "word_rules"
+        ],
+        "title": "LanguageInfo"
       },
       "LaunchFindingInfo": {
         "properties": {
@@ -19736,6 +20240,8 @@
             "type": "string",
             "enum": [
               "claim",
+              "exclusion",
+              "language",
               "figure",
               "old_value",
               "property",
@@ -19743,7 +20249,7 @@
               "brand"
             ],
             "title": "Source",
-            "description": "Which check wrote it. `claim`: a risky phrase. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as \"leak-proof\", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term."
+            "description": "Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as \"leak-proof\", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term."
           },
           "path": {
             "type": "string",
@@ -19774,6 +20280,41 @@
           "can_accept"
         ],
         "title": "NoteInfo"
+      },
+      "Objective": {
+        "type": "string",
+        "enum": [
+          "awareness",
+          "traffic",
+          "leads",
+          "sales",
+          "loyalty"
+        ],
+        "title": "Objective",
+        "description": "The one thing a campaign is measured by. The brief's goal says it in words."
+      },
+      "ObjectiveInfo": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "What a campaign with this objective achieves."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "result"
+        ],
+        "title": "ObjectiveInfo"
       },
       "OldBriefInfo": {
         "properties": {
@@ -19926,6 +20467,18 @@
             "title": "Options",
             "description": "Values for the part. For a whole text, all its data."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language tag of `options`. Null: the brief named none."
+          },
           "dropped": {
             "$ref": "#/components/schemas/Dropped",
             "description": "How many options code left out, by reason."
@@ -19972,6 +20525,7 @@
           "part",
           "instruction",
           "options",
+          "language",
           "dropped",
           "now",
           "changed",
@@ -21877,6 +22431,18 @@
             "title": "Html",
             "description": "The result for reading. Markup in it was written by the server."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language that the brief asked for, of a text that people will read."
+          },
           "review_html": {
             "anyOf": [
               {
@@ -21920,6 +22486,7 @@
           "step",
           "data",
           "html",
+          "language",
           "review_html",
           "limits",
           "calls"
@@ -23571,6 +24138,43 @@
           "on_approval"
         ],
         "title": "WebhookInfo"
+      },
+      "WordRulesInfo": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "A language tag, e.g. `it`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "none"
+            ],
+            "title": "State",
+            "description": "`on`: they ran. `off`: they are written, but nobody who speaks the language has read them yet. `none`: there are none for this language."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What the notes do not say. Empty when they are complete."
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "name",
+          "state",
+          "message"
+        ],
+        "title": "WordRulesInfo",
+        "description": "The word rules that read this text for risky phrases."
       },
       "WorkflowDefinition": {
         "properties": {

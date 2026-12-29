@@ -612,6 +612,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/brief-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brief Options
+         * @description The objectives, currencies and languages that a brief can name.
+         */
+        get: operations["brief_options_api_v2_brief_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/campaigns/{campaign_id}/facts": {
         parameters: {
             query?: never;
@@ -2469,6 +2489,28 @@ export interface components {
             tone: string;
             /** Channels */
             channels?: string[];
+            objective?: components["schemas"]["Objective"] | null;
+            budget?: components["schemas"]["Budget"] | null;
+            /** Duration Weeks */
+            duration_weeks?: number | null;
+            /** Key Messages */
+            key_messages?: string[];
+            /** Exclusions */
+            exclusions?: string[];
+            /** Language */
+            language?: string | null;
+        };
+        /** BriefOptions */
+        BriefOptions: {
+            /** Objectives */
+            objectives: components["schemas"]["ObjectiveInfo"][];
+            /** Currencies */
+            currencies: string[];
+            /**
+             * Languages
+             * @description By name. A brief also takes one of these with another region, e.g. `es-AR`.
+             */
+            languages: components["schemas"]["LanguageInfo"][];
         };
         /**
          * BriefProposal
@@ -2482,6 +2524,19 @@ export interface components {
             kind: "change_brief";
             /** Changes */
             changes: components["schemas"]["FieldChange"][];
+        };
+        /**
+         * Budget
+         * @description What the whole campaign may cost, in whole units of the currency.
+         */
+        Budget: {
+            /** Amount */
+            amount: number;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "AED" | "AUD" | "BRL" | "CAD" | "CHF" | "CNY" | "CZK" | "DKK" | "EGP" | "EUR" | "GBP" | "HKD" | "HUF" | "IDR" | "ILS" | "INR" | "JPY" | "KRW" | "MXN" | "MYR" | "NGN" | "NOK" | "NZD" | "PHP" | "PKR" | "PLN" | "RON" | "RSD" | "SAR" | "SEK" | "SGD" | "THB" | "TRY" | "TWD" | "UAH" | "USD" | "VND" | "ZAR";
         };
         /**
          * BudgetLimits
@@ -2644,6 +2699,16 @@ export interface components {
             tone: string;
             /** Channels */
             channels: string[];
+            objective?: components["schemas"]["Objective"] | null;
+            budget?: components["schemas"]["Budget"] | null;
+            /** Duration Weeks */
+            duration_weeks?: number | null;
+            /** Key Messages */
+            key_messages?: string[];
+            /** Exclusions */
+            exclusions?: string[];
+            /** Language */
+            language?: string | null;
         };
         /** CampaignCreate */
         CampaignCreate: {
@@ -2663,7 +2728,9 @@ export interface components {
              *       "target_audience": "",
              *       "goal": "",
              *       "tone": "",
-             *       "channels": []
+             *       "channels": [],
+             *       "key_messages": [],
+             *       "exclusions": []
              *     }
              */
             brief: components["schemas"]["BriefDraft"];
@@ -2708,6 +2775,11 @@ export interface components {
             /** @description The saved audience that the brief started from, and in which revision. */
             audience: components["schemas"]["AudienceUse"] | null;
             dates: components["schemas"]["CampaignDates"];
+            /**
+             * Duration Problem
+             * @description Why the dates and `duration_weeks` of the brief differ by a week or more. It is advice: nothing is changed or refused.
+             */
+            duration_problem: string | null;
             run: components["schemas"]["RunInfo"] | null;
             /** Content */
             content: components["schemas"]["ContentSummary"][];
@@ -2851,6 +2923,11 @@ export interface components {
              * @description Whether its texts can follow a brand.
              */
             takes_brand: boolean;
+            /**
+             * Brief Options
+             * @description The optional fields of the brief that this type uses. Others change nothing.
+             */
+            brief_options: string[];
         };
         /**
          * CampaignUpdate
@@ -3005,6 +3082,8 @@ export interface components {
         CheckInfo: {
             /** Notes */
             notes: components["schemas"]["NoteInfo"][];
+            /** Key Messages */
+            key_messages: components["schemas"]["KeyMessageInfo"][];
             /**
              * Problems
              * @description Why it could not be saved. Empty: it could.
@@ -3121,6 +3200,14 @@ export interface components {
              * @description What to check before publishing. Advice from code; it blocks nothing.
              */
             notes: components["schemas"]["NoteInfo"][];
+            /**
+             * Language
+             * @description The language that the brief asked for. Empty when it named none.
+             */
+            language: string | null;
+            word_rules: components["schemas"]["WordRulesInfo"];
+            /** Key Messages */
+            key_messages: components["schemas"]["KeyMessageInfo"][];
             /** Accepted */
             accepted: components["schemas"]["AcceptedInfo"][];
         };
@@ -3566,9 +3653,23 @@ export interface components {
             /** Field */
             field: string;
             /** Old */
-            old: string | string[];
+            old: string | number | string[] | {
+                [key: string]: string | number;
+            } | null;
             /** New */
-            new: string | string[];
+            new: string | number | string[] | {
+                [key: string]: string | number;
+            } | null;
+            /**
+             * Old Text
+             * @description `old` in words, such as `6 weeks` or `Italian`.
+             */
+            readonly old_text: string;
+            /**
+             * New Text
+             * @description `new` in words. Empty: the field would be empty.
+             */
+            readonly new_text: string;
         };
         /** FieldChangeInfo */
         FieldChangeInfo: {
@@ -3735,6 +3836,16 @@ export interface components {
              */
             is_set: boolean;
         };
+        /** KeyMessageInfo */
+        KeyMessageInfo: {
+            /** Text */
+            text: string;
+            /**
+             * Places
+             * @description The fields in `data` that have it word for word. Empty: not found like this.
+             */
+            places: string[];
+        };
         /** LandingPageRequest */
         LandingPageRequest: {
             /**
@@ -3742,6 +3853,22 @@ export interface components {
              * @description Where the campaign's links lead, with https://. Empty removes it.
              */
             url: string;
+        };
+        /** LanguageInfo */
+        LanguageInfo: {
+            /**
+             * Tag
+             * @description For the brief, e.g. `it` or `pt-BR`.
+             */
+            tag: string;
+            /** Name */
+            name: string;
+            /**
+             * Word Rules
+             * @description Whether code looks for risky claims in this language. `off`: the rules are written, but nobody who speaks it has read them yet. `none`: only a person can check.
+             * @enum {string}
+             */
+            word_rules: "on" | "off" | "none";
         };
         /** LaunchFindingInfo */
         LaunchFindingInfo: {
@@ -3951,10 +4078,10 @@ export interface components {
         NoteInfo: {
             /**
              * Source
-             * @description Which check wrote it. `claim`: a risky phrase. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term.
+             * @description Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as "leak-proof", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term.
              * @enum {string}
              */
-            source: "claim" | "figure" | "old_value" | "property" | "placeholder" | "brand";
+            source: "claim" | "exclusion" | "language" | "figure" | "old_value" | "property" | "placeholder" | "brand";
             /**
              * Path
              * @description The field in `data`, e.g. `emails.1.body`.
@@ -3972,6 +4099,23 @@ export interface components {
              * @description You can mark these words as right, with `accepted`.
              */
             can_accept: boolean;
+        };
+        /**
+         * Objective
+         * @description The one thing a campaign is measured by. The brief's goal says it in words.
+         * @enum {string}
+         */
+        Objective: "awareness" | "traffic" | "leads" | "sales" | "loyalty";
+        /** ObjectiveInfo */
+        ObjectiveInfo: {
+            id: components["schemas"]["Objective"];
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @description What a campaign with this objective achieves.
+             */
+            result: string;
         };
         /** OldBriefInfo */
         OldBriefInfo: {
@@ -4057,6 +4201,11 @@ export interface components {
              * @description Values for the part. For a whole text, all its data.
              */
             options: unknown[];
+            /**
+             * Language
+             * @description The language tag of `options`. Null: the brief named none.
+             */
+            language: string | null;
             /** @description How many options code left out, by reason. */
             dropped: components["schemas"]["Dropped"];
             /**
@@ -4877,6 +5026,11 @@ export interface components {
              * @description The result for reading. Markup in it was written by the server.
              */
             html: string;
+            /**
+             * Language
+             * @description The language that the brief asked for, of a text that people will read.
+             */
+            language: string | null;
             /** Review Html */
             review_html: string | null;
             /** @description What an edit may write, while the step can be decided. */
@@ -5551,6 +5705,30 @@ export interface components {
              * @description Every text is sent when it is approved, not only when you ask for it.
              */
             on_approval: boolean;
+        };
+        /**
+         * WordRulesInfo
+         * @description The word rules that read this text for risky phrases.
+         */
+        WordRulesInfo: {
+            /**
+             * Language
+             * @description A language tag, e.g. `it`.
+             */
+            language: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description `on`: they ran. `off`: they are written, but nobody who speaks the language has read them yet. `none`: there are none for this language.
+             * @enum {string}
+             */
+            state: "on" | "off" | "none";
+            /**
+             * Message
+             * @description What the notes do not say. Empty when they are complete.
+             */
+            message: string;
         };
         /**
          * WorkflowDefinition
@@ -9235,6 +9413,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    brief_options_api_v2_brief_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefOptions"];
                 };
             };
             /** @description Bad request */

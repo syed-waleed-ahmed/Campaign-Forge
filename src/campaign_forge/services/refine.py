@@ -561,7 +561,10 @@ def _with_option(
         changed = edited_artifact(newest.artifact, value.model_dump(mode="json"))
     if changed is newest.artifact:
         return changed
-    return changed.model_copy(update={"produced_by": offer.artifact.produced_by})
+    language = changed.language if offer.part else offer.artifact.language
+    return changed.model_copy(
+        update={"produced_by": offer.artifact.produced_by, "language": language}
+    )
 
 
 def _content(view: CampaignView, item_id: str) -> Content:

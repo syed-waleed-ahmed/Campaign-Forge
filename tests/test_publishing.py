@@ -487,10 +487,12 @@ def test_an_email_without_a_landing_page_has_no_link(platform: Platform) -> None
     campaign = campaign_data.campaign(platform, emails=emails, provider="fake")
     content = platform.publishing.export(ME, campaign, "emails.zip").content
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
-        page = _Page(archive.read("email-1.html").decode())
+        whole = archive.read("email-1.html").decode()
         plain = archive.read("email-1.txt").decode()
         contents = json.loads(archive.read("emails.json"))
+    page = _Page(whole)
     assert page.links == [] and "Take a look" in page.text
+    assert "lang=" not in whole  # the brief names no language, so nobody knows it
     assert plain.startswith("Subject: Letter 1\r\n\r\nHello.") and plain.endswith("Take a look\r\n")
     assert contents["emails"][0]["link"] is None
     # The offline demo is no model, so nothing says that one wrote this.

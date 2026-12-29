@@ -16,6 +16,8 @@ export interface FormState {
   /** The text as it was saved. */
   saved: Data;
   limits: Limits;
+  /** The language that the brief asked for. */
+  lang: string | undefined;
   problems: Problems;
   notes: Note[];
   /** Someone tried to save, so every gap is an error now. */

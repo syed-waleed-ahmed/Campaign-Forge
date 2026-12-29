@@ -14,7 +14,14 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from .fields import COMPUTED_FIELDS, WRITTEN_BY_CODE, banned_problem, content_text
+from .fields import (
+    BANNED_TERMS,
+    COMPUTED_FIELDS,
+    EXCLUSIONS,
+    WRITTEN_BY_CODE,
+    content_text,
+    refused_words,
+)
 from .schemas import (
     ADS_KIND,
     LANDING_KIND,
@@ -36,7 +43,7 @@ _SETTINGS = WRITTEN_BY_CODE | COMPUTED_FIELDS | {"aspect_ratio"}
 
 
 class BannedTermError(ValueError):
-    """A part uses a term that the brand never uses."""
+    """A part uses words that the brand never uses or that the brief rules out."""
 
 
 def parts_of(kind: str, data: Mapping[str, Any]) -> Iterator[str]:
@@ -93,6 +100,8 @@ class PartEdit:
     data: Mapping[str, Any]
     part: str
     banned: tuple[str, ...] = ()
+    #: What the brief rules out.
+    excluded: tuple[str, ...] = ()
 
     @property
     def old(self) -> Any:
@@ -136,13 +145,16 @@ class PartEdit:
         """The whole text with ``new`` in the place of the part, held to the text's contract.
 
         Raises:
-            BannedTermError: if ``new`` uses a term that the brand never uses.
+            BannedTermError: if ``new`` uses a term that the brand never uses, or words that
+                the brief rules out.
             ValueError: if the text would break its contract.
         """
         value = self.merged(new)
         # Only the part is checked: a person may have used the term somewhere else.
-        if problem := banned_problem(content_text({"part": value}), self.banned):
-            raise BannedTermError(f"the text {problem}; the brand never does, so rewrite it")
+        ruled_out = {BANNED_TERMS: self.banned, EXCLUSIONS: self.excluded}
+        if problem := refused_words(content_text({"part": value}), ruled_out):
+            reason = "" if self.excluded else "the brand never does, so "
+            raise BannedTermError(f"the text {problem}; {reason}rewrite it")
         try:
             return MODELS_BY_KIND[self.kind].model_validate(self._with(value))
         except ValidationError as exc:

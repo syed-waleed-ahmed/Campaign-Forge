@@ -44,7 +44,7 @@ from campaign_forge.providers.base import CompletionRequest
 from campaign_forge.providers.router import ProviderRouter
 from campaign_forge.services.limits import text_limits
 
-from .test_reuse import MARKED, NOT_READ
+from .test_reuse import MARKED, NOT_READ, _line
 
 Answer = Callable[[CompletionRequest], str]
 BRIEF = CampaignBrief(
@@ -394,7 +394,7 @@ def test_a_request_shows_only_what_the_writer_reads_of_the_brief(kind: str) -> N
     for agent, given in ((OptionWriterAgent, options), (writer, changed)):
         _, requests = _run(agent(), visible(agent.spec, given), offline_responder)
         prompt = "\n".join(m.content for m in requests[0].messages)
-        read = {n for n, v in MARKED.items() if (v if isinstance(v, str) else v[0]) in prompt}
+        read = {name for name in MARKED if _line(name) in prompt}
         assert read == set(MARKED) - NOT_READ.get(writer.spec.id, set()), agent.spec.id
 
 

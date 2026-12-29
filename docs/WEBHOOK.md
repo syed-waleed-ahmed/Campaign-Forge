@@ -54,6 +54,7 @@ webhook-signature: v1,...
     "kind": "content.email_sequence@1",
     "title": "Email sequence",
     "version": 3,
+    "language": "it",
     "simulated": false,
     "content": {"name": "...", "emails": ["..."]},
     "markdown": "..."
@@ -62,6 +63,7 @@ webhook-signature: v1,...
 ```
 
 - `content` has the fields of the text, as `data` in the [HTTP API](API.md). `markdown` is the same text for reading.
+- `language` is the one that the brief asks for, such as `it` or `pt-BR`, and `null` if it names none.
 - `timestamp` in the body is the time of the approval. The header has the time of the attempt.
 - **`simulated: true`** means that the offline demo wrote the text. Never publish one.
 

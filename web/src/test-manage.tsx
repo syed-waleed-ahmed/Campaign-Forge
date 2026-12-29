@@ -7,6 +7,7 @@ import { vi } from "vitest";
 import type { Campaign, CampaignType, Session } from "./api/client";
 import { createQueryClient } from "./api/queries";
 import { routes } from "./app";
+import { NO_OPTIONS } from "./test-content";
 
 const SESSION: Session = {
   user: "api_key",
@@ -23,6 +24,7 @@ export const TYPE: CampaignType = {
   description: "Emails",
   deliverables: [{ name: "email", kind: "content.email_sequence@1", title: "Email sequence" }],
   takes_brand: true,
+  brief_options: [],
 };
 /** A campaign with one text and no brand. */
 export const CAMPAIGN: Campaign = {
@@ -38,12 +40,14 @@ export const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
   brand: null,
   audience: null,
   dates: { start: null, end: null },
+  duration_problem: null,
   run: null,
   content: [
     {

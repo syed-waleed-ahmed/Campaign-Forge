@@ -33,6 +33,8 @@ from ..models import (
     split_channels,
 )
 from .artifacts import ARTIFACT_KIND_PATTERN, Artifact
+from .brief import OPTION_LABELS, Budget, DurationWeeks, Exclusions, KeyMessages, Objective
+from .language import LanguageTag
 
 CampaignName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_LEN)
@@ -115,6 +117,12 @@ class BriefDraft(BaseModel):
     goal: _Line = ""
     tone: _Line = ""
     channels: list[ChannelStr] = Field(default_factory=list, max_length=MAX_CHANNELS)
+    objective: Objective | None = None
+    budget: Budget | None = None
+    duration_weeks: DurationWeeks | None = None
+    key_messages: KeyMessages = Field(default_factory=list)
+    exclusions: Exclusions = Field(default_factory=list)
+    language: LanguageTag = None
 
     @field_validator("channels", mode="before")
     @classmethod
@@ -123,15 +131,21 @@ class BriefDraft(BaseModel):
 
     def missing(self) -> list[str]:
         """The fields that a brief needs and this draft does not have yet."""
-        return [name for name in type(self).model_fields if not getattr(self, name)]
+        required = (name for name in type(self).model_fields if name not in OPTION_LABELS)
+        return [name for name in required if not getattr(self, name)]
 
     def brief(self) -> CampaignBrief:
         """The finished brief. Only valid when nothing is :meth:`missing`."""
         return CampaignBrief.model_validate(self.model_dump())
 
     def digest(self) -> str:
-        """Identifies the content of the brief: the same text gives the same digest."""
-        return hashlib.sha256(self.model_dump_json().encode("utf-8")).hexdigest()[:16]
+        """Identifies the content of the brief: the same text gives the same digest.
+
+        An optional field counts only when it is set. A brief from before the field existed
+        keeps its digest, and its texts stay up to date.
+        """
+        unset = {name for name in OPTION_LABELS if not getattr(self, name)}
+        return hashlib.sha256(self.model_dump_json(exclude=unset).encode("utf-8")).hexdigest()[:16]
 
 
 def changed_settings(before: str, now: str) -> tuple[Setting, ...]:

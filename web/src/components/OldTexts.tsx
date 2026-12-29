@@ -89,7 +89,8 @@ function useOld(campaign: Campaign, fact: Fact): Old[] {
       name: "The brief",
       places: brief.places,
       address: () => `/campaigns/${campaign.id}/brief`,
-      label: (place) => BRIEF_LABELS[place as keyof typeof BRIEF_LABELS],
+      // One of several, such as `key_messages.0`, has the label of the field.
+      label: (place) => BRIEF_LABELS[place.replace(/\..*/, "") as keyof typeof BRIEF_LABELS],
       version: null,
       replace: async () => store(await factsApi.replaceInBrief(campaign.id, fact, brief)),
     },

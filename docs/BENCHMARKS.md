@@ -80,10 +80,30 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 | 2026-12-29 | Does a longer question help the critic to find invented properties? | Gemini, `gemini-3.1-flash-lite` | 13 drafts (8 with a planted defect), 1 round each way, 34 requests | No difference shown. Sent back: 5 of 8 defects and 0 of 5 good drafts, both ways. [Report](benchmarks/2026-12-29-critic-properties-gemini-live.json) |
 | 2026-12-29 | An earlier wording of that question at Groq | `openai/gpt-oss-120b` | 2 of 4 drafts, stopped at the daily quota after 3 requests | Both sent back: one defect, and one good draft. The wording was changed after this and not asked again. |
 | 2026-12-29 | Does a JSON Schema that the provider enforces save repairs? ([ADR-060](DECISIONS.md)) | Gemini | 8 agents, 1 brief, 13 results each way, 40 requests | Repairs: 0 with the schema, 2 without. Tokens: 13,064 and 16,604. No schema was refused. [Report](benchmarks/2026-12-29-structured-output-gemini-live.json) |
+| 2026-12-29 | Does the language of the brief give Italian emails more reliably than "write in Italian" in the tone? ([ADR-058](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email campaign each way, 13 requests | Everything that would be published was Italian both ways. The key message was in 3 of 3 emails with its field, and in 1 of 3 without. [Details](#the-language-of-the-brief) |
 
 The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051). The question about invented facts got a clearer wording afterwards, because one review counted a missing price as an invented one.
 
 **The run with the writers** is one run with one model. The other writers read the core copy, so the four texts of a product are not independent. The words that are counted were chosen after the run; `python evals/measure_writers.py --read docs/benchmarks/2026-12-29-writers-gemini-live.json` counts again and shows each place. With the rule, the texts still had smaller inventions: "in seconds", "before our current stock runs out". A model that listed inventions in these texts missed "leak-proof" in all four of the bottle, so its list is not used as a number.
+
+### The language of the brief
+
+`evals/compare_language.py` ran the template "Email sequence" twice for the same product: once with the language and a key message in their fields, and once with "Write every text in Italian." in the tone and the same key message. Date: 2026-12-29. Model: `gemini-3.5-flash-lite` for every call. **One run of each way**, 13 requests together. Both runs completed.
+
+| | Language of the brief | In the tone |
+| --- | --- | --- |
+| Calls and tokens | 7 calls, 9,364 tokens | 6 calls, 7,595 tokens |
+| Fields in Italian, of those long enough to tell | 15 of 15 | 11 of 13 |
+| Fields in another language | none | 2, both the purpose of an email, which is not published |
+| Key message word for word | 5 fields, in all three emails | 2 fields, in one of three emails |
+
+- Everything that would be published was in Italian in both ways. So this shows no advantage of the field for the language itself.
+- What the field clearly added is the key message in every email.
+- Code counted this. Nobody has judged how good the Italian is.
+- The Italian claim rules, which are still switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
+- Both ways also wrote properties that the brief does not have, for example that nothing leaks in a backpack, or that the bottle fits in one easily. So the emails are not kept here as an example.
+
+Since that day the purpose of an email is asked for in English, and the script no longer counts it.
 
 ## What the numbers do and do not show
 

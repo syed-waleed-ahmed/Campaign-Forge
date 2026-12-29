@@ -91,12 +91,12 @@ function describe(
         title: "Change the brief",
         body: (
           <dl>
-            {change.changes.map(({ field, old, new: next }) => (
+            {change.changes.map(({ field, old_text, new_text }) => (
               <Replaced
                 key={field}
                 name={labels[field] ?? capital(words(field))}
-                old={old}
-                next={next}
+                old={old_text}
+                next={new_text}
               />
             ))}
           </dl>
@@ -156,9 +156,7 @@ function describe(
   }
 }
 
-type Words = string | string[];
-
-function Replaced({ name, old, next }: { name: string; old: Words; next: Words }) {
+function Replaced({ name, old, next }: { name: string; old: string; next: string }) {
   return (
     <div>
       <dt>{name}</dt>
@@ -172,7 +170,6 @@ function Replaced({ name, old, next }: { name: string; old: Words; next: Words }
   );
 }
 
-function Value({ value, as: Mark }: { value: Words; as: "del" | "ins" }) {
-  const text = typeof value === "string" ? value : value.join(", ");
-  return text ? <Mark>{text}</Mark> : <span className="sub">(empty)</span>;
+function Value({ value, as: Mark }: { value: string; as: "del" | "ins" }) {
+  return value ? <Mark>{value}</Mark> : <span className="sub">(empty)</span>;
 }

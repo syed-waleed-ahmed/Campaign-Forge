@@ -526,6 +526,15 @@ def test_evaluation_lab_runs_a_simulated_benchmark(app: AppTest) -> None:
     assert "No bundled baseline" in "\n".join(c.value for c in app.caption)
 
 
+def test_evaluation_lab_shows_how_well_the_word_rules_work(app: AppTest) -> None:
+    _ok(app.run())
+    _ok(app.switch_page("views/evaluation_lab.py").run())
+    assert [title.value for title in app.subheader] == ["English", "Italian"]
+    shown = "\n".join(text.value for text in app.markdown)
+    assert "They are in use." in shown and "same author" in shown
+    assert "risky phrases and raised 0 false alarm(s)" in shown
+
+
 # --------------------------------------------------------------------------- #
 # Live mode (ADR-037)
 # --------------------------------------------------------------------------- #

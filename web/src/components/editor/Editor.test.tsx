@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { type Data, at, listAt, placesOf, put } from "../../lib/places";
 import {
@@ -300,7 +300,11 @@ it("checks a draft after a pause and says what it finds at the field", async () 
   };
   server.answers[CHECK] = [
     200,
-    { notes: [note, rule], problems: [{ path: "emails.2.body", message: "uses a banned term" }] },
+    {
+      notes: [note, rule],
+      problems: [{ path: "emails.2.body", message: "uses a banned term" }],
+      key_messages: [],
+    },
   ];
   await user.clear(body);
   await user.type(body, "Not cheap, the best");
@@ -338,7 +342,7 @@ it("throws an old answer away", async () => {
   await user.type(body, " second");
   const note = { source: "claim", path: "emails.0.body", quote: "first", message: "Old." };
   await act(async () => {
-    answer?.(new Response(JSON.stringify({ notes: [note], problems: [] })));
+    answer?.(new Response(JSON.stringify({ notes: [note], problems: [], key_messages: [] })));
     await slow;
   });
   await waitFor(() => expect(server.sent[CHECK]).toHaveLength(1), { timeout: 2000 });
@@ -363,6 +367,30 @@ it("shows a share that code computes only as long as it is true", async () => {
   await user.clear(weight);
   await user.type(weight, "9");
   expect(within(group("Channel 1")).getByText("Computed when you save")).toBeTruthy();
+});
+
+it("divides a budget by its own weights, and asks for none without a budget", async () => {
+  const { user, data } = await open(PLAN);
+  const { amount, currency } = at(data, "budget") as { amount: number; currency: string };
+  const shares = listAt(data, "channels").map((channel) => (channel as Data).budget_amount);
+  expect(shares.reduce<number>((sum, share) => sum + Number(share), 0)).toBe(amount);
+  const first = `${currency} ${Number(shares[0]).toLocaleString("en")}`;
+  expect(within(group("Channel 1")).getByText(first)).toBeTruthy();
+  const weight = field("Channel 1", "Weight in the budget");
+  await user.clear(weight);
+  await user.type(weight, "11");
+  expect(said(weight)).toBe("A whole number from 0 to 10");
+  // The share of the effort has other weights.
+  expect(within(group("Channel 1")).getAllByText("Computed when you save")).toHaveLength(1);
+  cleanup();
+
+  const rules = Object.entries(TEXTS[PLAN]?.limits.fields ?? {});
+  const fields = Object.fromEntries(rules.filter(([path]) => !path.endsWith("budget_weight")));
+  const plain = contentOf(PLAN, { data: put(data, "budget", null), limits: { fields, cases: [] } });
+  serve(plain);
+  await openText();
+  expect(screen.queryByLabelText("Weight in the budget")).toBeNull();
+  expect(screen.queryByText("Share of the budget")).toBeNull();
 });
 
 it("shows where a text is cut off, and what people read instead of a missing one", async () => {

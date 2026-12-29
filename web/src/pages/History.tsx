@@ -129,6 +129,7 @@ function Note({ entry: { kind, note } }: { entry: Activity }) {
 /** The names of what can change in a campaign besides its brief. */
 const FIELDS: Record<string, string> = {
   ...BRIEF_LABELS,
+  exclusions: "What must not be said",
   workflow: "Campaign type",
   skip_steps: "Skipped steps",
 };

@@ -15,6 +15,7 @@ import pytest
 from campaign_forge.config import Settings
 from campaign_forge.domain import Artifact, ProducedBy, Scope
 from campaign_forge.domain.activity import ActivityKind
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import (
     BriefDraft,
     CampaignDates,
@@ -646,6 +647,23 @@ def test_a_copy_has_no_conversation_and_nothing_that_waits(platform: Platform) -
     assert "change_of" not in str(platform.campaigns.plan(ME, copy))
     _generate(platform, copy)
     assert platform.refine.about(ME, copy, copied.item.id).refused is None
+
+
+def test_a_copy_keeps_the_options_of_the_brief_and_the_language_of_its_texts(
+    platform: Platform,
+) -> None:
+    source = _new(platform)
+    brand = platform.brands.create(ME, BrandProfile(name="Eco", voice="Calm")).brand
+    brief = BRIEF.model_copy(update={"language": "it", "duration_weeks": 4})
+    platform.campaigns.update(ME, source, revision=1, brief=brief, brand_id=brand.id)
+    _generate(platform, source)
+    copy = platform.manager.duplicate(ME, source, texts=True)
+    assert (copy.brief, copy.brand_id) == (brief, brand.id)
+    copied = _email(platform, copy.id)
+    assert copied.version.artifact.language == "it" and copied.outdated_by == ()
+    english = brief.model_copy(update={"language": "en"})
+    platform.campaigns.update(ME, copy.id, revision=1, brief=english)
+    assert _email(platform, copy.id).outdated_by == ("brief",)
 
 
 def _email(platform: Platform, campaign_id: str) -> Content:

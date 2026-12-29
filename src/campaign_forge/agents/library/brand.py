@@ -21,7 +21,9 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND, BrandProfile, Disclaimer, term_counts
+from ...domain.language import language_name
 from ...exceptions import AgentError
+from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..brand_rules import CheckedText, check_rules
@@ -57,6 +59,7 @@ from .common import (
     make_spec,
     rendered,
     source_notes,
+    with_options,
 )
 
 _BRAND = InputSpec(name="brand", kind=BRAND_KIND)
@@ -101,7 +104,11 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(OPTIONAL_BRIEF_WITH_TONE, OPTIONAL_AUDIENCE, OPTIONAL_SOURCES),
+        inputs=(
+            with_options(OPTIONAL_BRIEF_WITH_TONE, "language"),
+            OPTIONAL_AUDIENCE,
+            OPTIONAL_SOURCES,
+        ),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
@@ -144,6 +151,14 @@ class BrandStrategistAgent(StructuredAgent):
             "Task: this is text from the website of a brand. Write the profile of that brand "
             "from it, named as the brand calls itself there. Describe in 2-3 sentences the voice "
             "that its texts have now. " + _PARTS.format(source="the text")
+        )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        if brief.language is None:
+            return ""
+        return (
+            f" The brand writes in {language_name(brief.language)}: give the preferred and banned "
+            "terms in that language, and everything else in English."
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -215,8 +230,8 @@ class BrandConsistencyAgent:
             judge_rules = (
                 f"\n\nRules to judge:\n{frame_untrusted(numbered, label='brand rules')}\n"
                 "Say for each rule by its number whether the work keeps it. A 'Never' rule is kept "
-                "when the work does not do it. Give the reason in one short sentence; for a rule "
-                "that is not kept, quote the words that break it."
+                "when the work does not do it. Give the reason in one short sentence in "
+                "English; for a rule that is not kept, quote the words that break it."
             )
             shape = (
                 '{"score": 4, "notes": ["..."], '
@@ -227,7 +242,7 @@ class BrandConsistencyAgent:
             "Work to check:\n"
             f"{frame_untrusted(work, label='work under review')}\n\n{CUT_NOTICE if cuts else ''}"
             "Score from 1 (off-brand) to 5 (unmistakably this brand) how well the work matches "
-            "the brand's voice and tone words. Give up to 5 short, specific notes."
+            "the brand's voice and tone words. Give up to 5 short, specific notes in English."
             f"{judge_rules}\n\n"
             f"Return ONLY a JSON object: {shape}"
         )

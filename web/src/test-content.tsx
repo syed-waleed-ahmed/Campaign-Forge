@@ -33,6 +33,16 @@ export const SESSION: Session = {
   version: "0",
 };
 
+/** The optional fields of a brief that has none of them. */
+export const NO_OPTIONS = {
+  objective: null,
+  budget: null,
+  duration_weeks: null,
+  key_messages: [],
+  exclusions: [],
+  language: null,
+};
+
 export function contentOf(kind: string, changes: Partial<Content> = {}): Content {
   const text = TEXTS[kind];
   if (!text) throw new Error(`There is no text of the kind ${kind}.`);
@@ -49,6 +59,9 @@ export function contentOf(kind: string, changes: Partial<Content> = {}): Content
     version: VERSION,
     html: "<p>Text</p>",
     notes: [],
+    language: null,
+    word_rules: { language: "en", name: "English", state: "on", message: "" },
+    key_messages: [],
     accepted: [],
     ...text,
     ...changes,
@@ -70,12 +83,14 @@ export function campaignWith(content: Content, version = 1): Campaign {
       goal: "Orders",
       tone: "Plain",
       channels: ["email", "Billboards"],
+      ...NO_OPTIONS,
     },
     missing: [],
     skip_steps: [],
     brand: null,
     audience: null,
     dates: { start: null, end: null },
+    duration_problem: null,
     run: null,
     content: [
       {
@@ -124,7 +139,7 @@ export function serve(content: Content): Server {
       [CAMPAIGN]: [200, campaignWith(content)],
       [loadOf(1)]: [200, content],
       [VERSIONS]: [200, [VERSION]],
-      [CHECK]: [200, { notes: [], problems: [] }],
+      [CHECK]: [200, { notes: [], problems: [], key_messages: [] }],
     },
     sent: {},
   };
