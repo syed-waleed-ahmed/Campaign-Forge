@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, type Campaign, api, isSignedOut } from "./client";
+import { ApiError, type Campaign, type Run, api, isSignedOut } from "./client";
 
 /** How often a page asks for news while a run is executing. */
 const POLL_MS = 1500;
@@ -44,6 +44,15 @@ export const keys = {
   plan: (id: string, revision: number) => ["campaign", id, "plan", revision],
   versions: (id: string, item: string, newest: number) => ["campaign", id, "versions", item, newest],
   content: (id: string, item: string, version: number) => ["content", id, item, version],
+  refinable: (id: string, item: string, newest: number, run: Run | null) => [
+    "campaign",
+    id,
+    "refinable",
+    item,
+    newest,
+    run?.id,
+    run?.status,
+  ],
   comparison: (id: string, item: string, old: number, newer: number) => [
     "comparison",
     id,
@@ -127,5 +136,14 @@ export function useComparison(campaign: string, item: string, old: number, newer
     queryKey: keys.comparison(campaign, item, old, newer),
     queryFn: () => api.compare(campaign, item, old, newer),
     staleTime: Infinity,
+  });
+}
+
+/** What can be asked for in a text. `run` is the campaign's last run, if it was for this text. */
+export function useRefinable(campaign: string, item: string, newest: number, run: Run | null) {
+  return useQuery({
+    queryKey: keys.refinable(campaign, item, newest, run),
+    queryFn: () => api.refinable(campaign, item),
+    placeholderData: keepPreviousData,
   });
 }

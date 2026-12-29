@@ -88,7 +88,7 @@ export function ContentList() {
   );
 }
 
-function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
+export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const store = useStoreCampaign();
   const [asking, setAsking] = useState(false);
   const resume = useMutation({ mutationFn: () => api.resume(campaign.id), onSuccess: store });

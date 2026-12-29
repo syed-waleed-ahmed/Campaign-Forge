@@ -58,7 +58,7 @@ export function CompareView({ comparison }: { comparison: Comparison }) {
   );
 }
 
-function Change({ change }: { change: FieldChange }) {
+export function Change({ change }: { change: FieldChange }) {
   return (
     <li>
       <h3>

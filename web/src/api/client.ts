@@ -12,7 +12,9 @@ export type ContentSummary = Schemas["ContentSummary"];
 export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
+export type OptionsOffer = Schemas["OptionsInfo"];
 export type Plan = Schemas["PlanInfo"];
+export type Refinable = Schemas["RefineInfo"];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
@@ -118,4 +120,14 @@ export const api = {
     }),
   compare: (campaign: string, item: string, old: number, newer: number) =>
     request<Comparison>("GET", `${content(campaign, item)}/compare?old=${old}&new=${newer}`),
+  refinable: (campaign: string, item: string) =>
+    request<Refinable>("GET", `${content(campaign, item)}/refine`),
+  refine: (campaign: string, item: string, body: Schemas["RefineRequest"]) =>
+    request<Campaign>("POST", `${content(campaign, item)}/refine`, { body }),
+  askForOptions: (campaign: string, item: string, body: Schemas["OptionsRequest"]) =>
+    request<Campaign>("POST", `${content(campaign, item)}/options`, { body }),
+  pickOption: (campaign: string, item: string, options: string, body: Schemas["PickRequest"]) =>
+    request<Content>("POST", `${content(campaign, item)}/options/${options}/pick`, { body }),
+  dismissOptions: (campaign: string, item: string, options: string) =>
+    request<undefined>("POST", `${content(campaign, item)}/options/${options}/dismiss`),
 };

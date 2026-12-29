@@ -14,6 +14,7 @@ import { ComparePicker, CompareView } from "../components/CompareView";
 import { EmailEditor } from "../components/EmailEditor";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { Refine } from "../components/refine/Refine";
 import { Confirm, Field, Loading, Notice, Problem, Tag, focusProblem } from "../components/ui";
 import { Versions } from "../components/Versions";
 import {
@@ -154,6 +155,16 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       </p>
       <div className="workspace">
         <div>
+          {compared === null && !reading && content.data && (
+            <Refine
+              campaign={campaign}
+              item={item}
+              data={content.data.data}
+              blocked={draft !== null}
+              store={store}
+              tell={tell}
+            />
+          )}
           {compared === null ? (
             text
           ) : (

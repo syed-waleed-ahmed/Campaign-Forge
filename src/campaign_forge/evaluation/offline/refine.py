@@ -62,7 +62,9 @@ def _marked(value: Any, mark: str) -> Any:
     if isinstance(value, str):
         inner = value.startswith("[") and value.endswith("]")  # a placeholder stays one
         text = f"{mark}: {value[1:-1] if inner else value}"
-        text = text[: max(len(value) - 2 * inner, _SHORTEST_LIMIT)].rstrip()
+        room = max(len(value) - 2 * inner, _SHORTEST_LIMIT)
+        if len(text) > room:
+            text = text[: room + 1].rpartition(" ")[0] or text[:room]
         return f"[{text}]" if inner else text
     path, _ = max(content_fields(value), key=lambda field: len(field[1]))
     *above, last = path.split(".")
