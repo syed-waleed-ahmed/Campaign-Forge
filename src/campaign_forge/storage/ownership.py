@@ -36,6 +36,7 @@ TENANT_TABLES: tuple[str, ...] = (
     "audiences",
     "browser_sessions",
     "custom_workflows",
+    "answered_suggestions",
 )
 
 #: Tables that name a run which is in no store and goes with its answer (ADR-062).

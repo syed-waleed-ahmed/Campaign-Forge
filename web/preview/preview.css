@@ -14,6 +14,11 @@ main :is(button, .button):not(.works *),
   display: none;
 }
 
+/* What follows from the edits of many campaigns. The sample is one, so it says "not enough yet". */
+.learning {
+  display: none;
+}
+
 /* On a page for reading: whether something is saved, and what only asks for something new. */
 fieldset:disabled .saveline,
 fieldset:disabled .field:has([type="file"]),

@@ -166,6 +166,18 @@ test("what needs a model or another program is not offered, and a sentence says 
   await expect(main.getByRole("heading", { name: "Approve" })).toHaveCount(0);
 });
 
+test("what one campaign cannot say yet is left out", async ({ page, site }) => {
+  const main = page.getByRole("main");
+  await page.goto(`${site}runs`);
+  await expect(main.getByRole("table")).toBeVisible();
+  await expect(main.getByRole("heading", { name: "How much of the texts you keep" })).toHaveCount(0);
+  await page.goto(`${site}brands`);
+  await main.getByRole("link", { name: "EcoSip" }).click();
+  await expect(main.getByRole("textbox", { name: "Banned words" })).toHaveValue(/perfect/);
+  await expect(main.getByRole("heading", { name: "Suggested banned words" })).toHaveCount(0);
+  await expect(main.getByText(/not enough yet/i).filter({ visible: true })).toHaveCount(0);
+});
+
 test("a page whose script is gone says what to do", async ({ page, site }) => {
   await page.route("**/*.js", (route) => route.abort());
   await page.goto(site);

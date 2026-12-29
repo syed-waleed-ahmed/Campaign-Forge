@@ -342,12 +342,9 @@ class SqliteMemoryStore:
     def delete_brand(self, scope: Scope, name: str) -> None:
         with self._tx(deletes=True) as conn:
             key = self._find_brand(self._brand_keys(conn, scope), name)
-            deleted = conn.execute(
-                "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
-                (scope.org_id, scope.user_id, key),
-            ).rowcount
-        if not deleted:
-            raise MemoryNotFoundError(f"Brand {name!r} not found.")
+            if key is None:
+                raise MemoryNotFoundError(f"Brand {name!r} not found.")
+            self._drop_brand(conn, scope, key)
 
     def stored_brands(self, scope: Scope) -> list[StoredBrand]:
         """Every brand with its key, by name."""
@@ -405,9 +402,25 @@ class SqliteMemoryStore:
         """Delete the brand with this key."""
         with self._tx(deletes=True) as conn:
             self._brand_row(conn, scope, brand_id)
+            self._drop_brand(conn, scope, brand_id)
+
+    @staticmethod
+    def _drop_brand(conn: sqlite3.Connection, scope: Scope, key: str) -> None:
+        """Delete a brand with what a person answered about its suggested words (ADR-067).
+
+        The next brand with this name gets the same key, and it must not inherit the answers.
+        The campaign app keeps them in the same file. The file has no such table if only the
+        command line or the Streamlit app has used it.
+        """
+        owned = (scope.org_id, scope.user_id, key)
+        conn.execute("DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?", owned)
+        if conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'answered_suggestions'"
+        ).fetchone():
             conn.execute(
-                "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
-                (scope.org_id, scope.user_id, brand_id),
+                "DELETE FROM answered_suggestions "
+                "WHERE org_id = ? AND user_id = ? AND brand_id = ?",
+                owned,
             )
 
     @staticmethod

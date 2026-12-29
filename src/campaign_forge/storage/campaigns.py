@@ -38,6 +38,7 @@ from .activity import forget_run, log
 from .audiences import check_audience
 from .database import Database, now
 from .facts import copy_facts
+from .learning import CriticVerdict
 from .listing import select_page
 from .ownership import (
     campaign_runs_of,
@@ -67,6 +68,9 @@ class Output:
 
     name: str
     artifact: Artifact
+    #: What the critic said, and the input it was written for (ADR-067).
+    verdict: CriticVerdict | None = None
+    request_key: str | None = None
 
     @property
     def simulated(self) -> bool:
@@ -237,6 +241,15 @@ class CampaignStore:
                 _owner(scope),
             ).fetchall()
         return {row["brand_id"]: row["uses"] for row in rows}
+
+    def of_brand(self, scope: Scope, brand_id: str) -> dict[str, Campaign]:
+        """The campaigns that use a brand, by their id. Archived ones count too."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM campaigns WHERE org_id = ? AND user_id = ? AND brand_id = ?",
+                (*_owner(scope), brand_id),
+            ).fetchall()
+        return {row["id"]: _campaign(row) for row in rows}
 
     # ------------------------------------------------------------------ #
     # Copying, archiving and deleting a campaign (ADR-054)
@@ -578,6 +591,8 @@ class CampaignStore:
                         run_id=run.run_id,
                         output_id=output.artifact.id,
                         simulated=output.simulated,
+                        verdict=output.verdict,
+                        request_key=output.request_key,
                     )
             (before,) = conn.execute(
                 "SELECT status FROM campaign_runs WHERE run_id = ? AND org_id = ? AND user_id = ?",
@@ -751,6 +766,8 @@ class CampaignStore:
         output_id: str | None = None,
         restored_from: int | None = None,
         note: str = "",
+        verdict: CriticVerdict | None = None,
+        request_key: str | None = None,
     ) -> None:
         (last,) = conn.execute(
             "SELECT coalesce(max(number), 0) FROM content_versions "
@@ -761,8 +778,9 @@ class CampaignStore:
             raise CapacityError(f"This text already has {last} versions, which is the limit.")
         conn.execute(
             "INSERT INTO content_versions (item_id, number, org_id, user_id, artifact_json, "
-            "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at, "
+            "critic, critic_passed, request_key) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 item_id,
                 last + 1,
@@ -776,6 +794,9 @@ class CampaignStore:
                 restored_from,
                 self._database.clean(note),
                 now(),
+                verdict.critic if verdict else None,
+                int(verdict.passed) if verdict else None,
+                request_key,
             ),
         )
 

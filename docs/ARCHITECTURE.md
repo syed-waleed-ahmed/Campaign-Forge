@@ -163,6 +163,8 @@ Each finding is a `TextNote`: a field, the exact words, and what to check. Notes
 
 **Results.** A campaign can have imported performance files (ADR-056). Their rows are stored as they were read, one for each day, channel and text. Everything else is computed when it is asked for: which import counts for a day and channel, sums, rates, targets and comparisons. A missing number stays missing. Links, the calendar and the files for other tools are made from the newest versions in the same way and are not stored (ADR-057).
 
+**Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, and `services/phrases.py` finds words that a person keeps removing from the texts of a brand. `BrandService.ban_term` is the only way from there into a brand. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
+
 ## Orchestration engine
 
 ```mermaid

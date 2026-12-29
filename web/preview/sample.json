@@ -860,6 +860,91 @@
    ],
    "next": null
   },
+  "/learning": {
+   "needed": 10,
+   "writing": [
+    {
+     "agent_id": "ad_copy",
+     "agent": "Ad copy",
+     "prompt_version": "2",
+     "models": [
+      "fake-model"
+     ],
+     "approved": 1,
+     "unchanged": 1,
+     "written_again": 0,
+     "words": 141,
+     "kept": 141,
+     "share": null
+    },
+    {
+     "agent_id": "copywriter",
+     "agent": "Copywriter",
+     "prompt_version": "2",
+     "models": [
+      "fake-model"
+     ],
+     "approved": 1,
+     "unchanged": 1,
+     "written_again": 0,
+     "words": 116,
+     "kept": 116,
+     "share": null
+    },
+    {
+     "agent_id": "email_marketing",
+     "agent": "Email marketing",
+     "prompt_version": "2",
+     "models": [
+      "fake-model"
+     ],
+     "approved": 1,
+     "unchanged": 0,
+     "written_again": 0,
+     "words": 253,
+     "kept": 253,
+     "share": null
+    },
+    {
+     "agent_id": "social_media",
+     "agent": "Social media",
+     "prompt_version": "2",
+     "models": [
+      "fake-model"
+     ],
+     "approved": 1,
+     "unchanged": 1,
+     "written_again": 0,
+     "words": 150,
+     "kept": 150,
+     "share": null
+    }
+   ],
+   "critic": [
+    {
+     "kind": "content.ads@1",
+     "title": "Ads",
+     "texts": 1,
+     "passed_kept": 1,
+     "passed_changed": 0,
+     "failed_kept": 0,
+     "failed_changed": 0,
+     "disagreements": 0,
+     "often": null
+    },
+    {
+     "kind": "content.core_copy@1",
+     "title": "Core copy",
+     "texts": 1,
+     "passed_kept": 1,
+     "passed_changed": 0,
+     "failed_kept": 0,
+     "failed_changed": 0,
+     "disagreements": 0,
+     "often": null
+    }
+   ]
+  },
   "/runs": {
    "runs": [
     {
@@ -2133,6 +2218,11 @@
   "/webhook/deliveries": {
    "items": [],
    "next_before": null
+  },
+  "/brands/ecosip/suggestions": {
+   "edited": 0,
+   "needed": 4,
+   "suggestions": []
   },
   "/campaigns/cmp-702904aa5453/activity": {
    "entries": [

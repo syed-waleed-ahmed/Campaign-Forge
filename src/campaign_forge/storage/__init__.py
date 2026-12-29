@@ -14,6 +14,7 @@ from .campaigns import CampaignExtent, CampaignPage, CampaignRow, CampaignStore,
 from .database import Database
 from .deliveries import DeliveryStore
 from .facts import FactStore
+from .learning import CriticVerdict, LearningStore
 from .migrations import MIGRATIONS, Migration
 from .options import OptionStore
 from .performance import PerformanceStore
@@ -32,9 +33,11 @@ __all__ = [
     "CampaignPage",
     "CampaignRow",
     "CampaignStore",
+    "CriticVerdict",
     "Database",
     "DeliveryStore",
     "FactStore",
+    "LearningStore",
     "Migration",
     "OptionStore",
     "Output",
