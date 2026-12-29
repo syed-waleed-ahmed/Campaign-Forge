@@ -5,12 +5,14 @@ import { createQueryClient } from "./api/queries";
 import { Shell } from "./components/Shell";
 import { Notice, PageTitle } from "./components/ui";
 import { Brief } from "./pages/Brief";
+import { Calendar } from "./pages/Calendar";
 import { CampaignFrame } from "./pages/Campaign";
 import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
+import { Results } from "./pages/Results";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -28,6 +30,8 @@ export const routes: RouteObject[] = [
           { path: "plan", element: <Plan /> },
           { path: "content", element: <ContentList /> },
           { path: "content/:itemId", element: <ContentPage /> },
+          { path: "calendar", element: <Calendar /> },
+          { path: "results", element: <Results /> },
         ],
       },
       { path: "*", element: <NotFound /> },

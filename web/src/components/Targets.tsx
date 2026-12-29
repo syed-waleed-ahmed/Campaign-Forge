@@ -1,0 +1,140 @@
+import { type SubmitEvent, useId, useState } from "react";
+import type { Campaign } from "../api/client";
+import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
+import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
+import { Value } from "./MetricsTable";
+import { Problem, State } from "./ui";
+
+/** Targets that are met by staying under them. The server knows them too. */
+const CEILINGS: Metric[] = ["spend", "cpc", "cpa"];
+
+function stateOf(target: Target) {
+  if (target.state === "no_data") return <State mark="open">No data</State>;
+  if (target.state === "met") {
+    return <State mark="done">{target.at_most ? "Within" : "Reached"}</State>;
+  }
+  return target.at_most ? (
+    <State mark="failed">Over</State>
+  ) : (
+    <State mark="waiting">Not reached</State>
+  );
+}
+
+export function Targets({ campaign, targets }: { campaign: Campaign; targets: Target[] }) {
+  const remove = useChangeResults(campaign.id, (metric: Metric) =>
+    resultsApi.deleteTarget(campaign.id, metric),
+  );
+  return (
+    <>
+      {targets.length > 0 && (
+        <table className="targets">
+          <caption className="hidden">Targets of this campaign</caption>
+          <thead>
+            <tr>
+              <th scope="col">Target</th>
+              <th scope="col">Measured</th>
+              <th scope="col">State</th>
+              <th scope="col">
+                <span className="hidden">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {targets.map((target) => (
+              <tr key={target.metric}>
+                <th scope="row">
+                  {METRICS[target.metric].label}{" "}
+                  <span className="sub">
+                    {target.at_most ? "at most" : "at least"}{" "}
+                    {metricText(target.metric, target.target)}
+                  </span>
+                </th>
+                <td>
+                  <Value>
+                    {target.measured === null ? null : metricText(target.metric, target.measured)}
+                  </Value>
+                </td>
+                <td>{stateOf(target)}</td>
+                <td>
+                  <button
+                    type="button"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(target.metric)}
+                  >
+                    Remove <span className="hidden">{METRICS[target.metric].label}</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {remove.error && <Problem title="The target was not removed" error={remove.error} />}
+      <TargetForm campaign={campaign} />
+    </>
+  );
+}
+
+function TargetForm({ campaign }: { campaign: Campaign }) {
+  const id = useId();
+  const [metric, setMetric] = useState<Metric>("clicks");
+  const [value, setValue] = useState("");
+  const [problem, setProblem] = useState("");
+  const set = useChangeResults(campaign.id, (target: { metric: Metric; value: number }) =>
+    resultsApi.setTarget(campaign.id, target.metric, target.value),
+  );
+  const percent = METRICS[metric].unit === "share";
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    const number = Number(value);
+    if (!(number > 0) || (percent && number > 100)) {
+      setProblem(percent ? "A number above 0, up to 100" : "A number above 0");
+      return;
+    }
+    setProblem("");
+    set.mutate({ metric, value: percent ? number / 100 : number }, { onSuccess: () => setValue("") });
+  };
+  return (
+    <form className="line-form" onSubmit={submit} noValidate>
+      <div className="field">
+        <label htmlFor={`${id}-metric`}>Number</label>
+        <select
+          id={`${id}-metric`}
+          value={metric}
+          onChange={(event) => setMetric(event.target.value as Metric)}
+        >
+          {METRIC_NAMES.map((name) => (
+            <option key={name} value={name}>
+              {METRICS[name].label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-value`}>
+          {CEILINGS.includes(metric) ? "At most" : "At least"}
+          {percent && " (%)"}
+        </label>
+        <input
+          id={`${id}-value`}
+          type="number"
+          min={0}
+          step="any"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${id}-problem` : undefined}
+        />
+      </div>
+      <button type="submit" disabled={set.isPending}>
+        Set the target
+      </button>
+      {problem && (
+        <p className="error" id={`${id}-problem`}>
+          {problem}
+        </p>
+      )}
+      {set.error && <Problem title="The target was not set" error={set.error} />}
+    </form>
+  );
+}

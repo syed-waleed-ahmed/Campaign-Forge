@@ -44,6 +44,8 @@ export function CampaignFrame() {
         {campaign && (
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}
+        {campaign && <NavLink to={`/campaigns/${id}/calendar`}>Calendar</NavLink>}
+        {campaign && <NavLink to={`/campaigns/${id}/results`}>Results</NavLink>}
       </nav>
       {query.error && campaign && (
         <Notice kind="warning" title="This page may be out of date">

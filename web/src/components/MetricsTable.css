@@ -1,0 +1,31 @@
+.wide {
+  overflow-x: auto;
+}
+.metrics {
+  width: max-content;
+  min-width: 100%;
+}
+.metrics :is(th, td) {
+  padding-inline: 0.5rem;
+  text-align: end;
+}
+.metrics thead th {
+  max-width: 6.5rem;
+  vertical-align: bottom;
+}
+/* The name stays while the numbers move under it. */
+.metrics :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: 7rem;
+  max-width: 16rem;
+  padding-inline-start: 0;
+  text-align: start;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.metrics tfoot :is(th, td) {
+  font-weight: 650;
+  border-bottom: 0;
+}

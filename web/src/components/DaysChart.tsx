@@ -1,0 +1,120 @@
+import { useId, useState } from "react";
+import type { Metrics } from "../api/results";
+import { MEASURES, METRICS, dayText, daysBetween, metricText } from "../lib/metrics";
+import { MetricsTable } from "./MetricsTable";
+import "./DaysChart.css";
+
+type Measure = (typeof MEASURES)[number];
+
+/** How one number went from day to day. A day that no file has leaves a gap in the line. */
+export function DaysChart({ days }: { days: Metrics[] }) {
+  const id = useId();
+  const measured = MEASURES.filter((name) => days.some((day) => day[name] !== null));
+  const [wanted, setWanted] = useState<Measure>("clicks");
+  const [pointed, setPointed] = useState<number | null>(null);
+  const measure = measured.includes(wanted) ? wanted : (measured[0] ?? "clicks");
+
+  const first = days[0]?.name ?? "";
+  const last = days[days.length - 1]?.name ?? "";
+  const span = Math.max(daysBetween(first, last), 1);
+  const points = days.flatMap((day) => {
+    const value = day[measure];
+    return value === null ? [] : [{ day: day.name, at: daysBetween(first, day.name), value }];
+  });
+  const top = ceiling(Math.max(...points.map((point) => point.value), 0));
+  const x = (at: number) => (at / span) * 1000;
+  const y = (value: number) => 100 - (value / top) * 100;
+
+  let line = "";
+  points.forEach((point, index) => {
+    const follows = points[index - 1]?.at === point.at - 1;
+    // A day on its own is a line to itself. Its round ends make it a dot.
+    const next = points[index + 1]?.at === point.at + 1;
+    line += `${follows ? "L" : "M"}${x(point.at)} ${y(point.value)}`;
+    if (!follows && !next) line += "h0";
+  });
+
+  const reach = points.map((point) => point.value);
+  const label = METRICS[measure].label;
+  const said = `${label} from ${dayText(first)} to ${dayText(last)}: between ${metricText(measure, Math.min(...reach))} and ${metricText(measure, Math.max(...reach))} on a day.`;
+  const at = pointed === null ? undefined : points[pointed];
+
+  return (
+    <figure className="days">
+      <figcaption>
+        <label htmlFor={id}>Day by day:</label>{" "}
+        <select id={id} value={measure} onChange={(event) => setWanted(event.target.value as Measure)}>
+          {measured.map((name) => (
+            <option key={name} value={name}>
+              {METRICS[name].label}
+            </option>
+          ))}
+        </select>
+      </figcaption>
+      <div className="plot">
+        <div className="scale" aria-hidden="true">
+          <span>{metricText(measure, top)}</span>
+          <span>0</span>
+        </div>
+        <div
+          className="area"
+          onPointerMove={(event) => {
+            const frame = event.currentTarget.getBoundingClientRect();
+            setPointed(nearest(points, ((event.clientX - frame.left) / frame.width) * span));
+          }}
+          onPointerLeave={() => setPointed(null)}
+        >
+          <svg
+            role="img"
+            aria-label={`${said} Every day is in the table below.`}
+            viewBox="0 0 1000 100"
+            preserveAspectRatio="none"
+          >
+            <path className="grid" d="M0 0H1000M0 50H1000M0 100H1000" />
+            <path className="line" d={line} />
+            {at && <path className="dot" d={`M${x(at.at)} ${y(at.value)}h0`} />}
+          </svg>
+          {at && (
+            <>
+              <span className="cross" style={{ insetInlineStart: `${x(at.at) / 10}%` }} />
+              <span
+                className={at.at > span / 2 ? "tip tip-before" : "tip"}
+                style={{ insetInlineStart: `${x(at.at) / 10}%` }}
+              >
+                {dayText(at.day)}: <strong>{metricText(measure, at.value)}</strong>
+              </span>
+            </>
+          )}
+        </div>
+        <div className="ends" aria-hidden="true">
+          <span>{dayText(first)}</span>
+          <span>{dayText(last)}</span>
+        </div>
+      </div>
+      <details>
+        <summary>Every day as a table</summary>
+        <MetricsTable
+          label="Results by day"
+          first="Day"
+          rows={days.map((day) => ({ key: day.name, name: dayText(day.name), metrics: day }))}
+        />
+      </details>
+    </figure>
+  );
+}
+
+/** The next round number: 1, 2 or 5 with zeros. */
+export function ceiling(value: number): number {
+  if (value <= 0) return 1;
+  const size = 10 ** Math.floor(Math.log10(value));
+  return ([1, 2, 5].find((step) => step * size >= value) ?? 10) * size;
+}
+
+function nearest(points: { at: number }[], at: number): number | null {
+  let best: number | null = null;
+  points.forEach((point, index) => {
+    const known = best === null ? undefined : points[best];
+    if (!known || Math.abs(point.at - at) < Math.abs(known.at - at)) best = index;
+  });
+  return best;
+}
