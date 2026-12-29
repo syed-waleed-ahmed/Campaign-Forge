@@ -63,11 +63,13 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   const content = useContent(campaign.id, item.id, shown);
   const versions = useVersions(campaign.id, item.id, newest);
   const store = useStoreContent(campaign.id);
+  const { heading, news, tell } = useNews();
   const restore = useMutation({
     mutationFn: (number: number) => api.restore(campaign.id, item.id, number, newest),
-    onSuccess: (restored) => {
+    onSuccess: (restored, number) => {
       store(restored);
       setSearch({});
+      tell(`Version ${number} is restored as version ${restored.version.number}.`);
     },
   });
 
@@ -93,6 +95,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         draft={draft}
         setDraft={setDraft}
         store={store}
+        tell={tell}
       />
     ) : (
       <>
@@ -139,12 +142,15 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   return (
     <>
       <div className="heading">
-        <h2>
+        <h2 ref={heading} tabIndex={-1}>
           {item.title} {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
           {item.simulated && <Tag>Simulated</Tag>}
         </h2>
         <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
       </div>
+      <p className="hidden" role="status">
+        {news}
+      </p>
       <div className="workspace">
         <div>
           {compared === null ? (
@@ -176,6 +182,19 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       </LeaveGuard>
     </>
   );
+}
+
+/**
+ * Says what has just happened to someone who does not see it. If the button that did it is
+ * gone, the focus goes to the heading and not back to the top of the page.
+ */
+function useNews() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [news, tell] = useState("");
+  useEffect(() => {
+    if (news && document.activeElement === document.body) heading.current?.focus();
+  }, [news]);
+  return { heading, news, tell };
 }
 
 /** The number of a version in the address, if there is such a version. */
@@ -257,6 +276,7 @@ function EmailWorkspace({
   draft,
   setDraft,
   store,
+  tell,
 }: {
   campaign: string;
   item: ContentSummary;
@@ -264,6 +284,7 @@ function EmailWorkspace({
   draft: Draft | null;
   setDraft: (draft: Draft | null | ((current: Draft | null) => Draft | null)) => void;
   store: (content: Content) => void;
+  tell: (news: string) => void;
 }) {
   const client = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
@@ -282,6 +303,7 @@ function EmailWorkspace({
       api.edit(campaign, item.id, { base_version: base, data, note: note.trim() }),
     onSuccess: (content, sent) => {
       store(content);
+      tell(`Saved as version ${content.version.number}.`);
       setNote("");
       setRefused({});
       // What was typed while the request was on its way is a change to the new version.
@@ -317,6 +339,7 @@ function EmailWorkspace({
     setDraft(null);
     setRefused({});
     save.reset();
+    tell("Your changes are dropped.");
   };
 
   const places = Object.keys(problems);
@@ -331,7 +354,7 @@ function EmailWorkspace({
       noValidate
     >
       <p className="hint">
-        Version {newest}. {originLabel(saved.version)}, {moment(saved.version.created_at)}.
+        Version {saved.version.number}. {originLabel(saved.version)}, {moment(saved.version.created_at)}.
       </p>
       {outrun && (
         <Notice
@@ -364,6 +387,7 @@ function EmailWorkspace({
         problems={problems}
         onChange={(value, place) => {
           setRefused((current) => withoutProblem(current, place));
+          tell("");
           // The version on the page: a newer one may be known already, but not loaded yet.
           const base = draft?.base ?? saved.version.number;
           const undone = base === newest && JSON.stringify(value) === JSON.stringify(saved.data);

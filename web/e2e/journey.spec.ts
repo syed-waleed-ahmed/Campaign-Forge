@@ -184,11 +184,15 @@ test("an email is edited, compared, restored and exported", async ({ page, serve
   await expect(page.locator("ins")).toContainText(["blue and underlined", /Cold water/]);
   await expect(page.getByRole("heading", { name: "Email 1, subject" })).toBeVisible();
   await check(page);
+  await page.getByRole("link", { name: "Close" }).click();
+  await expect(subject(page)).toHaveValue("Cold water until the evening");
 
   await page.getByRole("link", { name: "Version 1", exact: true }).click();
   await page.getByRole("button", { name: "Restore this version" }).click();
   await expect(saved(page, 3)).toBeVisible();
   await expect(subject(page)).toHaveValue(first);
+  // The button is gone, but the focus is not lost.
+  await expect(page.getByRole("heading", { name: "Email sequence" })).toBeFocused();
 
   // Everything is still there after a restart, and the session too.
   await restart(server);
@@ -226,6 +230,10 @@ test("an edit of an older version is not lost and overwrites nothing", async ({
   await expect(page.getByText("Version 2 was saved after you started")).toBeVisible();
   await expect(subject(page)).toHaveValue("From this window");
   await check(page);
+  await page.getByRole("link", { name: "Read version 2" }).click();
+  await expect(page.getByRole("article")).toContainText("From the other window");
+  await page.getByRole("link", { name: "Back to your changes" }).click();
+  await expect(subject(page)).toHaveValue("From this window");
   await page.getByRole("button", { name: "Save mine as version 3" }).click();
   await expect(saved(page, 3)).toBeVisible();
   await expect(saved(page, 2)).toBeVisible();
