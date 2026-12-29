@@ -19,6 +19,9 @@
 :is(th, td).number {
   text-align: end;
 }
+td.number {
+  white-space: nowrap;
+}
 .runs .sub.narrow,
 .run-steps .sub.narrow {
   display: none;
@@ -51,7 +54,7 @@
 .run-steps :is(th, td) {
   vertical-align: baseline;
 }
-.run-steps .number {
+.run-steps th.number {
   white-space: nowrap;
 }
 .run-steps .sub {
