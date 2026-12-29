@@ -559,6 +559,20 @@ def test_a_proposal_for_a_text_that_the_new_type_does_not_have(
     assert _ask(platform, view).turn.state is TurnState.ANSWERED
 
 
+def test_a_proposal_to_write_says_that_the_brand_was_deleted(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BrandProfile(name="Eco", voice="Calm")).brand
+    view = _generated(platform)
+    platform.campaigns.update(ME, view.campaign.id, revision=1, brand_id=brand.id)
+    _script(platform, {"action": "generate_text", "text": "email"})
+    (proposal,) = _ask(platform, view).proposals
+    assert proposal.outdated is None
+    platform.brands.delete(ME, brand.id)
+    outdated = _last(platform, view).proposals[0].outdated
+    assert outdated is not None and "brand of this campaign was deleted" in outdated
+    with pytest.raises(ConflictError, match="brand of this campaign was deleted"):
+        _apply(platform, view, proposal)
+
+
 def test_generating_is_refused_when_the_plan_costs_something_else(platform: Platform) -> None:
     view = _generated(platform, "ecommerce-campaign")
     _script(platform, {"action": "generate_text", "text": "email"})
