@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from ..domain.brand import BrandProfile
 from ..domain.campaign import Campaign
 from ..domain.scope import Scope
-from ..exceptions import EditProblem, InvalidEditError, MemoryNotFoundError
+from ..exceptions import ConflictError, EditProblem, InvalidEditError, MemoryNotFoundError
 from ..memory.base import MemoryStore, StoredBrand
 from ..storage import CampaignStore
 
@@ -98,6 +98,16 @@ def brand_digests(memory: MemoryStore, scope: Scope) -> dict[str, str]:
 def digests_of(brand: StoredBrand | None) -> dict[str, str]:
     """The same for one brand, or for none."""
     return {brand.id: brand.profile.fingerprint()} if brand else {}
+
+
+def check_brand(campaign: Campaign, brand: StoredBrand | None) -> None:
+    """
+    Raises:
+        ConflictError: if the campaign follows a brand that was deleted. A text would follow
+            none then, without anybody having decided that.
+    """
+    if brand is None and campaign.brand_id is not None:
+        raise ConflictError("The brand of this campaign was deleted. Choose another one, or none.")
 
 
 def brand_of(memory: MemoryStore, scope: Scope, campaign: Campaign) -> StoredBrand | None:

@@ -112,7 +112,7 @@ export function Delete({
   );
 }
 
-function parts({ texts, versions, runs, imports }: Extent) {
+function parts({ texts, versions, runs, imports, messages }: Extent) {
   return [
     "the brief",
     ...(texts > 0
@@ -120,5 +120,6 @@ function parts({ texts, versions, runs, imports }: Extent) {
       : []),
     ...(runs > 0 ? [`the ${runs === 1 ? "record of its run" : `records of ${runs} runs`}`] : []),
     ...(imports > 0 ? [`${count(imports, "import")} of results`] : []),
+    ...(messages > 0 ? [`${count(messages, "message")} to the assistant`] : []),
   ];
 }

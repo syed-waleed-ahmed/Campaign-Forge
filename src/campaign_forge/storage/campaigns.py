@@ -12,6 +12,7 @@ import sqlite3
 import uuid
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import ValidationError
 
@@ -52,6 +53,8 @@ _STOPPED = frozenset({"completed", "failed", "cancelled", "paused"})
 _LOGGED_AS = {
     VersionOrigin.RESTORED: ActivityKind.TEXT_RESTORED,
     VersionOrigin.CORRECTED: ActivityKind.TEXT_CORRECTED,
+    VersionOrigin.REFINED: ActivityKind.TEXT_REFINED,
+    VersionOrigin.VARIATION: ActivityKind.TEXT_PICKED,
 }
 
 
@@ -67,8 +70,7 @@ class Output:
 
     @property
     def simulated(self) -> bool:
-        """Whether the offline demo wrote it and not a model."""
-        return self.artifact.produced_by.provider == "fake"
+        return is_simulated(self.artifact)
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,8 @@ class CampaignExtent:
     runs: int
     #: Files with results.
     imports: int
+    #: Questions to the assistant.
+    messages: int
 
 
 class CampaignStore:
@@ -336,13 +340,16 @@ class CampaignStore:
                 "(SELECT id FROM content_items WHERE campaign_id = ?)",
                 (*_owner(scope), campaign_id),
             ).fetchone()
-            (imports,) = conn.execute(
-                "SELECT count(*) FROM performance_imports "
-                "WHERE org_id = ? AND user_id = ? AND campaign_id = ?",
-                (*_owner(scope), campaign_id),
-            ).fetchone()
+            imports, messages = (
+                conn.execute(
+                    f"SELECT count(*) FROM {table} "
+                    "WHERE org_id = ? AND user_id = ? AND campaign_id = ?",
+                    (*_owner(scope), campaign_id),
+                ).fetchone()[0]
+                for table in ("performance_imports", "assistant_turns")
+            )
             runs = campaign_runs_of(conn, scope, campaign_id)
-        return CampaignExtent(texts, versions, len(runs), imports)
+        return CampaignExtent(texts, versions, len(runs), imports, messages)
 
     def runs_of(self, scope: Scope, campaign_id: str) -> set[str]:
         """The id of every run that worked for the campaign."""
@@ -421,10 +428,12 @@ class CampaignStore:
         revision: int,
         status: str,
         brands: Mapping[str, str] | None = None,
+        change_of: str | None = None,
     ) -> CampaignRun:
         """Record the run that is about to start, so its results are found after a crash.
 
         ``brands`` has the digest of the campaign's brand by its key, if it has one.
+        ``change_of``: the run changes this text on request, and does not generate (ADR-061).
 
         Raises:
             ConflictError: if the campaign changed since ``revision``, or its last run is
@@ -438,7 +447,8 @@ class CampaignStore:
                 raise ConflictError("This campaign has a run that is not over yet.")
             conn.execute(
                 "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
-                "brief_json, status, settled, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                "brief_json, status, settled, started_at, one_text) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
                 (
                     run_id,
                     *_owner(scope),
@@ -447,13 +457,14 @@ class CampaignStore:
                     row["brief_json"],
                     status,
                     now(),
+                    int(change_of is not None),
                 ),
             )
             conn.execute(
                 "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
                 (now(), campaign_id, *_owner(scope)),
             )
-            entry = ActivityEntry(kind=ActivityKind.RUN_STARTED, run_id=run_id)
+            entry = ActivityEntry(kind=ActivityKind.RUN_STARTED, run_id=run_id, item_id=change_of)
             self._log(conn, scope, campaign_id, entry)
             return self._latest_runs(conn, scope, [campaign_id])[campaign_id]
 
@@ -497,13 +508,16 @@ class CampaignStore:
         with self._database.read() as conn:
             return self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
 
-    def runs(self, scope: Scope, campaign_id: str, *, limit: int = -1) -> list[CampaignRun]:
-        """The runs of a campaign, newest first."""
+    def runs(
+        self, scope: Scope, campaign_id: str, *, limit: int = -1, one_text: bool = True
+    ) -> list[CampaignRun]:
+        """The runs of a campaign, newest first. ``one_text=False``: only those that generated."""
         with self._database.read() as conn:
             rows = conn.execute(
                 "SELECT * FROM campaign_runs WHERE org_id = ? AND user_id = ? "
-                "AND campaign_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?",
-                (*_owner(scope), campaign_id, limit),
+                "AND campaign_id = ? AND one_text <= ? "
+                "ORDER BY started_at DESC, rowid DESC LIMIT ?",
+                (*_owner(scope), campaign_id, int(one_text), limit),
             ).fetchall()
         return [_run(row) for row in rows]
 
@@ -650,17 +664,29 @@ class CampaignStore:
         source: ContentVersion,
         note: str = "",
         run_id: str | None = None,
+        output: Artifact | None = None,
+        by: Literal["person", "program"] = "person",
     ) -> ContentVersion:
         """Append a version that a person made from ``source`` when ``base`` was the newest.
 
         It keeps what holds for the source: the brief it answers, and whether it is simulated.
-        ``run_id`` is set if a run brought ``source`` back and not a person.
+        ``run_id`` is set if a run did it and not a person alone: it brought ``source`` back, or
+        wrote ``output``. An output becomes a version only once, so repeating the call returns
+        that version. ``by`` is ``program`` if the version came at the end of a run.
 
         Raises:
             ConflictError: if ``base`` is not the newest version any more.
         """
         with self._database.write() as conn:
             self._item_row(conn, scope, item.campaign_id, item.id)
+            if output is not None:
+                known = conn.execute(
+                    "SELECT * FROM content_versions "
+                    "WHERE item_id = ? AND output_id = ? AND org_id = ? AND user_id = ?",
+                    (item.id, output.id, *_owner(scope)),
+                ).fetchone()
+                if known is not None:
+                    return _version(known)
             newest = self._newest(conn, scope, item.id).number
             if newest != base:
                 raise stale_version(newest, base)
@@ -671,10 +697,11 @@ class CampaignStore:
                 artifact,
                 origin=origin,
                 brief_digest=source.brief_digest,
-                simulated=source.simulated,
+                simulated=source.simulated or (output is not None and is_simulated(output)),
+                run_id=run_id,
+                output_id=output.id if output is not None else None,
                 restored_from=source.number if origin is VersionOrigin.RESTORED else None,
                 note=note,
-                run_id=run_id,
             )
             conn.execute(
                 "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
@@ -682,7 +709,7 @@ class CampaignStore:
             )
             entry = ActivityEntry(
                 kind=_LOGGED_AS.get(origin, ActivityKind.TEXT_EDITED),
-                by="person" if run_id is None else "program",
+                by=by,
                 run_id=run_id,
                 item_id=item.id,
                 version=newest + 1,
@@ -829,6 +856,11 @@ class CampaignStore:
                 "A field with a key or password in it is too long. Remove the key."
             ) from None
         return json.dumps(clean)
+
+
+def is_simulated(artifact: Artifact) -> bool:
+    """Whether the offline demo wrote it and not a model."""
+    return artifact.produced_by.provider == "fake"
 
 
 def _owner(scope: Scope) -> tuple[str, str]:

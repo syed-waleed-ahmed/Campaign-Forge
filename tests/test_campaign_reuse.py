@@ -23,7 +23,8 @@ from campaign_forge.orchestration import RunRecord
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
-from campaign_forge.services.campaigns import CampaignPlan, CampaignView
+from campaign_forge.services.campaigns import CampaignPlan, CampaignView, Content
+from campaign_forge.services.reuse import EARLIER_RUNS
 
 from .test_campaigns import BRIEF, ME, OTHER, _fail, _generate, _new, _platform, _versions
 from .test_reuse import AFTER_CHANNELS, OLD_RUN
@@ -276,6 +277,71 @@ def _watch(platform: Platform) -> list[str]:
 
     platform.engine.router.add_provider("fake", FakeProvider(respond))
     return prompts
+
+
+def _copy(view: CampaignView) -> Content:
+    (copy,) = (c for c in view.content if c.item.name == "copy")
+    return copy
+
+
+@pytest.mark.parametrize("way", ["a change", "an option"])
+def test_later_steps_read_what_a_person_asked_for(platform: Platform, full: str, way: str) -> None:
+    """A model wrote these words, but a person wanted them, as with an edit (ADR-061)."""
+    words = "Cold until the last lesson"
+    answer = {"item": words, "options": [words]}
+    platform.engine.router.add_provider("fake", FakeProvider(lambda _: json.dumps(answer)))
+    copy = _copy(platform.campaigns.view(ME, full))
+    if way == "a change":
+        platform.refine.refine(
+            ME, full, copy.item.id, base=1, part="tagline", instruction="Say how long"
+        )
+    else:
+        platform.refine.offer(ME, full, copy.item.id, base=1, part="tagline")
+        (offer,) = platform.refine.about(ME, full, copy.item.id).offers
+        platform.refine.pick(ME, full, copy.item.id, offer.options.id, option=0, base=1)
+    copy = _copy(platform.campaigns.view(ME, full))
+    assert copy.version.number == 2 and copy.version.artifact.data["tagline"] == words
+
+    plan = platform.campaigns.plan(ME, full)
+    # As after an edit: the copy stays, and what was made from it is written again.
+    assert _steps(plan) == {"ads", "social", "email", "visuals", "report"}
+    assert [step.id for step in plan.steps if step.edited] == ["copy"]
+    asked = _watch(platform)
+    view = _generate(platform, full, expected_calls=plan.expected_calls)
+    assert _calls(view) == plan.expected_calls
+    assert _versions(view)["copy"] == 2
+    assert words in "\n".join(asked)
+    assert platform.campaigns.plan(ME, full).up_to_date
+
+
+def test_a_change_of_a_text_is_never_taken_for_a_generation(platform: Platform, full: str) -> None:
+    """However many there are: the last generation is still what the next one builds on."""
+    generation = _record(platform.campaigns.view(ME, full)).run_id
+    for number in range(EARLIER_RUNS + 1):
+        email = next(c for c in platform.campaigns.view(ME, full).content if c.item.name == "email")
+        words = json.dumps({"item": f"Subject {number}"})
+        platform.engine.router.add_provider("fake", FakeProvider(lambda _, words=words: words))
+        platform.refine.refine(
+            ME,
+            full,
+            email.item.id,
+            base=email.version.number,
+            part="emails.0.subject",
+            instruction="Another subject",
+        )
+    platform.engine.router.add_provider("fake", FakeProvider(offline_responder))
+    view = platform.campaigns.view(ME, full)
+    assert _versions(view)["email"] == EARLIER_RUNS + 2
+    assert _record(view).run_id != generation
+    plan = platform.campaigns.plan(ME, full)
+    # Only the report reads the emails, and it is no text of the campaign.
+    assert _steps(plan) == {"report"}
+    assert {s.taken_from.id for s in plan.steps if s.taken_from} == {generation}
+    # One of these emails again: the emails of a generation, not the changed subject.
+    asked = _watch(platform)
+    view = _generate(platform, full, only="email")
+    assert _calls(view) == 1 and "Subject 10" not in "\n".join(asked)
+    assert _versions(view)["email"] == EARLIER_RUNS + 3
 
 
 def test_an_edit_that_is_taken_back_changes_nothing(platform: Platform, full: str) -> None:

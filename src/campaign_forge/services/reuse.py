@@ -30,13 +30,12 @@ from ..orchestration.definition import WorkflowDefinition, parse_ref
 from ..orchestration.reuse import Reuse, comparable
 from ..orchestration.state import RunRecord
 from ..storage import CampaignStore
-from .brands import brand_of, digests_of
+from .brands import brand_of, check_brand, digests_of
 from .runs import RunService
 
 #: Every run holds what it took over, so the last one is enough for most changes. The ones
 #: before it are for a person who goes back to an earlier brief.
 EARLIER_RUNS = 10
-_BRAND_IS_GONE = "The brand of this campaign was deleted. Choose another one, or none."
 
 _log = get_logger("campaigns")
 
@@ -97,10 +96,9 @@ class EarlierRuns:
             raise ConfigurationError("Choose everything again or one text again, not both.")
         inputs: dict[str, BaseModel | Artifact] = {"brief": campaign.brief.brief()}
         brand = brand_of(self._runs.memory, scope, campaign)
+        check_brand(campaign, brand)
         if brand is not None:
             inputs["brand"] = brand.profile
-        elif campaign.brand_id is not None:
-            raise ConflictError(_BRAND_IS_GONE)
         brands = digests_of(brand)
         engine = self._runs.engine
         step = None if only is None else _step_of(definition, only)
@@ -138,13 +136,16 @@ class EarlierRuns:
                     origin=VersionOrigin.RESTORED,
                     source=text.version,
                     run_id=run_id,
+                    by="program",
                 )
             except ConflictError:  # a person was faster, and their version stays the newest
                 _log.info("a newer version of %s was kept", text.item.name)
 
     def _records(self, scope: Scope, campaign_id: str) -> list[RunRecord]:
         records = []
-        for run in self._store.runs(scope, campaign_id, limit=EARLIER_RUNS):
+        # A run for one text holds no step of the workflow. Its result is a version of the
+        # text by now, and comes in with ``edits`` like one that a person wrote (ADR-061).
+        for run in self._store.runs(scope, campaign_id, limit=EARLIER_RUNS, one_text=False):
             try:
                 record = self._runs.record(run.run_id, scope=scope)
             except RunStoreError as exc:  # its steps run again; the plan says so

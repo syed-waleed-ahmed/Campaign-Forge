@@ -177,6 +177,10 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         BrandCheckStore(platform._database).add(
             scope, campaign.id, f"run-{scope.user_id}", after=None
         )
+        part = platform.refine.about(scope, campaign.id, text.item.id).parts[0]
+        platform.refine.offer(scope, campaign.id, text.item.id, base=text.newest, part=part)
+        platform.assistant.ask(scope, campaign.id, "Change the tone to calm")
+        assert platform.runs.wait(30) and platform.assistant.runs.wait(30)
         platform.webhooks.send(scope, campaign.id, text.item.id, text.newest)
         report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
         platform.results.add(scope, campaign.id, report, name="week.csv")

@@ -26,6 +26,9 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "performance_imports",
     "campaign_measurement",
     "webhook_deliveries",
+    "text_options",
+    "assistant_turns",
+    "assistant_proposals",
 )
 #: What belongs to the tenant as a whole.
 TENANT_TABLES: tuple[str, ...] = (
@@ -35,6 +38,8 @@ TENANT_TABLES: tuple[str, ...] = (
     "custom_workflows",
 )
 
+#: Tables that name a run which is in no store and goes with its answer (ADR-062).
+_RUNS_IN_MEMORY = frozenset({"assistant_turns"})
 #: How the rows of a campaign are found in a table without a ``campaign_id``.
 _FOUND_THROUGH = {
     "content_versions": "item_id IN (SELECT id FROM content_items WHERE campaign_id = ?)",
@@ -47,10 +52,11 @@ def _rows_of(table: str) -> str:
 
 
 def campaign_runs_of(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> set[str]:
-    """The id of every run that any table notes for the campaign."""
+    """The id of every run that any table notes for the campaign, if it has a record."""
     return {
         row["run_id"]
         for table in _tables_with(conn, "run_id")
+        if table not in _RUNS_IN_MEMORY
         for row in conn.execute(
             f"SELECT DISTINCT run_id FROM {_rows_of(table)} AND run_id IS NOT NULL",
             (scope.org_id, scope.user_id, campaign_id),

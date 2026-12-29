@@ -35,6 +35,7 @@ class CampaignExtentInfo(BaseModel):
     versions: int
     runs: int
     imports: int = Field(description="Imported files with results.")
+    messages: int = Field(description="Messages to the assistant.")
 
 
 class AttentionInfo(BaseModel):

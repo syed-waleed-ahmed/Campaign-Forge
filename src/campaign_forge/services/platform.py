@@ -33,17 +33,20 @@ from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import (
+    AssistantStore,
     AudienceStore,
     BrandCheckStore,
     CampaignStore,
     Database,
     DeliveryStore,
+    OptionStore,
     PerformanceStore,
     SessionStore,
     WorkflowStore,
 )
 from ..storage.run_links import RunLinks
 from ..tools.fetch import PageReader, SafeFetcher
+from .assistant import AssistantService
 from .audiences import AudienceService
 from .brand_check import BrandChecker
 from .brand_draft import BrandDrafter
@@ -57,6 +60,7 @@ from .locks import RunLocks
 from .manage import CampaignManager
 from .plans import customize, tighten
 from .publishing import PublishingService
+from .refine import RefineService
 from .results import ResultsService
 from .reviews import ReviewService
 from .run_views import RunViews
@@ -133,6 +137,7 @@ class Platform:
             )
             memory = self._own_memory
         self.memory = memory
+        locks = RunLocks.beside(settings.memory_db)
         self.runs = RunService(
             self.engine,
             memory,
@@ -140,7 +145,7 @@ class Platform:
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
             secrets=settings.secret_values(),
-            locks=RunLocks.beside(settings.memory_db),
+            locks=locks,
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         store = self._campaign_store = CampaignStore(self._database)
@@ -160,11 +165,31 @@ class Platform:
         self.brand_drafts = BrandDrafter(self.runs, pages)
         self.brand_checks = BrandChecker(BrandCheckStore(self._database), self.campaigns, self.runs)
         self.manager = CampaignManager(store, self.campaigns, self.runs)
+        self.refine = RefineService(self.campaigns, store, OptionStore(self._database), self.runs)
+        self.assistant = AssistantService(
+            self.campaigns,
+            self.facts,
+            self.results,
+            self.refine,
+            AssistantStore(self._database),
+            self.engine,
+            lambda engine: RunService(
+                engine,
+                memory,
+                background=background,
+                history=False,
+                max_active=settings.api_max_active_runs,
+                secrets=settings.secret_values(),
+                locks=locks,
+            ),
+        )
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
         self.strategy = StrategyService(self.campaigns, self.runs, store)
-        self.installation = Installation(settings, self.engine.router, self.engine.registry)
+        self.installation = Installation(
+            settings, self.engine.router, self.engine.registry, self.assistant.runs.engine.registry
+        )
 
     @property
     def simulated(self) -> bool:
@@ -346,6 +371,7 @@ class Platform:
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
+        self.assistant.runs.wait(timeout)
         self.webhooks.close(timeout)
         self._database.close()
         if self._own_memory is not None:

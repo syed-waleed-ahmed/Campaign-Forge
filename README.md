@@ -225,7 +225,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
 | Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
-| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer` |
+| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
 | Analytics | `performance_analyst`, `experiment_designer`, `cro_advisor` |
@@ -402,7 +402,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ### Campaign app
 
-Create a campaign, give it a brand or a saved audience, approve its plan, edit the texts and compare versions. A fact sheet finds prices, percentages, dates and words such as "leak-proof" that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. The app needs a build, once, with Node.js 22.22 or newer:
+Create a campaign, give it a brand or a saved audience, approve its plan, edit the texts or ask for a change of one, and compare versions. A fact sheet finds prices, percentages, dates and words such as "leak-proof" that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. An assistant answers questions about the campaign and proposes changes that you apply. The app needs a build, once, with Node.js 22.22 or newer:
 
 ```bash
 cd web && npm ci && npm run build && cd ..

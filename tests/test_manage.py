@@ -35,9 +35,18 @@ from campaign_forge.exceptions import (
 from campaign_forge.models import MAX_NAME_LEN
 from campaign_forge.orchestration import RunStatus
 from campaign_forge.providers import FakeProvider
+from campaign_forge.providers.base import CompletionRequest
 from campaign_forge.services import Platform
+from campaign_forge.services.campaigns import Content
 from campaign_forge.services.locks import RunLocks
-from campaign_forge.storage import MIGRATIONS, ActivityStore, CampaignStore, Database, Output
+from campaign_forge.storage import (
+    MIGRATIONS,
+    ActivityStore,
+    AssistantStore,
+    CampaignStore,
+    Database,
+    Output,
+)
 from campaign_forge.storage import campaigns as campaigns_module
 from campaign_forge.storage import database as database_module
 from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
@@ -443,7 +452,7 @@ def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Pla
     other = _generate(platform, kept)
     assert _taken_from(platform, other) == set()
     assert platform.manager.extent(ME, gone) == campaigns_module.CampaignExtent(
-        texts=2, versions=4, runs=2, imports=0
+        texts=2, versions=4, runs=2, imports=0, messages=0
     )
     assert len(platform.memory.list_documents(ME, kind="campaign")) == 3
     platform.manager.delete(ME, gone)
@@ -454,6 +463,47 @@ def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Pla
     assert platform.campaigns.view(ME, kept).content
     with pytest.raises(NotFoundError):
         platform.campaigns.view(ME, gone)
+
+
+def test_a_deleted_campaign_takes_its_requests_and_its_conversation_along(
+    platform: Platform,
+) -> None:
+    gone = _new(platform)
+    _generate(platform, gone)
+    email = _email(platform, gone)
+    platform.refine.refine(ME, gone, email.item.id, base=1, part="", instruction="Shorter")
+    platform.assistant.ask(ME, gone, "Is it good?")
+    # An answer is written by a run too, but that is not kept, so it is not counted as one.
+    assert platform.manager.extent(ME, gone) == campaigns_module.CampaignExtent(
+        texts=2, versions=3, runs=2, imports=0, messages=1
+    )
+    platform.manager.delete(ME, gone)
+    assert platform.run_views.page(ME, limit=9).lines == []
+    with platform._database.read() as conn:
+        for table in CAMPAIGN_TABLES:
+            assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table
+
+
+def test_a_campaign_can_be_deleted_while_the_assistant_answers(tmp_path: Path) -> None:
+    live = _platform(tmp_path, background=True)
+    with contextlib.closing(live):
+        campaign_id = _new(live)
+        go = threading.Event()
+
+        def respond(request: CompletionRequest) -> str:
+            assert go.wait(30)
+            return offline_responder(request)
+
+        live.engine.router.add_provider("fake", FakeProvider(respond))
+        live.assistant.ask(ME, campaign_id, "Change the tone to calm")
+        live.manager.delete(ME, campaign_id)
+        go.set()
+        assert live.assistant.runs.wait(30)
+        store = AssistantStore(live._database)
+        with pytest.raises(NotFoundError):  # one that was sent at that moment
+            store.ask(ME, campaign_id, question="Late", about=None, run_id="run-late")
+        assert store.turns(ME, campaign_id, limit=9) == ([], 0)
+        assert store.proposals(ME, campaign_id) == []
 
 
 def _taken_from(platform: Platform, run_id: str) -> set[str]:
@@ -572,6 +622,35 @@ def test_a_copy_has_the_facts_but_no_decision_and_no_date(platform: Platform) ->
     # The facts go on alone too.
     platform.facts.remove(ME, copy.id, line.fact.id, revision=1)
     assert len(platform.facts.view(ME, source).lines) == 1
+
+
+def test_a_copy_has_no_conversation_and_nothing_that_waits(platform: Platform) -> None:
+    source = _new(platform)
+    _generate(platform, source)
+    email = _email(platform, source)
+    platform.refine.offer(ME, source, email.item.id, base=1, part="emails.0.subject")
+    platform.refine.refine(ME, source, email.item.id, base=1, part="", instruction="Shorter")
+    platform.assistant.ask(ME, source, "Change the tone to calm")
+    assert platform.assistant.conversation(ME, source).turns[0].proposals
+    assert platform.refine.about(ME, source, email.item.id).offers
+
+    copy = platform.manager.duplicate(ME, source, texts=True).id
+    copied = _email(platform, copy)
+    assert copied.version.artifact.data == _email(platform, source).version.artifact.data
+    assert copied.newest == 1 and platform.campaigns.view(ME, copy).run is None
+    assert platform.assistant.conversation(ME, copy).turns == ()
+    about = platform.refine.about(ME, copy, copied.item.id)
+    assert (about.offers, about.outcome) == ((), None)
+    # Its writer has not run in this campaign, so nothing can be asked of it yet.
+    assert about.refused is not None and "copy from another campaign" in about.refused
+    assert "change_of" not in str(platform.campaigns.plan(ME, copy))
+    _generate(platform, copy)
+    assert platform.refine.about(ME, copy, copied.item.id).refused is None
+
+
+def _email(platform: Platform, campaign_id: str) -> Content:
+    view = platform.campaigns.view(ME, campaign_id)
+    return next(content for content in view.content if content.item.name == "email")
 
 
 def test_a_copied_text_is_as_outdated_as_its_source(platform: Platform) -> None:

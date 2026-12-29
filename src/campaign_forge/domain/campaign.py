@@ -70,6 +70,10 @@ class VersionOrigin(str, Enum):
     COPIED = "copied"
     #: The old value of a fact was replaced in it (ADR-048).
     CORRECTED = "corrected"
+    #: The model changed the text as a person asked.
+    REFINED = "refined"
+    #: A person picked one of several options that the model wrote.
+    VARIATION = "variation"
 
 
 #: What a text is written from. A change to one of them makes the text outdated.

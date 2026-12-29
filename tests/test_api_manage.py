@@ -112,7 +112,7 @@ def test_copy_archive_and_delete_over_http(client: TestClient, platform: Platfor
     assert "Summer" not in _table(client) and _table(client, archived=True) == ["Summer"]
     assert client.post(f"{url}/unarchive").json()["archived_at"] is None
 
-    extent = {"texts": 2, "versions": 2, "runs": 1, "imports": 0}
+    extent = {"texts": 2, "versions": 2, "runs": 1, "imports": 0, "messages": 0}
     assert client.get(f"{url}/extent").json() == extent
     run_id = client.get(url).json()["run"]["id"]
     assert client.get(f"/api/v1/executions/{run_id}").status_code == 200

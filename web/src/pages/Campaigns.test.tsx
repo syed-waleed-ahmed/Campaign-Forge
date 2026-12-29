@@ -173,7 +173,10 @@ async function choose(label: string) {
 }
 
 it("says what will be gone, and keeps the campaign if the server refuses", async () => {
-  answers["GET /campaigns/a/extent"] = [200, { texts: 2, versions: 5, runs: 1, imports: 1 }];
+  answers["GET /campaigns/a/extent"] = [
+    200,
+    { texts: 2, versions: 5, runs: 1, imports: 1, messages: 3 },
+  ];
   answers["DELETE /campaigns/a"] = [
     409,
     { error: { type: "conflict", message: "A run is active for this campaign." } },
@@ -182,7 +185,7 @@ it("says what will be gone, and keeps the campaign if the server refuses", async
   const dialog = within(await screen.findByRole("dialog", { name: 'Delete "Campaign a"?' }));
   expect(
     await dialog.findByText(
-      /^This deletes the brief, 2 texts with 5 versions, the record of its run and 1 import of results\./,
+      /^This deletes the brief, 2 texts with 5 versions, the record of its run, 1 import of results and 3 messages to the assistant\./,
     ),
   ).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Delete for good" }));

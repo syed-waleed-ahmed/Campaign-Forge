@@ -912,6 +912,22 @@
      "content": "channel,impressions,clicks,conversions,spend,revenue\nInstagram,10000,250,10,120.50,600\nEmail,5000,400,30,0,1500"
     }
    ]
+  },
+  "input.text_change@1": {
+   "item_id": "itm-1",
+   "version": 1,
+   "part": "",
+   "instruction": "Shorter, and mention the 2-year warranty."
+  },
+  "input.campaign_question@1": {
+   "question": "Which texts follow the old brief?",
+   "context": [
+    {
+     "label": "campaign brief",
+     "text": "Tone: calm and factual"
+    }
+   ],
+   "summarise": true
   }
  },
  "answers": {
@@ -1046,6 +1062,16 @@
   "WrittenProfile": {
    "name": "Lumo Fold",
    "voice": "Lumo Fold speaks plainly and warmly, like a friend who knows the product."
+  },
+  "AssistantReply": {
+   "answer": "All of them follow the brief.",
+   "proposals": [],
+   "summary": "The user asked about old texts."
+  },
+  "OptionsAnswer": {
+   "options": [
+    "Another one"
+   ]
   }
  },
  "texts": {

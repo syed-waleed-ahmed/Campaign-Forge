@@ -44,7 +44,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from ..config import AgentRoute
-from ..core.agent import Agent, AgentOutput, AgentSpec
+from ..core.agent import Agent, AgentOutput, AgentSpec, visible
 from ..core.budget import Budget, BudgetLimits
 from ..core.context import CancellationToken, RunContext
 from ..core.events import Event, EventBus, EventType
@@ -75,7 +75,7 @@ from ..security.redaction import redact
 from ..tools.base import ToolBox
 from .definition import StepDefinition, WorkflowDefinition, parse_ref, validate_definition
 from .edits import edited_artifact
-from .reuse import Reuse, fingerprint, fingerprint_by_id, reuse_key, visible
+from .reuse import Reuse, fingerprint, fingerprint_by_id, reuse_key
 from .state import RunRecord, RunStatus, SkipReason, StepState, StepStatus
 from .store import InMemoryRunStore, RunPage, RunStore
 

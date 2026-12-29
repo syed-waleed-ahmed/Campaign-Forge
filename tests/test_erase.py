@@ -21,6 +21,7 @@ from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration.store import SqliteRunStore
 from campaign_forge.services import Platform
 from campaign_forge.storage import (
+    AssistantStore,
     AudienceStore,
     CampaignStore,
     Database,
@@ -120,6 +121,7 @@ def test_a_campaign_is_gone_with_its_texts_and_runs(path: Path) -> None:
             ME, name="Mine", workflow="email-sequence", brief=brief
         )
         platform.campaigns.generate(ME, campaign.id, revision=1)
+        platform.assistant.ask(ME, campaign.id, SECRET[:1500])
         assert found_in(path)
         platform.manager.delete(ME, campaign.id)
         assert found_in(path) == []
@@ -152,6 +154,22 @@ def test_an_import_of_results_is_gone(path: Path) -> None:
         assert found_in(path)
         results.delete(ME, campaign.id, found.id)
         assert found_in(path) == []
+
+
+def test_a_conversation_with_the_assistant_is_gone(path: Path) -> None:
+    with closing(Database(path)) as database:
+        assistant = AssistantStore(database)
+        campaign = CampaignStore(database).create(
+            ME, name="Mine", workflow="ad-pack", brief=BriefDraft()
+        )
+        for delete in (
+            lambda: assistant.withdraw(ME, "run-1"),
+            lambda: assistant.clear(ME, campaign.id),
+        ):
+            assistant.ask(ME, campaign.id, run_id="run-1", question=SECRET[:1500], about=None)
+            assert found_in(path)
+            delete()
+            assert found_in(path) == []
 
 
 def test_a_run_in_the_database_is_gone(path: Path) -> None:

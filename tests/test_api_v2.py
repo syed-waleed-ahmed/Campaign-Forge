@@ -295,6 +295,13 @@ def _operations(client: TestClient) -> list[tuple[str, str]]:
     ]
 
 
+class _Ids(dict[str, str]):
+    """Values for the places in a path. One that has no value here gets a number."""
+
+    def __missing__(self, name: str) -> str:
+        return "1"
+
+
 def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
@@ -321,6 +328,22 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         },
         "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 0.02},
         "PUT /api/v2/campaigns/{campaign_id}/landing-page": {"url": "https://example.com"},
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/refine": {
+            "base_version": 1,
+            "instruction": "Shorter",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options": {
+            "base_version": 1,
+            "part": "name",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options/{options_id}/pick": {
+            "base_version": 1,
+            "option": 0,
+        },
+        "POST /api/v2/campaigns/{campaign_id}/assistant/messages": {"question": "Hello?"},
+        "POST /api/v2/campaigns/{campaign_id}/assistant/proposals/{proposal_id}/apply": {
+            "revision": 1
+        },
         "POST /api/v2/campaigns/{campaign_id}/facts": {**FACT},
         "PUT /api/v2/campaigns/{campaign_id}/facts/{fact_id}": {**FACT, "revision": 1},
         "POST /api/v2/campaigns/{campaign_id}/facts/{fact_id}/replace": {
@@ -347,7 +370,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
             continue
-        url = path.format(campaign_id=campaign["id"], content_id=email, number=1, **ids)
+        url = path.format_map(_Ids(ids, campaign_id=campaign["id"], content_id=email))
         params = {"old": 1, "new": 1, "first": "ads-1-v1", "second": "ads-2-v1"}
         params |= {"revision": 1, "version": 1}
         body = bodies.get(f"{method} {path}")

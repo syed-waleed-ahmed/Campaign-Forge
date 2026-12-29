@@ -12,6 +12,7 @@ const RUN: Run = {
   reason: null,
   error: null,
   resume_after: null,
+  change: null,
   can_resume: false,
   can_cancel: false,
   simulated: false,
