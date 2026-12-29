@@ -409,7 +409,7 @@ campaign-forge serve                                      # prints a link that s
 CF_PROVIDER=fake campaign-forge serve                     # the same with simulated texts, no key
 ```
 
-**Runs** lists every run, also those of the command line and the API. The page of a run shows what each step did, took and used, and there you approve, change or reject a result that waits. **Settings** shows the provider, the models, the limits and who is signed in.
+**Runs** lists every run, also those of the command line and the API. The page of a run shows what each step did, took and used, and there you approve, change or reject a result that waits. **Settings** shows the provider, the models, the limits and who is signed in. In a campaign, **Strategy** shows what the research found and on what basis, and **History** what was changed, approved and generated.
 
 More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
 

@@ -10,6 +10,7 @@ import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
 import { Facts } from "./pages/Facts";
+import { History } from "./pages/History";
 import { Launch } from "./pages/Launch";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
           { path: "facts", element: <Facts /> },
           { path: "strategy", element: <StrategyPage /> },
           { path: "launch", element: <Launch /> },
+          { path: "history", element: <History /> },
           { path: "content", element: <ContentList /> },
           { path: "content/:itemId", element: <ContentPage /> },
         ],
