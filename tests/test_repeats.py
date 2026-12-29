@@ -260,6 +260,9 @@ CASES: dict[str, tuple[type[StructuredAgent], str, str, str, str]] = {
 def test_every_text_with_items_is_asked_for_again(case: str) -> None:
     agent, name, items, field, noun = CASES[case]
     draft = offline_answer(name)
+    for item in draft[items]:
+        if isinstance(item, dict) and "platform" in item:
+            item["platform"] = "Instagram"  # The writer is held to the channels of the brief.
     brief = artifact(BRIEF_KIND, BRIEF.model_copy(update={"channels": ["Instagram"]}))
     bad = _with(items, field, (POINTS[0], POINTS[1], POINTS[0]), draft)
     good = _with(items, field, POINTS, draft)
