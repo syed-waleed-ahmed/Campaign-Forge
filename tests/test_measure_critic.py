@@ -25,9 +25,10 @@ def test_the_drafts_pass_the_checks_by_code(scripts: Any) -> None:
     """Otherwise code would send them back, and the result would say nothing about the judge."""
     drafts = scripts("measure_critic").load()
     registry = default_registry()
-    good = ["copy-good", "ads-good", "emails-good", "bottle-good", "copy-no-price"]
+    good = ["copy-good", "ads-good", "emails-good", "bottle-good"]
+    good += ["copy-no-price", "copy-benefits", "bottle-benefits"]
     assert [d.id for d in drafts if not d.defect] == good
-    assert len({d.id for d in drafts}) == len(drafts) == 13
+    assert len({d.id for d in drafts}) == len(drafts) == 18
     for draft in drafts:
         kind = registry.spec(draft.writer).output_kind
         value = MODELS_BY_KIND[kind].model_validate(draft.data)
@@ -75,7 +76,7 @@ def test_drafts_are_chosen_by_how_their_ids_begin(scripts: Any) -> None:
     script = scripts("measure_critic")
     drafts = script.load()
     assert script.choose(drafts, []) == drafts
-    assert len(script.choose(drafts, ["copy"])) == 5
+    assert len(script.choose(drafts, ["copy"])) == 7
     assert [d.id for d in script.choose(drafts, ["ads-good", "ads-s"])] == [
         "ads-good",
         "ads-same-point",
@@ -105,7 +106,7 @@ def test_the_result_reports_failures_and_stops_at_the_limit(scripts: Any) -> Non
 def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert scripts("measure_critic").main([]) == 0
     out = capsys.readouterr().out
-    assert "26 reviews at gemini" in out and "at most 40 requests" in out
+    assert "36 reviews at gemini" in out and "at most 40 requests" in out
     assert "Nothing was sent" in out
     copy = ["--provider", "groq", "--drafts", "copy-good", "--rounds", "1"]
     assert scripts("measure_critic").main(copy) == 0
@@ -124,6 +125,6 @@ def test_a_live_run_prints_the_result_and_writes_the_report(
     router = ProviderRouter(_settings(provider="gemini"), providers={"gemini": fake})
     monkeypatch.setattr(script, "live_router", lambda settings, provider, gate: router)
     report = tmp_path / "critics.json"
-    assert script.main(["--live", "--report", str(report)]) == 0
-    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 13
-    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 26
+    assert script.main(["--live", "--rounds", "1", "--report", str(report)]) == 0
+    assert capsys.readouterr().out.count("gemini-3.1-flash-lite") == 18
+    assert len(json.loads(report.read_text(encoding="utf-8"))) == len(fake.requests) == 18

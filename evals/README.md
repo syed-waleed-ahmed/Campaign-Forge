@@ -33,8 +33,8 @@ These scripts answer a question that only a real model can answer. Each sends at
 | `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 
 ```bash
-python evals/measure_critic.py --live --provider gemini       # about 2 minutes
-python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 5 reviews
+python evals/measure_critic.py --live --provider gemini --rounds 1   # about 2 minutes
+python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 7 reviews
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
 

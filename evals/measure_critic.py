@@ -6,7 +6,7 @@ often it names the defect, how often it sends a draft back, good ones included, 
 often it decides the same twice.
 
     python evals/measure_critic.py                            # what would be sent, no call
-    python evals/measure_critic.py --live --provider gemini   # 26 reviews, about 2 minutes
+    python evals/measure_critic.py --live --provider gemini --rounds 1   # 18 reviews
     python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1
 
 ``--drafts`` takes ids or their beginnings: ``copy`` stands for the four drafts of the core
@@ -173,14 +173,14 @@ def _share(items: Sequence[bool]) -> str:
 
 def summary(drafts: Sequence[Draft], verdicts: Sequence[Verdict]) -> str:
     """The result as text: each draft with its judge, then the totals."""
-    lines = [f"{'draft':24}{'scores':14}{'sent back':11}{'names the defect':18}judged by"]
+    lines = [f"{'draft':24}{'scores':21}{'sent back':11}{'names the defect':18}judged by"]
     for draft in drafts:
         found = [v for v in verdicts if v.draft == draft.id]
         scores = " ".join(f"{v.score:.2f}" for v in found)
         names = _share([v.named for v in found]) if draft.defect else "-"
         judges = ", ".join(sorted({v.model for v in found})) or "nobody"
         sent = _share([v.rejected for v in found])
-        lines.append(f"{draft.id:24}{scores:14}{sent:11}{names:18}{judges}")
+        lines.append(f"{draft.id:24}{scores:21}{sent:11}{names:18}{judges}")
     planted = {draft.id for draft in drafts if draft.defect}
     bad = [v for v in verdicts if v.draft in planted]
     good = [v for v in verdicts if v.draft not in planted]
