@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 050 | One form for every text, with its limits and notes from the server | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +601,20 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-050 One form for every text, with its limits and notes from the server
+
+- **Context.** Only emails had an editor in the campaign app. There are ten kinds of texts, with lists in lists, limits that depend on the platform of an ad, and values that code computes. Ten separate editors would each repeat the drafts, the conflicts, the focus and the limits. A form drawn from the JSON Schema would need none of them, but it reads like a table of a database.
+- **Decision.**
+  - **One form, described per kind.** `web/src/lib/forms.ts` has the fields of each kind: their names for people, their order, and what stands together. It has no rules. Tests compare it with the contracts, so a field that is new in a contract and missing in its form fails a test.
+  - **The limits are read from the contract** (`services/limits.py`) and sent with the text: `fields` by path, and `cases` for lengths that depend on another field, with the names that a platform is known by. The app follows them while someone types. The server checks every save again.
+  - **A draft is checked by the server.** `POST .../check` returns the notes and the problems of a text that is not saved. It calls no model and stores nothing. The app asks after a pause of 0.6 seconds and throws old answers away. A second copy of the claim rules in TypeScript would have been faster to answer, and wrong after the next change of a rule.
+  - **Nothing moves under the hands of the person who types.** Every field keeps a free line for its count, its problem or its first note. When something appears above the field with the focus, the page scrolls by the same distance.
+  - **Order.** Emails and posts are sorted by their day on the server, so they have no buttons to move them. After a save, the focus follows an item to its new place.
+  - **What code computes is read only**: the share of a channel, and what was left out. The rest, such as warnings, goes back to the server as it came and is computed there.
+  - **A preview is there only if it shows something that the form does not:** where a text is cut off, what an ad on this platform leaves out, what people see without a preview text, and where the posts of a thread begin. It has no logo, no name, no picture and no likes, and it does not copy how a platform looks.
+  - **A person may write real proof.** The rule that a quote or a figure on a landing page stays a placeholder holds for the answers of a model only.
+- **Consequences.**
+  - The limits of the platforms are the commonly documented ones (ADR-027). Where a feed folds a caption is taken from the same table as the text of an ad. The real place depends on the device.
+  - A new kind of text needs its fields in `forms.ts`. Until then it can be read, compared and restored.
+  - A draft that is edited for long costs about one small request per pause. They count for the limit of requests per minute. If it is reached, the app says that the notes are not up to date, and saving still works.

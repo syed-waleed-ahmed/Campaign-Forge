@@ -1,10 +1,18 @@
-"""Editing a text: problems at their field, and what a person may write."""
+"""Editing a text: the limits of every field, problems at their field, and the check of a draft."""
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import re
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from campaign_forge.agents.fields import COMPUTED_FIELDS
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
@@ -13,18 +21,31 @@ from campaign_forge.agents.schemas import (
     LANDING_KIND,
     MODELS_BY_KIND,
     PLAN_KIND,
+    PLATFORM_LIMITS,
+    PLATFORM_NAMES,
     PRODUCT_COPY_KIND,
+    REPURPOSE_LIMITS,
     REPURPOSED_KIND,
     SOCIAL_KIND,
     VISUALS_KIND,
+    platform_key,
 )
-from campaign_forge.domain import Artifact
-from campaign_forge.exceptions import EditProblem, InvalidEditError
+from campaign_forge.api.v2.models import LimitsInfo
+from campaign_forge.config import Settings
+from campaign_forge.domain import Artifact, Scope
+from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.exceptions import EditProblem, InvalidEditError, NotFoundError
 from campaign_forge.orchestration.edits import edited_artifact
+from campaign_forge.services import Platform
+from campaign_forge.services.campaigns import ADOPTED_KINDS, Content
 from campaign_forge.services.compare import compare
+from campaign_forge.services.limits import CaseLimit, TextLimits, text_limits
+from campaign_forge.storage import CampaignStore, Database, Output
 
 from .agent_helpers import artifact, offline_answer
 
+ME = Scope.local()
+OTHER = Scope(org_id="local", user_id="someone-else")
 AGENTS = {
     PLAN_KIND: "marketing_strategist",
     CORE_COPY_KIND: "copywriter",
@@ -36,6 +57,11 @@ AGENTS = {
     REPURPOSED_KIND: "repurposer",
     VISUALS_KIND: "art_director",
 }
+KINDS = sorted(ADOPTED_KINDS)
+#: One text of each kind with its limits, for the tests of the form in the web app.
+WEB_TEXTS = Path(__file__).parents[1] / "web" / "src" / "components" / "editor" / "texts.json"
+#: The only fields that take anything.
+UNLIMITED = {"posts[].hashtags[]", "target_keyword"}
 
 
 def text_of(kind: str) -> Artifact:
@@ -68,6 +94,133 @@ def problems(text: Artifact, data: dict[str, Any], **context: Any) -> dict[str, 
         assert exc.problems == [str(problem) for problem in exc.fields]
         return dict(exc.fields)
     return {}
+
+
+def first(path: str) -> str:
+    """The first field that a rule is about: ``emails[].subject`` is ``emails.0.subject``."""
+    return path.replace("[]", ".0")
+
+
+# --------------------------------------------------------------------------- #
+# Limits
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_field_of_a_text_has_a_rule_or_is_computed(kind: str) -> None:
+    def paths(value: Any, path: str) -> Iterator[str]:
+        if path:
+            yield path
+        if isinstance(value, dict):
+            for name, part in value.items():
+                if name not in COMPUTED_FIELDS:
+                    yield from paths(part, f"{path}.{name}" if path else name)
+        elif isinstance(value, list):
+            for part in value:
+                yield from paths(part, f"{path}[]")
+
+    rules = text_limits(kind).fields
+    containers = {path.rpartition(".")[0] for path in rules}
+    assert set(paths(text_of(kind).data, "")) == set(rules) | (containers - {""})
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_limits_are_those_of_the_contract(kind: str) -> None:
+    text = text_of(kind)
+    for path, rule in text_limits(kind).fields.items():
+        place = first(path)
+        wrong: list[Any] = []
+        if rule.type == "text":
+            wrong += [""] if rule.required else []
+            wrong += ["x" * (rule.max + 1)] if rule.max else []
+            wrong += ["no such choice"] if rule.choices else []
+            wrong += ["does not match"] if rule.pattern else []
+        elif rule.type == "number":
+            wrong += [rule.min - 1] if rule.min is not None else []
+            wrong += [rule.max + 1] if rule.max is not None else []
+        else:
+            items = changed(text, "x", None)
+            for part in place.split("."):
+                items = items[int(part) if part.isdigit() else part]  # type: ignore[index]
+            one, count = items[0], (rule.max or 0) + 1  # type: ignore[index]
+            many = [f"{one}{n}" if isinstance(one, str) else one for n in range(count)]
+            wrong += [many[: rule.min - 1]] if rule.min else []
+            wrong += [many] if rule.max else []
+        assert wrong or path in UNLIMITED, path
+        for value in wrong:
+            found = problems(text, changed(text, place, value))
+            assert any(p == place or p.startswith(f"{place}.") for p in found), (path, value, found)
+        if rule.type == "text" and rule.max and not rule.choices:
+            # Exactly at the limit is fine, unless a stricter rule applies to this item.
+            found = problems(text, changed(text, place, "x" * rule.max))
+            assert "at most" not in found.get(place, ""), (path, found)
+
+
+@pytest.mark.parametrize("kind", [ADS_KIND, SOCIAL_KIND, REPURPOSED_KIND])
+def test_the_limits_of_a_platform_are_those_that_the_server_enforces(kind: str) -> None:
+    text = text_of(kind)
+    cases = text_limits(kind).cases
+    assert cases
+    for case in cases:
+        for value in (*case.names, *case.equals, *case.contains):
+            chosen = Artifact(
+                kind=kind,
+                data=changed(text, first(case.field), value),
+                produced_by=text.produced_by,
+            )
+            for path, limit in case.limits.items():
+                if limit.max is None:
+                    continue
+                place = first(path)
+                assert place in problems(chosen, changed(chosen, place, "x" * (limit.max + 1)))
+                assert place not in problems(chosen, changed(chosen, place, "x" * limit.max))
+                if limit.per == "paragraph":
+                    posts = "\n\n".join(["x" * limit.max] * 2)
+                    assert place not in problems(chosen, changed(chosen, place, posts))
+
+
+def test_the_names_of_the_platforms_lead_to_their_limits() -> None:
+    assert set(PLATFORM_NAMES) == set(PLATFORM_LIMITS)
+    for key, platform in PLATFORM_NAMES.items():
+        assert {platform_key(name) for name in platform.names} == {key}
+    ads = {case.names: case for case in text_limits(ADS_KIND).cases}
+    google = ads[("Google Search",)].limits["variants[].headline"]
+    assert (google.max, google.recommended) == (30, None)
+    meta = ads[("Facebook", "Instagram")].limits["variants[].primary_text"]
+    assert (meta.max, meta.recommended) == (None, 125)
+    formats = [case.equals for case in text_limits(REPURPOSED_KIND).cases]
+    assert formats == [(name,) for name in REPURPOSE_LIMITS]
+
+
+def test_a_caption_is_folded_where_the_text_of_an_ad_is() -> None:
+    lengths = {
+        (case.names or case.contains)[0]: case.limits.get("posts[].caption")
+        for case in text_limits(SOCIAL_KIND).cases
+    }
+    assert lengths == {
+        "google": None,
+        "Facebook": CaseLimit(recommended=125),
+        "LinkedIn": CaseLimit(recommended=150),
+        "X": CaseLimit(max=280),
+        "TikTok": CaseLimit(recommended=100),
+    }
+
+
+def test_the_form_in_the_web_app_is_tested_with_the_current_contracts() -> None:
+    """After a change of a contract, run this test once with CF_WRITE_FIXTURES=1."""
+    texts = {}
+    for kind in KINDS:
+        limits = LimitsInfo.model_validate(text_limits(kind), from_attributes=True)
+        texts[kind] = {"data": text_of(kind).data, "limits": limits.model_dump(mode="json")}
+    current = json.dumps(texts, indent=1) + "\n"
+    if os.environ.get("CF_WRITE_FIXTURES"):
+        WEB_TEXTS.write_text(current, encoding="utf-8", newline="\n")
+    assert WEB_TEXTS.read_text(encoding="utf-8") == current, "run with CF_WRITE_FIXTURES=1"
+
+
+def test_recommended_lengths_and_kinds_without_a_contract() -> None:
+    subject = text_limits(EMAIL_KIND).fields["emails[].subject"]
+    assert (subject.max, subject.recommended) == (150, 60)
+    assert text_limits(ARTICLE_KIND).fields["title"].recommended == 60
+    assert text_limits("plugin.note@1") == TextLimits()
 
 
 # --------------------------------------------------------------------------- #
@@ -153,3 +306,80 @@ def test_an_article_has_no_blank_heading_and_no_blank_section() -> None:
     article = text_of(ARTICLE_KIND)
     for path in ("title", "meta_description", "sections.1.heading", "sections.1.body"):
         assert path in problems(article, changed(article, path, "  "))
+
+
+# --------------------------------------------------------------------------- #
+# The check of a text that is not saved
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def platform(tmp_path: Path) -> Iterator[Platform]:
+    built = Platform(
+        Settings(  # type: ignore[call-arg]
+            _env_file=None,
+            provider="fake",
+            memory_db=tmp_path / "memory.db",
+            runs_dir=tmp_path / "runs",
+        )
+    )
+    yield built
+    built.close()
+
+
+def stored(platform: Platform, text: Artifact) -> tuple[str, str]:
+    """A campaign with this text. Returns the ids of both."""
+    campaign = platform.campaigns.create(ME, name="A", workflow="ad-pack", brief=BriefDraft())
+    with contextlib.closing(Database(platform.settings.memory_db)) as database:
+        store = CampaignStore(database)
+        run = store.link_run(ME, campaign.id, "run-1", revision=1, status="completed")
+        store.adopt(ME, run, [Output("text", text)], status="completed", settled=True)
+    (content,) = platform.campaigns.view(ME, campaign.id).content
+    return campaign.id, content.item.id
+
+
+def test_a_draft_is_checked_and_nothing_is_stored(platform: Platform) -> None:
+    ads = text_of(ADS_KIND)
+    ids = stored(platform, ads)
+    clean = platform.campaigns.check(ME, *ids, ads.data)
+    assert (clean.notes, clean.problems) == ((), ())
+
+    data = changed(ads, "variants.1.primary_text", "Guaranteed to last.")
+    data["variants"][0].update(platform="Google Ads", headline="The best bottle for every commuter")
+    draft = platform.campaigns.check(ME, *ids, data)
+    # A text that could not be saved has its notes too, at the place where they are typed.
+    assert [(note.path, note.quote) for note in draft.notes] == [
+        ("variants.0.headline", "The best"),
+        ("variants.1.primary_text", "Guaranteed"),
+    ]
+    assert [problem.path for problem in draft.problems] == ["variants.0.headline"]
+    content = platform.campaigns.content(ME, *ids)
+    assert content.newest == 1 and content.version.artifact.data == ads.data
+
+
+def test_a_draft_and_a_saved_text_get_their_notes_from_the_same_place(
+    platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy = text_of(CORE_COPY_KIND)
+    ids = stored(platform, copy)
+    asked: list[Any] = []
+    monkeypatch.setattr(Content, "notes", lambda self: asked.append(self) or [])
+    platform.campaigns.check(ME, *ids, changed(copy, "tagline", "New"))
+    assert [content.version.artifact.data["tagline"] for content in asked] == ["New"]
+
+
+@pytest.mark.parametrize("data", [{}, {"variants": "none"}, {"variants": [1, None]}, {"x": {}}])
+def test_a_draft_of_any_shape_gets_an_answer(platform: Platform, data: dict[str, Any]) -> None:
+    ids = stored(platform, text_of(ADS_KIND))
+    assert platform.campaigns.check(ME, *ids, data).problems
+
+
+def test_a_draft_is_checked_only_for_its_owner(platform: Platform) -> None:
+    ads = text_of(ADS_KIND)
+    with pytest.raises(NotFoundError):
+        platform.campaigns.check(OTHER, *stored(platform, ads), ads.data)
+
+
+def test_the_patterns_are_the_same_in_a_browser() -> None:
+    """Only what JavaScript reads like Python: classes, counts and anchors."""
+    for kind in KINDS:
+        for rule in text_limits(kind).fields.values():
+            assert re.fullmatch(r"\^[\\d{},:0-9]+\$", rule.pattern or "^:$")

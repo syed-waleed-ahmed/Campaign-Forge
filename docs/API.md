@@ -85,12 +85,14 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
 | `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
+| `POST /campaigns/{id}/content/{item}/check` | What to check in a `data` that is not saved, and why it would be refused. Stores nothing and calls no model. | 200 |
 | `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
+- **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 

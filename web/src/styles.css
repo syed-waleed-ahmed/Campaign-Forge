@@ -562,6 +562,17 @@ dt {
   padding: 0;
   list-style: none;
 }
+.link {
+  justify-self: start;
+  min-height: 1.5rem;
+  padding: 0;
+  color: var(--link);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  background: none;
+  border: 0;
+}
 .notes li {
   display: grid;
   padding-inline-start: 0.75rem;
@@ -587,31 +598,6 @@ dt {
 }
 .versions .note {
   overflow-wrap: anywhere;
-}
-.sheet {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--edge);
-}
-.sheet header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-}
-.sheet header input {
-  width: 4.5rem;
-  margin-inline-start: 0.25rem;
-}
-.sheet header .error {
-  flex-basis: 100%;
-  text-align: end;
-}
-.sheet .subject {
-  font-size: 1.0625rem;
-  font-weight: 600;
 }
 .savebar {
   position: sticky;

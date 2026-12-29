@@ -1,5 +1,6 @@
 import type { Comparison, FieldChange, Version } from "../api/client";
-import { count, fieldLabel, originLabel } from "../lib/text";
+import { placeLabel } from "../lib/forms";
+import { count, originLabel } from "../lib/text";
 import { Tag } from "./ui";
 
 /** Which two versions to compare. */
@@ -37,7 +38,7 @@ export function ComparePicker({
   );
 }
 
-export function CompareView({ comparison }: { comparison: Comparison }) {
+export function CompareView({ kind, comparison }: { kind: string; comparison: Comparison }) {
   const { changes, same } = comparison;
   if (changes.length === 0) {
     return <p className="empty">These two versions have the same text.</p>;
@@ -51,18 +52,18 @@ export function CompareView({ comparison }: { comparison: Comparison }) {
       </p>
       <ul className="changes">
         {changes.map((change) => (
-          <Change key={`${change.path} ${change.change}`} change={change} />
+          <Change key={`${change.path} ${change.change}`} kind={kind} change={change} />
         ))}
       </ul>
     </>
   );
 }
 
-function Change({ change }: { change: FieldChange }) {
+function Change({ kind, change }: { kind: string; change: FieldChange }) {
   return (
     <li>
       <h3>
-        {fieldLabel(change.path)}{" "}
+        {placeLabel(kind, change.path)}{" "}
         {change.change !== "changed" && <Tag>{change.change === "added" ? "New" : "Removed"}</Tag>}
       </h3>
       <p className="diff">
