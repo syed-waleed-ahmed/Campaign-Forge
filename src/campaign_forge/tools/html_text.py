@@ -30,7 +30,7 @@ class _TextExtractor(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _SKIP:
             self._skip_depth += 1
-        elif tag == "title":
+        elif tag == "title" and not self._skip_depth:  # a drawing has titles too
             self._in_title = True
         elif tag in _BLOCK:
             self.parts.append("\n")

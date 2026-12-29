@@ -45,6 +45,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API server did not use `CF_LOG_LEVEL` or the redaction for its log when uvicorn started it, and tracebacks were never redacted. Now both are, and an error that stops a run in the background is in the log too.
 - A test plan failed when its current rate was next to zero or 99.9% and higher. A rate next to zero is now refused, so the model is asked again, and a high rate gets a sample size.
 - A run failed when a model wrote half of an emoji, which no file can hold. It is now a question mark.
+- A web page given as a source could stop the program: a compressed answer of 646 bytes took 900 MB, a server that never ended its headers was waited for without an end, and a wrong `charset` or a redirect to an invalid or very long address was an unexpected error. A page now has one minute in all, is asked for uncompressed, and is read in the encoding that it names in its HTML too, or that its bytes look like. A website whose `robots.txt` failed once is asked again the next time.
 
 ### Changed
 

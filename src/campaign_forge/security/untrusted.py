@@ -17,9 +17,9 @@ knowing the hash of the payload that contains it.
 Before framing, the payload is neutralised:
 
 * **Invisible characters are removed:** zero-width and bidirectional controls,
-  the soft hyphen, and Unicode "tag" characters, which some models read as ASCII
-  text a human cannot see ("ASCII smuggling"). Joiners (U+200C and U+200D) stay,
-  because scripts and emoji need them.
+  the soft hyphen, and Unicode "tag" characters and their neighbours, which some
+  models read as ASCII text a human cannot see ("ASCII smuggling"). Joiners (U+200C
+  and U+200D) stay, because scripts and emoji need them.
 * **Frame look-alikes are broken up:** ``<<<`` and ``>>>``, and the bare phrases
   "BEGIN UNTRUSTED DATA" and "END UNTRUSTED DATA", so a payload cannot imitate a
   boundary even without the brackets.
@@ -46,7 +46,7 @@ _MAX_LABEL_LEN = 60
 #: Characters that hide or reorder text. Written as escapes: the source stays ASCII.
 _INVISIBLE_RE = re.compile(
     "[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064"
-    "\u2066-\u2069\ufeff\U000e0000-\U000e007f]"
+    "\u2066-\u2069\ufeff\U000e0000-\U000e0fff]"
 )
 _MARKER_PHRASE_RE = re.compile(r"(?i)\b(?:begin|end)\s+untrusted\s+data\b")
 _INST_TOKEN_RE = re.compile(r"(?i)\[/?inst\]")
