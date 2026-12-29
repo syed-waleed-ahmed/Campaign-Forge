@@ -13,7 +13,7 @@ from ...exports import markdown_to_html
 from ...services import Platform
 from ...services.findings import readable
 from ...services.strategy import Strategy, StrategyPart
-from .runs import FindingsInfo, findings_info
+from .runs import EarlierRunInfo, FindingsInfo, findings_info
 
 
 class StrategyPartInfo(FindingsInfo):
@@ -21,16 +21,20 @@ class StrategyPartInfo(FindingsInfo):
     kind: str
     title: str
     edited: bool = Field(description="A person changed it before approving it.")
+    made_by: EarlierRunInfo = Field(description="The run that found it out.")
+    taken_over: bool = Field(description="`run` took it over from `made_by`.")
     html: str
 
 
 class StrategyRun(BaseModel):
-    """The run that the findings come from."""
+    """The newest run that has findings, its own or taken over."""
 
     id: str
-    finished_at: datetime
+    started_at: datetime
     simulated: bool
-    outdated: bool = Field(description="The brief has changed since that run.")
+    outdated: bool = Field(
+        description="The brief has changed since, in a field that the findings depend on."
+    )
     newest: bool = Field(description="False: a later run has no findings, or not yet.")
 
 
@@ -59,6 +63,8 @@ def _part(part: StrategyPart) -> StrategyPartInfo:
             "kind": part.artifact.kind,
             "title": part.title,
             "edited": part.edited,
+            "made_by": {"id": part.made_by.run_id, "started_at": part.made_by.started_at},
+            "taken_over": part.taken_over,
             "html": markdown_to_html(readable(part.artifact)),
             **findings_info(part.findings),
         }
@@ -71,7 +77,7 @@ def _strategy(found: Strategy) -> StrategyInfo:
         run=source
         and StrategyRun(
             id=source.run_id,
-            finished_at=source.finished_at,
+            started_at=source.started_at,
             simulated=source.simulated,
             outdated=source.outdated,
             newest=source.newest,
@@ -99,7 +105,8 @@ def add_strategy_routes(
     def get_strategy(campaign_id: str, scope: Scope = Depends(caller)) -> StrategyInfo:
         """Audience, market, competitors and positioning from the newest run that has them.
 
-        They are read from the record of the run. The claims of each part come with their
-        basis and sources. The marketing plan is the newest version of that text.
+        They are read from the record of the run, which also holds what it took over from earlier
+        ones. The claims of each part come with their basis and sources. The marketing plan is
+        the newest version of that text.
         """
         return _strategy(platform.strategy.read(scope, campaign_id))

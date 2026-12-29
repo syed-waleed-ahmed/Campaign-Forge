@@ -152,6 +152,33 @@ test("the strategy names its run and its sources", async ({ page }) => {
   await check(page);
 });
 
+test("a run and the strategy name the run that a step was taken over from", async ({ page }) => {
+  await signIn(page);
+  const id = await startCampaign(page, "email-sequence");
+  await page.goto(`/campaigns/${id}/content`);
+  await expect(page.getByText("Last run completed")).toBeVisible();
+  // The research does not depend on the tone.
+  await page.goto(`/campaigns/${id}/brief`);
+  await page.getByLabel("Tone").fill("Dry");
+  await page.getByRole("link", { name: "Plan", exact: true }).click();
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  await expect(page.getByText("Last run completed")).toBeVisible();
+
+  await page.getByRole("link", { name: "Details of this run" }).click();
+  await expect(page.getByText(/^Completed: 2 of 2 steps, 2 taken over/)).toBeVisible();
+  const second = page.url();
+  await check(page);
+  await page.getByRole("link", { name: "Audience research" }).click();
+  await expect(page.getByText(/^This run did not write it/)).toBeVisible();
+  await check(page);
+  await page.goto(`/campaigns/${id}/strategy`);
+  await expect(page.getByText(/^Found out in the run of/)).toBeVisible();
+  await check(page);
+  await page.getByRole("link", { name: /^run of/ }).first().click();
+  await expect(page.getByText(/^Completed: 4 of 4 steps/)).toBeVisible();
+  expect(page.url()).not.toBe(second);
+});
+
 test("the main pages can be reached with the keyboard on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await signIn(page);

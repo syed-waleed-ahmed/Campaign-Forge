@@ -3,8 +3,9 @@ import type { Campaign } from "../api/client";
 import { type Strategy, useStrategy } from "../api/strategy";
 import { Findings } from "../components/Findings";
 import { Reading } from "../components/Reading";
+import { RunLink } from "../components/RunLink";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
-import { count, moment } from "../lib/text";
+import { count } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Strategy.css";
 
@@ -24,6 +25,7 @@ export function StrategyPage() {
     );
   }
   const { parts, plan } = strategy;
+  const common = commonMaker(strategy);
   if (parts.length === 0 && !plan) return <Nothing campaign={campaign} strategy={strategy} />;
   const sections = [
     ...parts.map((part) => ({ id: `found-${part.step_id}`, title: part.title })),
@@ -46,6 +48,11 @@ export function StrategyPage() {
           <h2 id={`found-${part.step_id}`} tabIndex={-1}>
             {part.title} {part.edited && <Tag>Edited</Tag>}
           </h2>
+          {part.taken_over && !common && (
+            <p className="sub">
+              Found out in the <RunLink run={part.made_by} /> and taken over from there.
+            </p>
+          )}
           <Reading html={part.html} />
           <Findings claims={part.claims} sources={part.sources} />
         </section>
@@ -67,9 +74,16 @@ export function StrategyPage() {
   );
 }
 
+/** The one earlier run that all findings were taken over from, if there is one. */
+function commonMaker({ parts }: Strategy) {
+  const [first, ...others] = parts.map((part) => (part.taken_over ? part.made_by : null));
+  return first && others.every((maker) => maker?.id === first.id) ? first : null;
+}
+
 /** Which run the findings are from, and whether they still fit. */
 function Origin({ campaign, strategy }: { campaign: Campaign; strategy: Strategy }) {
   const { run, lost, has_run } = strategy;
+  const common = commonMaker(strategy);
   const again = <Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>;
   if (!run) {
     return (
@@ -83,12 +97,20 @@ function Origin({ campaign, strategy }: { campaign: Campaign; strategy: Strategy
   return (
     <>
       <p className="sub">
-        From the <Link to={`/runs/${run.id}`}>run of {moment(run.finished_at)}</Link>{" "}
+        {common ? (
+          <>
+            Found out in the <RunLink run={common} />. The <RunLink run={run} /> took it over.
+          </>
+        ) : (
+          <>
+            From the <RunLink run={run} />
+          </>
+        )}{" "}
         {run.simulated && <Tag>Simulated</Tag>}
       </p>
       {run.outdated && (
         <Notice kind="warning" title="These findings answer an older brief" actions={again}>
-          The brief has changed since this run.
+          The brief has changed since this run, in a point that they depend on.
         </Notice>
       )}
       {lost > 0 && (

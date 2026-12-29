@@ -10,10 +10,13 @@ import {
   useRunStep,
   useStoreRun,
 } from "../api/runs";
+import { focusFirst } from "../components/editor/form";
+import { TextForm } from "../components/editor/TextForm";
 import { Findings } from "../components/Findings";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Reading } from "../components/Reading";
 import { ResultForm } from "../components/ResultForm";
+import { RunLink } from "../components/RunLink";
 import {
   Confirm,
   Field,
@@ -25,7 +28,8 @@ import {
   Tag,
   focusProblem,
 } from "../components/ui";
-import { type Problems, readProblems } from "../lib/limits";
+import { FORMS } from "../lib/forms";
+import { type Problems, findProblems, readProblems } from "../lib/limits";
 import { type Fields, type Json, isFields, withValue, withoutEmptyLines } from "../lib/result";
 import { stepMark, took } from "../lib/runs";
 import { count, moment } from "../lib/text";
@@ -65,12 +69,13 @@ export function RunStepPage() {
 interface Draft {
   saved: Fields;
   data: Fields;
+  limits: StepDetail["limits"];
 }
 
 function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const { step, run_id } = detail;
-  const { label, mark } = stepMark(step.status);
+  const { label, mark } = stepMark(step);
   const text = step.result?.text;
   return (
     <>
@@ -84,6 +89,12 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
         </State>{" "}
         {detail.simulated && <Tag>Simulated</Tag>}
       </p>
+      {step.taken_from && (
+        <Notice>
+          This run did not write it. It comes from the <RunLink run={step.taken_from} />
+          {step.edited && ", with your edits"}.
+        </Notice>
+      )}
       {text && detail.campaign && (
         <Notice
           actions={
@@ -144,6 +155,7 @@ function Decide({
   const form = useRef<HTMLFormElement>(null);
   const [comment, setComment] = useState("");
   const [problems, setProblems] = useState<Problems>({});
+  const [tried, setTried] = useState(false);
   const [asking, setAsking] = useState<"reject" | "drop" | null>(null);
   const changed = draft !== null && draft.data !== draft.saved;
   const decide = useMutation({
@@ -170,7 +182,14 @@ function Decide({
 
   const blocked =
     decide.isPending || !detail.can_decide || comment.trim().length > COMMENT_LIMIT;
+  const parts = FORMS[detail.step.result?.kind ?? ""];
   const approve = () => {
+    const wrong = parts && draft?.limits ? Object.keys(findProblems(draft.data, draft.limits)) : [];
+    if (wrong.length > 0) {
+      setTried(true);
+      focusFirst(wrong);
+      return;
+    }
     const data = changed ? withoutEmptyLines(draft.data) : undefined;
     setProblems({});
     decide.mutate({
@@ -179,12 +198,9 @@ function Decide({
       ...(isFields(data) && { data }),
     });
   };
-  const change = (path: readonly (string | number)[], value: Json) => {
-    if (!draft) return;
-    const data = withValue(draft.data, path, value);
-    if (isFields(data)) setDraft({ ...draft, data });
+  const change = (data: Json | undefined, place: string) => {
+    if (draft && isFields(data)) setDraft({ ...draft, data });
     // What the server said is about the text as it was.
-    const place = path.join(".");
     setProblems((current) =>
       Object.fromEntries(
         Object.entries(current).filter(([at]) => at !== place && !at.startsWith(`${place}.`)),
@@ -194,6 +210,7 @@ function Decide({
   const drop = () => {
     setAsking(null);
     setDraft(null);
+    setTried(false);
     setProblems({});
     decide.reset();
   };
@@ -207,12 +224,22 @@ function Decide({
         if (!blocked) approve();
       }}
     >
-      {draft ? (
+      {draft?.limits && parts ? (
+        <TextForm
+          parts={parts}
+          limits={draft.limits}
+          saved={draft.saved}
+          data={draft.data}
+          problems={problems}
+          tried={tried}
+          onChange={(data, place) => change(data as Fields, place)}
+        />
+      ) : draft ? (
         <ResultForm
           saved={draft.saved}
           value={draft.data}
           problems={problems}
-          onChange={change}
+          onChange={(path, value) => change(withValue(draft.data, path, value), path.join("."))}
         />
       ) : (
         <Reading html={detail.html} />
@@ -248,7 +275,7 @@ function Decide({
             disabled={decide.isPending}
             onClick={() => {
               const saved = detail.data as Fields;
-              setDraft({ saved, data: saved });
+              setDraft({ saved, data: saved, limits: detail.limits });
             }}
           >
             Edit

@@ -120,11 +120,12 @@ class Platform:
             locks=RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running")),
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
+        campaigns = CampaignStore(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs)
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
-        self.strategy = StrategyService(self.campaigns, self.runs, links)
+        self.strategy = StrategyService(self.campaigns, self.runs, campaigns)
         self.installation = Installation(settings, self.engine.router, self.engine.registry)
 
     @property

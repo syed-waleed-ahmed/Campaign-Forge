@@ -269,9 +269,11 @@ class RunService:
             RunNotFoundError: if the run is unknown in this scope.
             RunStateError: if the run is over, or another process is executing it.
         """
-        if self.runs_elsewhere(run_id):
+        record = self.record(run_id, scope=scope)
+        # A lock has no scope: whose run it is has to be known before.
+        if record is not None and self.runs_elsewhere(run_id):
             raise RunStateError(_ELSEWHERE.format(run_id))
-        if self.is_running(run_id, scope=scope) and self.record(run_id, scope=scope) is None:
+        if self.is_running(run_id, scope=scope) and record is None:
             record = self._cancel_start(run_id, scope)
             if record is not None:
                 return record

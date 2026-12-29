@@ -1,11 +1,13 @@
 """What a campaign's runs found out: audience, market, competitors and positioning.
 
-Research stays in the record of the run that did it, so this reads it from there and keeps
-nothing. The marketing plan is a text of the campaign, with versions, and comes from there.
+Research stays in the records of the runs, so this reads it from there and keeps nothing. A
+record also holds what its run took over from earlier ones (ADR-051), so the newest one is
+usually enough. The marketing plan is a text of the campaign, with versions, and comes from there.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -17,14 +19,17 @@ from ..agents.schemas import (
     POSITIONING_KIND,
 )
 from ..domain.artifacts import Artifact
-from ..domain.campaign import CampaignRun
+from ..domain.campaign import Campaign, CampaignRun
 from ..domain.scope import Scope
 from ..exceptions import RunStoreError
 from ..exports import is_simulated
 from ..orchestration.state import RunRecord, RunStatus, StepStatus
-from ..storage.run_links import RunLinks
+from ..orchestration.templates import get_template
+from ..storage import CampaignStore
 from .campaigns import CampaignService, Content
 from .findings import Findings, findings, title_of, verdicts
+from .reuse import fields_behind_steps, is_outdated
+from .run_views import Origin
 from .runs import RunService
 
 #: In the order a reader needs them.
@@ -41,18 +46,22 @@ class StrategyPart:
     findings: Findings
     #: A person changed it before approving it.
     edited: bool
+    #: The run that found it out.
+    made_by: Origin
+    #: The run of :class:`StrategySource` took it over from ``made_by``.
+    taken_over: bool
 
 
 @dataclass(frozen=True)
 class StrategySource:
-    """The run that the parts come from."""
+    """The newest run whose record has findings, its own or taken over."""
 
     run_id: str
-    finished_at: datetime
+    started_at: datetime
     simulated: bool
-    #: The brief has changed since that run.
+    #: The brief has changed since, in a field that the findings depend on.
     outdated: bool
-    #: There is a newer run, but it has no research, or not yet.
+    #: False: there is a newer run, but it has no research, or not yet.
     newest: bool
 
 
@@ -69,10 +78,10 @@ class Strategy:
 
 
 class StrategyService:
-    def __init__(self, campaigns: CampaignService, runs: RunService, links: RunLinks) -> None:
+    def __init__(self, campaigns: CampaignService, runs: RunService, store: CampaignStore) -> None:
         self._campaigns = campaigns
         self._runs = runs
-        self._links = links
+        self._store = store
 
     def read(self, scope: Scope, campaign_id: str) -> Strategy:
         """The newest findings of the campaign.
@@ -82,24 +91,36 @@ class StrategyService:
         """
         view = self._campaigns.view(scope, campaign_id)
         plan = next((c for c in view.content if c.item.kind == PLAN_KIND), None)
-        runs = self._links.runs(scope, campaign_id, limit=_MAX_RUNS)
+        runs = self._store.runs(scope, campaign_id)
+        started = {run.run_id: run.started_at for run in runs}
         lost = 0
-        for position, run in enumerate(runs):
-            record, lost_now = self._record(scope, run)
-            lost += lost_now
+        for run in runs[:_MAX_RUNS]:
+            record, gone = self._record(scope, run)
+            lost += gone
             if record is None:
                 continue
-            parts = _parts(record)
+            parts = _parts(record, started)
             if parts:
                 source = StrategySource(
                     run_id=run.run_id,
-                    finished_at=max(part.artifact.created_at for part in parts),
+                    started_at=run.started_at,
                     simulated=is_simulated(record),
-                    outdated=run.brief_digest != view.campaign.brief.digest(),
-                    newest=position == 0,
+                    outdated=self._outdated(scope, view.campaign, run, parts),
+                    newest=run is runs[0],
                 )
                 return Strategy(source, parts, lost, True, plan)
         return Strategy(None, (), lost, bool(runs), plan)
+
+    def _outdated(
+        self, scope: Scope, campaign: Campaign, run: CampaignRun, parts: tuple[StrategyPart, ...]
+    ) -> bool:
+        """Whether the brief has changed in a field that one of the parts depends on."""
+        briefs = self._store.briefs(scope, campaign.id)
+        fields = fields_behind_steps(get_template(campaign.workflow), self._runs.engine.registry)
+        return any(
+            is_outdated(campaign, run.brief_digest, fields.get(part.step_id), briefs)
+            for part in parts
+        )
 
     def _record(self, scope: Scope, run: CampaignRun) -> tuple[RunRecord | None, bool]:
         """The record of a run, and whether there was one that is gone."""
@@ -109,11 +130,13 @@ class StrategyService:
             return None, True
         if record is None:
             never_started = run.settled and run.status == RunStatus.FAILED.value
-            return None, not never_started and not self._runs.is_running(run.run_id, scope=scope)
+            starting = self._runs.is_running(run.run_id, scope=scope)
+            starting = starting or self._runs.runs_elsewhere(run.run_id)
+            return None, not never_started and not starting
         return record, False
 
 
-def _parts(record: RunRecord) -> tuple[StrategyPart, ...]:
+def _parts(record: RunRecord, started: Mapping[str, datetime]) -> tuple[StrategyPart, ...]:
     found: dict[str, StrategyPart] = {}
     checked = verdicts(record.artifacts.values())
     for state in record.steps.values():
@@ -121,11 +144,14 @@ def _parts(record: RunRecord) -> tuple[StrategyPart, ...]:
         if artifact is None or state.status is not StepStatus.SUCCEEDED:
             continue
         if artifact.kind in STRATEGY_KINDS:
+            maker = state.reused_from or record.run_id
             found[artifact.kind] = StrategyPart(
                 step_id=state.step_id,
                 title=title_of(artifact.kind),
                 artifact=artifact,
                 findings=findings(artifact, checked),
                 edited=artifact.produced_by.agent_id == "human",
+                made_by=Origin(maker, started.get(maker)),
+                taken_over=state.reused_from is not None,
             )
     return tuple(found[kind] for kind in STRATEGY_KINDS if kind in found)

@@ -5841,7 +5841,7 @@
           "campaigns"
         ],
         "summary": "Get Strategy",
-        "description": "Audience, market, competitors and positioning from the newest run that has them.\n\nThey are read from the record of the run. The claims of each part come with their\nbasis and sources. The marketing plan is the newest version of that text.",
+        "description": "Audience, market, competitors and positioning from the newest run that has them.\n\nThey are read from the record of the run, which also holds what it took over from earlier\nones. The claims of each part come with their basis and sources. The marketing plan is\nthe newest version of that text.",
         "operationId": "get_strategy_api_v2_campaigns__campaign_id__strategy_get",
         "security": [
           {
@@ -7971,6 +7971,33 @@
         ],
         "title": "DeliverableInfo"
       },
+      "EarlierRunInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "Empty if its campaign was deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at"
+        ],
+        "title": "EarlierRunInfo"
+      },
       "EditRequest": {
         "properties": {
           "base_version": {
@@ -9012,6 +9039,11 @@
             "type": "boolean",
             "title": "Running"
           },
+          "elsewhere": {
+            "type": "boolean",
+            "title": "Elsewhere",
+            "description": "Another server on the same data executes it: pause or cancel it there."
+          },
           "pausing": {
             "type": "boolean",
             "title": "Pausing",
@@ -9152,6 +9184,7 @@
           "workflow",
           "status",
           "running",
+          "elsewhere",
           "pausing",
           "reason",
           "error",
@@ -9392,7 +9425,7 @@
               "interrupted"
             ],
             "title": "Status",
-            "description": "`interrupted`: this server does not execute it. Another program may."
+            "description": "`interrupted`: no server executes it. The command line or the Streamlit app may, for a run without a campaign."
           },
           "reason": {
             "anyOf": [
@@ -9716,6 +9749,17 @@
             ],
             "title": "Review Html"
           },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitsInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an edit may write, while the step can be decided."
+          },
           "calls": {
             "items": {
               "$ref": "#/components/schemas/CallInfo"
@@ -9738,6 +9782,7 @@
           "data",
           "html",
           "review_html",
+          "limits",
           "calls"
         ],
         "title": "RunStepDetail"
@@ -9872,6 +9917,22 @@
             "type": "integer",
             "title": "Revisions"
           },
+          "taken_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EarlierRunInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier run that did this step. This one spent nothing on it, so `attempts` and `calls` are 0, and the review is of that run."
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "Taken over as a person had changed it."
+          },
           "result": {
             "anyOf": [
               {
@@ -9904,6 +9965,8 @@
           "notes",
           "review_score",
           "revisions",
+          "taken_from",
+          "edited",
           "result"
         ],
         "title": "RunStepInfo"
@@ -10490,6 +10553,15 @@
             "title": "Edited",
             "description": "A person changed it before approving it."
           },
+          "made_by": {
+            "$ref": "#/components/schemas/EarlierRunInfo",
+            "description": "The run that found it out."
+          },
+          "taken_over": {
+            "type": "boolean",
+            "title": "Taken Over",
+            "description": "`run` took it over from `made_by`."
+          },
           "html": {
             "type": "string",
             "title": "Html"
@@ -10503,6 +10575,8 @@
           "kind",
           "title",
           "edited",
+          "made_by",
+          "taken_over",
           "html"
         ],
         "title": "StrategyPartInfo"
@@ -10548,10 +10622,10 @@
             "type": "string",
             "title": "Id"
           },
-          "finished_at": {
+          "started_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Finished At"
+            "title": "Started At"
           },
           "simulated": {
             "type": "boolean",
@@ -10560,7 +10634,7 @@
           "outdated": {
             "type": "boolean",
             "title": "Outdated",
-            "description": "The brief has changed since that run."
+            "description": "The brief has changed since, in a field that the findings depend on."
           },
           "newest": {
             "type": "boolean",
@@ -10571,13 +10645,13 @@
         "type": "object",
         "required": [
           "id",
-          "finished_at",
+          "started_at",
           "simulated",
           "outdated",
           "newest"
         ],
         "title": "StrategyRun",
-        "description": "The run that the findings come from."
+        "description": "The newest run that has findings, its own or taken over."
       },
       "SystemStatus": {
         "properties": {

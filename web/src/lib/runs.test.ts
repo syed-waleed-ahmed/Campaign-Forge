@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { RunStep } from "../api/runs";
-import { claimCount, runState, stepMark, took, usage, verdictLabel } from "./runs";
+import { claimCount, progress, runState, stepMark, took, usage, verdictLabel } from "./runs";
 
 const STEP: RunStep = {
   id: "plan",
@@ -22,6 +22,8 @@ const STEP: RunStep = {
   notes: [],
   review_score: null,
   revisions: 0,
+  taken_from: null,
+  edited: false,
   result: null,
 };
 
@@ -52,7 +54,18 @@ it("does not call a run interrupted that another program may execute", () => {
   expect(runState({ status: "interrupted", campaign })).toBe("Interrupted");
   expect(runState({ status: "interrupted", campaign: null })).toBe("Interrupted, or runs elsewhere");
   expect(runState({ status: "running", campaign: null })).toBe("Running");
-  expect(stepMark("interrupted")).toEqual({ label: "interrupted", mark: "waiting" });
+  const stopped = { ...STEP, status: "interrupted" };
+  expect(stepMark(stopped)).toEqual({ label: "interrupted", mark: "waiting" });
+});
+
+it("counts what an earlier run did apart from the work of this one", () => {
+  const taken = { ...STEP, taken_from: { id: "run-1", started_at: null } };
+  expect(stepMark(taken)).toEqual({ label: "taken over", mark: "done" });
+  const open = { ...STEP, status: "pending" };
+  const skipped = { ...STEP, status: "skipped" };
+  expect(progress({ steps: [STEP, open, skipped] })).toBe("1 of 3 steps, 1 skipped");
+  expect(progress({ steps: [taken, taken, STEP, open] })).toBe("1 of 2 steps, 2 taken over");
+  expect(progress({ steps: [taken] })).toBe("1 taken over");
 });
 
 it("counts claims by what they rest on", () => {

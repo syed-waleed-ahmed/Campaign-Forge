@@ -76,6 +76,15 @@ class Call:
 
 
 @dataclass(frozen=True)
+class Origin:
+    """The earlier run that a result was taken over from (ADR-051)."""
+
+    run_id: str
+    #: Unknown once its campaign is deleted.
+    started_at: datetime | None
+
+
+@dataclass(frozen=True)
 class StepReport:
     """A step with what its model calls used."""
 
@@ -90,6 +99,8 @@ class StepReport:
     result: Artifact | None
     title: str | None
     text: TextLink | None
+    #: This run did not do the step, so it has no times and no calls.
+    taken_from: Origin | None = None
 
     @property
     def usage(self) -> TokenUsage:
@@ -121,6 +132,8 @@ class RunReport:
     error: str | None
     campaign: CampaignLink | None
     steps: tuple[StepReport, ...] = ()
+    #: Another server on the same data executes it. Only that one can pause or cancel it.
+    elsewhere: bool = False
     #: The record had no room for the first events, so the numbers of early steps are low.
     events_cut: bool = False
     limits: BudgetLimits = field(default_factory=BudgetLimits)
@@ -137,11 +150,13 @@ class RunReport:
     def can_pause(self) -> bool:
         """A run without a step left to start would only end."""
         pending = any(step.status == StepStatus.PENDING.value for step in self.steps)
-        return self.running and not self.pausing and pending
+        return self.running and not self.elsewhere and not self.pausing and pending
 
     @property
     def can_cancel(self) -> bool:
-        return self.running or (self.record is not None and self.status not in _OVER)
+        if self.running:
+            return not self.elsewhere
+        return self.record is not None and self.status not in _OVER
 
     @property
     def can_decide(self) -> bool:
@@ -190,12 +205,13 @@ class RunViews:
         )
 
     def _status(self, run: RunSummary | RunRecord, scope: Scope) -> str:
-        """The status, or "interrupted" if this process does not execute the run.
+        """The status, or "interrupted" if no server executes the run.
 
-        Another process can: a record does not say who works on it.
+        The command line and the Streamlit app can: they do not say so (ADR-063).
         """
         if run.status in _EXECUTING:
             running = self._runs.is_running(run.run_id, scope=scope)
+            running = running or self._runs.runs_elsewhere(run.run_id)
             return RunStatus.RUNNING.value if running else INTERRUPTED
         return run.status.value
 
@@ -216,16 +232,23 @@ class RunViews:
         if record is None:
             status = STARTING if running else RunStatus.FAILED.value
             return RunReport(run_id, None, status, running, False, error, campaign)
+        # Not before: a lock has no scope, and an id from outside is no name for a file.
+        elsewhere = self._runs.runs_elsewhere(run_id)
+        if not running and not elsewhere and record.status in _EXECUTING:
+            # The other server may have finished it since the record was read.
+            record = self._runs.record(run_id, scope=scope) or record
+        here, running = running, running or elsewhere
         texts = self._links.texts(scope, run_id) if campaign else {}
         return RunReport(
             run_id,
             record,
             RunStatus.RUNNING.value if running else self._status(record, scope),
             running,
-            running and self._runs.engine.pausing(run_id, scope=scope),
+            here and self._runs.engine.pausing(run_id, scope=scope),
             error,
             campaign,
-            steps=tuple(self._steps(record, texts, running)),
+            steps=tuple(self._steps(record, texts, running, self._origins(scope, record))),
+            elsewhere=elsewhere,
             events_cut=len(record.events) >= MAX_EVENTS,
             limits=record.limits,
         )
@@ -245,8 +268,18 @@ class RunViews:
         review = artifacts.get(step.state.review_artifact_id or "")
         return StepDetail(run, step, findings(step.result, checked), review)
 
+    def _origins(self, scope: Scope, record: RunRecord) -> dict[str, Origin]:
+        """The earlier runs that the record holds results of, by their id."""
+        ids = {state.reused_from for state in record.steps.values() if state.reused_from}
+        started = self._links.started(scope, ids)
+        return {run_id: Origin(run_id, started.get(run_id)) for run_id in ids}
+
     def _steps(
-        self, record: RunRecord, texts: dict[str, TextLink], running: bool
+        self,
+        record: RunRecord,
+        texts: dict[str, TextLink],
+        running: bool,
+        origins: dict[str, Origin],
     ) -> Iterable[StepReport]:
         registry = self._runs.engine.registry
         calls: dict[str | None, list[Call]] = {}
@@ -272,6 +305,7 @@ class RunViews:
                 result=result,
                 title=title_of(result.kind) if result else None,
                 text=texts.get(result.id) if result else None,
+                taken_from=origins.get(state.reused_from or ""),
             )
 
 

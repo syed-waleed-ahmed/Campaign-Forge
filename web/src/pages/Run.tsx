@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { type RunDetail, type RunStep, runs, useRun, useStoreRun } from "../api/runs";
+import { RunLink } from "../components/RunLink";
 import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { progress, runState, stepMark, tokens, took, usage } from "../lib/runs";
 import { count, moment, runMark } from "../lib/text";
@@ -73,8 +74,8 @@ function Overview({ run }: { run: RunDetail }) {
     mutationFn: (action: "pause" | "resume" | "cancel") => runs.change(run.id, action),
     onSuccess: store,
   });
-  // No campaign started it, so the command line or another server may be at work on it.
-  const elsewhere = run.status === "interrupted" && !run.campaign;
+  // No campaign started it, so the command line or the Streamlit app may be at work on it.
+  const unsure = run.status === "interrupted" && !run.campaign;
   const confirmed = (action: "resume" | "cancel") => {
     setAsking(null);
     change.mutate(action);
@@ -91,7 +92,7 @@ function Overview({ run }: { run: RunDetail }) {
         </span>
       </h2>
       <Figures run={run} />
-      <Situation run={run} elsewhere={elsewhere} />
+      <Situation run={run} unsure={unsure} />
       {change.error && <Problem title="The run was not changed" error={change.error} />}
       {(run.can_pause || run.can_resume || run.can_cancel) && (
         <div className="actions">
@@ -100,7 +101,7 @@ function Overview({ run }: { run: RunDetail }) {
               type="button"
               className="primary"
               disabled={change.isPending}
-              onClick={() => (elsewhere ? setAsking("resume") : change.mutate("resume"))}
+              onClick={() => (unsure ? setAsking("resume") : change.mutate("resume"))}
             >
               Resume
             </button>
@@ -136,8 +137,8 @@ function Overview({ run }: { run: RunDetail }) {
           onCancel={() => setAsking(null)}
           onConfirm={() => confirmed("resume")}
         >
-          This server does not execute it, but the command line or another server may. If two
-          programs work on one run, they repeat its steps and overwrite each other.
+          No server executes it, but the command line or the Streamlit app may. If two programs
+          work on one run, they repeat its steps and overwrite each other.
         </Confirm>
       )}
     </section>
@@ -185,7 +186,10 @@ function Figures({ run }: { run: RunDetail }) {
 }
 
 /** Why the run is not going on, and what helps. */
-function Situation({ run, elsewhere }: { run: RunDetail; elsewhere: boolean }) {
+function Situation({ run, unsure }: { run: RunDetail; unsure: boolean }) {
+  if (run.elsewhere) {
+    return <p className="hint">Another server executes this run. Pause or cancel it there.</p>;
+  }
   if (run.pausing) return <p className="hint">It pauses when the steps that are running end.</p>;
   const waiting = run.steps.filter((step) => step.status === "waiting_for_approval");
   if (waiting.length > 0) {
@@ -212,8 +216,8 @@ function Situation({ run, elsewhere }: { run: RunDetail; elsewhere: boolean }) {
     <Notice kind={run.status === "failed" ? "error" : "warning"}>
       {text && <LongText text={text} />}
       <p>
-        {elsewhere && "This server does not execute the run. Another program may, or it has ended."}
-        {run.status === "interrupted" && !elsewhere && "The server stopped during this run."}
+        {unsure && "No server executes this run. Another program may, or it has ended."}
+        {run.status === "interrupted" && !unsure && "The server stopped during this run."}
         {run.resume_after !== null &&
           ` The provider asks to wait ${took(Math.ceil(run.resume_after))}.`}
         {run.can_resume && " Resuming goes on after the last finished step."}
@@ -266,11 +270,12 @@ function Steps({ run }: { run: RunDetail }) {
 }
 
 function StepRows({ run, step }: { run: RunDetail; step: RunStep }) {
-  const { label, mark } = stepMark(step.status);
+  const { label, mark } = stepMark(step);
   const text = step.result?.text;
   const used = usage(step);
-  // What waits is said above the table.
-  const detail = step.status === "waiting_for_approval" ? null : step.detail;
+  // What waits is said above the table, and the state says what was taken over.
+  const said = step.status === "waiting_for_approval" || step.taken_from !== null;
+  const detail = said ? null : step.detail;
   // The page of a result has its notes too.
   const notes = step.result ? [] : step.notes;
   const more = step.error ?? detail ?? step.fallback_from ?? notes[0];
@@ -284,6 +289,11 @@ function StepRows({ run, step }: { run: RunDetail; step: RunStep }) {
         <td>
           <State mark={mark}>{label}</State>
           {step.attempts > 1 && <span className="sub">attempt {step.attempts}</span>}
+          {step.taken_from && (
+            <span className="sub">
+              {step.edited && "with your edits, "}from the <RunLink run={step.taken_from} />
+            </span>
+          )}
         </td>
         <td>
           {step.result && (

@@ -99,7 +99,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
-- **The strategy has no store of its own.** It is read from the record of the run. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since.
+- **The strategy has no store of its own.** It is read from the record of the run. `made_by` of a part is the run that found it out, which is an earlier one if `taken_over` is true. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since in a field that the research depends on.
 - **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
 
 ### Runs
@@ -116,7 +116,10 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 | `POST /runs/{id}/pause` | Stop after the steps that are running. The run can be resumed. | 202 |
 | `POST /runs/{id}/resume`, `/cancel` | Continue a run, or end it for good | 202, 200 |
 
-- **`interrupted`** means that the record says "running", but this server does not execute the run. Usually the process that did has stopped. If the command line or another server is still working on it, do not resume it here: both would write the same record.
+- **`interrupted`** means that the record says "running", but no server executes the run. Usually the process that did has stopped. The command line and the Streamlit app do not say that they work on a run: if one of them still does, do not resume it here, because both would write the same record.
+- **`elsewhere`** means that another server on the same data executes the run. Only that one can pause or cancel it ([ADR-052](DECISIONS.md)).
+- **A step with `taken_from`** was done by that earlier run, so it has no attempts, no time and no calls of its own ([ADR-051](DECISIONS.md)).
+- **`limits`** of a step that waits says what an edit may write, as for a text of a campaign.
 - A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
 - The numbers of a step come from the events in the record, which keeps the last 500. `events_cut` says when early ones are missing.
 

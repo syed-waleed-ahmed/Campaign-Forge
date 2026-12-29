@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
-from ..domain.campaign import CampaignRun
 from ..domain.scope import Scope
 from .database import Database
 
@@ -57,13 +57,15 @@ class RunLinks:
             ).fetchall()
         return {row["output_id"]: TextLink(row["item_id"], row["number"]) for row in rows}
 
-    def runs(self, scope: Scope, campaign_id: str, *, limit: int) -> list[CampaignRun]:
-        """The newest runs of a campaign, newest first."""
+    def started(self, scope: Scope, run_ids: Collection[str]) -> dict[str, datetime]:
+        """When each of these runs started, if a campaign that still exists started it."""
+        if not run_ids:
+            return {}
+        marks = ", ".join("?" * len(run_ids))
         with self._database.read() as conn:
             rows = conn.execute(
-                "SELECT run_id, campaign_id, brief_digest, status, settled, started_at "
-                "FROM campaign_runs WHERE org_id = ? AND user_id = ? AND campaign_id = ? "
-                "ORDER BY started_at DESC, rowid DESC LIMIT ?",
-                (scope.org_id, scope.user_id, campaign_id, limit),
+                "SELECT run_id, started_at FROM campaign_runs "
+                f"WHERE org_id = ? AND user_id = ? AND run_id IN ({marks})",
+                (scope.org_id, scope.user_id, *run_ids),
             ).fetchall()
-        return [CampaignRun.model_validate(dict(row)) for row in rows]
+        return {row["run_id"]: datetime.fromisoformat(row["started_at"]) for row in rows}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Literal
 
@@ -15,8 +16,9 @@ from ...exports import markdown_to_html
 from ...orchestration.state import StepStatus
 from ...services import Platform
 from ...services.findings import Findings, readable, web_address
+from ...services.limits import text_limits
 from ...services.run_views import RunLine, RunReport, StepDetail, StepReport
-from .models import RunStatusName
+from .models import LimitsInfo, RunStatusName
 from .paging import cursor_of, position_of
 
 #: What the list can be filtered by. The rest is over in a moment.
@@ -56,7 +58,8 @@ class RunListItem(BaseModel):
     id: str
     workflow: str
     status: RunStatusName = Field(
-        description="`interrupted`: this server does not execute it. Another program may."
+        description="`interrupted`: no server executes it. The command line or the Streamlit "
+        "app may, for a run without a campaign."
     )
     reason: str | None
     campaign: CampaignRef | None
@@ -85,6 +88,11 @@ class TextRef(BaseModel):
     version: int
 
 
+class EarlierRunInfo(BaseModel):
+    id: str
+    started_at: datetime | None = Field(description="Empty if its campaign was deleted.")
+
+
 class StepResultInfo(BaseModel):
     title: str
     kind: str
@@ -111,6 +119,11 @@ class RunStepInfo(BaseModel):
     notes: list[str]
     review_score: float | None
     revisions: int
+    taken_from: EarlierRunInfo | None = Field(
+        description="The earlier run that did this step. This one spent nothing on it, so "
+        "`attempts` and `calls` are 0, and the review is of that run."
+    )
+    edited: bool = Field(description="Taken over as a person had changed it.")
     result: StepResultInfo | None
 
 
@@ -125,6 +138,9 @@ class RunDetail(BaseModel):
     workflow: str | None = Field(description="Empty until the first checkpoint of the run.")
     status: RunStatusName
     running: bool
+    elsewhere: bool = Field(
+        description="Another server on the same data executes it: pause or cancel it there."
+    )
     pausing: bool = Field(description="It stops after the steps that are running.")
     reason: str | None
     error: str | None
@@ -191,6 +207,9 @@ class RunStepDetail(FindingsInfo):
     data: dict[str, Any]
     html: str = Field(description="The result for reading. Markup in it was written by the server.")
     review_html: str | None
+    limits: LimitsInfo | None = Field(
+        description="What an edit may write, while the step can be decided."
+    )
     calls: list[CallInfo]
 
 
@@ -245,6 +264,9 @@ def _step(step: StepReport) -> RunStepInfo:
         notes=list(state.notes),
         review_score=state.review_score,
         revisions=state.revisions,
+        taken_from=step.taken_from
+        and EarlierRunInfo(id=step.taken_from.run_id, started_at=step.taken_from.started_at),
+        edited=state.generated_id is not None,
         result=result,
     )
 
@@ -262,6 +284,7 @@ def _run(report: RunReport) -> RunDetail:
             "workflow": record.definition.name if record else None,
             "status": report.status,
             "running": report.running,
+            "elsewhere": report.elsewhere,
             "pausing": report.pausing,
             # While it executes, the last checkpoint can still say why it stopped before.
             "reason": record.status_reason if record and not report.running else None,
@@ -328,6 +351,9 @@ def _step_detail(detail: StepDetail) -> RunStepDetail:
             "data": step.result.data,
             "html": markdown_to_html(readable(step.result)),
             "review_html": (markdown_to_html(readable(detail.review)) if detail.review else None),
+            "limits": (
+                asdict(text_limits(step.result.kind)) if run.can_decide and step.waiting else None
+            ),
             "calls": [
                 {
                     "agent": call.agent,

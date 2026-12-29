@@ -802,8 +802,9 @@ export interface paths {
          * Get Strategy
          * @description Audience, market, competitors and positioning from the newest run that has them.
          *
-         *     They are read from the record of the run. The claims of each part come with their
-         *     basis and sources. The marketing plan is the newest version of that text.
+         *     They are read from the record of the run, which also holds what it took over from earlier
+         *     ones. The claims of each part come with their basis and sources. The marketing plan is
+         *     the newest version of that text.
          */
         get: operations["get_strategy_api_v2_campaigns__campaign_id__strategy_get"];
         put?: never;
@@ -1553,6 +1554,16 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** EarlierRunInfo */
+        EarlierRunInfo: {
+            /** Id */
+            id: string;
+            /**
+             * Started At
+             * @description Empty if its campaign was deleted.
+             */
+            started_at: string | null;
+        };
         /** EditRequest */
         EditRequest: {
             /**
@@ -2038,6 +2049,11 @@ export interface components {
             /** Running */
             running: boolean;
             /**
+             * Elsewhere
+             * @description Another server on the same data executes it: pause or cancel it there.
+             */
+            elsewhere: boolean;
+            /**
              * Pausing
              * @description It stops after the steps that are running.
              */
@@ -2172,7 +2188,7 @@ export interface components {
             workflow: string;
             /**
              * Status
-             * @description `interrupted`: this server does not execute it. Another program may.
+             * @description `interrupted`: no server executes it. The command line or the Streamlit app may, for a run without a campaign.
              * @enum {string}
              */
             status: "starting" | "pending" | "planning" | "running" | "waiting_for_approval" | "paused" | "failed" | "completed" | "cancelled" | "interrupted";
@@ -2289,6 +2305,8 @@ export interface components {
             html: string;
             /** Review Html */
             review_html: string | null;
+            /** @description What an edit may write, while the step can be decided. */
+            limits: components["schemas"]["LimitsInfo"] | null;
             /** Calls */
             calls: components["schemas"]["CallInfo"][];
         };
@@ -2344,6 +2362,13 @@ export interface components {
             review_score: number | null;
             /** Revisions */
             revisions: number;
+            /** @description The earlier run that did this step. This one spent nothing on it, so `attempts` and `calls` are 0, and the review is of that run. */
+            taken_from: components["schemas"]["EarlierRunInfo"] | null;
+            /**
+             * Edited
+             * @description Taken over as a person had changed it.
+             */
+            edited: boolean;
             result: components["schemas"]["StepResultInfo"] | null;
         };
         /** ServerLimits */
@@ -2567,6 +2592,13 @@ export interface components {
              * @description A person changed it before approving it.
              */
             edited: boolean;
+            /** @description The run that found it out. */
+            made_by: components["schemas"]["EarlierRunInfo"];
+            /**
+             * Taken Over
+             * @description `run` took it over from `made_by`.
+             */
+            taken_over: boolean;
             /** Html */
             html: string;
         };
@@ -2591,21 +2623,21 @@ export interface components {
         };
         /**
          * StrategyRun
-         * @description The run that the findings come from.
+         * @description The newest run that has findings, its own or taken over.
          */
         StrategyRun: {
             /** Id */
             id: string;
             /**
-             * Finished At
+             * Started At
              * Format: date-time
              */
-            finished_at: string;
+            started_at: string;
             /** Simulated */
             simulated: boolean;
             /**
              * Outdated
-             * @description The brief has changed since that run.
+             * @description The brief has changed since, in a field that the findings depend on.
              */
             outdated: boolean;
             /**

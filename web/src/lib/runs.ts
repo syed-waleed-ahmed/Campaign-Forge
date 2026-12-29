@@ -19,26 +19,33 @@ export function runName(status: RunStatus): string {
 }
 
 /**
- * The state of one run. The server knows only its own work: a run that no campaign started can
- * be going on in another program.
+ * The state of one run. The servers know of each other. A run that no campaign started can also
+ * be going on in the command line or in the Streamlit app, which do not say so.
  */
 export function runState({ status, campaign }: Pick<RunListItem, "status" | "campaign">): string {
   return status === "interrupted" && !campaign ? "Interrupted, or runs elsewhere" : runName(status);
 }
 
-export function stepMark(status: string): { label: string; mark: Mark } {
+export function stepMark({ status, taken_from }: Pick<RunStep, "status" | "taken_from">): {
+  label: string;
+  mark: Mark;
+} {
+  if (taken_from) return stepState("taken_over");
   if (status === "interrupted") return { label: "interrupted", mark: "waiting" };
   // Here it can also be the result of a failed step that was missing.
   if (status === "skipped") return { label: "skipped", mark: "skipped" };
   return stepState(status);
 }
 
-/** "9 of 11 steps", and what became of the others. */
-export function progress(run: RunDetail): string {
-  const number = (status: string) => run.steps.filter((step) => step.status === status).length;
+/** "3 of 5 steps", what became of the others, and how many an earlier run had done. */
+export function progress({ steps }: Pick<RunDetail, "steps">): string {
+  const own = steps.filter((step) => !step.taken_from);
+  const taken = steps.length - own.length;
+  const number = (status: string) => own.filter((step) => step.status === status).length;
   return [
-    `${number("succeeded")} of ${count(run.steps.length, "step")}`,
+    ...(own.length > 0 ? [`${number("succeeded")} of ${count(own.length, "step")}`] : []),
     ...rest(number("failed"), number("skipped")),
+    ...(taken > 0 ? [`${taken} taken over`] : []),
   ].join(", ");
 }
 

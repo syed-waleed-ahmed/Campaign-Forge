@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { RunDetail, RunListItem, RunStep, StepDetail } from "../api/runs";
+import { TEXTS } from "../test-content";
 import { type Answers, openPage, refusal } from "./open-page";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -40,6 +41,8 @@ const STEP: RunStep = {
   notes: [],
   review_score: null,
   revisions: 0,
+  taken_from: null,
+  edited: false,
   result: { title: "Positioning", kind: "strategy.positioning@1", text: null },
 };
 const RUN: RunDetail = {
@@ -47,6 +50,7 @@ const RUN: RunDetail = {
   workflow: "Full campaign",
   status: "waiting_for_approval",
   running: false,
+  elsewhere: false,
   pausing: false,
   reason: null,
   error: null,
@@ -83,6 +87,7 @@ const DETAIL: StepDetail = {
   },
   html: "<p>The bottle for the way to work</p>",
   review_html: null,
+  limits: null,
   calls: [],
   claims: [
     {
@@ -167,6 +172,48 @@ it("asks before it resumes a run that another program may execute", async () => 
   expect(sent).toEqual([]);
 });
 
+it("says which steps an earlier run did, and links to it", async () => {
+  const taken = {
+    ...STEP,
+    status: "succeeded",
+    detail: "taken over from run-0, as edited",
+    attempts: 0,
+    calls: 0,
+    seconds: null,
+    models: [],
+    taken_from: { id: "run-0", started_at: NOW },
+    edited: true,
+  };
+  const own = { ...STEP, id: "copy", name: "Copywriter", status: "succeeded" };
+  openPage("/runs/run-1", {
+    "GET /runs/run-1": [200, { ...RUN, status: "completed", steps: [taken, own] }],
+    "GET /runs/run-1/steps/positioning": [200, { ...DETAIL, can_decide: false, step: taken }],
+  });
+  await screen.findByText("Completed: 1 of 1 step, 1 taken over");
+  const row = screen.getByRole("row", { name: /^Brand strategist/ });
+  expect(within(row).getByText("taken over")).toBeTruthy();
+  expect(row.textContent).toContain("with your edits, from the run of");
+  expect(row.textContent).not.toContain("run-0");
+  const earlier = within(row).getByRole("link", { name: /^run of/ });
+  expect(earlier.getAttribute("href")).toBe("/runs/run-0");
+
+  openPage("/runs/run-1/steps/positioning", {
+    "GET /runs/run-1/steps/positioning": [
+      200,
+      { ...DETAIL, can_decide: false, step: { ...taken, taken_from: { id: "run-0", started_at: null } } },
+    ],
+  });
+  await screen.findByText(/^This run did not write it/);
+  expect(screen.getByRole("link", { name: "run run-0" })).toBeTruthy();
+});
+
+it("leaves a run to the server that executes it", async () => {
+  const other = { ...RUN, status: "running", running: true, elsewhere: true, can_cancel: false };
+  openPage("/runs/run-1", { "GET /runs/run-1": [200, other] });
+  await screen.findByText("Another server executes this run. Pause or cancel it there.");
+  expect(screen.queryByRole("button", { name: /Pause|Cancel|Resume/ })).toBeNull();
+});
+
 const STEP_URL = "/runs/run-1/steps/positioning";
 const WAITING: Answers = {
   [`GET ${STEP_URL}`]: [200, DETAIL],
@@ -219,6 +266,41 @@ it("keeps an edit that the server refuses, at its field, and approves the next o
   expect(screen.queryByText("Line 2: Too short")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/runs/run-1"));
+});
+
+it("has the form of a campaign text for a result of that kind", async () => {
+  const kind = "content.core_copy@1";
+  const text = TEXTS[kind];
+  const approve = `POST ${STEP_URL}/approve`;
+  const { user, sent, router } = openPage(STEP_URL, {
+    ...WAITING,
+    [`GET ${STEP_URL}`]: [
+      200,
+      {
+        ...DETAIL,
+        ...text,
+        step: { ...STEP, result: { title: "Core copy", kind, text: null } },
+      },
+    ],
+    [approve]: [202, { ...RUN, status: "running", running: true }],
+  });
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  const tagline = screen.getByLabelText<HTMLInputElement>("Tagline");
+  await user.clear(tagline);
+  await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
+  // The limits are known here, so nothing is sent that the server would refuse.
+  expect(sent).toEqual([]);
+  expect(document.activeElement).toBe(tagline);
+  expect(tagline.getAttribute("aria-invalid")).toBe("true");
+  await user.type(tagline, "New");
+  await user.click(screen.getByRole("button", { name: "Add a headline" }));
+  await user.keyboard("One more");
+  await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/runs/run-1"));
+  const headlines = [...(text?.data.headlines as string[]), "One more"];
+  expect(sent).toEqual([
+    [approve, { comment: "", data: { ...text?.data, tagline: "New", headlines } }],
+  ]);
 });
 
 it("sends no data when nothing was changed, and says when the run waits no longer", async () => {

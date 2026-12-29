@@ -41,10 +41,10 @@ export function openPage(path: string, answers: Answers) {
     }),
   );
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), router, sent, answers: all };
+  return { user: userEvent.setup(), router, sent, answers: all, unmount };
 }

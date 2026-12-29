@@ -72,14 +72,24 @@ def _campaign(client: TestClient, workflow: str = "full-campaign") -> str:
     return str(answer.json()["id"])
 
 
-def _generate(client: TestClient, platform: Platform, campaign_id: str) -> str:
+def _generate(
+    client: TestClient, platform: Platform, campaign_id: str, *, fresh: bool = True
+) -> str:
+    """The id of a new run. ``fresh``: it takes nothing over from earlier ones."""
     url = f"/api/v2/campaigns/{campaign_id}"
     revision = client.get(url, headers=A).json()["revision"]
-    body = {"revision": revision, "fresh": True}  # a run of its own, nothing taken over
+    body = {"revision": revision, "fresh": fresh}
     answer = client.post(f"{url}/generate", json=body, headers=A)
     assert answer.status_code == 202, answer.text
     assert platform.runs.wait(30)
     return str(client.get(url, headers=A).json()["run"]["id"])
+
+
+def _change(client: TestClient, campaign_id: str, **brief: Any) -> None:
+    url = f"/api/v2/campaigns/{campaign_id}"
+    revision = client.get(url, headers=A).json()["revision"]
+    changed = {"revision": revision, "brief": {**BRIEF, **brief}}
+    assert client.patch(url, json=changed, headers=A).status_code == 200
 
 
 def _strategy(client: TestClient, campaign_id: str) -> dict[str, Any]:
@@ -115,14 +125,35 @@ def test_the_strategy_says_that_it_answers_an_older_brief(
 ) -> None:
     campaign = _campaign(client)
     _generate(client, platform, campaign)
-    url = f"/api/v2/campaigns/{campaign}"
-    revision = client.get(url, headers=A).json()["revision"]
-    changed = {"revision": revision, "brief": {**BRIEF, "goal": "Something else"}}
-    assert client.patch(url, json=changed, headers=A).status_code == 200
+    _change(client, campaign, goal="Something else")
     found = _strategy(client, campaign)
     assert found["run"]["outdated"] and found["plan"]["outdated"]
     _generate(client, platform, campaign)
     assert not _strategy(client, campaign)["run"]["outdated"]
+    # No research reads the tone, and the plan of the next run takes all of it over.
+    _change(client, campaign, goal="Something else", tone="Dry")
+    assert not _strategy(client, campaign)["run"]["outdated"]
+
+
+def test_a_finding_names_the_run_that_made_it(client: TestClient, platform: Platform) -> None:
+    campaign = _campaign(client)
+    first = _generate(client, platform, campaign)
+    (own, *_) = _strategy(client, campaign)["parts"]
+    assert (own["made_by"]["id"], own["taken_over"]) == (first, False)
+    _change(client, campaign, tone="Dry")
+    second = _generate(client, platform, campaign, fresh=False)
+    _change(client, campaign, tone="Warm")
+    third = _generate(client, platform, campaign, fresh=False)
+
+    found = _strategy(client, campaign)
+    assert found["run"]["id"] == third and found["run"]["newest"]
+    assert [part["taken_over"] for part in found["parts"]] == [True] * 3
+    # Not the second run, which had it from the first.
+    assert {part["made_by"]["id"] for part in found["parts"]} == {first} != {second}
+    assert {part["made_by"]["started_at"] for part in found["parts"]} == {
+        own["made_by"]["started_at"]
+    }
+    assert found["parts"][0]["html"] == own["html"]
 
 
 def test_a_deleted_record_is_named_and_an_older_run_still_answers(

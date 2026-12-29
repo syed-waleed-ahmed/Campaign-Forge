@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Campaign, Run } from "../api/client";
 import type { Strategy } from "../api/strategy";
@@ -48,13 +48,15 @@ const PART = {
   kind: "research.audience@1",
   title: "Audience research",
   edited: false,
+  made_by: { id: "run-2", started_at: NOW },
+  taken_over: false,
   html: "<p>People on trains</p>",
   claims: [],
   sources: [],
 };
 const PLAN = { id: "itm-1", version: 3, outdated: false, updated_at: NOW, html: "<p>Weeks</p>" };
 const FOUND: Strategy = {
-  run: { id: "run-2", finished_at: NOW, simulated: false, outdated: false, newest: true },
+  run: { id: "run-2", started_at: NOW, simulated: false, outdated: false, newest: true },
   parts: [PART],
   lost: 0,
   has_run: true,
@@ -63,7 +65,7 @@ const FOUND: Strategy = {
 const NOTHING: Strategy = { run: null, parts: [], lost: 0, has_run: false, plan: null };
 
 function open(strategy: Partial<Strategy>, run: Run | null = RUN) {
-  openPage("/campaigns/cmp-1/strategy", {
+  return openPage("/campaigns/cmp-1/strategy", {
     "GET /campaigns/cmp-1": [200, { ...CAMPAIGN, run }],
     "GET /campaigns/cmp-1/strategy": [200, { ...FOUND, ...strategy }],
   });
@@ -77,6 +79,27 @@ it("shows the findings, the run they are from and the plan", async () => {
     "/campaigns/cmp-1/content/itm-1",
   );
   expect(screen.queryByText(/older brief/)).toBeNull();
+});
+
+it("names the earlier run that found something out", async () => {
+  const earlier = { id: "run-1", started_at: "2026-06-30T10:00:00Z" };
+  const taken = { ...PART, made_by: earlier, taken_over: true };
+  const links = (note: HTMLElement) =>
+    within(note)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+  // It is said once if it holds for everything, and else where it holds.
+  const { unmount } = open({ parts: [taken, { ...taken, step_id: "market", title: "Market" }] });
+  const all = await screen.findByText(/^Found out in the/);
+  expect(all.textContent).toMatch(/^Found out in the run of .*\. The run of .* took it over\./);
+  expect(links(all)).toEqual(["/runs/run-1", "/runs/run-2"]);
+  unmount();
+
+  open({ parts: [taken, { ...PART, step_id: "market", title: "Market" }] });
+  const one = await screen.findByText(/^Found out in the/);
+  expect(one.textContent).toMatch(/ and taken over from there\.$/);
+  expect(links(one)).toEqual(["/runs/run-1"]);
+  expect(one.closest("section")?.textContent).toContain("Audience research");
 });
 
 it("says when the findings answer an older brief", async () => {

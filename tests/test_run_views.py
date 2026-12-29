@@ -28,6 +28,8 @@ from campaign_forge.orchestration.state import MAX_EVENTS
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import Platform
 from campaign_forge.services.findings import title_of
+from campaign_forge.services.locks import RunLocks
+from campaign_forge.storage import CampaignStore
 from campaign_forge.ui.views import EXAMPLE_BRIEF
 
 from .orchestration_helpers import TEXT_KIND, make_agent, make_engine, step, topic, workflow
@@ -405,6 +407,103 @@ def test_another_tenant_finds_no_run(client: TestClient, platform: Platform) -> 
     assert checked == 7
     assert _get(client, url) == before
     assert client.get(RUNS, headers=B).json()["total"] == 0
+
+
+# --------------------------------------------------------------------------- #
+# What a run took over, and runs of another server
+# --------------------------------------------------------------------------- #
+def _generate(client: TestClient, platform: Platform, campaign: str, **brief: Any) -> str:
+    url = f"/api/v2/campaigns/{campaign}"
+    body = {"revision": _get(client, url)["revision"], "brief": {**BRIEF, **brief}}
+    changed = client.patch(url, json=body, headers=A).json()
+    answer = client.post(f"{url}/generate", json={"revision": changed["revision"]}, headers=A)
+    assert answer.status_code == 202, answer.text
+    assert platform.runs.wait(30)
+    return str(answer.json()["run"]["id"])
+
+
+def test_a_step_that_was_taken_over_names_the_run_that_did_it(
+    client: TestClient, platform: Platform
+) -> None:
+    new = {"name": "Summer", "workflow": "ad-pack", "brief": BRIEF}
+    campaign = client.post("/api/v2/campaigns", json=new, headers=A).json()["id"]
+    first = _generate(client, platform, campaign)
+    (copy,) = [
+        text
+        for text in _get(client, f"/api/v2/campaigns/{campaign}")["content"]
+        if text["name"] == "copy"
+    ]
+    text = f"/api/v2/campaigns/{campaign}/content/{copy['id']}"
+    data = {**_get(client, text)["data"], "tagline": "Changed by hand"}
+    edit = {"base_version": 1, "data": data}
+    assert client.post(f"{text}/versions", json=edit, headers=A).status_code == 201
+    second = _generate(client, platform, campaign, channels=["linkedin"])
+
+    before, after = _get(client, f"{RUNS}/{first}"), _get(client, f"{RUNS}/{second}")
+    assert all(step["taken_from"] is None for step in before["steps"])
+    steps = {step["id"]: step for step in after["steps"]}
+    assert steps["ads"]["taken_from"] is None and steps["ads"]["calls"] > 0
+    for name in ("audience", "positioning", "copy"):
+        step = steps[name]
+        assert step["taken_from"] == {"id": first, "started_at": step["taken_from"]["started_at"]}
+        assert step["taken_from"]["started_at"] < after["created_at"]
+        assert (step["attempts"], step["calls"], step["seconds"]) == (0, 0, None)
+        assert step["edited"] == (name == "copy")
+    assert after["llm_calls"] == sum(step["calls"] for step in after["steps"])
+    detail = _get(client, f"{RUNS}/{second}/steps/copy")
+    assert detail["step"]["taken_from"]["id"] == first and detail["calls"] == []
+    assert "Changed by hand" in detail["html"]
+
+    CampaignStore(platform._database).delete_scope(MINE)  # the records of the runs stay
+    copy = next(s for s in _get(client, f"{RUNS}/{second}")["steps"] if s["id"] == "copy")
+    assert copy["taken_from"] == {"id": first, "started_at": None}
+
+
+def _executing(platform: Platform, run_id: str = "run-1") -> RunRecord:
+    """A record as another process on the same data leaves it while it works."""
+    _start(platform.engine, MINE, run_id)
+    record = platform.engine.get(run_id, scope=MINE)
+    record.status = RunStatus.RUNNING
+    record.steps["ads"] = record.steps["ads"].model_copy(update={"status": StepStatus.RUNNING})
+    platform.engine.store.save(record)
+    return record
+
+
+def test_a_run_of_another_server_is_running_and_is_left_to_it(
+    client: TestClient, platform: Platform, tmp_path: Path
+) -> None:
+    _executing(platform)
+    lock = RunLocks(tmp_path / "memory.db.running").acquire("run-1")
+    assert lock is not None
+    try:
+        run = _get(client, f"{RUNS}/run-1")
+        assert (run["status"], run["running"], run["elsewhere"]) == ("running", True, True)
+        assert not any(run[f"can_{action}"] for action in ("pause", "resume", "cancel", "decide"))
+        assert "interrupted" not in {step["status"] for step in run["steps"]}
+        assert _get(client, RUNS, status="running")["total"] == 1
+        for action in ("cancel", "pause", "resume"):
+            answer = client.post(f"{RUNS}/run-1/{action}", headers=A)
+            _error(answer, 409, "conflict")
+            # The lock is of a file name and has no owner: it must not tell of the run.
+            _error(client.post(f"{RUNS}/run-1/{action}", headers=B), 404, "not_found")
+    finally:
+        lock.release()
+    run = _get(client, f"{RUNS}/run-1")
+    assert (run["status"], run["elsewhere"], run["can_resume"]) == ("interrupted", False, True)
+
+
+def test_a_run_that_ends_elsewhere_while_it_is_read_is_not_interrupted(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = _executing(platform)
+
+    def ends(run_id: str) -> bool:
+        record.status = RunStatus.COMPLETED
+        platform.engine.store.save(record)
+        return False
+
+    monkeypatch.setattr(platform.runs, "runs_elsewhere", ends)
+    assert _get(client, f"{RUNS}/run-1")["status"] == "completed"
 
 
 def test_a_campaign_of_another_tenant_is_not_named(client: TestClient, platform: Platform) -> None:
