@@ -826,7 +826,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   Below the minimum the page shows the counts, "Not enough yet: 3 of 10", and no percentage.
 - **Decision, what is stored.** Nothing about the edits: the numbers are computed from the versions when the page asks. Migration 8 adds what a version did not say: the critic with its prompt version, whether it passed the text, and the fingerprint of the input. It also adds the table of answered suggestions, with a hash in place of the phrase, because the phrase comes from a private text. `memory forget` deletes all of it, and nothing is sent anywhere.
 - **Consequences.**
-  - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop, so 200 stay below 2. There is no cache that could show old numbers.
+  - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop. For 200 it was 0.9 and 1.9. There is no cache that could show old numbers.
   - For versions from before migration 8 the critic's verdict is unknown. They count for the share of kept words only.
   - The share says how much people change, not how good a text is. Somebody who approves without reading gets 100%. Different people, brands and languages are in one number. In a language that writes no spaces, a clause counts as one word.
   - The comparison says nothing about the revisions that the critic caused: only the last text is known.

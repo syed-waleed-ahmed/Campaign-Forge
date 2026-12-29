@@ -107,6 +107,17 @@ def test_a_value_from_the_fact_sheet_is_no_rewriting() -> None:
     assert (beside.kept, beside.added) == (2, 1)
 
 
+def test_a_correction_in_one_field_says_nothing_about_the_others() -> None:
+    before = {"subject": "Hello", "body": "Now 49 EUR, not 59 EUR"}
+    after = {"subject": "Hello", "body": "Now 39 EUR, not 59 EUR"}
+    assert _kept(before, after, (before, after)).unchanged
+    edited = _kept(before, {**after, "subject": "Goodbye"}, (before, after))
+    assert (edited.kept, edited.added) == (6, 1)
+    # Both words in one piece: the corrected one splits what the person took out.
+    long = _kept("Only 49 EUR today", "Come in: 39 now", ("49 EUR", "39 EUR"))
+    assert _taken_out(long) == ["Only", "EUR today"]
+
+
 def test_a_value_that_was_corrected_twice_is_no_rewriting() -> None:
     one, two, three = "It costs 49 EUR", "It costs 39 EUR", "It costs 35 EUR"
     assert _kept(one, three, (one, two), (two, three)).unchanged
@@ -498,6 +509,20 @@ def test_a_word_that_often_stays_is_not_suggested(desk: Desk) -> None:
     assert _terms(desk) == ["clever"]  # 4 of 5
     desk.approve(desk.write(BODY.format(word="clever")))
     assert _terms(desk) == []
+
+
+def test_a_text_that_was_written_again_is_no_evidence(desk: Desk) -> None:
+    _edit_out(desk, "clever", MIN_TEXTS - 1)
+    item = desk.write(BODY.format(word="clever"), key="same")
+    desk.write(BODY.format(word="good"), campaign=desk.store.get(ME, item.campaign_id), key="same")
+    view = desk.learning.suggestions(ME, "ecosip")
+    assert (view.edited, view.suggestions) == (MIN_TEXTS - 1, ())
+
+
+def test_a_phrase_that_is_too_long_for_a_term_is_not_suggested(desk: Desk) -> None:
+    word = "pneumonoultramicroscopicsilicovolcanoconiosis"
+    _edit_out(desk, f"{word} {word}s")
+    assert max(map(len, _terms(desk))) <= 60
 
 
 def test_one_campaign_is_not_a_habit(desk: Desk) -> None:
