@@ -507,11 +507,17 @@ class SqliteMemoryStore:
     # Deletion
     # ------------------------------------------------------------------ #
     def delete_scope(self, scope: Scope) -> int:
-        """Delete every brand and document in ``scope``. Returns how many records were removed."""
+        """Delete every brand and document in ``scope``. Returns how many records were removed.
+
+        The file keeps the text of deleted rows until it uses their space again:
+        :meth:`~campaign_forge.storage.Database.compact` removes it.
+        """
         with self._tx() as conn:
             params = (scope.org_id, scope.user_id)
             if self._fts:
                 conn.execute("DELETE FROM documents_fts WHERE org_id = ? AND user_id = ?", params)
+                # The index only marks deleted words, until its parts are merged.
+                conn.execute("INSERT INTO documents_fts (documents_fts) VALUES ('optimize')")
             else:
                 self._set_meta(conn, "fts_stale", "1")
             documents = conn.execute(

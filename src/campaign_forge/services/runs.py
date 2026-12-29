@@ -370,9 +370,12 @@ class RunService:
                 with self._lock:
                     self._errors[run_id] = redact(str(exc), self._secrets)
             except Exception as exc:  # a worker thread must report, not die silently
-                message = redact(f"Unexpected {type(exc).__name__}: {exc}", self._secrets)
+                kind = f"Unexpected {type(exc).__name__}"
+                _log.error("run %s stopped: %s", run_id, redact(f"{kind}: {exc}", self._secrets))
+                # The text of a system error has the path of a file on the server.
+                reason = exc.strerror if isinstance(exc, OSError) else exc
                 with self._lock:
-                    self._errors[run_id] = message
+                    self._errors[run_id] = redact(f"{kind}: {reason}", self._secrets)
             finally:
                 if self.slots is not None:
                     self.slots.release()

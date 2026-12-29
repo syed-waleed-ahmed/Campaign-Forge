@@ -255,6 +255,7 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             return 1
         removed = memory.delete_scope(_SCOPE)
         removed_campaigns = campaigns.delete_scope(_SCOPE)
+        database.compact()
     if engine is not None:
         for run_id in runs:
             engine.store.delete(run_id, _SCOPE)
