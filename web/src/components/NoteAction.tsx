@@ -1,0 +1,36 @@
+import { useMutation } from "@tanstack/react-query";
+import { useParams } from "react-router";
+import type { Note } from "../api/client";
+import { factsApi, useStoreText } from "../api/facts";
+
+/**
+ * What a person can say about a note: that its words are right. For any place where a note is
+ * shown on the page of a text, whose address says which text it is.
+ */
+export function NoteAction({ note }: { note: Note }) {
+  const { id = "", itemId = "" } = useParams();
+  const store = useStoreText(id);
+  const accept = useMutation({
+    mutationFn: () => factsApi.accept(id, itemId, note.quote),
+    onSuccess: store,
+  });
+  if (!note.can_accept) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="note-action"
+        disabled={accept.isPending}
+        onClick={() => accept.mutate()}
+      >
+        {note.source === "placeholder" ? "This is a field" : "This figure is right"}{" "}
+        <span className="hidden">{note.quote}</span>
+      </button>
+      {accept.error && (
+        <span className="error" role="alert">
+          {accept.error.message}
+        </span>
+      )}
+    </>
+  );
+}

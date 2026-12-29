@@ -1,5 +1,6 @@
 import type { Note } from "../api/client";
 import { fieldLabel } from "../lib/text";
+import { NoteAction } from "./NoteAction";
 
 /** What to look at before the text is published. It is advice: nothing here blocks a save. */
 export function Notes({ notes }: { notes: Note[] }) {
@@ -13,6 +14,7 @@ export function Notes({ notes }: { notes: Note[] }) {
             <strong>{fieldLabel(note.path)}</strong>
             <q>{note.quote}</q>
             <span>{note.message}</span>
+            <NoteAction note={note} />
           </li>
         ))}
       </ul>

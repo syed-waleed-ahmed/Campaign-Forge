@@ -1,0 +1,79 @@
+.factform {
+  display: grid;
+  gap: 0.75rem;
+}
+.factform > * + * {
+  margin-top: 0;
+}
+.factform .cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+.factform .field > select {
+  width: 100%;
+}
+.facts :is(td, th) .sub,
+.given th .sub {
+  display: block;
+  font-weight: 400;
+}
+.facts td .narrow {
+  display: none;
+}
+.facts td.actions,
+.given td.actions {
+  display: table-cell;
+  padding-inline-end: 0;
+  text-align: end;
+}
+.facts td.actions button + button {
+  margin-inline-start: 0.5rem;
+}
+main > .given {
+  margin-top: 2rem;
+}
+.given > * + * {
+  margin-top: 0.5rem;
+}
+
+.oldtexts {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--amber);
+}
+.oldtexts ul {
+  padding: 0;
+  list-style: none;
+}
+.oldtexts section > ul > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rule);
+}
+.oldtexts section > ul {
+  margin-top: 0.5rem;
+}
+.oldtexts li li {
+  margin-top: 0.375rem;
+}
+.oldtexts mark {
+  color: var(--amber);
+  background: var(--amber-wash);
+}
+
+@media (width < 40rem) {
+  .facts :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .facts td .narrow {
+    display: block;
+  }
+  .facts td.actions button + button {
+    margin: 0.375rem 0 0;
+  }
+}

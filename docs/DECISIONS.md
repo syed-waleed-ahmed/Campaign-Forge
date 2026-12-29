@@ -57,6 +57,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 048 | A fact sheet for each campaign, compared with its texts by code | Accepted | 2026-12-29 |
+| 049 | Approved versions, campaign dates, a launch check and an activity log | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +602,36 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-048 A fact sheet for each campaign, compared with its texts by code
+
+- **Context.** A model writes prices, percentages and dates that nobody gave it, and a real price changes after the texts are written. Both errors look like correct text, so a person who reads quickly misses them. A model that checks the texts would cost calls and make errors of its own.
+- **Decision.**
+  - A campaign has a **fact sheet**: lines with a name, a kind (price, percentage, rating, date, number, or an approved claim), a value and a source. Only a person writes it. A line has a `revision`, so a change that started from an older state is refused.
+  - **Figures in the brief count too**, and so do the campaign dates. Code reads them from the product name, the description and the audience whenever they are needed; nothing is stored twice. The goal is left out, because "sell 500 bottles" is not a fact yet. A newer value for one of them is a fact that replaces it.
+  - **Code compares, no model.** `evaluation/figures.py` reads the figures of a text as values, so `EUR 29`, `29,00 EUR` and "29 euros" are the same. A figure that nothing backs gets a note at its field. It looks at prices, percentages, ratings, dates and large counts. "3 reasons" and "24/7" stay silent, because a note that is wrong too often is soon ignored.
+  - It compares **values, not meaning**. With "20%" on the sheet, every "20%" is backed, also a wrong one.
+  - A person can mark a figure as right in one text. The mark is kept and can be taken back.
+  - **A changed fact keeps its former values.** Texts that still have one are listed, and "replace" writes the new value in the notation of the text, as a new version (`corrected`). It changes one text at a time from the version that was read, so a text that somebody edited meanwhile gives a conflict of its own. The result is read again. If it does not say the new value, nothing is replaced and the place is left to the person.
+  - The check was **measured before it was shown**, and a test holds the result ([BENCHMARKS.md](BENCHMARKS.md#checks-by-code)).
+- **Consequences.**
+  - Everything here is advice. No note blocks a save, an approval or a launch.
+  - A new run reads the brief, not the fact sheet. If a fact replaces a value of the brief, the page asks to change it there too.
+  - Numbers written as words and small numbers with a unit ("48 hours") are not found. The benchmark counts these misses.
+  - The rules know the currencies, months and separators of English, German, French, Spanish and Italian. Others are read only in part.
+
+## ADR-049 Approved versions, campaign dates, a launch check and an activity log
+
+- **Context.** What embarrasses in a launch is small: a text that nobody read, a price that differs between two texts, a `[City]` that nobody filled in, an email after the last day. Code can find these. It needs to know which version a person approved and when the campaign runs.
+- **Decision.**
+  - **An approval belongs to one version** of a text. A new version is not approved, wherever it comes from. It keeps the digest of the brief, so approving a text again after the brief changed also says that the text still fits.
+  - A text is a `draft` or `approved`. There is no `in_review`: one person works on a campaign, and nothing would read that state. The plan and the visual concepts need no approval, because nobody publishes them.
+  - A campaign gets a first and a last day, both optional, and the statuses `active` and `completed`. A planned campaign can go live, an active one can be completed or set back to planned, and a completed one can go live again. A status locks nothing.
+  - **The launch check** (`evaluation/launch.py`) has eight rules: every text approved, for the current brief, without gaps, within the lengths that are shown, one price, a source for every other figure, a link in every email if one has it, and everything inside the campaign dates. Every finding names the text and the field. A rule that cannot be checked says why and does not count as passed.
+  - **It blocks nothing.** Going live with open points needs a reason, and names the check that the person read. If the check says something else by then, the answer is a conflict.
+  - **Merge fields are allowed once for the whole campaign.** `{first_name}` or `[City]` can be there for the tool that sends the text. A person says so once; after that they are silent in every text. "TBD", "lorem ipsum" and `example.com` can never be allowed.
+  - **An activity log** keeps what really happened: campaign created, brief changed, run started and stopped, text edited, restored, corrected or approved, fact changed, status changed with its reason. A trigger in the database refuses to change an entry. Brief changes within ten minutes are one entry, because the brief saves itself.
+- **Consequences.**
+  - "Active" is what a person decided. Campaign Forge publishes nothing and does not know what is online.
+  - A campaign from before this version has a log that starts now.
+  - `memory forget` deletes facts, approvals, marks and the log. Apart from that, only the entry of a run that could not start is taken out: it did not happen.

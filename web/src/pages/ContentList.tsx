@@ -56,6 +56,7 @@ export function ContentList() {
                   <td>
                     <Link to={`/campaigns/${campaign.id}/content/${item.id}`}>{item.title}</Link>{" "}
                     {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
                   <td>

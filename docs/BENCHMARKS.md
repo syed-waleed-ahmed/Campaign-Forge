@@ -1,6 +1,6 @@
 # Benchmarks
 
-This page lists **measured results from real runs only**. Each entry records:
+This page lists **measured results only**: runs with a real model, and [checks by code](#checks-by-code). Each entry for a run records:
 - the date;
 - the provider;
 - the models that answered;
@@ -40,6 +40,28 @@ Durations include waits for free-tier rate limits, so on this tier they measure 
 | 2026-11-11 12:54 | 1.x pipeline | corpus: `baseline-ecommerce`, `prompt-injection` | 1/2 | not reported | not reported | 144.6 s | Live run 4: the research answer overflowed qwen's 1,000-token output cap (ADR-035). |
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
+
+## Checks by code
+
+The notes about figures (ADR-048) come from code, so their quality can be measured exactly and does not depend on a provider. The set has 90 short marketing texts with a fact sheet and a brief for each: `src/campaign_forge/evaluation/datasets/facts.json`. In each text, the words that should get a note are labelled. A test holds the result, so CI fails when it gets worse.
+
+Measured on 2026-12-29:
+
+| Texts | Number | Wrong figures | Found | Notes on correct words |
+| --- | --- | --- | --- | --- |
+| Copy with seven wrong facts | 1 | 7 | 7 | 0 |
+| Correct copy, in different notations | 6 | 0 | - | 0 |
+| Numbers that need no fact: "3 reasons", "24/7", sizes, model names, phone numbers | 9 | 0 | - | 0 |
+| Copy that a model wrote | 7 | 3 | 3 | 0 |
+| First unseen set | 35 | 20 | 20 | 0 |
+| Second unseen set | 28 | 15 | 14 | 0 |
+| Known gaps | 4 | 4 | 0 | 0 |
+| **All** | **90** | **49** | **44** | **0** |
+
+- **Precision is 1.00 and recall 0.90** on this set.
+- **The first unseen set is not unseen any more.** On the first look, 19 of its 20 wrong figures were found, and one note was on correct words ("7455 and" in a list of colours). The rules were then corrected with it. The second set was written after that, and the rules were not changed for it, so its numbers are the better estimate: 14 of 15 found, no wrong note.
+- **What it misses:** numbers written as words ("forty thousand riders"), small numbers with a unit ("48 hours"), "25 pounds", which may be a weight, a date such as "31/12", and a right number about the wrong thing.
+- **The person who wrote the rules also wrote these texts.** Real copy will have notations that nobody thought of here. Most texts are English, with a few in Italian, German and French.
 
 ## What the numbers do and do not show
 

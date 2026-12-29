@@ -103,12 +103,11 @@ export function usePlan(id: string, revision: number, enabled: boolean) {
   });
 }
 
-/** One version of a text. It never changes, so it is asked for once. */
+/** One version of a text. It never changes, but its notes do: a fact or the brief can. */
 export function useContent(campaign: string, item: string, version: number) {
   return useQuery({
     queryKey: keys.content(campaign, item, version),
     queryFn: () => api.content(campaign, item, version),
-    staleTime: Infinity,
     placeholderData: keepPreviousData,
   });
 }

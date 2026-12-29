@@ -19,7 +19,7 @@ export type Session = Schemas["SessionInfo"];
 export type Version = Schemas["VersionInfo"];
 
 export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief">;
-export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps">>;
+export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps" | "dates">>;
 
 /** An answer that is not a success, or no answer at all (status 0). */
 export class ApiError extends Error {
@@ -49,7 +49,7 @@ interface Options {
   keepalive?: boolean;
 }
 
-async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {

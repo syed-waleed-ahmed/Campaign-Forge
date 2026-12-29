@@ -66,12 +66,19 @@ export function stepState(status: string): { label: string; mark: Mark } {
   return { label, mark };
 }
 
-/** What the campaign table says about a campaign: how far its last run is. */
+/** The states of a run that is over. After it, the status of the campaign counts. */
+const OVER: ReadonlySet<RunStatus | null> = new Set([null, "completed", "failed", "cancelled"]);
+
+/** What the campaign table says about a campaign: how far its last run is, or that it is live. */
 export function campaignState(campaign: Pick<CampaignSummary, "status" | "run_status">): {
   label: string;
   mark: Mark;
 } {
   const run = campaign.run_status;
+  if (OVER.has(run)) {
+    if (campaign.status === "active") return { label: "Active", mark: "active" };
+    if (campaign.status === "completed") return { label: "Completed", mark: "done" };
+  }
   if (!run) return { label: capital(campaign.status), mark: "open" };
   const result: Partial<Record<RunStatus, string>> = {
     completed: "Generated",

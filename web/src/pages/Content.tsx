@@ -14,6 +14,7 @@ import { ComparePicker, CompareView } from "../components/CompareView";
 import { EmailEditor } from "../components/EmailEditor";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { TextReview } from "../components/TextReview";
 import { Confirm, Field, Loading, Notice, Problem, Tag, focusProblem } from "../components/ui";
 import { Versions } from "../components/Versions";
 import {
@@ -171,6 +172,9 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         </div>
         <div className="aside">
           {compared === null && content.data && <Notes notes={content.data.notes} />}
+          {compared === null && content.data && (
+            <TextReview campaign={campaign.id} content={content.data} unsaved={draft !== null} />
+          )}
           {versions.data && <Versions versions={versions.data} shown={shown} />}
           {versions.error && (
             <Problem
@@ -226,6 +230,7 @@ function useStoreContent(campaign: string) {
                   origin,
                   simulated,
                   outdated: content.outdated,
+                  review: content.review,
                   updated_at: created_at,
                 }
               : item,
