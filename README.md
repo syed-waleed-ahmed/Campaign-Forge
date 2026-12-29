@@ -400,7 +400,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ### Campaign app
 
-Create a campaign, approve its plan, edit the texts, compare versions and export. It needs a build, once, with Node.js 22.22 or newer:
+Create a campaign, approve its plan, edit the texts and compare versions. A fact sheet finds prices, percentages and dates that nobody gave, and replaces an old price in every text and in the brief. A launch check lists what is still open before the campaign goes live. The app needs a build, once, with Node.js 22.22 or newer:
 
 ```bash
 cd web && npm ci && npm run build && cd ..
@@ -547,7 +547,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Campaign app.** It uses neither brand profiles nor your own sources yet. The Docker image does not contain it.
+- **Campaign app.** It uses neither brand profiles nor your own sources yet. The Docker image does not contain it. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
 

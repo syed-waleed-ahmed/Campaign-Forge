@@ -142,6 +142,18 @@ flowchart LR
     V --> X["Export<br/>newest versions"]
 ```
 
+**Facts and approval.** A campaign has a fact sheet that only a person writes (ADR-048). Code compares it, together with the figures in the brief and the campaign dates, with the texts:
+
+| Part | What it does |
+| --- | --- |
+| `evaluation/figures.py` | Finds prices, percentages, ratings, dates and large counts in a text, and reads them as values |
+| `evaluation/facts.py` | Says which of them nothing backs, and which are an older value of a fact |
+| `evaluation/rewrite.py` | Writes a new value in the notation of the text |
+| `evaluation/placeholders.py` | Finds gaps such as `[City]`, `{first_name}` or "TBD" |
+| `evaluation/launch.py` | The launch check: eight rules over all texts of a campaign |
+
+Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
+
 ## Orchestration engine
 
 ```mermaid
@@ -284,6 +296,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
 | `CampaignStore`, `SessionStore` | Campaigns, content versions and browser sessions, in the same file as the memory | SQLite |
+| `FactStore`, `ReviewStore`, `ActivityStore` | Facts, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
@@ -300,7 +313,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the run, and the texts, each with a form, its versions, a comparison and an export. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, and the launch check. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
 ## The 1.x pipeline

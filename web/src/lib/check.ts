@@ -43,9 +43,17 @@ export function useCheck(
   const version = saved?.version.number ?? 0;
   const item = saved?.id ?? "";
 
+  const accepted = saved?.accepted;
+  // Words that were marked as right while the text is edited. The note on them goes at once, and
+  // the server is asked again, because it finds the same value in other words too.
+  const marked = (note: Note) =>
+    note.can_accept && accepted?.some(({ quote }) => quote === note.quote);
+
   const answer = last?.version === version ? last : null;
   const known = answer?.notes ?? saved?.notes ?? [];
-  const notes = draft ? known.filter((note) => holds(note, draft)) : (saved?.notes ?? []);
+  const notes = draft
+    ? known.filter((note) => holds(note, draft) && !marked(note))
+    : (saved?.notes ?? []);
   const problems = draft && answer ? stillWrong(answer, draft) : {};
 
   const latest = useRef({ notes, onNew });
@@ -84,7 +92,7 @@ export function useCheck(
       window.clearTimeout(timer);
       abort.abort();
     };
-  }, [campaign, item, version, draft, client]);
+  }, [campaign, item, version, draft, accepted, client]);
 
   return {
     notes,

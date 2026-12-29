@@ -480,6 +480,9 @@ td a {
   color: var(--ink-soft);
   font-size: var(--small);
 }
+.saveline:empty {
+  margin: 0;
+}
 .saveline.error {
   color: var(--red);
 }
