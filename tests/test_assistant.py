@@ -14,7 +14,7 @@ from typing import Any, get_args
 
 import pytest
 
-from campaign_forge.agents.assistant import QUESTION_MARK, prompt
+from campaign_forge.agents.assistant import LANGUAGE_RULE, QUESTION_MARK, prompt
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.domain.assistant import (
@@ -853,7 +853,7 @@ def test_what_was_measured_is_told_with_what_is_missing(
     provider = _script(platform, answer=f"{known} That is 1,000 fewer than planned.")
     asked = _ask(platform, view, "How is Search doing?")
     assert _results_block(provider) == (
-        "From files that the user imported, 2027-03-01 to 2027-03-02. Money is in the currency "
+        "From the imported files, 2027-03-01 to 2027-03-02. Money is in the currency "
         "of the files. Numbers of single days and texts are on the page Results, not here.\n"
         "Rows of the files that could not be read and are not counted: 1.\n"
         "Not every channel has numbers for every day.\n"
@@ -881,7 +881,8 @@ def test_what_was_measured_is_told_with_what_is_missing(
 def test_without_an_import_the_assistant_hears_that_there_are_no_results(
     platform: Platform, view: CampaignView
 ) -> None:
-    none = "There are no results: the user has not imported any on the page Results."
+    # Not "the user has not imported any": a model said that to the user, word for word.
+    none = "There are no results yet: nothing has been imported on the page Results."
     provider = _script(platform)
     _ask(platform, view)
     assert _results_block(provider) == f"{none}\nNo targets are set."
@@ -1002,6 +1003,22 @@ def test_the_conversation_is_told_and_then_summed_up(
     provider = _script(platform)
     _ask(platform, view, "Still there?")
     assert "Before that: They want a calm tone." in _prompt(provider)
+
+
+def test_every_answer_is_asked_for_in_the_language_of_the_last_message(
+    platform: Platform, view: CampaignView
+) -> None:
+    """In a live run, an English question after a German one was answered in German."""
+    provider = _script(platform, answer="Das steht nicht in den Daten.", summary="Nichts.")
+    questions = ["How many people bought it?", "Wie viele Leute haben schon gekauft?"]
+    for question in [*questions, *questions, "Make the goal more precise."]:
+        _ask(platform, view, question)
+        before, _, after = _prompt(provider).partition(f"{QUESTION_MARK}\n")
+        # Only the shape of the answer stands between the rule and the end of the prompt.
+        asked = f"{question}\n\nReturn ONLY a JSON object of this shape. {LANGUAGE_RULE}\n{{"
+        assert after.startswith(asked) and after.count("\n") == 3
+        assert "language of" not in before.partition("\nRules:\n")[2], "one rule, in one place"
+    assert "Assistant: Das steht nicht in den Daten." in before
 
 
 def test_the_summary_is_asked_for_only_in_a_long_conversation() -> None:

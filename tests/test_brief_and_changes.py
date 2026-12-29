@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from campaign_forge.agents.assistant import LANGUAGE_RULE, QUESTION_MARK
 from campaign_forge.agents.library.options import WRITERS
 from campaign_forge.agents.schemas import EMAIL_KIND
 from campaign_forge.config import isolated_settings
@@ -328,5 +329,6 @@ def test_the_answer_is_for_the_user_and_not_in_the_language_of_the_texts(
     platform: Platform,
 ) -> None:
     _, prompt = _ask(platform, _generated(platform, language="it"))
-    assert "Answer in the language of the user's message" in prompt
-    assert "The language in the brief is the one of the texts, not of your answer." in prompt
+    brief, _, ending = prompt.partition(QUESTION_MARK)
+    assert "\nlanguage: it\n" in brief and LANGUAGE_RULE in ending
+    assert "language of this last message, even if" in LANGUAGE_RULE and "brief" in LANGUAGE_RULE
