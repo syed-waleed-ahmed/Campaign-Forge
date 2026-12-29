@@ -57,6 +57,14 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 050 | One form for every text, with its limits and notes from the server | Accepted | 2026-12-29 |
+| 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
+| 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
+| 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
+| 056 | Results come only from files that the user imports | Accepted | 2026-12-29 |
+| 057 | Files for other tools, and what they say about their origin | Accepted | 2026-12-29 |
+| 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
+| 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 
 ---
 
@@ -601,6 +609,73 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
 
+## ADR-050 One form for every text, with its limits and notes from the server
+
+- **Context.** Only emails had an editor in the campaign app. There are ten kinds of texts, with lists in lists, limits that depend on the platform of an ad, and values that code computes. Ten separate editors would each repeat the drafts, the conflicts, the focus and the limits. A form drawn from the JSON Schema would need none of them, but it reads like a table of a database.
+- **Decision.**
+  - **One form, described per kind.** `web/src/lib/forms.ts` has the fields of each kind: their names for people, their order, and what stands together. It has no rules. Tests compare it with the contracts, so a field that is new in a contract and missing in its form fails a test.
+  - **The limits are read from the contract** (`services/limits.py`) and sent with the text: `fields` by path, and `cases` for lengths that depend on another field, with the names that a platform is known by. The app follows them while someone types. The server checks every save again.
+  - **A draft is checked by the server.** `POST .../check` returns the notes and the problems of a text that is not saved. It calls no model and stores nothing. The app asks after a pause of 0.6 seconds and throws old answers away. A second copy of the claim rules in TypeScript would have been faster to answer, and wrong after the next change of a rule.
+  - **Nothing moves under the hands of the person who types.** Every field keeps a free line for its count, its problem or its first note. When something appears above the field with the focus, the page scrolls by the same distance.
+  - **Order.** Emails and posts are sorted by their day on the server, so they have no buttons to move them. After a save, the focus follows an item to its new place.
+  - **What code computes is read only**: the share of a channel, and what was left out. The rest, such as warnings, goes back to the server as it came and is computed there.
+  - **A preview is there only if it shows something that the form does not:** where a text is cut off, what an ad on this platform leaves out, what people see without a preview text, and where the posts of a thread begin. It has no logo, no name, no picture and no likes, and it does not copy how a platform looks.
+  - **A person may write real proof.** The rule that a quote or a figure on a landing page stays a placeholder holds for the answers of a model only.
+- **Consequences.**
+  - The limits of the platforms are the commonly documented ones (ADR-027). Where a feed folds a caption is taken from the same table as the text of an ad. The real place depends on the device.
+  - A new kind of text needs its fields in `forms.ts`. Until then it can be read, compared and restored.
+  - A draft that is edited for long costs about one small request per pause. They count for the limit of requests per minute. If it is reached, the app says that the notes are not up to date, and saving still works.
+
+## ADR-051 A new run of a campaign takes over the steps that still hold
+
+- **Context.** Every run of a campaign started from nothing. A full campaign is 14 model calls, and a free Groq project has 100 a day per model. A new email, a new tone and another channel all cost the same 14 calls, although most of the work before them did not depend on the change. The engine could already tell for a resume whether a finished step still holds, but by the ids of its inputs, which are new in every run, and with the whole brief as input of every agent.
+- **Decision.**
+  - **A fingerprint is about content.** It covers the agent and its critic (id, version and prompt version), the review settings, and what the inputs say: their data, claims and evidence. Ids, times and token counts are not in it.
+  - **An agent declares which fields of the brief it reads** (`InputSpec.fields`), and the engine passes it no others. A field that is read without being declared raises an error and fails the step, so a wrong declaration cannot show an old text as current. An agent that declares nothing gets the whole brief, and every change of the brief then counts; this is so for plugins and for the 1.x agents. A test lists, for every agent, the fields it leaves out on purpose, so a new field of the brief needs a decision for each agent.
+  - A critic that declares its fields sees of them only those that the writer had. Otherwise another channel would make the critic, and with it the text, run again, and a writer would be judged on something it was never told. The critic's question about the tone is left out when the writer had no tone.
+  - **A new run needs more than a resume.** It also compares provider, model, temperature, answer length and research tools (`reuse_key`), for the agent and its critic: a person who changes the model wants to see what the new one writes. The critic counts with the model that really judges, which is not the writer's where the provider has another (ADR-059). So nothing simulated is taken into a real run. A resume does not compare them: after an exhausted quota, another provider is the usual way to go on, and finished steps must not be paid for twice.
+  - **What is taken over is decided before the first step**, and a step after one that runs always runs. If its new input came out the same by chance, that call is wasted. In return the plan and the run make the same decision, and the number of calls that a person approves is the number that is used.
+  - **Which critic asks is in the key, how the provider checks the form is not.** Another critic, or the same one with another prompt, can send back what the first lets pass. `CF_STRICT_SCHEMA` (ADR-060) changes how an answer gets its form, not what it must meet: the same contract checks it either way, and again when it is taken over. A provider can also refuse a schema in one call and not in the next, so the key could not say what really happened.
+  - A result is not taken over if parts of it had to be left out (ADR-039), unless a person has edited it since; if a fallback answered it with simulated text; or if it no longer meets the contract of its kind. A review score below the threshold does not count against it: the step was accepted, and "write again" is one click. The same goes for a text whose review failed (ADR-059). Its step says "not reviewed" in every run that takes it over. Writing it again by itself would also repeat every step after it, in each new run for as long as the critic fails.
+  - The record of the new run holds the results it took over, each with the run that made it. It stands alone when the earlier run is deleted. Calls and tokens count only what this run used.
+  - **Later steps read a text as people left it.** Somebody who corrects a price in the core copy does not want the old price in the next ads. The consequence is honest and visible: after an edit, the plan shows that the texts made from it would be written again.
+  - Going back to an earlier brief brings back its texts, with the edits people made of them, as new versions and without a model call. For this a campaign looks at its last 10 runs.
+  - One text can be written again. Then only its step runs, and before it only what no longer holds. The others are taken over or left out, so a new email costs one call.
+  - A text is marked as outdated only if the brief changed in a field that it depends on, through all steps before it. Before, any change of the brief marked every text, also those that the plan would keep.
+  - **Runs saved before this change keep the old fingerprint for their whole life** (`fingerprint_format` 1), and resume with it. A record written by the code before this change is a test case. Their steps are not taken into new runs, because nothing says with which model they were made.
+- **Consequences.**
+  - Measured with the offline demo on a full campaign of 14 calls: another tone 8, other channels 6, one email 1, nothing changed 0. Product, audience or goal: all 14, because the research depends on them.
+  - In every interface, the research, positioning and SEO agents no longer see the tone and the channels, the strategists and the experiment designer no longer see the tone, and the writers no longer see the channels, except those of ads, social posts and visuals. Their prompts are shorter by those lines, so their `prompt_version` is raised. It is also part of the old fingerprint, and a paused run would have paid again for research that is as good as before. A list (`SAME_WORK_AS`) names the eight prompts that lost only these lines, so such a run keeps their results. An entry is of no use once its prompt changes again, and a test asks for its removal then.
+  - Raising `prompt_version` when a prompt changes is now more than a note in the artifact: without it, a campaign keeps the text of the old prompt until somebody asks for everything again.
+  - `/api/v1`, the command line and the Streamlit app start every run from nothing, as before.
+
+## ADR-052 A run is followed with a light request, and a file lock says who executes it
+
+- **Context.** While a run executes, the campaign app read the whole campaign every 1.5 seconds: the brief and every text, to learn that nothing had changed. The plan was to replace this with server-sent events (SSE). A second problem came up on the way: another process on the same data, such as a second server, saw a run that was going on as "interrupted" and offered to resume it, which would have paid for its steps twice.
+- **Decision.**
+  - `GET /api/v2/campaigns/{id}/run` answers with the last run alone: its status, its steps, and the names of the finished texts. The app asks every 2 seconds, and only while a run executes and the page is visible. It reads the campaign again when one more text is finished or the run has stopped.
+  - **No event stream.** A stream would show a finished text about 1 second earlier, in a run whose steps take several seconds each. For that it would need a limit on open streams, a heartbeat, a bridge from the threads of the engine to the server, a way to send again what was missed, and this same endpoint: as the fallback, after a restart, and for a run of another process, whose events do not arrive here. The answer of the endpoint is always the whole state from the store, so none of these cases needs code of its own. A reason to look again would be texts that appear word by word.
+  - **The process that executes a run holds a lock on a file** (`<memory database>.running/<run id>.lock`). The operating system ends the lock with the process, however it ends. So a run whose record says "running" and whose lock is free was interrupted, and this is known at once: no heartbeat that has to be written, no waiting for a time limit. A resume takes the lock first, so two processes cannot execute the same run.
+- **Consequences.**
+  - Measured with a full campaign of 14 calls, 6 texts and 6 seconds per answer (a run of 54 seconds), with the old way of asking in brackets: 63 kB (95 kB), 229 SQL statements (424) and 38 requests (41) a minute. The answer is 1.5 kB instead of 3.2 kB. The limit is 120 requests a minute for each key.
+  - A finished text appears after 1 second on average and 2 at most, plus one request. Before, it was 0.75 and 1.5.
+  - With very fast answers most requests find a new text, and the two ways cost about the same.
+  - Only the process that executes a run can cancel it. The others answer 409 and say so.
+  - The folder of the locks is empty while nothing runs. After a crash, one empty file stays there until its run is resumed. It must not be on a file system without locks, but SQLite has the same condition.
+  - `/api/v1` uses the same locks. The Streamlit app does not, because each of its sessions has its own runs.
+
+## ADR-053 Custom workflows are stored, and checked again when they are read
+
+- **Context.** Custom workflows lived in the memory of the process: a restart lost them (ADR-034). `/api/v2` has a database now.
+- **Decision.**
+  - They are in the table `custom_workflows` of the memory database, by tenant and id, as the JSON that was checked. Configured secrets are removed from it, as everywhere.
+  - **A definition is checked again each time it is read.** Whether it is valid depends on the agents that are installed and enabled today. One that is not valid is left out of the list, and `X-Invalid-Workflows` has its id, in the same way as damaged runs are reported. It stays stored, so it is back when the missing plugin is back.
+  - A built-in workflow of a later version can get an id that somebody uses. The built-in one then wins, and theirs is reported as not valid.
+  - `DELETE /api/v1/workflows/{id}` is new. Before, a restart was the only way to get below the limit of 50, and now nothing would be.
+- **Consequences.**
+  - `memory forget` deletes the workflows of the local user too, and says how many. A test looks into every table that has an owner, so a table that is added later cannot be forgotten.
+  - A run keeps its own copy of its definition, so it can go on after its workflow was changed or deleted.
+
 ## ADR-056 Results come only from files that the user imports
 
 - **Context.** A marketer wants to know what a campaign did. Campaign Forge has no access to ad accounts, and a tool that writes with a model must not give the impression that it knows results. The reader for performance files and its statistics existed, but only for one model step with one file, without days.
@@ -633,6 +708,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Sources: [Commission guidelines C/2026/6005](https://eur-lex.europa.eu/eli/C/2026/6005), [the Commission's questions and answers on Article 50](https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act), [Code of Practice on transparency of AI-generated content](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content). The text of the code was read in a copy on another site, and nobody with legal training checked this summary.
 - **Decision.**
   - **Every export says who wrote the text**, where its format has a place for it: AI with the name of the model, or AI and a person who edited it. In the files for other tools these are columns in the CSV files, properties in the calendar, and `emails.json` and `meta` elements for the emails. The full export has a line in Markdown, fields in JSON and `meta` elements in HTML. Next to it is the term of the IPTC vocabulary for digital sources, which other programs can read.
+  - **A run does not change the origin of a text it did not write.** A text that is taken over from an earlier run (ADR-051) stays the version it was. One that a run brings back is a new version, and the files name the version it was restored from and the day the text was written, not the day it came back.
   - **The text itself stays as it is.** No label is written into an ad, a post or an email. If one is needed, for example for an article on a matter of public interest or for a claim about health, safety or sustainability, the person who publishes decides.
   - The origin is not signed, and there is no watermark. The program runs on the user's own computer, so a key in it would prove nothing, and the text comes from models whose sampling it does not control. Whoever wants to remove the origin can.
   - The app and the documents do not say that an export complies with a law. This is a product decision and not legal advice. If Campaign Forge is offered as a service, its operator has to check these duties again.
@@ -644,3 +720,71 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The columns are separated by commas. Excel with Italian or German settings expects semicolons, so there the file has to be opened with "From Text/CSV".
   - The calendar file needs the start date of the campaign. Without it the calendar shows "Day 1", "Day 4", and the file is refused with a reason.
   - The guidelines and the code are new and can change. The place to change is `domain/origin.py`.
+
+## ADR-059 The critic is another model than the writer, and answers yes/no questions
+
+- **Context, the judge.** A model rates its own text too high. ADR-046 gave Gemini a model of its own for the critic. At Groq the core copy was still written and judged by `qwen/qwen3.8-27b`; only long texts, which `openai/gpt-oss-120b` writes, had another judge. After a fallback in the middle of a run the same could happen to a Gemini user.
+- **Context, the score.** A score from 1 to 5 for "clarity" or "memorability" is a matter of taste. The same text gets another number the next time, and a writer cannot see from a 3 what to change.
+- **Decision, the judge.**
+  - The critic tells the router which model wrote the text (`produced_by.model` of that version). If the router would choose the same one, it takes the next model of the same provider that can write an answer of that length. This also holds for a fallback provider, and for each revision.
+  - A model that you chose yourself (`CF_MODEL`, `CF_PROVIDER_MODELS`, an override for the critic) stays, as in ADR-035. The critic never goes to another provider for this: a fallback is for limits and outages only (ADR-010).
+  - When the writer had to judge its own text, the review says so (`same_model`), and so do the notes of the step.
+- **Decision, the score.**
+  - Every kind of text has a list of five or six yes/no questions in `evaluation/checklists.py`. Each is about something a reader can point at: a claim that the brief does not support, a second call to action, a subject line that promises something else. The model copies the words that decide the answer, gives a reason for a no, and says what to change.
+  - Code computes the score: the share of questions answered with yes. A no at a question that makes a text unusable (`must`), such as an invented price, caps the score at 0.60, below the threshold of 0.70. A failed check by code still caps it at 0.40.
+  - A no whose quote is not in the text is not counted, and the notes say so. An empty quote is allowed, because something can be missing.
+  - The critic now also reads the user's sources. Without them, it would call every fact of a repurposed text invented.
+  - `CF_CRITIC=scores` selects the critic from before. It stays until a live comparison (`evals/compare_critics.py`) shows that the questions are not worse. Then the losing one is deleted.
+- **Consequences.**
+  - One no at a `must` question or two at others cause a revision. A single other no gives at least 0.80: the review names it, and the text stays.
+  - A review is longer (up to 700 tokens instead of 500). A saved review with scores still opens; it has no questions to show.
+  - The rubric of an agent (`AgentSpec.rubric`) stays in the catalog and in the API. Only the old critic scores with rubrics.
+  - A campaign at Groq spreads its calls over two daily quotas. If the critic's model is at its limit, the run pauses, as for every other step.
+  - Mistral and Cloudflare have no default models, so one model does everything there, and every review says it.
+  - The brand check, the safety review and the fact check do not use this rule: they read texts of several writers at once.
+- **Measured on 2026-12-29.** Nine drafts for one product: three good ones, and six with one planted defect each. Both critics judged each draft twice at Gemini (judge `gemini-3.1-flash-lite`, 37 requests, [every verdict](benchmarks/2026-12-29-critics-gemini-live.json)).
+
+  | | Yes/no questions | Scores from 1 to 5 |
+  | --- | --- | --- |
+  | Defects sent back for a revision | 12 of 12 | 6 of 12 |
+  | Defects named in the review | 12 of 12 | 10 of 12 |
+  | Good drafts sent back | 0 of 6 | 0 of 6 |
+  | Same decision twice | 9 of 9 | 9 of 9 |
+  | Tokens for each review | 1,243 | 965 |
+
+  The scores let an invented rating, three calls to action and an invented offer pass, with 0.70 to 0.81. At Groq the questions were asked once for each draft. `qwen/qwen3.8-27b` judged the five ads and emails as intended. `openai/gpt-oss-120b` had to judge the four texts of the core copy and gave two reviews; the other two were cut off.
+- **What this does not show.** The author of the questions wrote the drafts too, with defects that the questions ask about. Nine drafts for one product, in English, say nothing about other products and languages. A defect counts as named if the review has one of a few words. There are no numbers for Mistral and Cloudflare. The critics got the whole brief here. In a run they see of it only what the writer got (ADR-051), so for the core copy and the emails they do not see the channels. No question about these texts asks for the channels, but the comparison was not repeated without them. The script gives the critic the same as a run since then.
+- **Decision after the measurement.**
+  - The questions stay. The critic with scores, `CF_CRITIC` and the rubrics for each kind of text are gone. `evals/measure_critic.py` repeats the measurement for the critic that is left.
+  - **Room for reasoning.** `gpt-oss` counts its reasoning as output, and when it judges a text, that can take all of 700 tokens. The profile now names what a model may spend on it (`reasoning_tokens`, 800 for `openai/gpt-oss`), and the provider asks for it on top of the length of the answer. This is a matter of the model and not of the critic, so every agent gets it. `qwen` does not reason here and keeps its 700, which its limit of 1,000 output tokens a minute needs. The extra room never takes a request over the 8,000 tokens a minute that Groq allows for `gpt-oss`.
+  - **A second try has more room.** An answer that was cut off is asked for once more, in fewer words and with half as many tokens on top, as far as the model allows it. It goes to the same model, so the critic stays another one than the writer.
+  - **Measured again at Groq on 2026-12-29**, after this change: the four texts of the core copy, one round, 4 requests ([every verdict](benchmarks/2026-12-29-critic-groq-live.json)). `openai/gpt-oss-120b` gave four reviews, with no second try and 1,838 tokens on average. It sent the three defects back and named them (0.60, 0.60, 0.67), and let the good text pass (1.00). One round of four texts is a small sample.
+  - **A "no" about a claim needs the claim.** In one of these reviews the model turned the first question round: it said "no" because the text leaves out the price, and asked the writer to add it. The question now says that a fact that is left out does not count. Code holds the model to it: for the questions about facts and about tone, a "no" without words from the text does not count. The eight other "no" to the first question in the two reports had such words. The numbers above are from the wording before.
+  - **A review never costs the text.** If the critic gives no usable answer, the step keeps the text and has no score. The step's detail, its notes and a warning in the run say that it was not reviewed, and the Lab counts it as a warning. If only the review of a revision is missing, or the revision itself, the version that has a review is kept. A limit still pauses the run, and a critic that is set up wrongly still fails the step.
+
+## ADR-060 The provider enforces the shape of an answer where it documents that it can
+
+- **Context.** Every contract was asked for in plain JSON mode: valid JSON, but any keys. A wrong key or a text in place of an object costs a second question, which on a free plan is one more of few requests. Groq and Gemini can hold a model to a JSON Schema while it writes. Read on 2026-12-29:
+  - **Groq** ([Structured Outputs](https://console.groq.com/docs/structured-outputs)): `response_format` of type `json_schema` with `strict: true`, for `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`, among others. Every key must be required and every object closed; an optional value is a type with `null`. Unions, references and recursion are allowed. Limits of length, count and range are not mentioned.
+  - **Gemini** ([Structured output](https://aistudio.google.com/docs/structured-output), [OpenAI compatibility](https://aistudio.google.com/docs/openai)): a part of JSON Schema, also at the OpenAI-compatible address. The limits of texts are removed without an error, some keywords are ignored, and a schema that is too complex gets HTTP 400. The model pages of the four Flash models of 2026-12-29 list the feature.
+- **Decision.**
+  - A profile names the models that can do this (`strict_schema_models`, exact ids). Mistral, Cloudflare, OpenAI and custom addresses stay in JSON mode, because nobody has checked them.
+  - Code writes the schema from the Pydantic contract (`providers/strict_schema.py`), in the one form that both providers document. References are written out, every key is required, an optional one may be `null`. Lengths, counts, ranges and patterns are left out.
+  - A contract with free-form keys, a union of two shapes or a reference to itself stays in JSON mode. `tests/test_strict_schema.py` lists which contract takes which way, and fails when one changes.
+  - A field that code fills has the type `ByCode[...]` and is not in the schema, so that a model does not write what is thrown away.
+  - If a schema is refused (HTTP 400 or 422), the same request goes out once in JSON mode. If that works, this model is not sent that schema again until the program restarts. If the model only failed to meet it (Groq's `json_validate_failed`), it is sent the next time.
+  - Pydantic checks every answer as before, and the prompt still shows the shape. `CF_STRICT_SCHEMA=false` switches all of this off.
+- **Consequences.**
+  - A schema prevents wrong keys and wrong types. It does not prevent a headline that is too long or an invented source, so repairs stay possible.
+  - The addresses, the keys and the rule for free providers did not change.
+  - Not yet measured with a real model. `evals/measure_structured.py` counts repairs, failures and tokens both ways, with at most 40 requests.
+- **Measured on 2026-12-29** at Gemini with eight agents and one brief. The run stopped at 40 requests in its second round, because several answers with HTTP 503 were asked for again. Both ways had 13 results by then ([all of them](benchmarks/2026-12-29-structured-output-gemini-live.json)).
+
+  | | JSON Schema | Plain JSON |
+  | --- | --- | --- |
+  | Repairs | 0 in 13 results | 2 in 13 results (`ad_copy`, `landing_page`) |
+  | Failures | 0 | 0 |
+  | Tokens | 13,064 | 16,604 |
+
+  All 13 schemas were enforced and none was refused. Two repairs are few: this shows that the schemas work, not how many repairs they save. The record does not say what the two repairs were about.
+- **Changed after the first reviews at Groq (2026-12-29).** `json_validate_failed` has two meanings there. If Groq adds that the maximum of completion tokens was reached, the answer was cut off: it is treated as `TruncatedResponseError`, and not asked for again in JSON mode with the same limit. Otherwise the model did not write valid JSON (`InvalidJsonError`): JSON mode comes next, and if that fails too, the one second try that a cut answer gets. Groq does not report the tokens of such an answer, so the total of the run says that it is incomplete.

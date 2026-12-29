@@ -53,7 +53,9 @@ _STYLE = (
 
 def is_simulated(record: RunRecord) -> bool:
     """Whether any of the run's model calls were answered by the simulated provider."""
-    return any(event.data.get("provider") == "fake" for event in record.events)
+    return any(event.data.get("provider") == "fake" for event in record.events) or any(
+        artifact.produced_by.provider == "fake" for artifact in record.artifacts.values()
+    )
 
 
 def artifact_markdown(artifact: Artifact) -> str:

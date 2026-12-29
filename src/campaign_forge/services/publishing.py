@@ -10,7 +10,7 @@ import html
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from ..agents.fields import prose
@@ -137,7 +137,12 @@ _ORIGIN = ("Text version", "Written by", "Written on")
 
 
 def _origin(version: ContentVersion) -> tuple[object, ...]:
-    return version.number, written_by(version), f"{version.created_at:%Y-%m-%d}"
+    return version.number, written_by(version), f"{_written_at(version):%Y-%m-%d}"
+
+
+def _written_at(version: ContentVersion) -> datetime:
+    """When the text was written. A restored version is newer than its text."""
+    return version.artifact.created_at
 
 
 def _ads_csv(published: Publication) -> bytes:
@@ -315,7 +320,7 @@ def _emails_zip(published: Publication) -> bytes:
         "written_by": written_by(version),
         "digital_source_type": source_type(version) or None,
         "simulated": version.simulated,
-        "written_at": version.created_at.isoformat(),
+        "written_at": _written_at(version).isoformat(),
         "emails": listed,
     }
     files["emails.json"] = json.dumps(contents, indent=2, ensure_ascii=True) + "\n"

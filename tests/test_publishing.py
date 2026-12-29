@@ -3,6 +3,7 @@ with the texts that it was made from."""
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -26,6 +27,7 @@ from campaign_forge.services.links import landing_address, tagged_link
 from campaign_forge.services.parts import Part, Tag, parts_of, read_tag
 from tests import campaign_data
 from tests.campaign_data import ME, OTHER
+from tests.test_campaigns import BRIEF, _generate, _new, _platform
 
 LANDING = "https://example.com/bottle?size=1l#order"
 FILES = ("ads.csv", "social-calendar.csv", "calendar.ics", "emails.zip")
@@ -547,3 +549,65 @@ def test_a_text_that_a_person_changed_at_the_approval_is_not_only_the_models(
         update={"artifact": version.artifact.model_copy(update={"produced_by": person})}
     )
     assert (written_by(changed), source_type(changed)) == ("AI, edited by a person", BY_BOTH)
+
+
+# --------------------------------------------------------------------------- #
+# Texts that a run took over from an earlier one (ADR-051)
+# --------------------------------------------------------------------------- #
+def _listed(platform: Platform, campaign: str) -> dict[str, Any]:
+    archive = platform.publishing.export(ME, campaign, "emails.zip").content
+    with zipfile.ZipFile(io.BytesIO(archive)) as files:
+        contents: dict[str, Any] = json.loads(files.read("emails.json"))
+        return contents
+
+
+def _run_with(platform: Platform, campaign: str, **changes: Any) -> dict[str, int]:
+    """Change the brief, run what it needs, and return the newest version of every text."""
+    view = platform.campaigns.view(ME, campaign)
+    brief = view.campaign.brief.model_copy(update=changes)
+    platform.campaigns.update(ME, campaign, revision=view.campaign.revision, brief=brief)
+    published = _generate(platform, campaign)
+    return {content.item.name: content.version.number for content in published.content}
+
+
+def test_files_and_the_calendar_know_a_text_that_a_run_took_over(tmp_path: Path) -> None:
+    with contextlib.closing(_platform(tmp_path)) as platform:
+        campaign = _new(platform, workflow="full-campaign")
+        _generate(platform, campaign)
+        platform.results.set_landing_url(ME, campaign, "https://example.com")
+        first = _listed(platform, campaign)
+        assert (first["version"], first["written_by"]) == (1, "the offline demo")
+
+        # Other channels need other ads and posts. The emails stay as the first run wrote them.
+        versions = _run_with(platform, campaign, channels=["linkedin", "email"])
+        assert (versions["ads"], versions["social"], versions["email"]) == (2, 2, 1)
+        assert _listed(platform, campaign) == first
+        view = platform.publishing.view(ME, campaign)
+        tags = {str(entry.tag) for entry in view.entries}
+        assert {"ads-1-v2", "social-1-v2", "email-1-v1"} <= tags
+        assert {e.tag.version for e in view.calendar() if e.part.kind == "post"} == {2}
+
+        # A person's emails are taken over as theirs.
+        emails = platform.campaigns.content(
+            ME, campaign, campaign_data.item_id(platform, campaign, "email")
+        ).version.artifact.data
+        campaign_data.edit(platform, campaign, "email", {**emails, "name": "My letters"})
+        assert _run_with(platform, campaign, channels=["facebook", "email"])["email"] == 2
+        theirs = _listed(platform, campaign)
+        assert (theirs["sequence"], theirs["version"]) == ("My letters", 2)
+        assert theirs["written_by"] == "the offline demo, edited by a person"
+
+
+def test_a_text_that_a_run_brings_back_says_when_it_was_written(tmp_path: Path) -> None:
+    with contextlib.closing(_platform(tmp_path)) as platform:
+        campaign = _new(platform)
+        _generate(platform, campaign)
+        first = _listed(platform, campaign)
+        assert _run_with(platform, campaign, tone="calm")["email"] == 2
+        assert _listed(platform, campaign)["written_at"] > first["written_at"]
+        # The brief is what it was, so the first text is right again. Nobody wrote it anew.
+        assert _run_with(platform, campaign, tone=BRIEF.tone)["email"] == 3
+        again = _listed(platform, campaign)
+        assert again["written_by"] == "the offline demo, restored from version 1"
+        assert (again["version"], again["written_at"]) == (3, first["written_at"])
+        assert again["emails"][0]["tag"] == "email-1-v3"

@@ -23,6 +23,7 @@ from ...domain.tables import (
     read_table,
 )
 from ..fields import (
+    ByCode,
     ChecklistItem,
     Long,
     Short,
@@ -67,15 +68,15 @@ class Experiment(BaseModel):
     baseline_rate: float = Field(gt=0.0, lt=1.0)
     #: The smallest relative lift worth detecting, e.g. 0.1 for +10%.
     minimum_detectable_effect: float = Field(gt=0.0, le=1.0)
-    sample_size_per_variant: int = 0
+    sample_size_per_variant: ByCode[int] = 0
     #: Set by code when the baseline came from the user's performance data.
-    baseline_measured: bool = False
+    baseline_measured: ByCode[bool] = False
 
 
 class ExperimentPlan(BaseModel):
     experiments: list[Experiment] = Field(min_length=1, max_length=4)
     #: "measured" only when baselines came from the user's performance data.
-    baseline_source: Literal["assumed", "measured"] = "assumed"
+    baseline_source: ByCode[Literal["assumed", "measured"]] = "assumed"
 
     @model_validator(mode="after")
     def _size(self, info: ValidationInfo) -> ExperimentPlan:

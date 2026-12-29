@@ -15,6 +15,8 @@ It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark
 
 - **Everything works with the keyboard**, with a visible focus. A new page gets the focus, there is a link to skip the header, and Ctrl+S (Cmd+S) saves an edited text.
 - **Problems are said where they are**, next to the field and connected to it, and the focus goes to the first one.
+- **Lists need no mouse.** Items are added, moved and removed with buttons that name the item. The focus goes along, and a removed item can be put back.
+- **The page stays still while you type.** What to check appears below its field, and a screen reader hears of it once.
 - **Status is never colour alone.** States have a name and a shape. In a comparison, removed text is struck through and added text is underlined.
 - **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
 - **The chart of the results is never the only source.** Its days are in a table below it. A table that is wider than the screen moves inside its own frame, also with the arrow keys. The calendar is a list.

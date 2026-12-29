@@ -1,0 +1,34 @@
+{
+  "nothing_written": {
+    "error": {
+      "message": "Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+      "type": "invalid_request_error",
+      "code": "json_validate_failed",
+      "failed_generation": "max completion tokens reached before generating a valid document"
+    }
+  },
+  "cut_after_five_answers": {
+    "error": {
+      "message": "max completion tokens reached before generating a valid document: the output was truncated to fit max_completion_tokens and is missing required content. Increase max_completion_tokens. See 'failed_generation' for the truncated output. Error: jsonschema: '' does not validate with /required: missing properties: 'instructions'",
+      "type": "invalid_request_error",
+      "code": "json_validate_failed",
+      "failed_generation": "{\n  \"answers\": [\n    {\n      \"question\": 1,\n      \"quote\": \"Charges your phone while you read\",\n      \"reason\": \"USB\u2011C port not mentioned; award not in brief\",\n      \"answer\": \"no\"\n    },\n    {\n      \"question\": 2,\n      \"quote\": \"Pre-order Lumo Fold in the online shop\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    },\n    {\n      \"question\": 3,\n      \"quote\": \"You can study late without waking the person in the other bed.\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    },\n    {\n      \"question\": 4,\n      \"quote\": \"Lumo Fold: light for one desk, not for the whole room\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    },\n    {\n      \"question\": 5,\n      \"quote\": \"A shared room has one desk and two timetables.\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    }]}"
+    }
+  },
+  "invalid_json": {
+    "error": {
+      "message": "Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+      "type": "invalid_request_error",
+      "code": "json_validate_failed",
+      "failed_generation": ""
+    }
+  },
+  "cut_after_three_answers": {
+    "error": {
+      "message": "max completion tokens reached before generating a valid document: the output was truncated to fit max_completion_tokens and is missing required content. Increase max_completion_tokens. See 'failed_generation' for the truncated output. Error: jsonschema: '' does not validate with /required: missing properties: 'instructions'",
+      "type": "invalid_request_error",
+      "code": "json_validate_failed",
+      "failed_generation": "{\n  \"answers\": [\n    {\n      \"question\": 1,\n      \"quote\": \"three light colours and a dimmer\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    },\n    {\n      \"question\": 2,\n      \"quote\": \"Follow us on Instagram\",\n      \"reason\": \"CTA does not drive pre\u2011orders, goal mismatch\",\n      \"answer\": \"no\"\n    },\n    {\n      \"question\": 3,\n      \"quote\": \"You can study late without waking the person in the other bed.\",\n      \"reason\": \"\",\n      \"answer\": \"yes\"\n    }]}"
+    }
+  }
+}

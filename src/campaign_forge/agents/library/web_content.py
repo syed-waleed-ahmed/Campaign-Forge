@@ -40,7 +40,7 @@ from ..schemas import (
     SeoContentPlan,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITH_TONE,
     COPY,
     JSON_ONLY,
     OPTIONAL_AUDIENCE,
@@ -76,7 +76,7 @@ class LandingPageAgent(StructuredAgent):
         "Landing page",
         "Landing-page copy: hero, benefits, proof (placeholders, never invented), FAQ, CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, COPY, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=LANDING_KIND,
         capabilities=("landing_pages", "conversion_copy"),
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match"),
@@ -119,7 +119,7 @@ class ProductDescriptionAgent(StructuredAgent):
         "Product title, short and long descriptions, bullets, SEO title and meta description "
         "within marketplace limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, OPTIONAL_COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=PRODUCT_COPY_KIND,
         capabilities=("product_descriptions", "ecommerce"),
         rubric=("on_brief", "clarity", "persuasiveness", "platform_fit"),
@@ -158,7 +158,7 @@ class RepurposerAgent(StructuredAgent):
         "Turns the campaign's core copy or your own text into other formats within each "
         "platform's limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_COPY, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, OPTIONAL_COPY, OPTIONAL_SOURCES, OPTIONAL_BRAND),
         output_kind=REPURPOSED_KIND,
         capabilities=("content_repurposing",),
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
@@ -204,7 +204,7 @@ class BlogWriterAgent:
         "Blog writer",
         "Long-form article written outline-first, then section by section.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_KEYWORDS, _SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, OPTIONAL_KEYWORDS, _SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
         output_kind=ARTICLE_KIND,
         capabilities=("blog_posts", "long_form", "articles"),
         rubric=("on_brief", "clarity", "depth", "structure"),

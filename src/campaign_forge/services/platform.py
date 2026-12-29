@@ -31,9 +31,10 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, PerformanceStore, SessionStore
+from ..storage import CampaignStore, Database, PerformanceStore, SessionStore, WorkflowStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .locks import RunLocks
 from .plans import customize, tighten
 from .publishing import PublishingService
 from .results import ResultsService
@@ -114,8 +115,9 @@ class Platform:
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
             secrets=settings.secret_values(),
+            locks=RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running")),
         )
-        self.workflows = WorkflowCatalog(self.engine.registry)
+        self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         campaigns = CampaignStore(self._database)
         self.campaigns = CampaignService(campaigns, self.runs)
         self.results = ResultsService(PerformanceStore(self._database), campaigns)
@@ -209,6 +211,8 @@ class Platform:
         error = self.runs.error(run_id, scope=scope)
         if record is None and not running and error is None:
             raise RunNotFoundError(f"Run {run_id!r} not found.")
+        # The record is saved, so ``run_id`` is a name that the program made.
+        running = running or (record is not None and self.runs.runs_elsewhere(run_id))
         return Execution(run_id, record, running, error)
 
     def executions(self, scope: Scope, *, limit: int | None = None, offset: int = 0) -> RunPage:
