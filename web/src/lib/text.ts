@@ -117,7 +117,8 @@ export function fieldLabel(path: string): string {
   for (const part of path.split(".")) {
     const last = parts[parts.length - 1];
     if (/^\d+$/.test(part) && last !== undefined) {
-      parts[parts.length - 1] = `${last.replace(/s$/, "")} ${Number(part) + 1}`;
+      const one = last.replace(/ies$/, "y").replace(/s$/, "");
+      parts[parts.length - 1] = `${one} ${Number(part) + 1}`;
     } else {
       parts.push(words(part));
     }

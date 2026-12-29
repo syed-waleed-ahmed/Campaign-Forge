@@ -319,6 +319,8 @@ class CampaignStore:
                     "WHERE id = ? AND org_id = ? AND user_id = ?",
                     (moment if archived else None, moment, campaign_id, *_owner(scope)),
                 )
+                kind = ActivityKind.ARCHIVED if archived else ActivityKind.UNARCHIVED
+                self._log(conn, scope, campaign_id, ActivityEntry(kind=kind))
 
     def extent(self, scope: Scope, campaign_id: str) -> CampaignExtent:
         """How much a deletion of the campaign would remove."""

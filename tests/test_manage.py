@@ -37,7 +37,7 @@ from campaign_forge.orchestration import RunStatus
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
 from campaign_forge.services.locks import RunLocks
-from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, Output
+from campaign_forge.storage import MIGRATIONS, ActivityStore, CampaignStore, Database, Output
 from campaign_forge.storage import campaigns as campaigns_module
 from campaign_forge.storage import database as database_module
 from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
@@ -198,6 +198,8 @@ def test_a_clock_that_stands_still_does_not_hide_a_change(monkeypatch: pytest.Mo
             return cls(2026, 12, 29, 10, tzinfo=tz)
 
     monkeypatch.setattr(database_module, "datetime", Stopped)
+    # Put back at the end: the tests after this one need the real time.
+    monkeypatch.setattr(database_module, "_last_moment", database_module._last_moment)
     moments = [database_module.now() for _ in range(3)]
     assert moments == sorted(set(moments))
 
@@ -287,7 +289,9 @@ def test_a_copy_counts_against_the_limit(
     assert store.count(ME) == 1
 
 
-def test_archiving_hides_a_campaign_and_can_be_undone(store: CampaignStore) -> None:
+def test_archiving_hides_a_campaign_and_can_be_undone(
+    database: Database, store: CampaignStore
+) -> None:
     summer, _ = _add(store, "Summer"), _add(store, "Autumn")
     store.set_archived(ME, summer, True)
     hidden = store.get(ME, summer)
@@ -299,6 +303,12 @@ def test_archiving_hides_a_campaign_and_can_be_undone(store: CampaignStore) -> N
     store.set_archived(ME, summer, False)
     assert store.get(ME, summer).archived_at is None
     assert _names(store) == ["Summer", "Autumn"]
+    entries, _ = ActivityStore(database).page(ME, summer, limit=10)
+    assert [entry.kind for entry in entries] == [
+        ActivityKind.UNARCHIVED,
+        ActivityKind.ARCHIVED,
+        ActivityKind.CREATED,
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -438,6 +448,8 @@ def test_a_deleted_campaign_takes_its_runs_and_their_history_along(platform: Pla
     assert len(platform.memory.list_documents(ME, kind="campaign")) == 3
     platform.manager.delete(ME, gone)
     assert [platform.runs.record(run, scope=ME) for run in (old, new)] == [None, None]
+    listed = platform.run_views.page(ME, limit=9).lines
+    assert [line.summary.run_id for line in listed] == [other]
     assert [d.ref for d in platform.memory.list_documents(ME, kind="campaign")] == [other]
     assert platform.campaigns.view(ME, kept).content
     with pytest.raises(NotFoundError):

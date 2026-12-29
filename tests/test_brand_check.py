@@ -35,6 +35,7 @@ from campaign_forge.services import Platform
 from campaign_forge.services.brand_check import EXPECTED_CALLS, BrandReport
 from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import BrandCheckStore
+from campaign_forge.storage.run_links import RunLinks
 
 from .agent_helpers import artifact, offline_answer, run_context
 
@@ -350,6 +351,9 @@ def test_a_check_is_one_call_and_gives_a_verdict(platform: Platform, judge: Any)
     ]
     newest = platform.runs.runs(scope=ME).runs[0]
     assert (newest.workflow_name, newest.llm_calls) == ("Brand check", EXPECTED_CALLS)
+    links = RunLinks(platform._database)
+    assert links.campaigns(ME, [newest.run_id])[newest.run_id].id == campaign_id
+    assert links.campaigns(OTHER, [newest.run_id]) == {}
     # It is work on the campaign and no campaign, so the history does not have it.
     assert len(platform.memory.list_documents(ME)) == 1
 

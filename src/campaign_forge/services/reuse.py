@@ -223,6 +223,18 @@ class Behind:
 
 def what_is_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> dict[str, Behind]:
     """For each output of a workflow, what it depends on."""
+    steps = what_is_behind_steps(definition, registry)
+    return {
+        name: steps[source]
+        for name, (kind, source) in ((n, parse_ref(r)) for n, r in definition.outputs.items())
+        if kind == "step"
+    }
+
+
+def what_is_behind_steps(
+    definition: WorkflowDefinition, registry: AgentRegistry
+) -> dict[str, Behind]:
+    """The same for each step."""
     found: dict[str, Behind] = {}
     for step_id in definition.topological_order():
         step = definition.step(step_id)
@@ -240,11 +252,7 @@ def what_is_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> d
             elif source == "brand":
                 brand = True
         found[step_id] = Behind(frozenset(fields), brand)
-    return {
-        name: found[source]
-        for name, (kind, source) in ((n, parse_ref(r)) for n, r in definition.outputs.items())
-        if kind == "step"
-    }
+    return found
 
 
 def outdated_by(

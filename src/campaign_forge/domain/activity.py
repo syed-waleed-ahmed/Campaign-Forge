@@ -55,6 +55,9 @@ class ActivityKind(str, Enum):
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    ARCHIVED = "archived"
+    #: Back in the table of campaigns.
+    UNARCHIVED = "unarchived"
 
 
 class ActivityEntry(BaseModel):

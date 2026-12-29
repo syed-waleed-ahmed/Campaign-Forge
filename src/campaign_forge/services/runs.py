@@ -14,6 +14,7 @@ browser session its own service, and one shared pool of slots (ADR-037).
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -252,6 +253,15 @@ class RunService:
             ),
         )
 
+    def pause(self, run_id: str, *, scope: Scope) -> None:
+        """Let a run stop after its current steps. It can be resumed.
+
+        Raises:
+            RunNotFoundError: if the run is unknown in this scope.
+            RunStateError: if the run is not executing in this process.
+        """
+        self.engine.pause(run_id, scope=scope)
+
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
         """Cancel a run. One that is executing stops at its next safe point.
 
@@ -259,9 +269,11 @@ class RunService:
             RunNotFoundError: if the run is unknown in this scope.
             RunStateError: if the run is over, or another process is executing it.
         """
-        if self.runs_elsewhere(run_id):
+        record = self.record(run_id, scope=scope)
+        # A lock has no scope: whose run it is has to be known before.
+        if record is not None and self.runs_elsewhere(run_id):
             raise RunStateError(_ELSEWHERE.format(run_id))
-        if self.is_running(run_id, scope=scope) and self.record(run_id, scope=scope) is None:
+        if self.is_running(run_id, scope=scope) and record is None:
             record = self._cancel_start(run_id, scope)
             if record is not None:
                 return record
@@ -421,12 +433,15 @@ class RunService:
                     # says so; nothing went wrong with it.
                     _log.info("%s", exc)
                     return
+                message = redact(str(exc), self._secrets)
                 with self._lock:
-                    self._errors[run_id] = redact(str(exc), self._secrets)
+                    self._errors[run_id] = message
+                _log.warning("run %s stopped: %s", run_id, message)
             except Exception as exc:  # a worker thread must report, not die silently
                 message = redact(f"Unexpected {type(exc).__name__}: {exc}", self._secrets)
                 with self._lock:
                     self._errors[run_id] = message
+                _log.error("run %s stopped: %s", run_id, message, exc_info=True)
             finally:
                 if self.slots is not None:
                     self.slots.release()
@@ -437,7 +452,13 @@ class RunService:
             previous = self._threads.get(run_id)
         if previous is not None:
             previous.join(_HANDOVER_SECONDS)
-        thread = threading.Thread(target=target, name=f"campaign-forge-{run_id}", daemon=True)
+        # In a copy of the context, so the log of the run names the request that started it.
+        thread = threading.Thread(
+            target=contextvars.copy_context().run,
+            args=(target,),
+            name=f"campaign-forge-{run_id}",
+            daemon=True,
+        )
         with self._claim(run_id):  # of two requests at once, the second sees the first
             if self.is_running(run_id):
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")

@@ -13,7 +13,8 @@ Rules (docs/ARCHITECTURE.md, "Orchestration engine"):
 * **Pause, don't lose.**
   - A quota or rate-limit error that was not retried pauses the run, with a
     ``resume_after`` hint.
-  - Exhausting the budget also pauses it.
+  - Exhausting the budget also pauses it, and so does a person who asks for it: the
+    steps that are running finish first.
   - The affected step goes back to pending, and every finished step stays done.
 * **Approval gates.** A step marked ``approval`` waits for a human. Its
   dependants are blocked, while other branches carry on.
@@ -82,6 +83,8 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 
 _PAUSE_ERRORS = (QuotaExhaustedError, RateLimitedError, BudgetExceededError)
 _POLL_SECONDS = 0.25
+#: The reason of a run that :meth:`WorkflowEngine.pause` stopped, and no time to wait.
+_USER_PAUSE: tuple[str, float | None] = ("paused by user", None)
 
 
 def _now() -> datetime:
@@ -497,6 +500,29 @@ class WorkflowEngine:
         finally:
             self._release(run_id, scope)
 
+    def pause(self, run_id: str, *, scope: Scope | None = None) -> None:
+        """Let a run that is executing in this process stop after its current steps.
+
+        A run without another step to start just ends. One that waits for an approval by
+        then keeps waiting for it.
+
+        Raises:
+            RunStateError: if the run is not executing here.
+        """
+        scope = scope or Scope.local()
+        self._store.load(run_id, scope)  # 404 for an unknown one
+        with self._lock:
+            token = self._active.get((scope, run_id))
+        if token is None:
+            raise RunStateError(f"Run {run_id} is not executing here, so it cannot be paused.")
+        token.pause()
+
+    def pausing(self, run_id: str, *, scope: Scope | None = None) -> bool:
+        """Whether the run is executing here and will stop after its current steps."""
+        with self._lock:
+            token = self._active.get((scope or Scope.local(), run_id))
+        return token is not None and token.pausing
+
     def get(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
         return self._store.load(run_id, scope or Scope.local())
 
@@ -626,6 +652,8 @@ class WorkflowEngine:
                     except BudgetExceededError as exc:
                         errors.setdefault("__run__", exc)
                         pause = (f"budget exceeded: {exc.limit}", None)
+                if pause is None and cancel_token.pausing and self._has(record, StepStatus.PENDING):
+                    pause = _USER_PAUSE
                 if pause is None:
                     for step_id in self._schedule(record, running=set(attempts)):
                         if len(attempts) >= definition.max_parallel:
@@ -646,7 +674,9 @@ class WorkflowEngine:
                     attempt.token.cancel()
                 self._cancel_open_steps(record)
                 record.set_status(RunStatus.CANCELLED, "cancelled by user")
-            elif pause is not None:
+            elif pause is not None and not (
+                pause is _USER_PAUSE and self._has(record, StepStatus.WAITING_FOR_APPROVAL)
+            ):
                 record.set_status(RunStatus.PAUSED, pause[0])
                 record.resume_after = pause[1]
             else:
@@ -1011,6 +1041,10 @@ class WorkflowEngine:
         state.skip_reason = reason
         state.detail = detail
         state.finished_at = _now()
+
+    @staticmethod
+    def _has(record: RunRecord, status: StepStatus) -> bool:
+        return any(state.status is status for state in record.steps.values())
 
     def _finish(self, record: RunRecord) -> None:
         waiting = [

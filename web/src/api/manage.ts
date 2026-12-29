@@ -1,7 +1,7 @@
 /** The campaign table, what needs a person, and copying, archiving and deleting campaigns. */
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type Campaign, type CampaignList, type CampaignSummary, request } from "./client";
-import { keys } from "./queries";
+import { POLL_MS, keys } from "./queries";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -19,9 +19,6 @@ export interface TableQuery {
   type: string;
   sort: Sort;
 }
-
-/** How often the table asks for news while a run is executing. */
-const POLL_MS = 3000;
 
 const path = (id: string) => `/campaigns/${id}`;
 

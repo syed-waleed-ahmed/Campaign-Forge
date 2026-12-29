@@ -44,6 +44,9 @@ from .models import (
     type_info,
     version_info,
 )
+from .runs import add_run_routes
+from .settings import add_settings_routes
+from .strategy import add_strategy_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -394,4 +397,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     audiences.add_routes(router, platform, caller)
     brands.add_routes(router, platform, caller, run_starter)
     brand_check.add_routes(router, platform, caller, run_starter)
+    add_run_routes(router, platform, caller, run_starter)
+    add_strategy_routes(router, platform, caller)
+    add_settings_routes(router, platform, caller)
     return router

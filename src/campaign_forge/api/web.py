@@ -19,6 +19,9 @@ _PAGES = (
     "/audiences/{rest:path}",
     "/brands",
     "/brands/{rest:path}",
+    "/runs",
+    "/runs/{rest:path}",
+    "/settings",
 )
 _HEADERS = {
     # The app needs nothing from elsewhere, and no page may put it in a frame.

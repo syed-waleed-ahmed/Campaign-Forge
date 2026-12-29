@@ -15,9 +15,15 @@ import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
 import { Facts } from "./pages/Facts";
+import { History } from "./pages/History";
 import { Launch } from "./pages/Launch";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
+import { RunPage } from "./pages/Run";
+import { Runs } from "./pages/Runs";
+import { RunStepPage } from "./pages/RunStep";
+import { SettingsPage } from "./pages/Settings";
+import { StrategyPage } from "./pages/Strategy";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -40,12 +46,18 @@ export const routes: RouteObject[] = [
           { path: "brief", element: <Brief /> },
           { path: "plan", element: <Plan /> },
           { path: "facts", element: <Facts /> },
+          { path: "strategy", element: <StrategyPage /> },
           { path: "launch", element: <Launch /> },
+          { path: "history", element: <History /> },
           { path: "content", element: <ContentList /> },
           { path: "content/brand-check", element: <BrandCheckPage /> },
           { path: "content/:itemId", element: <ContentPage /> },
         ],
       },
+      { path: "/runs", element: <Runs />, errorElement: <Broken /> },
+      { path: "/runs/:id", element: <RunPage />, errorElement: <Broken /> },
+      { path: "/runs/:id/steps/:stepId", element: <RunStepPage />, errorElement: <Broken /> },
+      { path: "/settings", element: <SettingsPage />, errorElement: <Broken /> },
       { path: "*", element: <NotFound /> },
     ],
   },

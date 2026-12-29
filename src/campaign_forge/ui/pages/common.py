@@ -44,7 +44,11 @@ def deployment() -> Deployment:
     key there. Logging is configured once, with every configured secret redacted.
     """
     settings = Settings()
-    configure_logging(settings.log_level, secrets=settings.secret_values())
+    configure_logging(
+        settings.log_level,
+        secrets=settings.secret_values(),
+        log_format=settings.log_format,
+    )
     return Deployment.from_settings(settings)
 
 
