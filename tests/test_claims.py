@@ -200,6 +200,19 @@ def test_a_text_is_read_by_the_rules_of_its_language(italian_on: None) -> None:
     assert notes_for(ITALIAN_COPY)[0].quote == "ecologica"
 
 
+def test_the_italian_rules_are_in_use() -> None:
+    assert rule_state("it") == rule_state("it-CH") == "on" and why_unchecked("it") == ""
+    italian = word_rules(artifact(CORE_COPY_KIND, ITALIAN_COPY))
+    assert (italian.state, italian.message) == ("on", "")
+    assert {note.quote for note in notes_for(ITALIAN_COPY)} >= {"ecologica", "Clinicamente testato"}
+    (result,) = (
+        r
+        for r in check_artifact(artifact(CORE_COPY_KIND, ITALIAN_COPY))
+        if r.name == "risky_claims"
+    )
+    assert not result.passed
+
+
 def test_what_the_app_says_about_a_language(italian_off: None) -> None:
     assert (rule_state("en-US"), rule_state("it"), rule_state("de")) == ("on", "off", "none")
     assert why_unchecked("en") == ""

@@ -310,12 +310,12 @@
     {
      "tag": "it",
      "name": "Italian",
-     "word_rules": "off"
+     "word_rules": "on"
     },
     {
      "tag": "it-CH",
      "name": "Italian (Switzerland)",
-     "word_rules": "off"
+     "word_rules": "on"
     },
     {
      "tag": "ja",

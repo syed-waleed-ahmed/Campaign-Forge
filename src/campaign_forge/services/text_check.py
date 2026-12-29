@@ -74,6 +74,7 @@ def word_rules(artifact: Artifact) -> WordRules:
     elif (
         artifact.kind in CONTENT_KINDS
         and artifact.language is None
+        and language == DEFAULT_LANGUAGE  # and not one that the text itself shows
         and is_clearly_not(text, DEFAULT_LANGUAGE)
     ):
         message = (

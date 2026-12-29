@@ -6,11 +6,9 @@ that a phrase is allowed or forbidden, and it blocks nothing.
 
 *Campaign Forge legge ogni testo e segnala le frasi che hanno bisogno di una prova.*
 
-The rules for Italian are written, but **they are switched off** until someone who speaks Italian
-well has read this page. Until then the app says that Italian texts are not checked.
+Someone who speaks Italian well has read these rules, and **they are in use**.
 
-*Le regole per l'italiano sono spente finché una persona che parla bene l'italiano non ha letto
-questa pagina.*
+*Una persona che parla bene l'italiano ha letto queste regole: sono in uso.*
 
 ## What to do
 
@@ -27,12 +25,11 @@ Read each table and answer three questions. / *Per ogni tabella, tre domande:*
 "Leaves alone" is a harmless sentence with similar words that the rule must not touch. "-" means
 that no such sentence came to mind; add one if you know one.
 
-## When it is read
+## To correct something
 
-1. Correct the rules in `src/campaign_forge/agents/claims/italian.py`, and add the sentences that
+1. Change the rules in `src/campaign_forge/agents/claims/italian.py`, and add the sentences that
    were found to `src/campaign_forge/evaluation/datasets/claims.json`.
-2. Set `READ_BY_A_SPEAKER = True` in `italian.py`. This is the only switch.
-3. Run `python scripts/export_italian_rules.py`, `campaign-forge claims` and the tests.
+2. Run `python scripts/export_italian_rules.py`, `campaign-forge claims` and the tests.
 
 This page is written from the rules by that script, so change the rules and not this page.
 

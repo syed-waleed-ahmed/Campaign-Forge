@@ -40,19 +40,19 @@ Read each table and answer three questions. / *Per ogni tabella, tre domande:*
 "Leaves alone" is a harmless sentence with similar words that the rule must not touch. "-" means
 that no such sentence came to mind; add one if you know one.
 
-## When it is read
+## To correct something
 
-1. Correct the rules in `src/campaign_forge/agents/claims/italian.py`, and add the sentences that
+1. Change the rules in `src/campaign_forge/agents/claims/italian.py`, and add the sentences that
    were found to `src/campaign_forge/evaluation/datasets/claims.json`.
-2. Set `READ_BY_A_SPEAKER = True` in `italian.py`. This is the only switch.
-3. Run `python scripts/export_italian_rules.py`, `campaign-forge claims` and the tests.
+2. Run `python scripts/export_italian_rules.py`, `campaign-forge claims` and the tests.
 
 This page is written from the rules by that script, so change the rules and not this page.
 """
 _STATE = {
     False: "The rules for Italian are written, but **they are switched off** until someone who "
-    "speaks Italian\nwell has read this page. Until then the app says that Italian texts are not "
-    "checked.\n\n*Le regole per l'italiano sono spente finch\u00e9 una persona che parla bene "
+    "speaks Italian\nwell has read this page and `READ_BY_A_SPEAKER` in `italian.py` is `True`. "
+    "Until then the\napp says that Italian texts are not checked.\n\n"
+    "*Le regole per l'italiano sono spente finch\u00e9 una persona che parla bene "
     "l'italiano non ha letto\nquesta pagina.*",
     True: "Someone who speaks Italian well has read these rules, and **they are in use**.\n\n"
     "*Una persona che parla bene l'italiano ha letto queste regole: sono in uso.*",
