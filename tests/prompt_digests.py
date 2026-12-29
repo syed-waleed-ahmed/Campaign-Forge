@@ -31,7 +31,7 @@ from campaign_forge.agents.schemas import ARTICLE_KIND, MODELS_BY_KIND
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
 from campaign_forge.core.agent import AgentSpec
-from campaign_forge.core.context import _concise
+from campaign_forge.core.context import _second_try
 from campaign_forge.domain import Artifact, Basis, Claim, Evidence, ProducedBy
 from campaign_forge.domain.review import (
     PREVIOUS_DRAFT_INPUT,
@@ -235,7 +235,8 @@ def _planner() -> Prompt:
 
 def _second_questions() -> Prompt:
     """What every agent adds after a wrong answer, and after one that was cut off."""
-    cut = _concise(CompletionRequest.from_prompts("", ""), 1000).messages[-1].content
+    request = CompletionRequest.from_prompts("", "")
+    cut = _second_try(request, 1000, "cut off at the length limit").messages[-1].content
     texts = {"wrong": repair_instruction(ValueError("the error")), "cut off": cut}
     return Prompt(NO_VERSION, "src/campaign_forge/providers/structured.py", texts)
 

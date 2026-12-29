@@ -60,6 +60,7 @@ from ..exceptions import (
     AgentError,
     BudgetExceededError,
     InvalidEditError,
+    LLMError,
     QuotaExhaustedError,
     RateLimitedError,
     RunCancelledError,
@@ -742,6 +743,9 @@ class WorkflowEngine:
         state.revisions = outcome.revisions
         state.notes = outcome.notes
         state.error = state.error_type = None
+        if step.review is not None and outcome.review is None:
+            state.detail = outcome.notes[-1]
+            emit(EventType.WARNING, f"{step.id}: {state.detail}", step.id)
         if step.approval:
             state.status = StepStatus.WAITING_FOR_APPROVAL
             emit(EventType.APPROVAL_REQUESTED, f"{step.id} awaits approval", step.id)
@@ -806,23 +810,38 @@ class WorkflowEngine:
             return _Reviewed(candidate, verdict, score)
 
         takes_draft = any(item.name == PREVIOUS_DRAFT_INPUT for item in agent.spec.inputs)
-        best = review(output)
+        best: _Reviewed | None = None
         revisions = 0
         notes: list[str] = []
-        while best.score < step.review.threshold and revisions < step.review.max_revisions:
-            ctx.budget.charge_revision()
-            revisions += 1
-            revision = {**inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
-            if takes_draft:
-                revision[PREVIOUS_DRAFT_INPUT] = best.output.artifact
-            candidate = review(self._invoke(agent, revision, ctx))
-            if candidate.score >= best.score:
-                best = candidate
-            else:
-                notes.append(
-                    f"kept the version that scored {best.score:.2f}: "
-                    f"revision {revisions} scored {candidate.score:.2f}"
-                )
+        try:
+            best = review(output)
+            while best.score < step.review.threshold and revisions < step.review.max_revisions:
+                ctx.budget.charge_revision()
+                revisions += 1
+                revision = {**inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
+                if takes_draft:
+                    revision[PREVIOUS_DRAFT_INPUT] = best.output.artifact
+                candidate = review(self._invoke(agent, revision, ctx))
+                if candidate.score >= best.score:
+                    best = candidate
+                else:
+                    notes.append(
+                        f"kept the version that scored {best.score:.2f}: "
+                        f"revision {revisions} scored {candidate.score:.2f}"
+                    )
+        except _PAUSE_ERRORS:
+            raise
+        except (LLMError, AgentError) as exc:
+            # A finished text is not lost because the critic, or the writer of a better
+            # version, gave no answer. The step says what is missing.
+            reason = " ".join(redact(str(exc), self._router.secret_values).split())[:300]
+            if best is None:
+                note = f"not reviewed, the critic gave no usable answer: {reason}"
+                return _StepOutcome(output.artifact, None, None, 0, (*output.notes, note))
+            notes.append(
+                f"kept the version that scored {best.score:.2f}: "
+                f"revision {revisions} was not written or not reviewed: {reason}"
+            )
         if best.score < step.review.threshold:
             notes.append(
                 f"review score {best.score:.2f} is below {step.review.threshold:.2f} "

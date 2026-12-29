@@ -173,7 +173,7 @@ The engine keeps these rules:
 1. **Ready-set scheduling.** A step runs when every step it depends on has finished. Independent ready steps run in parallel, up to `max_parallel`.
 2. **Failure isolation.** A failed step skips only the steps that need its output. The run keeps the finished artifacts as partial results, and fails only if a required step failed.
 3. **Bounded loops.** A thread-safe `Budget` counts calls, tokens, tool calls, time, revisions and repairs. `llm_calls` counts every admitted call, including one the provider then refuses.
-4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score.
+4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score. If the critic gives no usable answer, the step keeps the text without a score and says that it was not reviewed (ADR-059).
 5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, or an exhausted budget pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
 6. **Approval gates.** A step marked `approval` waits for a person, who can approve or edit its output, or reject it, which cancels the run. Other branches carry on meanwhile.
 7. **Cooperative cancellation.** A token is checked before each step and each provider call. Requests in flight are bounded by the request timeout. A step that exceeds its own timeout is abandoned: its token is set, and its thread ends at its next model call.
@@ -239,12 +239,12 @@ flowchart LR
     PF --> NET[("HTTPS")]
 ```
 
-- **One protocol, one implementation, many profiles** (ADR-003). A profile holds a vendor's base URL, the name of its key variable, its models per class, its JSON-mode support, its output caps and its free-tier eligibility.
+- **One protocol, one implementation, many profiles** (ADR-003). A profile holds a vendor's base URL, the name of its key variable, its models per class, its JSON-mode support, its output caps, the tokens that a model may spend on reasoning on top of its answer, and its free-tier eligibility.
 - **Normalised errors.**
   - `RateLimitedError`, `ProviderTimeoutError` and `ProviderUnavailableError` are retried a bounded number of times, with exponential backoff that honours `Retry-After`. If that does not help, a fallback that is listed in `CF_FALLBACK_PROVIDERS` answers (ADR-047).
   - `QuotaExhaustedError` (a daily or monthly limit) is not retried. A listed fallback answers, or the run pauses.
   - `ProviderAuthError` and `ProviderBadRequestError` fail at once.
-  - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
+  - `TruncatedResponseError` (cut off at the token limit) and `InvalidJsonError` (kept back by the provider) are asked for once more, in fewer words and with more room. If that fails too, and after `EmptyResponseError` and `ContentFilteredError`, the step fails with a message that says what to change. A cut-off answer is never saved as if it were complete.
 - **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem. Groq and Gemini also enforce the JSON Schema of the contract while the model writes; if one refuses a schema, the request goes out in plain JSON mode (ADR-060).
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
 - **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
