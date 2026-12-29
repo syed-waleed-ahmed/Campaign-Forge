@@ -16,7 +16,8 @@ four texts out of four, so its list is a hint and no count. It does not read the
     python evals/measure_writers.py --read r.json                             # no call
 
 A run stops after 40 requests, for the pages after 30, repairs and retries included. Both ways
-of one product come right after each other, so what is there by then can still be compared.
+of one product (for the pages: of one text) come right after each other, so what is there by
+then can still be compared.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from itertools import product as every
 from pathlib import Path
 from typing import Any
 
@@ -188,7 +190,7 @@ def write(
     router: ProviderRouter,
     writers: Mapping[str, type[StructuredAgent]] = WRITERS,
 ) -> list[Text]:
-    """The four texts for one product. In a campaign the later ones build on the core copy of the
+    """The texts for one product. In a campaign the later ones build on the core copy of the
     same way."""
     inputs = {
         name: Artifact.from_model(
@@ -238,10 +240,15 @@ def judge(product: Mapping[str, Any], texts: Sequence[Text], router: ProviderRou
     ]
 
 
+#: Repurposed pieces first say what they were made of. That is no promise.
+_SOURCE = re.compile(r"\A\*\*Source:\*\*.*")
+
+
 def place(text: str, words: Sequence[str]) -> str | None:
     """The first of the ``words`` in ``text`` with what is around it. They start a word:
     "leak" is also in "leaky", and "zip" is not in "unzip"."""
     pattern = r"\b(?:" + "|".join(map(re.escape, words)) + ")"
+    text = _SOURCE.sub("", text)
     match = re.search(pattern, text, re.IGNORECASE)
     if match is None:
         return None
@@ -278,17 +285,18 @@ def measure(
     """Every text, those of a campaign also judged, and what went wrong."""
     done: list[Text] = []
     problems: list[str] = []
-    for product in products:
-        for way in WAYS:
-            try:
-                if pages:
-                    done.extend(write(for_pages(product), way, router, PAGES))
-                else:
-                    done.extend(judge(product, write(product, way, router), router))
-            except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
-                return done, [*problems, f"stopped at {product['id']}, {way} the rule: {exc}"]
-            except CampaignForgeError as exc:
-                problems.append(f"no texts for {product['id']}, {way} the rule: {exc}")
+    groups = [{name: agent} for name, agent in PAGES.items()] if pages else [WRITERS]
+    for product, writers, way in every(products, groups, WAYS):
+        what = ", ".join([product["id"], *(writers if pages else ()), f"{way} the rule"])
+        try:
+            if pages:
+                done.extend(write(for_pages(product), way, router, writers))
+            else:
+                done.extend(judge(product, write(product, way, router), router))
+        except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
+            return done, [*problems, f"stopped at {what}: {exc}"]
+        except CampaignForgeError as exc:
+            problems.append(f"no texts for {what}: {exc}")
     return done, problems
 
 
