@@ -51,6 +51,9 @@ class ProviderProfile(BaseModel):
     model_aliases: Mapping[str, str] = Field(default_factory=dict)
     free_tier: bool
     json_mode: bool = True
+    #: Models whose provider documents that it enforces a JSON Schema (exact ids, ADR-060).
+    #: Every other model is asked for plain JSON.
+    strict_schema_models: tuple[str, ...] = ()
     quota_patterns: tuple[str, ...] = GENERIC_QUOTA_PATTERNS
     #: Extra request parameters by model-id prefix (sent as ``extra_body``).
     model_params: Mapping[str, Mapping[str, Any]] = Field(default_factory=dict)
@@ -116,6 +119,8 @@ GROQ = ProviderProfile(
         ModelClass.STANDARD.value: "qwen/qwen3.8-27b",
         ModelClass.STRONG.value: "openai/gpt-oss-120b",
     },
+    # https://console.groq.com/docs/structured-outputs, read on 2026-12-29.
+    strict_schema_models=("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
     # gpt-oss models spend completion tokens on reasoning; keep that small.
     model_params={"openai/gpt-oss": {"reasoning_effort": "low"}},
     # Verified live 2026-11-10: on the free tier qwen3.8-27b allows 1,000 output tokens per
@@ -148,6 +153,13 @@ GEMINI = ProviderProfile(
         ModelClass.STANDARD.value: "gemini-3.5-flash-lite",
         ModelClass.STRONG.value: "gemini-3.5-flash-lite",
     },
+    # The model pages of https://aistudio.google.com/docs, read on 2026-12-29.
+    strict_schema_models=(
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
+    ),
     # Thinking cannot be switched off on Gemini 3, and Google counts it as output. The
     # Flash-Lite models think least by default; 3.8 Flash refuses "minimal".
     model_params={

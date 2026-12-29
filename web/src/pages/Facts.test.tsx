@@ -1,14 +1,28 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { FactSheet, OldText } from "../api/facts";
-import { FACT, SHEET, open, refusal, serve } from "../test-campaign";
+import type { FactSheet, OldBrief, OldText } from "../api/facts";
+import { CAMPAIGN, FACT, SHEET, open, refusal, serve } from "../test-campaign";
 
 const FACTS = "/campaigns/cmp-1/facts";
 const OLD: OldText = {
   content_id: "itm-1",
   title: "Blog article",
   version: 2,
-  places: [{ path: "body", before: "It costs ", quote: "€29", after: ".", replacement: "€35" }],
+  places: [
+    { path: "sections.0.body", before: "It costs ", quote: "€29", after: ".", replacement: "€35" },
+  ],
+};
+const BRIEF: OldBrief = {
+  revision: 4,
+  places: [
+    {
+      path: "product_description",
+      before: "Steel, ",
+      quote: "29 EUR",
+      after: "",
+      replacement: "35 EUR",
+    },
+  ],
 };
 const withFacts = (...facts: FactSheet["facts"]): FactSheet => ({ ...SHEET, facts });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -129,6 +143,48 @@ it("lists the texts with an older value and replaces it in each of them", async 
   ]);
 });
 
+it("replaces the older value in the brief too, and says what follows", async () => {
+  const changed = { ...CAMPAIGN, revision: 5 };
+  const server = serve({
+    [`GET ${FACTS}`]: [
+      [200, withFacts({ ...FACT, old_brief: BRIEF, old_texts: [OLD] })],
+      [200, withFacts(FACT)],
+    ],
+    [`POST ${FACTS}/fct-1/replace-in-brief`]: [200, changed],
+    [`POST ${FACTS}/fct-1/replace`]: [201, {}],
+  });
+  const user = open("facts");
+  const old = await screen.findByRole("region", { name: "Price is now 35 EUR" });
+  const [brief] = within(old).getAllByRole("listitem");
+  if (!brief) throw new Error("There is no item.");
+  expect(within(brief).getByRole("link", { name: "Brief" }).getAttribute("href")).toBe(
+    "/campaigns/cmp-1/brief",
+  );
+  expect(within(brief).getByText("Product description")).toBeTruthy();
+  expect(within(brief).getByText(/^The texts then answer an older brief\./)).toBeTruthy();
+  const place = within(old).getByRole("link", { name: "Section 1, text" });
+  expect(place.getAttribute("href")).toBe("/campaigns/cmp-1/content/itm-1#sections.0.body");
+
+  await user.click(within(old).getByRole("button", { name: "Replace in the brief and 1 text" }));
+  await screen.findByText("The brief and 1 text say 35 EUR now.");
+  expect(server.sent).toEqual([
+    [`POST ${FACTS}/fct-1/replace-in-brief`, { revision: 2, campaign_revision: 4 }],
+    [`POST ${FACTS}/fct-1/replace`, { revision: 2, content_id: "itm-1", base_version: 2 }],
+  ]);
+});
+
+it("says that the brief was changed meanwhile", async () => {
+  serve({
+    [`GET ${FACTS}`]: [200, withFacts({ ...FACT, old_brief: BRIEF })],
+    [`POST ${FACTS}/fct-1/replace-in-brief`]: [409, refusal("conflict", "Changed meanwhile.")],
+  });
+  const user = open("facts");
+  await user.click(await screen.findByRole("button", { name: "Replace in the brief" }));
+  await screen.findByText("The brief was not changed");
+  expect(screen.getByText("Changed meanwhile.")).toBeTruthy();
+  expect(screen.queryByText(/say 35 EUR now|says 35 EUR now/)).toBeNull();
+});
+
 it("offers no replacement where the new value does not fit the words", async () => {
   const places = [{ path: "body", before: "", quote: "twenty-nine", after: "", replacement: null }];
   serve({ [`GET ${FACTS}`]: [200, withFacts({ ...FACT, old_texts: [{ ...OLD, places }] })] });
@@ -149,7 +205,10 @@ it("takes a newer value for a figure of the brief", async () => {
     [`GET ${FACTS}`]: [200, { ...SHEET, given: [given] }],
     [`POST ${FACTS}`]: [
       201,
-      { facts: [{ ...FACT, old_texts: [OLD] }], given: [{ ...given, replaced_by: "fct-1" }] },
+      {
+        facts: [{ ...FACT, old_texts: [OLD], old_brief: BRIEF }],
+        given: [{ ...given, replaced_by: "fct-1" }],
+      },
     ],
   });
   const user = open("facts");
@@ -157,7 +216,7 @@ it("takes a newer value for a figure of the brief", async () => {
   await user.type(screen.getByLabelText("Name"), "Price");
   await user.type(screen.getByLabelText("Value"), "35 EUR");
   await user.click(button("Save"));
-  await screen.findByText("Price is saved. 1 text has an older value.");
+  await screen.findByText("Price is saved. The brief and 1 text have an older value.");
   expect(server.sent[0]?.[1]).toMatchObject({ kind: "price", replaces: "29 EUR" });
 });
 

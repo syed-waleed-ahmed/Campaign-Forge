@@ -15,8 +15,10 @@ import { REASON_LIMIT } from "../api/limits";
 import { STATUSES } from "../components/CampaignStatus";
 import { DatesForm } from "../components/DatesForm";
 import { Field, Loading, Notice, Problem, State, focusProblem } from "../components/ui";
+import { labelIn } from "../lib/forms";
 import { useNews } from "../lib/news";
-import { type Mark, count, fieldLabel, moment } from "../lib/text";
+import { addressOf } from "../lib/places";
+import { type Mark, count, moment } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./launch.css";
 
@@ -50,7 +52,7 @@ export function Launch() {
       {check?.digest && (
         <>
           <DatesForm campaign={campaign} tell={tell} />
-          <Rules campaign={campaign.id} check={check} />
+          <Rules campaign={campaign} check={check} />
           <Status key={check.status} campaign={campaign.id} check={check} tell={tell} />
         </>
       )}
@@ -76,7 +78,7 @@ const RESULTS: Record<LaunchRule["status"], Mark> = {
   not_checked: "skipped",
 };
 
-function Rules({ campaign, check }: { campaign: string; check: LaunchCheck }) {
+function Rules({ campaign, check }: { campaign: Campaign; check: LaunchCheck }) {
   return (
     <section className="check" aria-labelledby="rules">
       <h2 id="rules">
@@ -99,10 +101,11 @@ function Rules({ campaign, check }: { campaign: string; check: LaunchCheck }) {
               <ul>
                 {rule.findings.map((found, number) => (
                   <li key={number}>
-                    <Link to={`/campaigns/${campaign}/content/${found.content_id}`}>
+                    {/* The page of the text opens at the field. */}
+                    <Link to={addressOf(campaign.id, found.content_id, found.path)}>
                       {found.title}
-                    </Link>
-                    {found.path && `, ${fieldLabel(found.path).toLowerCase()}`}:{" "}
+                      {found.path && `: ${labelIn(campaign, found.content_id, found.path)}`}
+                    </Link>{" "}
                     {found.quote && (
                       <>
                         <q>{found.quote}</q>{" "}

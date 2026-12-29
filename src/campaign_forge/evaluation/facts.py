@@ -126,10 +126,14 @@ class FactSheet:
         """Whether a person wrote down a value of this kind."""
         return any(known.figure.kind is kind for known in self._sheet)
 
+    def states(self, known: Known) -> bool:
+        """Whether a fact has this value as well."""
+        return self._backs(self._sheet, known.figure)
+
     def replaced(self, known: Known) -> Fact | None:
         """The fact that has a newer value than this figure of the brief."""
         for fact, former in self._former:
-            if _same(known.figure, former) and not self._backs(self._sheet, known.figure):
+            if _same(known.figure, former) and not self.states(known):
                 return fact
         return None
 

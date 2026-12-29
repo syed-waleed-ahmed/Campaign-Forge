@@ -13,7 +13,8 @@ import { useCampaignTypes, useStoreCampaign } from "../api/queries";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
-import { count, list } from "../lib/text";
+import { lengthOf } from "../lib/limits";
+import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
 const CHANNELS: Record<string, string> = {
@@ -32,14 +33,6 @@ const EMPTY: BriefDraft = {
   goal: "",
   tone: "",
   channels: [],
-};
-const LABELS: Record<keyof BriefDraft, string> = {
-  product_name: "Product name",
-  product_description: "Product description",
-  target_audience: "Audience",
-  goal: "Goal",
-  tone: "Tone",
-  channels: "Channels",
 };
 const UNNAMED = "Untitled campaign";
 const SAVE = ["save-brief"];
@@ -284,11 +277,11 @@ const TOO_LONG = "A field is over its limit. Shorten it to save.";
 /** Whether the server would take it. A longer text stays on the page until it is shortened. */
 function fits({ name, brief }: NewCampaign): boolean {
   return (
-    name.length <= NAME_LIMIT &&
+    lengthOf(name) <= NAME_LIMIT &&
     brief.channels.length <= CHANNELS_LIMIT &&
-    brief.channels.every((channel) => channel.length <= CHANNEL_LIMIT) &&
+    brief.channels.every((channel) => lengthOf(channel) <= CHANNEL_LIMIT) &&
     (Object.keys(BRIEF_LIMITS) as (keyof typeof BRIEF_LIMITS)[]).every(
-      (field) => brief[field].length <= BRIEF_LIMITS[field],
+      (field) => lengthOf(brief[field]) <= BRIEF_LIMITS[field],
     )
   );
 }

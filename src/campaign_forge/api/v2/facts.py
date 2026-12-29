@@ -13,7 +13,7 @@ from ...domain.facts import FactDraft, FactKind, FactLabel, FactSource, FactValu
 from ...domain.scope import Scope
 from ...services import Platform
 from ...services.facts import FactLine, FactsView
-from .models import ContentDetail, content_detail
+from .models import CampaignDetail, ContentDetail, campaign_detail, content_detail
 
 
 class _Request(BaseModel):
@@ -49,6 +49,13 @@ class ReplaceRequest(_Request):
     base_version: int = Field(ge=1, description="The version you read. An older one gets 409.")
 
 
+class ReplaceInBriefRequest(_Request):
+    revision: int = Field(ge=1, description="The revision of the fact you read.")
+    campaign_revision: int = Field(
+        ge=1, description="The `revision` in `old_brief`. An older one gets 409."
+    )
+
+
 class AcceptRequest(_Request):
     quote: str = Field(
         min_length=1, max_length=200, description="The words of the note, exactly as they are."
@@ -56,7 +63,7 @@ class AcceptRequest(_Request):
 
 
 class OldValueInfo(BaseModel):
-    path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
+    path: str = Field(description="The field in `data` or in the brief, e.g. `emails.1.body`.")
     before: str = Field(description="The text in front of it, shortened.")
     quote: str
     after: str
@@ -72,6 +79,11 @@ class OldTextInfo(BaseModel):
     places: list[OldValueInfo]
 
 
+class OldBriefInfo(BaseModel):
+    revision: int = Field(description="The revision of the campaign that this was read from.")
+    places: list[OldValueInfo]
+
+
 class FactInfo(BaseModel):
     id: str
     label: str
@@ -84,10 +96,14 @@ class FactInfo(BaseModel):
     old_texts: list[OldTextInfo] = Field(
         description="Texts whose newest version still has an older value."
     )
+    old_brief: OldBriefInfo | None = Field(
+        description="The brief, if it still has an older value. A new run would bring it back."
+    )
 
 
 class GivenInfo(BaseModel):
-    """A figure that the campaign has anyway, read by code. It backs the texts like a fact."""
+    """A figure that the campaign has anyway, read by code. It backs the texts like a fact.
+    What a fact says as well is not repeated here."""
 
     source: Literal["brief", "dates"]
     field: str = Field(description="The field of the brief, or `start` or `end`.")
@@ -124,6 +140,7 @@ def _fact_info(line: FactLine) -> FactInfo:
             )
             for text in line.old
         ],
+        old_brief=line.brief and OldBriefInfo.model_validate(line.brief, from_attributes=True),
     )
 
 
@@ -154,7 +171,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     def get_facts(campaign_id: str, scope: Scope = Depends(caller)) -> FactSheetInfo:
         """What the texts may state: your facts, the figures in the brief and the dates.
 
-        With each fact come the texts that still have an older value of it.
+        With each fact come the texts that still have an older value of it, and the brief.
         """
         return _sheet_info(facts.view(scope, campaign_id))
 
@@ -214,6 +231,30 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
                 base=body.base_version,
             )
         )
+
+    @router.post(
+        f"{path}/{{fact_id}}/replace-in-brief", response_model=CampaignDetail, tags=["facts"]
+    )
+    def replace_old_value_in_brief(
+        campaign_id: str,
+        fact_id: str,
+        body: ReplaceInBriefRequest,
+        scope: Scope = Depends(caller),
+    ) -> CampaignDetail:
+        """Put the value of a fact in place of its older ones in the brief.
+
+        Texts that were written from the brief before are then `outdated`, until you approve
+        them again. If the fact or the campaign changed since you read it, nothing is saved
+        (409).
+        """
+        facts.replace_in_brief(
+            scope,
+            campaign_id,
+            fact_id,
+            revision=body.revision,
+            campaign_revision=body.campaign_revision,
+        )
+        return campaign_detail(platform.campaigns.view(scope, campaign_id))
 
     @router.post(
         f"{content_path}/accepted",

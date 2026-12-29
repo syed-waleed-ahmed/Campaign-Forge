@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 import type { Campaign, Content } from "../src/api/client";
-import { KEY, test } from "./server";
+import { check, signIn } from "./page";
+import { test } from "./server";
 
 /** From the fact sheet to a campaign that is live. */
 
@@ -13,13 +13,6 @@ const BRIEF = {
   tone: "Plain and friendly",
   channels: ["email", "instagram", "google search"],
 };
-
-async function signIn(page: Page) {
-  await page.goto("/");
-  await page.getByLabel("API key").fill(KEY);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
-}
 
 /** What the page would send, for the parts of the journey that another test goes through. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
@@ -56,24 +49,13 @@ async function write(page: Page, campaign: Campaign, title: string, place: strin
   await call(page, "POST", `${path}/versions`, { base_version: newest_version, data });
 }
 
-/** WCAG 2.2 AA as far as a program can tell, in both schemes, and no page wider than a phone. */
-async function check(page: Page) {
+async function checkOnPhone(page: Page) {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-      .analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join("\n")}`)).toEqual([]);
-  }
-  const tooWide = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(tooWide).toBeLessThanOrEqual(0);
+  await check(page);
   await page.setViewportSize({ width: 1280, height: 800 });
 }
 
-test("a new price is put in every text, and the open points are known before the launch", async ({
+test("a new price is put everywhere, and the open points are known before the launch", async ({
   page,
 }) => {
   await signIn(page);
@@ -87,53 +69,64 @@ test("a new price is put in every text, and the open points are known before the
   await page.goto(`/campaigns/${campaign.id}/content`);
   await page.getByRole("link", { name: "Facts" }).click();
   await expect(page.getByRole("heading", { name: "Already known" })).toBeVisible();
-  await check(page);
+  await checkOnPhone(page);
   await page.getByRole("button", { name: "New value for 29 EUR" }).click();
   await page.getByLabel("Name").fill("Price");
   await page.getByLabel("Value", { exact: true }).fill("a lot");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/^Write one price/)).toBeVisible();
-  await check(page);
+  await checkOnPhone(page);
   await page.getByLabel("Value", { exact: true }).fill("35 EUR");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Price is saved. 2 texts have an older value.")).toBeVisible();
+  await expect(page.getByText("Price is saved. The brief and 2 texts have an older value.")).toBeVisible();
   const old = page.getByRole("region", { name: "Price is now 35 EUR" });
   await expect(old.getByText("€29.00")).toBeVisible();
   await expect(old.getByText("29 euros")).toBeVisible();
-  await check(page);
-  await old.getByRole("button", { name: "Replace in 2 texts" }).click();
-  await expect(page.getByText("2 texts say 35 EUR now.")).toBeVisible();
+  await checkOnPhone(page);
+  await old.getByRole("button", { name: "Replace in the brief and 2 texts" }).click();
+  await expect(page.getByText("The brief and 2 texts say 35 EUR now.")).toBeVisible();
   await expect(old).toBeHidden();
-  await check(page);
+  await checkOnPhone(page);
 
-  // Each of them has a new version that says where it comes from.
+  // A new run would write the new price too.
+  await page.getByRole("link", { name: "Brief", exact: true }).click();
+  await expect(page.getByLabel("Product description")).toHaveValue(/It costs 35 EUR\.$/);
+
+  // Each text has a new version that says where it comes from. A note is dealt with at its field.
   await page.getByRole("link", { name: "Content", exact: true }).click();
   await page.getByRole("link", { name: "Email sequence" }).click();
   await expect(page.getByText("Corrected from the fact sheet").first()).toBeVisible();
-  await expect(page.getByLabel("Body").nth(1)).toHaveValue("Hi {first_name}, it is 35 euros.");
+  const body = page.getByLabel("Body").nth(1);
+  await expect(body).toHaveValue("Hi {first_name}, it is 35 euros.");
+  await checkOnPhone(page);
   await page.getByRole("button", { name: "This is a field {first_name}" }).click();
   await expect(page.getByText("{first_name} is marked as right.")).toBeAttached();
+  await expect(body).toBeFocused();
   await page.getByRole("button", { name: "Approve version 3" }).click();
   await expect(page.getByText("Version 3 is approved")).toBeVisible();
-  await check(page);
+  await checkOnPhone(page);
 
   // The launch check names the ad with the gap, and nobody goes live over it without a word.
   await page.getByRole("link", { name: "Launch check" }).click();
-  const gap = page.getByRole("listitem").filter({ hasText: /^Ads, variant 1, headline: \[City\]/ });
+  const gap = page.getByRole("listitem").filter({ hasText: /^Ads: Ad 1, headline \[City\]/ });
   await expect(gap).toBeVisible();
   await expect(page.getByText("{first_name}")).toBeHidden();
-  await check(page);
+  await checkOnPhone(page);
   await page.getByRole("button", { name: "Go live" }).click();
   const reason = page.getByLabel(/^Why do you go live with \d+ open points\?$/);
   await expect(reason).toBeFocused();
-  await check(page);
+  await checkOnPhone(page);
   await reason.fill("The ad tool puts the city in.");
   await page.getByRole("button", { name: "Go live" }).click();
   await expect(page.getByRole("heading", { name: "This campaign is active" })).toBeVisible();
   await page.reload();
   await expect(page.getByText("The ad tool puts the city in.")).toBeVisible();
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
-  await check(page);
-  await gap.getByRole("link", { name: "Ads" }).click();
-  await expect(page.getByRole("heading", { name: "Ads" })).toBeVisible();
+  await checkOnPhone(page);
+
+  // The link of an open point opens the text at the field.
+  await gap.getByRole("link").click();
+  const headline = page.getByRole("group", { name: "Ad 1", exact: true }).getByLabel("Headline");
+  await expect(headline).toBeFocused();
+  await expect(headline).toHaveValue("Bottles in [City]");
 });

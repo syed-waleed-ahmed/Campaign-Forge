@@ -15,6 +15,7 @@ from ..evaluation.launch import LaunchCheck, LaunchText, RuleId, check_launch
 from ..exceptions import ConflictError, InvalidEditError
 from ..storage import CampaignStore
 from .campaigns import CampaignService, CampaignView, Content
+from .limits import shown_lengths
 from .reviews import ReviewService, published
 
 __all__ = ["LaunchService", "LaunchView", "RuleId"]
@@ -146,6 +147,7 @@ def _check(view: CampaignView) -> LaunchCheck | None:
             approved=text.approval is not None,
             outdated=text.outdated,
             accepted=frozenset(note.key for note in text.review.accepted_in(text.item)),
+            shown=shown_lengths(text.item.kind, text.version.artifact.data),
         )
         for text in texts
     ]

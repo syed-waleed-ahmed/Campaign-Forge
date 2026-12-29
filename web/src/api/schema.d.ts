@@ -527,6 +527,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description The notes on a text that is not saved, and what would keep it from being saved.
+         *
+         *     For an editor, while someone writes. Calls no model and stores nothing.
+         */
+        post: operations["check_api_v2_campaigns__campaign_id__content__content_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
         parameters: {
             query?: never;
@@ -578,7 +600,7 @@ export interface paths {
          * Get Facts
          * @description What the texts may state: your facts, the figures in the brief and the dates.
          *
-         *     With each fact come the texts that still have an older value of it.
+         *     With each fact come the texts that still have an older value of it, and the brief.
          */
         get: operations["get_facts_api_v2_campaigns__campaign_id__facts_get"];
         put?: never;
@@ -635,6 +657,30 @@ export interface paths {
          *     changed since you read it, nothing is saved (409).
          */
         post: operations["replace_old_value_api_v2_campaigns__campaign_id__facts__fact_id__replace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/facts/{fact_id}/replace-in-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Old Value In Brief
+         * @description Put the value of a fact in place of its older ones in the brief.
+         *
+         *     Texts that were written from the brief before are then `outdated`, until you approve
+         *     them again. If the fact or the campaign changed since you read it, nothing is saved
+         *     (409).
+         */
+        post: operations["replace_old_value_in_brief_api_v2_campaigns__campaign_id__facts__fact_id__replace_in_brief_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1324,6 +1370,78 @@ export interface components {
             /** Report Markdown */
             report_markdown: string | null;
         };
+        /**
+         * CaseInfo
+         * @description Lengths that hold while another field of the same item has a certain value.
+         */
+        CaseInfo: {
+            /**
+             * Field
+             * @description The field that decides, e.g. `variants[].platform`.
+             */
+            field: string;
+            /**
+             * Names
+             * @description How to name this value to people.
+             */
+            names: string[];
+            /**
+             * Equals
+             * @description Lower-case values that are this case.
+             */
+            equals: string[];
+            /**
+             * Contains
+             * @description So is a value with one of these in it.
+             */
+            contains: string[];
+            /**
+             * Limits
+             * @description By path, as in `fields`.
+             */
+            limits: {
+                [key: string]: components["schemas"]["CaseLimitInfo"];
+            };
+        };
+        /**
+         * CaseLimitInfo
+         * @description A length that replaces the one of the field.
+         */
+        CaseLimitInfo: {
+            /** Max */
+            max: number | null;
+            /** Recommended */
+            recommended: number | null;
+            /**
+             * Per
+             * @description `paragraph`: for each part between blank lines, as in a thread of posts.
+             * @enum {string}
+             */
+            per: "text" | "paragraph";
+        };
+        /**
+         * CheckInfo
+         * @description What code says about a text that is not saved.
+         */
+        CheckInfo: {
+            /** Notes */
+            notes: components["schemas"]["NoteInfo"][];
+            /**
+             * Problems
+             * @description Why it could not be saved. Empty: it could.
+             */
+            problems: components["schemas"]["ProblemInfo"][];
+        };
+        /** CheckRequest */
+        CheckRequest: {
+            /**
+             * Data
+             * @description Every field of the text, as it is right now.
+             */
+            data: {
+                [key: string]: unknown;
+            };
+        };
         /** ComparisonInfo */
         ComparisonInfo: {
             old: components["schemas"]["VersionInfo"];
@@ -1388,13 +1506,7 @@ export interface components {
              * @description The text for reading. Markup in it was written by the server.
              */
             html: string;
-            /**
-             * Limits
-             * @description Lengths of the fields of one email. Empty for kinds without an editor.
-             */
-            limits: {
-                [key: string]: components["schemas"]["LimitInfo"];
-            };
+            limits: components["schemas"]["LimitsInfo"];
             /**
              * Notes
              * @description What to check before publishing. Advice from code; it blocks nothing.
@@ -1590,6 +1702,8 @@ export interface components {
              * @description Texts whose newest version still has an older value.
              */
             old_texts: components["schemas"]["OldTextInfo"][];
+            /** @description The brief, if it still has an older value. A new run would bring it back. */
+            old_brief: components["schemas"]["OldBriefInfo"] | null;
         };
         /**
          * FactKind
@@ -1639,6 +1753,47 @@ export interface components {
             /** Segments */
             segments: components["schemas"]["TextSegment"][];
         };
+        /**
+         * FieldRuleInfo
+         * @description What one field accepts.
+         */
+        FieldRuleInfo: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "list";
+            /**
+             * Required
+             * @description A text that may not be blank.
+             */
+            required: boolean;
+            /**
+             * Min
+             * @description The smallest number, or the fewest items of a list.
+             */
+            min: number | null;
+            /**
+             * Max
+             * @description The most characters of a text, the largest number, or the most items.
+             */
+            max: number | null;
+            /**
+             * Recommended
+             * @description A longer text is allowed, but cut off where people read it.
+             */
+            recommended: number | null;
+            /**
+             * Choices
+             * @description The only values, if there are any.
+             */
+            choices: string[];
+            /**
+             * Pattern
+             * @description A regular expression that the text matches.
+             */
+            pattern: string | null;
+        };
         /** GenerateRequest */
         GenerateRequest: {
             /**
@@ -1650,6 +1805,7 @@ export interface components {
         /**
          * GivenInfo
          * @description A figure that the campaign has anyway, read by code. It backs the texts like a fact.
+         *     What a fact says as well is not repeated here.
          */
         GivenInfo: {
             /**
@@ -1750,12 +1906,23 @@ export interface components {
             /** Findings */
             findings: components["schemas"]["LaunchFindingInfo"][];
         };
-        /** LimitInfo */
-        LimitInfo: {
-            /** Max */
-            max: number;
-            /** Recommended */
-            recommended: number | null;
+        /**
+         * LimitsInfo
+         * @description What the server accepts, read from the contract of the text.
+         */
+        LimitsInfo: {
+            /**
+             * Fields
+             * @description By path. `[]` is every item of a list: `emails[].subject`.
+             */
+            fields: {
+                [key: string]: components["schemas"]["FieldRuleInfo"];
+            };
+            /**
+             * Cases
+             * @description The first case that matches a value counts.
+             */
+            cases: components["schemas"]["CaseInfo"][];
         };
         /** NoteInfo */
         NoteInfo: {
@@ -1783,6 +1950,16 @@ export interface components {
              */
             can_accept: boolean;
         };
+        /** OldBriefInfo */
+        OldBriefInfo: {
+            /**
+             * Revision
+             * @description The revision of the campaign that this was read from.
+             */
+            revision: number;
+            /** Places */
+            places: components["schemas"]["OldValueInfo"][];
+        };
         /** OldTextInfo */
         OldTextInfo: {
             /** Content Id */
@@ -1798,7 +1975,7 @@ export interface components {
         OldValueInfo: {
             /**
              * Path
-             * @description The field in `data`, e.g. `emails.1.body`.
+             * @description The field in `data` or in the brief, e.g. `emails.1.body`.
              */
             path: string;
             /**
@@ -1859,6 +2036,16 @@ export interface components {
              */
             status: "runs" | "skipped" | "not_needed";
         };
+        /** ProblemInfo */
+        ProblemInfo: {
+            /**
+             * Path
+             * @description The field in `data`. Empty: the text as a whole.
+             */
+            path: string;
+            /** Message */
+            message: string;
+        };
         /** ProviderView */
         ProviderView: {
             /** Name */
@@ -1881,6 +2068,19 @@ export interface components {
             };
             /** Data Use Notice */
             data_use_notice: string;
+        };
+        /** ReplaceInBriefRequest */
+        ReplaceInBriefRequest: {
+            /**
+             * Revision
+             * @description The revision of the fact you read.
+             */
+            revision: number;
+            /**
+             * Campaign Revision
+             * @description The `revision` in `old_brief`. An older one gets 409.
+             */
+            campaign_revision: number;
         };
         /** ReplaceRequest */
         ReplaceRequest: {
@@ -5443,6 +5643,114 @@ export interface operations {
             };
         };
     };
+    check_api_v2_campaigns__campaign_id__content__content_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief or invalid edit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     restore_api_v2_campaigns__campaign_id__content__content_id__versions__number__restore_post: {
         parameters: {
             query?: never;
@@ -6107,6 +6415,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief or invalid edit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_old_value_in_brief_api_v2_campaigns__campaign_id__facts__fact_id__replace_in_brief_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceInBriefRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
                 };
             };
             /** @description Bad request */

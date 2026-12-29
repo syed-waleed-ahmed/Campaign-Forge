@@ -23,7 +23,7 @@ from .profiles import (
     profile_for_base_url,
 )
 from .retry import parse_duration_hint, retry_after_seconds
-from .router import ProviderRouter, ResolvedRoute
+from .router import ProviderRouter, ResolvedRoute, same_model
 from .structured import run_structured
 
 __all__ = [
@@ -48,4 +48,5 @@ __all__ = [
     "profile_for_base_url",
     "retry_after_seconds",
     "run_structured",
+    "same_model",
 ]

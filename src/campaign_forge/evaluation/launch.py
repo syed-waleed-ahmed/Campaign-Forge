@@ -11,18 +11,11 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from typing import Any, Literal
 
-from ..agents.schemas import (
-    ADS_KIND,
-    EMAIL_KIND,
-    EMAIL_RECOMMENDED,
-    PLATFORM_LIMITS,
-    SOCIAL_KIND,
-    platform_key,
-)
+from ..agents.schemas import EMAIL_KIND, SOCIAL_KIND
 from ..domain.campaign import CampaignDates
 from ..domain.facts import FactKind
 from .facts import FactSheet, published_fields
@@ -47,6 +40,8 @@ class LaunchText:
     outdated: bool
     #: The figures and fields that a person marked as right in it.
     accepted: frozenset[str] = frozenset()
+    #: How much people see of a field that can be cut off, by its place.
+    shown: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -147,20 +142,11 @@ def _gaps(texts: Iterable[LaunchText]) -> Iterator[LaunchFinding]:
 def _long(text: LaunchText) -> Iterator[LaunchFinding]:
     """Texts that are cut off where people see them. A longer one than a platform accepts
     cannot be saved, so it is not here."""
-    items: list[tuple[str, Mapping[str, str], Mapping[str, int]]] = []
-    if text.kind == ADS_KIND:
-        for n, ad in enumerate(text.data["variants"]):
-            limits = PLATFORM_LIMITS.get(platform_key(ad["platform"]) or "", {})
-            lengths = {name: most for name, (most, _) in limits.items()}
-            items.append((f"variants.{n}", ad, lengths))
-    elif text.kind == EMAIL_KIND:
-        for n, email in enumerate(text.data["emails"]):
-            items.append((f"emails.{n}", email, EMAIL_RECOMMENDED))
-    for place, item, shown in items:
-        for field, most in shown.items():
-            if (length := len(item.get(field, ""))) > most:
-                message = f"{length} characters. After about {most} it is cut off."
-                yield _finding(text, f"{place}.{field}", "", message)
+    for path, value in published_fields(text.data):
+        most = text.shown.get(path)
+        if most is not None and len(value) > most:
+            message = f"{len(value)} characters. After about {most} it is cut off."
+            yield _finding(text, path, "", message)
 
 
 def _other_prices(texts: Iterable[LaunchText], sheet: FactSheet) -> Iterator[LaunchFinding]:

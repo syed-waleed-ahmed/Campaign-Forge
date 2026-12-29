@@ -26,6 +26,8 @@ from .models import (
     CampaignList,
     CampaignTypeInfo,
     CampaignUpdate,
+    CheckInfo,
+    CheckRequest,
     ComparisonInfo,
     ContentDetail,
     EditRequest,
@@ -36,6 +38,7 @@ from .models import (
     VersionInfo,
     campaign_detail,
     campaign_summary,
+    check_info,
     comparison_info,
     content_detail,
     plan_info,
@@ -304,6 +307,16 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
                 note=body.note,
             )
         )
+
+    @router.post(f"{content_path}/check", response_model=CheckInfo, tags=["content"])
+    def check(
+        campaign_id: str, content_id: str, body: CheckRequest, scope: Scope = Depends(caller)
+    ) -> CheckInfo:
+        """The notes on a text that is not saved, and what would keep it from being saved.
+
+        For an editor, while someone writes. Calls no model and stores nothing.
+        """
+        return check_info(campaigns.check(scope, campaign_id, content_id, body.data))
 
     @router.post(
         f"{content_path}/versions/{{number}}/restore",

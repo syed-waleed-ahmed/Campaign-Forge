@@ -26,9 +26,10 @@ from ...services.campaigns import (
     Comparison,
     Content,
     RunState,
-    field_limits,
+    TextCheck,
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
+from ...services.limits import text_limits
 from ...services.reviews import published
 
 RunStatusName = Literal[
@@ -81,6 +82,10 @@ class EditRequest(_Request):
     base_version: int = Field(ge=1, description="The version you edited. An older one gets 409.")
     data: dict[str, Any] = Field(description="Every field of the text, as changed by you.")
     note: str = Field(default="", max_length=500)
+
+
+class CheckRequest(_Request):
+    data: dict[str, Any] = Field(description="Every field of the text, as it is right now.")
 
 
 class RestoreRequest(_Request):
@@ -206,9 +211,49 @@ class PlanInfo(BaseModel):
     data_use_notice: str | None
 
 
-class LimitInfo(BaseModel):
-    max: int
+class FieldRuleInfo(BaseModel):
+    """What one field accepts."""
+
+    type: Literal["text", "number", "list"]
+    required: bool = Field(description="A text that may not be blank.")
+    min: int | None = Field(description="The smallest number, or the fewest items of a list.")
+    max: int | None = Field(
+        description="The most characters of a text, the largest number, or the most items."
+    )
+    recommended: int | None = Field(
+        description="A longer text is allowed, but cut off where people read it."
+    )
+    choices: list[str] = Field(description="The only values, if there are any.")
+    pattern: str | None = Field(description="A regular expression that the text matches.")
+
+
+class CaseLimitInfo(BaseModel):
+    """A length that replaces the one of the field."""
+
+    max: int | None
     recommended: int | None
+    per: Literal["text", "paragraph"] = Field(
+        description="`paragraph`: for each part between blank lines, as in a thread of posts."
+    )
+
+
+class CaseInfo(BaseModel):
+    """Lengths that hold while another field of the same item has a certain value."""
+
+    field: str = Field(description="The field that decides, e.g. `variants[].platform`.")
+    names: list[str] = Field(description="How to name this value to people.")
+    equals: list[str] = Field(description="Lower-case values that are this case.")
+    contains: list[str] = Field(description="So is a value with one of these in it.")
+    limits: dict[str, CaseLimitInfo] = Field(description="By path, as in `fields`.")
+
+
+class LimitsInfo(BaseModel):
+    """What the server accepts, read from the contract of the text."""
+
+    fields: dict[str, FieldRuleInfo] = Field(
+        description="By path. `[]` is every item of a list: `emails[].subject`."
+    )
+    cases: list[CaseInfo] = Field(description="The first case that matches a value counts.")
 
 
 class VersionInfo(BaseModel):
@@ -219,6 +264,11 @@ class VersionInfo(BaseModel):
     simulated: bool
     model: str | None = Field(description="The model that wrote it. Empty for an edit.")
     created_at: datetime
+
+
+class ProblemInfo(BaseModel):
+    path: str = Field(description="The field in `data`. Empty: the text as a whole.")
+    message: str
 
 
 class NoteInfo(BaseModel):
@@ -253,13 +303,18 @@ class ContentDetail(BaseModel):
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
-    limits: dict[str, LimitInfo] = Field(
-        description="Lengths of the fields of one email. Empty for kinds without an editor."
-    )
+    limits: LimitsInfo
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
     accepted: list[AcceptedInfo]
+
+
+class CheckInfo(BaseModel):
+    """What code says about a text that is not saved."""
+
+    notes: list[NoteInfo]
+    problems: list[ProblemInfo] = Field(description="Why it could not be saved. Empty: it could.")
 
 
 class TextSegment(BaseModel):
@@ -409,10 +464,7 @@ def content_detail(content: Content) -> ContentDetail:
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),
-        limits={
-            name: LimitInfo(max=limit.max, recommended=limit.recommended)
-            for name, limit in field_limits(content.item.kind).items()
-        },
+        limits=LimitsInfo.model_validate(text_limits(content.item.kind), from_attributes=True),
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
         accepted=[
             AcceptedInfo(id=note.id, quote=note.quote, everywhere=note.item_id is None)
@@ -425,6 +477,10 @@ def _review(content: Content) -> ReviewStatus | None:
     if not published(content.item):
         return None
     return ReviewStatus.APPROVED if content.approval else ReviewStatus.DRAFT
+
+
+def check_info(check: TextCheck) -> CheckInfo:
+    return CheckInfo.model_validate(check, from_attributes=True)
 
 
 def comparison_info(comparison: Comparison) -> ComparisonInfo:

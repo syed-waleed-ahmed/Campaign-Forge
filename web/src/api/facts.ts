@@ -1,6 +1,6 @@
 /** The fact sheet, and notes that a person marks as right. */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Content, request } from "./client";
+import { type Campaign, type Content, request } from "./client";
 import { keys } from "./queries";
 import type { components } from "./schema";
 
@@ -10,6 +10,8 @@ export type Fact = Schemas["FactInfo"];
 export type FactKind = Schemas["FactKind"];
 export type Given = Schemas["GivenInfo"];
 export type OldText = Schemas["OldTextInfo"];
+export type OldBrief = Schemas["OldBriefInfo"];
+export type OldValue = Schemas["OldValueInfo"];
 export type FactValues = Required<Omit<Schemas["FactCreate"], "replaces">>;
 
 const facts = (campaign: string) => `/campaigns/${campaign}/facts`;
@@ -29,6 +31,10 @@ export const factsApi = {
   replace: (campaign: string, fact: Fact, text: OldText) =>
     request<Content>("POST", `${facts(campaign)}/${fact.id}/replace`, {
       body: { revision: fact.revision, content_id: text.content_id, base_version: text.version },
+    }),
+  replaceInBrief: (campaign: string, fact: Fact, brief: OldBrief) =>
+    request<Campaign>("POST", `${facts(campaign)}/${fact.id}/replace-in-brief`, {
+      body: { revision: fact.revision, campaign_revision: brief.revision },
     }),
   accept: (campaign: string, item: string, quote: string) =>
     request<Content>("POST", accepted(campaign, item), { body: { quote } }),

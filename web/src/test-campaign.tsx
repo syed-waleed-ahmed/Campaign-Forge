@@ -8,69 +8,23 @@ import type { Fact, FactSheet } from "./api/facts";
 import type { LaunchCheck } from "./api/launch";
 import { createQueryClient } from "./api/queries";
 import { routes } from "./app";
+import { type Answer, SESSION, VERSION, campaignWith, contentOf, refusal } from "./test-content";
+
+export { refusal } from "./test-content";
 
 /** A campaign with one text, and a server that answers what a test tells it to. */
 
 const NOW = "2026-07-01T10:00:00Z";
-export const CAMPAIGN: Campaign = {
-  id: "cmp-1",
-  name: "Summer",
-  workflow: "full-campaign",
-  status: "planned",
-  revision: 4,
-  brief: {
-    product_name: "Bottle",
-    product_description: "Steel, 29 EUR",
-    target_audience: "Commuters",
-    goal: "Orders",
-    tone: "Plain",
-    channels: ["email"],
-  },
-  missing: [],
-  skip_steps: [],
-  dates: { start: null, end: null },
-  run: null,
-  content: [
-    {
-      id: "itm-1",
-      name: "blog",
-      title: "Blog article",
-      kind: "content.article@1",
-      version: 2,
-      origin: "edited",
-      outdated: false,
-      review: "draft",
-      simulated: false,
-      updated_at: NOW,
-    },
-  ],
-  created_at: NOW,
-  updated_at: NOW,
-};
-/** A text without an editor, which shows its notes and its approval all the same. */
-export const TEXT: Content = {
-  id: "itm-1",
-  name: "blog",
+export const TEXT: Content = contentOf("content.article@1", {
   title: "Blog article",
-  kind: "content.article@1",
   newest_version: 2,
-  outdated: false,
-  review: "draft",
-  approved_at: null,
-  version: {
-    number: 2,
-    origin: "edited",
-    restored_from: null,
-    note: "",
-    simulated: false,
-    model: null,
-    created_at: NOW,
-  },
-  data: {},
-  html: "<p>It costs 25 EUR.</p>",
-  limits: {},
-  notes: [],
-  accepted: [],
+  version: { ...VERSION, number: 2, origin: "edited", model: null },
+});
+const { brief, ...campaign } = campaignWith(TEXT, 2);
+export const CAMPAIGN: Campaign = {
+  ...campaign,
+  revision: 4,
+  brief: { ...brief, product_description: "Steel, 29 EUR" },
 };
 export const FACT: Fact = {
   id: "fct-1",
@@ -82,6 +36,7 @@ export const FACT: Fact = {
   revision: 2,
   updated_at: NOW,
   old_texts: [],
+  old_brief: null,
 };
 export const SHEET: FactSheet = { facts: [], given: [] };
 export const CHECK: LaunchCheck = {
@@ -96,11 +51,6 @@ export const CHECK: LaunchCheck = {
   ],
   last_change: null,
 };
-
-export type Answer = [status: number, body: unknown];
-export const refusal = (type: string, message: string, details: string[] = []) => ({
-  error: { type, message, details },
-});
 
 export interface Server {
   answers: Record<string, Answer | Answer[]>;
@@ -120,10 +70,7 @@ const PAGES: [change: RegExp, page: string][] = [
 export function serve(answers: Server["answers"]): Server {
   const server: Server = {
     answers: {
-      "GET /session": [
-        200,
-        { user: "api_key", expires_at: null, provider: "groq", simulated: false, version: "0" },
-      ],
+      "GET /session": [200, SESSION],
       "GET /campaigns/cmp-1": [200, CAMPAIGN],
       [SHEET_PAGE]: [200, SHEET],
       [LAUNCH_PAGE]: [200, CHECK],

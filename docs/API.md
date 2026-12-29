@@ -85,12 +85,14 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
 | `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
+| `POST /campaigns/{id}/content/{item}/check` | What to check in a `data` that is not saved, and why it would be refused. Stores nothing and calls no model. | 200 |
 | `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
-| `GET /campaigns/{id}/facts` | The fact sheet, the figures in the brief, and for each fact the texts that have an older value | 200 |
+| `GET /campaigns/{id}/facts` | The fact sheet, the figures in the brief, and for each fact what still has an older value: `old_texts` and `old_brief` | 200 |
 | `POST /campaigns/{id}/facts` | Add a fact. `replaces` names an older value to look for. | 201 |
 | `PUT`, `DELETE /campaigns/{id}/facts/{fact}` | Change or remove a fact. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/facts/{fact}/replace` | Put the new value into one text, as a new version. Needs `revision`, `content_id` and `base_version`. | 201 |
+| `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts are then `outdated`, until you approve them again. | 200 |
 | `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201 |
 | `POST /campaigns/{id}/content/{item}/approval` | Approve the newest version. Needs `version`. `DELETE .../approval?version=N` takes it back. | 200 |
 | `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
@@ -98,8 +100,9 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
-- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
+- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`, until someone approves it for the current one.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
+- **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `figure`, `old_value` or `placeholder`. If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.

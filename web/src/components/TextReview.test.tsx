@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Note } from "../api/client";
-import { TEXT, open, refusal, serve } from "../test-campaign";
+import { CAMPAIGN, type Server, TEXT, open, refusal, serve } from "../test-campaign";
 
 const ITEM = "/campaigns/cmp-1/content/itm-1";
 const LOAD = `GET ${ITEM}?version=2`;
+const CHECK = `POST ${ITEM}/check`;
 const FIGURE: Note = {
   source: "figure",
-  path: "body",
+  path: "sections.0.body",
   quote: "25 EUR",
   message: "Neither the brief nor the fact sheet has this price.",
   can_accept: true,
@@ -59,18 +60,23 @@ it("asks for no approval of a text that nobody publishes", async () => {
   expect(screen.queryByRole("region", { name: "Approval" })).toBeNull();
 });
 
+const accepted = [{ id: "acc-1", quote: "25 EUR", everywhere: false }];
+
 it("marks a figure as right, and takes the mark back", async () => {
-  const accepted = [{ id: "acc-1", quote: "25 EUR", everywhere: false }];
-  const noted = { ...TEXT, notes: [FIGURE] };
+  // A text without a form: its notes are beside it.
+  const text = { ...TEXT, kind: "plugin.note@1" };
+  const noted = { ...text, notes: [FIGURE] };
+  const content = CAMPAIGN.content.map((item) => ({ ...item, kind: text.kind }));
   const server = serve({
+    "GET /campaigns/cmp-1": [200, { ...CAMPAIGN, content }],
     [LOAD]: [200, noted],
-    [`POST ${ITEM}/accepted`]: [201, { ...TEXT, accepted }],
+    [`POST ${ITEM}/accepted`]: [201, { ...text, accepted }],
     [`DELETE ${ITEM}/accepted/acc-1`]: [200, noted],
   });
   const user = open("content/itm-1");
   server.answers[LOAD] = [
     [200, noted],
-    [200, { ...TEXT, accepted }],
+    [200, { ...text, accepted }],
   ];
   await user.click(await screen.findByRole("button", { name: "This figure is right 25 EUR" }));
   await screen.findByText("25 EUR is marked as right.");
@@ -89,6 +95,56 @@ it("offers no mark for a note that needs a change", async () => {
   const note = { ...FIGURE, source: "placeholder", quote: "TBD", can_accept: false };
   serve({ [LOAD]: [200, { ...TEXT, notes: [note] }] });
   open("content/itm-1");
-  await screen.findByText("TBD");
+  await screen.findAllByText("TBD");
   expect(screen.queryByRole("button", { name: /TBD/ })).toBeNull();
+});
+
+/** An edited text with a figure that nothing backs, as the server sees it before the mark. */
+async function openDraft() {
+  const text = { ...TEXT, data: { ...TEXT.data, title: "Now 25 EUR" } };
+  const note = { ...FIGURE, path: "title" };
+  const server: Server = serve({
+    [LOAD]: [200, { ...text, notes: [note] }],
+    [`POST ${ITEM}/accepted`]: [201, { ...text, accepted }],
+    [`DELETE ${ITEM}/accepted/acc-1`]: [200, { ...text, notes: [note] }],
+    [CHECK]: [200, { notes: [note], problems: [] }],
+  });
+  const user = open("content/itm-1");
+  const title = await screen.findByLabelText("Title");
+  await user.type(title, "!");
+  return { server, user, title, text };
+}
+const checks = (server: Server) => server.sent.filter(([request]) => request === CHECK).length;
+
+it("marks a figure as right in the field, also while the text is edited", async () => {
+  const { server, user, title, text } = await openDraft();
+  await waitFor(() => expect(checks(server)).toBe(1), { timeout: 2000 });
+  expect(await screen.findByRole("heading", { name: "To check (1)" })).toBeTruthy();
+  server.answers[LOAD] = [200, { ...text, accepted }];
+  server.answers[CHECK] = [200, { notes: [], problems: [] }];
+  await user.click(screen.getByRole("button", { name: "This figure is right 25 EUR" }));
+
+  // The note is gone at once and not after the next check, and the focus is back in the field.
+  await screen.findByText("25 EUR is marked as right.");
+  expect(screen.queryByText(FIGURE.message)).toBeNull();
+  expect(document.activeElement).toBe(title);
+  expect((title as HTMLTextAreaElement).value).toBe("Now 25 EUR!");
+  // The same value in other words can have had a note too, so the draft is checked again.
+  await waitFor(() => expect(checks(server)).toBe(2), { timeout: 2000 });
+});
+
+it("notes a figure of a draft again when its mark is taken back", async () => {
+  const { server, user, text } = await openDraft();
+  const note = { ...FIGURE, path: "title" };
+  server.answers[LOAD] = [200, { ...text, accepted }];
+  server.answers[CHECK] = [200, { notes: [], problems: [] }];
+  await user.click(screen.getByRole("button", { name: "This figure is right 25 EUR" }));
+  const undo = await screen.findByRole("button", { name: "Undo 25 EUR" });
+  server.answers[LOAD] = [200, { ...text, notes: [note] }];
+  server.answers[CHECK] = [200, { notes: [note], problems: [] }];
+  await user.click(undo);
+  await screen.findByText("25 EUR is noted again.");
+  await screen.findByRole("heading", { name: "To check (1)" }, { timeout: 2000 });
+  // The draft is still a draft, so there is nothing to approve yet.
+  expect(screen.getByText(/^Save your changes first/)).toBeTruthy();
 });

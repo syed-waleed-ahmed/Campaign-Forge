@@ -18,8 +18,8 @@ const OPEN: LaunchCheck = {
       findings: [
         {
           content_id: "itm-1",
-          title: "Ads",
-          path: "variants.1.headline",
+          title: "Blog article",
+          path: "sections.1.body",
           quote: "[City]",
           message: "Nobody filled this in.",
         },
@@ -55,10 +55,10 @@ it("names the text and the field of every open point, and keeps the reason to go
   const user = open("launch");
   const rules = await screen.findByRole("region", { name: "1 open point" });
   const point = within(rules).getByText("[City]").closest("li");
-  expect(point?.textContent).toBe("Ads, variant 2, headline: [City] Nobody filled this in.");
-  expect(within(rules).getByRole("link", { name: "Ads" }).getAttribute("href")).toBe(
-    "/campaigns/cmp-1/content/itm-1",
-  );
+  expect(point?.textContent).toBe("Blog article: Section 2, text [City] Nobody filled this in.");
+  // The field has the name that the editor gives it, and the link opens the text there.
+  const link = within(rules).getByRole("link", { name: "Blog article: Section 2, text" });
+  expect(link.getAttribute("href")).toBe("/campaigns/cmp-1/content/itm-1#sections.1.body");
   // A rule that could not be checked does not look like one that passed.
   expect(within(rules).getByText("Enter the first and the last day.")).toBeTruthy();
   expect(within(rules).getByText("not checked")).toBeTruthy();

@@ -1,20 +1,23 @@
 """The fact sheet of a campaign, and the texts that still have an older value (ADR-048).
 
 Replacing a value writes a new version of a text without a model. Only one text changes at a
-time, so a text that somebody edited meanwhile gives a conflict of its own.
+time, so a text that somebody edited meanwhile gives a conflict of its own. The brief can have
+an older value too, and a new run would bring it back into every text.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..domain.campaign import VersionOrigin
+from pydantic import ValidationError
+
+from ..domain.campaign import BriefDraft, Campaign, VersionOrigin
 from ..domain.facts import Fact, FactDraft
 from ..domain.scope import Scope
-from ..evaluation.facts import Known, OldValue, value_problem
+from ..evaluation.facts import BRIEF_FIELDS, Known, OldValue, value_problem
 from ..evaluation.figures import find_figures, find_quantities
 from ..evaluation.placeholders import find_placeholders
-from ..exceptions import ConflictError, InvalidEditError
+from ..exceptions import ConflictError, EditProblem, InvalidEditError
 from .campaigns import CampaignService, Content
 from .reviews import ReviewService, published
 
@@ -32,9 +35,19 @@ class OldText:
 
 
 @dataclass(frozen=True)
+class OldBrief:
+    """The brief, if it still has an older value of a fact."""
+
+    #: The revision of the campaign that the places were read from.
+    revision: int
+    places: tuple[OldValue, ...]
+
+
+@dataclass(frozen=True)
 class FactLine:
     fact: Fact
     old: tuple[OldText, ...]
+    brief: OldBrief | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +62,7 @@ class GivenFigure:
 @dataclass(frozen=True)
 class FactsView:
     lines: tuple[FactLine, ...]
+    #: Without what the fact sheet says itself.
     given: tuple[GivenFigure, ...]
 
 
@@ -59,10 +73,11 @@ class FactService:
         self._reviews = reviews.reviews
 
     def view(self, scope: Scope, campaign_id: str) -> FactsView:
-        """The fact sheet, and for each fact the texts that have an older value of it."""
+        """The fact sheet, and for each fact what still has an older value of it."""
         view = self._campaigns.view(scope, campaign_id)
         texts = [content for content in view.content if published(content.item)]
         sheet = view.review.sheet
+        brief = _described(view.campaign.brief)
         lines = []
         for fact in sheet.facts:
             found = [(text, _old_values(text, fact)) for text in texts]
@@ -71,8 +86,14 @@ class FactService:
                 for text, places in found
                 if places
             ]
-            lines.append(FactLine(fact, tuple(old)))
-        given = [GivenFigure(known, sheet.replaced(known)) for known in sheet.given]
+            places = tuple(sheet.old_values(brief, fact))
+            old_brief = OldBrief(view.campaign.revision, places) if places else None
+            lines.append(FactLine(fact, tuple(old), old_brief))
+        given = [
+            GivenFigure(known, sheet.replaced(known))
+            for known in sheet.given
+            if not sheet.states(known)
+        ]
         return FactsView(tuple(lines), tuple(given))
 
     # ------------------------------------------------------------------ #
@@ -121,12 +142,7 @@ class FactService:
             ConflictError: if the fact or the text changed, or nothing can be replaced.
             InvalidEditError: if the text does not fit its limits with the new value.
         """
-        fact = self._facts.get(scope, campaign_id, fact_id)
-        if fact.revision != revision:
-            raise ConflictError(
-                f"The fact {fact.label!r} was changed after you opened it. It is now "
-                f"{fact.value!r}. Nothing was replaced."
-            )
+        fact = self._current(scope, campaign_id, fact_id, revision)
         text = self._campaigns.content(scope, campaign_id, item_id)
         found = [place for place in _old_values(text, fact) if place.replacement is not None]
         if text.newest == base and not found:
@@ -143,6 +159,49 @@ class FactService:
             note=f"{fact.label}: {quotes} is now {fact.value}"[:_NOTE_LIMIT],
             origin=VersionOrigin.CORRECTED,
         )
+
+    def replace_in_brief(
+        self,
+        scope: Scope,
+        campaign_id: str,
+        fact_id: str,
+        *,
+        revision: int,
+        campaign_revision: int,
+    ) -> Campaign:
+        """Put the value of a fact in place of its older ones in the brief.
+
+        This is a change of the brief like any other: it is in the log, and texts that were
+        written from the brief before are ``outdated`` until they are approved again. That no
+        older value is left in a text does not say that it fits the new brief.
+
+        Raises:
+            ConflictError: if the fact or the campaign changed, or nothing can be replaced.
+            InvalidEditError: if the brief does not fit its limits with the new value.
+        """
+        fact = self._current(scope, campaign_id, fact_id, revision)
+        view = self._campaigns.view(scope, campaign_id)
+        campaign, before = view.campaign, _described(view.campaign.brief)
+        after = view.review.sheet.corrected(before, fact)
+        if campaign.revision == campaign_revision and after == before:
+            raise ConflictError(
+                f"The brief has no older value of {fact.label!r} that can be replaced."
+            )
+        try:
+            brief = BriefDraft.model_validate({**campaign.brief.model_dump(), **after})
+        except ValidationError as exc:
+            problems = [EditProblem(str(e["loc"][0]), e["msg"]) for e in exc.errors()]
+            raise InvalidEditError(problems) from None
+        return self._campaigns.update(scope, campaign_id, revision=campaign_revision, brief=brief)
+
+    def _current(self, scope: Scope, campaign_id: str, fact_id: str, revision: int) -> Fact:
+        fact = self._facts.get(scope, campaign_id, fact_id)
+        if fact.revision != revision:
+            raise ConflictError(
+                f"The fact {fact.label!r} was changed after you opened it. It is now "
+                f"{fact.value!r}. Nothing was replaced."
+            )
+        return fact
 
     # ------------------------------------------------------------------ #
     # Marking a note as right
@@ -168,6 +227,11 @@ class FactService:
         self._campaigns.content(scope, campaign_id, item_id)
         self._reviews.undo(scope, campaign_id, accepted_id)
         return self._campaigns.content(scope, campaign_id, item_id)
+
+
+def _described(brief: BriefDraft) -> dict[str, str]:
+    """The fields of the brief whose figures count as facts."""
+    return {name: getattr(brief, name) for name in BRIEF_FIELDS}
 
 
 def _keys(text: Content) -> set[str]:

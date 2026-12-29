@@ -19,10 +19,10 @@ import {
 } from "../api/facts";
 import { type Draft, FactForm, KINDS, sameValues, valuesOf } from "../components/FactForm";
 import { LeaveGuard } from "../components/LeaveGuard";
-import { OldTexts } from "../components/OldTexts";
-import { Confirm, Loading, Notice, Problem } from "../components/ui";
+import { OldTexts, holding } from "../components/OldTexts";
+import { Confirm, Loading, Problem } from "../components/ui";
 import { useNews } from "../lib/news";
-import { count, words } from "../lib/text";
+import { BRIEF_LABELS } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./facts.css";
 
@@ -51,7 +51,7 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
   const [removing, setRemoving] = useState<Fact | null>(null);
   const edited = sheet.facts.find((fact) => fact.id === draft?.fact?.id);
   const dirty = draft !== null && !sameValues(draft);
-  const old = sheet.facts.filter((fact) => fact.old_texts.length > 0);
+  const old = sheet.facts.filter((fact) => fact.old_texts.length > 0 || fact.old_brief);
   const nothing = sheet.facts.length === 0;
 
   const remove = useMutation({
@@ -67,9 +67,9 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
     store(next);
     const known = new Set(sheet.facts.map(({ id }) => id));
     const now = next.facts.find(({ id }) => (fact ? id === fact.id : !known.has(id)));
-    const texts = now?.old_texts.length ?? 0;
-    const older = texts > 0 ? ` ${count(texts, "text has", "texts have")} an older value.` : "";
-    tell(`${values.label.trim()} is saved.${older}`);
+    const [brief, texts] = [Boolean(now?.old_brief), now?.old_texts.length ?? 0];
+    const older = `${holding(brief, texts, "has", "have")} an older value.`;
+    tell(`${values.label.trim()} is saved. ${brief || texts > 0 ? older : ""}`.trim());
     setDraft(null);
   };
   const form = draft && (
@@ -99,7 +99,7 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
       <p className="saveline" role="status">
         {news}
       </p>
-      {old.length > 0 && <OldTexts campaign={campaign.id} facts={old} tell={tell} />}
+      {old.length > 0 && <OldTexts campaign={campaign} facts={old} tell={tell} />}
       {remove.error && <Problem title="The fact was not removed" error={remove.error} />}
 
       {!nothing && (
@@ -241,6 +241,8 @@ function Row({
   );
 }
 
+const briefLabel = (field: string) =>
+  BRIEF_LABELS[field as keyof typeof BRIEF_LABELS].toLowerCase();
 const DAYS: Record<string, string> = { start: "First day", end: "Last day" };
 
 /** What the campaign says anyway. It backs the texts too, and is changed where it stands. */
@@ -290,7 +292,7 @@ function GivenFigures({
                   {given.source === "dates" ? (
                     <Link to={`/campaigns/${campaign}/launch`}>{DAYS[given.field]}</Link>
                   ) : (
-                    <Link to={`/campaigns/${campaign}/brief`}>Brief, {words(given.field)}</Link>
+                    <Link to={`/campaigns/${campaign}/brief`}>Brief, {briefLabel(given.field)}</Link>
                   )}
                 </td>
                 <td className="actions">
@@ -310,11 +312,6 @@ function GivenFigures({
           })}
         </tbody>
       </table>
-      {sheet.given.some(newer) && (
-        <Notice kind="warning" title="The brief has an older value">
-          A new run reads the brief, not this sheet. Change it there too.
-        </Notice>
-      )}
     </section>
   );
 }

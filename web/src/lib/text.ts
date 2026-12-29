@@ -1,4 +1,4 @@
-import type { CampaignSummary, Run, RunStatus, Version } from "../api/client";
+import type { BriefDraft, CampaignSummary, Run, RunStatus, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -26,6 +26,16 @@ export function capital(text: string): string {
 export function words(name: string): string {
   return name.replaceAll("_", " ");
 }
+
+/** What the fields of the brief are called. */
+export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
+  product_name: "Product name",
+  product_description: "Product description",
+  target_audience: "Audience",
+  goal: "Goal",
+  tone: "Tone",
+  channels: "Channels",
+};
 
 /** How a state is drawn: see `.mark` in styles.css. */
 export type Mark = "open" | "active" | "waiting" | "done" | "failed" | "skipped";

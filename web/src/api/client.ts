@@ -6,6 +6,7 @@ export type Campaign = Omit<Schemas["CampaignDetail"], "brief"> & { brief: Brief
 export type CampaignList = Schemas["CampaignList"];
 export type CampaignSummary = Schemas["CampaignSummary"];
 export type CampaignType = Schemas["CampaignTypeInfo"];
+export type Check = Schemas["CheckInfo"];
 export type Comparison = Schemas["ComparisonInfo"];
 export type Content = Schemas["ContentDetail"];
 export type ContentSummary = Schemas["ContentSummary"];
@@ -47,6 +48,8 @@ interface Options {
   headers?: Record<string, string>;
   /** Finish the request even if the page is closed meanwhile. */
   keepalive?: boolean;
+  /** Gives up on the request when nobody waits for the answer any more. */
+  signal?: AbortSignal;
 }
 
 export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
@@ -56,6 +59,7 @@ export async function request<T>(method: string, path: string, options: Options 
       method,
       credentials: "same-origin",
       keepalive: options.keepalive ?? false,
+      signal: options.signal ?? null,
       // The server wants this header with every change that uses the cookie.
       headers: {
         "X-CF-Client": "web",
@@ -112,6 +116,8 @@ export const api = {
     request<Version[]>("GET", `${content(campaign, item)}/versions`),
   edit: (campaign: string, item: string, body: { base_version: number; data: object; note: string }) =>
     request<Content>("POST", `${content(campaign, item)}/versions`, { body }),
+  check: (campaign: string, item: string, data: object, signal: AbortSignal) =>
+    request<Check>("POST", `${content(campaign, item)}/check`, { body: { data }, signal }),
   restore: (campaign: string, item: string, number: number, base_version: number) =>
     request<Content>("POST", `${content(campaign, item)}/versions/${number}/restore`, {
       body: { base_version },

@@ -153,9 +153,18 @@ class RunContext:
         )
 
     def complete(
-        self, spec: AgentSpec, request: CompletionRequest, *, step_id: str | None = None
+        self,
+        spec: AgentSpec,
+        request: CompletionRequest,
+        *,
+        step_id: str | None = None,
+        avoid_model: str | None = None,
     ) -> CompletionResponse:
-        """Perform one budgeted, routed, observable LLM call on behalf of an agent."""
+        """Perform one budgeted, routed, observable LLM call on behalf of an agent.
+
+        A judge names in ``avoid_model`` the model that wrote what it judges, so that
+        another one answers if the provider has one (ADR-059).
+        """
         step_id = step_id or self.step_id
         self.cancel_token.raise_if_cancelled()
         override = self.overrides.get(spec.id)
@@ -181,6 +190,7 @@ class RunContext:
                     model_class=spec.model_class,
                     provider_preference=spec.provider,
                     override=override,
+                    avoid_model=avoid_model,
                 )
             except UnusableResponseError as exc:
                 # The answer is lost, its tokens are not: they count for the budget too.
@@ -218,6 +228,7 @@ class RunContext:
             usage_complete=response.usage.complete,
             latency_s=round(response.latency_s, 3),
             attempts=response.attempts,
+            schema_enforced=response.schema_enforced,
         )
         if response.fallback_from:
             self._publish(
@@ -243,11 +254,12 @@ class RunContext:
         *,
         step_id: str | None = None,
         validation_context: dict[str, Any] | None = None,
+        avoid_model: str | None = None,
     ) -> StructuredResult[ModelT]:
         """Structured output with repairs, each re-ask charged to the run budget."""
         step_id = step_id or self.step_id
         return run_structured(
-            lambda r: self.complete(spec, r, step_id=step_id),
+            lambda r: self.complete(spec, r, step_id=step_id, avoid_model=avoid_model),
             request.model_copy(update={"metadata": {**request.metadata, "agent": spec.id}}),
             schema,
             max_repairs=spec.limits.max_repairs,

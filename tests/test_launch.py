@@ -14,7 +14,13 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
-from campaign_forge.agents.schemas import ADS_KIND, CORE_COPY_KIND, EMAIL_KIND, SOCIAL_KIND
+from campaign_forge.agents.schemas import (
+    ADS_KIND,
+    ARTICLE_KIND,
+    CORE_COPY_KIND,
+    EMAIL_KIND,
+    SOCIAL_KIND,
+)
 from campaign_forge.api import create_app
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
@@ -25,6 +31,7 @@ from campaign_forge.evaluation.launch import LaunchCheck, LaunchRule, LaunchText
 from campaign_forge.exceptions import ConflictError, InvalidEditError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.campaigns import Content
+from campaign_forge.services.limits import shown_lengths, text_limits
 
 ME = Scope.local()
 NOW = datetime(2026, 12, 29, tzinfo=timezone.utc)
@@ -141,16 +148,45 @@ def test_what_a_person_marked_as_right_is_not_open() -> None:
     assert check_launch([text], FactSheet((), BRIEF), CampaignDates()).open_points == 0
 
 
+def _cut_off(kind: str, data: dict[str, Any]) -> list[tuple[str, str]]:
+    text = _launch_text(kind, data, shown=shown_lengths(kind, data))
+    rule = _rule(check_launch([text], FactSheet(), DATES), "limits")
+    return [(finding.path, finding.message) for finding in rule.findings]
+
+
 def test_a_text_that_is_cut_off_is_named_with_its_field() -> None:
-    ad = {"platform": "instagram", "headline": "x" * 41, "primary_text": "y" * 125}
+    ad = {"platform": "Instagram Stories", "headline": "x" * 41, "primary_text": "y" * 125}
     other = {"platform": "billboard", "headline": "x" * 400, "primary_text": "y"}
-    ads = _launch_text(ADS_KIND, {"variants": [ad, other]})
-    emails = _launch_text(EMAIL_KIND, _emails("Hi", subject="s" * 61, preview_text="p" * 90))
-    rule = _rule(check_launch([ads, emails], FactSheet(), DATES), "limits")
-    assert [(f.path, f.message) for f in rule.findings] == [
-        ("variants.0.headline", "41 characters. After about 40 it is cut off."),
+    assert _cut_off(ADS_KIND, {"variants": [other, ad]}) == [
+        ("variants.1.headline", "41 characters. After about 40 it is cut off."),
+    ]
+    emails = _emails("Hi", subject="s" * 61, preview_text="p" * 90)
+    assert _cut_off(EMAIL_KIND, emails) == [
         ("emails.0.subject", "61 characters. After about 60 it is cut off."),
     ]
+    assert _cut_off(ARTICLE_KIND, {"title": "t" * 61, "sections": []}) == [
+        ("title", "61 characters. After about 60 it is cut off."),
+    ]
+
+
+def test_a_folded_caption_is_no_open_point() -> None:
+    """The writer is asked for captions of up to 220 characters, and a feed shows 125. People
+    open the rest, and a check that names every other post is not read any more."""
+    post = {"platform": "instagram", "day": 1, "caption": "c" * 220}
+    assert _cut_off(SOCIAL_KIND, {"weeks": 1, "posts": [post]}) == []
+    assert text_limits(SOCIAL_KIND).cases  # it has lengths, and they are left out on purpose
+
+
+def test_the_lengths_come_with_the_texts_of_a_campaign(
+    platform: Platform, campaign_id: str
+) -> None:
+    text = next(t for t in _texts(platform, campaign_id) if t.item.kind == EMAIL_KIND)
+    data = copy.deepcopy(text.version.artifact.data)
+    data["emails"][1]["subject"] = "s" * 61
+    platform.campaigns.edit(ME, campaign_id, text.item.id, base=1, data=data)
+    check = platform.launch.view(ME, campaign_id).check
+    assert check is not None
+    assert _places(_rule(check, "limits")) == [("emails.1.subject", "")]
 
 
 def test_there_is_one_price_everywhere() -> None:

@@ -16,12 +16,13 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
+from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOrigin
 from campaign_forge.domain.facts import Fact, FactDraft, FactKind
 from campaign_forge.exceptions import ConflictError, InvalidEditError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.campaigns import Content
-from campaign_forge.services.facts import OldText
+from campaign_forge.services.facts import OldBrief, OldText
 
 ME = Scope.local()
 BRIEF = BriefDraft(
@@ -156,6 +157,10 @@ def test_the_brief_and_the_dates_are_shown_as_facts(platform: Platform, campaign
     )
     price, start = platform.facts.view(ME, campaign_id).given
     assert (price.replaced_by, start.replaced_by) == (fact, None)
+    # What the fact sheet says itself is not said twice.
+    draft = PRICE.model_copy(update={"value": "29,00 EUR"})
+    platform.facts.update(ME, campaign_id, fact.id, draft, revision=1)
+    assert [g.known.origin for g in platform.facts.view(ME, campaign_id).given] == ["dates"]
 
 
 def test_a_value_that_cannot_be_read_is_refused(platform: Platform, campaign_id: str) -> None:
@@ -251,6 +256,91 @@ def test_a_value_that_does_not_fit_the_text_changes_nothing(
             ME, campaign_id, fact.id, revision=2, item_id=before.item.id, base=before.newest
         )
     assert _text(platform, campaign_id, "email").newest == before.newest
+
+
+def _old_brief(platform: Platform, campaign_id: str) -> OldBrief | None:
+    (line,) = platform.facts.view(ME, campaign_id).lines
+    return line.brief
+
+
+def test_the_brief_gets_the_new_price_too(platform: Platform, campaign_id: str) -> None:
+    """A new run reads the brief, so an old price there would come back into every text."""
+    email = _write(platform, campaign_id, "email", body="Yours for 29 EUR.")
+    fact = _price(platform, campaign_id)
+    old = _old_brief(platform, campaign_id)
+    before = platform.campaigns.view(ME, campaign_id).campaign
+    assert old is not None and old.revision == before.revision
+    assert [(p.path, p.before, p.quote, p.replacement) for p in old.places] == [
+        ("product_description", "An insulated bottle for ", "29 EUR", "35 EUR")
+    ]
+    changed = platform.facts.replace_in_brief(
+        ME, campaign_id, fact.id, revision=2, campaign_revision=old.revision
+    )
+    assert changed.revision == before.revision + 1
+    assert changed.brief == before.brief.model_copy(
+        update={"product_description": before.brief.product_description.replace("29", "35")}
+    )
+    assert _old_brief(platform, campaign_id) is None
+    assert platform.facts.view(ME, campaign_id).given == ()
+    entries, _ = platform.reviews.activity(ME, campaign_id, limit=1)
+    assert [(entry.kind, entry.fields) for entry in entries] == [
+        (ActivityKind.BRIEF_CHANGED, ("product_description",))
+    ]
+    # The text was not touched, and it was written from another brief: also after the new price
+    # is in it. Only a person can say that it fits this one.
+    (left,) = _old(platform, campaign_id)
+    corrected = platform.facts.replace(
+        ME, campaign_id, fact.id, revision=2, item_id=email.item.id, base=left.version
+    )
+    assert corrected.outdated
+    approved = platform.launch.approve(ME, campaign_id, email.item.id, version=corrected.newest)
+    assert not approved.outdated
+
+
+def test_a_brief_that_changed_meanwhile_is_not_overwritten(
+    platform: Platform, campaign_id: str
+) -> None:
+    fact = _price(platform, campaign_id)
+    revision = platform.campaigns.view(ME, campaign_id).campaign.revision
+    goal = BRIEF.model_copy(update={"goal": "Sell at 29 EUR"})
+    platform.campaigns.update(ME, campaign_id, revision=revision, brief=goal)
+
+    def replace(fact_revision: int, campaign_revision: int) -> None:
+        platform.facts.replace_in_brief(
+            ME,
+            campaign_id,
+            fact.id,
+            revision=fact_revision,
+            campaign_revision=campaign_revision,
+        )
+
+    with pytest.raises(ConflictError, match="revision"):
+        replace(2, revision)
+    with pytest.raises(ConflictError, match="'Price' was changed.*Nothing was replaced"):
+        replace(1, revision + 1)
+    assert platform.campaigns.view(ME, campaign_id).campaign.brief == goal
+    replace(2, revision + 1)
+    # What people should do is not what is sold, so the goal is left alone.
+    assert platform.campaigns.view(ME, campaign_id).campaign.brief.goal == "Sell at 29 EUR"
+    with pytest.raises(ConflictError, match="The brief has no older value of 'Price'"):
+        replace(2, revision + 2)
+
+
+def test_a_value_that_does_not_fit_the_brief_changes_nothing(
+    platform: Platform, campaign_id: str
+) -> None:
+    fact = _price(platform, campaign_id, value="1,350.50 EUR")
+    revision = platform.campaigns.view(ME, campaign_id).campaign.revision
+    audience = ("People with 29 EUR " + "x" * 600)[:500]
+    full = BRIEF.model_copy(update={"target_audience": audience})
+    platform.campaigns.update(ME, campaign_id, revision=revision, brief=full)
+    with pytest.raises(InvalidEditError) as refused:
+        platform.facts.replace_in_brief(
+            ME, campaign_id, fact.id, revision=2, campaign_revision=revision + 1
+        )
+    (problem,) = refused.value.fields
+    assert (problem.path, "at most 500" in problem.message) == ("target_audience", True)
+    assert platform.campaigns.view(ME, campaign_id).campaign.brief == full
 
 
 # --------------------------------------------------------------------------- #
@@ -359,6 +449,8 @@ def test_the_fact_sheet_over_http(client: TestClient, platform: Platform, campai
         "Email sequence",
         text.newest,
     )
+    (place,) = fact["old_brief"]["places"]
+    assert (place["path"], place["replacement"]) == ("product_description", "35 EUR")
     assert old["places"] == [
         {
             "path": "emails.0.body",
@@ -374,6 +466,13 @@ def test_the_fact_sheet_over_http(client: TestClient, platform: Platform, campai
     assert content["data"]["emails"][0]["body"] == "Yours for 35 EUR."
     error = _json(client.post(f"{url}/{fact['id']}/replace", json=body), 409)["error"]
     assert error["type"] == "conflict"
+    in_brief = {"revision": 1, "campaign_revision": fact["old_brief"]["revision"]}
+    campaign = _json(client.post(f"{url}/{fact['id']}/replace-in-brief", json=in_brief))
+    assert "35 EUR" in campaign["brief"]["product_description"]
+    assert campaign["revision"] == fact["old_brief"]["revision"] + 1
+    assert all(text["outdated"] for text in campaign["content"])
+    _json(client.post(f"{url}/{fact['id']}/replace-in-brief", json=in_brief), 409)
+    assert _json(client.get(url))["facts"][0]["old_brief"] is None
     # Change it, with the rules of every other change.
     put = {**price, "value": "39"}
     refused = _json(client.put(f"{url}/{fact['id']}", json={**put, "revision": 1}), 422)
@@ -388,6 +487,26 @@ def test_the_fact_sheet_over_http(client: TestClient, platform: Platform, campai
     assert _json(client.delete(f"{url}/{fact['id']}", params={"revision": 2}))["facts"] == []
     assert _json(client.get(url))["facts"] == []
     _json(client.delete(f"{url}/{fact['id']}", params={"revision": 2}), 404)
+
+
+def test_a_draft_is_compared_with_the_fact_sheet_and_the_marks(
+    client: TestClient, platform: Platform, campaign_id: str
+) -> None:
+    """What is typed gets the notes that the saved text would get."""
+    _price(platform, campaign_id)
+    text = _text(platform, campaign_id, "email")
+    url = f"/api/v2/campaigns/{campaign_id}/content/{text.item.id}"
+    data = copy.deepcopy(text.version.artifact.data)
+    data["emails"][0]["body"] = "Hi {name}, 29 EUR before, now 35 EUR and 40% off."
+
+    def noted() -> list[tuple[str, str]]:
+        notes = _json(client.post(f"{url}/check", json={"data": data}))["notes"]
+        return [(n["source"], n["quote"]) for n in notes if n["path"] == "emails.0.body"]
+
+    assert noted() == [("placeholder", "{name}"), ("old_value", "29 EUR"), ("figure", "40%")]
+    for quote in ("{name}", "29 EUR"):  # also words that no saved version has
+        _json(client.post(f"{url}/accepted", json={"quote": quote}), 201)
+    assert noted() == [("figure", "40%")]
 
 
 def test_marks_over_http(client: TestClient, platform: Platform, campaign_id: str) -> None:

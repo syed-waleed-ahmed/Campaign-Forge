@@ -59,6 +59,9 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
 | 048 | A fact sheet for each campaign, compared with its texts by code | Accepted | 2026-12-29 |
 | 049 | Approved versions, campaign dates, a launch check and an activity log | Accepted | 2026-12-29 |
+| 050 | One form for every text, with its limits and notes from the server | Accepted | 2026-12-29 |
+| 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
+| 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 
 ---
 
@@ -613,10 +616,12 @@ This file is an append-only log of the significant decisions behind Campaign For
   - It compares **values, not meaning**. With "20%" on the sheet, every "20%" is backed, also a wrong one.
   - A person can mark a figure as right in one text. The mark is kept and can be taken back.
   - **A changed fact keeps its former values.** Texts that still have one are listed, and "replace" writes the new value in the notation of the text, as a new version (`corrected`). It changes one text at a time from the version that was read, so a text that somebody edited meanwhile gives a conflict of its own. The result is read again. If it does not say the new value, nothing is replaced and the place is left to the person.
+  - **The brief is corrected in the same way.** A new run reads the brief, not the fact sheet, and would bring the old price back into every text. So the brief is listed with the texts, and "replace" changes it like any other change of a brief: with its revision, its limits and its entry in the log. Only the fields whose figures count are looked at, so a goal stays as it is.
+  - **After that, the texts answer an older brief, also those that have the new value.** Code can tell that no older value is left in a text. It cannot tell that the text fits the changed brief. Approving it again says so, and a text that was corrected needs a new approval anyway. A second rule for "outdated" would have to be explained and would be wrong at times.
   - The check was **measured before it was shown**, and a test holds the result ([BENCHMARKS.md](BENCHMARKS.md#checks-by-code)).
 - **Consequences.**
   - Everything here is advice. No note blocks a save, an approval or a launch.
-  - A new run reads the brief, not the fact sheet. If a fact replaces a value of the brief, the page asks to change it there too.
+  - A note on a figure can be marked as right in a text, but not in the brief. If the brief says "35 EUR instead of 29 EUR", it stays in the list.
   - Numbers written as words and small numbers with a unit ("48 hours") are not found. The benchmark counts these misses.
   - The rules know the currencies, months and separators of English, German, French, Spanish and Italian. Others are read only in part.
 
@@ -627,7 +632,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **An approval belongs to one version** of a text. A new version is not approved, wherever it comes from. It keeps the digest of the brief, so approving a text again after the brief changed also says that the text still fits.
   - A text is a `draft` or `approved`. There is no `in_review`: one person works on a campaign, and nothing would read that state. The plan and the visual concepts need no approval, because nobody publishes them.
   - A campaign gets a first and a last day, both optional, and the statuses `active` and `completed`. A planned campaign can go live, an active one can be completed or set back to planned, and a completed one can go live again. A status locks nothing.
-  - **The launch check** (`evaluation/launch.py`) has eight rules: every text approved, for the current brief, without gaps, within the lengths that are shown, one price, a source for every other figure, a link in every email if one has it, and everything inside the campaign dates. Every finding names the text and the field. A rule that cannot be checked says why and does not count as passed.
+  - **The launch check** (`evaluation/launch.py`) has eight rules: every text approved, for the current brief, without gaps, within the lengths that people see, one price, a source for every other figure, a link in every email if one has it, and everything inside the campaign dates. Every finding names the text and the field. A rule that cannot be checked says why and does not count as passed. The lengths are those of the forms (`services/limits.py`, ADR-050). A long caption of a post is no open point: a feed folds it, people open it, and the writer is asked for up to 220 characters where the first 125 show.
   - **It blocks nothing.** Going live with open points needs a reason, and names the check that the person read. If the check says something else by then, the answer is a conflict.
   - **Merge fields are allowed once for the whole campaign.** `{first_name}` or `[City]` can be there for the tool that sends the text. A person says so once; after that they are silent in every text. "TBD", "lorem ipsum" and `example.com` can never be allowed.
   - **An activity log** keeps what really happened: campaign created, brief changed, run started and stopped, text edited, restored, corrected or approved, fact changed, status changed with its reason. A trigger in the database refuses to change an entry. Brief changes within ten minutes are one entry, because the brief saves itself.
@@ -635,3 +640,59 @@ This file is an append-only log of the significant decisions behind Campaign For
   - "Active" is what a person decided. Campaign Forge publishes nothing and does not know what is online.
   - A campaign from before this version has a log that starts now.
   - `memory forget` deletes facts, approvals, marks and the log. Apart from that, only the entry of a run that could not start is taken out: it did not happen.
+
+## ADR-050 One form for every text, with its limits and notes from the server
+
+- **Context.** Only emails had an editor in the campaign app. There are ten kinds of texts, with lists in lists, limits that depend on the platform of an ad, and values that code computes. Ten separate editors would each repeat the drafts, the conflicts, the focus and the limits. A form drawn from the JSON Schema would need none of them, but it reads like a table of a database.
+- **Decision.**
+  - **One form, described per kind.** `web/src/lib/forms.ts` has the fields of each kind: their names for people, their order, and what stands together. It has no rules. Tests compare it with the contracts, so a field that is new in a contract and missing in its form fails a test.
+  - **The limits are read from the contract** (`services/limits.py`) and sent with the text: `fields` by path, and `cases` for lengths that depend on another field, with the names that a platform is known by. The app follows them while someone types. The server checks every save again.
+  - **A draft is checked by the server.** `POST .../check` returns the notes and the problems of a text that is not saved. It calls no model and stores nothing. The app asks after a pause of 0.6 seconds and throws old answers away. A second copy of the claim rules in TypeScript would have been faster to answer, and wrong after the next change of a rule.
+  - **Nothing moves under the hands of the person who types.** Every field keeps a free line for its count, its problem or its first note. When something appears above the field with the focus, the page scrolls by the same distance.
+  - **Order.** Emails and posts are sorted by their day on the server, so they have no buttons to move them. After a save, the focus follows an item to its new place.
+  - **What code computes is read only**: the share of a channel, and what was left out. The rest, such as warnings, goes back to the server as it came and is computed there.
+  - **A preview is there only if it shows something that the form does not:** where a text is cut off, what an ad on this platform leaves out, what people see without a preview text, and where the posts of a thread begin. It has no logo, no name, no picture and no likes, and it does not copy how a platform looks.
+  - **A person may write real proof.** The rule that a quote or a figure on a landing page stays a placeholder holds for the answers of a model only.
+- **Consequences.**
+  - The limits of the platforms are the commonly documented ones (ADR-027). Where a feed folds a caption is taken from the same table as the text of an ad. The real place depends on the device.
+  - A new kind of text needs its fields in `forms.ts`. Until then it can be read, compared and restored.
+  - A draft that is edited for long costs about one small request per pause. They count for the limit of requests per minute. If it is reached, the app says that the notes are not up to date, and saving still works.
+
+## ADR-059 The critic is another model than the writer, and answers yes/no questions
+
+- **Context, the judge.** A model rates its own text too high. ADR-046 gave Gemini a model of its own for the critic. At Groq the core copy was still written and judged by `qwen/qwen3.8-27b`; only long texts, which `openai/gpt-oss-120b` writes, had another judge. After a fallback in the middle of a run the same could happen to a Gemini user.
+- **Context, the score.** A score from 1 to 5 for "clarity" or "memorability" is a matter of taste. The same text gets another number the next time, and a writer cannot see from a 3 what to change.
+- **Decision, the judge.**
+  - The critic tells the router which model wrote the text (`produced_by.model` of that version). If the router would choose the same one, it takes the next model of the same provider that can write an answer of that length. This also holds for a fallback provider, and for each revision.
+  - A model that you chose yourself (`CF_MODEL`, `CF_PROVIDER_MODELS`, an override for the critic) stays, as in ADR-035. The critic never goes to another provider for this: a fallback is for limits and outages only (ADR-010).
+  - When the writer had to judge its own text, the review says so (`same_model`), and so do the notes of the step.
+- **Decision, the score.**
+  - Every kind of text has a list of five or six yes/no questions in `evaluation/checklists.py`. Each is about something a reader can point at: a claim that the brief does not support, a second call to action, a subject line that promises something else. The model copies the words that decide the answer, gives a reason for a no, and says what to change.
+  - Code computes the score: the share of questions answered with yes. A no at a question that makes a text unusable (`must`), such as an invented price, caps the score at 0.60, below the threshold of 0.70. A failed check by code still caps it at 0.40.
+  - A no whose quote is not in the text is not counted, and the notes say so. An empty quote is allowed, because something can be missing.
+  - The critic now also reads the user's sources. Without them, it would call every fact of a repurposed text invented.
+  - `CF_CRITIC=scores` selects the critic from before. It stays until a live comparison (`evals/compare_critics.py`) shows that the questions are not worse. Then the losing one is deleted.
+- **Consequences.**
+  - One no at a `must` question or two at others cause a revision. A single other no gives at least 0.80: the review names it, and the text stays.
+  - A review is longer (up to 700 tokens instead of 500). A saved review with scores still opens; it has no questions to show.
+  - The rubric of an agent (`AgentSpec.rubric`) stays in the catalog and in the API. Only the old critic scores with rubrics.
+  - A campaign at Groq spreads its calls over two daily quotas. If the critic's model is at its limit, the run pauses, as for every other step.
+  - Mistral and Cloudflare have no default models, so one model does everything there, and every review says it.
+  - The brand check, the safety review and the fact check do not use this rule: they read texts of several writers at once.
+
+## ADR-060 The provider enforces the shape of an answer where it documents that it can
+
+- **Context.** Every contract was asked for in plain JSON mode: valid JSON, but any keys. A wrong key or a text in place of an object costs a second question, which on a free plan is one more of few requests. Groq and Gemini can hold a model to a JSON Schema while it writes. Read on 2026-12-29:
+  - **Groq** ([Structured Outputs](https://console.groq.com/docs/structured-outputs)): `response_format` of type `json_schema` with `strict: true`, for `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and `qwen/qwen3.8-27b`, among others. Every key must be required and every object closed; an optional value is a type with `null`. Unions, references and recursion are allowed. Limits of length, count and range are not mentioned.
+  - **Gemini** ([Structured output](https://aistudio.google.com/docs/structured-output), [OpenAI compatibility](https://aistudio.google.com/docs/openai)): a part of JSON Schema, also at the OpenAI-compatible address. The limits of texts are removed without an error, some keywords are ignored, and a schema that is too complex gets HTTP 400. The model pages of the four Flash models of 2026-12-29 list the feature.
+- **Decision.**
+  - A profile names the models that can do this (`strict_schema_models`, exact ids). Mistral, Cloudflare, OpenAI and custom addresses stay in JSON mode, because nobody has checked them.
+  - Code writes the schema from the Pydantic contract (`providers/strict_schema.py`), in the one form that both providers document. References are written out, every key is required, an optional one may be `null`. Lengths, counts, ranges and patterns are left out.
+  - A contract with free-form keys, a union of two shapes or a reference to itself stays in JSON mode. `tests/test_strict_schema.py` lists which contract takes which way, and fails when one changes.
+  - A field that code fills has the type `ByCode[...]` and is not in the schema, so that a model does not write what is thrown away.
+  - If a schema is refused (HTTP 400 or 422), the same request goes out once in JSON mode. If that works, this model is not sent that schema again until the program restarts. If the model only failed to meet it (Groq's `json_validate_failed`), it is sent the next time.
+  - Pydantic checks every answer as before, and the prompt still shows the shape. `CF_STRICT_SCHEMA=false` switches all of this off.
+- **Consequences.**
+  - A schema prevents wrong keys and wrong types. It does not prevent a headline that is too long or an invented source, so repairs stay possible.
+  - The addresses, the keys and the rule for free providers did not change.
+  - Not yet measured with a real model. `evals/measure_structured.py` counts repairs, failures and tokens both ways, with at most 40 requests.

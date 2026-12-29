@@ -30,14 +30,15 @@ def build_engine(settings: Settings) -> WorkflowEngine:
         if settings.run_store == "sqlite"
         else JsonFileRunStore(settings.runs_dir)
     )
-    return WorkflowEngine(default_registry(load_plugins=True), router, store=store, tools=tools)
+    registry = default_registry(load_plugins=True, critic=settings.critic)
+    return WorkflowEngine(registry, router, store=store, tools=tools)
 
 
 def live_engine(settings: Settings) -> WorkflowEngine:
     """The public demo's live engine (ADR-037): the settings' provider and research tools,
     built-in agents only (no plugins), and runs kept in memory (nothing on the server)."""
     return WorkflowEngine(
-        default_registry(),
+        default_registry(critic=settings.critic),
         ProviderRouter(settings),
         store=InMemoryRunStore(),
         tools=build_toolbox(settings),
