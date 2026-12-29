@@ -9,6 +9,8 @@ import { CampaignFrame } from "./pages/Campaign";
 import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
+import { Facts } from "./pages/Facts";
+import { Launch } from "./pages/Launch";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
 import { RunPage } from "./pages/Run";
@@ -31,7 +33,9 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="content" replace /> },
           { path: "brief", element: <Brief /> },
           { path: "plan", element: <Plan /> },
+          { path: "facts", element: <Facts /> },
           { path: "strategy", element: <StrategyPage /> },
+          { path: "launch", element: <Launch /> },
           { path: "content", element: <ContentList /> },
           { path: "content/:itemId", element: <ContentPage /> },
         ],

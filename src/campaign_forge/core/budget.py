@@ -4,7 +4,7 @@ A :class:`Budget` is shared by every step of a run, including steps running in
 parallel, so all accounting is lock-protected. Limits are checked *before* work
 starts. A call is refused when its worst case (the completion-token cap) could
 push the run over its token limit, so a run can never overspend by more than the
-prompt tokens of the last call it admitted.
+prompt of the last call it admitted, and the reasoning of a model that reasons.
 """
 
 from __future__ import annotations

@@ -135,7 +135,9 @@ test("every text of a full campaign has a form that fits a phone", async ({ page
   await openText(page, "full-campaign", "Core copy");
   const campaign = page.url().replace(/\/[^/]+$/, "");
   await page.goto(campaign);
-  const names = await page.locator(".texts td:first-child a").allTextContents();
+  const texts = page.locator(".texts td:first-child a");
+  await expect(texts.first()).toBeVisible(); // reading the names does not wait for them
+  const names = await texts.allTextContents();
   expect(names.length).toBeGreaterThan(4);
   await page.setViewportSize({ width: 360, height: 740 });
   for (const name of names) {

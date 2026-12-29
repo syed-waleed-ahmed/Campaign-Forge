@@ -1,3 +1,4 @@
+import type { Campaign } from "../api/client";
 import type { Data } from "./places";
 import { capital, fieldLabel } from "./text";
 
@@ -426,6 +427,11 @@ export function placeLabel(kind: string, place: string): string {
     }
   }
   return labels.map((label, index) => (index === 0 ? capital(label) : small(label))).join(", ");
+}
+
+/** The same for a text that is known by its id. */
+export function labelIn(campaign: Campaign, text: string, place: string): string {
+  return placeLabel(campaign.content.find(({ id }) => id === text)?.kind ?? "", place);
 }
 
 /** "Primary text" within a sentence, but still "KPIs". */

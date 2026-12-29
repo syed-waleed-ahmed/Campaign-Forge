@@ -28,6 +28,7 @@ const CAMPAIGN: Campaign = {
   workflow: "full-campaign",
   status: "planned",
   revision: 2,
+  dates: { start: null, end: null },
   brief: {
     product_name: "Bottle",
     product_description: "Steel",

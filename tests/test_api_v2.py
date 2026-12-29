@@ -36,6 +36,8 @@ B = {"X-API-Key": BETA}
 WEB = {"X-CF-Client": "web"}
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["instagram", "email"]}
 
+FACT = {"label": "Price", "kind": "price", "value": "29 EUR"}
+
 
 def _settings(tmp_path: Path, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
@@ -315,18 +317,38 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },
+        "POST /api/v2/campaigns/{campaign_id}/facts": {**FACT},
+        "PUT /api/v2/campaigns/{campaign_id}/facts/{fact_id}": {**FACT, "revision": 1},
+        "POST /api/v2/campaigns/{campaign_id}/facts/{fact_id}/replace": {
+            "revision": 1,
+            "content_id": email,
+            "base_version": 1,
+        },
+        "POST /api/v2/campaigns/{campaign_id}/facts/{fact_id}/replace-in-brief": {
+            "revision": 1,
+            "campaign_revision": 1,
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/accepted": {"quote": "9 EUR"},
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/approval": {"version": 1},
+        "POST /api/v2/campaigns/{campaign_id}/status": {"status": "active", "revision": 1},
     }
+    # Something for each address to find, if it looked in the wrong place.
+    url = f"/api/v2/campaigns/{campaign['id']}"
+    sheet = client.post(f"{url}/facts", json=FACT, headers=A).json()
+    accepted = client.post(f"{url}/content/{email}/accepted", json={"quote": "9 EUR"}, headers=A)
+    ids = {"fact_id": sheet["facts"][0]["id"], "accepted_id": accepted.json()["accepted"][0]["id"]}
+    campaign = client.get(url, headers=A).json()
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
             continue
-        url = path.format(campaign_id=campaign["id"], content_id=email, number=1)
-        params = {"old": 1, "new": 1} if path.endswith("/compare") else {}
+        url = path.format(campaign_id=campaign["id"], content_id=email, number=1, **ids)
+        params = {"old": 1, "new": 1, "revision": 1, "version": 1}
         body = bodies.get(f"{method} {path}")
         answer = client.request(method, url, params=params, json=body, headers=B)
         _error(answer, 404, "not_found")
         checked += 1
-    assert checked >= 12
+    assert checked >= 24
     assert client.get("/api/v2/campaigns", headers=B).json()["campaigns"] == []
     assert client.get(f"/api/v2/campaigns/{campaign['id']}", headers=A).json() == campaign
 

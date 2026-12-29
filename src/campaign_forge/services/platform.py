@@ -35,9 +35,12 @@ from ..storage import CampaignStore, Database, SessionStore, WorkflowStore
 from ..storage.run_links import RunLinks
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .facts import FactService
 from .installation import Installation
+from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
+from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
@@ -121,7 +124,10 @@ class Platform:
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         campaigns = CampaignStore(self._database)
-        self.campaigns = CampaignService(campaigns, self.runs)
+        self.reviews = ReviewService(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.facts = FactService(self.campaigns, self.reviews)
+        self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)

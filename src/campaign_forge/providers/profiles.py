@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from functools import cached_property
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -33,6 +33,15 @@ GENERIC_QUOTA_PATTERNS: tuple[str, ...] = (
     r"\bTPD\b",
     r"\bRPD\b",
 )
+
+
+ValueT = TypeVar("ValueT")
+
+
+def _for_model(values: Mapping[str, ValueT], model: str) -> ValueT | None:
+    """The value for ``model`` in a table by model-id prefix (the longest match wins)."""
+    matches = [prefix for prefix in values if model.startswith(prefix)]
+    return values[max(matches, key=len)] if matches else None
 
 
 class ProviderProfile(BaseModel):
@@ -60,6 +69,12 @@ class ProviderProfile(BaseModel):
     #: Hard per-request completion caps by model-id prefix. A request asking for more
     #: is clamped, because the provider would reject it outright.
     max_output_tokens: Mapping[str, int] = Field(default_factory=dict)
+    #: What a model may spend on reasoning, by model-id prefix. The provider counts it as
+    #: output, so it is asked for on top of the length of the answer.
+    reasoning_tokens: Mapping[str, int] = Field(default_factory=dict)
+    #: The most tokens of one request, prompt and answer together, by model-id prefix. The
+    #: room for reasoning and for a second try stays below it.
+    max_request_tokens: Mapping[str, int] = Field(default_factory=dict)
     #: Requests in flight at once. On an output-token-capped free tier, parallel requests
     #: only displace each other (and burn retries), so they are serialised.
     max_concurrency: int | None = Field(default=None, ge=1, le=64)
@@ -79,13 +94,19 @@ class ProviderProfile(BaseModel):
 
     def params_for(self, model: str) -> dict[str, Any]:
         """Extra request parameters for ``model`` (longest matching prefix wins)."""
-        matches = [prefix for prefix in self.model_params if model.startswith(prefix)]
-        return dict(self.model_params[max(matches, key=len)]) if matches else {}
+        return dict(_for_model(self.model_params, model) or {})
 
     def output_cap_for(self, model: str) -> int | None:
         """The per-request completion cap for ``model`` (longest matching prefix), if any."""
-        matches = [prefix for prefix in self.max_output_tokens if model.startswith(prefix)]
-        return self.max_output_tokens[max(matches, key=len)] if matches else None
+        return _for_model(self.max_output_tokens, model)
+
+    def reasoning_tokens_for(self, model: str) -> int:
+        """What ``model`` may spend on reasoning, on top of its answer."""
+        return _for_model(self.reasoning_tokens, model) or 0
+
+    def request_cap_for(self, model: str) -> int | None:
+        """The most tokens of one request to ``model``, prompt and answer together, if any."""
+        return _for_model(self.max_request_tokens, model)
 
     def model_for(self, model_class: ModelClass | None) -> str | None:
         """The model for a capability class, else the profile default."""
@@ -121,8 +142,14 @@ GROQ = ProviderProfile(
     },
     # https://console.groq.com/docs/structured-outputs, read on 2026-12-29.
     strict_schema_models=("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
-    # gpt-oss models spend completion tokens on reasoning; keep that small.
+    # gpt-oss models spend completion tokens on reasoning; keep that small. It is still a lot
+    # when they judge a text: on 2026-12-29 the reasoning of three of four reviews left too
+    # little of 700 tokens for the answer, once nothing at all.
     model_params={"openai/gpt-oss": {"reasoning_effort": "low"}},
+    reasoning_tokens={"openai/gpt-oss": 800},
+    # 8,000 tokens a minute for each model (https://console.groq.com/docs/rate-limits, read on
+    # 2026-12-29). A larger request is refused.
+    max_request_tokens={"openai/gpt-oss": 8000},
     # Verified live 2026-11-10: on the free tier qwen3.8-27b allows 1,000 output tokens per
     # minute, and a request whose max_tokens exceeds that is rejected ("Request too large").
     max_output_tokens={"qwen/qwen3.8": 1000},
