@@ -14,6 +14,7 @@ import { ComparePicker, CompareView } from "../components/CompareView";
 import { EmailEditor } from "../components/EmailEditor";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { TextCheck } from "../components/TextCheck";
 import { Confirm, Field, Loading, Notice, Problem, Tag, focusProblem } from "../components/ui";
 import { Versions } from "../components/Versions";
 import {
@@ -130,6 +131,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         {/* The server renders Markdown and lets no markup of the text through. */}
         <article
           className="reading"
+          lang={content.data.language ?? undefined}
           aria-busy={content.isPlaceholderData}
           dangerouslySetInnerHTML={{ __html: content.data.html }}
         />
@@ -170,6 +172,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           )}
         </div>
         <div className="aside">
+          {compared === null && content.data && <TextCheck content={content.data} />}
           {compared === null && content.data && <Notes notes={content.data.notes} />}
           {versions.data && <Versions versions={versions.data} shown={shown} />}
           {versions.error && (
@@ -387,6 +390,7 @@ function EmailWorkspace({
       )}
       <EmailEditor
         value={data}
+        lang={saved.language ?? undefined}
         limits={saved.limits}
         problems={problems}
         onChange={(value, place) => {

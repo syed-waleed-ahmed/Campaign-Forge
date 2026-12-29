@@ -61,6 +61,11 @@ export function useCampaignTypes() {
   return useQuery({ queryKey: ["types"], queryFn: api.types, staleTime: Infinity });
 }
 
+/** What the optional fields of a brief can be. */
+export function useBriefOptions() {
+  return useQuery({ queryKey: ["brief-options"], queryFn: api.briefOptions, staleTime: Infinity });
+}
+
 export function useCampaigns() {
   return useInfiniteQuery({
     queryKey: keys.campaigns,
@@ -91,6 +96,8 @@ export function useStoreCampaign() {
   return (campaign: Campaign) => {
     client.setQueryData(keys.campaign(campaign.id), campaign);
     void client.invalidateQueries({ queryKey: keys.campaigns });
+    // The notes on a text name what the brief excludes, so they are asked for again.
+    void client.invalidateQueries({ queryKey: ["content", campaign.id] });
   };
 }
 
@@ -103,7 +110,7 @@ export function usePlan(id: string, revision: number, enabled: boolean) {
   });
 }
 
-/** One version of a text. It never changes, so it is asked for once. */
+/** One version of a text. It never changes, so it is asked for once per brief. */
 export function useContent(campaign: string, item: string, version: number) {
   return useQuery({
     queryKey: keys.content(campaign, item, version),

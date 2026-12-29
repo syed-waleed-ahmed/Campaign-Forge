@@ -121,6 +121,7 @@ export function Field({
   const shared = {
     id,
     value,
+    lang: input.lang,
     "aria-describedby": described || undefined,
     "aria-invalid": problem ? true : undefined,
   };

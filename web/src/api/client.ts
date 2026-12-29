@@ -2,6 +2,7 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 export type BriefDraft = Required<Schemas["BriefDraft"]>;
+export type BriefOptions = Schemas["BriefOptions"];
 export type Campaign = Omit<Schemas["CampaignDetail"], "brief"> & { brief: BriefDraft };
 export type CampaignList = Schemas["CampaignList"];
 export type CampaignSummary = Schemas["CampaignSummary"];
@@ -92,6 +93,7 @@ export const api = {
     }),
   signOut: () => request<undefined>("DELETE", "/session"),
   types: () => request<CampaignType[]>("GET", "/campaign-types"),
+  briefOptions: () => request<BriefOptions>("GET", "/brief-options"),
   campaigns: (cursor: string | null) =>
     request<CampaignList>("GET", `/campaigns${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
   campaign: (id: string) => request<Campaign>("GET", `/campaigns/${id}`),

@@ -6,11 +6,14 @@ import { Field } from "./ui";
 /** All emails of a sequence, one sheet under the other, the way a reader gets them. */
 export function EmailEditor({
   value,
+  lang,
   limits,
   problems,
   onChange,
 }: {
   value: EmailSequence;
+  /** The language of the emails, for the spelling check and for screen readers. */
+  lang: string | undefined;
   limits: Limits;
   problems: Problems;
   /** `place` is the field that changed, such as `emails.0.subject`. */
@@ -30,6 +33,7 @@ export function EmailEditor({
       key={index}
       number={index + 1}
       email={email}
+      lang={lang}
       limits={limits}
       problem={(field) => problems[`emails.${index}.${field}`]}
       onChange={(field, text) => change(index, field, text)}
@@ -40,12 +44,14 @@ export function EmailEditor({
 function EmailSheet({
   number,
   email,
+  lang,
   limits,
   problem,
   onChange,
 }: {
   number: number;
   email: Email;
+  lang: string | undefined;
   limits: Limits;
   problem: (field: keyof Email) => string | undefined;
   onChange: (field: keyof Email, value: string | number) => void;
@@ -53,6 +59,7 @@ function EmailSheet({
   const id = useId();
   const field = (name: Exclude<keyof Email, "send_day">) => ({
     value: email[name],
+    lang,
     onText: (text: string) => onChange(name, text),
     max: limits[name]?.max,
     recommended: limits[name]?.recommended,

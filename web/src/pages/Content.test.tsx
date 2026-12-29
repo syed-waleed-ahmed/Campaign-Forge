@@ -185,3 +185,26 @@ it("has nothing to save when a change is undone", async () => {
   await user.type(subject, "Hello");
   expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
 });
+
+it("says what was not checked, and where the key messages stand", async () => {
+  const message = "There are no word rules for German.";
+  answers["GET /campaigns/cmp-1/content/itm-1?version=1"] = [
+    200,
+    {
+      ...CONTENT,
+      language: "de",
+      word_rules: { language: "de", name: "German", state: "none", message },
+      key_messages: [
+        { text: "Free returns", places: ["emails.0.body", "emails.2.body"] },
+        { text: "Made in Turin", places: [] },
+      ],
+    },
+  ];
+  await openEditor();
+  const unchecked = screen.getByRole("region", { name: "Claims not checked" });
+  expect(within(unchecked).getByText(message)).toBeTruthy();
+  const messages = within(screen.getByRole("region", { name: "Key messages" }));
+  expect(messages.getByText("Word for word in: Email 1, body and Email 3, body.")).toBeTruthy();
+  expect(messages.getByText(/^Not found word for word\./)).toBeTruthy();
+  expect(screen.getAllByLabelText("Body")[0]?.lang).toBe("de");
+});

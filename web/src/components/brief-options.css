@@ -1,0 +1,31 @@
+.options {
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--rule);
+}
+.options > summary {
+  width: max-content;
+  max-width: 100%;
+  font-weight: 600;
+  cursor: pointer;
+}
+.options > * + * {
+  margin-top: 1rem;
+}
+.options .short {
+  width: 6rem;
+}
+.options .pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+.options .pair > :first-child {
+  flex: 0 1 20rem;
+}
+.options select + .hint {
+  margin-top: 0.25rem;
+}
+.options select + .hint:empty {
+  margin: 0;
+}
