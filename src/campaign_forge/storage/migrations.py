@@ -88,4 +88,37 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        4,
+        "archive, audiences, and the brand of a campaign",
+        (
+            "ALTER TABLE campaigns ADD COLUMN archived_at TEXT",
+            "ALTER TABLE campaigns ADD COLUMN brand_id TEXT",
+            "ALTER TABLE campaigns ADD COLUMN audience_id TEXT",
+            "ALTER TABLE campaigns ADD COLUMN audience_revision INTEGER",
+            """CREATE TABLE audiences (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                profile_json TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX audiences_by_tenant ON audiences (org_id, user_id)",
+            # A check of finished texts that is a run of its own, and what it looked at.
+            """CREATE TABLE brand_checks (
+                run_id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                brand_digest TEXT NOT NULL,
+                versions_json TEXT NOT NULL,
+                started_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX brand_checks_by_campaign "
+            "ON brand_checks (org_id, user_id, campaign_id, started_at)",
+        ),
+    ),
 )

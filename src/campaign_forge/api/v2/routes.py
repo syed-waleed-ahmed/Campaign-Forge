@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response, Security, status
 from fastapi.security import APIKeyCookie, APIKeyHeader
 
 from ... import __version__
+from ...domain.campaign import CampaignStatus
+from ...domain.listing import CampaignQuery, CampaignSort
 from ...domain.scope import Scope
 from ...security.limits import SlidingWindowLimiter
 from ...services import Platform
@@ -19,6 +18,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
+from . import manage
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -141,15 +141,30 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     @router.get("/campaigns", response_model=CampaignList, tags=["campaigns"])
     def list_campaigns(
+        search: str = Query(
+            default="", max_length=200, description="Words that are in the name or the product."
+        ),
+        campaign_status: CampaignStatus | None = Query(default=None, alias="status"),
+        workflow: str | None = Query(default=None, description="A type from /campaign-types."),
+        archived: bool = Query(default=False, description="The archived ones instead."),
+        sort: CampaignSort = Query(
+            default="updated", description="The last change, the name, or the start of work."
+        ),
         limit: int = Query(default=50, ge=1, le=100),
-        cursor: str | None = Query(default=None, max_length=200, description="From `next`."),
+        cursor: str | None = Query(default=None, max_length=8000, description="From `next`."),
         scope: Scope = Depends(caller),
     ) -> CampaignList:
-        """Your campaigns, last changed first."""
-        lines, after = campaigns.page(scope, limit=limit, after=_position(cursor))
+        """Your campaigns, page by page.
+
+        A page also has the campaigns that changed since the page before and that would
+        otherwise be missed. So a campaign can come twice, and the later one is right.
+        """
+        query = CampaignQuery(search, campaign_status, workflow, archived, sort)
+        after = manage.decode_position(sort, cursor)
+        lines, end = campaigns.page(scope, query, limit=limit, after=after)
         return CampaignList(
             campaigns=[campaign_summary(line) for line in lines],
-            next=_cursor(after) if after else None,
+            next=manage.encode_position(sort, end) if end else None,
         )
 
     @router.post(
@@ -332,18 +347,5 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    manage.add_routes(router, platform, caller)
     return router
-
-
-def _cursor(position: tuple[str, str]) -> str:
-    return base64.urlsafe_b64encode(json.dumps(position).encode()).decode()
-
-
-def _position(cursor: str | None) -> tuple[str, str] | None:
-    if cursor is None:
-        return None
-    try:
-        moment, campaign_id = json.loads(base64.urlsafe_b64decode(cursor))
-    except (binascii.Error, ValueError, TypeError):
-        raise ApiError(422, "invalid_request", "The cursor is not valid.") from None
-    return str(moment), str(campaign_id)

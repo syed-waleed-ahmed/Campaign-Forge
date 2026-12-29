@@ -37,6 +37,7 @@ from ..domain.campaign import (
     ContentVersion,
     VersionOrigin,
 )
+from ..domain.listing import CampaignQuery, Position
 from ..domain.notes import TextNote
 from ..domain.scope import Scope
 from ..exceptions import (
@@ -439,18 +440,28 @@ class CampaignService:
     # ------------------------------------------------------------------ #
     # Reading
     # ------------------------------------------------------------------ #
+    def state(self, scope: Scope, campaign_id: str) -> RunState | None:
+        """The last run as it is now. Its finished texts are in the campaign after this."""
+        self._store.get(scope, campaign_id)
+        return self._run_state(scope, campaign_id)
+
     def page(
-        self, scope: Scope, *, limit: int, after: tuple[str, str] | None = None
-    ) -> tuple[list[CampaignLine], tuple[str, str] | None]:
-        """Campaigns, last changed first, and where the next page starts."""
-        page = self._store.page(scope, limit=limit, after=after)
+        self,
+        scope: Scope,
+        query: CampaignQuery = CampaignQuery(),
+        *,
+        limit: int,
+        after: Position | None = None,
+    ) -> tuple[list[CampaignLine], Position | None]:
+        """A page of the campaign table, and where the next one starts."""
+        page = self._store.page(scope, query, limit=limit, after=after)
         open_runs = {
             row.campaign.id: self._run_state(scope, row.campaign.id)
             for row in page.rows
             if row.run is not None and not row.run.settled
         }
         if open_runs:  # their finished texts may just have been taken over: count again
-            page = self._store.page(scope, limit=limit, after=after)
+            page = self._store.page(scope, query, limit=limit, after=after)
         lines = []
         for row in page.rows:
             state = open_runs.get(row.campaign.id)

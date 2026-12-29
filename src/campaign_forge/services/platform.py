@@ -34,6 +34,7 @@ from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import CampaignStore, Database, SessionStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .manage import CampaignManager
 from .plans import customize, tighten
 from .runs import RunService
 from .sessions import SessionService
@@ -114,7 +115,9 @@ class Platform:
             secrets=settings.secret_values(),
         )
         self.workflows = WorkflowCatalog(self.engine.registry)
-        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
+        store = CampaignStore(self._database)
+        self.campaigns = CampaignService(store, self.runs)
+        self.manager = CampaignManager(store, self.campaigns, self.runs)
         self.sessions = SessionService(SessionStore(self._database))
 
     @property

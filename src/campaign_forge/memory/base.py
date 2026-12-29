@@ -88,6 +88,10 @@ class MemoryStore(Protocol):
 
     def delete_document(self, scope: Scope, doc_id: str) -> None: ...
 
+    def delete_reference(self, scope: Scope, kind: MemoryKind, ref: str) -> None:
+        """Delete the document with this ``ref``, if there is one."""
+        ...
+
     def search(
         self,
         scope: Scope,

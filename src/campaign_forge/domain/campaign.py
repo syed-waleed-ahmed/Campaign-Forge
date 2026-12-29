@@ -8,9 +8,10 @@ changed (ADR-041).
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from datetime import datetime
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -44,6 +45,30 @@ class VersionOrigin(str, Enum):
     GENERATED = "generated"
     EDITED = "edited"
     RESTORED = "restored"
+    #: Taken over from the campaign that this one is a copy of.
+    COPIED = "copied"
+
+
+#: What a text is written from. A change to one of them makes the text outdated.
+Setting = Literal["brief", "brand"]
+
+
+class Keep(Enum):
+    """The default of an argument that changes a value which may also become ``None``."""
+
+    KEEP = "keep"
+
+
+KEEP = Keep.KEEP
+
+
+class AudienceUse(BaseModel):
+    """The saved audience whose text a campaign took over, as it was then (ADR-055)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    revision: int = Field(ge=1)
 
 
 class BriefDraft(BaseModel):
@@ -80,6 +105,17 @@ class BriefDraft(BaseModel):
         return hashlib.sha256(self.model_dump_json().encode("utf-8")).hexdigest()[:16]
 
 
+def changed_settings(before: str, now: str) -> tuple[Setting, ...]:
+    """What differs between two results of :meth:`Campaign.settings_digest`."""
+    (brief, _, brand), (current_brief, _, current_brand) = before.partition("+"), now.partition("+")
+    changed: list[Setting] = []
+    if brief != current_brief:
+        changed.append("brief")
+    if brand != current_brand:
+        changed.append("brand")
+    return tuple(changed)
+
+
 class Campaign(BaseModel):
     """A saved campaign. ``revision`` grows with every change a person makes to it."""
 
@@ -92,9 +128,24 @@ class Campaign(BaseModel):
     status: CampaignStatus = CampaignStatus.DRAFT
     brief: BriefDraft = BriefDraft()
     skip_steps: tuple[str, ...] = ()
+    #: The key of the brand profile that its texts follow.
+    brand_id: str | None = None
+    #: Where the audience in the brief comes from. The brief has its own copy of the text.
+    audience: AudienceUse | None = None
     revision: int = Field(default=1, ge=1)
     created_at: datetime
     updated_at: datetime
+    #: Since when it is hidden from the table.
+    archived_at: datetime | None = None
+
+    def settings_digest(self, brands: Mapping[str, str]) -> str:
+        """Identifies what its texts are written from now: the brief, and the brand if any.
+
+        ``brands`` has the digest of every stored brand by its key. The result of a campaign
+        without a brand is the digest of its brief alone, as in the versions before brands.
+        """
+        brand = brands.get(self.brand_id or "", "")
+        return self.brief.digest() + (f"+{brand}" if brand else "")
 
 
 class CampaignRun(BaseModel):
@@ -137,7 +188,7 @@ class ContentVersion(BaseModel):
     #: The text with its claims, its evidence, and who wrote it.
     artifact: Artifact
     origin: VersionOrigin
-    #: The brief it was written from (:meth:`BriefDraft.digest`).
+    #: What it was written from (:meth:`Campaign.settings_digest`).
     brief_digest: str
     #: The run that generated it.
     run_id: str | None = None

@@ -290,6 +290,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     bodies: dict[str, dict[str, Any]] = {
         "PATCH /api/v2/campaigns/{campaign_id}": {"revision": 1, "name": "Mine"},
         "POST /api/v2/campaigns/{campaign_id}/generate": {"revision": 1},
+        "POST /api/v2/campaigns/{campaign_id}/duplicate": {"texts": True},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions": {
             "base_version": 1,
             "data": {},

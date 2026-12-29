@@ -6,13 +6,14 @@ keeps. :mod:`.database` opens it and applies the numbered migrations.
 
 from __future__ import annotations
 
-from .campaigns import CampaignPage, CampaignRow, CampaignStore, Output
+from .campaigns import CampaignExtent, CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
 from .migrations import MIGRATIONS, Migration
 from .sessions import SessionStore
 
 __all__ = [
     "MIGRATIONS",
+    "CampaignExtent",
     "CampaignPage",
     "CampaignRow",
     "CampaignStore",

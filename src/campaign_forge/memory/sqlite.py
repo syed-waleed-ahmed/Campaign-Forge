@@ -417,6 +417,17 @@ class SqliteMemoryStore:
         with self._tx() as conn:
             self._delete_documents(conn, [doc_id])
 
+    def delete_reference(self, scope: Scope, kind: MemoryKind, ref: str) -> None:
+        """Delete the document with this ``ref``, if there is one."""
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT id FROM documents WHERE org_id = ? AND user_id = ? AND kind = ? "
+                "AND ref = ?",
+                (scope.org_id, scope.user_id, kind, ref),
+            ).fetchone()
+            if row is not None:
+                self._delete_documents(conn, [row["id"]])
+
     def counts(self, scope: Scope) -> dict[str, int]:
         """How many brands and documents of each kind this scope stores."""
         with self._read() as conn:

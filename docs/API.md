@@ -74,10 +74,15 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
 | `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
-| `GET /campaigns` | Your campaigns, last changed first. `next` in the answer is the `cursor` of the next page. | 200 |
+| `GET /campaigns` | A page of your campaigns. `search`, `status`, `workflow` and `archived` filter; `sort` is `updated`, `name` or `created`. `next` in the answer is the `cursor` of the next page. | 200 |
+| `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
 | `PATCH /campaigns/{id}` | Change the name, the type, the brief or the skipped steps. Needs `revision`. | 200 |
+| `POST /campaigns/{id}/duplicate` | A new draft with the same settings and, with `texts`, the newest texts | 201 |
+| `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
+| `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions and runs | 200 |
+| `DELETE /campaigns/{id}` | Delete the campaign with all of that. 409 while a run is active. | 204 |
 | `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. | 200 |
 | `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
@@ -92,6 +97,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
+- A page of `GET /campaigns` begins with the campaigns that changed since the page before and that would otherwise be missed. So it can have more than `limit`, and a campaign can come twice: the later one is right. A cursor works only with the `sort` it was made for.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 
 ### Browser sessions

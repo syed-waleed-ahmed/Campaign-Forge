@@ -600,3 +600,18 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-054 Managing campaigns: pages that miss nothing, copies, an archive, and one place for deletion
+
+- **Context.** The campaign table showed every campaign in one order. With more than a page of them you need to search, filter and sort, and a campaign must not be missed because it changed while you were reading. Campaigns also could not be copied, put away or deleted. Several parts of the program store something for a campaign, so a deletion can easily forget a table.
+- **Decision.**
+  - **The server searches, filters and sorts.** A page starts after the last campaign of the page before (its sort value and its id), not at a number. A page also says up to which change it was read; the next page begins with the campaigns that changed since and are now before its start. So every campaign comes at least once, and the later copy is the right one. The times of two changes in one process are never equal, also on a clock that stands still for 15 ms.
+  - **A copy shares no row with its source.** It is a new draft with every setting and, if you want, the newest text of each kind as version 1 with a note of where it comes from. It has no run, so deleting the source takes nothing from it.
+  - **The archive only hides.** The campaign keeps working and its revision does not change. What needs you now (waiting, paused and failed runs, outdated texts) leaves archived campaigns out.
+  - **Deleting is complete.** With the campaign go its texts, every version, and the records of its runs with their entries in the history. The runs contain the brief and the texts, so keeping them would keep what the person wanted gone. The question before it says how much that is.
+  - **Every table is registered in `storage/ownership.py`.** A test compares the list with the database and fails for a table that has a `campaign_id`, an `item_id` or a tenant and is not in it. The same list is used by `memory forget`.
+  - The runs are deleted first and the campaign last. If the program stops in between, the campaign is still there and can be deleted again; the other way round, the records would stay without anyone noticing.
+  - A deletion is refused while a run is executing. A paused or failed run does not stop it.
+- **Consequences.**
+  - A page can have more than its limit. A client puts the campaigns together by id.
+  - There is no undo for a deletion. The archive is the way to put something away.

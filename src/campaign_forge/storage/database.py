@@ -17,7 +17,7 @@ import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +25,15 @@ from ..exceptions import StorageError
 from ..logging_config import get_logger
 from ..memory import sqlite as memory_sqlite
 from ..security.redaction import redact
+from .listing import add_functions
 from .migrations import MIGRATIONS, Migration
 
 #: Tables that hold user data written by earlier versions, or by this package.
-_DATA_TABLES = ("brands", "documents", "runs", "campaigns")
+_DATA_TABLES = ("brands", "documents", "runs", "campaigns", "audiences")
 
 _log = get_logger("storage")
+_last_moment = datetime.min.replace(tzinfo=timezone.utc)
+_moment_lock = threading.Lock()
 
 
 class Database:
@@ -60,6 +63,7 @@ class Database:
             self._conn = memory_sqlite.connect(path)
         try:
             with _database_errors():
+                add_functions(self._conn)
                 self._migrate(migrations)
         except BaseException:
             self._conn.close()  # never leave a connection open behind a failed constructor
@@ -187,4 +191,12 @@ def _database_errors() -> Iterator[None]:
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    """The time, and always later than the call before: some clocks stand still for 15 ms.
+
+    The order of two changes is read from their times, so they must not be the same.
+    """
+    global _last_moment
+    with _moment_lock:
+        moment = datetime.now(timezone.utc)
+        _last_moment = max(moment, _last_moment + timedelta(microseconds=1))
+        return _last_moment.isoformat(timespec="microseconds")

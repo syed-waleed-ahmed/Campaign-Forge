@@ -108,6 +108,7 @@ class CampaignTypeInfo(BaseModel):
 class CampaignSummary(BaseModel):
     id: str
     name: str
+    product: str = Field(description="From the brief. Empty until it is filled in.")
     workflow: str
     status: CampaignStatus
     run_status: RunStatusName | None
@@ -115,6 +116,7 @@ class CampaignSummary(BaseModel):
     outdated: int = Field(description="Items written from another brief than the current one.")
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None
 
 
 class CampaignList(BaseModel):
@@ -172,6 +174,7 @@ class CampaignDetail(BaseModel):
     content: list[ContentSummary]
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None
 
 
 class PlanStep(BaseModel):
@@ -263,9 +266,8 @@ def campaign_summary(line: CampaignLine) -> CampaignSummary:
     campaign = line.campaign
     return CampaignSummary.model_validate(
         {
-            **campaign.model_dump(
-                include={"id", "name", "workflow", "status", "created_at", "updated_at"}
-            ),
+            **campaign.model_dump(exclude={"brief", "audience"}),
+            "product": campaign.brief.product_name,
             "run_status": line.run_status,
             "items": line.items,
             "outdated": line.outdated,
@@ -332,6 +334,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         ],
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
+        archived_at=campaign.archived_at,
     )
 
 
