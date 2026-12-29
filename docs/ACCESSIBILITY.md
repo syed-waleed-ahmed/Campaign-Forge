@@ -17,6 +17,7 @@ It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark
 - **Problems are said where they are**, next to the field and connected to it, and the focus goes to the first one.
 - **Status is never colour alone.** States have a name and a shape. In a comparison, removed text is struck through and added text is underlined.
 - **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
+- **A text says which language it is in**, when the brief names one, so a screen reader can read it with the right voice.
 - **Known limitation.** While a run executes, the number of finished steps is announced when it changes.
 
 ## The Streamlit app, the CLI and the API
