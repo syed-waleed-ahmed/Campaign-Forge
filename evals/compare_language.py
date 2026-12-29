@@ -6,11 +6,12 @@ language each field is in, whether the key message is there, and what the run co
 the Italian is good is for a reader, so the emails are printed. So are the phrases that the
 Italian claim rules would note; the app does not use these rules yet.
 
-    python evals/compare_language.py                          # what would be sent, no call
-    python evals/compare_language.py --live                   # with the provider of your settings
+    python evals/compare_language.py                            # what would be sent, no call
+    python evals/compare_language.py --live --provider gemini   # about 2 minutes
 
-The script stops after 40 requests and reports what it has by then. ``CF_PROVIDER`` chooses
-another provider.
+An overloaded provider (503) and a rate limit (429) are waited out. The script stops after 40
+requests, retries included, names every step that did not finish, and its last line says
+whether both ways are complete.
 """
 
 from __future__ import annotations
@@ -18,24 +19,30 @@ from __future__ import annotations
 import argparse
 import io
 import sys
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from live import MAX_REQUESTS, PER_MINUTE, Gate, live_router
+
 from campaign_forge.agents.claims import CLAIM_RULES
-from campaign_forge.agents.fields import content_fields
+from campaign_forge.agents.fields import published_fields
 from campaign_forge.agents.language_check import guess_language, in_wrong_language
 from campaign_forge.config import Settings
 from campaign_forge.core import BudgetLimits
 from campaign_forge.domain.language import language_name
 from campaign_forge.domain.wording import find_phrase
-from campaign_forge.exceptions import QuotaExhaustedError
+from campaign_forge.exceptions import ProviderError, RateLimitedError
 from campaign_forge.models import CampaignBrief
-from campaign_forge.orchestration import WorkflowEngine, default_registry, get_template
-from campaign_forge.providers import CompletionResponse, ProviderRouter
+from campaign_forge.orchestration import RunResult, WorkflowEngine, default_registry, get_template
+from campaign_forge.orchestration.state import RunRecord
+from campaign_forge.providers import ProviderRouter
 
-#: Requests one run of the script may send, half of them for each way.
-MAX_REQUESTS = 40
+#: How often a run waits for the provider and goes on, and for how long at most.
+WAITS, LONGEST_WAIT_S = 5, 300.0
+#: How long, when the provider does not say it.
+WAIT_S = 60.0
 LANGUAGE = "it"
 KEY_MESSAGE = "Resi gratuiti per 30 giorni"
 TEMPLATE = "email-sequence"
@@ -60,56 +67,74 @@ WAYS: dict[str, CampaignBrief] = {
 }
 
 
-class CountedRouter(ProviderRouter):
-    """Sends no request after the last allowed one."""
-
-    sent = 0
-
-    def complete(self, *args: Any, **kwargs: Any) -> CompletionResponse:
-        if self.sent >= MAX_REQUESTS:
-            raise QuotaExhaustedError(f"The script has used its {MAX_REQUESTS} requests.")
-        self.sent += 1
-        return super().complete(*args, **kwargs)
-
-
 @dataclass(frozen=True)
 class Outcome:
     """What one way gave."""
 
     way: str
     status: str
+    #: Every step that did not finish, with its error.
+    problems: tuple[str, ...]
     calls: int
     tokens: int
     revisions: int
     models: tuple[str, ...]
-    #: The published texts by name ("copy", "email"), as far as the run got.
+    #: The texts by name ("copy", "email"), as far as the run got.
     texts: dict[str, dict[str, Any]]
+
+    @property
+    def complete(self) -> bool:
+        return not self.problems and "email" in self.texts
 
     def fields(self) -> Iterator[tuple[str, str]]:
         for name, data in self.texts.items():
-            for path, text in content_fields(data):
+            for path, text in published_fields(data):
                 yield f"{name}.{path}", text
 
 
-def live_router(settings: Settings) -> CountedRouter:
-    """One provider and no retries: a comparison must not mix two models, and one call is
-    then one request."""
-    return CountedRouter(settings.model_copy(update={"fallback_providers": "", "max_retries": 0}))
+def waiting_time(result: RunResult) -> float | None:
+    """How long to wait until the run can go on. ``None``: it is complete, or waiting does not
+    help."""
+    busy = [e for e in result.errors.values() if isinstance(e, ProviderError) and e.retryable]
+    if result.ok or not busy:
+        return None
+    hints = [e.retry_after if isinstance(e, RateLimitedError) else None for e in busy]
+    longest = max(hint or WAIT_S for hint in hints)
+    return longest if longest <= LONGEST_WAIT_S else None
 
 
-def write(way: str, router: ProviderRouter) -> Outcome:
+def problems(record: RunRecord) -> tuple[str, ...]:
+    """Every step that did not finish, with its error. The steps after it did not start."""
+    return tuple(
+        f"step {step.step_id!r} {step.status.value}: {step.error or step.detail}"
+        for step in record.steps.values()
+        if step.status.value not in ("succeeded", "skipped") and (step.error or step.detail)
+    )
+
+
+def write(
+    way: str, router: ProviderRouter, *, sleep: Callable[[float], None] = time.sleep
+) -> Outcome:
     # No research tools: they answer differently each time and say nothing about the language.
     engine = WorkflowEngine(default_registry(), router)
     limits = BudgetLimits(
         max_llm_calls=MAX_REQUESTS // len(WAYS), max_total_tokens=100_000, max_wall_seconds=1800
     )
-    first = engine.start(get_template(TEMPLATE), {"brief": WAYS[way]}, limits=limits)
-    record = engine.run_until_settled(first, max_resumes=5).record
+    result = engine.start(get_template(TEMPLATE), {"brief": WAYS[way]}, limits=limits)
+    for _ in range(WAITS):
+        seconds = waiting_time(result)
+        if seconds is None:
+            break
+        print(f"{way}: {'; '.join(problems(result.record))}. Going on in {seconds:.0f} seconds.")
+        sleep(seconds)
+        result = engine.resume(result.record.run_id)
+    record = result.record
     outputs = record.outputs()
     made = {name: outputs[name] for name in ("copy", "email") if name in outputs}
     return Outcome(
         way=way,
         status=" ".join(filter(None, [record.status.value, record.status_reason])),
+        problems=problems(record),
         calls=record.llm_calls,
         tokens=record.usage.total_tokens,
         revisions=sum(step.revisions for step in record.steps.values()),
@@ -140,7 +165,8 @@ def summary(outcome: Outcome) -> str:
             f"== {outcome.way} ==",
             f"  run: {outcome.status}, {outcome.calls} calls, {outcome.tokens:,} tokens, "
             f"{outcome.revisions} revised, by {', '.join(outcome.models) or 'nobody'}",
-            f"  fields in {language_name(LANGUAGE)}: {right} of {len(known)}",
+            *(f"  {problem}" for problem in outcome.problems),
+            f"  published fields in {language_name(LANGUAGE)}: {right} of {len(known)}",
             f"  the {len(fields) - len(known)} fields too short to tell, read together: "
             f"{language_name(short) if short else 'not clear'}",
             f"  fields in another language: {len(wrong) or 'none'}",
@@ -168,25 +194,32 @@ def emails(outcome: Outcome) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ask for Italian emails in two ways.")
     parser.add_argument("--live", action="store_true", help="Send the requests.")
+    parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     args = parser.parse_args(argv)
 
     steps = get_template(TEMPLATE).steps
     least = len(steps) + sum(step.review is not None for step in steps)
     print(
-        f"{len(WAYS)} runs of {TEMPLATE!r}: {least * len(WAYS)} calls when no text is revised, "
-        f"at most {MAX_REQUESTS}."
+        f"{len(WAYS)} runs of {TEMPLATE!r} at {args.provider}: {least * len(WAYS)} calls when "
+        f"no text is revised, at most {MAX_REQUESTS} requests."
     )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
         return 0
     if isinstance(sys.stdout, io.TextIOWrapper):  # a model may write what the console cannot
         sys.stdout.reconfigure(encoding="utf-8")
-    router = live_router(Settings())
+    gate = Gate(PER_MINUTE[args.provider])
+    router = live_router(Settings(), args.provider, gate, retries=4)  # as many as in the app
     outcomes = [write(way, router) for way in WAYS]
     print("\n".join(f"\n{summary(outcome)}" for outcome in outcomes))
     print("\n" + "\n\n".join(map(emails, outcomes)))
-    print(f"\n{router.sent} requests sent to {router.global_provider}.")
-    return 0 if all("email" in outcome.texts for outcome in outcomes) else 1
+    print(f"\n{gate.sent} requests sent to {args.provider}.")
+    failed = [outcome for outcome in outcomes if not outcome.complete]
+    for outcome in failed:
+        print(f"NOT COMPLETE: {outcome.way}: {(*outcome.problems, outcome.status)[0]}")
+    if not failed:
+        print("COMPLETE: both ways wrote all their texts.")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

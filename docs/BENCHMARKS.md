@@ -43,6 +43,25 @@ Durations include waits for free-tier rate limits, so on this tier they measure 
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
 
+## The language of the brief
+
+`evals/compare_language.py` ran the template "Email sequence" twice for the same product: once with the language and a key message in their fields, and once with "Write every text in Italian." in the tone and the same key message. Date: 2026-12-29. Model: `gemini-3.5-flash-lite` for every call. **One run of each way**, 13 requests together. Both runs completed.
+
+| | Language of the brief | In the tone |
+| --- | --- | --- |
+| Calls and tokens | 7 calls, 9,364 tokens | 6 calls, 7,595 tokens |
+| Fields in Italian, of those long enough to tell | 15 of 15 | 11 of 13 |
+| Fields in another language | none | 2, both the purpose of an email, which is not published |
+| Key message word for word | 5 fields, in all three emails | 2 fields, in one of three emails |
+
+- Everything that would be published was in Italian in both ways. So this shows no advantage of the field for the language itself.
+- What the field clearly added is the key message in every email.
+- Code counted this. Nobody has judged how good the Italian is.
+- The Italian claim rules, which are still switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
+- Both ways also wrote properties that the brief does not have, for example that nothing leaks in a backpack, or that the bottle fits in one easily. So the emails are not kept here as an example.
+
+Since that day the purpose of an email is asked for in English, and the script no longer counts it.
+
 ## What the numbers do and do not show
 
 - **One case per workflow.** These are acceptance runs, not statistically meaningful comparisons. Many cases per workflow would exceed the free tier's 200,000-token daily quota.
