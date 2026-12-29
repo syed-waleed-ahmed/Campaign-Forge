@@ -49,7 +49,7 @@ interface Options {
   keepalive?: boolean;
 }
 
-async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {

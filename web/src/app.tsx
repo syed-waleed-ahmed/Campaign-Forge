@@ -11,6 +11,7 @@ import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
+import { WebhookPage } from "./pages/Webhook";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
           { path: "content/:itemId", element: <ContentPage /> },
         ],
       },
+      { path: "/webhook", element: <WebhookPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },
