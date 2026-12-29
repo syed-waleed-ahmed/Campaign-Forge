@@ -117,6 +117,15 @@ def test_a_text_shows_what_code_could_and_could_not_check(client: TestClient) ->
     assert edited.status_code == 201, edited.text
     assert [(n["source"], n["quote"]) for n in edited.json()["notes"]] == [("exclusion", "billig")]
     assert edited.json()["key_messages"][0]["places"] == ["emails.0.body"]
+    # A draft gets the same answer while someone writes, and nothing is saved.
+    data["emails"][0]["body"] = "This is our billig bottle, and it is made for you. Order it today."
+    draft = client.post(f"{address}/check", json={"data": data}, headers=KEY).json()
+    assert [(n["source"], n["quote"]) for n in draft["notes"]] == [
+        ("language", "This is our billig bottle, and it is"),
+        ("exclusion", "billig"),
+    ]
+    assert draft["key_messages"] == [{"text": "Free returns for 30 days", "places": []}]
+    assert client.get(address, headers=KEY).json()["newest_version"] == 2
     # The edit is still in the language that the brief asked for.
     assert edited.json()["language"] == "de"
     assert client.get(address, headers=OTHER).status_code == 404

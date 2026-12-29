@@ -143,6 +143,8 @@ class Settings(BaseSettings):
     output_dir: Path = Path("outputs")
     runs_dir: Path = Path("outputs/runs")
     log_level: str = "INFO"
+    #: ``json``: one JSON object per line, for a log collector (ADR-063).
+    log_format: Literal["text", "json"] = "text"
 
     # --- Memory and persistence (ADR-031) -----------------------------------
     #: SQLite file holding brand profiles, campaign history and notes (and runs

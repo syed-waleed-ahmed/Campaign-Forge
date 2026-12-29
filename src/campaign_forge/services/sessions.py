@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from ..domain.scope import Scope
 from ..storage import SessionStore
+from ..storage.sessions import StoredSession
 
 SESSION_LIFETIME = timedelta(days=7)
 
@@ -45,6 +46,14 @@ class SessionService:
 
     def close(self, token: str) -> None:
         self._store.delete(token)
+
+    def open_sessions(self, scope: Scope, token: str | None = None) -> list[StoredSession]:
+        """The open sessions of ``scope``, newest first; the one of ``token`` is ``current``."""
+        return self._store.open_sessions(scope, at=self._clock(), token=token)
+
+    def close_all(self, scope: Scope) -> int:
+        """Sign out every browser of ``scope``. Returns how many sessions there were."""
+        return self._store.delete_all(scope)
 
 
 class LoginLinks:

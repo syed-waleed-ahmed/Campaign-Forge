@@ -328,6 +328,20 @@ def test_excluded_words_and_wrong_languages_are_noted_at_their_field(italian_off
     assert notes_for(EMAILS) == []
 
 
+def test_what_only_the_team_reads_is_in_english_and_says_no_key_message() -> None:
+    email = {
+        "purpose": "This is the email that says why our cheap bottle is the one for you.",
+        "body": "La borraccia che ti accompagna ogni giorno, per tutto il tempo che vuoi.",
+    }
+    brief = BriefDraft(language="it", exclusions=["cheap"], key_messages=["the one for you"])
+    # What must not be said is not said there either: a picture is made from such a field.
+    notes = notes_for({"emails": [email]}, language="it", brief=brief)
+    assert [(n.source, n.path) for n in notes if n.source != "claim"] == [
+        ("exclusion", "emails.0.purpose")
+    ]
+    assert [m.places for m in key_messages({"emails": [email]}, brief)] == [()]
+
+
 def test_a_text_as_a_whole_can_be_in_the_wrong_language() -> None:
     short = {"title": "The bottle for you", "body": "Take it with you", "end": "and drink from it"}
     (note,) = notes_for(short, language="de", brief=BriefDraft(language="de"))

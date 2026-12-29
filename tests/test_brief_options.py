@@ -36,6 +36,7 @@ from campaign_forge.evaluation.checks import check_artifact
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import InMemoryRunStore, RunStatus, WorkflowEngine
+from campaign_forge.orchestration.reuse import fingerprint
 from campaign_forge.orchestration.templates import (
     BUILTIN_TEMPLATES,
     default_registry,
@@ -107,6 +108,24 @@ def test_an_old_brief_keeps_its_digest_and_needs_nothing_new() -> None:
         "tone",
         "channels",
     ]
+
+
+def test_the_finished_steps_of_an_old_run_still_hold() -> None:
+    """A stored brief without the new fields asks for the same work as one that leaves them open."""
+    definition = get_template("email-sequence")
+    email = next(step for step in definition.steps if step.id == "email")
+    writer = default_registry().spec(email.agent)
+    copy = artifact(CORE_COPY_KIND, offline_answer("copywriter"))
+
+    def key(brief: dict[str, Any], language: str | None = None) -> str:
+        text = copy.model_copy(update={"language": language})
+        return fingerprint(email, writer, {"brief": artifact(BRIEF_KIND, brief), "copy": text})
+
+    now = BriefDraft.model_validate_json(OLD_BRIEF).model_dump(mode="json")
+    assert set(OPTION_LABELS) <= set(now)
+    assert key(now) == key(json.loads(OLD_BRIEF))
+    # The same words in another language are not the same material.
+    assert key(now, "it") != key(now)
 
 
 @pytest.mark.parametrize("name", sorted(OPTION_LABELS))

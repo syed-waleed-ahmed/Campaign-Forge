@@ -40,6 +40,8 @@ export class ApiError extends Error {
     readonly type: string,
     message: string,
     readonly details: string[] = [],
+    /** Finds the log lines of the request. */
+    readonly requestId: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -91,6 +93,7 @@ export async function request<T>(method: string, path: string, options: Options 
     error?.type ?? "http_error",
     error?.message ?? `The server answered with status ${response.status}.`,
     error?.details ?? [],
+    error?.request_id ?? null,
   );
 }
 

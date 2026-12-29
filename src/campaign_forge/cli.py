@@ -230,7 +230,11 @@ def _render_batch_summary(console: Console, results: list[BatchItemResult]) -> N
 # --------------------------------------------------------------------------- #
 def cmd_run(args: argparse.Namespace, console: Console) -> int:
     settings = _resolve_settings(args)
-    configure_logging(settings.log_level, secrets=settings.secret_values())
+    configure_logging(
+        settings.log_level,
+        secrets=settings.secret_values(),
+        log_format=settings.log_format,
+    )
     brief = _brief_from_args(args, console)
 
     workflow = CampaignWorkflow(settings)
@@ -253,7 +257,11 @@ def cmd_run(args: argparse.Namespace, console: Console) -> int:
 
 def cmd_batch(args: argparse.Namespace, console: Console) -> int:
     settings = _resolve_settings(args)
-    configure_logging(settings.log_level, secrets=settings.secret_values())
+    configure_logging(
+        settings.log_level,
+        secrets=settings.secret_values(),
+        log_format=settings.log_format,
+    )
     briefs = load_briefs(args.input)
 
     lock = threading.Lock()
@@ -342,7 +350,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if getattr(args, "needs_settings", False):
             settings = _resolve_settings(args)
-            configure_logging(settings.log_level, secrets=settings.secret_values())
+            configure_logging(
+                settings.log_level,
+                secrets=settings.secret_values(),
+                log_format=settings.log_format,
+            )
             exit_code: int = args.func(args, console, settings)
         else:
             exit_code = args.func(args, console)
