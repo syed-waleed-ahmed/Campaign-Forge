@@ -13,7 +13,7 @@
     {
      "platform": "email",
      "headline": "Meet EcoSip Bottle",
-     "primary_text": "EcoSip Bottle is built for every day. Try it now.",
+     "primary_text": "EcoSip Bottle is made to last. See it in the shop.",
      "description": "Made to last.",
      "call_to_action": "Shop now",
      "warnings": []
@@ -358,7 +358,7 @@
      "purpose": "Educate",
      "subject": "How to use EcoSip Bottle",
      "preview_text": "A quick note from the team.",
-     "body": "Here is why EcoSip Bottle is worth a look.",
+     "body": "Three ways to use EcoSip Bottle on an ordinary day.",
      "call_to_action": "Learn more",
      "warnings": []
     },
@@ -367,7 +367,7 @@
      "purpose": "Convert",
      "subject": "Time to try EcoSip Bottle",
      "preview_text": "A quick note from the team.",
-     "body": "Here is why EcoSip Bottle is worth a look.",
+     "body": "This is a good week to try EcoSip Bottle.",
      "call_to_action": "Learn more",
      "warnings": []
     }

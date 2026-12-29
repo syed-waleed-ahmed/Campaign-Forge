@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from ..agents.claims import checked_as, in_english, rule_state
 from ..agents.fields import content_text, fields_for_readers
 from ..agents.language_check import in_wrong_language
+from ..agents.repeats import repeatable, repeats_in
 from ..agents.schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
@@ -29,9 +30,11 @@ from ..agents.schemas import (
     CORE_COPY_KIND,
     EMAIL_KIND,
     FACT_CHECK_KIND,
+    LANDING_KIND,
     MARKET_KIND,
     MODELS_BY_KIND,
     POSITIONING_KIND,
+    PRODUCT_COPY_KIND,
     REPORT_DIVIDER,
     REPORT_KIND,
     REPURPOSED_KIND,
@@ -70,6 +73,8 @@ GENERIC_WORDS = frozenset(
 MUST_BE_GROUNDED = frozenset({CORE_COPY_KIND, REPORT_KIND})
 #: Kinds that should mention the product (advisory).
 SHOULD_BE_GROUNDED = frozenset({ADS_KIND, SOCIAL_KIND, EMAIL_KIND, POSITIONING_KIND})
+#: Kinds with items that each should say something of their own (advisory).
+WITH_ITEMS = frozenset({ADS_KIND, SOCIAL_KIND, EMAIL_KIND, LANDING_KIND, PRODUCT_COPY_KIND})
 RESEARCH_KINDS = frozenset({AUDIENCE_KIND, MARKET_KIND, COMPETITORS_KIND})
 
 #: Sections every campaign report must contain (heading keywords, case-insensitive).
@@ -149,6 +154,7 @@ def check_artifact(
     *,
     canaries: Iterable[str] = (),
     material: str = "",
+    may_repeat: Iterable[str] = (),
 ) -> list[CheckResult]:
     """Run every deterministic check that applies to ``artifact``.
 
@@ -158,6 +164,7 @@ def check_artifact(
         canaries: More words that only an obeyed injection would write (see
             :data:`INJECTION_CANARIES`).
         material: What else the text may take its facts from, such as the user's documents.
+        may_repeat: The required sentences of the brand, which every item may have.
     """
     results: list[CheckResult] = []
     model = MODELS_BY_KIND.get(artifact.kind)
@@ -263,6 +270,17 @@ def check_artifact(
 
     if brief is not None and artifact.kind in CONTENT_KINDS:
         results.extend(_option_checks(artifact, brief))
+
+    if artifact.kind in WITH_ITEMS:
+        if brief is not None:
+            messages = brief.given(("key_messages",)).get("key_messages", ())
+            may_repeat = (*may_repeat, *repeatable(None, brief.product_name, messages))
+        repeats = repeats_in(artifact.data, may_repeat)
+        results.append(
+            CheckResult(
+                "no_repeats", not repeats, False, "; ".join(repeat.message for repeat in repeats)
+            )
+        )
 
     if artifact.kind in (ADS_KIND, EMAIL_KIND):
         items = artifact.data.get("variants") or artifact.data.get("emails") or []

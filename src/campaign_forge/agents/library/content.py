@@ -45,6 +45,14 @@ from .common import (
 )
 
 
+def own_point(item: str) -> str:
+    """Against the same text in every item: with few facts, a model puts all of them into each."""
+    return (
+        f"Each {item} makes one point of its own and leaves out the facts that this point does "
+        "not need."
+    )
+
+
 def _limits_text(channels: list[str]) -> str:
     lines = []
     for channel in channels:
@@ -131,7 +139,8 @@ class AdCopyAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"{_limits_text(channels)}\n\n"
             f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
-            "Keep the core message consistent but adapt the format to each platform. "
+            "Keep the core message consistent but adapt the format to each platform. The two ads "
+            f"for a channel make different points. {own_point('ad')} "
             f"{product_rule('the brief and the core copy')}"
         )
 
@@ -174,6 +183,7 @@ class SocialMediaAgent(StructuredAgent):
             f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
             "vary the formats (post, reel, story, carousel, thread), keep captions under 220 "
             "characters and X posts under 280, and use at most 4 hashtags per post. "
+            f"{own_point('post')} "
             f"{product_rule('the brief and the core copy')}"
         )
 
@@ -222,6 +232,7 @@ class EmailMarketingAgent(StructuredAgent):
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "
             "under 90 characters, a body under 90 words, and a call to action. "
+            f"{own_point('email')} No body repeats another one or the core copy. "
             f"{product_rule('the brief and the core copy')}"
         )
 

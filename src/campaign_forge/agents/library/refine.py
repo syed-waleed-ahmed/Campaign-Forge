@@ -19,7 +19,7 @@ from ...domain.language import language_name
 from ...domain.refine import CHANGE_INPUT, TextChange
 from ...domain.review import PREVIOUS_DRAFT_INPUT
 from ...security.untrusted import frame_untrusted, neutralise_markers
-from ..fields import EXCLUSIONS, context_of
+from ..fields import EXCLUSIONS, OWN_POINT, context_of, may_leave_out
 from ..parts import PartEdit, without_computed
 
 #: Added to the prompt version of the writer. Raise it with every change of the words below.
@@ -51,6 +51,8 @@ class PartAnswer(BaseModel):
         edit = context_of(info).get(PART_EDIT)
         if isinstance(edit, PartEdit):
             edit.put(self.item)  # raises what is wrong with it, for the repair
+            if not may_leave_out(info) and (other := edit.repeated(self.item)):
+                raise ValueError(f"the new part says the same as {other}; {OWN_POINT}")
         return self
 
 
@@ -64,7 +66,7 @@ class ChangeRequest:
 
 
 def change_request(
-    inputs: Mapping[str, Artifact], kind: str, banned: Iterable[str]
+    inputs: Mapping[str, Artifact], kind: str, banned: Iterable[str], may_repeat: Iterable[str] = ()
 ) -> ChangeRequest | None:
     """The change that this run is for, or ``None`` if nobody asked for one."""
     if CHANGE_INPUT not in inputs or PREVIOUS_DRAFT_INPUT not in inputs:
@@ -74,7 +76,9 @@ def change_request(
     rules = f"{FACTS_RULE}{same_language(inputs)}"
     if not change.part:
         return ChangeRequest(f"{_whole_text(draft.data, change.instruction)}{rules}", None)
-    edit = PartEdit(kind, draft.data, change.part, tuple(banned), excluded(inputs))
+    edit = PartEdit(
+        kind, draft.data, change.part, tuple(banned), excluded(inputs), tuple(may_repeat)
+    )
     return ChangeRequest(f"{_one_part(edit, change.instruction)}{rules}", edit)
 
 

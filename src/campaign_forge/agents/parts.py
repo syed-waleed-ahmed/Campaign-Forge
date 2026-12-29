@@ -22,6 +22,7 @@ from .fields import (
     content_text,
     refused_words,
 )
+from .repeats import repeats_in
 from .schemas import (
     ADS_KIND,
     EMAIL_KIND,
@@ -121,6 +122,8 @@ class PartEdit:
     banned: tuple[str, ...] = ()
     #: What the brief rules out.
     excluded: tuple[str, ...] = ()
+    #: Sentences that belong into every item (see :func:`.repeats.repeats_in`).
+    may_repeat: tuple[str, ...] = ()
 
     @property
     def old(self) -> Any:
@@ -141,6 +144,22 @@ class PartEdit:
             places = [p for p in parts_of(self.kind, self.data) if "." in p and p != self.part]
             texts = [part_at(self.data, p) for p in places]
         return [text for text in texts if text and isinstance(text, str)]
+
+    def repeated(self, new: Any) -> str | None:
+        """What the item of this part would say again with ``new``, such as "email 1".
+
+        ``None`` also if it said the same as another one before: that is no fault of ``new``.
+        """
+        return None if self._same_as(self.data) else self._same_as(self._with(self.merged(new)))
+
+    def _same_as(self, data: Mapping[str, Any]) -> str | None:
+        item = ".".join(self.part.split(".")[:2])
+        for repeat in repeats_in(data, self.may_repeat):
+            if f"{repeat.path}.".startswith(f"{item}."):
+                return repeat.earlier
+            if f"{repeat.earlier_path}.".startswith(f"{item}."):
+                return repeat.item
+        return None
 
     def shape(self) -> Any:
         """What a model has to return for this part: its fields, with the text left out."""

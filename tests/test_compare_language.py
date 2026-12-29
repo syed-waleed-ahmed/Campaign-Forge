@@ -24,6 +24,14 @@ _ITALIAN = (
     "Resi gratuiti per 30 giorni. Solo per oggi la trovi nel nostro negozio."
 )
 _ENGLISH = "This is the bottle that keeps your water cold for the whole day, and you can repair it."
+_OTHER_ITALIAN = (
+    "Puoi ripararla da solo, perch\u00e9 un tappo nuovo costa 4 euro.",
+    "Se non ti piace, la rimandi indietro e non paghi niente.",
+)
+_OTHER_ENGLISH = (
+    "A new lid costs 4 euros, and you put it on yourself.",
+    "If you do not like it, you can send it back and pay nothing.",
+)
 Answer = Callable[[CompletionRequest], str]
 
 
@@ -39,8 +47,9 @@ def _model(request: CompletionRequest) -> str:
     if "emails" in answer:
         prompt = "\n".join(message.content for message in request.messages)
         named = "in Italian, the way" in prompt
-        for email in answer["emails"]:
-            email["body"] = _ITALIAN if named else _ENGLISH
+        bodies = (_ITALIAN, *_OTHER_ITALIAN) if named else (_ENGLISH, *_OTHER_ENGLISH)
+        for email, body in zip(answer["emails"], bodies, strict=True):
+            email["body"] = body
             email["subject"] = "Che cosa ti porti in treno?" if named else "What you take with you"
             email["preview_text"] = (
                 "\u00c8 per te e per chi va in bici" if named else "It is for you"

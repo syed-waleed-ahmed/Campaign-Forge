@@ -349,7 +349,8 @@ class NoteInfo(BaseModel):
         "`figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact "
         'has a newer value. `property`: an absolute property, such as "leak-proof", that neither '
         "the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. "
-        "`brand`: a banned term."
+        "`brand`: a banned term. `repeat`: an email, ad, post, benefit, answer or bullet that "
+        "says the same as an earlier one."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")

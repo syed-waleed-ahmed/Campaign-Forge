@@ -31,6 +31,7 @@ from ..fields import (
     left_out_markdown,
     may_leave_out,
     prose,
+    repeat_problems,
 )
 
 CORE_COPY_KIND = "content.core_copy@1"
@@ -153,15 +154,21 @@ class AdPack(BaseModel):
             for v in self.variants
         ]
         kept = [v for v, problems in found if not problems]
-        if len(kept) < len(self.variants):
+        repeated = repeat_problems(self, info)
+        if len(kept) < len(self.variants) or repeated:
             if not may_leave_out(info) or len(kept) < MIN_ADS:
                 too_long = any(v.over("hard") for v in self.variants)
                 raise FieldProblems(
                     ("shorten these fields: " if too_long else "rewrite these ads: ")
                     + "; ".join(
-                        f"variant {number} ({v.platform}) {problem}"
-                        for number, (v, problems) in enumerate(found, 1)
-                        for problem in problems
+                        [
+                            *(
+                                f"variant {number} ({v.platform}) {problem}"
+                                for number, (v, problems) in enumerate(found, 1)
+                                for problem in problems
+                            ),
+                            *repeated,
+                        ]
                     ),
                     item_places("variants", self.variants, info, lambda v: v.over("hard")),
                 )
@@ -253,11 +260,17 @@ class SocialCalendar(BaseModel):
         if duration := context_of(info).get("duration_weeks"):
             self.weeks = calendar_weeks(duration)
         refused = [(p, problem) for p in self.posts if (problem := self._problem(p, info))]
-        if refused:
+        repeated = repeat_problems(self, info)
+        if refused or repeated:
             kept = [p for p in self.posts if not self._problem(p, info)]
             if not may_leave_out(info) or len(kept) < MIN_POSTS:
                 raise FieldProblems(
-                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused),
+                    "; ".join(
+                        [
+                            *(f"post on day {p.day} for {p.platform} {why}" for p, why in refused),
+                            *repeated,
+                        ]
+                    ),
                     item_places(
                         "posts",
                         self.posts,

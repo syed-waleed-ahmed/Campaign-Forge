@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from itertools import product as pairs
 
 from ...agents.schemas import ad_channels, calendar_weeks, last_send_day
 from ...providers.base import CompletionRequest
@@ -32,12 +33,13 @@ def _copy(request: CompletionRequest) -> str:
 def _ads(request: CompletionRequest) -> str:
     product = product_of(request)
     variants = []
-    for channel in ad_channels(channels_of(request)) * 2:
+    points = ("is built for every day. Try it now.", "is made to last. See it in the shop.")
+    for point, channel in pairs(points, ad_channels(channels_of(request))):
         variants.append(
             {
                 "platform": channel,
                 "headline": f"Meet {product}"[:30],
-                "primary_text": f"{product} is built for every day. Try it now."[:120],
+                "primary_text": f"{product} {point}"[:120],
                 "description": "Made to last."[:90],
                 "call_to_action": "Shop now",
             }
@@ -72,13 +74,13 @@ def _email(request: CompletionRequest) -> str:
             "purpose": purpose,
             "subject": f"{subject} {product}"[:58],
             "preview_text": "A quick note from the team.",
-            "body": f"Here is why {product} is worth a look.",
+            "body": body,
             "call_to_action": "Learn more",
         }
-        for day, purpose, subject in (
-            (0, "Introduce", "Meet"),
-            (3, "Educate", "How to use"),
-            (7, "Convert", "Time to try"),
+        for day, purpose, subject, body in (
+            (0, "Introduce", "Meet", f"Here is why {product} is worth a look."),
+            (3, "Educate", "How to use", f"Three ways to use {product} on an ordinary day."),
+            (7, "Convert", "Time to try", f"This is a good week to try {product}."),
         )
     ]
     return json.dumps({"name": f"{product} launch sequence", "emails": emails})

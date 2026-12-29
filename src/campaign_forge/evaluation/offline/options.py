@@ -1,8 +1,9 @@
 """How the offline writers follow the optional fields of a brief (ADR-058).
 
 They have texts in English only. For another language they say so in place of the text, so
-that nobody takes an English text for a German one. They leave out what the brief rules out,
-and the core copy repeats the key messages.
+that nobody takes an English text for a German one, each with a number, because no two emails
+may say the same. They leave out what the brief rules out, and the core copy repeats the key
+messages.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from itertools import count
 from typing import Any
 
 from ...domain.brief import OPTION_LABELS
@@ -51,11 +53,12 @@ def follow_options(responder: Responder) -> Responder:
         foreign = bool(language) and not language.startswith("English")
         if not foreign and not excluded:
             return answer
-        short = f"({language} text)"
-        stand_in = f"{product_of(request)} {short}"
+        product, numbers = product_of(request), count(1)
 
         def write(text: str) -> str:
             if foreign and " " in text and not text.startswith("["):
+                short = f"({language} text {next(numbers)})"
+                stand_in = f"{product} {short}"
                 room = max(len(text), 24)  # every field has room for as much
                 text = stand_in if len(stand_in) <= room else short[:room]
             for phrase in excluded:
@@ -67,7 +70,7 @@ def follow_options(responder: Responder) -> Responder:
             return json.dumps(_rewritten(json.loads(answer), write))
         except json.JSONDecodeError:  # a section of an article is plain text
             words = len(answer.split())
-            return write(answer) if not foreign else " ".join([stand_in] * words)
+            return write(answer) if not foreign else f"{product} ({language} text) " * words
 
     return respond
 

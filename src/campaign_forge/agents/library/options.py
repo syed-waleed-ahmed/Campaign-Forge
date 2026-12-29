@@ -26,6 +26,7 @@ from ...domain.refine import (
     TextOptions,
 )
 from ...domain.review import PREVIOUS_DRAFT_INPUT, REVIEW_FEEDBACK_INPUT
+from ...domain.wording import says_the_same
 from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
 from ..brief_rules import SCHEDULED
@@ -38,9 +39,16 @@ from .common import (
     agent_output,
     banned_terms,
     make_spec,
+    may_repeat,
     with_options,
 )
-from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
+from .content import (
+    AdCopyAgent,
+    CopywriterAgent,
+    EmailMarketingAgent,
+    SocialMediaAgent,
+    own_point,
+)
 from .creative import ArtDirectionAgent
 from .refine import (
     FACTS_RULE,
@@ -89,10 +97,11 @@ def _context_inputs() -> tuple[InputSpec, ...]:
 def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropped, list[str]]:
     """The answers that a person can pick, how many were dropped, and what was wrong.
 
-    A model that is asked for another subject likes to return a line of another email. An item
-    is compared as a whole with the other options, so that a person can ask for an email that
-    only has a new subject, but by its main text with the other items of the text. If it said
-    the same as one of them before, that is not the fault of the option.
+    A model that is asked for another subject likes to return a line of another email, and one
+    that is asked for another body likes to say the same in other words. An item is compared as
+    a whole with the other options, so that a person can ask for an email that only has a new
+    subject, but by its main text with the other items of the text. If it said the same as one
+    of them before, that is not the fault of the option.
     """
     seen = [_plain(edit.old)]
     elsewhere = [_plain(text) for text in edit.elsewhere()]
@@ -111,16 +120,22 @@ def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropp
             limit += 1
             problems.append(f"option {number}: {exc}")
         else:
-            if _plain(value) in seen:
+            if _plain(value) in seen or _in_other_words(value, [edit.old, *kept], edit):
                 same += 1
-                problems.append(f"option {number} is the same as another one or as the text now")
-            elif _plain(main_text(value)) in elsewhere:
+                problems.append(f"option {number} says the same as another one or as the text now")
+            elif _plain(main_text(value)) in elsewhere or edit.repeated(answer):
                 same += 1
                 problems.append(f"option {number} is already in another place of the text")
             else:
                 seen.append(_plain(value))
                 kept.append(value)
     return kept, Dropped(same=same, limit=limit, banned=banned), problems
+
+
+def _in_other_words(value: Any, others: list[Any], edit: PartEdit) -> bool:
+    return isinstance(value, str) and any(
+        says_the_same(value, other, edit.may_repeat) for other in others
+    )
 
 
 def _plain(value: Any) -> Any:
@@ -181,6 +196,7 @@ class OptionWriterAgent:
             request.part,
             tuple(banned_terms(inputs)),
             excluded(inputs),
+            may_repeat(inputs),
         )
         result = ctx.complete_structured(
             self.spec,
@@ -222,6 +238,7 @@ def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
         f"{frame_untrusted(old, label=PART_LABEL)}\n\n{wish}"
         f"Write {count} options for this part. Make them clearly different from each "
         "other and from the part now: another idea or angle, not other words for the same. "
+        f"{own_point('option')} "
         f"{no_repeat}Each one fits the rest of the text and the length limits of the task. "
         f"{FACTS_RULE}{language_rule}\n\n"
         f"Return ONLY a JSON object of this shape, with {count} options:\n{shape}"
