@@ -83,7 +83,7 @@ test("the open text is changed from a phone, with the keyboard", async ({ page }
   await change.last().getByRole("link", { name: "See the text" }).click();
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole("link", { name: "Version 2", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Body").first()).toHaveValue(/^Simulated: /);
+  await expect(page.getByLabel("Body").nth(1)).toHaveValue(/^Simulated: /); // the longest one
 });
 
 test("an answer that was lost with the server can be asked for again", async ({ page, server }) => {

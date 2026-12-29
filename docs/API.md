@@ -252,6 +252,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Limit | Setting | Default | When exceeded |
 | --- | --- | --- | --- |
 | Requests per minute, per key | `CF_API_RATE_LIMIT` | 120 | 429 with `Retry-After` |
+| Requests per minute of the web app, per user | five times `CF_API_RATE_LIMIT` | 600 | 429 with `Retry-After` |
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Run starts per minute, per key (start, resume, approve) | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |

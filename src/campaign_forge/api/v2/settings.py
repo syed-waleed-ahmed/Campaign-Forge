@@ -16,6 +16,7 @@ from ...domain.scope import Scope
 from ...services import Platform
 from ...services.installation import Installation, ProviderUse
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
+from ..gate import REQUESTS_OF_A_PAGE
 
 
 class ProviderUseInfo(BaseModel):
@@ -57,7 +58,8 @@ class CallLimits(BaseModel):
 
 
 class ServerLimits(BaseModel):
-    requests_per_minute: int
+    requests_per_minute: int = Field(description="With one API key.")
+    browser_requests_per_minute: int = Field(description="Of one user of the web app.")
     run_starts_per_minute: int
     max_active_runs: int
 
@@ -122,6 +124,7 @@ def _settings(platform: Platform, found: Installation, scope: Scope) -> Settings
         ),
         server_limits=ServerLimits(
             requests_per_minute=settings.api_rate_limit,
+            browser_requests_per_minute=settings.api_rate_limit * REQUESTS_OF_A_PAGE,
             run_starts_per_minute=settings.api_run_limit,
             max_active_runs=settings.api_max_active_runs,
         ),

@@ -317,6 +317,7 @@ def test_the_settings_say_what_is_used_and_never_show_a_key(tmp_path: Path) -> N
         assert secret not in text and secret[-6:] not in text and secret[4:12] not in text
     assert shown["call_limits"]["max_retries"] == 4
     assert shown["server_limits"]["requests_per_minute"] == 1000
+    assert shown["server_limits"]["browser_requests_per_minute"] == 5000
     full = next(b for b in shown["budgets"] if b["workflow"] == "Full campaign")
     assert full["max_llm_calls"] > 0 and full["max_total_tokens"] > 0
     assert shown["problems"] == [] and shown["free_only"]

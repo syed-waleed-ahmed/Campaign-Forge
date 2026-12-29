@@ -33,7 +33,12 @@ const SETTINGS: Settings = {
   ],
   research_tools: ["wikipedia_search"],
   call_limits: { max_tokens: 800, max_retries: 4, request_timeout_s: 60 },
-  server_limits: { requests_per_minute: 120, run_starts_per_minute: 10, max_active_runs: 4 },
+  server_limits: {
+    requests_per_minute: 120,
+    browser_requests_per_minute: 600,
+    run_starts_per_minute: 10,
+    max_active_runs: 4,
+  },
   budgets: [
     {
       workflow: "Full campaign",

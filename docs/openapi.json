@@ -23255,7 +23255,13 @@
         "properties": {
           "requests_per_minute": {
             "type": "integer",
-            "title": "Requests Per Minute"
+            "title": "Requests Per Minute",
+            "description": "With one API key."
+          },
+          "browser_requests_per_minute": {
+            "type": "integer",
+            "title": "Browser Requests Per Minute",
+            "description": "Of one user of the web app."
           },
           "run_starts_per_minute": {
             "type": "integer",
@@ -23269,6 +23275,7 @@
         "type": "object",
         "required": [
           "requests_per_minute",
+          "browser_requests_per_minute",
           "run_starts_per_minute",
           "max_active_runs"
         ],
