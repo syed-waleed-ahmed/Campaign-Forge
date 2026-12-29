@@ -6,8 +6,9 @@ import { join, resolve } from "node:path";
 import { test as base, expect } from "@playwright/test";
 
 const SOURCE = resolve(import.meta.dirname, "../../src");
-/** The same key as in server.py. */
+/** The same values as in server.py. */
 export const KEY = "browser-test-key-0123456789";
+export const WEBHOOK_KEY = "the secret of the browser tests!";
 
 /** A server of its own for every test, which the test can stop and start again. */
 export class Server {
@@ -15,14 +16,18 @@ export class Server {
   private readonly folder = mkdtempSync(join(tmpdir(), "campaign-forge-web-"));
   private process: ChildProcess | undefined;
 
-  constructor(private readonly port: number) {
+  constructor(
+    private readonly port: number,
+    private readonly webhook: string | null,
+  ) {
     this.url = `http://127.0.0.1:${port}`;
   }
 
   async start(): Promise<void> {
+    const settings = [String(this.port), this.folder, ...(this.webhook ? [this.webhook] : [])];
     const child = spawn(
       process.env["CF_PYTHON"] ?? "python",
-      [join(import.meta.dirname, "server.py"), String(this.port), this.folder],
+      [join(import.meta.dirname, "server.py"), ...settings],
       { stdio: "inherit", env: { ...process.env, PYTHONPATH: SOURCE } },
     );
     this.process = child;
@@ -74,7 +79,9 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{ server: Server; blocked: string[] }>({
+export const test = base.extend<{ server: Server; webhook: string | null; blocked: string[] }>({
+  /** Where the server sends approved texts. */
+  webhook: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -87,9 +94,8 @@ export const test = base.extend<{ server: Server; blocked: string[] }>({
     },
     { auto: true },
   ],
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the names of the fixtures
-  server: async ({}, provide) => {
-    const server = new Server(await freePort());
+  server: async ({ webhook }, provide) => {
+    const server = new Server(await freePort(), webhook);
     try {
       await server.start();
       await provide(server);

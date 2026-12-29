@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { type Campaign, type Content, type ContentSummary, type Note, api } from "../api/client";
 import { keys, useComparison, useContent, useVersions } from "../api/queries";
 import { ComparePicker, CompareView } from "../components/CompareView";
@@ -8,10 +8,13 @@ import { type Draft, Editor } from "../components/editor/Editor";
 import { focusOn } from "../components/editor/form";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { SendToWebhook } from "../components/SendToWebhook";
+import { TextReview } from "../components/TextReview";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
 import { Versions } from "../components/Versions";
 import { useCheck } from "../lib/check";
 import { FORMS, placeLabel } from "../lib/forms";
+import { useNews } from "../lib/news";
 import { useCurrentCampaign } from "./Campaign";
 
 export function ContentPage() {
@@ -64,6 +67,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
     (notes: Note[]) =>
       hear(`To check: ${notes.map((note) => `${label(note.path)}: ${note.quote}`).join("; ")}`),
   );
+  useNamedField(form !== undefined && content.data !== undefined);
 
   let text = <Loading what="the text" />;
   if (content.error) {
@@ -167,12 +171,23 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
                 {check.failed && (
                   <p role="status">What to check is not up to date. {check.failed}</p>
                 )}
-                {/* What can be done with the whole text, such as other versions of it to choose
-                    from, has its place here. */}
               </>
             ) : (
               <Notes notes={content.data.notes} label={label} />
             ))}
+          {compared === null && content.data && (
+            <TextReview campaign={campaign.id} content={content.data} unsaved={draft !== null} />
+          )}
+          {compared === null && content.data && content.data.review !== null && (
+            <SendToWebhook
+              campaign={campaign.id}
+              item={item.id}
+              version={content.data.version.number}
+              approved={content.data.review === "approved" && !content.data.outdated}
+            />
+          )}
+          {/* What can be done with the whole text, such as other versions of it to choose from,
+              has its place here. */}
           {versions.data && <Versions versions={versions.data} shown={shown} />}
           {versions.error && (
             <Problem
@@ -191,16 +206,17 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
 }
 
 /**
- * Says what has just happened to someone who does not see it. If the button that did it is
- * gone, the focus goes to the heading and not back to the top of the page.
+ * Opens the text at the field that the address names, such as `#emails.1.body`: where the launch
+ * check or the fact sheet has found something. Once, and not again after a save.
  */
-function useNews() {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [news, tell] = useState("");
+function useNamedField(ready: boolean) {
+  const { hash, key } = useLocation();
+  const opened = useRef("");
   useEffect(() => {
-    if (news && document.activeElement === document.body) heading.current?.focus();
-  }, [news]);
-  return { heading, news, tell };
+    if (!ready || !hash || opened.current === key) return;
+    opened.current = key;
+    focusOn(hash.slice(1));
+  }, [ready, hash, key]);
 }
 
 /** The number of a version in the address, if there is such a version. */
@@ -228,6 +244,7 @@ function useStoreContent(campaign: string) {
                   origin,
                   simulated,
                   outdated: content.outdated,
+                  review: content.review,
                   updated_at: created_at,
                 }
               : item,

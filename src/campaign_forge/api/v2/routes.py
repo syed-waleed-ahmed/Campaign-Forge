@@ -19,7 +19,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import progress
+from . import facts, launch, progress
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -189,6 +189,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             workflow=body.workflow,
             brief=body.brief,
             skip_steps=None if body.skip_steps is None else tuple(dict.fromkeys(body.skip_steps)),
+            dates=body.dates,
         )
         return detail(scope, campaign_id)
 
@@ -364,6 +365,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    facts.add_routes(router, platform, caller)
+    launch.add_routes(router, platform, caller)
     progress.add_routes(router, platform, caller)
     add_webhook_routes(router, platform, caller)
     return router

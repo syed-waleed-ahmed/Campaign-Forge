@@ -119,7 +119,7 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 | `allowed_tools` | Tool allowlist; the run context refuses any other tool |
 | `model_class`, `provider` | `small`, `standard` or `strong`, and an optional preferred provider |
 | `limits` | `max_tokens`, `max_calls`, `timeout_s`, `max_repairs` |
-| `rubric` | The criteria of a good result (scored only with `CF_CRITIC=scores`, ADR-059) |
+| `rubric` | The criteria of a good result, for the catalog. The critic asks its own questions (ADR-059) |
 
 Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in the run. New agents register with the `AgentRegistry`, directly or through the `campaign_forge.agents` entry-point group, so another package can add agents without touching the engine.
 
@@ -141,6 +141,18 @@ flowchart LR
     V -->|"edit or restore,<br/>based on the newest version"| V
     V --> X["Export<br/>newest versions"]
 ```
+
+**Facts and approval.** A campaign has a fact sheet that only a person writes (ADR-048). Code compares it, together with the figures in the brief and the campaign dates, with the texts:
+
+| Part | What it does |
+| --- | --- |
+| `evaluation/figures.py` | Finds prices, percentages, ratings, dates and large counts in a text, and reads them as values |
+| `evaluation/facts.py` | Says which of them nothing backs, and which are an older value of a fact |
+| `evaluation/rewrite.py` | Writes a new value in the notation of the text |
+| `evaluation/placeholders.py` | Finds gaps such as `[City]`, `{first_name}` or "TBD" |
+| `evaluation/launch.py` | The launch check: eight rules over all texts of a campaign |
+
+Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
 ## Orchestration engine
 
@@ -173,7 +185,7 @@ The engine keeps these rules:
 1. **Ready-set scheduling.** A step runs when every step it depends on has finished. Independent ready steps run in parallel, up to `max_parallel`.
 2. **Failure isolation.** A failed step skips only the steps that need its output. The run keeps the finished artifacts as partial results, and fails only if a required step failed.
 3. **Bounded loops.** A thread-safe `Budget` counts calls, tokens, tool calls, time, revisions and repairs. `llm_calls` counts every admitted call, including one the provider then refuses.
-4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score.
+4. **Review.** A revision gets the critic's notes and, as `previous_draft`, the version they are about. The version with the best score is kept, so a revision never makes a step worse. If that score is still below the threshold after `max_revisions`, the step is accepted with a note, and keeps its score. If the critic gives no usable answer, the step keeps the text without a score and says that it was not reviewed (ADR-059).
 5. **Pause, do not lose.** A quota error, a rate limit that outlasts its retries, or an exhausted budget pauses the run. The affected step returns to pending, finished steps stay done, and the record holds a `resume_after` hint. A resume gets a fresh budget.
 6. **Approval gates.** A step marked `approval` waits for a person, who can approve or edit its output, or reject it, which cancels the run. Other branches carry on meanwhile.
 7. **Cooperative cancellation.** A token is checked before each step and each provider call. Requests in flight are bounded by the request timeout. A step that exceeds its own timeout is abandoned: its token is set, and its thread ends at its next model call.
@@ -240,12 +252,12 @@ flowchart LR
     PF --> NET[("HTTPS")]
 ```
 
-- **One protocol, one implementation, many profiles** (ADR-003). A profile holds a vendor's base URL, the name of its key variable, its models per class, its JSON-mode support, its output caps and its free-tier eligibility.
+- **One protocol, one implementation, many profiles** (ADR-003). A profile holds a vendor's base URL, the name of its key variable, its models per class, its JSON-mode support, its output caps, the tokens that a model may spend on reasoning on top of its answer, and its free-tier eligibility.
 - **Normalised errors.**
   - `RateLimitedError`, `ProviderTimeoutError` and `ProviderUnavailableError` are retried a bounded number of times, with exponential backoff that honours `Retry-After`. If that does not help, a fallback that is listed in `CF_FALLBACK_PROVIDERS` answers (ADR-047).
   - `QuotaExhaustedError` (a daily or monthly limit) is not retried. A listed fallback answers, or the run pauses.
   - `ProviderAuthError` and `ProviderBadRequestError` fail at once.
-  - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
+  - `TruncatedResponseError` (cut off at the token limit) and `InvalidJsonError` (kept back by the provider) are asked for once more, in fewer words and with more room. If that fails too, and after `EmptyResponseError` and `ContentFilteredError`, the step fails with a message that says what to change. A cut-off answer is never saved as if it were complete.
 - **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem. Groq and Gemini also enforce the JSON Schema of the contract while the model writes; if one refuses a schema, the request goes out in plain JSON mode (ADR-060).
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
 - **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
@@ -284,6 +296,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
 | `CampaignStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
+| `FactStore`, `ReviewStore`, `ActivityStore` | Facts, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 
 The database is in SQLite's write-ahead mode. A process has one connection for writing and one for reading, so reading never waits for a write of this or another process. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
 
@@ -303,7 +316,7 @@ The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md)
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the run, and the texts, each with a form, its versions, a comparison and an export. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, and the launch check. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
 ## The 1.x pipeline

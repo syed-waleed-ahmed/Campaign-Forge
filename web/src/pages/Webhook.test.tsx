@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queries";
 import type { Delivery, Webhook } from "../api/webhook";
 import { SendToWebhook } from "../components/SendToWebhook";
+import { TEXT, open, serve } from "../test-campaign";
 import { WebhookPage } from "./Webhook";
 
 const WEBHOOK: Webhook = { host: "hooks.test", problem: null, on_approval: false };
@@ -134,4 +135,36 @@ it("says why nothing is sent although a webhook is set up", async () => {
   webhook = { host: null, problem: "CF_WEBHOOK_URL must start with https://.", on_approval: true };
   show(<WebhookPage />);
   await screen.findByText("CF_WEBHOOK_URL must start with https://.");
+});
+
+it("shows at once that an approval has sent the text", async () => {
+  const text = "/campaigns/cmp-1/content/itm-1";
+  const list = "GET /webhook/deliveries?campaign_id=cmp-1&content_id=itm-1";
+  const approved = { ...TEXT, review: "approved", approved_at: "2026-07-02T10:00:00Z" };
+  const server = serve({
+    "GET /webhook": [200, { ...WEBHOOK, on_approval: true }],
+    [list]: [200, { items: [], next_before: null }],
+    [`POST ${text}/approval`]: [200, approved],
+  });
+  const user = open("content/itm-1");
+  await screen.findByText("Approve version 2 to send it.");
+  server.answers[list] = [200, { items: [DELIVERY], next_before: null }];
+  server.answers[`GET ${text}?version=2`] = [200, approved];
+  await user.click(screen.getByRole("button", { name: "Approve version 2" }));
+  await screen.findByText("Delivered");
+  screen.getByRole("button", { name: "Send version 2 again" });
+});
+
+it("sends no text that was approved for an older brief", async () => {
+  serve({
+    "GET /webhook": [200, WEBHOOK],
+    "GET /webhook/deliveries?campaign_id=cmp-1&content_id=itm-1": [200, { items: [], next_before: null }],
+    "GET /campaigns/cmp-1/content/itm-1?version=2": [
+      200,
+      { ...TEXT, review: "approved", outdated: true },
+    ],
+  });
+  open("content/itm-1");
+  await screen.findByText("Approve version 2 to send it.");
+  expect(screen.queryByRole("button", { name: "Send version 2" })).toBeNull();
 });

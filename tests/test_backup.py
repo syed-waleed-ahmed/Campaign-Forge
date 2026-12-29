@@ -40,6 +40,10 @@ BRIEF = BriefDraft(
 #: With a character that JSON writes in another way.
 KEY = 'signing"key-0123456789'
 SAVED = "20261229-101500_ecosip.md"
+#: Of the first migration, without the id and the organization.
+COLUMNS = (
+    "user_id, name, workflow, status, brief_json, skip_steps_json, revision, created_at, updated_at"
+)
 
 
 def _settings(folder: Path, **values: Any) -> Settings:
@@ -170,7 +174,7 @@ def test_locks_of_runs_stay_where_they_are(full: Settings, tmp_path: Path) -> No
     assert lock is not None and [path.name for path in folder.iterdir()] == ["run-1.lock"]
     _backup(full, tmp_path / "all.zip")
     with zipfile.ZipFile(tmp_path / "all.zip") as archive:
-        assert not [name for name in archive.namelist() if "run-1" in name or "running" in name]
+        assert not [name for name in archive.namelist() if ".lock" in name or "running" in name]
     with pytest.raises(ConflictError, match="in use. Stop the server"):
         restore_backup(full, tmp_path / "all.zip", replace=True)
     assert folder.is_dir()
@@ -224,9 +228,8 @@ def test_a_backup_shows_one_moment_while_others_write(full: Settings, tmp_path: 
                 conn.execute("BEGIN IMMEDIATE")
                 for half in ("a", "b"):
                     conn.execute(
-                        "INSERT INTO campaigns SELECT ?, 'pairs', user_id, name, workflow, status, "
-                        "brief_json, skip_steps_json, revision, created_at, updated_at "
-                        "FROM campaigns WHERE org_id = 'local'",
+                        f"INSERT INTO campaigns (id, org_id, {COLUMNS}) "
+                        f"SELECT ?, 'pairs', {COLUMNS} FROM campaigns WHERE org_id = 'local'",
                         (f"cmp-{written}{half}",),
                     )
                 conn.execute("COMMIT")
@@ -425,15 +428,18 @@ def test_a_backup_without_some_migrations_is_upgraded_when_it_is_opened(tmp_path
     """Such as one from a program that had number 7 before it had the numbers in between."""
     old = _settings(tmp_path / "old")
     some = tuple(migration for migration in MIGRATIONS if migration.number in (1, 7))
-    with closing(Database(old.memory_db, migrations=some)) as database:
-        campaign = CampaignStore(database).create(
-            ME, name="Summer", workflow="email-sequence", brief=BRIEF
+    values = (ME.user_id, "Summer", "email-sequence", "active", BRIEF.model_dump_json(), "[]", 1)
+    with closing(Database(old.memory_db, migrations=some)) as database, database.write() as conn:
+        conn.execute(
+            f"INSERT INTO campaigns (id, org_id, {COLUMNS}) VALUES ('cmp-1', ?{', ?' * 9})",
+            (ME.org_id, *values, "2026-12-29T10:00:00Z", "2026-12-29T10:00:00Z"),
         )
     _backup(old, tmp_path / "all.zip")
     new = _settings(tmp_path / "new")
     restore_backup(new, tmp_path / "all.zip")
     with closing(Database(new.memory_db)) as database:
-        assert CampaignStore(database).get(ME, campaign.id) == campaign
+        campaign = CampaignStore(database).get(ME, "cmp-1")
+        assert (campaign.name, campaign.brief) == ("Summer", BRIEF)
         with database.read() as conn:
             assert applied_to(conn) == {migration.number for migration in MIGRATIONS}
     assert list(new.memory_db.parent.glob("*.bak"))

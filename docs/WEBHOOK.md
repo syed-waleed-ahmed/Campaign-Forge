@@ -96,7 +96,7 @@ n8n answers before the check runs. "Delivered" therefore means that n8n has the 
 | Any other answer | The delivery has failed, because the same request would fail again |
 | A redirect | It is not followed, and the delivery has failed |
 | The host has a private address and is not allowed | Nothing is sent, and the delivery has failed |
-| The approval was taken back in the meantime | Nothing is sent |
+| The approval was taken back, or the brief has changed since it was given | Nothing is sent. Approve the text again if it is still right. |
 | The server was stopped | It goes on after the next start. What waited for more than a day is not sent. |
 
 - **Send again** on the page **Webhook**, or `POST /api/v2/webhook/deliveries/{id}/repeat`, starts anew. A failed delivery keeps its `webhook-id`. One that was delivered gets a new one, so that the receiver does not take it for a repeat.

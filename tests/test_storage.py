@@ -496,7 +496,7 @@ def test_the_table_knows_the_brief_of_every_newest_text(store: CampaignStore) ->
     (row,) = store.page(ME, limit=10).rows
     assert row.run is not None
     first = campaign.brief.digest()
-    assert (row.items, row.run.status) == ((("email", first),), "completed")
+    assert (row.items, row.run.status) == ((("email", (first,)),), "completed")
     assert row.briefs == {first: campaign.brief}
     changed = BriefDraft(product_name="EcoSip 2", channels=["email"])
     store.update(
@@ -511,11 +511,11 @@ def test_the_table_knows_the_brief_of_every_newest_text(store: CampaignStore) ->
     # An edit of the old text still answers the old brief; what a new run writes does not.
     source = store.version(ME, item)
     store.add_version(ME, item, _text("2"), base=1, origin=VersionOrigin.EDITED, source=source)
-    assert store.page(ME, limit=10).rows[0].items == (("email", first),)
+    assert store.page(ME, limit=10).rows[0].items == (("email", (first,)),)
     _generated(store, store.get(ME, campaign.id), _text("3"), "run-2")
     (row,) = store.page(ME, limit=10).rows
     second = changed.digest()
-    assert row.items == (("email", second),)
+    assert row.items == (("email", (second,)),)
     assert row.briefs == {first: campaign.brief, second: changed}
 
 

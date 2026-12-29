@@ -34,8 +34,11 @@ from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import CampaignStore, Database, DeliveryStore, SessionStore, WorkflowStore
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .facts import FactService
+from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
+from .reviews import ReviewService
 from .runs import RunService
 from .sessions import SessionService
 from .webhooks import ApprovedText, WebhookService
@@ -117,9 +120,15 @@ class Platform:
             locks=RunLocks.beside(settings.memory_db),
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
-        self.sessions = SessionService(SessionStore(self._database))
+        campaigns = self._campaign_store = CampaignStore(self._database)
+        self.reviews = ReviewService(self._database)
+        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.facts = FactService(self.campaigns, self.reviews)
         self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
+        self.launch = LaunchService(
+            self.campaigns, campaigns, self.reviews, on_approval=self.webhooks.approved
+        )
+        self.sessions = SessionService(SessionStore(self._database))
 
     @property
     def simulated(self) -> bool:
@@ -128,9 +137,12 @@ class Platform:
     def _approved_text(
         self, scope: Scope, campaign_id: str, item_id: str, version: int
     ) -> ApprovedText | None:
-        """Texts cannot be approved yet, so there is none to send."""
-        self.campaigns.content(scope, campaign_id, item_id, version)
-        return None
+        """A version that a person approved for the brief as it is now, for the webhook."""
+        text = self.campaigns.content(scope, campaign_id, item_id, version)
+        if text.approval is None or text.outdated:
+            return None
+        name = self._campaign_store.get(scope, campaign_id).name
+        return ApprovedText(name, text, text.approval.approved_at)
 
     # ------------------------------------------------------------------ #
     # Agents

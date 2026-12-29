@@ -121,7 +121,11 @@ class EmptyResponseError(UnusableResponseError):
 
 
 class TruncatedResponseError(UnusableResponseError):
-    """The response was cut off at the token limit (``finish_reason == "length"``)."""
+    """The response was cut off at the token limit."""
+
+
+class InvalidJsonError(UnusableResponseError):
+    """The provider kept back an answer in JSON mode, because it was not valid JSON."""
 
 
 class ContentFilteredError(UnusableResponseError):

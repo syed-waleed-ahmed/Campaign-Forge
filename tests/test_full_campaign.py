@@ -27,7 +27,6 @@ from campaign_forge.evaluation import (
     critical_failures,
     grounded,
     missing_sections,
-    rubric_for,
     text_of,
 )
 from campaign_forge.evaluation.offline import offline_responder
@@ -236,7 +235,6 @@ def test_helper_functions() -> None:
     )
     assert "Overview" in missing_sections("no headings")
     assert text_of({"a": ["x", {"b": "y"}], "n": 3}) == "x\ny\n"
-    assert rubric_for(CORE_COPY_KIND)[-1] == "memorability" and rubric_for("x.y@1")[0] == "on_brief"
     assert check_score([]) == 1.0
     review = ReviewResult(score=0.5, summary="s")
     assert review.issues == ()

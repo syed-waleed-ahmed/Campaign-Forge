@@ -111,6 +111,7 @@ SQLite only marks the space of a deleted row as free, and its log and its search
 | A deleted note, brand or custom workflow, a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
 | The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
 | What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief that it was started with. |
+| A value that was taken off the fact sheet | With its campaign, because the activity log keeps the old values |
 | A run in a file of its own (the default) | The file is deleted at once, but not written over |
 | What a version before this one deleted | With `memory forget`, which writes the whole file again |
 
@@ -128,7 +129,7 @@ A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) 
 
 Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off.
 
-The only step that hands a finished text to another program is the [webhook](WEBHOOK.md). It takes only a version that a person approved, and looks again right before each attempt. By default a person also asks for every delivery. `CF_WEBHOOK_ON_APPROVAL` joins the two decisions; it does not replace the approval.
+The only step that hands a finished text to another program is the [webhook](WEBHOOK.md). It takes only a version that a person approved for the current brief, and looks again right before each attempt. By default a person also asks for every delivery. `CF_WEBHOOK_ON_APPROVAL` joins the two decisions; it does not replace the approval.
 
 ## Security testing
 
@@ -138,7 +139,7 @@ The only step that hands a finished text to another program is the [webhook](WEB
 - `npm audit` checks the packages that the campaign app ships with, on every push and once a week. It leaves out the tools that only build and test it.
 - `tests/test_security_headers.py` checks the headers on every kind of answer, and sends raw requests to the real server: a false length, and a proxy that may or may not be believed. The browser tests fail when the app itself breaks its policy.
 - `tests/test_erase.py` looks for a deleted word in the bytes of every file of the database, while another program has it open.
-- `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved or whose approval was taken back.
+- `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved, whose approval was taken back, or whose brief has changed.
 - `scripts/load_test.py` is not in CI. It fills an account with 1,000 campaigns and reads while runs, people and a second process write ([DEPLOYMENT.md](DEPLOYMENT.md#load)).
 - `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:
   - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix: nothing here pins Pillow, so CI and a new install then get the fixed release without a version change.

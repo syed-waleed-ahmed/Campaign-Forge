@@ -13,7 +13,7 @@ export interface TextRef {
   item: string;
 }
 
-const DELIVERIES = ["deliveries"];
+export const DELIVERIES = ["deliveries"];
 
 /** It changes with a restart of the server only. */
 export function useWebhook() {

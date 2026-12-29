@@ -21,7 +21,7 @@ export type Session = Schemas["SessionInfo"];
 export type Version = Schemas["VersionInfo"];
 
 export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief">;
-export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps">>;
+export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps" | "dates">>;
 
 /** What a run writes: by default only what no longer fits the brief. */
 export interface Extent {

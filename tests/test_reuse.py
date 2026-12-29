@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 
@@ -437,10 +437,10 @@ def test_other_model_settings_do_not_take_over(first: RunRecord, settings: dict[
     assert _states(record)["copy"] == "pending"
 
 
-def _key(critic: Literal["checklist", "scores"] = "checklist", **settings: Any) -> str | None:
+def _key(**settings: Any) -> str | None:
     """The key of a reviewed core copy at Groq."""
     router = ProviderRouter(isolated_settings(provider="groq", groq_api_key="k" * 24, **settings))
-    registry = default_registry(critic=critic)
+    registry = default_registry()
     write = step("copy", "copywriter", review=ReviewSpec(critic="critic"))
     writer, judge = registry.spec("copywriter"), registry.spec("critic")
     return reuse_key(fingerprint(write, writer, {}, judge), writer, judge, router, {}, None)
@@ -457,8 +457,7 @@ def test_the_key_names_the_model_that_really_judges() -> None:
     assert _key() != _key(agent_overrides={"critic": AgentRoute(model=writer)})
 
 
-def test_the_way_to_judge_is_in_the_key_and_the_way_to_enforce_the_form_is_not() -> None:
-    assert _key("scores") != _key("checklist")
+def test_the_way_to_enforce_the_form_is_not_in_the_key() -> None:
     assert _key(strict_schema=False) == _key(strict_schema=True)
 
 

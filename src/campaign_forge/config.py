@@ -134,10 +134,6 @@ class Settings(BaseSettings):
     # --- Research tools -----------------------------------------------------
     research_tools: str = "wikipedia"
 
-    # --- Review -------------------------------------------------------------
-    #: How the critic judges a text: yes/no questions, or scores from 1 to 5 (ADR-059).
-    critic: Literal["checklist", "scores"] = "checklist"
-
     # --- Resilience ---------------------------------------------------------
     request_timeout: float = Field(default=60.0, gt=0.0)
     max_retries: int = Field(default=4, ge=0, le=10)

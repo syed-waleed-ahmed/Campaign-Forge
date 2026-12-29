@@ -31,7 +31,7 @@ from campaign_forge.exceptions import (
 )
 from campaign_forge.services import Platform
 from campaign_forge.services import webhooks as webhooks_module
-from campaign_forge.services.webhooks import RETRY_AFTER, ApprovedText, WebhookService
+from campaign_forge.services.webhooks import RETRY_AFTER, WebhookService
 from campaign_forge.storage import CampaignStore, Database, DeliveryStore, deliveries
 from campaign_forge.storage.database import applied_to
 from campaign_forge.storage.migrations import MIGRATIONS
@@ -100,7 +100,8 @@ def receiver() -> Iterator[Receiver]:
 class World:
     """A platform with one generated campaign, its approvals, and a clock."""
 
-    def __init__(self, folder: Path, receiver: Receiver, **values: Any) -> None:
+    def __init__(self, folder: Path, receiver: Receiver, scope: Scope = ME, **values: Any) -> None:
+        self.scope = scope
         self.settings = Settings(  # type: ignore[call-arg]
             _env_file=None,
             **{
@@ -114,10 +115,9 @@ class World:
             },
         )
         self.platform = Platform(self.settings)
-        self.approved: dict[tuple[str, int], datetime] = {}
         self.now = NOW
         campaign = self.platform.campaigns.create(
-            ME,
+            scope,
             name="Summer",
             workflow="email-sequence",
             brief=BriefDraft(
@@ -129,26 +129,38 @@ class World:
                 channels=["email"],
             ),
         )
-        self.platform.campaigns.generate(ME, campaign.id, revision=1)
+        self.platform.campaigns.generate(scope, campaign.id, revision=1)
         assert self.platform.runs.wait(60)
-        texts = self.platform.campaigns.view(ME, campaign.id).content
+        texts = self.platform.campaigns.view(scope, campaign.id).content
         (content,) = (text for text in texts if text.item.name == "email")
         self.ids = (campaign.id, content.item.id)
-        self.approve()
+        self.approved_at = self.approve()
         self.service = self.restarted()
 
     def restarted(self, settings: Settings | None = None) -> WebhookService:
         """The service as a new process has it, on the same database."""
         store = DeliveryStore(self.platform._database)
-        return WebhookService(store, settings or self.settings, self._find, clock=lambda: self.now)
+        return WebhookService(
+            store,
+            settings or self.settings,
+            self.platform._approved_text,
+            clock=lambda: self.now,
+        )
 
-    def approve(self, version: int = 1) -> None:
-        self.approved[self.ids[1], version] = NOW - timedelta(hours=1)
+    def approve(self) -> datetime:
+        content = self.platform.launch.approve(self.scope, *self.ids, version=1)
+        assert content.approval is not None
+        return content.approval.approved_at
 
-    def _find(self, scope: Scope, campaign: str, item: str, version: int) -> ApprovedText | None:
-        content = self.platform.campaigns.content(scope, campaign, item, version)
-        at = self.approved.get((item, version))
-        return ApprovedText("Summer", content, at) if at else None
+    def take_back(self) -> None:
+        self.platform.launch.withdraw(self.scope, *self.ids, version=1)
+
+    def change_brief(self, **changes: Any) -> None:
+        campaign = self.platform.campaigns.view(self.scope, self.ids[0]).campaign
+        brief = campaign.brief.model_copy(update=changes)
+        self.platform.campaigns.update(
+            self.scope, campaign.id, revision=campaign.revision, brief=brief
+        )
 
     def send(self, version: int = 1) -> Delivery:
         return self.service.send(ME, *self.ids, version)
@@ -212,7 +224,9 @@ def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None
     signature = sign(key, delivery.id, int(NOW.timestamp()), body)
     assert headers["webhook-signature"] == signature
     message = json.loads(body)
-    assert (message["type"], message["timestamp"]) == ("text.approved", "2026-12-29T09:00:00+00:00")
+    assert message["type"] == "text.approved"
+    assert datetime.fromisoformat(message["timestamp"]) == world.approved_at
+    assert message["timestamp"].endswith("+00:00")
     data = message["data"]
     assert (data["campaign_id"], data["content_id"]) == world.ids
     assert (data["campaign_name"], data["title"], data["version"]) == (
@@ -231,7 +245,7 @@ def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None
 
 
 def test_only_a_text_that_a_person_approved_is_sent(world: World, receiver: Receiver) -> None:
-    world.approved.clear()
+    world.take_back()
     with pytest.raises(ConflictError, match="Version 1 is not approved"):
         world.send()
     world.approve()
@@ -240,14 +254,30 @@ def test_only_a_text_that_a_person_approved_is_sent(world: World, receiver: Rece
     with pytest.raises(NotFoundError):
         world.service.send(OTHER, *world.ids, 1)
     world.send()
-    world.approved.clear()  # taken back before it was sent
+    world.take_back()  # before it was sent
     assert world.service.send_next()
     assert receiver.got == []
     assert (world.log()[0].status, world.log()[0].attempts) == (FAILED, 1)
-    assert "taken back" in world.log()[0].error
+    assert "no longer approved" in world.log()[0].error
     with pytest.raises(NotFoundError):
         world.service.repeat(OTHER, world.log()[0].id)
     assert world.service.page(OTHER, limit=5) == ([], None)
+
+
+def test_an_approval_for_an_older_brief_sends_nothing(world: World, receiver: Receiver) -> None:
+    receiver.status = 503
+    world.send()
+    assert world.service.send_next() and len(receiver.got) == 1
+    world.change_brief(tone="Loud")  # while the text waits for its next attempt
+    world.now += RETRY_AFTER[0]
+    assert world.service.send_next() and len(receiver.got) == 1
+    assert (world.log()[0].status, world.log()[0].error[:9]) == (FAILED, "Not sent:")
+    with pytest.raises(ConflictError, match="not approved for the current brief"):
+        world.send()
+    world.approve()  # it is still right
+    receiver.status = 200
+    world.service.repeat(ME, world.log()[0].id)
+    assert world.service.send_next() and len(receiver.got) == 2
 
 
 # --------------------------------------------------------------------------- #
@@ -399,18 +429,19 @@ def test_a_problem_of_the_database_does_not_stop_the_sender(
 def test_sending_at_approval_is_off_unless_it_is_turned_on(
     world: World, receiver: Receiver, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
-    world.service.approved(ME, *world.ids, 1)
+    world.approve()
     assert world.log() == []
-    on = world.restarted(world.settings.model_copy(update={"webhook_on_approval": True}))
-    on.approved(ME, *world.ids, 1)
+    world.platform.webhooks._on_approval = True
+    world.approve()
     assert [d.version for d in world.log()] == [1]
 
     # Whatever goes wrong, the approval stands.
     def full(*args: Any, **values: Any) -> Delivery:
         raise CapacityError("too many")
 
+    world.take_back()
     monkeypatch.setattr(DeliveryStore, "add", full)
-    on.approved(ME, *world.ids, 1)
+    assert world.approve() > world.approved_at
     assert "could not be queued" in caplog.text
 
 
@@ -594,18 +625,17 @@ def test_the_example_receives_a_text_once(world: World, capsys: pytest.CaptureFi
 # --------------------------------------------------------------------------- #
 # Over HTTP
 # --------------------------------------------------------------------------- #
-def test_the_endpoints(tmp_path: Path, receiver: Receiver, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_endpoints(tmp_path: Path, receiver: Receiver) -> None:
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
     from campaign_forge.api import create_app
+    from campaign_forge.api.gate import scope_for
 
     mine, theirs = {"X-API-Key": "key-mine-0123456789"}, {"X-API-Key": "key-theirs-0123456789"}
     keys = f"{mine['X-API-Key']},{theirs['X-API-Key']}"
-    world = World(tmp_path, receiver, api_keys=keys)
-    platform = world.platform
-    monkeypatch.setattr(platform.webhooks, "_find_approved", world._find)
-    with TestClient(create_app(world.settings, platform=platform)) as client:
+    world = World(tmp_path, receiver, scope=scope_for(mine["X-API-Key"]), api_keys=keys)
+    with TestClient(create_app(world.settings, platform=world.platform)) as client:
 
         def ask(method: str, path: str, headers: Any = mine, **body: Any) -> Any:
             return client.request(method, f"/api/v2{path}", headers=headers, json=body or None)
@@ -613,16 +643,15 @@ def test_the_endpoints(tmp_path: Path, receiver: Receiver, monkeypatch: pytest.M
         state = ask("GET", "/webhook").json()
         assert state == {"host": "127.0.0.1", "problem": None, "on_approval": False}
         assert ask("GET", "/webhook", headers={}).status_code == 401
-        # The campaign is the local user's, not that of a key.
-        path = f"/campaigns/{world.ids[0]}/content/{world.ids[1]}/deliveries"
-        assert ask("POST", path, version=1).status_code == 404
+        text = f"/campaigns/{world.ids[0]}/content/{world.ids[1]}"
+        path = f"{text}/deliveries"
+        assert ask("POST", path, headers=theirs, version=1).status_code == 404
 
-        monkeypatch.setattr(platform.campaigns, "content", _for_every_scope(platform))
-        world.approved.clear()
+        assert ask("DELETE", f"{text}/approval?version=1").status_code == 200
         refused = ask("POST", path, version=1)
         assert refused.status_code == 409 and "not approved" in refused.text
         assert ask("POST", path, version=0).status_code == 422
-        world.approve()
+        assert ask("POST", f"{text}/approval", version=1).status_code == 200
         queued = ask("POST", path, version=1)
         assert queued.status_code == 202, queued.text
         assert (queued.json()["content_id"], queued.json()["status"]) == (world.ids[1], "waiting")
@@ -644,19 +673,7 @@ def test_the_endpoints(tmp_path: Path, receiver: Receiver, monkeypatch: pytest.M
         assert ask("POST", again, headers=theirs).status_code == 404
 
 
-def _for_every_scope(platform: Platform) -> Any:
-    content = platform.campaigns.content
-    return lambda scope, *ids: content(ME, *ids)
-
-
-def test_a_server_without_a_webhook_or_approvals_sends_nothing(
-    world: World, receiver: Receiver, tmp_path: Path
-) -> None:
-    webhooks = world.platform.webhooks
-    with pytest.raises(ConflictError, match="not approved"):  # nothing can be approved so far
-        webhooks.send(ME, *world.ids, 1)
-    with pytest.raises(NotFoundError):
-        webhooks.send(OTHER, *world.ids, 1)
+def test_a_server_without_a_webhook_sends_nothing(world: World, receiver: Receiver) -> None:
     off = world.restarted(Settings(_env_file=None))  # type: ignore[call-arg]
     assert (off.state.host, off.state.problem) == (None, None)
     with pytest.raises(ConflictError, match="No webhook is set up"):
