@@ -139,6 +139,7 @@ class Platform:
         )
         self.assistant = AssistantService(
             self.campaigns,
+            self.facts,
             self.refine,
             AssistantStore(self._database),
             self.engine,

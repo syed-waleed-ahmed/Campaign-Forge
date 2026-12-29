@@ -95,6 +95,29 @@ def test_a_change_of_the_brief_over_http(
     assert client.post(apply, json={"revision": 2}, headers=A).status_code == 409
 
 
+def test_a_new_value_of_a_fact_over_http(
+    client: TestClient, platform: Platform, campaign: str
+) -> None:
+    fact = {"label": "Price", "kind": "price", "value": "29 EUR", "source": "Price list"}
+    added = client.post(f"{campaign}/facts", json=fact, headers=A).json()["facts"][0]
+    turn = _ask(client, platform, campaign, "Change the price to 35 EUR")
+    (proposal,) = turn["proposals"]
+    assert proposal["change"] == {
+        "kind": "change_fact",
+        "fact_id": added["id"],
+        "revision": 1,
+        "label": "Price",
+        "old": "29 EUR",
+        "new": "35 EUR",
+        "source": "Price list",
+    }
+    assert proposal["expected_calls"] == 0
+    apply = f"{campaign}/assistant/proposals/{proposal['id']}/apply"
+    assert client.post(apply, json={"revision": 1}, headers=A).status_code == 200
+    (now,) = client.get(f"{campaign}/facts", headers=A).json()["facts"]
+    assert (now["value"], now["former"], now["revision"]) == ("35 EUR", ["29 EUR"], 2)
+
+
 def test_a_change_of_a_text_over_http(
     client: TestClient, platform: Platform, campaign: str
 ) -> None:

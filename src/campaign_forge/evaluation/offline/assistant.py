@@ -1,7 +1,8 @@
 """The offline answer of the campaign assistant (ADR-062).
 
 It says that it is simulated and what the campaign has. It knows a few fixed sentences, such
-as "Change the tone to warm", so that the demo and the tests can show a proposal.
+as "Change the tone to warm" or, with a fact called "Price", "Change the price to 35 EUR", so
+that the demo and the tests can show a proposal.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import re
 from typing import Any
 
 from ...agents.assistant import AGENT_ID, QUESTION_MARK
+from ...domain.facts import FactKind
 from ...providers.base import CompletionRequest
 from .request import Responder, prompt_of
 
@@ -19,14 +21,18 @@ _SET_RE = re.compile(r"(?i)\b(?:change|set) the ([a-z ]+?) to (.+)")
 _REWRITE_RE = re.compile(r"(?i)\b(?:shorter|longer|rewrite|rephrase)\b")
 _WRITE_RE = re.compile(r"(?i)\b(?:write|generate)\b.*\bagain\b")
 _TEXT_RE = re.compile(r"^- (\w+): (.+)$", re.MULTILINE)
+_FACT_RE = re.compile(
+    rf"^(\S.*?) \((?:{'|'.join(kind.value for kind in FactKind)})\): ", re.MULTILINE
+)
 
 
 def _answer(request: CompletionRequest) -> str:
     prompt = prompt_of(request)
     found = _QUESTION_RE.search(prompt)
     question = found.group(1).strip() if found else ""
-    texts = _TEXT_RE.findall(prompt.split("\nRules:\n")[0])
-    proposal = _proposal(question, texts)
+    data = prompt.split("\nRules:\n")[0]
+    texts = _TEXT_RE.findall(data)
+    proposal = _proposal(question, texts, _FACT_RE.findall(data))
     if proposal:
         answer = "Simulated answer: this is the change you asked for. Nothing is changed yet."
     else:
@@ -44,10 +50,14 @@ def _answer(request: CompletionRequest) -> str:
     )
 
 
-def _proposal(question: str, texts: list[tuple[str, str]]) -> dict[str, Any] | None:
+def _proposal(
+    question: str, texts: list[tuple[str, str]], facts: list[str]
+) -> dict[str, Any] | None:
     if wish := _SET_RE.search(question):
-        field, value = wish.group(1).strip().lower().replace(" ", "_"), wish.group(2).rstrip(". ")
-        return {"action": "change_brief", "fields": {field: value}}
+        name, value = wish.group(1).strip().lower(), wish.group(2).rstrip(". ")
+        if fact := next((fact for fact in facts if fact.lower() == name), None):
+            return {"action": "change_fact", "fact": fact, "value": value}
+        return {"action": "change_brief", "fields": {name.replace(" ", "_"): value}}
     if not texts:
         return None
     on_page = (name for name, facts in texts if "open on the user's page" in facts)

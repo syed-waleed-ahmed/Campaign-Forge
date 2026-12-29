@@ -9,7 +9,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...domain.assistant import BriefProposal, GenerateProposal, Question, TurnState
+from ...domain.assistant import (
+    BriefProposal,
+    FactProposal,
+    GenerateProposal,
+    Question,
+    TurnState,
+)
 from ...domain.refine import ProposalState
 from ...domain.scope import Scope
 from ...services.assistant import AssistantService, Conversation, ProposalView, TurnView
@@ -52,7 +58,8 @@ class ProposalInfo(BaseModel):
     state: ProposalState
     outdated: str | None = Field(description="Why it cannot be applied any more, if so.")
     change: Annotated[
-        BriefProposal | RefineProposalInfo | GenerateProposal, Field(discriminator="kind")
+        BriefProposal | FactProposal | RefineProposalInfo | GenerateProposal,
+        Field(discriminator="kind"),
     ]
     expected_calls: int = Field(description="Model calls that applying it needs.")
 
@@ -103,7 +110,7 @@ def _turn_info(view: TurnView) -> TurnInfo:
 
 def _proposal_info(view: ProposalView) -> ProposalInfo:
     change = view.proposal.change
-    info: BriefProposal | RefineProposalInfo | GenerateProposal
+    info: BriefProposal | FactProposal | RefineProposalInfo | GenerateProposal
     if change.kind == "refine_text":
         calls = REFINE_CALLS
         info = RefineProposalInfo(

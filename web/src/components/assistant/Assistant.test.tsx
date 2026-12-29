@@ -226,6 +226,35 @@ it("applies a change of the brief only when the user says so", async () => {
   expect(document.activeElement).toBe(card);
 });
 
+it("shows a new value of a fact, and that the texts keep the old one", async () => {
+  const fact: Proposal = {
+    ...BRIEF,
+    change: {
+      kind: "change_fact",
+      fact_id: "fct-1",
+      revision: 2,
+      label: "Price",
+      old: "29 EUR",
+      new: "35 EUR",
+      source: "Price list",
+    },
+  };
+  answers[`GET ${AT}`] = [200, talk({ proposals: [fact] })];
+  await open();
+  const card = await screen.findByRole("region", { name: "Change the fact sheet" });
+  within(card).getByText("Price");
+  expect(card.querySelector("del")?.textContent).toBe("29 EUR");
+  expect(card.querySelector("ins")?.textContent).toBe("35 EUR");
+  within(card).getByText("The source stays: Price list");
+  within(card).getByText(/The texts keep the old value/);
+
+  answers[`POST ${AT}/proposals/prp-1/apply`] = [200, CAMPAIGN];
+  answers[`GET ${AT}`] = [200, talk({ proposals: [{ ...fact, state: "applied" }] })];
+  await userEvent.click(within(card).getByRole("button", { name: "Apply" }));
+  const link = await within(card).findByRole("link", { name: "See the facts" });
+  expect(link.getAttribute("href")).toBe("/campaigns/cmp-1/facts");
+});
+
 it("shows why a change was refused", async () => {
   answers[`GET ${AT}`] = [200, talk({ proposals: [BRIEF] })];
   answers[`POST ${AT}/proposals/prp-1/apply`] = failure(409, "The brief was changed.");

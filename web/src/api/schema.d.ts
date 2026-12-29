@@ -2040,6 +2040,33 @@ export interface components {
          * @enum {string}
          */
         FactKind: "price" | "percentage" | "rating" | "date" | "number" | "claim";
+        /**
+         * FactProposal
+         * @description Another value of one fact. The texts and the brief keep the old one, until the user
+         *     replaces it there.
+         */
+        FactProposal: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "change_fact";
+            /** Fact Id */
+            fact_id: string;
+            /** Revision */
+            revision: number;
+            /** Label */
+            label: string;
+            /** Old */
+            old: string;
+            /** New */
+            new: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
         /** FactSheetInfo */
         FactSheetInfo: {
             /** Facts */
@@ -2557,7 +2584,7 @@ export interface components {
              */
             outdated: string | null;
             /** Change */
-            change: components["schemas"]["BriefProposal"] | components["schemas"]["RefineProposalInfo"] | components["schemas"]["GenerateProposal"];
+            change: components["schemas"]["BriefProposal"] | components["schemas"]["FactProposal"] | components["schemas"]["RefineProposalInfo"] | components["schemas"]["GenerateProposal"];
             /**
              * Expected Calls
              * @description Model calls that applying it needs.

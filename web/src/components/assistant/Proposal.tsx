@@ -16,7 +16,11 @@ export function ProposalCard({ campaign, proposal }: { campaign: Campaign; propo
   const card = useRef<HTMLElement>(null);
   // What is being typed into the brief is saved first, or one of the two would be lost.
   const typing = useIsMutating({ mutationKey: SAVE }) > 0;
-  const refresh = () => client.invalidateQueries({ queryKey: keys.campaign(campaign.id) });
+  const refresh = () => {
+    // What there is to check in a text follows the brief and the fact sheet.
+    void client.invalidateQueries({ queryKey: ["content", campaign.id] });
+    return client.invalidateQueries({ queryKey: keys.campaign(campaign.id) });
+  };
   const apply = useMutation({
     mutationFn: () => api.applyProposal(campaign.id, proposal.id, campaign.revision),
     onSuccess: async (updated) => {
@@ -88,19 +92,30 @@ function describe(
         body: (
           <dl>
             {change.changes.map(({ field, old, new: next }) => (
-              <div key={field}>
-                <dt>{labels[field] ?? capital(words(field))}</dt>
-                <dd>
-                  <span className="sub">Old</span> <Value value={old} as="del" />
-                </dd>
-                <dd>
-                  <span className="sub">New</span> <Value value={next} as="ins" />
-                </dd>
-              </div>
+              <Replaced
+                key={field}
+                name={labels[field] ?? capital(words(field))}
+                old={old}
+                next={next}
+              />
             ))}
           </dl>
         ),
         result: <Link to={`/campaigns/${campaign.id}/brief`}>See the brief</Link>,
+      };
+    case "change_fact":
+      return {
+        title: "Change the fact sheet",
+        body: (
+          <>
+            <dl>
+              <Replaced name={change.label} old={change.old} next={change.new} />
+            </dl>
+            {change.source && <p className="sub">The source stays: {change.source}</p>}
+            <p>The texts keep the old value. You replace it on the page Facts.</p>
+          </>
+        ),
+        result: <Link to={`/campaigns/${campaign.id}/facts`}>See the facts</Link>,
       };
     case "refine_text": {
       const text = change.title ?? "a text that is gone";
@@ -141,7 +156,23 @@ function describe(
   }
 }
 
-function Value({ value, as: Mark }: { value: string | string[]; as: "del" | "ins" }) {
+type Words = string | string[];
+
+function Replaced({ name, old, next }: { name: string; old: Words; next: Words }) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>
+        <span className="sub">Old</span> <Value value={old} as="del" />
+      </dd>
+      <dd>
+        <span className="sub">New</span> <Value value={next} as="ins" />
+      </dd>
+    </div>
+  );
+}
+
+function Value({ value, as: Mark }: { value: Words; as: "del" | "ins" }) {
   const text = typeof value === "string" ? value : value.join(", ");
   return text ? <Mark>{text}</Mark> : <span className="sub">(empty)</span>;
 }

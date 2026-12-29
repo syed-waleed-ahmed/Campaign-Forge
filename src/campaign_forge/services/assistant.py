@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,6 +27,7 @@ from ..domain.assistant import (
     AssistantTurn,
     BriefProposal,
     CampaignQuestion,
+    FactProposal,
     FieldChange,
     GenerateProposal,
     Proposal,
@@ -35,8 +36,10 @@ from ..domain.assistant import (
     TurnState,
 )
 from ..domain.campaign import BriefDraft
+from ..domain.facts import Fact, FactDraft
 from ..domain.refine import MAX_INSTRUCTION, ProposalState
 from ..domain.scope import Scope
+from ..evaluation.facts import value_problem
 from ..exceptions import (
     CampaignForgeError,
     ConflictError,
@@ -52,6 +55,7 @@ from ..storage import Answer, AssistantStore
 from ..storage.campaigns import is_simulated
 from .assistant_context import campaign_question, unknown_numbers
 from .campaigns import CampaignService, CampaignType, CampaignView, Content
+from .facts import FactService
 from .refine import RefineService
 from .runs import RunService
 
@@ -115,6 +119,8 @@ class _Wish(BaseModel):
     text: str = ""
     part: str = ""
     instruction: str = ""
+    fact: str = ""
+    value: str = ""
 
 
 class AssistantService:
@@ -129,12 +135,14 @@ class AssistantService:
     def __init__(
         self,
         campaigns: CampaignService,
+        facts: FactService,
         refine: RefineService,
         store: AssistantStore,
         engine: WorkflowEngine,
         runs: Callable[[WorkflowEngine], RunService],
     ) -> None:
         self._campaigns = campaigns
+        self._facts = facts
         self._refine = refine
         self._store = store
         self._memory = InMemoryRunStore()
@@ -255,6 +263,7 @@ class AssistantService:
             view,
             type_name=kind.name,
             deliverables=kind.deliverables,
+            facts=self._facts.view(scope, view.campaign.id).lines,
             about=about,
             turns=turns,
             proposals=self._store.proposals(scope, view.campaign.id),
@@ -357,6 +366,8 @@ class AssistantService:
             raise _Refused("A proposal that was not complete.") from None
         if wish.action == "change_brief":
             return _brief_proposal(view.campaign.brief, wish.fields)
+        if wish.action == "change_fact":
+            return _fact_proposal(view.review.sheet.facts, wish)
         if wish.action == "refine_text":
             return self._refine_proposal(scope, view, wish)
         if wish.action == "generate_text":
@@ -407,6 +418,8 @@ class AssistantService:
             for field in change.changes:
                 if brief.get(field.field) != field.old:
                     raise ConflictError(f"The brief has another {_label(field.field)} by now.")
+        elif isinstance(change, FactProposal):
+            _fact(view, change)
         elif isinstance(change, RefineProposal):
             content = _content(view, change.item_id)
             if content is None:
@@ -449,6 +462,10 @@ class AssistantService:
             new = {field.field: field.new for field in change.changes}
             brief = BriefDraft.model_validate({**campaign.brief.model_dump(), **new})
             self._campaigns.update(scope, campaign.id, revision=campaign.revision, brief=brief)
+        elif isinstance(change, FactProposal):
+            fact = _fact(view, change)
+            draft = _with_value(fact, change.new)
+            self._facts.update(scope, campaign.id, fact.id, draft, revision=change.revision)
         elif isinstance(change, RefineProposal):
             self._refine.refine(
                 scope,
@@ -509,6 +526,56 @@ def _brief_proposal(brief: BriefDraft, fields: Mapping[str, Any]) -> BriefPropos
     if not changes:
         raise _Refused("A change of the brief to what it says already.")
     return BriefProposal(changes=tuple(changes))
+
+
+def _fact_proposal(facts: Sequence[Fact], wish: _Wish) -> FactProposal:
+    """A new value of the fact that the model names, checked like one that is typed in."""
+    named = [fact for fact in facts if _same_name(fact.label, wish.fact)]
+    if not named:
+        raise _Refused(f"A fact that is not on the fact sheet: {_quoted(wish.fact)}.")
+    if len(named) > 1:
+        raise _Refused(f"A fact whose name is on the fact sheet twice: {_quoted(wish.fact)}.")
+    (fact,) = named
+    try:
+        new = _with_value(fact, strip_invisible(wish.value)).value
+    except ValidationError as exc:
+        raise _Refused(f"A new {fact.label} that is not valid: {_reason(exc)}.") from None
+    if problem := value_problem(fact.kind, new):
+        raise _Refused(f"A new {fact.label} that is not valid. {problem}")
+    if new == fact.value:
+        raise _Refused(f"A change of {fact.label} to what the fact sheet says already.")
+    return FactProposal(
+        fact_id=fact.id,
+        revision=fact.revision,
+        label=fact.label,
+        old=fact.value,
+        new=new,
+        source=fact.source,
+    )
+
+
+def _fact(view: CampaignView, change: FactProposal) -> Fact:
+    """The fact that a proposal is about.
+
+    Raises:
+        ConflictError: if it is not as the user saw it any more.
+    """
+    fact = next((f for f in view.review.sheet.facts if f.id == change.fact_id), None)
+    if fact is None:
+        raise ConflictError("This fact is not on the fact sheet any more.")
+    if fact.revision != change.revision:
+        raise ConflictError(f"{fact.label} was changed since. It is {fact.value!r} now.")
+    return fact
+
+
+def _with_value(fact: Fact, value: str) -> FactDraft:
+    return FactDraft(label=fact.label, kind=fact.kind, value=value, source=fact.source)
+
+
+def _same_name(label: str, name: str) -> bool:
+    """The model saw the label on one line, and may write its capitals in another way."""
+    one, other = (" ".join(strip_invisible(text).split()).casefold() for text in (label, name))
+    return one == other
 
 
 def _visible(value: Any) -> Any:

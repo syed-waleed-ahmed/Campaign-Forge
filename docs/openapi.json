@@ -10601,6 +10601,56 @@
         ],
         "title": "FactKind"
       },
+      "FactProposal": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "change_fact",
+            "title": "Kind",
+            "default": "change_fact"
+          },
+          "fact_id": {
+            "type": "string",
+            "title": "Fact Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "old": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Old"
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "New"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "fact_id",
+          "revision",
+          "label",
+          "old",
+          "new"
+        ],
+        "title": "FactProposal",
+        "description": "Another value of one fact. The texts and the brief keep the old one, until the user\nreplaces it there."
+      },
       "FactSheetInfo": {
         "properties": {
           "facts": {
@@ -11682,6 +11732,9 @@
                 "$ref": "#/components/schemas/BriefProposal"
               },
               {
+                "$ref": "#/components/schemas/FactProposal"
+              },
+              {
                 "$ref": "#/components/schemas/RefineProposalInfo"
               },
               {
@@ -11693,6 +11746,7 @@
               "propertyName": "kind",
               "mapping": {
                 "change_brief": "#/components/schemas/BriefProposal",
+                "change_fact": "#/components/schemas/FactProposal",
                 "generate_text": "#/components/schemas/GenerateProposal",
                 "refine_text": "#/components/schemas/RefineProposalInfo"
               }

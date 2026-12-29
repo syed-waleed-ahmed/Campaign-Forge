@@ -1,8 +1,9 @@
 """What the assistant gets to know about a campaign for one question (ADR-062).
 
-Code chooses it, within a fixed number of tokens: the brief and an overview always, the texts
-that the question is about, and the end of the conversation. So a long campaign costs no
-more than a short one, and a question about one email does not send the landing page.
+Code chooses it, within a fixed number of tokens: the brief, an overview and the fact sheet
+always, the texts that the question is about, and the end of the conversation. So a long
+campaign costs no more than a short one, and a question about one email does not send the
+landing page.
 """
 
 from __future__ import annotations
@@ -21,21 +22,23 @@ from ..domain.assistant import (
 )
 from ..security.untrusted import neutralise_markers
 from .campaigns import CampaignView, Content, Deliverable
+from .facts import FactLine
+from .reviews import published
 
 #: The question and all blocks together. The rules of the agent come on top.
 MAX_CONTEXT_TOKENS = 4000
 #: The most that each part takes. The texts get what the others leave.
-_BRIEF_TOKENS, _OVERVIEW_TOKENS, _TALK_TOKENS = 1000, 600, 900
+_BRIEF_TOKENS, _OVERVIEW_TOKENS, _FACTS_TOKENS, _TALK_TOKENS = 1000, 600, 500, 900
 #: A text with less room than this would say more about the cut than about the text.
 _LEAST_TEXT_TOKENS = 120
 #: The markers around a block.
 _FRAME_TOKENS = 50
 #: The turns that are told word for word. From then on every answer comes with a summary.
 RECENT_TURNS = 3
-#: Characters of one message, and of one field of the brief.
-_LONGEST_MESSAGE, _LONGEST_FIELD = 700, 1500
+#: Characters of one message, of one field of the brief, and of the source of a fact.
+_LONGEST_MESSAGE, _LONGEST_FIELD, _LONGEST_SOURCE = 700, 1500, 120
 
-BRIEF_LABEL, OVERVIEW_LABEL = "the brief", "the campaign"
+BRIEF_LABEL, OVERVIEW_LABEL, FACTS_LABEL = "the brief", "the campaign", "the fact sheet"
 TALK_LABEL = "earlier in this conversation"
 TEXT_LABEL = "text "
 _CUT = "[cut here: it goes on]"
@@ -67,6 +70,7 @@ def campaign_question(
     *,
     type_name: str,
     deliverables: Sequence[Deliverable],
+    facts: Sequence[FactLine],
     about: str | None,
     turns: Sequence[AssistantTurn],
     proposals: Sequence[StoredProposal],
@@ -74,8 +78,9 @@ def campaign_question(
     """The question with everything the answer is written from."""
     answered = [turn for turn in turns if turn.state is TurnState.ANSWERED]
     brief = _clip(_brief(view), _BRIEF_TOKENS)
+    sheet = _clip(_facts(question, facts), _FACTS_TOKENS)
     room = MAX_CONTEXT_TOKENS - tokens(neutralise_markers(question))
-    room -= tokens(brief) + _OVERVIEW_TOKENS + 3 * _FRAME_TOKENS
+    room -= tokens(brief) + _OVERVIEW_TOKENS + tokens(sheet) + 4 * _FRAME_TOKENS
     talk = _talk(answered, proposals, min(room, _TALK_TOKENS))
     texts = _texts(_ranked(question, view.content, about), room - tokens(talk))
     overview = _clip(
@@ -84,6 +89,8 @@ def campaign_question(
     )
     blocks = [ContextBlock(label=BRIEF_LABEL, text=brief)]
     blocks.append(ContextBlock(label=OVERVIEW_LABEL, text=overview))
+    if sheet:
+        blocks.append(ContextBlock(label=FACTS_LABEL, text=sheet))
     blocks += texts
     if talk:
         blocks.append(ContextBlock(label=TALK_LABEL, text=talk))
@@ -136,7 +143,13 @@ def _overview(
     about: str | None,
     shown: Sequence[str],
 ) -> str:
-    lines = [f"Campaign: {_one_line(view.campaign.name)}. Type: {type_name}."]
+    campaign = view.campaign
+    lines = [
+        f"Campaign: {_one_line(campaign.name)}. Type: {type_name}. Status: {campaign.status.value}."
+    ]
+    days = {"First day": campaign.dates.start, "Last day": campaign.dates.end}
+    if dates := [f"{name}: {day}." for name, day in days.items() if day]:
+        lines.append(" ".join(dates))
     if view.run is not None:
         reason = view.run.record.status_reason if view.run.record else view.run.error
         lines.append(f"Last run: {view.run.status}{f', {_one_line(reason)}' if reason else ''}.")
@@ -145,6 +158,8 @@ def _overview(
         facts = [content.title, f"version {content.newest}, {content.version.origin.value}"]
         if content.item.id == about:
             facts.append("open on the user's page")
+        if published(content.item):
+            facts.append("approved" if content.approval else "not approved")
         if content.outdated:
             facts.append("written from an older brief")
         if notes := len(content.notes()):
@@ -157,6 +172,25 @@ def _overview(
         lines.append(f"Can be written, not there yet: {', '.join(missing)}")
     lines.append("Results such as opens, clicks and sales: none are in this data.")
     return "\n".join(lines)
+
+
+def _facts(question: str, lines: Sequence[FactLine]) -> str:
+    """The fact sheet, with what still has an older value. The facts that the question names
+    come first, because a long sheet is cut."""
+    asked = _words(question)
+    told = []
+    for line in sorted(lines, key=lambda line: not asked & _words(line.fact.label)):
+        fact = line.fact
+        more = []
+        if fact.source:
+            more.append(f"source: {_shorten(fact.source, _LONGEST_SOURCE)}")
+        if fact.former:
+            more.append(f"before: {_one_line(', '.join(fact.former))}")
+        if old := [text.title for text in line.old] + ["the brief"] * (line.brief is not None):
+            more.append(f"an older value is still in: {', '.join(old)}")
+        told.append(f"{_one_line(fact.label)} ({fact.kind.value}): {_one_line(fact.value)}")
+        told += [f"  {'; '.join(more)}"] if more else []
+    return "\n".join(told)
 
 
 def _ranked(question: str, contents: Sequence[Content], about: str | None) -> list[Content]:
@@ -246,6 +280,8 @@ def _proposed(proposal: StoredProposal) -> str:
     change = proposal.change
     if change.kind == "change_brief":
         return "change of the brief: " + ", ".join(c.field for c in change.changes)
+    if change.kind == "change_fact":
+        return f"new value of {_one_line(change.label)}: {_one_line(change.new)}"
     if change.kind == "refine_text":
         return f"change of a text: {_shorten(change.instruction)}"
     return f"write {change.name}"

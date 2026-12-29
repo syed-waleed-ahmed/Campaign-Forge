@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from .facts import FactValue
 from .refine import Instruction, PartPath, ProposalState
 
 #: The agent's input, and its answer.
@@ -99,6 +100,22 @@ class BriefProposal(BaseModel):
     changes: tuple[FieldChange, ...] = Field(min_length=1)
 
 
+class FactProposal(BaseModel):
+    """Another value of one fact. The texts and the brief keep the old one, until the user
+    replaces it there."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["change_fact"] = "change_fact"
+    fact_id: str
+    revision: int = Field(ge=1)
+    label: str
+    old: FactValue
+    new: FactValue
+    #: Where the old value comes from. It stays with the fact.
+    source: str = ""
+
+
 class RefineProposal(BaseModel):
     """A request for a change of one text, as in :class:`~.refine.TextChange`."""
 
@@ -122,7 +139,9 @@ class GenerateProposal(BaseModel):
     expected_calls: int
 
 
-Proposal = Annotated[BriefProposal | RefineProposal | GenerateProposal, Field(discriminator="kind")]
+Proposal = Annotated[
+    BriefProposal | FactProposal | RefineProposal | GenerateProposal, Field(discriminator="kind")
+]
 
 
 class StoredProposal(BaseModel):
