@@ -32,13 +32,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
-- `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
+- `memory forget` deletes the campaigns and the saved audiences too, and its `--json` output has the number of campaigns in `campaigns`.
+- The brand check of a workflow also fails when a required sentence is missing or the model judges a guideline as broken. It reads landing pages, product descriptions, articles and repurposed pieces too.
+- The audience of a brief can have 2,000 characters instead of 500.
 
 ### Added
 
 - **Campaigns.** A campaign keeps its brief, its runs and every version of its texts. The brief can have gaps and is saved while you write. You see the plan, with its steps and model calls, and approve it before anything is generated. Generating, editing and restoring add versions; none is ever changed. A change that started from an older state is refused instead of overwriting the newer one ([ADR-041](docs/DECISIONS.md)).
 - **The campaign app**, a React app in `web/`: the campaign table, the brief, the plan, the run, an editor for emails with their limits, a word-by-word comparison, restore, and export as Markdown, HTML and JSON. It works with the keyboard and on a phone ([ADR-044](docs/DECISIONS.md)). It needs one build with Node.js. The Streamlit app stays.
 - **Managing campaigns.** Search the campaigns by name and product, filter them by status and type, and sort them by last change, name or start. Copy a campaign with or without its texts, archive it, or delete it with all its texts, versions and runs. The start page names the campaigns that wait for you, and nothing if none does ([ADR-054](docs/DECISIONS.md)).
+- **Brands in campaigns.** Write, change and delete brand profiles in the campaign app; they are the same ones that the command line and the Streamlit app use. A campaign can follow one: the plan shows the extra steps and calls, banned words are noted where they stand, and a changed brand marks the texts that followed the older one ([ADR-055](docs/DECISIONS.md)).
+- **The brand check, rule by rule.** Code checks the words and the required sentences whenever you look, without a model call. On request, a model judges the voice and each guideline with a reason. A brand profile can have required sentences (`disclaimers`), such as a legal notice, and which texts need each one.
+- **A brand draft from a website.** Give the address of a page, and a model fills the form of a new brand from its text. Nothing is saved until you do it.
+- **Saved audiences** with a description, criteria and personas. A brief takes the text over as a copy. When the audience changes later, the brief says so and changes only if you want it. A persona from a run shows that a model suggested it.
 - Every text of a campaign shows what to check before you publish it: phrases such as "guaranteed" or "biodegradable", each with its field. In the API it is `notes` of a text. It is advice from code and blocks nothing.
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).

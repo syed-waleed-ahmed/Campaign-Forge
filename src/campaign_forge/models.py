@@ -23,6 +23,8 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 # every prompt, blowing past the model context window, and running up API cost.
 MAX_NAME_LEN = 200
 MAX_LINE_LEN = 500
+#: Room for an audience with its criteria and its personas (ADR-055).
+MAX_AUDIENCE_LEN = 2000
 MAX_DESCRIPTION_LEN = 4000
 MAX_CHANNELS = 25
 MAX_CHANNEL_LEN = 60
@@ -64,7 +66,7 @@ class CampaignBrief(BaseModel):
 
     product_name: NonEmptyStr = Field(max_length=MAX_NAME_LEN)
     product_description: NonEmptyStr = Field(max_length=MAX_DESCRIPTION_LEN)
-    target_audience: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
+    target_audience: NonEmptyStr = Field(max_length=MAX_AUDIENCE_LEN)
     goal: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     tone: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     channels: list[ChannelStr] = Field(min_length=1, max_length=MAX_CHANNELS)

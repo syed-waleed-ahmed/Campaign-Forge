@@ -13,6 +13,7 @@ from __future__ import annotations
 from ...exceptions import ConfigurationError
 from ...providers.base import CompletionRequest
 from . import analytics, content, legacy, quality, research, seo, strategy
+from .pages import OfflinePages
 from .request import Responder
 from .search import OFFLINE_COMPETITOR, OFFLINE_SEARCH_SPEC, OfflineSearch
 
@@ -40,6 +41,7 @@ __all__ = [
     "OFFLINE_COMPETITOR",
     "OFFLINE_SEARCH_SPEC",
     "RESPONDERS",
+    "OfflinePages",
     "OfflineSearch",
     "offline_responder",
 ]

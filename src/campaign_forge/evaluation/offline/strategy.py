@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from ...providers.base import CompletionRequest
+from .pages import site_of
 from .request import Responder, channels_of, product_of
 
 
@@ -112,7 +113,7 @@ def _growth(request: CompletionRequest) -> str:
 
 
 def _brand(request: CompletionRequest) -> str:
-    product = product_of(request)
+    product = site_of(request) or product_of(request)
     return json.dumps(
         {
             "name": product,

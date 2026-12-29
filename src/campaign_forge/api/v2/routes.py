@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, Security, stat
 from fastapi.security import APIKeyCookie, APIKeyHeader
 
 from ... import __version__
-from ...domain.campaign import CampaignStatus
+from ...domain.campaign import KEEP, CampaignStatus
 from ...domain.listing import CampaignQuery, CampaignSort
 from ...domain.scope import Scope
 from ...security.limits import SlidingWindowLimiter
@@ -18,7 +18,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import manage
+from . import audiences, brand_check, brands, manage
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -177,7 +177,14 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         body: CampaignCreate, response: Response, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
         """Save a draft. Nothing is generated yet."""
-        campaign = campaigns.create(scope, name=body.name, workflow=body.workflow, brief=body.brief)
+        campaign = campaigns.create(
+            scope,
+            name=body.name,
+            workflow=body.workflow,
+            brief=body.brief,
+            brand_id=body.brand_id,
+            audience=body.audience,
+        )
         response.headers["Location"] = f"{_PREFIX}/campaigns/{campaign.id}"
         return detail(scope, campaign.id)
 
@@ -190,7 +197,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     def update_campaign(
         campaign_id: str, body: CampaignUpdate, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
-        """Change a campaign. Content that answers another brief is then `outdated`."""
+        """Change a campaign. Texts that were written with other settings are then `outdated`."""
         campaigns.update(
             scope,
             campaign_id,
@@ -199,6 +206,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             workflow=body.workflow,
             brief=body.brief,
             skip_steps=None if body.skip_steps is None else tuple(dict.fromkeys(body.skip_steps)),
+            brand_id=body.brand_id if "brand_id" in body.model_fields_set else KEEP,
+            audience=body.audience if "audience" in body.model_fields_set else KEEP,
         )
         return detail(scope, campaign_id)
 
@@ -348,4 +357,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
     manage.add_routes(router, platform, caller)
+    audiences.add_routes(router, platform, caller)
+    brands.add_routes(router, platform, caller, run_starter)
+    brand_check.add_routes(router, platform, caller, run_starter)
     return router

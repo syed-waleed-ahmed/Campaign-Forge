@@ -107,14 +107,12 @@ MIGRATIONS: tuple[Migration, ...] = (
                 updated_at TEXT NOT NULL
             )""",
             "CREATE INDEX audiences_by_tenant ON audiences (org_id, user_id)",
-            # A check of finished texts that is a run of its own, and what it looked at.
+            # A brand check that is a run of its own. What it looked at is in the run.
             """CREATE TABLE brand_checks (
                 run_id TEXT PRIMARY KEY,
                 org_id TEXT NOT NULL,
                 user_id TEXT NOT NULL,
                 campaign_id TEXT NOT NULL,
-                brand_digest TEXT NOT NULL,
-                versions_json TEXT NOT NULL,
                 started_at TEXT NOT NULL
             )""",
             "CREATE INDEX brand_checks_by_campaign "

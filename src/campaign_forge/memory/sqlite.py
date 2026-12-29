@@ -36,7 +36,7 @@ from pydantic import ValidationError
 
 from ..domain.brand import BrandProfile, brand_slug, hashed_slug
 from ..domain.scope import Scope
-from ..exceptions import MemoryNotFoundError, MemoryStoreError
+from ..exceptions import ConflictError, MemoryNotFoundError, MemoryStoreError
 from ..security.redaction import redact
 from .base import (
     MAX_BRANDS_PER_SCOPE,
@@ -47,6 +47,7 @@ from .base import (
     MemoryHit,
     MemoryKind,
     MetadataValue,
+    StoredBrand,
 )
 
 IN_MEMORY = ":memory:"
@@ -241,40 +242,52 @@ class SqliteMemoryStore:
 
     def save_brand(self, scope: Scope, profile: BrandProfile) -> BrandProfile:
         """Create or replace the brand with this name. Returns the profile as stored."""
+        clean = self._clean_brand(profile)
+        with self._tx() as conn:
+            stored = self._brand_keys(conn, scope)
+            key = self._find_brand(stored, clean.name) or self._new_brand_key(stored, clean)
+            self._write_brand(conn, scope, key, clean)
+        return clean
+
+    def _clean_brand(self, profile: BrandProfile) -> BrandProfile:
         try:
-            clean = BrandProfile.model_validate(self._clean(profile.model_dump(mode="json")))
+            return BrandProfile.model_validate(self._clean(profile.model_dump(mode="json")))
         except ValidationError as exc:
             message = exc.errors()[0]["msg"]
             raise MemoryStoreError(f"Brand profile cannot be stored: {message}") from exc
-        now = _now()
-        with self._tx() as conn:
-            stored = self._brand_keys(conn, scope)
-            key = self._find_brand(stored, clean.name)
-            if key is None:
-                if len(stored) >= MAX_BRANDS_PER_SCOPE:
-                    raise MemoryStoreError(
-                        f"This scope already stores {len(stored)} brands (the limit); "
-                        "delete one first."
-                    )
-                key = clean.slug
-                while key in stored:  # another brand's old key
-                    key = hashed_slug(clean.slug, key)
-            conn.execute(
-                "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
-                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT (org_id, user_id, slug) DO UPDATE SET name = excluded.name, "
-                "profile_json = excluded.profile_json, updated_at = excluded.updated_at",
-                (
-                    scope.org_id,
-                    scope.user_id,
-                    key,
-                    clean.name,
-                    clean.model_dump_json(),
-                    now,
-                    now,
-                ),
+
+    @staticmethod
+    def _new_brand_key(stored: dict[str, str], profile: BrandProfile) -> str:
+        if len(stored) >= MAX_BRANDS_PER_SCOPE:
+            raise MemoryStoreError(
+                f"This scope already stores {len(stored)} brands (the limit); delete one first."
             )
-        return clean
+        key = profile.slug
+        while key in stored:  # another brand's old key
+            key = hashed_slug(profile.slug, key)
+        return key
+
+    @staticmethod
+    def _write_brand(
+        conn: sqlite3.Connection, scope: Scope, key: str, profile: BrandProfile
+    ) -> None:
+        now = _now()
+        conn.execute(
+            "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
+            "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (org_id, user_id, slug) DO UPDATE SET name = excluded.name, "
+            "profile_json = excluded.profile_json, updated_at = excluded.updated_at",
+            (
+                scope.org_id,
+                scope.user_id,
+                key,
+                profile.name,
+                # An older version can still read a brand that does not use a newer field.
+                profile.model_dump_json(exclude_defaults=True),
+                now,
+                now,
+            ),
+        )
 
     def get_brand(self, scope: Scope, name: str) -> BrandProfile:
         with self._read() as conn:
@@ -305,6 +318,78 @@ class SqliteMemoryStore:
             ).rowcount
         if not deleted:
             raise MemoryNotFoundError(f"Brand {name!r} not found.")
+
+    def stored_brands(self, scope: Scope) -> list[StoredBrand]:
+        """Every brand with its key, by name."""
+        with self._read() as conn:
+            rows = conn.execute(
+                "SELECT slug, profile_json, updated_at FROM brands "
+                "WHERE org_id = ? AND user_id = ? ORDER BY name COLLATE NOCASE",
+                (scope.org_id, scope.user_id),
+            ).fetchall()
+        return [_stored_brand(row) for row in rows]
+
+    def stored_brand(self, scope: Scope, brand_id: str) -> StoredBrand:
+        with self._read() as conn:
+            return _stored_brand(self._brand_row(conn, scope, brand_id))
+
+    def create_brand(self, scope: Scope, profile: BrandProfile) -> StoredBrand:
+        """Store a new brand.
+
+        Raises:
+            ConflictError: if there is a brand with this name already.
+        """
+        clean = self._clean_brand(profile)
+        with self._tx(immediate=True) as conn:
+            stored = self._brand_keys(conn, scope)
+            if other := self._find_brand(stored, clean.name):
+                raise ConflictError(f"There is a brand called {stored[other]!r} already.")
+            key = self._new_brand_key(stored, clean)
+            self._write_brand(conn, scope, key, clean)
+            return _stored_brand(self._brand_row(conn, scope, key))
+
+    def change_brand(
+        self, scope: Scope, brand_id: str, profile: BrandProfile, *, base: str
+    ) -> StoredBrand:
+        """Replace the brand with this key, also under a new name.
+
+        Raises:
+            ConflictError: if ``base`` is not the fingerprint of what is stored, or another
+                brand has the new name.
+        """
+        clean = self._clean_brand(profile)
+        with self._tx(immediate=True) as conn:
+            before = _stored_brand(self._brand_row(conn, scope, brand_id)).profile
+            if before.fingerprint() != base:
+                raise ConflictError(
+                    "The brand was changed after you opened it. Your change was not saved."
+                )
+            others = {k: n for k, n in self._brand_keys(conn, scope).items() if k != brand_id}
+            if other := self._find_brand(others, clean.name):
+                raise ConflictError(f"There is a brand called {others[other]!r} already.")
+            if clean != before:
+                self._write_brand(conn, scope, brand_id, clean)
+            return _stored_brand(self._brand_row(conn, scope, brand_id))
+
+    def remove_brand(self, scope: Scope, brand_id: str) -> None:
+        """Delete the brand with this key."""
+        with self._tx() as conn:
+            self._brand_row(conn, scope, brand_id)
+            conn.execute(
+                "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
+                (scope.org_id, scope.user_id, brand_id),
+            )
+
+    @staticmethod
+    def _brand_row(conn: sqlite3.Connection, scope: Scope, brand_id: str) -> sqlite3.Row:
+        row: sqlite3.Row | None = conn.execute(
+            "SELECT slug, profile_json, updated_at FROM brands "
+            "WHERE org_id = ? AND user_id = ? AND slug = ?",
+            (scope.org_id, scope.user_id, brand_id),
+        ).fetchone()
+        if row is None:
+            raise MemoryNotFoundError(f"Brand {brand_id!r} not found.")
+        return row
 
     # ------------------------------------------------------------------ #
     # Documents
@@ -537,9 +622,12 @@ class SqliteMemoryStore:
     # Internals
     # ------------------------------------------------------------------ #
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
+    def _tx(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:
+        """``immediate``: no other process writes between what is read and what is written."""
         with self._lock, _database_errors():
             try:
+                if immediate:
+                    self._conn.execute("BEGIN IMMEDIATE")
                 yield self._conn
                 self._conn.commit()
             except BaseException:
@@ -589,6 +677,14 @@ class SqliteMemoryStore:
             "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             (key, value),
         )
+
+
+def _stored_brand(row: sqlite3.Row) -> StoredBrand:
+    return StoredBrand(
+        id=row["slug"],
+        profile=BrandProfile.model_validate_json(row["profile_json"]),
+        updated_at=row["updated_at"],
+    )
 
 
 def _document(row: sqlite3.Row) -> MemoryDocument:

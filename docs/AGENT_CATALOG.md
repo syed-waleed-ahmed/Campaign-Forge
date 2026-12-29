@@ -55,7 +55,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | --- | --- | --- |
 | `positioning` | `strategy.positioning@1` | Positioning statement, value propositions, messaging pillars, a ladder from feature to benefit, proof points needed |
 | `marketing_strategist` | `strategy.plan@1` | Objectives, KPIs, channel mix and phases. Code turns the proposed weights into effort shares that add up to 100%. |
-| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. Saved to memory with `memory brand save --run`. |
+| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. It works from a brief, or from the text of the brand's website. Saved to memory with `memory brand save --run`. |
 | `funnel_strategist` | `strategy.funnel@1` | Funnel stages with content, conversion points and metrics, and lead-magnet ideas |
 | `growth_strategist` | `strategy.growth@1` | A backlog of growth experiments. Code computes the ICE scores and the ranking. |
 
@@ -100,7 +100,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | --- | --- | --- |
 | `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
-| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
+| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable. Flags are not legal advice. |
 
 ### Synthesis

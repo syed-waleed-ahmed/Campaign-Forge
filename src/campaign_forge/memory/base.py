@@ -30,6 +30,16 @@ MAX_SEARCH_RESULTS = 20
 MetadataValue = str | int | float | bool | None
 
 
+class StoredBrand(BaseModel):
+    """A brand with the key it is stored under. The key stays when the brand is renamed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    profile: BrandProfile
+    updated_at: datetime
+
+
 class MemoryDocument(BaseModel):
     """A stored, searchable piece of memory: a remembered campaign or a user note."""
 
@@ -68,6 +78,32 @@ class MemoryStore(Protocol):
     def list_brands(self, scope: Scope) -> list[BrandProfile]: ...
 
     def delete_brand(self, scope: Scope, name: str) -> None: ...
+
+    def stored_brands(self, scope: Scope) -> list[StoredBrand]:
+        """Every brand with its key, by name."""
+        ...
+
+    def stored_brand(self, scope: Scope, brand_id: str) -> StoredBrand:
+        """The brand with this key."""
+        ...
+
+    def create_brand(self, scope: Scope, profile: BrandProfile) -> StoredBrand:
+        """Store a new brand. ``ConflictError`` if there is one with this name."""
+        ...
+
+    def change_brand(
+        self, scope: Scope, brand_id: str, profile: BrandProfile, *, base: str
+    ) -> StoredBrand:
+        """Replace the brand with this key, also under a new name.
+
+        ``ConflictError`` if ``base`` is not the fingerprint of what is stored, or another
+        brand has the new name.
+        """
+        ...
+
+    def remove_brand(self, scope: Scope, brand_id: str) -> None:
+        """Delete the brand with this key."""
+        ...
 
     def add_document(
         self,

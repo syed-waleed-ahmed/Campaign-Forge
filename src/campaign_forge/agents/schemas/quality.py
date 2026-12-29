@@ -91,15 +91,44 @@ class TermHit(BaseModel):
     count: int = Field(ge=1)
 
 
+class MissingSentence(BaseModel):
+    """A required sentence that a deliverable, or some of its parts, does not have."""
+
+    text: str
+    deliverable: str
+    count: int = Field(ge=1)
+
+
+class RuleVerdict(BaseModel):
+    """What the model judge says about one numbered rule of the brand."""
+
+    number: int = Field(ge=1)
+    kept: bool
+    reason: str = Field(default="", max_length=400)
+
+
 class ToneVerdict(BaseModel):
-    """What the model judge returns for a brand check: one 1-5 score and short notes."""
+    """What the model judge returns for a brand check: a 1-5 score for the voice with short
+    notes, and a verdict on each rule that code cannot decide."""
 
     score: int = Field(ge=1, le=5)
     notes: list[Text] = Field(default_factory=list, max_length=5)
+    rules: list[RuleVerdict] = Field(default_factory=list, max_length=20)
+
+
+class JudgedRule(BaseModel):
+    """A guideline of the brand with the verdict of the model judge."""
+
+    kind: Literal["always", "never"]
+    rule: str
+    #: ``None``: the judge said nothing about it.
+    kept: bool | None = None
+    reason: str = ""
 
 
 class BrandCheck(BaseModel):
-    """Vocabulary checked by code plus a model-judged tone score; ``passed`` is set by code."""
+    """Words and sentences checked by code, voice and guidelines judged by a model; ``passed``
+    is set by code."""
 
     brand: Short
     checked: list[str] = Field(default_factory=list)
@@ -108,13 +137,24 @@ class BrandCheck(BaseModel):
     preferred_missing: list[str] = Field(default_factory=list)
     tone_score: float | None = Field(default=None, ge=0.0, le=1.0)
     tone_notes: list[str] = Field(default_factory=list, max_length=5)
+    missing_sentences: list[MissingSentence] = Field(default_factory=list)
+    judged: list[JudgedRule] = Field(default_factory=list)
     passed: bool = False
 
     @model_validator(mode="after")
     def _verdict(self) -> BrandCheck:
         tone_ok = self.tone_score is None or self.tone_score >= BRAND_TONE_THRESHOLD
-        self.passed = not self.banned_hits and tone_ok
+        self.passed = (
+            tone_ok
+            and not self.banned_hits
+            and not self.missing_sentences
+            and not self.broken_guidelines
+        )
         return self
+
+    @property
+    def broken_guidelines(self) -> list[JudgedRule]:
+        return [rule for rule in self.judged if rule.kept is False]
 
     def digest(self) -> str:
         preferred = len(self.preferred_used) + len(self.preferred_missing)
@@ -123,6 +163,8 @@ class BrandCheck(BaseModel):
             f"Brand check ({self.brand}): {'passed' if self.passed else 'needs work'}; "
             f"{sum(h.count for h in self.banned_hits)} banned-term use(s); tone {tone}; "
             f"preferred terms used {len(self.preferred_used)}/{preferred}"
+            + (f"; {n} required sentence(s) missing" if (n := len(self.missing_sentences)) else "")
+            + (f"; {n} guideline(s) not kept" if (n := len(self.broken_guidelines)) else "")
         )
 
     def to_markdown(self) -> str:
@@ -138,12 +180,25 @@ class BrandCheck(BaseModel):
                 "**Banned terms found:**\n\n| Term | Deliverable | Uses |\n| --- | --- | --- |\n"
                 + rows
             )
+        if self.missing_sentences:
+            lines.append(
+                "**Required sentences missing:**\n"
+                + "\n".join(f"- {m.deliverable}: {m.text}" for m in self.missing_sentences)
+            )
         if self.preferred_used:
             lines.append(f"**Preferred terms used:** {', '.join(self.preferred_used)}")
         if self.preferred_missing:
             lines.append(f"**Preferred terms not used:** {', '.join(self.preferred_missing)}")
         if self.tone_notes:
             lines.append("**Tone notes:**\n" + "\n".join(f"- {n}" for n in self.tone_notes))
+        if self.judged:
+            words = {True: "kept", False: "not kept", None: "not judged"}
+            rows = "\n".join(
+                f"| {rule.kind.capitalize()}: {cell(rule.rule)} | {words[rule.kept]} | "
+                f"{cell(rule.reason) or '-'} |"
+                for rule in self.judged
+            )
+            lines.append(f"| Guideline | Result | Reason |\n| --- | --- | --- |\n{rows}")
         return "\n\n".join(lines)
 
 

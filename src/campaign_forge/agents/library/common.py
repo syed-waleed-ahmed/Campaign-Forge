@@ -134,12 +134,16 @@ def framed_brand(inputs: Mapping[str, Artifact]) -> str:
 
 def brand_rule(inputs: Mapping[str, Artifact]) -> str:
     """What a writer must do with the brand profile, or "" when there is none."""
-    if "brand" not in inputs:
+    brand = brand_of(inputs)
+    if brand is None:
         return ""
-    return (
+    rule = (
         " Write in the brand profile's voice, use its preferred terms where they fit, and "
         "never use its banned terms."
     )
+    if brand.disclaimers:
+        rule += " Put its required sentences word for word into the texts that it names."
+    return rule
 
 
 def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:

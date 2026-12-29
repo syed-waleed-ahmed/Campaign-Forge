@@ -615,3 +615,23 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - A page can have more than its limit. A client puts the campaigns together by id.
   - There is no undo for a deletion. The archive is the way to put something away.
+
+## ADR-055 Brands and audiences for campaigns: one brand store, a check rule by rule, audiences as a copy
+
+- **Context.** Brand profiles existed for the engine, the command line and the Streamlit app, but a campaign could not use one. The brand check gave one score and one yes or no, so nobody could see which rule was broken. The audience of a brief had to be typed again for each campaign.
+- **Decision.**
+  - **The brand store stays the only one.** The API uses `memory/`, with new methods that find a brand by its key, so that a renamed brand keeps its campaigns. A save names the content it started from and gets a conflict if that has changed.
+  - **A campaign names its brand and does not copy it.** Whoever changes a banned term wants it to count everywhere. The digest that a text version keeps of its brief now also has the digest of its brand, so a changed brand marks the texts as outdated, and the answer says which of the two it was. Versions from before have only the brief in it and stay as they are.
+  - **A deleted brand is said, not replaced.** The campaign keeps the key, shows that the brand is gone, and makes no plan until the person chooses another brand or none. Generating without the brand would be a silent change.
+  - **The plan runs with the brand, but without its words.** The dry run behind the plan has simulated texts, and a banned or required phrase in them would add a repair to the count of model calls. The voice and the steps of the brand are counted.
+  - **Two kinds of rules, two kinds of answers.** Code decides about banned words, words to use and required sentences. It does so for the newest texts at every request, so this result is never old and costs nothing. Only a model can judge the voice and the "always" and "never" rules. It judges each rule, with a reason, in one call that the person starts; the answer names the texts and says what has changed since.
+  - **Required sentences are part of the profile**, each with the kinds of texts that need it. They are looked for word for word; line breaks, capitals, the form of quotes and the last full stop do not matter.
+  - **A brand draft from a website is only a draft.** `SafeFetcher` reads one page, and its text goes into one prompt as framed data. The answer must be a brand profile; anything else is refused. It fills the form, and only the person who reads it can save it. So a page with instructions in it can change the words of a draft and nothing else.
+  - **A campaign copies the text of an audience** and notes which audience it was, in which revision. A brief is what the person approves; it must not change because someone edits a list elsewhere. The brief says when the audience has changed since, and takes the new text with one click. A brand is different: it is a set of rules, not a part of the brief.
+  - **Only personas can have a model as their author**, because nothing else in an audience is ever suggested. The server decides it by comparison: a persona that is still as it was suggested keeps the label, a changed one was written by a person. A client cannot set it.
+- **Consequences.**
+  - A brand that changes between the plan and the approval counts in its new form: the revision of a campaign does not include the content of its brand.
+  - The brand check of a workflow is stricter: it also fails for a missing sentence and for a rule that the model calls broken.
+  - The audience of a brief can have 2,000 characters instead of 500, also in `/api/v1`, because it can hold criteria and personas.
+  - A brand check and a brand draft are runs of their own. They count against the limits like every run, and the campaign history leaves them out.
+  - The server now reads an address that a user gives it. It says nothing about why an address was refused, and a slow page ends after 30 seconds.

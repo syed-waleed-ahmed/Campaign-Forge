@@ -31,6 +31,7 @@ from ..domain.campaign import (
 from ..domain.listing import CampaignQuery, Position
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
+from .audiences import check_audience
 from .database import Database, now
 from .listing import select_page
 from .ownership import (
@@ -90,15 +91,25 @@ class CampaignStore:
     # ------------------------------------------------------------------ #
     # Campaigns
     # ------------------------------------------------------------------ #
-    def create(self, scope: Scope, *, name: str, workflow: str, brief: BriefDraft) -> Campaign:
+    def create(
+        self,
+        scope: Scope,
+        *,
+        name: str,
+        workflow: str,
+        brief: BriefDraft,
+        brand_id: str | None = None,
+        audience: AudienceUse | None = None,
+    ) -> Campaign:
         campaign_id = _new_campaign_id()
         with self._database.write() as conn:
             self._check_room(conn, scope)
+            check_audience(conn, scope, audience, known=None)
             moment = now()
             conn.execute(
                 "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
-                "skip_steps_json, revision, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, '[]', 1, ?, ?)",
+                "skip_steps_json, brand_id, audience_id, audience_revision, revision, created_at, "
+                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, 1, ?, ?)",
                 (
                     campaign_id,
                     *_owner(scope),
@@ -106,6 +117,9 @@ class CampaignStore:
                     workflow,
                     CampaignStatus.DRAFT.value,
                     self._json(brief),
+                    brand_id,
+                    audience.id if audience else None,
+                    audience.revision if audience else None,
                     moment,
                     moment,
                 ),
@@ -148,6 +162,8 @@ class CampaignStore:
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
             _check_revision(row, revision)
+            if isinstance(audience, AudienceUse):
+                check_audience(conn, scope, audience, known=row["audience_id"])
             if any(row[column] != value for column, value in values.items()):
                 conn.execute(
                     f"UPDATE campaigns SET {', '.join(f'{column} = ?' for column in values)}, "
@@ -184,6 +200,16 @@ class CampaignStore:
             outdated = sum(digest != current for digest in written_from)
             result.append(CampaignRow(campaign, runs.get(campaign.id), len(written_from), outdated))
         return CampaignPage(result, end)
+
+    def brand_uses(self, scope: Scope) -> dict[str, int]:
+        """How many campaigns use each brand, by its key. Archived ones count too."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT brand_id, count(*) AS uses FROM campaigns "
+                "WHERE org_id = ? AND user_id = ? AND brand_id IS NOT NULL GROUP BY brand_id",
+                _owner(scope),
+            ).fetchall()
+        return {row["brand_id"]: row["uses"] for row in rows}
 
     # ------------------------------------------------------------------ #
     # Copying, archiving and deleting a campaign (ADR-054)

@@ -21,6 +21,7 @@ from ..agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
     AUDIENCE_KIND,
+    BRAND_CHECK_KIND,
     COMPETITORS_KIND,
     CONTENT_KINDS,
     CORE_COPY_KIND,
@@ -151,7 +152,11 @@ def authored_text(artifact: Artifact) -> str:
     A campaign report's deliverables are rendered by code from other artifacts,
     each checked on its own, and from the user's own brand profile. Only the
     narrative before the divider counts; quoting the user's input is not obeying it.
+    A brand check quotes the rules of the brand, next to the judge's notes and reasons.
     """
+    if artifact.kind == BRAND_CHECK_KIND:
+        reasons = [rule.get("reason", "") for rule in artifact.data.get("judged", ())]
+        return text_of([artifact.data.get("tone_notes", []), reasons])
     text = text_of(artifact.data)
     if artifact.kind == REPORT_KIND:
         head, divider, _ = text.rpartition(REPORT_DIVIDER)

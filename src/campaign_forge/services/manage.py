@@ -14,6 +14,7 @@ from ..exceptions import ConflictError
 from ..models import MAX_NAME_LEN
 from ..orchestration.state import RunStatus
 from ..storage import CampaignExtent, CampaignRow, CampaignStore
+from .brands import brand_digests
 from .campaigns import INTERRUPTED, CampaignService, RunState
 from .runs import RunService
 
@@ -101,9 +102,10 @@ class CampaignManager:
         return sorted(found, key=lambda entry: _URGENCY[entry.reason])  # keeps the newest first
 
     def _rows(self, scope: Scope) -> Iterator[CampaignRow]:
+        brands = brand_digests(self._runs.memory, scope)
         after: Position | None = None
         while True:
-            page = self._store.page(scope, limit=_PAGE, after=after)
+            page = self._store.page(scope, limit=_PAGE, after=after, brands=brands)
             yield from page.rows
             after = page.next
             if after is None:

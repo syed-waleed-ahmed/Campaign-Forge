@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from ..models import (
+    MAX_AUDIENCE_LEN,
     MAX_CHANNELS,
     MAX_DESCRIPTION_LEN,
     MAX_LINE_LEN,
@@ -82,7 +83,9 @@ class BriefDraft(BaseModel):
     product_description: Annotated[
         str, StringConstraints(strip_whitespace=True, max_length=MAX_DESCRIPTION_LEN)
     ] = ""
-    target_audience: _Line = ""
+    target_audience: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MAX_AUDIENCE_LEN)
+    ] = ""
     goal: _Line = ""
     tone: _Line = ""
     channels: list[ChannelStr] = Field(default_factory=list, max_length=MAX_CHANNELS)

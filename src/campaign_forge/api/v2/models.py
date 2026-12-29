@@ -8,10 +8,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...domain.campaign import (
+    AudienceUse,
     BriefDraft,
     CampaignName,
     CampaignStatus,
     ContentVersion,
+    Setting,
     VersionOrigin,
 )
 from ...domain.notes import NoteSource
@@ -53,6 +55,11 @@ class CampaignCreate(_Request):
     name: CampaignName
     workflow: str = Field(default=DEFAULT_CAMPAIGN, description="A type from /campaign-types.")
     brief: BriefDraft = Field(default=BriefDraft(), description="May have gaps until you generate.")
+    brand_id: str | None = Field(default=None, description="The brand that the texts follow.")
+    audience: AudienceUse | None = Field(
+        default=None,
+        description="The saved audience whose `brief_text` you put into the brief.",
+    )
 
 
 class CampaignUpdate(_Request):
@@ -65,6 +72,8 @@ class CampaignUpdate(_Request):
     skip_steps: list[str] | None = Field(
         default=None, max_length=50, description="Optional steps that the run leaves out."
     )
+    brand_id: str | None = Field(default=None, description="`null` takes the brand away.")
+    audience: AudienceUse | None = Field(default=None, description="`null` takes it away.")
 
 
 class GenerateRequest(_Request):
@@ -103,6 +112,7 @@ class CampaignTypeInfo(BaseModel):
     name: str
     description: str
     deliverables: list[DeliverableInfo]
+    takes_brand: bool = Field(description="Whether its texts can follow a brand.")
 
 
 class CampaignSummary(BaseModel):
@@ -113,7 +123,7 @@ class CampaignSummary(BaseModel):
     status: CampaignStatus
     run_status: RunStatusName | None
     items: int
-    outdated: int = Field(description="Items written from another brief than the current one.")
+    outdated: int = Field(description="Items written with an older brief or brand.")
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
@@ -157,8 +167,14 @@ class ContentSummary(BaseModel):
     version: int
     origin: VersionOrigin
     outdated: bool
+    outdated_by: list[Setting] = Field(description="What has changed since it was written.")
     simulated: bool
     updated_at: datetime
+
+
+class CampaignBrand(BaseModel):
+    id: str
+    name: str | None = Field(description="Empty if the brand was deleted. Then choose another.")
 
 
 class CampaignDetail(BaseModel):
@@ -170,6 +186,10 @@ class CampaignDetail(BaseModel):
     brief: BriefDraft
     missing: list[str] = Field(description="Fields the brief needs before you can generate.")
     skip_steps: list[str]
+    brand: CampaignBrand | None
+    audience: AudienceUse | None = Field(
+        description="The saved audience that the brief started from, and in which revision."
+    )
     run: RunInfo | None
     content: list[ContentSummary]
     created_at: datetime
@@ -213,7 +233,9 @@ class VersionInfo(BaseModel):
 
 
 class NoteInfo(BaseModel):
-    source: NoteSource = Field(description="Which check wrote it. `claim`: a risky phrase.")
+    source: NoteSource = Field(
+        description="Which check wrote it. `claim`: a risky phrase. `brand`: a banned term."
+    )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
     message: str
@@ -226,6 +248,7 @@ class ContentDetail(BaseModel):
     kind: str
     newest_version: int
     outdated: bool
+    outdated_by: list[Setting] = Field(description="What has changed since it was written.")
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
@@ -266,7 +289,7 @@ def campaign_summary(line: CampaignLine) -> CampaignSummary:
     campaign = line.campaign
     return CampaignSummary.model_validate(
         {
-            **campaign.model_dump(exclude={"brief", "audience"}),
+            **campaign.model_dump(exclude={"brief", "brand_id", "audience"}),
             "product": campaign.brief.product_name,
             "run_status": line.run_status,
             "items": line.items,
@@ -317,6 +340,12 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         brief=campaign.brief,
         missing=campaign.brief.missing(),
         skip_steps=list(campaign.skip_steps),
+        brand=CampaignBrand(
+            id=campaign.brand_id, name=view.brand.profile.name if view.brand else None
+        )
+        if campaign.brand_id
+        else None,
+        audience=campaign.audience,
         run=run_info(view.run) if view.run else None,
         content=[
             ContentSummary(
@@ -327,6 +356,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 version=c.version.number,
                 origin=c.version.origin,
                 outdated=c.outdated,
+                outdated_by=list(c.outdated_by),
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
             )
@@ -377,6 +407,7 @@ def content_detail(content: Content) -> ContentDetail:
         kind=content.item.kind,
         newest_version=content.newest,
         outdated=content.outdated,
+        outdated_by=list(content.outdated_by),
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),

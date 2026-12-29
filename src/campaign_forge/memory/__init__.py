@@ -20,6 +20,7 @@ from .base import (
     MemoryHit,
     MemoryKind,
     MemoryStore,
+    StoredBrand,
 )
 from .sqlite import IN_MEMORY, SqliteMemoryStore, connect, fts5_available, query_tokens
 
@@ -34,6 +35,7 @@ __all__ = [
     "MemoryKind",
     "MemoryStore",
     "SqliteMemoryStore",
+    "StoredBrand",
     "connect",
     "fts5_available",
     "query_tokens",

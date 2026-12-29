@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from ..config import Settings
 from ..core.agent import AgentSpec
 from ..domain.scope import Scope
+from ..evaluation.offline import OfflinePages
 from ..exceptions import (
     CampaignForgeError,
     ConfigurationError,
@@ -31,7 +32,12 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, SessionStore
+from ..storage import AudienceStore, BrandCheckStore, CampaignStore, Database, SessionStore
+from ..tools.fetch import PageReader, SafeFetcher
+from .audiences import AudienceService
+from .brand_check import BrandChecker
+from .brand_draft import BrandDrafter
+from .brands import BrandService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .manage import CampaignManager
@@ -94,6 +100,7 @@ class Platform:
         engine: WorkflowEngine | None = None,
         memory: MemoryStore | None = None,
         background: bool = True,
+        pages: PageReader | None = None,
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -117,6 +124,12 @@ class Platform:
         self.workflows = WorkflowCatalog(self.engine.registry)
         store = CampaignStore(self._database)
         self.campaigns = CampaignService(store, self.runs)
+        self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
+        self.brands = BrandService(memory, store)
+        # The offline demo reads no page: it needs no network, and nothing leaves the server.
+        pages = pages or (OfflinePages() if self.simulated else SafeFetcher())
+        self.brand_drafts = BrandDrafter(self.runs, pages)
+        self.brand_checks = BrandChecker(BrandCheckStore(self._database), self.campaigns, self.runs)
         self.manager = CampaignManager(store, self.campaigns, self.runs)
         self.sessions = SessionService(SessionStore(self._database))
 

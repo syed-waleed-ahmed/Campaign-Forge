@@ -19,10 +19,12 @@ const TYPE: CampaignType = {
   name: "Email sequence",
   description: "Emails",
   deliverables: [{ name: "email", kind: "content.email_sequence@1", title: "Email sequence" }],
+  takes_brand: true,
 };
 const ANSWERS: Record<string, unknown> = {
   "/api/v2/session": SESSION,
   "/api/v2/campaign-types": [TYPE],
+  "/api/v2/brands": [],
 };
 
 beforeEach(() => {

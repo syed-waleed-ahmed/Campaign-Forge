@@ -31,6 +31,7 @@ const CONTENT: Content = {
   kind: "content.email_sequence@1",
   newest_version: 1,
   outdated: false,
+  outdated_by: [],
   version: VERSION,
   data: { name: "Launch", emails: [0, 3, 7].map((send_day) => ({ ...EMAIL, send_day })) },
   html: "<p>Text</p>",
@@ -53,6 +54,8 @@ const CAMPAIGN: Campaign = {
   },
   missing: [],
   skip_steps: [],
+  brand: null,
+  audience: null,
   run: null,
   content: [
     {
@@ -63,6 +66,7 @@ const CAMPAIGN: Campaign = {
       version: 1,
       origin: "generated",
       outdated: false,
+      outdated_by: [],
       simulated: false,
       updated_at: NOW,
     },

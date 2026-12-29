@@ -10,6 +10,7 @@ from ..checks import DEFAULT_RUBRIC, RUBRICS
 from .request import Responder, product_of, prompt_of
 
 _CLAIM_RE = re.compile(r"^Claim (\d+):", re.MULTILINE)
+_RULE_RE = re.compile(r"^(\d+)\. (?:Always|Never): ", re.MULTILINE)
 
 
 def _critic(request: CompletionRequest) -> str:
@@ -37,7 +38,20 @@ def _fact_check(request: CompletionRequest) -> str:
 
 
 def _brand_tone(request: CompletionRequest) -> str:
-    return json.dumps({"score": 4, "notes": ["Plain and warm, as the profile describes."]})
+    return json.dumps(
+        {
+            "score": 4,
+            "notes": ["Plain and warm, as the profile describes."],
+            "rules": [
+                {
+                    "number": int(number),
+                    "kept": True,
+                    "reason": "Simulated: the offline demo does not judge the texts.",
+                }
+                for number in _RULE_RE.findall(prompt_of(request))
+            ],
+        }
+    )
 
 
 def _report_narrative(request: CompletionRequest) -> str:

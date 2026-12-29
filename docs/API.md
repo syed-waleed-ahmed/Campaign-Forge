@@ -78,7 +78,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
-| `PATCH /campaigns/{id}` | Change the name, the type, the brief or the skipped steps. Needs `revision`. | 200 |
+| `PATCH /campaigns/{id}` | Change the name, the type, the brief, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/duplicate` | A new draft with the same settings and, with `texts`, the newest texts | 201 |
 | `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
 | `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions and runs | 200 |
@@ -92,11 +92,20 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
 | `POST .../versions/{n}/restore` | Make an old version the newest one, as a copy. Needs `base_version`. | 201 |
 | `GET .../compare?old=1&new=2` | What changed, field by field and word by word | 200 |
+| `GET /campaigns/{id}/brand-check` | Every rule of the brand and whether the newest texts keep it, with the places. Calls no model. | 200 |
+| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. One call; read the result with `GET`. | 202 |
+| `GET /brands`, `POST /brands` | Your brand profiles, and a new one | 200, 201 |
+| `GET`, `PUT`, `DELETE /brands/{id}` | Read, change or delete one. A change needs `base`, the `version` you read. | 200, 200, 204 |
+| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. One call, and nothing is saved as a brand. | 202, 200 |
+| `GET /audiences`, `POST /audiences` | Your saved audiences, and a new one | 200, 201 |
+| `GET`, `PUT`, `DELETE /audiences/{id}` | Read, change or delete one. A change needs `revision`. | 200, 200, 204 |
+| `GET /campaigns/{id}/audience-draft` | An audience from the brief and the personas of the last run. Not saved. | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
-- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`.
+- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief or brand than the current one has `"outdated": true`, and `outdated_by` says which.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
-- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
+- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
+- **A brand is a link, an audience is a copy.** A changed brand counts at once for every campaign with its `brand_id`. For an audience, you put its `brief_text` into the brief and send `audience` with its `id` and `revision`; later changes of the audience do not reach the campaign.
 - A page of `GET /campaigns` begins with the campaigns that changed since the page before and that would otherwise be missed. So it can have more than `limit`, and a campaign can come twice: the later one is right. A cursor works only with the `sort` it was made for.
 - Poll `GET /campaigns/{id}` while `run.running` is true.
 

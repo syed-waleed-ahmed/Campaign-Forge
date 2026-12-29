@@ -11,6 +11,7 @@ from typing import Any
 
 from ..agents.fields import content_fields
 from ..agents.schemas import SafetyCategory, rule_flags
+from ..domain.brand import BrandProfile, term_places
 from ..domain.notes import TextNote
 
 _CLAIMS: dict[SafetyCategory, str] = {
@@ -21,10 +22,27 @@ _CLAIMS: dict[SafetyCategory, str] = {
 }
 
 
-def notes_for(data: Mapping[str, Any]) -> list[TextNote]:
-    """Every note on a deliverable, in the order of the text."""
+def notes_for(data: Mapping[str, Any], *, brand: BrandProfile | None = None) -> list[TextNote]:
+    """Every note on a deliverable, in the order of the text.
+
+    With the ``brand`` of its campaign also those on words that the brand never uses.
+    """
+    notes = []
+    for path, text in content_fields(data):
+        found = [
+            TextNote("claim", path, flag.quote, _CLAIMS.get(flag.category, flag.note))
+            for flag in rule_flags("", text)
+        ]
+        if brand is not None:
+            found += _banned(brand, path, text)
+        notes += sorted(found, key=lambda note: text.find(note.quote))
+    return notes
+
+
+def _banned(brand: BrandProfile, path: str, text: str) -> list[TextNote]:
+    """One note for each way in which the text writes a banned term."""
     return [
-        TextNote("claim", path, flag.quote, _CLAIMS.get(flag.category, flag.note))
-        for path, text in content_fields(data)
-        for flag in sorted(rule_flags("", text), key=lambda flag: text.find(flag.quote))
+        TextNote("brand", path, quote, f'{brand.name} never uses "{term}".')
+        for term in brand.banned_terms
+        for quote in dict.fromkeys(term_places(text, term))
     ]

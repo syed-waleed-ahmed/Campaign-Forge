@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: Which check wrote the note.
-NoteSource = Literal["claim"]
+NoteSource = Literal["claim", "brand"]
 
 
 @dataclass(frozen=True)

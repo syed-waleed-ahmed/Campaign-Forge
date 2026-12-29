@@ -2,7 +2,7 @@
 export const BRIEF_LIMITS = {
   product_name: 200,
   product_description: 4000,
-  target_audience: 500,
+  target_audience: 2000,
   goal: 500,
   tone: 500,
 } as const;
