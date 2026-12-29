@@ -1,5 +1,11 @@
 /** Brand profiles: the voice, the words and the sentences that texts follow. */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { type Campaign, request } from "./client";
 import { keys } from "./queries";
 import type { components } from "./schema";
@@ -26,6 +32,13 @@ export const DISCLAIMERS_LIMIT = 5;
 export const DISCLAIMER_LIMIT = 300;
 
 export const BRANDS = ["brands"];
+/** What looks different after a brand was changed. */
+export const FOLLOW_BRANDS: QueryKey[] = [
+  keys.campaigns,
+  ["campaign"],
+  ["content"],
+  ["suggestions"],
+];
 const POLL_MS = 1000;
 const path = (id: string) => `/brands/${id}`;
 const checkPath = (campaign: string) => `/campaigns/${campaign}/brand-check`;

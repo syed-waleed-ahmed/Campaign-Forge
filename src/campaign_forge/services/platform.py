@@ -39,6 +39,7 @@ from ..storage import (
     CampaignStore,
     Database,
     DeliveryStore,
+    LearningStore,
     OptionStore,
     PerformanceStore,
     SessionStore,
@@ -56,6 +57,7 @@ from .catalog import CatalogEntry, WorkflowCatalog
 from .facts import FactService
 from .installation import Installation
 from .launch import LaunchService
+from .learning import LearningService
 from .locks import RunLocks
 from .manage import CampaignManager
 from .plans import customize, tighten
@@ -182,6 +184,13 @@ class Platform:
                 secrets=settings.secret_values(),
                 locks=locks,
             ),
+        )
+        self.learning = LearningService(
+            LearningStore(self._database),
+            self.engine.registry,
+            self.brands,
+            store,
+            simulated=lambda: self.simulated,
         )
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)

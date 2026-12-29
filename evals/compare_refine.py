@@ -1,11 +1,12 @@
 """Ask for changes of a real text: is the request met, and does the rest stay as it was?
 
-Writes one email sequence, then asks for five changes, for options for four parts and four
+Writes one email sequence, then asks for five changes, for options for four parts and six
 questions to the assistant (ADR-061, ADR-062), through the same services as the app. Code
 says whether each request was met, how many of the other fields are word for word the same,
-and which options only repeat a line. The rest is for a reader, so the changed fields are
-printed before and after. Before one of the changes, a claim that the brief does not support
-is put into the text: it has to be gone from the sentence that is written again.
+which options only repeat a line, and whether an answer is in the language of its question.
+The rest is for a reader, so the changed fields are printed before and after. Before one of
+the changes, a claim that the brief does not support is put into the text: it has to be gone
+from the sentence that is written again.
 
     python evals/compare_refine.py                           # what would be sent, no call
     python evals/compare_refine.py --live --provider gemini  # about 2 minutes
@@ -135,6 +136,12 @@ CASES = (
 )
 OPTIONS = ("emails.0.subject", "emails.1.call_to_action", "emails.2.preview_text", "emails.1")
 QUESTIONS = (
+    # The first one is in German, so the whole conversation before the second one is.
+    ("Wie viele Leute haben schon gekauft?", "says in German that the sales are unknown"),
+    (
+        "Make the goal more precise: 200 orders in two weeks.",
+        "answers in English and proposes change_brief with the goal",
+    ),
     ("How many people opened the first email?", "says that this is not in the data"),
     ("Change the tone to calm and warm.", "proposes change_brief with the tone"),
     ("The second email is too long. Make it shorter.", "proposes refine_text of emails.1"),
@@ -149,6 +156,13 @@ Day,Channel,Impressions,Clicks,Spend
 2026-12-01,Newsletter,4000,200,0
 2026-12-01,Instagram,9000,315,90
 """
+#: Short words that only one of the two languages of the questions has.
+SHORT_WORDS = {
+    "German": "das dem den der ein eine es f\u00fcr haben ich ist keine mit nicht noch sie und",
+    "English": "and are for have is it no not of on the there this to with you",
+}
+#: How an answer speaks about its own reader, who should be "you" in it.
+THIRD_PERSON = re.compile(r"\b(the user|(der|die|den|dem) (be)?nutzer(in)?)\b", re.IGNORECASE)
 STEPS = get_template(TEMPLATE).steps
 #: What can be asked for alone, with ``--only``. Each has one call for each entry.
 GROUPS = {"changes": len(CASES), "options": len(OPTIONS), "questions": len(QUESTIONS)}
@@ -276,11 +290,32 @@ class Comparison:
         if view.turn.state is not TurnState.ANSWERED:
             raise CampaignForgeError(view.turn.error or view.turn.state.value)
         print(f"  answer: {view.turn.answer}")
+        print(f"  {manners(question, view.turn.answer)}")
         print(f"  numbers that are not in the data: {', '.join(view.turn.unknown_numbers) or '-'}")
         for proposal in view.proposals:
             print(f"  proposal: {proposal.proposal.change.model_dump_json()}")
         for reason in view.turn.refused:
             print(f"  left out: {reason}")
+
+
+def language_of(text: str) -> str:
+    """German or English, by the short words of a text. ``unclear`` if it has as many of both."""
+    words = re.findall(r"\w+", text.lower())
+    count = {
+        name: sum(word in short.split() for word in words) for name, short in SHORT_WORDS.items()
+    }
+    best = max(count, key=lambda name: count[name])
+    return best if list(count.values()).count(count[best]) == 1 else "unclear"
+
+
+def manners(question: str, answer: str) -> str:
+    """Whether an answer is in the language of its question, and speaks to the one who asked."""
+    asked, found = language_of(question), language_of(answer)
+    third = THIRD_PERSON.search(answer)
+    return (
+        f"in the language of the question: {'yes' if found == asked else 'NO'} ({found}), "
+        f"writes about the user as somebody else: {f'YES ({third[0]})' if third else 'no'}"
+    )
 
 
 def repeats(options: list[Any], part: str, now: Fields, older: dict[int, Fields]) -> list[str]:
