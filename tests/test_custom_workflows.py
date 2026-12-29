@@ -24,7 +24,7 @@ from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
-from campaign_forge.storage import BrandCheckStore, WorkflowStore
+from campaign_forge.storage import BrandCheckStore, LearningStore, WorkflowStore
 from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
 
 from .test_api import _custom
@@ -185,6 +185,7 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
         platform.results.add(scope, campaign.id, report, name="week.csv")
         platform.results.set_target(scope, campaign.id, "clicks", 100)
+        LearningStore(platform._database).answer(scope, "ecosip", ["groundbreaking"])
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
     everything = {*CAMPAIGN_TABLES, *TENANT_TABLES}

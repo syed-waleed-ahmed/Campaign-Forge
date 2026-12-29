@@ -25,6 +25,7 @@ from . import (
     brief,
     facts,
     launch,
+    learning,
     manage,
     progress,
     publishing,
@@ -407,6 +408,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     brief.add_routes(router, caller)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
+    learning.add_routes(router, platform, caller)
     add_refine_routes(
         router, platform.refine, caller=caller, run_starter=run_starter, detail=detail
     )

@@ -6779,6 +6779,396 @@
         }
       }
     },
+    "/api/v2/learning": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Learning",
+        "description": "How much of the generated texts was kept, for each agent and prompt version, and how\noften the critic and you disagreed. Counted by code. No model is called.",
+        "operationId": "get_learning_api_v2_learning_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/brands/{brand_id}/suggestions": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "List Suggestions",
+        "description": "Words that you keep taking out of the texts of a brand.",
+        "operationId": "list_suggestions_api_v2_brands__brand_id__suggestions_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Answer Suggestion",
+        "description": "Ban a suggested word, or reject it. It is not suggested again.",
+        "operationId": "answer_suggestion_api_v2_brands__brand_id__suggestions_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/campaigns/{campaign_id}/content/{content_id}/refine": {
       "get": {
         "tags": [
@@ -18295,6 +18685,73 @@
         ],
         "title": "ContentSummary"
       },
+      "CriticInfo": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "texts": {
+            "type": "integer",
+            "title": "Texts",
+            "description": "Texts that the critic judged and a person decided about."
+          },
+          "passed_kept": {
+            "type": "integer",
+            "title": "Passed Kept",
+            "description": "Passed, and approved with at most small changes."
+          },
+          "passed_changed": {
+            "type": "integer",
+            "title": "Passed Changed",
+            "description": "Passed, but changed a lot or written again."
+          },
+          "failed_kept": {
+            "type": "integer",
+            "title": "Failed Kept",
+            "description": "Not passed, but approved with at most small changes."
+          },
+          "failed_changed": {
+            "type": "integer",
+            "title": "Failed Changed",
+            "description": "Not passed, and changed a lot or written again."
+          },
+          "disagreements": {
+            "type": "integer",
+            "title": "Disagreements",
+            "description": "`passed_changed` and `failed_kept` together."
+          },
+          "often": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Often",
+            "description": "Whether these are more than half. Empty with fewer than `needed` texts."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "texts",
+          "passed_kept",
+          "passed_changed",
+          "failed_kept",
+          "failed_changed",
+          "disagreements",
+          "often"
+        ],
+        "title": "CriticInfo"
+      },
       "DayInfo": {
         "properties": {
           "name": {
@@ -18819,6 +19276,45 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "ExampleInfo": {
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "title": "Campaign Id"
+          },
+          "campaign": {
+            "type": "string",
+            "title": "Campaign"
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version that the agent wrote."
+          },
+          "approved_version": {
+            "type": "integer",
+            "title": "Approved Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_id",
+          "campaign",
+          "content_id",
+          "title",
+          "version",
+          "approved_version"
+        ],
+        "title": "ExampleInfo"
       },
       "ExecutionSummary": {
         "properties": {
@@ -19926,6 +20422,36 @@
           "findings"
         ],
         "title": "LaunchRuleInfo"
+      },
+      "LearningInfo": {
+        "properties": {
+          "needed": {
+            "type": "integer",
+            "title": "Needed",
+            "description": "How many texts a share or a verdict needs."
+          },
+          "writing": {
+            "items": {
+              "$ref": "#/components/schemas/WritingInfo"
+            },
+            "type": "array",
+            "title": "Writing"
+          },
+          "critic": {
+            "items": {
+              "$ref": "#/components/schemas/CriticInfo"
+            },
+            "type": "array",
+            "title": "Critic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "needed",
+          "writing",
+          "critic"
+        ],
+        "title": "LearningInfo"
       },
       "LimitsInfo": {
         "properties": {
@@ -23499,6 +24025,99 @@
         "title": "StrategyRun",
         "description": "The newest run that has findings, its own or taken over."
       },
+      "SuggestionAnswer": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Term",
+            "description": "A `term` that is suggested now."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Decision",
+            "description": "`accept` adds it to the banned terms of the brand."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "term",
+          "decision"
+        ],
+        "title": "SuggestionAnswer"
+      },
+      "SuggestionInfo": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "texts": {
+            "type": "integer",
+            "title": "Texts",
+            "description": "Approved texts from which it was taken out."
+          },
+          "seen_in": {
+            "type": "integer",
+            "title": "Seen In",
+            "description": "Approved texts that had it when they were written."
+          },
+          "campaigns": {
+            "type": "integer",
+            "title": "Campaigns"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleInfo"
+            },
+            "type": "array",
+            "title": "Examples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "texts",
+          "seen_in",
+          "campaigns",
+          "examples"
+        ],
+        "title": "SuggestionInfo"
+      },
+      "SuggestionList": {
+        "properties": {
+          "edited": {
+            "type": "integer",
+            "title": "Edited",
+            "description": "Approved texts of the brand from which words were removed."
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed",
+            "description": "From so many of them a word has to be gone."
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionInfo"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edited",
+          "needed",
+          "suggestions"
+        ],
+        "title": "SuggestionList"
+      },
       "SystemStatus": {
         "properties": {
           "version": {
@@ -24407,6 +25026,80 @@
           "optional_inputs"
         ],
         "title": "WorkflowView"
+      },
+      "WritingInfo": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "approved": {
+            "type": "integer",
+            "title": "Approved",
+            "description": "Approved texts of this agent and prompt version."
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged",
+            "description": "Those of them in which no word was changed."
+          },
+          "written_again": {
+            "type": "integer",
+            "title": "Written Again",
+            "description": "Texts that were written again and never approved."
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words",
+            "description": "The words of the approved texts as the agent wrote them."
+          },
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "How many of these words are in the approved versions."
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "`kept` of `words` (0-1). Empty with fewer than `needed` approved texts."
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "agent",
+          "prompt_version",
+          "models",
+          "approved",
+          "unchanged",
+          "written_again",
+          "words",
+          "kept",
+          "share"
+        ],
+        "title": "WritingInfo"
       },
       "campaign_forge__api__v2__launch__ApproveRequest": {
         "properties": {
