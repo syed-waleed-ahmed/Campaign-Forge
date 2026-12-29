@@ -76,11 +76,11 @@ def asked_change(inputs: Mapping[str, Artifact]) -> TextChange | OptionRequest |
 
 
 class Dropped(BaseModel):
-    """How many options code took out, by reason."""
+    """How many of the options that a model wrote were left out by code, by reason."""
 
     model_config = ConfigDict(frozen=True)
 
-    #: The same as another option, as the part now, or as what another item of the text says.
+    #: The same as another option, as the part now, or as what the text has in another place.
     same: int = 0
     #: Over a limit, or against another rule of the text.
     limit: int = 0
@@ -94,6 +94,8 @@ class TextOptions(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     options: list[Any] = Field(min_length=1, max_length=MAX_OPTIONS)
+    #: How many the user asked for. A change that came late is one text.
+    asked: int = 1
     dropped: Dropped = Dropped()
 
 

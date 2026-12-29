@@ -53,7 +53,11 @@ class OptionsInfo(BaseModel):
     part: str
     instruction: str
     options: list[Any] = Field(description="Values for the part. For a whole text, all its data.")
-    dropped: Dropped = Field(description="How many options code left out, by reason.")
+    asked: int = Field(description="How many options the user asked for.")
+    dropped: Dropped = Field(
+        description="How many options code left out, by reason. The model may write more than "
+        "`asked`, so there can be enough `options` all the same."
+    )
     now: Any = Field(description="The part in the newest version. Null: it is not there any more.")
     changed: bool = Field(description="The part was changed after `version`.")
     changes: list[FieldChangeInfo] | None = Field(
@@ -100,6 +104,7 @@ def _options_info(offer: OfferedOptions) -> OptionsInfo:
         part=options.part,
         instruction=options.instruction,
         options=options.options.options,
+        asked=options.options.asked,
         dropped=options.options.dropped,
         now=offer.now,
         changed=offer.changed,

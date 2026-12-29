@@ -119,15 +119,19 @@ class PartEdit:
         return without_computed(part_at(self.data, self.part))
 
     def elsewhere(self) -> list[Any]:
-        """The main texts at the same kind of place in the other items: for the subject of an
-        email the other subjects, for an email the other bodies. None where a text may repeat."""
+        """What a new version of this part must not repeat. For a line: every other line of the
+        items, because the preview text of one email is no new subject for another. For a whole
+        item: the main texts of the others. None where a text may repeat."""
         name, _, place = self.part.partition(".")
         number, _, field = place.partition(".")
         if not number or field in _MAY_REPEAT.get(self.kind, ()):
             return []
-        others = [item for n, item in enumerate(self.data[name]) if n != int(number)]
-        texts = [main_text(item[field] if field else item) for item in others]
-        return [text for text in texts if text]
+        if isinstance(self.old, Mapping):
+            texts = [main_text(item) for n, item in enumerate(self.data[name]) if n != int(number)]
+        else:
+            places = [p for p in parts_of(self.kind, self.data) if "." in p and p != self.part]
+            texts = [part_at(self.data, p) for p in places]
+        return [text for text in texts if text and isinstance(text, str)]
 
     def shape(self) -> Any:
         """What a model has to return for this part: its fields, with the text left out."""

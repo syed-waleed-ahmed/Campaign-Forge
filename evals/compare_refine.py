@@ -285,8 +285,8 @@ class Comparison:
 
 def repeats(options: list[Any], part: str, now: Fields, older: dict[int, Fields]) -> list[str]:
     """The options, with where the text has the same line already, or had it. Code drops one that
-    is in the same place of another item. This also finds one that has another full stop, that
-    comes from another kind of place or from an older version, and one where that is normal."""
+    another line of the items has. This also finds one that has another comma, that is a line of
+    an older version, and one where a repeat is normal."""
     lines, here, before = [], 0, 0
     for number, option in enumerate(options, start=1):
         line = _letters(main_text(option))

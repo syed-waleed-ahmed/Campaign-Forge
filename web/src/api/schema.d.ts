@@ -2628,7 +2628,7 @@ export interface components {
         DeliveryStatus: "waiting" | "delivered" | "failed";
         /**
          * Dropped
-         * @description How many options code took out, by reason.
+         * @description How many of the options that a model wrote were left out by code, by reason.
          */
         Dropped: {
             /**
@@ -3354,7 +3354,12 @@ export interface components {
              * @description Values for the part. For a whole text, all its data.
              */
             options: unknown[];
-            /** @description How many options code left out, by reason. */
+            /**
+             * Asked
+             * @description How many options the user asked for.
+             */
+            asked: number;
+            /** @description How many options code left out, by reason. The model may write more than `asked`, so there can be enough `options` all the same. */
             dropped: components["schemas"]["Dropped"];
             /**
              * Now

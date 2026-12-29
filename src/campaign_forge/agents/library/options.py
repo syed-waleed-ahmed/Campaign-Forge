@@ -58,6 +58,11 @@ WRITERS: dict[str, type[StructuredAgent]] = {
     )
 }
 _NOT_CONTEXT = {REVIEW_FEEDBACK_INPUT, PREVIOUS_DRAFT_INPUT, CHANGE_INPUT, BRIEF.name}
+#: Written on top of what the user asked for, so that one that code drops costs the user nothing.
+SPARE_OPTIONS = 2
+#: Only for a part of up to so many characters. Seven of them take half the room of one answer;
+#: with a long part, such as a whole email, the spare ones could cut the answer off.
+MAX_SPARE_CHARS = 500
 
 
 def _context_inputs() -> tuple[InputSpec, ...]:
@@ -74,7 +79,7 @@ def _context_inputs() -> tuple[InputSpec, ...]:
 def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropped, list[str]]:
     """The answers that a person can pick, how many were dropped, and what was wrong.
 
-    A model that is asked for another subject likes to return the one of another email. An item
+    A model that is asked for another subject likes to return a line of another email. An item
     is compared as a whole with the other options, so that a person can ask for an email that
     only has a new subject, but by its main text with the other items of the text. If it said
     the same as one of them before, that is not the fault of the option.
@@ -109,9 +114,10 @@ def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropp
 
 
 def _plain(value: Any) -> Any:
-    """``value`` without what does not make a text different: capitals and spaces."""
+    """``value`` without what does not make a text different: capitals, spaces and a full stop
+    at the end."""
     if isinstance(value, str):
-        return " ".join(value.split()).casefold()
+        return " ".join(value.split()).casefold().rstrip(" .")
     if isinstance(value, Mapping):
         return {name: _plain(item) for name, item in value.items()}
     if isinstance(value, list):
@@ -170,7 +176,7 @@ class OptionWriterAgent:
             validation_context={PART_EDIT: edit},
         )
         kept, dropped, _ = usable_options(edit, result.value.options)
-        options = TextOptions(options=kept[:MAX_OPTIONS], dropped=dropped)
+        options = TextOptions(options=kept[: request.count], asked=request.count, dropped=dropped)
         notes = [f"{len(options.options)} option(s)"]
         if result.repairs:
             notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
@@ -190,14 +196,16 @@ def _ending(edit: PartEdit, request: OptionRequest) -> str:
         else ""
     )
     shape = as_json({"options": [edit.shape()] * 2})
+    old = as_json(edit.old)
+    count = request.count + (SPARE_OPTIONS if len(old) <= MAX_SPARE_CHARS else 0)
     return (
         "\n\nThat task is done. This is the text now, as JSON:\n"
         f"{shown_text(edit.data)}\n\n"
         "The user wants to choose another version of this part of it:\n"
-        f"{frame_untrusted(as_json(edit.old), label=PART_LABEL)}\n\n{wish}"
-        f"Write {request.count} options for this part. Make them clearly different from each "
+        f"{frame_untrusted(old, label=PART_LABEL)}\n\n{wish}"
+        f"Write {count} options for this part. Make them clearly different from each "
         "other and from the part now: another idea or angle, not other words for the same. "
         f"{no_repeat}Each one fits the rest of the text and the length limits of the task. "
         f"{FACTS_RULE}\n\n"
-        f"Return ONLY a JSON object of this shape, with {request.count} options:\n{shape}"
+        f"Return ONLY a JSON object of this shape, with {count} options:\n{shape}"
     )

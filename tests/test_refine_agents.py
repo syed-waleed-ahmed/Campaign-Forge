@@ -12,7 +12,7 @@ import pytest
 from campaign_forge.agents.fields import content_fields
 from campaign_forge.agents.library.common import product_rule
 from campaign_forge.agents.library.creative import PICTURE_RULE
-from campaign_forge.agents.library.options import WRITERS, OptionWriterAgent
+from campaign_forge.agents.library.options import MAX_SPARE_CHARS, WRITERS, OptionWriterAgent
 from campaign_forge.agents.library.refine import FACTS_RULE
 from campaign_forge.agents.parts import PartEdit, main_text, part_at, parts_of, without_computed
 from campaign_forge.agents.schemas import (
@@ -367,6 +367,22 @@ def test_an_option_that_another_item_has_already_is_left_out(kind: str) -> None:
     assert result.dropped.same == 1
 
 
+@pytest.mark.parametrize("place", ["emails.1.preview_text", "emails.2.body", "emails.0.body"])
+def test_a_line_from_another_kind_of_place_is_no_option_either(place: str) -> None:
+    """As in a live run: the preview text of the second email came back as a subject."""
+    draft = _different(EMAIL_KIND)
+    _, number, field = place.split(".")
+    draft.data["emails"][int(number)][field] = "Compact steel bottle for trains and bikes."
+    given = ["Compact steel bottle for trains and bikes", "Something new"]
+    result, _ = _options(draft, "emails.0.subject", [given])
+    assert (result.options, result.dropped.same) == (["Something new"], 1)
+
+    # A person can see and change one line of a whole email, so that is no reason to lose it.
+    whole = {"subject": given[0], "body": "Something new"}
+    result, _ = _options(draft, "emails.0", [[whole]])
+    assert (len(result.options), result.dropped.same) == (1, 0)
+
+
 def test_a_line_of_a_list_is_no_option_for_another_line() -> None:
     draft = _draft(CORE_COPY_KIND)
     result, _ = _options(draft, "headlines.0", [[draft.data["headlines"][1], "Something new"]])
@@ -419,7 +435,28 @@ def test_options_that_all_repeat_the_text_are_asked_for_once_more() -> None:
 def test_more_options_than_asked_for_are_cut() -> None:
     draft = _draft(EMAIL_KIND)
     result, _ = _options(draft, "name", [[f"Name {n}" for n in range(10)]])
-    assert len(result.options) == 5
+    assert result.options == ["Name 0", "Name 1", "Name 2"]
+    assert result.asked == 3
+
+
+def test_two_spare_options_make_up_for_the_ones_that_are_left_out() -> None:
+    draft = _draft(EMAIL_KIND)
+    now = draft.data["name"]
+    result, requests = _options(draft, "name", [["One", now, "Two", "one", "Three"]])
+    prompt = requests[0].messages[1].content
+    assert "Write 5 options for this part." in prompt
+    assert "of this shape, with 5 options:" in prompt
+    assert result.options == ["One", "Two", "Three"]
+    assert (result.asked, result.dropped.same) == (3, 2)
+    assert len(requests) == 1
+
+
+def test_a_long_part_gets_no_spare_options_because_they_could_cut_the_answer_off() -> None:
+    draft = _different(EMAIL_KIND)
+    draft.data["emails"][0]["body"] = "x" * MAX_SPARE_CHARS
+    for part, new in (("emails.0", {"body": "New"}), ("emails.0.body", "New")):
+        _, requests = _options(draft, part, [[new]])
+        assert "Write 3 options for this part." in requests[0].messages[1].content
 
 
 def test_a_second_call_only_when_no_option_can_be_used() -> None:

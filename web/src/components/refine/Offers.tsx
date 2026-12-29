@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
 import { type Content, type ContentSummary, type OptionsOffer, api, isConflict } from "../../api/client";
 import { keys } from "../../api/queries";
-import { capital, count, list, words } from "../../lib/text";
+import { capital, list, words } from "../../lib/text";
 import { Change } from "../CompareView";
 import { Problem, Tag } from "../ui";
 
@@ -97,7 +97,7 @@ export function Offer({
               </li>
             ))}
           </ol>
-          <Dropped dropped={offer.dropped} />
+          {offer.options.length < offer.asked && <TooFew offer={offer} />}
         </>
       )}
       {blocked && !gone && <p className="hint">Save or drop your changes to the text first.</p>}
@@ -148,10 +148,10 @@ function plain(value: unknown): string {
     : JSON.stringify(value);
 }
 
-function Dropped({ dropped }: { dropped: OptionsOffer["dropped"] }) {
-  const { same, limit, banned } = dropped;
+/** Why there are fewer options than asked for. With enough of them, what was left out is no news. */
+function TooFew({ offer }: { offer: OptionsOffer }) {
+  const { same, limit, banned } = offer.dropped;
   const all = same + limit + banned;
-  if (all === 0) return null;
   const reasons = [
     same > 0 && `${same} ${same === 1 ? "was" : "were"} already in the text or the same as another option`,
     limit > 0 && `${limit} broke a limit or a rule of this text`,
@@ -159,7 +159,10 @@ function Dropped({ dropped }: { dropped: OptionsOffer["dropped"] }) {
   ].filter((reason) => typeof reason === "string");
   return (
     <p className="hint">
-      {count(all, "more option was", "more options were")} left out: {list(reasons)}.
+      You asked for {offer.asked} options and got {offer.options.length}. The model wrote{" "}
+      {all === 0
+        ? "no more."
+        : `${all} more, which ${all === 1 ? "was" : "were"} left out: ${list(reasons)}.`}
     </p>
   );
 }

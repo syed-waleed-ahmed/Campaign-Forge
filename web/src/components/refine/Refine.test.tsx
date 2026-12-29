@@ -60,6 +60,7 @@ const OFFER: OptionsOffer = {
   part: "emails.1.subject",
   instruction: "",
   options: ["<b>One</b>", "Two"],
+  asked: 3,
   dropped: { same: 1, limit: 0, banned: 2 },
   now: "Second",
   changed: false,
@@ -171,20 +172,35 @@ it("needs words for a change, but not for options", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("Wait a minute, then try again.");
 });
 
-it("shows the options as text, with what was left out, and takes one", async () => {
+it("shows the options as text, says why there are too few, and takes one", async () => {
   answers[`GET ${AT}/refine`] = [200, { ...ABOUT, offers: [OFFER] }];
   answers[`POST ${AT}/options/opt-1/pick`] = [201, { version: { number: 3 } }];
   const { user, tell, store } = show();
   const offer = await screen.findByRole("region", { name: "Options for email 2, subject line" });
   within(offer).getByText("<b>One</b>");
   within(offer).getByText(
-    "3 more options were left out: 1 was already in the text or the same as another option and " +
-      "2 used a term that the brand never uses.",
+    "You asked for 3 options and got 2. The model wrote 3 more, which were left out: 1 was already " +
+      "in the text or the same as another option and 2 used a term that the brand never uses.",
   );
   await user.click(within(offer).getByRole("button", { name: "Use option 2" }));
   expect(sent[`POST ${AT}/options/opt-1/pick`]).toEqual({ base_version: 2, option: 1 });
   expect(store).toHaveBeenCalled();
   expect(tell).toHaveBeenCalledWith("Saved as version 3.");
+});
+
+it("says nothing of what was left out when there are as many options as asked for", async () => {
+  const none = { same: 0, limit: 0, banned: 0 };
+  const offers = [
+    { ...OFFER, asked: 2 },
+    { ...OFFER, id: "opt-2", part: "emails.0.subject", dropped: none },
+  ];
+  answers[`GET ${AT}/refine`] = [200, { ...ABOUT, offers }];
+  show();
+  const enough = await screen.findByRole("region", { name: "Options for email 2, subject line" });
+  expect(enough.textContent).not.toContain("left out");
+  expect(enough.textContent).not.toContain("You asked for");
+  const few = screen.getByRole("region", { name: "Options for email 1, subject line" });
+  within(few).getByText("You asked for 3 options and got 2. The model wrote no more.");
 });
 
 it("lets the user decide about a change that came after an edit", async () => {
@@ -195,6 +211,7 @@ it("lets the user decide about a change that came after an edit", async () => {
     part: "emails.1",
     instruction: "Shorter",
     options: [{ subject: "2nd" }],
+    asked: 1,
     dropped: { same: 0, limit: 0, banned: 0 },
     changes: [{ path: "emails.1.subject", change: "changed", segments: [{ op: "added", text: "2nd" }] }],
   };
