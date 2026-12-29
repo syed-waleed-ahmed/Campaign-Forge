@@ -241,11 +241,11 @@ def test_helper_functions() -> None:
 
 
 def test_many_channel_briefs_fit_the_plan_and_ad_contracts() -> None:
-    from campaign_forge.agents.schemas import MAX_AD_CHANNELS, ad_channels
+    from campaign_forge.agents.channels import ad_channels
 
     channels = [f"channel {i}" for i in range(20)] + ["Instagram", "Google Ads", "email"]
     picked = ad_channels(channels)
-    assert picked[:2] == ["Instagram", "Google Ads"] and len(picked) == MAX_AD_CHANNELS
+    assert picked == ["Instagram", "Google Ads"]
     engine, fake = _engine()
     brief = BRIEF.model_copy(update={"channels": channels})
     result = engine.start(get_template("full-campaign"), {"brief": brief})

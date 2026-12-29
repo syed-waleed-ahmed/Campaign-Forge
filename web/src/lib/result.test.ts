@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { lineProblems, withValue, withoutEmptyLines, writable } from "./result";
 
 it("shows the fields that a person writes", () => {
-  const plan = { goals: ["a"], ice: 7, week: null, objections: [], basis: "derived", weeks: 3 };
+  const plan = { goals: ["a"], ice: 7, budget_amount: 5, week: null, objections: [], basis: "derived", weeks: 3 };
   expect(writable(plan)).toEqual(["goals", "weeks"]);
 });
 

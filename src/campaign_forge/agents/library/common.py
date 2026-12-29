@@ -476,7 +476,7 @@ class StructuredAgent(ABC):
         repeats = repeats_in(value.model_dump(mode="json"), allowed)
         all_notes.extend(repeat.message for repeat in repeats)
         if (left_out := getattr(value, "left_out", [])) and not edit:
-            all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
+            all_notes.append(f"{len(left_out)} left out: still against a rule after the repair")
         language = given.get("language") if spec.output_kind in _IN_LANGUAGE else None
         if change and (edit or not language):  # one new email does not translate the others
             language = inputs[PREVIOUS_DRAFT_INPUT].language

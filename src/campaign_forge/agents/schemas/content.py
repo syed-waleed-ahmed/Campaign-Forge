@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
@@ -15,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from ..channels import ASKED_CHANNELS, fits, takes_ads, takes_posts
 from ..fields import (
     ByCode,
     FieldProblems,
@@ -111,18 +113,17 @@ def platform_key(name: str) -> str | None:
 
 #: A pack with fewer ads than this is refused, also when others were left out.
 MIN_ADS = 2
-#: At most this many channels get ads (2 variants each fits the 12-variant pack).
-MAX_AD_CHANNELS = 6
 
 
-def ad_channels(channels: list[str]) -> list[str]:
-    """The channels that get ads: ad-capable platforms first, at most :data:`MAX_AD_CHANNELS`.
+def _other_channel(platform: str, info: ValidationInfo, takes: Callable[[str], bool]) -> str:
+    """What is wrong with a platform that the writer was not asked for ("" when it was).
 
-    Chosen by code so the prompt and the output contract can never disagree.
+    Only for the answer of a model: a person may write a post for anything.
     """
-    capable = [c for c in channels if platform_key(c) is not None]
-    others = [c for c in channels if platform_key(c) is None]
-    return (capable + others)[:MAX_AD_CHANNELS]
+    asked = context_of(info).get(ASKED_CHANNELS)
+    if not asked or fits(platform, asked, takes):
+        return ""
+    return f"is not for one of these channels: {', '.join(asked)}"
 
 
 class AdVariant(BaseModel):
@@ -150,7 +151,16 @@ class AdPack(BaseModel):
     @model_validator(mode="after")
     def _check_limits(self, info: ValidationInfo) -> AdPack:
         found = [
-            (v, [*v.over("hard").values(), *filter(None, [banned_in(v, info)])])
+            (
+                v,
+                [
+                    *v.over("hard").values(),
+                    *filter(
+                        None,
+                        [_other_channel(v.platform, info, takes_ads), banned_in(v, info)],
+                    ),
+                ],
+            )
             for v in self.variants
         ]
         kept = [v for v, problems in found if not problems]
@@ -253,7 +263,10 @@ class SocialCalendar(BaseModel):
 
     def _problem(self, post: SocialPost, info: ValidationInfo) -> str:
         """Why this post cannot be published as planned ("" when it can)."""
-        return " and ".join(filter(None, [*self._over(post).values(), banned_in(post, info)]))
+        other = _other_channel(post.platform, info, takes_posts)
+        return " and ".join(
+            filter(None, [*self._over(post).values(), other, banned_in(post, info)])
+        )
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:

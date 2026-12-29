@@ -62,6 +62,7 @@ export function contentOf(kind: string, changes: Partial<Content> = {}): Content
     language: null,
     word_rules: { language: "en", name: "English", state: "on", message: "" },
     key_messages: [],
+    platforms: ["Billboards"],
     accepted: [],
     ...text,
     ...changes,

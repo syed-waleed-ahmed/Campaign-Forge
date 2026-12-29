@@ -3253,6 +3253,11 @@ export interface components {
             word_rules: components["schemas"]["WordRulesInfo"];
             /** Key Messages */
             key_messages: components["schemas"]["KeyMessageInfo"][];
+            /**
+             * Platforms
+             * @description Channels of the brief to offer for an ad or a post. Any other name is allowed.
+             */
+            platforms: string[];
             /** Accepted */
             accepted: components["schemas"]["AcceptedInfo"][];
         };
@@ -4480,6 +4485,11 @@ export interface components {
             max_calls: number;
             /** Max Tokens */
             max_tokens: number;
+            /**
+             * Channel Note
+             * @description Channels of the brief that no text of this plan is for, and texts that are for no channel of it, in words. Empty if there are none.
+             */
+            channel_note: string;
             /** Provider */
             provider: string;
             /** Simulated */

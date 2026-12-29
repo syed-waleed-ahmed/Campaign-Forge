@@ -299,4 +299,4 @@ def left_out_markdown(items: list[str]) -> str:
     if not items:
         return ""
     lines = "\n".join(f"- {cell(item)}" for item in items)
-    return f"\n\n**Left out ({len(items)}), still over a limit after the repair:**\n\n{lines}"
+    return f"\n\n**Left out ({len(items)}), still against a rule after the repair:**\n\n{lines}"
