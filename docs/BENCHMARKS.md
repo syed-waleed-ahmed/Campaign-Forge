@@ -177,6 +177,18 @@ Reading does not wait for a write: while another program held the database for o
 - **Following runs.** The app has no open connections to the server: a page that follows a run asks every 2 seconds. With 8 such pages, 2 people who generate and save, and one who reads, a page got its answer in 9 ms (95%: 20 ms, slowest 33 ms).
 - **Two servers on one file**, each with 3 readers and one person who generates and saves: no request failed, a list of 50 took 11 ms (95%: 79 ms, slowest 695 ms), and a save of a text 9 ms (95%: 262 ms, slowest 662 ms).
 
+**Lists and brands**, measured on 2026-12-29 with `0ac9769`: 1,000 campaigns of 9 texts, 50 brands with 20 banned terms and 20 campaigns each. A person had edited and approved 80 texts of one brand. One client asks 30 times for each page, one after the other.
+
+| Page | Median / 95% |
+| --- | --- |
+| List, first 50 campaigns: by last change; by name; with a search | 11 / 16 ms; 12 / 17 ms; 9 / 13 ms |
+| "Needs you now" | 166 / 243 ms |
+| List of the 50 brands; one brand | 4 / 5 ms; 2 / 2 ms |
+| Suggested banned words of the brand with the 80 texts | 26 / 32 ms |
+| What you keep of the texts | 17 / 23 ms |
+
+"Needs you now" goes through every campaign, so it grows with their number.
+
 **The first page in the browser.** Time from the address to the heading "Campaigns" with an empty cache, median of 7, in Edge, on 2026-12-29 with the app of `f6c9604` (520 kB of JavaScript):
 
 | Files of the app | Sent | Desktop computer | Slowed down to a phone (processor 4 times slower, 1.6 Mbit/s, 150 ms) |
