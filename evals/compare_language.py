@@ -27,7 +27,7 @@ from typing import Any
 from live import MAX_REQUESTS, PER_MINUTE, Gate, live_router
 
 from campaign_forge.agents.claims import CLAIM_RULES
-from campaign_forge.agents.fields import published_fields
+from campaign_forge.agents.fields import fields_for_readers
 from campaign_forge.agents.language_check import guess_language, in_wrong_language
 from campaign_forge.config import Settings
 from campaign_forge.core import BudgetLimits
@@ -88,7 +88,7 @@ class Outcome:
 
     def fields(self) -> Iterator[tuple[str, str]]:
         for name, data in self.texts.items():
-            for path, text in published_fields(data):
+            for path, text in fields_for_readers(data):
                 yield f"{name}.{path}", text
 
 

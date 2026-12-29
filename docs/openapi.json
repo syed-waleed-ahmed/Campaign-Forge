@@ -7807,6 +7807,18 @@
           "dates": {
             "$ref": "#/components/schemas/CampaignDates"
           },
+          "duration_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Problem",
+            "description": "Why the dates and `duration_weeks` of the brief differ by a week or more. It is advice: nothing is changed or refused."
+          },
           "run": {
             "anyOf": [
               {
@@ -7846,6 +7858,7 @@
           "missing",
           "skip_steps",
           "dates",
+          "duration_problem",
           "run",
           "content",
           "created_at",

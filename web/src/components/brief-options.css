@@ -23,9 +23,9 @@
 .options .pair > :first-child {
   flex: 0 1 20rem;
 }
-.options select + .hint {
+.options :is(select, .field) + .hint {
   margin-top: 0.25rem;
 }
-.options select + .hint:empty {
+.options :is(select, .field) + .hint:empty {
   margin: 0;
 }

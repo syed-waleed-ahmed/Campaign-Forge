@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..agents.claims import checked_as, rule_state
-from ..agents.fields import content_text, published_fields
+from ..agents.fields import content_text, fields_for_readers
 from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
     ADS_KIND,
@@ -287,7 +287,7 @@ def _option_checks(artifact: Artifact, brief: CampaignBrief) -> list[CheckResult
         detail = f"uses the words of entry {_numbers(used)} under 'Must not be said'"
         results.append(CheckResult("exclusions", not used, True, detail if used else ""))
     if messages := given.get("key_messages"):
-        text = "\n".join(text for _, text in published_fields(artifact.data))
+        text = "\n".join(text for _, text in fields_for_readers(artifact.data))
         absent = [n for n, words in enumerate(messages, 1) if not find_phrase(text, words)]
         detail = f"key message {_numbers(absent)} not found word for word; check the meaning"
         results.append(CheckResult("key_messages", not absent, False, detail if absent else ""))

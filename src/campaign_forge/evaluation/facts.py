@@ -20,9 +20,9 @@ from ..domain.notes import TextNote
 from .figures import Figure, agrees, find_figures, find_quantities, read_value, written
 from .rewrite import Change, rewritten
 
-#: The fields of the brief that describe what is sold. The goal is not among them: "sell 500
-#: bottles by June" is nobody's fact yet.
-BRIEF_FIELDS = ("product_name", "product_description", "target_audience")
+#: The fields of the brief whose figures the texts may state: what is sold, and what the texts
+#: must say. The goal is not among them: "sell 500 bottles by June" is nobody's fact yet.
+BRIEF_FIELDS = ("product_name", "product_description", "target_audience", "key_messages")
 #: Fields of a deliverable that nobody publishes, and hashtags, which are no sentences.
 _NOT_PUBLISHED = frozenset({"purpose", "source", "target_keyword", "hashtags"})
 #: How much of the text around an old value is shown.
@@ -45,7 +45,11 @@ _ASK_FOR = {
 
 
 def published_fields(data: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
-    """The texts of a deliverable that people will read, each with its place."""
+    """The texts of a deliverable that people will read, each with its place.
+
+    Also the idea for a picture, unlike ``agents.fields.fields_for_readers``: an old price in it
+    ends up in the picture.
+    """
     for path, text in content_fields(data):
         if not _NOT_PUBLISHED.intersection(path.split(".")):
             yield path, text
@@ -308,12 +312,18 @@ def _changes(figure: Figure, former: Figure, value: Figure) -> dict[int, Change]
     }
 
 
+def described(brief: BriefDraft) -> dict[str, Any]:
+    """The fields of the brief whose figures count as facts."""
+    return brief.model_dump(include=set(BRIEF_FIELDS))
+
+
 def _given(brief: BriefDraft, dates: CampaignDates) -> list[Known]:
     """The figures in the brief and the dates of the campaign. Nobody has to type them again."""
     found = [
         Known("brief", name, figure)
-        for name in BRIEF_FIELDS
-        for figure in find_figures(getattr(brief, name))
+        for name, value in described(brief).items()
+        for _, text in content_fields({name: value})
+        for figure in find_figures(text)
     ]
     for label, day in (("start", dates.start), ("end", dates.end)):
         if day is not None:

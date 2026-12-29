@@ -72,6 +72,7 @@ const CAMPAIGN: Campaign = {
   missing: [],
   skip_steps: [],
   dates: { start: null, end: null },
+  duration_problem: null,
   run: RUN,
   content: [text("copy", "Core copy"), text("email", "Email sequence")],
   created_at: NOW,

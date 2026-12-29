@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...domain.brief import duration_problem
 from ...domain.campaign import (
     BriefDraft,
     CampaignDates,
@@ -205,6 +206,10 @@ class CampaignDetail(BaseModel):
     missing: list[str] = Field(description="Fields the brief needs before you can generate.")
     skip_steps: list[str]
     dates: CampaignDates
+    duration_problem: str | None = Field(
+        description="Why the dates and `duration_weeks` of the brief differ by a week or more. "
+        "It is advice: nothing is changed or refused."
+    )
     run: RunInfo | None
     content: list[ContentSummary]
     created_at: datetime
@@ -462,6 +467,9 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         missing=campaign.brief.missing(),
         skip_steps=list(campaign.skip_steps),
         dates=campaign.dates,
+        duration_problem=duration_problem(
+            campaign.brief.duration_weeks, campaign.dates.start, campaign.dates.end
+        ),
         run=run_info(view.run) if view.run else None,
         content=[
             ContentSummary(

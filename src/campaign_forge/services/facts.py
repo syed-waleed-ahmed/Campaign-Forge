@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from ..domain.campaign import BriefDraft, Campaign, VersionOrigin
 from ..domain.facts import Fact, FactDraft
 from ..domain.scope import Scope
-from ..evaluation.facts import BRIEF_FIELDS, Known, OldValue, value_problem
+from ..evaluation.facts import Known, OldValue, described, value_problem
 from ..evaluation.figures import find_figures, find_quantities
 from ..evaluation.placeholders import find_placeholders
 from ..exceptions import ConflictError, EditProblem, InvalidEditError
@@ -77,7 +77,7 @@ class FactService:
         view = self._campaigns.view(scope, campaign_id)
         texts = [content for content in view.content if published(content.item)]
         sheet = view.review.sheet
-        brief = _described(view.campaign.brief)
+        brief = described(view.campaign.brief)
         lines = []
         for fact in sheet.facts:
             found = [(text, _old_values(text, fact)) for text in texts]
@@ -181,7 +181,7 @@ class FactService:
         """
         fact = self._current(scope, campaign_id, fact_id, revision)
         view = self._campaigns.view(scope, campaign_id)
-        campaign, before = view.campaign, _described(view.campaign.brief)
+        campaign, before = view.campaign, described(view.campaign.brief)
         after = view.review.sheet.corrected(before, fact)
         if campaign.revision == campaign_revision and after == before:
             raise ConflictError(
@@ -227,11 +227,6 @@ class FactService:
         self._campaigns.content(scope, campaign_id, item_id)
         self._reviews.undo(scope, campaign_id, accepted_id)
         return self._campaigns.content(scope, campaign_id, item_id)
-
-
-def _described(brief: BriefDraft) -> dict[str, str]:
-    """The fields of the brief whose figures count as facts."""
-    return {name: getattr(brief, name) for name in BRIEF_FIELDS}
 
 
 def _keys(text: Content) -> set[str]:

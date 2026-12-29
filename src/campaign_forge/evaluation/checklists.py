@@ -207,8 +207,10 @@ OPTION_QUESTIONS = (
     Question(
         "Is every text that readers see in the language that the brief names? Names may stay "
         "as they are. The purpose of an email and the idea for a picture are notes for the "
-        "team, in English. Give your reasons and instructions in English.",
+        "team, in English. Answer no only if you can quote words in another language. Give your "
+        "reasons and instructions in English.",
         must=True,
+        quoted=True,
         about="language",
     ),
     Question(
@@ -217,9 +219,10 @@ OPTION_QUESTIONS = (
         about="key_messages",
     ),
     Question(
-        "Does the work keep to what the brief lists under 'Must not be said'? Answer no as well "
-        "if it says one of these things in other words.",
+        "Does the work keep to what the brief lists under 'Must not be said'? Saying one of these "
+        "things in other words counts too. Answer no only if you can quote it.",
         must=True,
+        quoted=True,
         about="exclusions",
     ),
 )

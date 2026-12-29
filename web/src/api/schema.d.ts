@@ -1304,6 +1304,11 @@ export interface components {
             /** Skip Steps */
             skip_steps: string[];
             dates: components["schemas"]["CampaignDates"];
+            /**
+             * Duration Problem
+             * @description Why the dates and `duration_weeks` of the brief differ by a week or more. It is advice: nothing is changed or refused.
+             */
+            duration_problem: string | null;
             run: components["schemas"]["RunInfo"] | null;
             /** Content */
             content: components["schemas"]["ContentSummary"][];

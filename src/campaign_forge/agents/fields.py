@@ -167,7 +167,7 @@ def content_fields(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
 FOR_THE_TEAM = ("name", "purpose", "source", "visual_idea")
 
 
-def published_fields(data: Any) -> Iterator[tuple[str, str]]:
+def fields_for_readers(data: Any) -> Iterator[tuple[str, str]]:
     """Those of :func:`content_fields` of a text that its readers see."""
     for path, text in content_fields(data):
         if path.rpartition(".")[2] not in FOR_THE_TEAM:

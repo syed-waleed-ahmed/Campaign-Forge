@@ -7,6 +7,7 @@ existed.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from enum import Enum
 from typing import Annotated, Literal
 
@@ -135,6 +136,29 @@ Exclusions = Annotated[
     list[_Item], BeforeValidator(_one_line_each), Field(max_length=MAX_EXCLUSIONS)
 ]
 DurationWeeks = Annotated[int, Field(ge=1, le=MAX_DURATION_WEEKS)]
+
+
+def duration_problem(weeks: int | None, start: date | None, end: date | None) -> str | None:
+    """Why the duration in the brief and the days of the campaign do not agree, if both are
+    given. The last day belongs to the campaign.
+
+    People plan in whole weeks, so a difference of less than a week is none.
+    """
+    if weeks is None or start is None or end is None:
+        return None
+    days = (end - start).days + 1
+    if abs(days - 7 * weeks) < 7:
+        return None
+    parts = [_count(n, unit) for n, unit in zip(divmod(days, 7), ("week", "day"), strict=True) if n]
+    return (
+        f"The campaign dates cover {' and '.join(parts)}, but the duration in the brief is "
+        f"{_count(weeks, 'week')}. New texts follow the brief, not the dates."
+    )
+
+
+def _count(number: int, unit: str) -> str:
+    return f"{number} {unit}" if number == 1 else f"{number} {unit}s"
+
 
 #: The optional fields with their names in a prompt and in an export.
 OPTION_LABELS: dict[str, str] = {

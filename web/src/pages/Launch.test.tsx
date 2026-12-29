@@ -132,6 +132,19 @@ it("has nothing to check without texts", async () => {
   await screen.findByText("There is nothing to check yet");
 });
 
+it("says at the dates that the duration in the brief is another one", async () => {
+  const duration_problem = "The campaign dates cover 6 weeks, but the duration is 4 weeks.";
+  serve({ "GET /campaigns/cmp-1": [200, { ...CAMPAIGN, duration_problem }] });
+  const user = open("launch");
+  const form = await screen.findByRole("form", { name: "Campaign dates" });
+  expect(within(form).getByText(duration_problem)).toBeTruthy();
+  const link = within(form).getByRole("link", { name: "Open the brief" });
+  expect(link.getAttribute("href")).toBe("/campaigns/cmp-1/brief");
+  // It is about the saved dates, and not about the ones that are being typed.
+  await user.type(within(form).getByLabelText("First day"), "2027-03-01");
+  expect(within(form).queryByText(duration_problem)).toBeNull();
+});
+
 it("saves the dates of the campaign, and not in the wrong order", async () => {
   const dates = { start: "2027-03-01", end: "2027-03-31" };
   const server = serve({ "PATCH /campaigns/cmp-1": [200, { ...CAMPAIGN, dates }] });

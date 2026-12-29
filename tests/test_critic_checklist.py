@@ -23,6 +23,8 @@ from campaign_forge.domain.review import REVIEW_KIND, ReviewAnswer
 from campaign_forge.evaluation.checklists import (
     CHECKLISTS,
     DEFAULT_CHECKLIST,
+    LONGEST_LIST,
+    OPTION_QUESTIONS,
     Question,
     checklist_for,
 )
@@ -98,6 +100,17 @@ def test_the_critic_leaves_out_the_question_that_nobody_can_answer() -> None:
         assert ("in the tone that" in fake.requests[0].messages[-1].content) is asks
 
 
+def test_an_option_of_the_brief_is_asked_about_only_where_it_says_something() -> None:
+    """And only for a text that people read. A plan is for the team, in English."""
+    needed = {"product_name", "goal", "tone"}
+    for question in OPTION_QUESTIONS:
+        assert question.must and question.about is not None
+        asked = checklist_for(CORE_COPY_KIND, {*needed, question.about})
+        assert asked == (*checklist_for(CORE_COPY_KIND), question)
+        assert checklist_for(PLAN_KIND, {*needed, question.about}) == DEFAULT_CHECKLIST
+    assert checklist_for(CORE_COPY_KIND, needed) == checklist_for(CORE_COPY_KIND)
+
+
 @pytest.mark.parametrize("kind", [*CHECKLISTS, "x.y@1"])
 def test_questions_are_few_and_the_facts_come_first(kind: str) -> None:
     questions = checklist_for(kind)
@@ -141,6 +154,28 @@ def test_two_no_cause_a_revision_and_one_only_at_a_must_question(kind: str) -> N
     assert review_score(_answered((False, True), (True, False), *others)) < threshold
 
 
+def test_the_questions_of_the_brief_do_not_make_another_no_count_for_less() -> None:
+    options = [(True, True)] * len(OPTION_QUESTIONS)
+    longest = [(False, False), (False, False), *[(True, False)] * (LONGEST_LIST - 2)]
+    assert review_score(_answered(*longest, *options)) == review_score(_answered(*longest))
+
+
+def test_a_missing_key_message_sends_a_text_back() -> None:
+    """There is nothing to quote, and one such no is enough."""
+    brief = {**BRIEF.model_dump(mode="json"), "key_messages": ["Free returns for 30 days"]}
+    number = len(QUESTIONS) + 1
+    answers = json.loads(_answers())
+    no = {"question": number, "quote": "", "reason": "Not said.", "answer": "no"}
+    answers["answers"].append(no)
+    review, _, fake = _review(json.dumps(answers), brief=artifact(BRIEF_KIND, brief))
+    assert (
+        f"\n{number}. Does the work say every key message" in fake.requests[0].messages[1].content
+    )
+    assert review.score == MUST_CAP
+    [issue] = review.issues
+    assert issue.startswith("Does the work say every key message") and "Not said." in issue
+
+
 @pytest.mark.parametrize(
     "quote, counts",
     [
@@ -174,8 +209,9 @@ def test_a_no_about_a_claim_counts_only_with_the_claim(quote: str) -> None:
 
 def test_questions_about_what_the_text_says_ask_for_a_quote() -> None:
     questions = {q for kind in [*CHECKLISTS, "x.y@1"] for q in checklist_for(kind)}
+    questions |= {*OPTION_QUESTIONS}
     asks = {q for q in questions if "Answer no only if you can quote" in q.text}
-    assert asks == {q for q in questions if q.quoted} and len(asks) == 2
+    assert asks == {q for q in questions if q.quoted} and len(asks) == 4
 
 
 # --------------------------------------------------------------------------- #

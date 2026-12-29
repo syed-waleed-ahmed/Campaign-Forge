@@ -111,7 +111,8 @@ _WORD_TIMES = {
     1_000_000_000: "billion|billions|miliardi|milliarden|milliards|mrd",
 }
 _TIMES_WORDS = "|".join(sorted("|".join(_WORD_TIMES.values()).split("|"), key=len, reverse=True))
-_TIMES = rf"(?:(?:k|K|mn|m|M|bn|b|B)(?!\w)|\s(?i:{_TIMES_WORDS})\b)"
+#: "12mila" is one word in Italian.
+_TIMES = rf"(?:(?:k|K|mn|m|M|bn|b|B)(?!\w)|(?:\s(?i:{_TIMES_WORDS})|(?i:mila))\b)"
 
 
 def _times(text: str | None) -> int:
@@ -266,7 +267,7 @@ def _prices(text: str) -> Iterator[Figure]:
 # --------------------------------------------------------------------------- #
 _PERCENT = re.compile(
     rf"{_FREE}(?P<low>{_NUM})(?:(?:\s?%)?{_TO}(?P<high>{_NUM}))?"
-    r"\s?(?:%|(?i:percent|per\scento?|prozent|pour\scent|por\sciento|pct)\b)"
+    r"\s?(?:%|(?i:percent|per\s?cento?|prozent|pour\scent|por\sciento|pct)\b)"
 )
 
 

@@ -278,6 +278,12 @@ function BriefForm({
       <BriefOptions
         value={form.brief}
         used={type?.brief_options ?? []}
+        // What the server said is about the duration that it has.
+        clash={
+          saved && form.brief.duration_weeks === saved.brief.duration_weeks
+            ? saved.duration_problem
+            : null
+        }
         onChange={updateBrief}
       />
       {checked && missing.length > 0 && (

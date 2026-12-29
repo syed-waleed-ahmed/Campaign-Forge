@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { BriefOptions, CampaignType, NewCampaign, Session } from "../api/client";
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
+import { CAMPAIGN, open, serve } from "../test-campaign";
 
 const SESSION: Session = {
   user: "api_key",
@@ -146,4 +147,27 @@ it("says which fields this type of campaign does not use", async () => {
     )?.textContent;
   expect(described("Budget")).toBe("This type of campaign does not use it.");
   expect(described("Duration in weeks")).toMatch(/end within it/);
+});
+
+it("says at the duration that the campaign dates are longer, and not about a new number", async () => {
+  const duration_problem = "The campaign dates cover 6 weeks, but the duration is 4 weeks.";
+  const brief = { ...CAMPAIGN.brief, duration_weeks: 4 };
+  const saved = { ...CAMPAIGN, workflow: TYPE.id, brief, duration_problem };
+  serve({
+    "GET /campaigns/cmp-1": [200, saved],
+    "GET /campaign-types": [200, [TYPE]],
+    "GET /brief-options": [200, OPTIONS],
+    "PATCH /campaigns/cmp-1": [
+      200,
+      { ...saved, revision: 5, brief: { ...brief, duration_weeks: 6 }, duration_problem: null },
+    ],
+  });
+  const user = open("brief");
+  const weeks = await screen.findByLabelText("Duration in weeks");
+  expect(screen.getByText(duration_problem)).toBeTruthy();
+  await user.clear(weeks);
+  await user.type(weeks, "6");
+  expect(screen.queryByText(duration_problem)).toBeNull();
+  await screen.findByText("All changes are saved.", undefined, { timeout: 3000 });
+  expect(screen.queryByText(duration_problem)).toBeNull();
 });

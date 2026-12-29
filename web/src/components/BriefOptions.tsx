@@ -14,11 +14,14 @@ const FIRST_CURRENCY = "EUR";
 export function BriefOptions({
   value,
   used,
+  clash,
   onChange,
 }: {
   value: BriefDraft;
   /** The fields that this type of campaign reads. */
   used: string[];
+  /** Why the duration and the dates of the campaign do not agree. */
+  clash?: string | null | undefined;
   onChange: (part: Partial<BriefDraft>) => void;
 }) {
   const options = useBriefOptions();
@@ -117,6 +120,9 @@ export function BriefOptions({
         }}
         error={problems.duration_weeks}
       />
+      <p className="hint caution" aria-live="polite">
+        {clash}
+      </p>
       <Field
         label="Key messages"
         hint={hint(

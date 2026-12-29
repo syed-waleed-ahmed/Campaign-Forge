@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..agents.claims import DEFAULT_LANGUAGE, checked_as, rule_state, why_unchecked
-from ..agents.fields import content_fields, content_text, published_fields
+from ..agents.fields import content_fields, content_text, fields_for_readers
 from ..agents.language_check import in_wrong_language, is_clearly_not
 from ..agents.schemas import CONTENT_KINDS
 from ..domain.artifacts import Artifact
@@ -107,7 +107,7 @@ def brief_notes(
 
 def key_messages(data: Mapping[str, Any], brief: BriefDraft) -> tuple[KeyMessage, ...]:
     """Where each key message stands word for word. A paraphrase is not found."""
-    fields = list(published_fields(data))
+    fields = list(fields_for_readers(data))
     return tuple(
         KeyMessage(words, tuple(path for path, text in fields if find_phrase(text, words)))
         for words in brief.key_messages

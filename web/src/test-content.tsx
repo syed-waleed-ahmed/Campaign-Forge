@@ -82,6 +82,7 @@ export function campaignWith(content: Content, version = 1): Campaign {
     missing: [],
     skip_steps: [],
     dates: { start: null, end: null },
+    duration_problem: null,
     run: null,
     content: [
       {
