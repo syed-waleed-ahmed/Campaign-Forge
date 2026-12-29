@@ -43,6 +43,7 @@ from .common import (
     make_spec,
     rendered,
     source_notes,
+    source_text,
 )
 from .quality import (
     CRITICAL_FAILURE_CAP,
@@ -177,7 +178,7 @@ class CriticAgent:
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         subject = inputs[REVIEW_SUBJECT_INPUT]
         brief = brief_of(inputs) if "brief" in inputs else None
-        checks = check_artifact(subject, brief)
+        checks = check_artifact(subject, brief, material=source_text(inputs))
         failures = critical_failures(checks)
         questions = checklist_for(subject.kind, inputs["brief"].data if brief else None)
         text = rendered(subject) or digest(subject)

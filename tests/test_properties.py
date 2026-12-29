@@ -1,0 +1,102 @@
+"""Absolute words about a product that neither the brief nor the documents have."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from campaign_forge.agents.library import CriticAgent
+from campaign_forge.agents.schemas import BRIEF_KIND, EMAIL_KIND
+from campaign_forge.domain import Artifact
+from campaign_forge.evaluation.checks import check_artifact, critical_failures
+from campaign_forge.evaluation.offline import offline_responder
+from campaign_forge.evaluation.properties import absolute_words, not_given
+from campaign_forge.models import CampaignBrief
+
+from .agent_helpers import artifact, offline_answer, run_context, sources_of
+
+BRIEF = CampaignBrief(
+    product_name="EcoSip bottle",
+    product_description="A steel water bottle, 0.5 litres. It keeps water cold for 24 hours.",
+    target_audience="people who go to work by train or by bike",
+    goal="orders in the online shop",
+    tone="plain and friendly",
+    channels=["email"],
+)
+
+
+@pytest.mark.parametrize(
+    "text, found",
+    [
+        # What gemini-3.5-flash-lite wrote about a bottle on 2026-12-29.
+        ("We designed the bottle to be 100% leak-proof.", ["100% leak-proof"]),
+        ("Zero leaks, zero worries in your bag", ["Zero leaks"]),
+        ("No more leaks in your bag.", ["No more leaks"]),
+        ("A waterproof case with a scratch-resistant screen", ["waterproof", "scratch-resistant"]),
+        ("The water-repellent recycled polyester", ["water-repellent"]),
+        ("BPA-free and dishwasher safe", ["BPA-free", "dishwasher safe"]),
+        ("Certified, patented and lab-tested", ["Certified", "patented", "lab-tested"]),
+        ("Made of medical-grade steel, and unbreakable", ["medical-grade", "unbreakable"]),
+    ],
+)
+def test_absolute_words_are_found(text: str, found: list[str]) -> None:
+    assert absolute_words(text) == found
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "100% of the energy for this packaging comes from renewable sources.",
+        "A foolproof recipe for a future-proof plan.",
+        "Keep the proof of purchase, and proofread your invoice.",
+        "Hands-free, worry-free and free for 14 days.",
+        "Take our bottle on a test ride.",
+        "The lid stays shut when the bag tips over.",
+    ],
+)
+def test_other_sentences_are_not(text: str) -> None:
+    assert absolute_words(text) == []
+
+
+def test_what_was_given_is_not_noted_however_it_is_written() -> None:
+    text = "100% leakproof, 100% recycled, waterproof and BPA-free. Waterproof!"
+    assert not_given(text, ["Leak-proof, of recycled steel"]) == ["waterproof", "BPA-free"]
+    assert not_given(text, ["A water bottle"]) == [
+        "100% leakproof",
+        "100% recycled",
+        "waterproof",
+        "BPA-free",
+    ]
+
+
+def _emails() -> Artifact:
+    data = json.loads(json.dumps(offline_answer("email_marketing")))
+    data["emails"][0]["body"] = "Hi, the EcoSip bottle is 100% leak-proof."
+    return artifact(EMAIL_KIND, data)
+
+
+def _check(**options: Any) -> Any:
+    results = check_artifact(_emails(), BRIEF, **options)
+    assert not critical_failures(results)
+    return next(r for r in results if r.name == "properties_given")
+
+
+def test_the_check_is_advice_and_knows_the_documents() -> None:
+    assert not _check().passed and _check().detail == "not in the brief: '100% leak-proof'"
+    assert _check(material="Our tests show that it is leak proof.").passed
+    assert "properties_given" not in {r.name for r in check_artifact(_emails())}
+
+
+@pytest.mark.parametrize("document", ["", "The lid is leak-proof."])
+def test_the_critic_is_told_what_was_found(document: str) -> None:
+    ctx, fake = run_context(offline_responder)
+    inputs = {"subject": _emails(), "brief": artifact(BRIEF_KIND, BRIEF)}
+    if document:
+        inputs["sources"] = sources_of(("lid.txt", document))
+    CriticAgent().run(inputs, ctx)
+    prompt = fake.requests[0].messages[-1].content
+    assert ("- properties_given: FAILED not in the brief: '100% leak-proof'" in prompt) is (
+        not document
+    )

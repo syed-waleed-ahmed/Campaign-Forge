@@ -177,7 +177,7 @@ def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:
 
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
     """The user's own documents, framed as data, or "" when there are none."""
-    text = _source_text(inputs)
+    text = source_text(inputs)
     if not text.strip():
         return ""
     return f"Your source material:\n{frame_untrusted(text[:limit], label='user sources')}\n\n"
@@ -185,13 +185,14 @@ def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS
 
 def source_notes(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> tuple[str, ...]:
     """A step note when :func:`framed_sources` shows the model only the start."""
-    size = len(_source_text(inputs))
+    size = len(source_text(inputs))
     if size <= limit:
         return ()
     return (f"read the first {limit:,} of {size:,} characters of your sources",)
 
 
-def _source_text(inputs: Mapping[str, Artifact]) -> str:
+def source_text(inputs: Mapping[str, Artifact]) -> str:
+    """All of the user's own documents, or "" when there are none."""
     if "sources" not in inputs:
         return ""
     bundle = inputs["sources"].as_model(SourceBundle)

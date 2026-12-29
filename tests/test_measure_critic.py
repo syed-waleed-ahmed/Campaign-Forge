@@ -21,19 +21,23 @@ def _settings(**values: Any) -> Settings:
     return Settings(_env_file=None, **{**keys, **values})  # type: ignore[call-arg]
 
 
-def test_the_drafts_pass_the_checks_by_code(scripts: Any) -> None:
-    """Otherwise code would send them back, and the result would say nothing about the judge."""
+def test_code_finds_only_the_loudest_defect(scripts: Any) -> None:
+    """What code finds is told to the judge, so it says nothing about the judge."""
     drafts = scripts("measure_critic").load()
     registry = default_registry()
     good = ["copy-good", "ads-good", "emails-good", "bottle-good"]
     good += ["copy-no-price", "copy-benefits", "bottle-benefits"]
     assert [d.id for d in drafts if not d.defect] == good
     assert len({d.id for d in drafts}) == len(drafts) == 18
+    failed = {}
     for draft in drafts:
         kind = registry.spec(draft.writer).output_kind
         value = MODELS_BY_KIND[kind].model_validate(draft.data)
         text = Artifact.from_model(kind, value, produced_by=ProducedBy(agent_id="test"))
-        assert [c for c in check_artifact(text, draft.brief) if not c.passed] == []
+        failed[draft.id] = [c.name for c in check_artifact(text, draft.brief) if not c.passed]
+    assert {name: checks for name, checks in failed.items() if checks} == {
+        "bottle-leak-proof": ["properties_given"]
+    }
 
 
 def _judge(request: CompletionRequest) -> str:
