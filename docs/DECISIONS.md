@@ -66,6 +66,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 | 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
+| 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 
 ---
 

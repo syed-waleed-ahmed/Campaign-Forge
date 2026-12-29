@@ -16,7 +16,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import facts, launch, progress
+from . import facts, launch, learning, progress
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -367,6 +367,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
+    learning.add_routes(router, platform, caller)
     progress.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)

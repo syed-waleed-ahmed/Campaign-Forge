@@ -136,6 +136,21 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 - A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
 - The numbers of a step come from the events in the record, which keeps the last 500. `events_cut` says when early ones are missing.
 
+### What you changed
+
+Counted by code from the versions that are stored. No model is called ([ADR-067](DECISIONS.md)).
+
+| Method and path | What it does | Success |
+| --- | --- | --- |
+| `GET /learning` | `writing`: how much of the texts of each agent and prompt version you kept. `critic`: for each kind of text, how often the critic's verdict was yours. | 200 |
+| `GET /brands/{brand}/suggestions` | Words that you keep removing from the texts of a brand, each with the texts where you did | 200 |
+| `POST /brands/{brand}/suggestions` | Decide about a suggested `term`: `accept` adds it to the banned terms, `reject` does not. It is not suggested again. | 200 |
+
+- **Only approved texts count**, and the 200 newest. `written_again` counts the texts that were written again for the same input and never approved.
+- **`share` and `often` are empty** with fewer than `needed` texts. The counts are always there.
+- **A `term` that is not suggested any more** gets 409. If the brand has no room for another banned term, the answer is 422 `invalid_edit`.
+- Until campaigns can name their brand, the list of suggestions is empty.
+
 ### Settings
 
 `GET /api/v2/settings` says how the server is set: provider, fallbacks and models, which keys are set (never a part of one), the limits, and the data use notice of each provider. The folders of the data are in it for the local user only. Nothing can be changed here: edit `.env` and start the server again.

@@ -154,6 +154,8 @@ flowchart LR
 
 Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
+**Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, `services/phrases.py` finds words that a person keeps removing, and `services/brand_link.py` is the only place that knows how brands are stored. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
+
 ## Orchestration engine
 
 ```mermaid
