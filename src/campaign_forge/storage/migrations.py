@@ -67,6 +67,7 @@ MIGRATIONS: tuple[Migration, ...] = (
                 brief_digest TEXT NOT NULL,
                 run_id TEXT,
                 output_id TEXT,
+                simulated INTEGER NOT NULL,
                 restored_from INTEGER,
                 note TEXT NOT NULL,
                 created_at TEXT NOT NULL,

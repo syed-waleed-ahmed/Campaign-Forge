@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from .loaders import json_text
 from .memory.base import MEMORY_KINDS
 from .memory.sqlite import SqliteMemoryStore
 from .orchestration.factory import build_engine
+from .storage import CampaignStore, Database
 
 _SCOPE = Scope.local()
 
@@ -230,8 +232,12 @@ def cmd_list(args: argparse.Namespace, console: Console, settings: Settings) -> 
 
 
 def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    with build_memory(settings) as memory:
-        counts = memory.counts(_SCOPE)
+    with (
+        closing(Database(settings.memory_db)) as database,
+        build_memory(settings) as memory,
+    ):
+        campaigns = CampaignStore(database)
+        counts = {**memory.counts(_SCOPE), "saved campaigns": campaigns.count(_SCOPE)}
         engine = build_engine(settings) if args.runs else None
         runs: list[str] = []
         if engine is not None:
@@ -248,11 +254,19 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             )
             return 1
         removed = memory.delete_scope(_SCOPE)
+        removed_campaigns = campaigns.delete_scope(_SCOPE)
     if engine is not None:
         for run_id in runs:
             engine.store.delete(run_id, _SCOPE)
     if args.json:
-        print(json.dumps({"memory_records": removed, "runs": len(runs)}))
+        print(
+            json.dumps(
+                {"memory_records": removed, "campaigns": removed_campaigns, "runs": len(runs)}
+            )
+        )
     else:
-        console.print(f"[green]Deleted[/green] {removed} memory record(s) and {len(runs)} run(s).")
+        console.print(
+            f"[green]Deleted[/green] {removed} memory record(s), {removed_campaigns} saved "
+            f"campaign(s) and {len(runs)} run(s)."
+        )
     return 0

@@ -31,9 +31,12 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
+from ..storage import CampaignStore, Database, SessionStore
+from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .plans import customize, tighten
 from .runs import RunService
+from .sessions import SessionService
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,8 @@ class Platform:
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
+        # Before the memory store, so that a backup shows the file as the last version left it.
+        self._database = Database(settings.memory_db, secrets=settings.secret_values())
         self._own_memory: SqliteMemoryStore | None = None
         if memory is None:
             self._own_memory = SqliteMemoryStore(
@@ -109,6 +114,8 @@ class Platform:
             secrets=settings.secret_values(),
         )
         self.workflows = WorkflowCatalog(self.engine.registry)
+        self.campaigns = CampaignService(CampaignStore(self._database), self.runs)
+        self.sessions = SessionService(SessionStore(self._database))
 
     @property
     def simulated(self) -> bool:
@@ -274,5 +281,6 @@ class Platform:
 
     def close(self, timeout: float = 5.0) -> None:
         self.runs.wait(timeout)
+        self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

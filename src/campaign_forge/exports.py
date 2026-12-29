@@ -19,6 +19,8 @@ from __future__ import annotations
 import html
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from markdown_it import MarkdownIt
@@ -28,6 +30,7 @@ from markdown_it.utils import EnvType, OptionsDict
 
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
+from .domain.campaign import BriefDraft, ContentVersion
 from .orchestration.state import RunRecord
 
 SIMULATED_NOTICE = (
@@ -151,17 +154,115 @@ def run_html(record: RunRecord) -> str:
         notice = f'<p class="notice">{html.escape(SIMULATED_NOTICE)}</p>\n'
     else:
         notice = ""
-    body = markdown_to_html(markdown)
+    return _page(_title(record), notice, markdown)
+
+
+def _page(title: str, notice: str, markdown: str) -> str:
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{html.escape(_title(record))}</title>\n<style>{_STYLE}</style>\n</head>\n"
-        f"<body>\n{notice}{body}<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
+        f"<title>{html.escape(title)}</title>\n<style>{_STYLE}</style>\n</head>\n"
+        f"<body>\n{notice}{markdown_to_html(markdown)}"
+        "<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
     )
 
 
+# --------------------------------------------------------------------------- #
+# Campaigns
+# --------------------------------------------------------------------------- #
+SIMULATED_CONTENT = (
+    "SIMULATED: the offline demo responder wrote some of these texts, not a real model. They "
+    "are illustrative only."
+)
+
+
+@dataclass(frozen=True)
+class ExportedText:
+    """One deliverable in a campaign export, in its newest version."""
+
+    name: str
+    title: str
+    version: ContentVersion
+
+
+@dataclass(frozen=True)
+class CampaignExport:
+    """A campaign's brief and content, to be written as Markdown, HTML or JSON."""
+
+    name: str
+    brief: BriefDraft
+    texts: tuple[ExportedText, ...]
+    exported_at: datetime
+
+    @property
+    def simulated(self) -> bool:
+        return any(text.version.simulated for text in self.texts)
+
+    def _body(self) -> str:
+        brief = self.brief
+        rows = (
+            ("Product", brief.product_name),
+            ("Description", brief.product_description),
+            ("Audience", brief.target_audience),
+            ("Goal", brief.goal),
+            ("Tone", brief.tone),
+            ("Channels", ", ".join(brief.channels)),
+        )
+        parts = [f"# {_line(self.name)}", "## Brief"]
+        parts.append("\n".join(f"- **{label}:** {_line(value) or '-'}" for label, value in rows))
+        for text in self.texts:
+            parts.append(f"## {text.title}\n\n{artifact_markdown(text.version.artifact)}")
+            parts.append(
+                f"_Version {text.version.number}, {text.version.origin.value} on "
+                f"{text.version.created_at:%Y-%m-%d %H:%M} UTC_"
+            )
+        parts.append(f"---\n\nExported on {self.exported_at:%Y-%m-%d %H:%M} UTC")
+        return "\n\n".join(parts) + "\n"
+
+    def markdown(self) -> str:
+        notice = f"> {SIMULATED_CONTENT}\n\n" if self.simulated else ""
+        return notice + self._body()
+
+    def html(self) -> str:
+        """A standalone page without scripts or anything loaded from elsewhere."""
+        notice = f'<p class="notice">{html.escape(SIMULATED_CONTENT)}</p>\n'
+        return _page(self.name, notice if self.simulated else "", self._body())
+
+    def json(self) -> str:
+        """The data of every text, with its claims, its evidence and who wrote it."""
+        payload = {
+            "simulated": self.simulated,
+            "exported_at": self.exported_at.isoformat(),
+            "campaign": {"name": self.name, "brief": self.brief.model_dump(mode="json")},
+            "content": [
+                {
+                    "name": text.name,
+                    "title": text.title,
+                    "version": text.version.number,
+                    "origin": text.version.origin.value,
+                    "simulated": text.version.simulated,
+                    "created_at": text.version.created_at.isoformat(),
+                    **text.version.artifact.model_dump(
+                        mode="json",
+                        include={"kind", "data", "claims", "evidence", "produced_by"},
+                    ),
+                }
+                for text in self.texts
+            ],
+        }
+        return json.dumps(payload, indent=2, ensure_ascii=True)
+
+
+def _line(text: str) -> str:
+    """Text of the user on one line, so that it cannot start a heading or a list of its own."""
+    return " ".join(text.split())
+
+
 __all__ = [
+    "SIMULATED_CONTENT",
     "SIMULATED_NOTICE",
+    "CampaignExport",
+    "ExportedText",
     "artifact_markdown",
     "is_simulated",
     "markdown_to_html",

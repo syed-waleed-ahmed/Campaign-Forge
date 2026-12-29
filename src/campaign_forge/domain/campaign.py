@@ -141,6 +141,8 @@ class ContentVersion(BaseModel):
     brief_digest: str
     #: The run that generated it.
     run_id: str | None = None
+    #: The offline demo wrote it, or the text it was edited or restored from.
+    simulated: bool = False
     #: The version that a restored one repeats.
     restored_from: int | None = None
     note: str = Field(default="", max_length=500)

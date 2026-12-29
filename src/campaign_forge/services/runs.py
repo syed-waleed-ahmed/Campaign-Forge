@@ -124,6 +124,14 @@ class RunService:
         self._start_tokens: dict[str, CancellationToken] = {}
         self._lock = threading.Lock()
         self._released = threading.Condition(self._lock)
+        self._listeners: list[Callable[[RunRecord], None]] = []
+
+    def when_executed(self, listener: Callable[[RunRecord], None]) -> None:
+        """Call ``listener`` with the record each time a run stops: over, paused or waiting.
+
+        A crash can prevent the call, so what it does must also be possible later.
+        """
+        self._listeners.append(listener)
 
     # ------------------------------------------------------------------ #
     # Commands
@@ -134,8 +142,11 @@ class RunService:
         inputs: Mapping[str, BaseModel | Artifact],
         *,
         scope: Scope,
+        run_id: str | None = None,
     ) -> str:
         """Validate, then start a run. Returns its id (a background run may still execute).
+
+        ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts.
 
         Raises:
             WorkflowValidationError: if the definition is invalid; no run is created.
@@ -143,7 +154,7 @@ class RunService:
                 or every shared slot is taken.
         """
         self.engine.validate(definition)
-        run_id = new_run_id()
+        run_id = run_id or new_run_id()
         token = CancellationToken()
 
         def work(_: BudgetLimits | None) -> RunResult:
@@ -341,7 +352,7 @@ class RunService:
             if self.slots is not None:
                 self.slots.acquire()
             try:
-                self._remember(work(budget).record)
+                self._executed(work(budget).record)
             finally:
                 if self.slots is not None:
                     self.slots.release()
@@ -349,7 +360,7 @@ class RunService:
 
         def target() -> None:
             try:
-                self._remember(work(budget).record)
+                self._executed(work(budget).record)
             except CampaignForgeError as exc:
                 if check is not None and isinstance(exc, RunStateError):
                     # The run changed after the check (a cancel came first). Its status
@@ -408,6 +419,18 @@ class RunService:
         # Forget finished threads so the registry stays bounded.
         for done in [k for k, t in self._threads.items() if not t.is_alive() and k != run_id]:
             del self._threads[done]
+
+    def _executed(self, record: RunRecord) -> None:
+        self._remember(record)
+        for listener in self._listeners:
+            try:
+                listener(record)
+            except Exception as exc:  # the run itself is fine, and it is saved
+                _log.warning(
+                    "run %s was not taken over: %s",
+                    record.run_id,
+                    redact(str(exc), self._secrets),
+                )
 
     def _remember(self, record: RunRecord) -> None:
         if not self.history:

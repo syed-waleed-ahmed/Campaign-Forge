@@ -249,6 +249,10 @@ class SocialCalendar(BaseModel):
         )
 
 
+#: Mail programs cut a longer subject or preview text off.
+EMAIL_RECOMMENDED = {"subject": 60, "preview_text": 90}
+
+
 class Email(BaseModel):
     send_day: int = Field(ge=0, le=60)
     purpose: Text
@@ -268,14 +272,12 @@ class EmailSequence(OnBrand):
         self.emails.sort(key=lambda e: e.send_day)
         for email in self.emails:
             email.warnings = []
-            if len(email.subject) > 60:
-                email.warnings.append(
-                    f"subject is {len(email.subject)} characters (60 recommended)"
-                )
-            if len(email.preview_text) > 90:
-                email.warnings.append(
-                    f"preview text is {len(email.preview_text)} characters (90 recommended)"
-                )
+            for field, recommended in EMAIL_RECOMMENDED.items():
+                if (length := len(getattr(email, field))) > recommended:
+                    email.warnings.append(
+                        f"{field.replace('_', ' ')} is {length} characters "
+                        f"({recommended} recommended)"
+                    )
         return self
 
     def digest(self) -> str:

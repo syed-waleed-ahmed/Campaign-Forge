@@ -40,6 +40,11 @@ class Output:
     name: str
     artifact: Artifact
 
+    @property
+    def simulated(self) -> bool:
+        """Whether the offline demo wrote it and not a model."""
+        return self.artifact.produced_by.provider == "fake"
+
 
 @dataclass(frozen=True)
 class CampaignRow:
@@ -284,6 +289,7 @@ class CampaignStore:
                         brief_digest=run.brief_digest,
                         run_id=run.run_id,
                         output_id=output.artifact.id,
+                        simulated=output.simulated,
                     )
             conn.execute(
                 "UPDATE campaign_runs SET status = ?, settled = ? "
@@ -356,31 +362,30 @@ class CampaignStore:
         *,
         base: int,
         origin: VersionOrigin,
-        brief_digest: str,
-        restored_from: int | None = None,
+        source: ContentVersion,
         note: str = "",
     ) -> ContentVersion:
-        """Append a version that a person wrote on top of version ``base``.
+        """Append a version that a person made from ``source`` when ``base`` was the newest.
+
+        It keeps what holds for the source: the brief it answers, and whether it is simulated.
 
         Raises:
-            ConflictError: if ``base`` is not the newest version.
+            ConflictError: if ``base`` is not the newest version any more.
         """
         with self._database.write() as conn:
             self._item_row(conn, scope, item.campaign_id, item.id)
             newest = self._newest(conn, scope, item.id).number
             if newest != base:
-                raise ConflictError(
-                    f"Version {newest} was saved after you opened version {base}. "
-                    "Your text was not saved."
-                )
+                raise stale_version(newest, base)
             self._insert_version(
                 conn,
                 scope,
                 item.id,
                 artifact,
                 origin=origin,
-                brief_digest=brief_digest,
-                restored_from=restored_from,
+                brief_digest=source.brief_digest,
+                simulated=source.simulated,
+                restored_from=source.number if origin is VersionOrigin.RESTORED else None,
                 note=note,
             )
             conn.execute(
@@ -417,6 +422,7 @@ class CampaignStore:
         *,
         origin: VersionOrigin,
         brief_digest: str,
+        simulated: bool,
         run_id: str | None = None,
         output_id: str | None = None,
         restored_from: int | None = None,
@@ -431,8 +437,8 @@ class CampaignStore:
             raise CapacityError(f"This text already has {last} versions, which is the limit.")
         conn.execute(
             "INSERT INTO content_versions (item_id, number, org_id, user_id, artifact_json, "
-            "origin, brief_digest, run_id, output_id, restored_from, note, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 item_id,
                 last + 1,
@@ -442,6 +448,7 @@ class CampaignStore:
                 brief_digest,
                 run_id,
                 output_id,
+                int(simulated),
                 restored_from,
                 self._database.clean(note),
                 now(),
@@ -518,6 +525,12 @@ def _owner(scope: Scope) -> tuple[str, str]:
     return scope.org_id, scope.user_id
 
 
+def stale_version(newest: int, base: int) -> ConflictError:
+    return ConflictError(
+        f"Version {newest} was saved after you opened version {base}. Your text was not saved."
+    )
+
+
 def _marks(values: Sequence[str]) -> str:
     return ", ".join("?" for _ in values)
 
@@ -573,6 +586,7 @@ def _version(row: sqlite3.Row) -> ContentVersion:
         origin=VersionOrigin(row["origin"]),
         brief_digest=row["brief_digest"],
         run_id=row["run_id"],
+        simulated=bool(row["simulated"]),
         restored_from=row["restored_from"],
         note=row["note"],
         created_at=row["created_at"],

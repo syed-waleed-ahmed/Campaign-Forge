@@ -352,7 +352,8 @@ def test_only_one_unfinished_run_at_a_time(store: CampaignStore) -> None:
 
 def test_an_edit_needs_the_newest_version_as_its_base(store: CampaignStore) -> None:
     item = _generated(store, _campaign(store), _text("one"))
-    values: dict[str, Any] = {"origin": VersionOrigin.EDITED, "brief_digest": BRIEF.digest()}
+    first = store.version(ME, item)
+    values: dict[str, Any] = {"origin": VersionOrigin.EDITED, "source": first}
     second = store.add_version(ME, item, _text("two"), base=1, note="Shorter", **values)
     assert (second.number, second.note, second.origin) == (2, "Shorter", VersionOrigin.EDITED)
     with pytest.raises(ConflictError, match="Version 2 was saved"):
@@ -363,6 +364,19 @@ def test_an_edit_needs_the_newest_version_as_its_base(store: CampaignStore) -> N
         store.version(ME, item, 3)
 
 
+def test_a_text_made_from_a_simulated_one_stays_simulated(store: CampaignStore) -> None:
+    item = _generated(store, _campaign(store), _text("one", provider="fake"))
+    first = store.version(ME, item)
+    edited = store.add_version(
+        ME, item, _text("two"), base=1, origin=VersionOrigin.EDITED, source=first
+    )
+    restored = store.add_version(
+        ME, item, first.artifact, base=2, origin=VersionOrigin.RESTORED, source=first
+    )
+    assert first.simulated and edited.simulated and restored.simulated
+    assert (edited.restored_from, restored.restored_from) == (None, 1)
+
+
 def test_the_number_of_versions_is_limited(
     store: CampaignStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -370,7 +384,12 @@ def test_the_number_of_versions_is_limited(
     monkeypatch.setattr(campaigns_module, "MAX_VERSIONS_PER_ITEM", 1)
     with pytest.raises(CapacityError, match="limit"):
         store.add_version(
-            ME, item, _text("two"), base=1, origin=VersionOrigin.EDITED, brief_digest="d"
+            ME,
+            item,
+            _text("two"),
+            base=1,
+            origin=VersionOrigin.EDITED,
+            source=store.version(ME, item),
         )
 
 
@@ -400,10 +419,11 @@ def test_the_table_counts_items_and_outdated_ones(store: CampaignStore) -> None:
         skip_steps=(),
     )
     assert store.page(ME, limit=10).rows[0].outdated == 1
-    # What counts is the newest version, not the older ones.
-    store.add_version(
-        ME, item, _text("2"), base=1, origin=VersionOrigin.EDITED, brief_digest=changed.digest()
-    )
+    # An edit of the old text still answers the old brief; what a new run writes does not.
+    source = store.version(ME, item)
+    store.add_version(ME, item, _text("2"), base=1, origin=VersionOrigin.EDITED, source=source)
+    assert store.page(ME, limit=10).rows[0].outdated == 1
+    _generated(store, store.get(ME, campaign.id), _text("3"), "run-2")
     assert store.page(ME, limit=10).rows[0].outdated == 0
 
 
@@ -413,6 +433,7 @@ def test_the_table_counts_items_and_outdated_ones(store: CampaignStore) -> None:
 def test_another_tenant_sees_and_changes_nothing(store: CampaignStore) -> None:
     item = _generated(store, _campaign(store), _text("one"))
     campaign = store.get(ME, item.campaign_id)
+    version = store.version(ME, item)
     run = store.run(ME, "run-1")
     assert isinstance(run, CampaignRun)
     assert store.run(OTHER, "run-1") is None
@@ -429,7 +450,7 @@ def test_another_tenant_sees_and_changes_nothing(store: CampaignStore) -> None:
             OTHER, run, [Output("email", _text("x"))], status="failed", settled=True
         ),
         lambda: store.add_version(
-            OTHER, item, _text("x"), base=1, origin=VersionOrigin.EDITED, brief_digest="d"
+            OTHER, item, _text("x"), base=1, origin=VersionOrigin.EDITED, source=version
         ),
         lambda: store.update(
             OTHER,
