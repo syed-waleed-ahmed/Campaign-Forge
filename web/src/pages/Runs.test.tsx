@@ -233,6 +233,23 @@ it("sends no data when nothing was changed, and says when the run waits no longe
   expect(sent).toEqual([[approve, { comment: "" }]]);
 });
 
+it("keeps the changes when somebody else has decided", async () => {
+  const { user, answers } = openPage(STEP_URL, {
+    ...WAITING,
+    [`POST ${STEP_URL}/approve`]: [409, refusal("conflict", "The step does not wait.")],
+  });
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  const statement = screen.getByLabelText<HTMLInputElement>("Positioning statement");
+  await user.type(statement, "!");
+  await user.click(screen.getByRole("button", { name: "Approve with your changes" }));
+  answers[`GET ${STEP_URL}`] = [200, { ...DETAIL, can_decide: false }];
+  await user.click(await screen.findByRole("button", { name: "Load it again" }));
+  await screen.findByText("This result does not wait any more");
+  expect(statement.value).toBe("The bottle for the way to work!");
+  const approve = screen.getByRole<HTMLButtonElement>("button", { name: /^Approve/ });
+  expect(approve.disabled).toBe(true);
+});
+
 it("offers no decision while other steps run, and none for a finished step", async () => {
   openPage(STEP_URL, {
     ...WAITING,

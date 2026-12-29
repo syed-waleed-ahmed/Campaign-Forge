@@ -61,7 +61,14 @@ export function RunStepPage() {
   return <Result key={`${id}/${stepId}`} detail={detail} reload={() => void query.refetch()} />;
 }
 
+/** What a person writes instead of the result, and the result it started from. */
+interface Draft {
+  saved: Fields;
+  data: Fields;
+}
+
 function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) {
+  const [draft, setDraft] = useState<Draft | null>(null);
   const { step, run_id } = detail;
   const { label, mark } = stepMark(step.status);
   const text = step.result?.text;
@@ -87,14 +94,15 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
           there.
         </Notice>
       )}
-      {step.status === "waiting_for_approval" && !detail.can_decide && (
+      {step.status === "waiting_for_approval" && !detail.can_decide && !draft && (
         <Notice kind="warning" title="This step waits for your approval">
           You can decide when the steps that run beside it have finished.
         </Notice>
       )}
       <h2 className="hidden">Result</h2>
-      {detail.can_decide ? (
-        <Decide detail={detail} reload={reload} />
+      {/* A draft stays, even if somebody else has decided meanwhile. */}
+      {detail.can_decide || draft ? (
+        <Decide detail={detail} draft={draft} setDraft={setDraft} reload={reload} />
       ) : (
         <Reading html={detail.html} />
       )}
@@ -121,10 +129,19 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
 }
 
 /** The result with its form, and what a person can do about it. */
-function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) {
+function Decide({
+  detail,
+  draft,
+  setDraft,
+  reload,
+}: {
+  detail: StepDetail;
+  draft: Draft | null;
+  setDraft: (draft: Draft | null) => void;
+  reload: () => void;
+}) {
   const store = useStoreRun();
   const form = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<{ saved: Fields; data: Fields } | null>(null);
   const [comment, setComment] = useState("");
   const [problems, setProblems] = useState<Problems>({});
   const [asking, setAsking] = useState<"reject" | "drop" | null>(null);
@@ -151,7 +168,8 @@ function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) 
   // The run goes on, or has ended: its page says so.
   if (decide.isSuccess) return <Navigate to={`/runs/${detail.run_id}`} />;
 
-  const tooLong = comment.trim().length > COMMENT_LIMIT;
+  const blocked =
+    decide.isPending || !detail.can_decide || comment.trim().length > COMMENT_LIMIT;
   const approve = () => {
     const data = changed ? withoutEmptyLines(draft.data) : undefined;
     setProblems({});
@@ -186,7 +204,7 @@ function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) 
       className="decision"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!tooLong && !decide.isPending) approve();
+        if (!blocked) approve();
       }}
     >
       {draft ? (
@@ -199,7 +217,13 @@ function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) 
       ) : (
         <Reading html={detail.html} />
       )}
-      {decide.error && <Refusal error={decide.error} reload={reload} />}
+      {detail.can_decide ? (
+        decide.error && <Refusal error={decide.error} reload={reload} />
+      ) : (
+        <Notice kind="warning" title="This result does not wait any more">
+          It was decided in another window. Copy what you need from your changes.
+        </Notice>
+      )}
       <div className="savebar">
         <Field
           label="Comment (optional)"
@@ -207,7 +231,7 @@ function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) 
           onText={setComment}
           max={COMMENT_LIMIT}
         />
-        <button type="submit" className="primary" disabled={decide.isPending || tooLong}>
+        <button type="submit" className="primary" disabled={blocked}>
           {changed ? "Approve with your changes" : "Approve"}
         </button>
         {draft ? (
@@ -230,11 +254,7 @@ function Decide({ detail, reload }: { detail: StepDetail; reload: () => void }) 
             Edit
           </button>
         )}
-        <button
-          type="button"
-          disabled={decide.isPending || tooLong}
-          onClick={() => setAsking("reject")}
-        >
+        <button type="button" disabled={blocked} onClick={() => setAsking("reject")}>
           Reject
         </button>
       </div>
