@@ -68,6 +68,10 @@ class VersionOrigin(str, Enum):
     RESTORED = "restored"
     #: The old value of a fact was replaced in it (ADR-048).
     CORRECTED = "corrected"
+    #: The model changed the text as a person asked.
+    REFINED = "refined"
+    #: A person picked one of several options that the model wrote.
+    VARIATION = "variation"
 
 
 class BriefDraft(BaseModel):

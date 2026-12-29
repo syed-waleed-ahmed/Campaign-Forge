@@ -17,6 +17,7 @@ from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
 from . import brief, facts, launch, progress, publishing, results
+from .assistant import add_assistant_routes
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -43,6 +44,7 @@ from .models import (
     version_info,
 )
 from .paging import cursor_of, position_of
+from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
 from .strategy import add_strategy_routes
@@ -369,6 +371,12 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     brief.add_routes(router, caller)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
+    add_refine_routes(
+        router, platform.refine, caller=caller, run_starter=run_starter, detail=detail
+    )
+    add_assistant_routes(
+        router, platform.assistant, caller=caller, run_starter=run_starter, detail=detail
+    )
     progress.add_routes(router, platform, caller)
     results.add_routes(router, platform, caller)
     publishing.add_routes(router, platform, caller)

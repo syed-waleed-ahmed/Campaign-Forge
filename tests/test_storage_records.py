@@ -8,7 +8,7 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -339,7 +339,9 @@ def test_a_text_that_a_run_brings_back_is_not_logged_as_a_persons_work(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     source = campaigns.version(ME, item)
-    for run_id in (None, "run-2"):
+    who: tuple[tuple[str | None, Literal["person", "program"]], ...]
+    who = ((None, "person"), ("run-2", "program"))
+    for run_id, by in who:
         campaigns.add_version(
             ME,
             item,
@@ -348,6 +350,7 @@ def test_a_text_that_a_run_brings_back_is_not_logged_as_a_persons_work(
             origin=VersionOrigin.RESTORED,
             source=source,
             run_id=run_id,
+            by=by,
         )
     told = [(e.kind.value, e.by, e.run_id, e.version) for e in _log(activity, campaign)[-2:]]
     assert told == [

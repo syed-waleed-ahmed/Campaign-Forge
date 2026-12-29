@@ -42,6 +42,7 @@ QWEN = "qwen/qwen3.8-27b"
 WAYS = {
     "AdPack": "schema",
     "ArticleOutline": "schema",
+    "AssistantReply": "json",  # code checks its proposals one by one
     "AudienceResearch": "schema",
     "BrandProfile": "schema",
     "BudgetedPlan": "schema",
@@ -59,6 +60,8 @@ WAYS = {
     "MarketResearch": "schema",
     "MarketingPlan": "schema",
     "ModelSafetyFlags": "schema",
+    "OptionsAnswer": "json",  # an option has the shape of the part that it is for
+    "PartAnswer": "json",  # so has the new text of a part
     "PerformanceNarrative": "schema",
     "PlanProposal": "schema",
     "Positioning": "schema",
@@ -78,8 +81,14 @@ WAYS = {
 # --------------------------------------------------------------------------- #
 @pytest.fixture(scope="module")
 def contracts() -> dict[str, type[BaseModel]]:
-    """Every contract that a workflow, the planner or an agent of the library asks for."""
-    found: dict[str, type[BaseModel]] = {m.__name__: m for m in (PlanProposal, *_output_models())}
+    """Every contract that a workflow, the planner, an agent of the library or a person who
+    asks for something makes necessary."""
+    from campaign_forge.agents.library.options import OptionsAnswer
+    from campaign_forge.agents.library.refine import PartAnswer
+    from campaign_forge.domain.assistant import AssistantReply
+
+    asked = (PlanProposal, PartAnswer, OptionsAnswer, AssistantReply)
+    found: dict[str, type[BaseModel]] = {m.__name__: m for m in (*asked, *_output_models())}
     for info in BUILTIN_TEMPLATES.values():
         engine = simulated_engine()
         definition = info.build()

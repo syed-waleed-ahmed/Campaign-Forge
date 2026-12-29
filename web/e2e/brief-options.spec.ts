@@ -103,3 +103,37 @@ test("a language without word rules is never called checked", async ({ page }) =
   await expect(page.getByLabel(/^Purpose/).first()).not.toHaveAttribute("lang");
   await check(page);
 });
+
+test("the assistant proposes another language, and new options are in it", async ({ page }) => {
+  await openBrief(page);
+  await expect(page.getByText("All changes are saved.")).toBeVisible();
+  await openEmails(page);
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  await link("Brief").click();
+  await page.getByRole("button", { name: "Assistant" }).click();
+  await page.getByLabel("Your message").fill("Change the language to it");
+  await page.keyboard.press("Control+Enter");
+  const change = page.getByRole("region", { name: "Change the brief" });
+  await expect(change.getByText("Language of the texts")).toBeVisible();
+  await expect(change.getByText("(empty)")).toBeVisible();
+  await expect(change.locator("ins")).toHaveText("Italian");
+  await check(page);
+  await change.getByRole("button", { name: "Apply" }).click();
+  await expect(change.getByText("Applied.")).toBeVisible();
+  await expect(language(page)).toHaveValue("it");
+  await page.getByRole("button", { name: "Assistant" }).click();
+
+  await link("Content").click();
+  await link("Email sequence").click();
+  await page.getByRole("button", { name: "Ask for a change" }).click();
+  await page.getByLabel("Part", { exact: true }).selectOption({ index: 2 });
+  await page.getByLabel("Field", { exact: true }).selectOption({ label: "Subject line" });
+  await page.getByRole("button", { name: "Show 3 options" }).click();
+  const offer = page.getByRole("region", { name: "Options for email 1, subject line" });
+  await expect(offer.locator("[lang=it]").first()).toHaveText(/^Simulated 1/);
+  await check(page);
+  // The other emails are still the old ones, so the text does not say that it is Italian.
+  await offer.getByRole("button", { name: "Use option 1" }).click();
+  await expect(page.getByLabel("Subject line", { exact: true }).first()).toHaveValue(/^Simulated 1/);
+  await expect(page.locator("main form [lang=it]")).toHaveCount(0);
+});

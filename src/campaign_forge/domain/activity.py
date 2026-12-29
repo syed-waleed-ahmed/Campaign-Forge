@@ -41,6 +41,7 @@ class AcceptedNote(BaseModel):
 class ActivityKind(str, Enum):
     CREATED = "created"
     BRIEF_CHANGED = "brief_changed"
+    #: With ``item_id``: it only changes this text, as a person asked.
     RUN_STARTED = "run_started"
     #: The run is over, or it paused. ``status`` says which.
     RUN_STOPPED = "run_stopped"
@@ -48,6 +49,10 @@ class ActivityKind(str, Enum):
     TEXT_RESTORED = "text_restored"
     #: A fact changed, and its old value was replaced in a text.
     TEXT_CORRECTED = "text_corrected"
+    #: The model changed the text as a person asked.
+    TEXT_REFINED = "text_refined"
+    #: A person picked one of several options that the model wrote.
+    TEXT_PICKED = "text_picked"
     TEXT_APPROVED = "text_approved"
     APPROVAL_WITHDRAWN = "approval_withdrawn"
     FACT_ADDED = "fact_added"

@@ -134,6 +134,21 @@ it("tells what a run brought back from what a person restored", async () => {
   ).toEqual(["Restored: Ads, version 3", "Brought back by a run: Ads, version 3"]);
 });
 
+it("says what was asked for in one text, in the words of the person", async () => {
+  const text = { item_id: "itm-1", version: 3, note: "Shorter" };
+  expect(
+    await told(
+      entry("run_started", { run_id: "run-2", item_id: "itm-1" }),
+      entry("text_refined", { ...text, by: "program", run_id: "run-2" }),
+      entry("text_picked", { ...text, run_id: "run-3" }),
+    ),
+  ).toEqual([
+    "Run started, only for: Ads",
+    "Changed on request: Ads, version 3Shorter",
+    "Picked from options: Ads, version 3Shorter",
+  ]);
+});
+
 it("names the old value of a fact only if it was another", async () => {
   const price = { fact: "Price" };
   expect(

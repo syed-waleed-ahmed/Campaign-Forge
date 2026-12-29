@@ -23,6 +23,7 @@ from ..agents.schemas import (
 from ..agents.schemas.quality import FactCheck
 from ..domain.artifacts import Artifact
 from ..domain.provenance import Basis, Evidence
+from ..domain.refine import OPTIONS_KIND
 from ..domain.review import REVIEW_KIND
 from ..exports import artifact_markdown
 from .campaigns import TITLES
@@ -37,6 +38,7 @@ _REPORT_TITLES = {
     SAFETY_KIND: "Safety review",
     REVIEW_KIND: "Review",
     REPORT_KIND: "Campaign report",
+    OPTIONS_KIND: "Options",
 }
 
 

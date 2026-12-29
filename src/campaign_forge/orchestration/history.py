@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from ..agents.library.common import digest
 from ..agents.schemas import BRIEF_KIND
+from ..domain.refine import asked_change
 from ..memory.base import MAX_DOCUMENT_CHARS, MemoryDocument, MemoryKind, MemoryStore
 from ..models import CampaignBrief
 from .state import RunRecord, RunStatus
@@ -43,8 +44,11 @@ def history_document(record: RunRecord) -> tuple[str, str, dict[str, str | int |
 
 
 def remember_run(memory: MemoryStore, record: RunRecord) -> MemoryDocument | None:
-    """Store a completed run in campaign history. Other statuses are not remembered."""
+    """Store a completed run in campaign history. Other statuses are not remembered, and
+    neither is a run that only worked on one text of a campaign (ADR-061)."""
     if record.status is not RunStatus.COMPLETED:
+        return None
+    if asked_change(record.inputs):
         return None
     title, text, metadata = history_document(record)
     return memory.add_document(

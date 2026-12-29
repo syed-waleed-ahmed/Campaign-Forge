@@ -69,10 +69,12 @@ class Location:
 
 
 class Installation:
-    def __init__(self, settings: Settings, router: ProviderRouter, registry: AgentRegistry) -> None:
+    def __init__(
+        self, settings: Settings, router: ProviderRouter, *registries: AgentRegistry
+    ) -> None:
         self._settings = settings
         self._router = router
-        self._registry = registry
+        self._registries = registries
 
     @cached_property
     def provider(self) -> ProviderUse:
@@ -112,7 +114,10 @@ class Installation:
                 return None
 
         enabled = {
-            spec.id: spec for spec in self._registry.specs() if self._registry.is_enabled(spec.id)
+            spec.id: spec
+            for registry in self._registries
+            for spec in registry.specs()
+            if registry.is_enabled(spec.id)
         }
         reviewed = _reviewed_agents()
         for spec in enabled.values():

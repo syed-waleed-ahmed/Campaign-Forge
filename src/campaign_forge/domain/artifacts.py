@@ -37,6 +37,8 @@ class ProducedBy(BaseModel):
     provider: str | None = None
     model: str | None = None
     fallback_from: str | None = None
+    #: A person had changed the text before the model changed it again (ADR-061).
+    edited_before: bool = False
 
 
 class Artifact(BaseModel):

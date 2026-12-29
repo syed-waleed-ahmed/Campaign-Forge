@@ -13,6 +13,7 @@ from campaign_forge.agents.library import LIBRARY_AGENTS, CriticAgent
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
 from campaign_forge.config import AgentRoute, isolated_settings
 from campaign_forge.core import AgentOutput, AgentSpec, InputSpec
+from campaign_forge.core.agent import visible
 from campaign_forge.domain import Artifact, ProducedBy
 from campaign_forge.domain.brief import Budget, Objective
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
@@ -31,7 +32,7 @@ from campaign_forge.orchestration import (
     fingerprint,
     get_template,
 )
-from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key, visible
+from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key
 from campaign_forge.providers import BUILTIN_PROFILES, FakeProvider, ModelClass, ProviderRouter
 from campaign_forge.tools import ToolBox
 
@@ -93,6 +94,7 @@ NOT_READ: dict[str, set[str]] = {
     "performance_analyst": _OPTIONS,
     "critic": _FOR_THE_PLAN,
     "cro_advisor": set(MARKED),
+    "option_writer": {"budget"},
 }
 BRIEF_READERS = [a for a in LIBRARY_AGENTS if any(i.name == "brief" for i in a.spec.inputs)]
 
@@ -113,7 +115,12 @@ def test_every_field_of_the_brief_is_read_or_left_out_on_purpose() -> None:
         )
 
 
-@pytest.mark.parametrize("agent", BRIEF_READERS, ids=lambda a: a.spec.id)
+@pytest.mark.parametrize(
+    "agent",
+    # What the option writer reads depends on the text: see tests/test_refine_agents.py.
+    [a for a in BRIEF_READERS if a.spec.id != "option_writer"],
+    ids=lambda a: a.spec.id,
+)
 def test_an_agent_reads_exactly_the_fields_that_it_declares(agent: type) -> None:
     """As in a run: with only the declared fields, and every one of them is in a prompt."""
     spec: AgentSpec = agent.spec  # type: ignore[attr-defined]

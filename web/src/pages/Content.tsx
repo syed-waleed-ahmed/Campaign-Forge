@@ -8,6 +8,7 @@ import { type Draft, Editor } from "../components/editor/Editor";
 import { focusOn } from "../components/editor/form";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
+import { Refine } from "../components/refine/Refine";
 import { SendToWebhook } from "../components/SendToWebhook";
 import { TextCheck } from "../components/TextCheck";
 import { TextReview } from "../components/TextReview";
@@ -146,6 +147,18 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       </p>
       <div className="workspace">
         <div>
+          {compared === null && !reading && content.data && (
+            <Refine
+              campaign={campaign}
+              item={item}
+              data={content.data.data}
+              blocked={draft !== null}
+              store={store}
+              tell={tell}
+              label={label}
+              lang={content.data.language ?? undefined}
+            />
+          )}
           {compared === null ? (
             text
           ) : (

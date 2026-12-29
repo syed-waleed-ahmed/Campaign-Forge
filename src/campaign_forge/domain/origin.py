@@ -6,6 +6,7 @@ pictures and videos already use to say that a model made them.
 
 from __future__ import annotations
 
+from .artifacts import Artifact
 from .campaign import ContentVersion, VersionOrigin
 
 _TERMS = "http://cv.iptc.org/newscodes/digitalsourcetype/"
@@ -36,8 +37,18 @@ def source_type(version: ContentVersion) -> str:
     return BY_BOTH if _edited(version) else BY_A_MODEL
 
 
+def changed_from(artifact: Artifact, version: ContentVersion) -> Artifact:
+    """What a model made of ``version``. It keeps in mind whether a person had edited that."""
+    if not _edited(version):
+        return artifact
+    by = artifact.produced_by.model_copy(update={"edited_before": True})
+    return artifact.model_copy(update={"produced_by": by})
+
+
 def _edited(version: ContentVersion) -> bool:
-    """Whether a person changed the text: here, before it was restored, or at an approval."""
-    if version.artifact.produced_by.agent_id == A_PERSON:
+    """Whether a person changed the words: in this version, at an approval, or in a version
+    that this one was made from. To ask a model for a change is not to edit the text."""
+    by = version.artifact.produced_by
+    if by.agent_id == A_PERSON or by.edited_before:
         return True
-    return version.origin not in (VersionOrigin.GENERATED, VersionOrigin.RESTORED)
+    return version.origin in (VersionOrigin.EDITED, VersionOrigin.CORRECTED)

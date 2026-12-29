@@ -11,6 +11,7 @@ from .brand import BrandConsistencyAgent, BrandStrategistAgent
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
 from .creative import ArtDirectionAgent
 from .critic import CriticAgent
+from .options import OptionWriterAgent
 from .quality import FactCheckerAgent
 from .reporting import CampaignReporterAgent
 from .research import AudienceResearchAgent, CompetitorResearchAgent, MarketResearchAgent
@@ -47,6 +48,7 @@ LIBRARY_AGENTS: tuple[type, ...] = (
     RepurposerAgent,
     BlogWriterAgent,
     ArtDirectionAgent,
+    OptionWriterAgent,
     KeywordResearchAgent,
     SeoContentPlannerAgent,
     SeoOptimizerAgent,
@@ -89,6 +91,7 @@ __all__ = [
     "LandingPageAgent",
     "MarketResearchAgent",
     "MarketingStrategistAgent",
+    "OptionWriterAgent",
     "PerformanceAnalystAgent",
     "PositioningAgent",
     "ProductDescriptionAgent",

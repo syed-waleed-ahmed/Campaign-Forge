@@ -140,7 +140,7 @@ COMPUTED_FIELDS = frozenset(
 
 
 #: Data fields that hold values written by code (labels, numbers), not content.
-_WRITTEN_BY_CODE = frozenset(
+WRITTEN_BY_CODE = frozenset(
     {"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"}
 )
 
@@ -154,7 +154,7 @@ def content_fields(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
         yield path, data
     elif isinstance(data, Mapping):
         for key, item in data.items():
-            if key not in _WRITTEN_BY_CODE:
+            if key not in WRITTEN_BY_CODE:
                 yield from content_fields(item, f"{path}.{key}" if path else str(key))
     elif isinstance(data, (list, tuple)):
         for number, item in enumerate(data):

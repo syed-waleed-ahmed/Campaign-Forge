@@ -26,12 +26,30 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from campaign_forge.agents.schemas import ARTICLE_KIND, BRIEF_KIND, CORE_COPY_KIND, MODELS_BY_KIND
+from campaign_forge.agents.assistant import CampaignAssistantAgent
+from campaign_forge.agents.library import refine
+from campaign_forge.agents.library.options import WRITERS
+from campaign_forge.agents.parts import part_at, parts_of
+from campaign_forge.agents.schemas import (
+    ARTICLE_KIND,
+    BRIEF_KIND,
+    CORE_COPY_KIND,
+    EMAIL_KIND,
+    MODELS_BY_KIND,
+)
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
-from campaign_forge.core.agent import AgentSpec
+from campaign_forge.core.agent import AgentSpec, visible
 from campaign_forge.core.context import _second_try
 from campaign_forge.domain import Artifact, Basis, Claim, Evidence, ProducedBy
+from campaign_forge.domain.refine import (
+    CHANGE_INPUT,
+    CHANGE_KIND,
+    OPTION_REQUEST_INPUT,
+    OPTION_REQUEST_KIND,
+    OptionRequest,
+    TextChange,
+)
 from campaign_forge.domain.review import (
     PREVIOUS_DRAFT_INPUT,
     REVIEW_FEEDBACK_INPUT,
@@ -43,7 +61,6 @@ from campaign_forge.exceptions import AgentError
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import default_registry
 from campaign_forge.orchestration.planner import LLMPlanner
-from campaign_forge.orchestration.reuse import visible
 from campaign_forge.orchestration.templates import TemplateInfo, classic_campaign
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 from campaign_forge.providers.structured import repair_instruction
@@ -201,8 +218,15 @@ def _scenarios(spec: AgentSpec) -> dict[str, dict[str, Artifact]]:
     """The inputs of an agent: only what it needs, all, a revision, long texts, and all with
     the optional fields of the brief. The others have none, so they show what a brief without
     them gives."""
-    every = {item.name: item.kind for item in spec.inputs}
+    # What a person asked for has a prompt of its own: see ``_changes`` and ``_requests``.
+    asked = (CHANGE_INPUT, OPTION_REQUEST_INPUT)
+    every = {item.name: item.kind for item in spec.inputs if item.name not in asked}
     first = {name: kind for name, kind in every.items() if name not in _REVISION_INPUTS}
+    if any(item.name == OPTION_REQUEST_INPUT for item in spec.inputs):
+        inputs = {name: sample(kind) for name, kind in first.items()}
+        # Its task is the one of the agent that wrote the text.
+        asks = {kind: {**_needed(inputs), OPTION_REQUEST_INPUT: _request(kind)} for kind in WRITERS}
+        return {**asks, "options": {**inputs, OPTION_REQUEST_INPUT: _request(EMAIL_KIND)}}
     found = {
         "plain": _needed({item.name: sample(item.kind) for item in spec.inputs if item.required}),
         "full": _needed({name: sample(kind) for name, kind in first.items()}),
@@ -222,6 +246,16 @@ def _scenarios(spec: AgentSpec) -> dict[str, dict[str, Artifact]]:
     }
 
 
+def _request(kind: str) -> Artifact:
+    """A request for options for the first single text in the sample of this kind."""
+    data = SAMPLES["artifacts"][kind]
+    part = next(part for part in parts_of(kind, data) if isinstance(part_at(data, part), str))
+    asked = OptionRequest(
+        item_id="itm-1", version=1, part=part, instruction="More playful.", kind=kind, data=data
+    )
+    return Artifact.from_model(OPTION_REQUEST_KIND, asked, produced_by=ProducedBy(agent_id="test"))
+
+
 def _of_agent(agent: Any) -> Prompt:
     spec: AgentSpec = agent.spec
     texts: dict[str, str] = {}
@@ -238,6 +272,27 @@ def _of_agent(agent: Any) -> Prompt:
 def _before(texts: Mapping[str, str], name: str) -> list[str]:
     names = list(texts)
     return [texts[earlier] for earlier in names[: names.index(name)]]
+
+
+def _changes() -> Prompt:
+    """What a writer is told when a person asked for a change: after its task, the same for
+    every writer."""
+    given = {PREVIOUS_DRAFT_INPUT: sample(EMAIL_KIND)}
+    with_brief = {**given, "brief": sample(BRIEF_KIND)}
+    texts = {}
+    for name, part, others in (
+        ("whole", "", given),
+        ("item", "emails.1", given),
+        ("field", "emails.1.subject", given),
+        ("language", "emails.1.subject", with_brief),
+    ):
+        asked = sample(CHANGE_KIND).as_model(TextChange).model_copy(update={"part": part})
+        change = Artifact.from_model(CHANGE_KIND, asked, produced_by=ProducedBy(agent_id="test"))
+        request = refine.change_request({**others, CHANGE_INPUT: change}, EMAIL_KIND, ())
+        assert request is not None
+        shape = refine.part_shape(request.edit) if request.edit else ""
+        texts[name] = f"{request.ending}\n{shape}"
+    return Prompt(refine.PROMPT_VERSION, "src/campaign_forge/agents/library/refine.py", texts)
 
 
 def _planner() -> Prompt:
@@ -262,6 +317,8 @@ def _second_questions() -> Prompt:
 
 #: Prompts that no agent of the registry sends. A new one gets a line here.
 OTHERS: dict[str, Callable[[], Prompt]] = {
+    "campaign_assistant": lambda: _of_agent(CampaignAssistantAgent),
+    "changes": _changes,
     "planner": _planner,
     "second_questions": _second_questions,
 }

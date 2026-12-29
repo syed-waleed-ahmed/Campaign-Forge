@@ -11,6 +11,13 @@ export function count(value: number, one: string, many = `${one}s`): string {
   return `${NUMBER.format(value)} ${value === 1 ? one : many}`;
 }
 
+/** How long to wait, rounded up: "2 minutes". */
+export function duration(seconds: number): string {
+  if (seconds < 90) return count(Math.ceil(seconds), "second");
+  if (seconds < 5400) return count(Math.ceil(seconds / 60), "minute");
+  return count(Math.ceil(seconds / 3600), "hour");
+}
+
 /** "a, b and c" */
 export function list(items: string[]): string {
   return items.length < 2
@@ -120,6 +127,12 @@ export function originLabel(version: Version): string {
       return "Edited";
     case "restored":
       return `Restored from version ${version.restored_from ?? "?"}`;
+    case "refined":
+      return version.simulated
+        ? "Changed on request by the offline demo"
+        : `Changed on request by ${version.model ?? "a model"}`;
+    case "variation":
+      return "Picked from options";
     case "corrected":
       return "Corrected from the fact sheet";
   }

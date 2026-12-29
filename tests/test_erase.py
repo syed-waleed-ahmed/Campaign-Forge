@@ -17,7 +17,13 @@ from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.performance import PerformanceRow
 from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration.store import SqliteRunStore
-from campaign_forge.storage import CampaignStore, Database, PerformanceStore, WorkflowStore
+from campaign_forge.storage import (
+    AssistantStore,
+    CampaignStore,
+    Database,
+    PerformanceStore,
+    WorkflowStore,
+)
 
 ME = Scope.local()
 OTHER = Scope(org_id="api", user_id="key-0123456789abcdef")
@@ -106,6 +112,22 @@ def test_an_import_of_results_is_gone(path: Path) -> None:
         assert found_in(path)
         results.delete(ME, campaign.id, found.id)
         assert found_in(path) == []
+
+
+def test_a_conversation_with_the_assistant_is_gone(path: Path) -> None:
+    with closing(Database(path)) as database:
+        assistant = AssistantStore(database)
+        campaign = CampaignStore(database).create(
+            ME, name="Mine", workflow="ad-pack", brief=BriefDraft()
+        )
+        for delete in (
+            lambda: assistant.withdraw(ME, "run-1"),
+            lambda: assistant.clear(ME, campaign.id),
+        ):
+            assistant.ask(ME, campaign.id, run_id="run-1", question=SECRET[:1500], about=None)
+            assert found_in(path)
+            delete()
+            assert found_in(path) == []
 
 
 def test_a_run_in_the_database_is_gone(path: Path) -> None:

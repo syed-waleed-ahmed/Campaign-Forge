@@ -1,0 +1,202 @@
+"""The option writer: several versions of one part of a text, to choose from (ADR-061).
+
+One call returns all of them, because a model that sees its other options makes them more
+different than one that is asked again. It works in the role and with the task of the agent
+that writes this kind of text, so it knows the same brief, brand and limits.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, ClassVar
+
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
+
+from ...core.agent import AgentCategory, AgentOutput, InputSpec, visible
+from ...core.context import RunContext
+from ...domain.artifacts import Artifact
+from ...domain.refine import (
+    CHANGE_INPUT,
+    MAX_OPTIONS,
+    OPTION_REQUEST_INPUT,
+    OPTION_REQUEST_KIND,
+    OPTIONS_KIND,
+    Dropped,
+    OptionRequest,
+    TextOptions,
+)
+from ...domain.review import PREVIOUS_DRAFT_INPUT, REVIEW_FEEDBACK_INPUT
+from ...providers.base import CompletionRequest
+from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
+from ..brief_rules import SCHEDULED
+from ..fields import context_of
+from ..parts import BannedTermError, PartEdit
+from .common import (
+    BRIEF,
+    JSON_ONLY,
+    StructuredAgent,
+    agent_output,
+    banned_terms,
+    make_spec,
+    with_options,
+)
+from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
+from .creative import ArtDirectionAgent
+from .refine import (
+    FACTS_RULE,
+    PART_EDIT,
+    PART_LABEL,
+    as_json,
+    excluded,
+    same_language,
+    shown_text,
+)
+from .web_content import LandingPageAgent, ProductDescriptionAgent, RepurposerAgent
+
+#: The agents whose texts can be changed in parts, by what they write.
+WRITERS: dict[str, type[StructuredAgent]] = {
+    agent.spec.output_kind: agent
+    for agent in (
+        CopywriterAgent,
+        AdCopyAgent,
+        SocialMediaAgent,
+        EmailMarketingAgent,
+        LandingPageAgent,
+        ProductDescriptionAgent,
+        RepurposerAgent,
+        ArtDirectionAgent,
+    )
+}
+_NOT_CONTEXT = {REVIEW_FEEDBACK_INPUT, PREVIOUS_DRAFT_INPUT, CHANGE_INPUT, BRIEF.name}
+
+
+def _context_inputs() -> tuple[InputSpec, ...]:
+    """What any of the writers can read. All optional: each kind of text has some of it."""
+    found = {
+        item.name: InputSpec(name=item.name, kind=item.kind, required=False)
+        for agent in WRITERS.values()
+        for item in agent.spec.inputs
+        if item.name not in _NOT_CONTEXT
+    }
+    return tuple(found.values())
+
+
+def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropped, list[str]]:
+    """The answers that a person can pick, how many were dropped, and what was wrong."""
+    seen = [_plain(edit.old)]
+    kept: list[Any] = []
+    problems: list[str] = []
+    same = limit = banned = 0
+    for number, answer in enumerate(answers, 1):
+        try:
+            edit.put(answer)
+            value = edit.merged(answer)
+        except BannedTermError as exc:
+            banned += 1
+            problems.append(f"option {number}: {exc}")
+        except ValueError as exc:
+            limit += 1
+            problems.append(f"option {number}: {exc}")
+        else:
+            if _plain(value) in seen:
+                same += 1
+                problems.append(f"option {number} is the same as another one or as the text now")
+            else:
+                seen.append(_plain(value))
+                kept.append(value)
+    return kept, Dropped(same=same, limit=limit, banned=banned), problems
+
+
+def _plain(value: Any) -> Any:
+    """``value`` without what does not make a text different: capitals and spaces."""
+    if isinstance(value, str):
+        return " ".join(value.split()).casefold()
+    if isinstance(value, Mapping):
+        return {name: _plain(item) for name, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    return value
+
+
+class OptionsAnswer(BaseModel):
+    """What a model returns. Code sorts out later which options can be used."""
+
+    options: list[Any] = Field(min_length=1, max_length=2 * MAX_OPTIONS)
+
+    @model_validator(mode="after")
+    def _some_fit(self, info: ValidationInfo) -> OptionsAnswer:
+        edit = context_of(info).get(PART_EDIT)
+        if isinstance(edit, PartEdit):
+            kept, _, problems = usable_options(edit, self.options)
+            if not kept:  # one good option is enough: another call would cost more than it helps
+                raise ValueError("no option can be used: " + "; ".join(problems))
+        return self
+
+
+class OptionWriterAgent:
+    spec = make_spec(
+        "option_writer",
+        "Option writer",
+        "Two to five versions of one part of a text, such as a headline or an email, to choose "
+        "from. Code drops the ones that are equal, over a limit or off brand.",
+        category=AgentCategory.CONTENT,
+        inputs=(
+            InputSpec(name=OPTION_REQUEST_INPUT, kind=OPTION_REQUEST_KIND),
+            with_options(BRIEF, *SCHEDULED),
+            *_context_inputs(),
+        ),
+        output_kind=OPTIONS_KIND,
+        capabilities=("copywriting", "variations"),
+        rubric=("on_brief", "variety", "tone_match"),
+        max_tokens=2000,
+    )
+    output_model: ClassVar[type[TextOptions]] = TextOptions
+
+    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
+        request = inputs[OPTION_REQUEST_INPUT].as_model(OptionRequest)
+        writer = WRITERS[request.kind]()
+        # This agent declares what any writer reads. This text needs only what its own reads.
+        inputs = visible(writer.spec, inputs)
+        edit = PartEdit(
+            request.kind,
+            request.data,
+            request.part,
+            tuple(banned_terms(inputs)),
+            excluded(inputs),
+        )
+        result = ctx.complete_structured(
+            self.spec,
+            CompletionRequest.from_prompts(
+                with_untrusted_policy(f"{writer.role} {JSON_ONLY}"),
+                f"{writer.request(inputs)}{_ending(edit, request, same_language(inputs))}",
+            ),
+            OptionsAnswer,
+            validation_context={PART_EDIT: edit},
+        )
+        kept, dropped, _ = usable_options(edit, result.value.options)
+        options = TextOptions(options=kept[:MAX_OPTIONS], dropped=dropped)
+        notes = [f"{len(options.options)} option(s)"]
+        if result.repairs:
+            notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
+        language = inputs["brief"].data.get("language")
+        return agent_output(self.spec, options, result.responses, notes=notes, language=language)
+
+
+def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
+    wish = (
+        f"The user says what they should be like:\n{neutralise_markers(request.instruction)}\n\n"
+        if request.instruction
+        else ""
+    )
+    shape = as_json({"options": [edit.shape()] * 2})
+    return (
+        "\n\nThat task is done. This is the text now, as JSON:\n"
+        f"{shown_text(edit.data)}\n\n"
+        "The user wants to choose another version of this part of it:\n"
+        f"{frame_untrusted(as_json(edit.old), label=PART_LABEL)}\n\n{wish}"
+        f"Write {request.count} options for this part. Make them clearly different from each "
+        "other and from the part now: another idea or angle, not other words for the same. Each "
+        f"one fits the rest of the text and the length limits of the task. {FACTS_RULE}"
+        f"{language_rule}\n\n"
+        f"Return ONLY a JSON object of this shape, with {request.count} options:\n{shape}"
+    )

@@ -8,10 +8,12 @@ finished texts while the rest of the run goes on.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
+
+from pydantic import BaseModel
 
 from ..agents.schemas import (
     ADS_KIND,
@@ -28,6 +30,7 @@ from ..agents.schemas import (
     VISUALS_KIND,
 )
 from ..domain.activity import Approval
+from ..domain.artifacts import Artifact
 from ..domain.brief import OPTION_LABELS
 from ..domain.campaign import (
     BriefDraft,
@@ -41,6 +44,7 @@ from ..domain.campaign import (
     VersionOrigin,
 )
 from ..domain.notes import TextNote
+from ..domain.refine import OptionRequest, TextChange, asked_change
 from ..domain.scope import Scope
 from ..exceptions import (
     ConfigurationError,
@@ -57,6 +61,7 @@ from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.edits import edited_artifact
 from ..orchestration.engine import new_run_id
 from ..orchestration.factory import simulated_engine
+from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
 from ..storage import CampaignStore, Output
@@ -197,6 +202,11 @@ class RunState:
         return [] if self.record is None else [text.name for text in _texts_of(self.record)]
 
     @property
+    def change(self) -> TextChange | OptionRequest | None:
+        """What a person asked for in one text, if the run is for that (ADR-061)."""
+        return asked_change(self.record.inputs) if self.record is not None else None
+
+    @property
     def can_resume(self) -> bool:
         return not self.running and self.record is not None and self.status in _RESUMABLE
 
@@ -317,14 +327,25 @@ class Export:
     text: str
 
 
+#: Takes over the results of a run that is not for the whole campaign.
+Taker = Callable[[RunRecord, CampaignRun], None]
+
+
 class CampaignService:
     def __init__(self, store: CampaignStore, runs: RunService, reviews: ReviewService) -> None:
         self._store = store
         self._runs = runs
+        self._takers: dict[str, Taker] = {}
         self._reviews = reviews
         self._earlier = EarlierRuns(store, runs)
         self._fields: dict[str, dict[str, set[str]]] = {}
         runs.when_executed(self._adopt)
+
+    def take_over_with(self, workflow_id: str, taker: Taker) -> None:
+        """Let ``taker`` handle the results of the runs of one workflow, instead of adding
+        every output as a text. It is called again each time such a run is read until it is
+        settled, so repeating it must change nothing."""
+        self._takers[workflow_id] = taker
 
     # ------------------------------------------------------------------ #
     # Planning
@@ -526,7 +547,6 @@ class CampaignService:
             )
         definition = self._definition(campaign)
         state = self._run_state(scope, campaign_id)
-        last: CampaignRun | None = None
         if state is not None and state.blocks_new_run:
             raise ConflictError(
                 f"The last run is {state.status}. Finish or cancel it before you start another."
@@ -544,28 +564,54 @@ class CampaignService:
                     "The plan changed after you opened it. "
                     f"Model calls now: {calls}, before: {expected_calls}. Check the plan again."
                 )
-        if state is not None:
-            last = self._store.adopt(scope, state.run, (), status=state.status, settled=True)
-        run_id = new_run_id()
-        self._store.link_run(scope, campaign_id, run_id, revision=revision, status=STARTING)
-        try:
-            self._runs.start(
-                definition,
-                draft.inputs,
-                scope=scope,
-                run_id=run_id,
-                reuse=draft.reuse,
-            )
-        except Exception:
-            self._store.unlink_run(scope, run_id)
-            if state is not None and last is not None:  # a failed run can go on after all
-                self._store.adopt(
-                    scope, last, (), status=state.run.status, settled=state.run.settled
-                )
-            raise
+        run_id = self.start_run(
+            scope, campaign, definition, draft.inputs, after=state, reuse=draft.reuse
+        )
         self._earlier.bring_back(scope, draft.returns, run_id)
         if campaign.status is CampaignStatus.DRAFT:
             self._store.set_status(scope, campaign_id, CampaignStatus.PLANNED)
+
+    def start_run(
+        self,
+        scope: Scope,
+        campaign: Campaign,
+        definition: WorkflowDefinition,
+        inputs: Mapping[str, BaseModel | Artifact],
+        *,
+        after: RunState | None,
+        reuse: Reuse | None = None,
+        change_of: str | None = None,
+    ) -> str:
+        """Start a run for the campaign. ``after`` is the last run, which is over or given up.
+        ``reuse``: what it may take over from earlier runs. ``change_of``: it changes this
+        text on request, and does not generate.
+
+        Raises:
+            ConflictError: if the campaign changed since it was read, or got another run.
+            CapacityError: if too many runs are executing. The campaign stays as it was.
+        """
+        last: CampaignRun | None = None
+        if after is not None:
+            last = self._store.adopt(scope, after.run, (), status=after.status, settled=True)
+        run_id = new_run_id()
+        self._store.link_run(
+            scope,
+            campaign.id,
+            run_id,
+            revision=campaign.revision,
+            status=STARTING,
+            change_of=change_of,
+        )
+        try:
+            self._runs.start(definition, inputs, scope=scope, run_id=run_id, reuse=reuse)
+        except Exception:
+            self._store.unlink_run(scope, run_id)
+            if after is not None and last is not None:  # a failed run can go on after all
+                self._store.adopt(
+                    scope, last, (), status=after.run.status, settled=after.run.settled
+                )
+            raise
+        return run_id
 
     def resume(self, scope: Scope, campaign_id: str) -> None:
         """Continue a paused, failed or interrupted run. Finished steps are not repeated."""
@@ -633,8 +679,11 @@ class CampaignService:
             self._take_over(record, run)
 
     def _take_over(self, record: RunRecord, run: CampaignRun) -> CampaignRun:
-        # A person's version of a text is in the campaign already.
-        outputs = [text for text in _texts_of(record) if not _is_edited(record, text.name)]
+        outputs = []
+        if taker := self._takers.get(record.definition.id):
+            taker(record, run)
+        else:  # a person's version of a text is in the campaign already
+            outputs = [text for text in _texts_of(record) if not _is_edited(record, text.name)]
         status = record.status.value
         return self._store.adopt(
             record.scope, run, outputs, status=status, settled=run.settled or status in _OVER
