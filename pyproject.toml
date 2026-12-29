@@ -73,7 +73,13 @@ version = { attr = "campaign_forge.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-campaign_forge = ["py.typed", "evaluation/datasets/*.json", "evaluation/baselines/*.json"]
+campaign_forge = [
+    "py.typed",
+    "evaluation/datasets/*.json",
+    "evaluation/baselines/*.json",
+    # The campaign app, if it was built (web/): the folder is not in the repository.
+    "web_dist/**/*",
+]
 
 # ---------------------------------------------------------------------------
 # Tooling

@@ -1,0 +1,70 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, Navigate, type RouteObject, RouterProvider, createBrowserRouter } from "react-router";
+import { createQueryClient } from "./api/queries";
+import { Shell } from "./components/Shell";
+import { Notice, PageTitle } from "./components/ui";
+import { Brief } from "./pages/Brief";
+import { CampaignFrame } from "./pages/Campaign";
+import { Campaigns } from "./pages/Campaigns";
+import { ContentPage } from "./pages/Content";
+import { ContentList } from "./pages/ContentList";
+import { Login } from "./pages/Login";
+import { Plan } from "./pages/Plan";
+
+export const routes: RouteObject[] = [
+  { path: "/login", element: <Login /> },
+  {
+    element: <Shell />,
+    children: [
+      { path: "/", element: <Campaigns /> },
+      {
+        path: "/campaigns/:id",
+        element: <CampaignFrame />,
+        errorElement: <Broken />,
+        children: [
+          { index: true, element: <Navigate to="content" replace /> },
+          { path: "brief", element: <Brief /> },
+          { path: "plan", element: <Plan /> },
+          { path: "content", element: <ContentList /> },
+          { path: "content/:itemId", element: <ContentPage /> },
+        ],
+      },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+];
+
+const router = createBrowserRouter(routes);
+
+export function App() {
+  const [client] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+}
+
+function NotFound() {
+  return (
+    <>
+      <PageTitle>Page not found</PageTitle>
+      <p>
+        There is nothing at this address. <Link to="/">See your campaigns</Link>
+      </p>
+    </>
+  );
+}
+
+function Broken() {
+  return (
+    <Notice
+      kind="error"
+      title="This page stopped working"
+      actions={<a href={window.location.pathname}>Load it again</a>}
+    >
+      This is a defect in the app. Everything that was saved is safe.
+    </Notice>
+  );
+}

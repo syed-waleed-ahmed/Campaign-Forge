@@ -1,0 +1,368 @@
+import { useIsMutating, useMutation } from "@tanstack/react-query";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router";
+import {
+  type BriefDraft,
+  type Campaign,
+  type CampaignType,
+  type NewCampaign,
+  api,
+} from "../api/client";
+import { BRIEF_LIMITS, CHANNELS_LIMIT, CHANNEL_LIMIT, NAME_LIMIT } from "../api/limits";
+import { useCampaignTypes, useStoreCampaign } from "../api/queries";
+import { LeaveGuard } from "../components/LeaveGuard";
+import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
+import { type SaveState, useAutosave } from "../lib/autosave";
+import { count, list } from "../lib/text";
+
+/** What the brief says, and how the name is written. Any other channel can be typed in. */
+const CHANNELS: Record<string, string> = {
+  email: "Email",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  linkedin: "LinkedIn",
+  x: "X",
+  tiktok: "TikTok",
+  "google search": "Google Search",
+};
+const EMPTY: BriefDraft = {
+  product_name: "",
+  product_description: "",
+  target_audience: "",
+  goal: "",
+  tone: "",
+  channels: [],
+};
+const LABELS: Record<keyof BriefDraft, string> = {
+  product_name: "Product name",
+  product_description: "Product description",
+  target_audience: "Audience",
+  goal: "Goal",
+  tone: "Tone",
+  channels: "Channels",
+};
+const UNNAMED = "Untitled campaign";
+const SAVE = ["save-brief"];
+
+export function Brief() {
+  const campaign = useOutletContext<Campaign | null>();
+  const types = useCampaignTypes();
+  // "Use the saved one" starts the form again from what the server has.
+  const [copy, setCopy] = useState(0);
+  // The form was left and opened again before its last save was through: that save comes first,
+  // or the form would start from the text and the revision before it.
+  const saving = useIsMutating({ mutationKey: SAVE });
+  const [open, setOpen] = useState(saving === 0);
+  if (!open && saving === 0) setOpen(true);
+  if (types.isPending || !open) return <Loading what="the brief" />;
+  if (types.error) {
+    return (
+      <Problem
+        title="The campaign types could not be loaded"
+        error={types.error}
+        retry={() => void types.refetch()}
+      />
+    );
+  }
+  return (
+    <BriefForm key={copy} saved={campaign} types={types.data} restart={() => setCopy(copy + 1)} />
+  );
+}
+
+function BriefForm({
+  saved,
+  types,
+  restart,
+}: {
+  saved: Campaign | null;
+  types: CampaignType[];
+  restart: () => void;
+}) {
+  const navigate = useNavigate();
+  const store = useStoreCampaign();
+  const [form, setForm] = useState<NewCampaign>({
+    name: saved?.name ?? "",
+    workflow: saved?.workflow ?? types[0]?.id ?? "",
+    brief: saved?.brief ?? EMPTY,
+  });
+  const [checked, setChecked] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const element = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (attempts > 0) focusProblem(element.current);
+  }, [attempts]);
+  // What the next save builds on. It moves with every save of this form, and only then.
+  const base = useRef(saved && { id: saved.id, revision: saved.revision });
+
+  const save = useMutation({
+    mutationKey: SAVE,
+    mutationFn: async (value: NewCampaign) => {
+      const name = value.name.trim() || value.brief.product_name.trim() || UNNAMED;
+      const body = { ...value, name };
+      const first = base.current === null;
+      const result = base.current
+        ? await api.update(base.current.id, { ...body, revision: base.current.revision })
+        : await api.create(body);
+      base.current = { id: result.id, revision: result.revision };
+      store(result);
+      // Only if the form is still open: the first save may finish after the page was left.
+      if (first && window.location.pathname.endsWith("/new/brief")) {
+        await navigate(`/campaigns/${result.id}/brief`, { replace: true });
+      }
+    },
+  });
+  const { state, change, flush } = useAutosave(save.mutateAsync);
+
+  const update = (part: Partial<NewCampaign>) => {
+    const next = { ...form, ...part };
+    setForm(next);
+    if (fits(next)) change(next);
+  };
+  const updateBrief = (part: Partial<BriefDraft>) =>
+    update({ brief: { ...form.brief, ...part } });
+
+  const missing = (Object.keys(LABELS) as (keyof BriefDraft)[]).filter((name) => {
+    const value = form.brief[name];
+    return typeof value === "string" ? !value.trim() : value.length === 0;
+  });
+  const missingError = (name: keyof BriefDraft) =>
+    checked && missing.includes(name) ? "Needed for the plan" : undefined;
+
+  const review = async (event: SubmitEvent) => {
+    event.preventDefault();
+    setChecked(true);
+    if (missing.length > 0 || !fits(form)) {
+      setAttempts(attempts + 1);
+      return;
+    }
+    if ((await flush()) && base.current) await navigate(`/campaigns/${base.current.id}/plan`);
+  };
+
+  const settle = useMutation({
+    mutationFn: async (keep: "mine" | "saved") => {
+      if (!base.current) return;
+      const current = await api.campaign(base.current.id);
+      if (keep === "mine") {
+        base.current = { id: current.id, revision: current.revision };
+        change(form);
+        await flush();
+      } else {
+        store(current);
+        restart();
+      }
+    },
+  });
+
+  const kept = !fits(form) || state.status === "failed" || state.status === "conflict";
+  const type = types.find((candidate) => candidate.id === form.workflow);
+  return (
+    <form ref={element} className="brief" onSubmit={(event) => void review(event)} noValidate>
+      <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
+      <SaveLine state={fits(form) ? state : { status: "failed", message: TOO_LONG }} />
+      {state.status === "conflict" && (
+        <Notice
+          kind="error"
+          title="This campaign was changed in another window"
+          actions={
+            <>
+              <button type="button" disabled={settle.isPending} onClick={() => settle.mutate("saved")}>
+                Use the saved one
+              </button>
+              <button type="button" disabled={settle.isPending} onClick={() => settle.mutate("mine")}>
+                Keep what is on this page
+              </button>
+            </>
+          }
+        >
+          Your last changes are on this page only. {settle.error?.message}
+        </Notice>
+      )}
+      {(saved?.content.length ?? 0) > 0 && (
+        <p className="hint">
+          Texts keep the version they have. If you change the brief, they are marked until you
+          generate again.
+        </p>
+      )}
+      <Field
+        label="Campaign name"
+        hint="Only you see it. Without a name, the product name is used."
+        value={form.name}
+        onText={(name) => update({ name })}
+        max={NAME_LIMIT}
+      />
+      <div className="field">
+        <label htmlFor="type">Type</label>
+        <select
+          id="type"
+          value={form.workflow}
+          aria-describedby="type-hint"
+          onChange={(event) => update({ workflow: event.target.value })}
+        >
+          {types.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+        {type && (
+          <p className="hint" id="type-hint">
+            Writes: {list(type.deliverables.map((d) => d.title.toLowerCase()))}.
+          </p>
+        )}
+      </div>
+      <h2>Brief</h2>
+      <Field
+        label={LABELS.product_name}
+        value={form.brief.product_name}
+        onText={(product_name) => updateBrief({ product_name })}
+        max={BRIEF_LIMITS.product_name}
+        error={missingError("product_name")}
+        required
+      />
+      <Field
+        label={LABELS.product_description}
+        hint="What it is, what it does and what it costs. The writers know only what is here."
+        rows={6}
+        value={form.brief.product_description}
+        onText={(product_description) => updateBrief({ product_description })}
+        max={BRIEF_LIMITS.product_description}
+        error={missingError("product_description")}
+        required
+      />
+      <Field
+        label={LABELS.target_audience}
+        hint="Who should buy or use it."
+        value={form.brief.target_audience}
+        onText={(target_audience) => updateBrief({ target_audience })}
+        max={BRIEF_LIMITS.target_audience}
+        error={missingError("target_audience")}
+        required
+      />
+      <Field
+        label={LABELS.goal}
+        hint="What people should do, for example sign up for the trial."
+        value={form.brief.goal}
+        onText={(goal) => updateBrief({ goal })}
+        max={BRIEF_LIMITS.goal}
+        error={missingError("goal")}
+        required
+      />
+      <Field
+        label={LABELS.tone}
+        hint="For example: plain, friendly, no jargon."
+        value={form.brief.tone}
+        onText={(tone) => updateBrief({ tone })}
+        max={BRIEF_LIMITS.tone}
+        error={missingError("tone")}
+        required
+      />
+      <Channels
+        value={form.brief.channels}
+        onChange={(channels) => updateBrief({ channels })}
+        error={missingError("channels")}
+      />
+      {checked && missing.length > 0 && (
+        <Notice kind="error" title="The plan needs a complete brief">
+          Missing: {list(missing.map((name) => LABELS[name].toLowerCase()))}.
+        </Notice>
+      )}
+      <div className="actions">
+        <button type="submit" className="primary">
+          Review the plan
+        </button>
+        <span className="hint">Nothing is generated before you approve the plan.</span>
+      </div>
+    </form>
+  );
+}
+
+const TOO_LONG = "A field is over its limit. Shorten it to save.";
+
+/** Whether the server would take it. A longer text stays on the page until it is shortened. */
+function fits({ name, brief }: NewCampaign): boolean {
+  return (
+    name.length <= NAME_LIMIT &&
+    brief.channels.length <= CHANNELS_LIMIT &&
+    brief.channels.every((channel) => channel.length <= CHANNEL_LIMIT) &&
+    (Object.keys(BRIEF_LIMITS) as (keyof typeof BRIEF_LIMITS)[]).every(
+      (field) => brief[field].length <= BRIEF_LIMITS[field],
+    )
+  );
+}
+
+function SaveLine({ state }: { state: SaveState }) {
+  const text = {
+    saved: "All changes are saved.",
+    waiting: "Saving...",
+    saving: "Saving...",
+    failed: `Not saved. ${"message" in state ? state.message : ""}`,
+    conflict: "Not saved.",
+  }[state.status];
+  return (
+    <p className={state.status === "failed" ? "saveline error" : "saveline"} role="status">
+      {text}
+    </p>
+  );
+}
+
+function Channels({
+  value,
+  onChange,
+  error,
+}: {
+  value: string[];
+  onChange: (channels: string[]) => void;
+  error: string | undefined;
+}) {
+  const known = (channel: string) => channel.toLowerCase() in CHANNELS;
+  const [other, setOther] = useState(value.filter((channel) => !known(channel)).join(", "));
+  const typed = (text: string) =>
+    text
+      .split(",")
+      .map((channel) => channel.trim())
+      .filter(Boolean);
+  const tooLong = typed(other).find((channel) => channel.length > CHANNEL_LIMIT);
+  return (
+    <fieldset
+      aria-describedby={error ? "channels-error" : undefined}
+      aria-invalid={error ? true : undefined}
+    >
+      <legend>{LABELS.channels}</legend>
+      <div className="choices">
+        {Object.entries(CHANNELS).map(([channel, name]) => (
+          <label key={channel}>
+            <input
+              type="checkbox"
+              checked={value.some((chosen) => chosen.toLowerCase() === channel)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...value, channel]
+                    : value.filter((chosen) => chosen.toLowerCase() !== channel),
+                )
+              }
+            />
+            {name}
+          </label>
+        ))}
+      </div>
+      <Field
+        label="Other channels"
+        hint="Separate them with commas."
+        value={other}
+        error={
+          tooLong && `${count(tooLong.length, "character")} in one channel, ${CHANNEL_LIMIT} fit`
+        }
+        onText={(text) => {
+          setOther(text);
+          onChange([...value.filter(known), ...typed(text).filter((channel) => !known(channel))]);
+        }}
+      />
+      {error && (
+        <p className="error" id="channels-error">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}

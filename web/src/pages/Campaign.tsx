@@ -1,0 +1,63 @@
+import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
+import { ApiError, type Campaign } from "../api/client";
+import { useCampaign } from "../api/queries";
+import { Loading, Notice, PageTitle, Problem } from "../components/ui";
+
+/** The id in the address of a campaign that is not saved yet. */
+export const NEW = "new";
+
+/** The frame of a campaign's pages: its name and the way between brief, plan and content. */
+export function CampaignFrame() {
+  const { id = NEW } = useParams();
+  const isNew = id === NEW;
+  const query = useCampaign(id, !isNew);
+  const campaign = query.data ?? null;
+
+  if (!isNew && !campaign) {
+    if (query.isPending) return <Loading what="the campaign" />;
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return (
+        <>
+          <PageTitle>Campaign not found</PageTitle>
+          <p>
+            The address may be wrong, or the campaign belongs to another account.{" "}
+            <Link to="/">See your campaigns</Link>
+          </p>
+        </>
+      );
+    }
+    return (
+      <Problem
+        title="The campaign could not be loaded"
+        error={query.error}
+        retry={() => void query.refetch()}
+      />
+    );
+  }
+  // One tree for a new and a saved campaign: the form must survive its first save.
+  return (
+    <>
+      <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+      <nav className="tabs" aria-label="Campaign">
+        <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
+        {campaign && <NavLink to={`/campaigns/${id}/plan`}>Plan</NavLink>}
+        {campaign && (
+          <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
+        )}
+      </nav>
+      {query.error && campaign && (
+        <Notice kind="warning" title="This page may be out of date">
+          {query.error.message}
+        </Notice>
+      )}
+      <Outlet context={campaign} />
+    </>
+  );
+}
+
+/** The campaign of the page. Only the brief can be open without one. */
+export function useCurrentCampaign(): Campaign {
+  const campaign = useOutletContext<Campaign | null>();
+  if (!campaign) throw new Error("This page needs a saved campaign.");
+  return campaign;
+}
