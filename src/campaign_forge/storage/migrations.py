@@ -334,4 +334,25 @@ MIGRATIONS: tuple[Migration, ...] = (
             "ON webhook_deliveries (next_attempt_at) WHERE status = 'waiting'",
         ),
     ),
+    Migration(
+        8,
+        "what the critic said of each text, and answered suggestions",
+        (
+            # NULL for a text that no critic has judged, and for versions from before this
+            # change. critic is the agent with the version of its prompt.
+            "ALTER TABLE content_versions ADD COLUMN critic TEXT",
+            "ALTER TABLE content_versions ADD COLUMN critic_passed INTEGER",
+            # The input the text was written for. The same key again: written again.
+            "ALTER TABLE content_versions ADD COLUMN request_key TEXT",
+            # Only the hash of a phrase, which comes from a private text.
+            """CREATE TABLE answered_suggestions (
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                brand_id TEXT NOT NULL,
+                phrase_hash TEXT NOT NULL,
+                answered_at TEXT NOT NULL,
+                PRIMARY KEY (org_id, user_id, brand_id, phrase_hash)
+            )""",
+        ),
+    ),
 )

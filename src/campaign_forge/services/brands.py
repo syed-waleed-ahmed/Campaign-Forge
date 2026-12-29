@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
-from ..domain.brand import BrandProfile
+from ..domain.brand import MAX_TERMS, BrandProfile
 from ..domain.campaign import Campaign
 from ..domain.scope import Scope
 from ..exceptions import ConflictError, EditProblem, InvalidEditError, MemoryNotFoundError
@@ -73,6 +73,9 @@ class BrandService:
         banned = brand.profile.banned_terms
         if term.strip().casefold() in {known.casefold() for known in banned}:
             return self._entry(scope, brand)
+        if len(banned) >= MAX_TERMS:
+            full = f"This brand has {MAX_TERMS} banned words, which is the limit. Remove one."
+            raise InvalidEditError([EditProblem("banned_terms", full)])
         try:
             profile = BrandProfile.model_validate(
                 {**brand.profile.model_dump(), "banned_terms": [*banned, term]}

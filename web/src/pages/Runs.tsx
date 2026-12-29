@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 import type { RunStatus } from "../api/client";
 import { type RunListItem, useRuns } from "../api/runs";
+import { EditReport } from "../components/learning/EditReport";
 import { Loading, Notice, PageTitle, Problem, State } from "../components/ui";
 import { FILTERS, rest, runName, runState } from "../lib/runs";
 import { count, moment, runMark } from "../lib/text";
@@ -92,6 +93,7 @@ export function Runs() {
           {runs.isFetchingNextPage ? "Loading..." : "Show more"}
         </button>
       )}
+      {rows.length > 0 && <EditReport />}
     </>
   );
 }

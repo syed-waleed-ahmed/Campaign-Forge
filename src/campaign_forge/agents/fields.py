@@ -162,6 +162,11 @@ def content_fields(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
             yield from content_fields(item, f"{path}.{number}" if path else str(number))
 
 
+def is_content(path: str) -> bool:
+    """Whether the field at this place holds words that somebody wrote."""
+    return WRITTEN_BY_CODE.isdisjoint(path.split("."))
+
+
 #: Fields of a text that only the team reads: what an email is for, the idea for a picture,
 #: the name of a sequence, what a piece was made from. They are in English, as the plan is, and
 #: a key message there tells readers nothing. The forms of the web app mark the same ones.

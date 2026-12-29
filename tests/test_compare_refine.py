@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,9 @@ def test_everything_is_asked_with_the_calls_it_names(
     assert printed.count("claim without support is gone: ") == 1
     assert '"kind":"change_brief"' in printed and '"kind":"refine_text"' in printed
     assert script.RESULTS in printed and "sales are unknown" in printed
+    # The offline demo always answers in English, and the first question is German.
+    languages = re.findall(r"in the language of the question: (\w+) \((\w+)\)", printed)
+    assert languages == [("NO", "English")] + [("yes", "English")] * (len(script.QUESTIONS) - 1)
 
 
 @pytest.mark.parametrize("only", ["changes", "options", "questions"])
@@ -123,6 +127,23 @@ def test_options_that_repeat_a_line_are_named(script: Any) -> None:
     email = {"subject": "New", "body": "The body."}
     assert "  repeats: 0 of 1" in script.repeats([email], "emails.1", now, {})[-1]
     assert "  repeats: 1 of 1" in script.repeats([email], "emails.0", now, {})[-1]
+
+
+def test_the_language_of_an_answer_is_told(script: Any) -> None:
+    """The answers of a live run: the second one was in the language of the question before."""
+    german, english, *more = (question for question, _ in script.QUESTIONS)
+    assert script.language_of(german) == "German"
+    assert {script.language_of(question) for question in (english, *more)} == {"English"}
+    third = "Es gibt keine Ergebnisse, da der Nutzer noch keine importiert hat."
+    assert script.manners(german, third) == (
+        "in the language of the question: yes (German), "
+        "writes about the user as somebody else: YES (der Nutzer)"
+    )
+    wrong = "Ich habe die \u00c4nderung vorgeschlagen, das Ziel zu pr\u00e4zisieren."
+    assert script.manners(english, wrong) == (
+        "in the language of the question: NO (German), writes about the user as somebody else: no"
+    )
+    assert script.language_of("200") == "unclear"
 
 
 def test_a_text_is_shorter_when_a_fifth_of_it_is_gone(script: Any) -> None:
