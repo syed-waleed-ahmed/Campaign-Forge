@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -107,8 +108,12 @@ def campaign(
     social: dict[str, Any] | None = None,
     emails: dict[str, Any] | None = None,
     provider: str = "gemini",
+    ready: Sequence[str] = (),
 ) -> str:
-    """The id of a campaign whose texts look as if a model had just written them."""
+    """The id of a campaign whose texts look as if a model had just written them.
+
+    ``ready``: the names of the texts that somebody saw before the run was over, one by one.
+    """
     store = platform.campaigns._store
     created = store.create(scope, name=name, workflow="full-campaign", brief=BRIEF)
     run = store.link_run(
@@ -122,6 +127,9 @@ def campaign(
         ),
         Output("email", text(EMAIL_KIND, EmailSequence.model_validate(emails or EMAILS), provider)),
     ]
+    for name in ready:
+        seen = [output for output in outputs if output.name == name]
+        store.adopt(scope, run, seen, status="running", settled=False)
     store.adopt(scope, run, outputs, status="completed", settled=True)
     return created.id
 

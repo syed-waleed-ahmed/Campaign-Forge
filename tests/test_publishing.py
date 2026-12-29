@@ -222,6 +222,19 @@ def test_the_calendar_counts_days_until_there_is_a_start_date(platform: Platform
     ]
 
 
+def test_the_order_does_not_depend_on_which_text_was_ready_first(platform: Platform) -> None:
+    def order(campaign: str) -> tuple[list[str], list[str]]:
+        texts = platform.campaigns.view(ME, campaign).content
+        calendar = platform.publishing.view(ME, campaign).calendar()
+        return [text.item.name for text in texts], [entry.part.label for entry in calendar]
+
+    at_once = campaign_data.campaign(platform)
+    # Posts and emails are written at the same time, and the page looks while they are.
+    emails_first = campaign_data.campaign(platform, ready=["email", "ads"])
+    assert order(emails_first) == order(at_once)
+    assert order(at_once)[0] == ["copy", "ads", "social", "email"]
+
+
 @pytest.mark.parametrize(
     ("start", "days"),
     [
