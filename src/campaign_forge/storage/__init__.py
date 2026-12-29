@@ -9,6 +9,7 @@ from __future__ import annotations
 from .campaigns import CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
 from .migrations import MIGRATIONS, Migration
+from .performance import PerformanceStore
 from .sessions import SessionStore
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "Database",
     "Migration",
     "Output",
+    "PerformanceStore",
     "SessionStore",
 ]
