@@ -5,8 +5,7 @@
 | Version | Supported |
 | --- | --- |
 | 2.1.x | Yes |
-| 2.0.x and its pre-releases (`2.0.0b1`, `2.0.0rc1`) | No: upgrade to 2.1.x |
-| 1.x | No |
+| Older versions | No: upgrade to 2.1.x |
 
 ## Reporting a vulnerability
 

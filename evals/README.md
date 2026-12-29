@@ -54,7 +54,7 @@ python evals/compare_refine.py --live --provider gemini --only options   # 10 ca
 
 ## What is scored
 
-- **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the four-agent pipeline of version 1. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
+- **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the classic pipeline of four agents. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
 - **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps, low review scores and texts without a review are warnings, and the scorecard includes calls and tokens.
 
 `campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).

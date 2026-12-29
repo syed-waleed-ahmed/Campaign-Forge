@@ -114,9 +114,9 @@ The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`).
 | --- | --- | --- |
 | `campaign_reporter` | `report.campaign_brief@1` | The final document. The model writes the narrative in six required sections; code adds the exact deliverables, the phrases in them that need proof, every model assumption, and a list of what the run did not produce. |
 
-### The 1.x pipeline
+### The classic pipeline
 
-`legacy.research`, `legacy.copywriter`, `legacy.art_director` and `legacy.manager` are the four agents of version 1. They back the `classic-campaign` template and `CampaignWorkflow`.
+`legacy.research`, `legacy.copywriter`, `legacy.art_director` and `legacy.manager` are the four agents of the `classic-campaign` template and of `CampaignWorkflow` ([ARCHITECTURE.md](ARCHITECTURE.md#the-classic-pipeline)).
 
 ## How agents work together
 

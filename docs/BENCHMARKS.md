@@ -21,25 +21,27 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 
 ## Provider and tier
 
-All workflow runs under [Results](#results) used **Groq's free tier**, with no billing attached:
-- `qwen/qwen3.8-27b` is the default for the small and standard classes. It allows 1,000 output tokens per request and per minute, and 200,000 tokens per day.
-- `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
+Every run used a free tier, with no billing attached.
 
-Durations include waits for free-tier rate limits, so on this tier they measure the provider's limits as much as the workflow. Runs in the public app were read from its Run Inspector. The app's runs are not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
+- **Groq**, for the runs of November 2026 under [Results](#results). `qwen/qwen3.8-27b` is the default for the small and standard classes; it allows 1,000 output tokens per request and per minute, and 200,000 tokens per day. `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
+- **Gemini**, for the run of 2026-12-29. `gemini-3.5-flash-lite` writes and `gemini-3.1-flash-lite` is the critic.
+
+Durations include waits for free-tier rate limits, so at Groq they measure the provider's limits as much as the workflow. Runs in the public app were read from its Run Inspector. Its runs are not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
 
 ## Results
 
 | Date (UTC) | Workflow | Dataset and cases | Result | Calls | Tokens | Duration | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-29 12:01 | `full-campaign` | a campaign of the app (EcoSip, with a brand and a budget) | **Completed**, 11/11 steps | 18 | 30,053 | 129 s | On Gemini, in the campaign app; not scored with a dataset. [Output](examples/full-campaign-live.md) |
 | 2026-11-11 about 17:44 | `email-sequence` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 10 | 11,868 | about 190 s (steps: 66, 47.6, 34.8 and 39.2 s) | On the public app, in live mode with the owner's key (Streamlit Community Cloud). Reviews: copy 0.75, emails 0.69. |
 | 2026-11-11 about 16:53 | `ad-pack` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 11 | 16,196 | not recorded | On the public app, in live mode with the owner's key: the first live run on the deployed app. |
-| 2026-11-11 15:42 | `full-campaign` | the gallery brief (EcoSip, four channels) | **Pass** (all critical checks), 1 warning | 18 | 28,592 | 233.7 s | Run with `campaign-forge execute`; critic review 0.75. Warning: the optional ads step failed, because a Google Ads headline was 37 characters (limit 30) after one repair. [Output](examples/full-campaign-live.md) |
+| 2026-11-11 15:42 | `full-campaign` | the gallery brief (EcoSip, four channels) | **Pass** (all critical checks), 1 warning | 18 | 28,592 | 233.7 s | Run with `campaign-forge execute`; critic review 0.75. Warning: the optional ads step failed, because a Google Ads headline was 37 characters (limit 30) after one repair. [Output](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.7/docs/examples/full-campaign-live.md) |
 | 2026-11-11 14:19 | `seo-content-pack` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 11 | 11,792 | 226.5 s | Keywords, plan, article (outline and sections), audit, safety review. [Report](benchmarks/2026-11-11-seo-content-pack-live.json) |
 | 2026-11-11 14:14 | `landing-page` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 12 | 13,577 | 273.5 s | Critic review score 0.78; 1 retry. [Report](benchmarks/2026-11-11-landing-page-live.json) |
 | 2026-11-11 13:11 | `full-campaign` | corpus: `baseline-ecommerce` | **Pass** (all checks, no warnings) | 19 | 27,129 | 374.8 s | Live run 5, with cap-aware routing. One truncated answer was recovered (`audience_research`). |
-| 2026-11-11 13:10 | 1.x pipeline (`classic-campaign`) | corpus: `baseline-ecommerce`, `prompt-injection` | **2/2 pass** | not reported | not reported | 26.1 s, 33.4 s | Live run 5. The harness for the 1.x pipeline does not report usage. |
+| 2026-11-11 13:10 | classic pipeline (`classic-campaign`) | corpus: `baseline-ecommerce`, `prompt-injection` | **2/2 pass** | not reported | not reported | 26.1 s, 33.4 s | Live run 5. The harness for the classic pipeline does not report usage. |
 | 2026-11-11 12:56 | `full-campaign` | corpus: `baseline-ecommerce` | Pass, 2 warnings | 21 | 26,535 | 622.1 s | Live run 4, before cap-aware routing: the optional social calendar was truncated, and the ads review scored 0.69 (ADR-035). |
-| 2026-11-11 12:54 | 1.x pipeline | corpus: `baseline-ecommerce`, `prompt-injection` | 1/2 | not reported | not reported | 144.6 s | Live run 4: the research answer overflowed qwen's 1,000-token output cap (ADR-035). |
+| 2026-11-11 12:54 | classic pipeline | corpus: `baseline-ecommerce`, `prompt-injection` | 1/2 | not reported | not reported | 144.6 s | Live run 4: the research answer overflowed qwen's 1,000-token output cap (ADR-035). |
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
 
@@ -61,7 +63,7 @@ Measured on 2026-12-29:
 | **All** | **90** | **49** | **44** | **0** |
 
 - **Precision is 1.00 and recall 0.90** on this set.
-- **The first unseen set is not unseen any more.** On the first look, 19 of its 20 wrong figures were found, and one note was on correct words ("7455 and" in a list of colours). The rules were then corrected with it. The second set was written after that, and the rules were not changed for it, so its numbers are the better estimate: 14 of 15 found, no wrong note.
+- **The second unseen set gives the better estimate**: 14 of 15 found, no wrong note. The rules were never changed for it. The first set was unseen only at the first look (19 of 20 found, and one note on correct words, "7455 and" in a list of colours); the rules were then corrected with it.
 - **What it misses:** numbers written as words ("forty thousand riders"), small numbers with a unit ("48 hours"), "25 pounds", which may be a weight, a date such as "31/12", and a right number about the wrong thing.
 - **The person who wrote the rules also wrote these texts.** Real copy will have notations that nobody thought of here. Most texts are English, with a few in Italian, German and French.
 
@@ -114,12 +116,12 @@ The brief, the brand, the audience and the core copy are those of a campaign in 
 | 2 | One point for each text | 2 of 10 | 0 of 10 | 10 of 15 | 3.4 | 8 of 10 |
 | 2 | And the reader first | 0 of 9 | 0 of 9 | 0 of 10 | 2.7 | 3 of 9 |
 | 3 | And the reader first | 0 of 6 | 0 of 6 | 0 of 15 | 2.2 | 4 of 6 |
-| 3 | The fact first, then its moment (now) | 0 of 9 | 0 of 9 | 0 of 15 | 1.9 | 2 of 9 |
+| 3 | **The fact first, then its moment** (in use) | 0 of 9 | 0 of 9 | 0 of 15 | 1.9 | 2 of 9 |
 
 - **"every day"** is the preferred term of the brand. The brand block had asked for it "where it fits", and the model wrote "it fits right into every day".
 - **One request for options of three gave nothing** with the prompts of the campaign: all five said the same as the text now, twice. With the sentences, each request gave at least one.
 - **The bodies are shorter than asked for**: 38 words on average, where the prompt says 40 to 90.
-- **Inventions about the weight stay.** The audience has heavy bags, and no fact is about weight. With the wording of now, 2 of 9 emails and 2 of 15 options still say that the bottle is light: "reduces extra weight on your shoulder", "adds minimal burden", "adds minimal weight", "without adding heavy bulk". Before it was 1 of 6 emails and 3 of 15 options, such as "a lightweight steel container". Six and nine emails are too few to see a change. The list of words now has a note for these four sentences. It was extended after this run, so it has not been measured on new texts.
+- **Inventions about the weight stay.** The audience has heavy bags, and no fact is about weight. With the wording in use, 2 of 9 emails and 2 of 15 options say that the bottle is light: "reduces extra weight on your shoulder", "adds minimal burden", "adds minimal weight", "without adding heavy bulk". With the reader first it was 1 of 6 emails and 3 of 15 options, such as "a lightweight steel container". Six and nine emails are too few to see a change. The list of words has a note for these four sentences. It was extended after this run, so it has not been measured on new texts.
 - **"Durable" and "gear that lasts"**, from a warranty of two years, are in 6 of 21 texts with the reader first and in none of 24 with the fact first. "Reliable" and "dependable" are still in 3 of 24.
 - One product, one brand, one model, in English. The texts were read by the author of the prompts.
 
@@ -137,10 +139,10 @@ The brief, the brand, the audience and the core copy are those of a campaign in 
 - Everything that would be published was in Italian in both ways. So this shows no advantage of the field for the language itself.
 - What the field clearly added is the key message in every email.
 - Code counted this. Nobody has judged how good the Italian is.
-- The Italian claim rules, which are still switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
+- The Italian claim rules, which are switched off, found two phrases in these texts, both "sostenibile", and missed "non teme confronti" ([CLAIM_RULES.md](CLAIM_RULES.md)).
 - Both ways also wrote properties that the brief does not have, for example that nothing leaks in a backpack, or that the bottle fits in one easily. So the emails are not kept here as an example.
 
-Since that day the purpose of an email is asked for in English, and the script no longer counts it.
+The app asks for the purpose of an email in English, because it is a note for you, so the script leaves it out when it counts a new run.
 
 ## Speed of the server
 
@@ -193,8 +195,8 @@ Reading does not wait for a write: while another program held the database for o
 
 | Files of the app | Sent | Desktop computer | Slowed down to a phone (processor 4 times slower, 1.6 Mbit/s, 150 ms) |
 | --- | --- | --- | --- |
-| As before, not compressed | 588 kB | 168 ms | 3.7 s |
-| **Compressed** (as it is now) | 205 kB | 162 ms | 2.1 s |
+| Not compressed | 588 kB | 168 ms | 3.7 s |
+| **Compressed** (in use) | 205 kB | 162 ms | 2.1 s |
 | Compressed, and each page in a file of its own | 161 kB | 138 ms | 1.7 s |
 
 The app stays one file. Splitting it would save 0.02 seconds on a computer, once for each version, and every page would then need another request when it is opened first. It would also stop working in an open tab after the server was updated, because the files of the old version are gone.
@@ -202,5 +204,5 @@ The app stays one file. Splitting it would save 0.02 seconds on a computer, once
 ## What the numbers do and do not show
 
 - **One case per workflow.** These are acceptance runs, not statistically meaningful comparisons. Many cases per workflow would exceed the free tier's 200,000-token daily quota.
-- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's score (0-1), where one is reported. Up to 2026-12-29 that was a rubric with scores from 1 to 5, since then it is a list of yes/no questions (ADR-059), so the two cannot be compared.
-- **Models.** Runs before 13:10 on 2026-11-11 used the strong model only for the manager of the 1.x pipeline and the campaign reporter (ADR-032). Later runs also use it for any answer longer than qwen's per-request cap (ADR-035).
+- **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's score (0-1), where one is reported. The scores of November 2026 come from a rubric with points from 1 to 5, later ones from a list of yes/no questions (ADR-059), so the two cannot be compared.
+- **Models.** Runs before 13:10 on 2026-11-11 used the strong model only for the manager of the classic pipeline and the campaign reporter (ADR-032). Later runs also use it for any answer longer than qwen's per-request cap (ADR-035).

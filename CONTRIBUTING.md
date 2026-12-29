@@ -172,8 +172,8 @@ prompts, parsing or a workflow.
 6. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
    and test it with `FakeProvider` (see `tests/agent_helpers.py`).
 
-The four agents of version 1 (`BaseAgent` and its subclasses) are kept for the
-`run` and `batch` commands and the 1.x Python API. New agents do not use them.
+`BaseAgent` and its subclasses belong to the classic pipeline: the `run` and `batch`
+commands and `CampaignWorkflow`. New agents do not use them.
 
 The import layers in `tests/security/test_architecture.py` apply to all code: a
 module may import only from its own layer or a lower one.

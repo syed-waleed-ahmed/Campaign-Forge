@@ -12,7 +12,7 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 - [Evidence-backed research](#evidence-backed-research)
 - [Memory and persistence](#memory-and-persistence)
 - [Interfaces](#interfaces)
-- [The 1.x pipeline](#the-1x-pipeline)
+- [The classic pipeline](#the-classic-pipeline)
 - [Security](#security)
 - [Observability](#observability)
 - [Testing and evaluation](#testing-and-evaluation)
@@ -82,7 +82,7 @@ Imports point downward only: a module may import from its own layer or a lower o
 | Layer | Modules in `campaign_forge` | Contents |
 | --- | --- | --- |
 | 6 Interfaces | `cli*`, `ui`, `api` | Command line, Streamlit app, HTTP service. The campaign app is in `web/`, outside the package; its build goes to `web_dist`. |
-| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the 1.x facade; Markdown, JSON and HTML renderers |
+| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the facade of the classic pipeline; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
 | 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions, custom workflows and their migrations |
@@ -328,18 +328,18 @@ The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md)
 
 ## Interfaces
 
-- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `backup` and `restore`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
+- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `backup` and `restore`, plus `run` and `batch` for the classic pipeline. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
 - **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar, the imported results, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Webhook** lists what was sent, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Preview.** The same app as files for a static host, without a server. A recorded sample campaign answers in the place of the API (`web/preview/`, ADR-068).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
-## The 1.x pipeline
+## The classic pipeline
 
-Version 1 was a fixed chain of four agents: research, copywriter, art director, manager. Its public API still works: `CampaignWorkflow`, `CampaignBrief`, `CampaignResult`, `CopyContent`, `LLMClient`, `load_briefs`, the exception classes, the commands `run` and `batch` with their flags and exit codes, and the output files.
+The template `classic-campaign` is a fixed chain of four agents: research, copywriter, art director, manager. It has a small API of its own: `CampaignWorkflow`, `CampaignBrief`, `CampaignResult`, `CopyContent`, `LLMClient`, `load_briefs`, the exception classes, and the commands `run` and `batch` with their output files. This is also the public API of version 1, so code and scripts written for 1.x run unchanged.
 
-`CampaignWorkflow.run()` executes the `classic-campaign` template, whose steps are the `legacy.*` agents, and maps the artifacts back to a `CampaignResult`. `run_batch()` runs many briefs in a thread pool; an error is captured on its own result, so one failure does not stop the batch, and results come back in input order. An object shaped like `LLMClient` can still be passed in; an adapter turns it into a provider.
+`CampaignWorkflow.run()` executes the template, whose steps are the `legacy.*` agents, and maps the artifacts to a `CampaignResult`. `run_batch()` runs many briefs in a thread pool; an error is captured on its own result, so one failure does not stop the batch, and results come back in input order. An object shaped like `LLMClient` can be passed in; an adapter turns it into a provider.
 
 Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no earlier than the next major version.
 

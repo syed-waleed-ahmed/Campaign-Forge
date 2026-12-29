@@ -13,7 +13,7 @@ The hosting choices and their limits were checked against each provider's own do
 ```mermaid
 flowchart LR
     GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>the campaign app in a browser,<br/>Docker smoke test, audits"]
-    GH -->|"pulls on push<br/>(a new version loads on the next visit)"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
+    GH -->|"cloned at a reboot,<br/>after each release"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
     LIVE --> GROQ[("Groq free tier")]
@@ -64,7 +64,7 @@ To turn visitor keys off, add `CF_LIVE_VISITOR_KEYS = "false"`.
 
 ### After a code push
 
-**The public demo needs a reboot after each release.** It was deployed under the repository's former name, so pushes no longer reach it ([below](#renaming-the-repository-or-moving-the-entry-point)); a reboot clones the repository again.
+**The public demo needs a reboot after each release.** It is deployed under the repository's former name, so pushes do not reach it ([below](#renaming-the-repository-or-moving-the-entry-point)); a reboot clones the repository again.
 
 An app deployed under the repository's current name pulls a push to `main` within a minute or so. Streamlit forgets modules it imported from `src/` only while a session is open to notice the change, so `campaign_forge/ui/reload.py` compares versions when a page loads and reads the current code after a release.
 
@@ -79,7 +79,7 @@ Then check, in a browser:
 
 Community Cloud identifies an app by its GitHub coordinates: owner, repository, branch and entry-point path. If one of them changes, the app can become view-only, which means no reboot, settings or delete, only analytics. Streamlit's fix is to delete the app, make the change, then deploy it again with the same subdomain ([Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/rename-your-app)). Copy the app's secrets first: deleting the app deletes them.
 
-The public demo was deployed from `Multi-Agent-Workflow`, which was renamed `Campaign-Forge` in December 2026. A check on 2026-12-08 found the app still working: it woke from sleep, loaded its code through GitHub's redirect, and still offered Reboot, Settings and Delete. Pushes do not reach it, though: on 2026-12-22 its log showed no pull after six merges to `main`, and it still ran the code of its last reboot. Until it is deployed again from `syed-waleed-ahmed/Campaign-Forge`, reboot it after each release.
+The public demo is deployed from `Multi-Agent-Workflow`, the former name of this repository. It works: it loads its code through GitHub's redirect and offers Reboot, Settings and Delete. But a push to `main` does not reach it, so it runs the code of its last reboot. Until it is deployed again from `syed-waleed-ahmed/Campaign-Forge`, reboot it after each release.
 
 ### Free-plan limitations
 
@@ -99,7 +99,7 @@ git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
 cd Campaign-Forge
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e ".[ui,api]"
-cp .env.example .env                                  # add GROQ_API_KEY for live runs
+cp .env.example .env                                  # add a provider's key for live runs
 ```
 
 | Command | What you get |
