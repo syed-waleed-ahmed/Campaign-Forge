@@ -68,10 +68,11 @@ test("the optional fields are kept, used and checked in the text", async ({ page
     .first()
     .fill("Not cheap, but save 40% today. Free returns for 30 days.");
   // All of this is said before the text is saved.
-  const notes = page.getByRole("region", { name: "To check (2)" });
+  const notes = page.getByRole("region", { name: "To check (3)" });
   await expect(notes).toContainText("Email 1, body");
   await expect(page.getByText("Your brief says not to say this.")).toBeVisible();
   await expect(page.getByText(/lowest price of the 30 days before/)).toBeVisible();
+  await expect(page.getByText(/is in neither the brief nor the fact sheet/)).toBeVisible();
   const found = page.getByRole("region", { name: "Key messages" });
   await expect(found).toContainText("Word for word in: Email 1, body.");
   await expect(found).toContainText("Not found word for word.");
@@ -85,7 +86,7 @@ test("the optional fields are kept, used and checked in the text", async ({ page
   await expect(page.getByText("All changes are saved.")).toBeVisible();
   await page.getByRole("link", { name: "Content", exact: true }).click();
   await page.getByRole("link", { name: "Email sequence" }).click();
-  await expect(page.getByRole("region", { name: "To check (1)" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "To check (2)" })).toBeVisible();
 });
 
 test("a language without word rules is never called checked", async ({ page }) => {

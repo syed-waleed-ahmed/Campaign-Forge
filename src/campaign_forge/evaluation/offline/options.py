@@ -51,11 +51,13 @@ def follow_options(responder: Responder) -> Responder:
         foreign = bool(language) and not language.startswith("English")
         if not foreign and not excluded:
             return answer
-        stand_in = f"{product_of(request)} ({language} text)"
+        short = f"({language} text)"
+        stand_in = f"{product_of(request)} {short}"
 
         def write(text: str) -> str:
             if foreign and " " in text and not text.startswith("["):
-                text = stand_in[: max(len(text), 24)]
+                room = max(len(text), 24)  # every field has room for as much
+                text = stand_in if len(stand_in) <= room else short[:room]
             for phrase in excluded:
                 while found := find_phrase(text, phrase):
                     text = " ".join(text.replace(found, "").split())
