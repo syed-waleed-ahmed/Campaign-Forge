@@ -203,7 +203,7 @@ API_ALLOWED_PREFIXES = (
 
 
 def test_the_api_holds_no_business_logic() -> None:
-    api_files = sorted((PACKAGE_ROOT / "api").glob("*.py"))
+    api_files = sorted((PACKAGE_ROOT / "api").rglob("*.py"))
     assert api_files
     problems = []
     for path in api_files:

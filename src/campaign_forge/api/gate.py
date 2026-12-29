@@ -11,6 +11,10 @@ ASGI middleware in front of the routes. In this order it:
 
 The routes still ask for the tenant the gate found, so a route that the gate does not
 cover answers 401 instead of being open.
+
+Below ``/api/v2/`` a browser can use its session instead of a key
+(:class:`~campaign_forge.api.browser.BrowserAccess`). A key that is sent there is checked
+and limited like everywhere else, also to sign in.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from ..domain.scope import Scope
 from ..exceptions import ConfigurationError
 from ..logging_config import get_logger
 from ..security.limits import SlidingWindowLimiter
+from .browser import LOGIN_TOKEN_HEADER, V2_PREFIX, BrowserAccess, signs_in
 from .errors import ApiError, enforce, rate_limited
 
 API_KEY_HEADER = "X-API-Key"
@@ -84,6 +89,7 @@ class RequestGate:
         max_body_bytes: int,
         render: Callable[[ApiError], JSONResponse],
         wrong_keys: SlidingWindowLimiter | None = None,
+        browser: BrowserAccess | None = None,
     ) -> None:
         self._app = app
         self._tenants = [(key.encode("utf-8"), scope) for key, scope in tenants.items()]
@@ -91,6 +97,7 @@ class RequestGate:
         self._max_body = max_body_bytes
         self._render = render
         self._wrong_keys = wrong_keys or SlidingWindowLimiter(WRONG_KEYS_PER_MINUTE)
+        self._browser = browser
 
     async def __call__(self, connection: Connection, receive: Receive, send: Send) -> None:
         path = connection.get("path", "").removeprefix(connection.get("root_path", ""))
@@ -98,7 +105,7 @@ class RequestGate:
             await self._app(connection, receive, send)
             return
         try:
-            tenant = self._tenant(connection)
+            tenant = await self._tenant(connection, path)
             enforce(self._requests, tenant.user_id, "requests")
             receive = await self._limited(connection, receive)
         except ApiError as exc:
@@ -107,7 +114,33 @@ class RequestGate:
         connection.setdefault("state", {})["tenant"] = tenant
         await self._app(connection, receive, send)
 
-    def _tenant(self, connection: Connection) -> Scope:
+    async def _tenant(self, connection: Connection, path: str) -> Scope:
+        headers = Headers(scope=connection)
+        if self._browser is None or not path.startswith(V2_PREFIX) or API_KEY_HEADER in headers:
+            return self._key_tenant(connection)
+        if signs_in(connection["method"], path) and LOGIN_TOKEN_HEADER in headers:
+            client = self._client(connection)
+            tenant = self._browser.redeem(headers[LOGIN_TOKEN_HEADER])
+            if tenant is None:
+                self._count_wrong(client)
+                raise ApiError(401, "unauthorized", "This sign-in link was used or has expired.")
+            return tenant
+        return await self._browser.session_tenant(connection["method"], headers)
+
+    def _client(self, connection: Connection) -> str:
+        """The address of the client, unless it has sent too many wrong keys."""
+        client = str((connection.get("client") or ("unknown",))[0])
+        retry = self._wrong_keys.blocked_for(client)
+        if retry is not None:
+            raise rate_limited(self._wrong_keys, retry, "wrong API keys")
+        return client
+
+    def _count_wrong(self, client: str) -> None:
+        self._wrong_keys.check(client)
+        if self._wrong_keys.blocked_for(client) is not None:
+            _log.warning("%s sent %d wrong API keys.", client, self._wrong_keys.limit)
+
+    def _key_tenant(self, connection: Connection) -> Scope:
         """The tenant of the request's key.
 
         A client that is over the limit is refused with the right key too. Otherwise it
@@ -117,10 +150,7 @@ class RequestGate:
             raise ApiError(
                 401, "unauthorized", "API keys are not configured on this server (CF_API_KEYS)."
             )
-        client = (connection.get("client") or ("unknown",))[0]
-        retry = self._wrong_keys.blocked_for(client)
-        if retry is not None:
-            raise rate_limited(self._wrong_keys, retry, "wrong API keys")
+        client = self._client(connection)
         given = next(
             (v for k, v in connection["headers"] if k.lower() == API_KEY_HEADER.lower().encode()),
             None,
@@ -132,9 +162,7 @@ class RequestGate:
         if matched is not None:
             return matched
         if given:
-            self._wrong_keys.check(client)
-            if self._wrong_keys.blocked_for(client) is not None:
-                _log.warning("%s sent %d wrong API keys.", client, self._wrong_keys.limit)
+            self._count_wrong(client)
         raise ApiError(
             401,
             "unauthorized",

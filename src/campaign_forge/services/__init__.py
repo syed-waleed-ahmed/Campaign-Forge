@@ -2,6 +2,8 @@
 
 * :class:`RunService` starts, tracks and controls runs (background threads, run
   history, a cap on active runs). :class:`RunSlots` caps runs across services.
+* :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
+  :class:`SessionService` signs a browser in (ADR-042).
 * :mod:`.live` holds the public demo's live-mode caps (ADR-037).
 * :class:`Platform` covers agents, workflows (built-in and per-tenant custom),
   runs, providers and status. The API is a thin HTTP mapping over it, and an
@@ -10,23 +12,28 @@
 
 from __future__ import annotations
 
+from .campaigns import CampaignService
 from .catalog import MAX_CUSTOM_WORKFLOWS, CatalogEntry, WorkflowCatalog
 from .live import LiveLimits, LiveQuota
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
 from .runs import RunService, RunSlots
+from .sessions import LoginLinks, SessionService
 
 __all__ = [
     "MAX_CUSTOM_WORKFLOWS",
+    "CampaignService",
     "CatalogEntry",
     "Execution",
     "LiveLimits",
     "LiveQuota",
+    "LoginLinks",
     "Platform",
     "ProviderInfo",
     "RunOptions",
     "RunService",
     "RunSlots",
+    "SessionService",
     "WorkflowCatalog",
     "customize",
     "tighten",

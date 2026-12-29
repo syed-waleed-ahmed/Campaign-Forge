@@ -6,6 +6,7 @@
   checkpoints (:mod:`campaign_forge.cli_runs`).
 * ``memory``: brand profiles, notes and history (:mod:`campaign_forge.cli_memory`).
 * ``bench``: a workflow over a dataset (:mod:`campaign_forge.cli_bench`).
+* ``serve``: the web app on this computer (:mod:`campaign_forge.cli_serve`).
 
 Without a subcommand, ``run`` is assumed, so ``python main.py`` starts the
 interactive prompts.
@@ -31,6 +32,7 @@ from . import __version__
 from .cli_bench import add_bench_command
 from .cli_memory import add_memory_commands
 from .cli_runs import add_engine_commands
+from .cli_serve import add_serve_command
 from .config import MAX_WORKERS, Settings, apply_overrides, get_settings
 from .exceptions import CampaignForgeError, ConfigurationError
 from .loaders import load_briefs
@@ -55,6 +57,7 @@ _KNOWN_COMMANDS = {
     "runs",
     "memory",
     "bench",
+    "serve",
 }
 
 
@@ -116,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_engine_commands(subparsers, _add_common_arguments)
     add_memory_commands(subparsers, _add_common_arguments)
     add_bench_command(subparsers, _add_common_arguments)
+    add_serve_command(subparsers)
     return parser
 
 

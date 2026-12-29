@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response, Security, status
@@ -38,18 +39,22 @@ from ..exceptions import (
     CampaignForgeError,
     CapacityError,
     ConfigurationError,
+    ConflictError,
+    IncompleteBriefError,
     InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
     RunStateError,
     RunStoreError,
+    StorageError,
     WorkflowValidationError,
 )
 from ..logging_config import get_logger
 from ..orchestration.definition import WorkflowDefinition
 from ..security.limits import SlidingWindowLimiter
 from ..security.redaction import redact
-from ..services import Platform
+from ..services import LoginLinks, Platform
+from .browser import BrowserAccess
 from .errors import ApiError, enforce
 from .gate import API_KEY_HEADER, RequestGate, check_keys, scope_for
 from .models import (
@@ -77,6 +82,8 @@ from .models import (
     workflow_detail,
     workflow_view,
 )
+from .v2 import create_router
+from .web import WEB_ROOT, add_web_app
 
 _CAPACITY_RETRY_S = 30
 _ERROR_DESCRIPTIONS = {
@@ -100,21 +107,34 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"
     if isinstance(exc, InvalidEditError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_edit"
+    if isinstance(exc, IncompleteBriefError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "incomplete_brief"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
         return status.HTTP_400_BAD_REQUEST, "bad_request"
-    if isinstance(exc, RunStateError):
+    if isinstance(exc, (RunStateError, ConflictError)):
         return status.HTTP_409_CONFLICT, "conflict"
     if isinstance(exc, CapacityError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "at_capacity"
     if isinstance(exc, RunStoreError):
         return status.HTTP_500_INTERNAL_SERVER_ERROR, "unreadable_run"
+    if isinstance(exc, StorageError):
+        return status.HTTP_500_INTERNAL_SERVER_ERROR, "storage_error"
     return status.HTTP_400_BAD_REQUEST, "error"
 
 
-def create_app(settings: Settings | None = None, *, platform: Platform | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    platform: Platform | None = None,
+    links: LoginLinks | None = None,
+    web_root: Path = WEB_ROOT,
+) -> FastAPI:
     """Build the API. Tests pass their own ``platform``; production builds one from settings.
+
+    ``links`` signs the local user in without a key: only for a server that nobody else can
+    reach (``campaign-forge serve``). The web app is served if ``web_root`` has a build of it.
 
     Raises:
         ConfigurationError: if a key in ``CF_API_KEYS`` is too short.
@@ -129,7 +149,7 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not scopes:
+        if not scopes and links is None:
             _log.warning("CF_API_KEYS is not set: every /api/v1 endpoint will answer 401.")
         yield
         platform.close()
@@ -138,8 +158,10 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         title="Campaign Forge API",
         version=__version__,
         description=(
-            "Multi-agent marketing workflows over HTTP. Send `X-API-Key` on every `/api/v1` "
-            "request. Runs execute in the background: start one, then poll its execution."
+            "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. "
+            "Runs execute in the background: start one, then poll it. `/api/v1` starts and "
+            "controls single runs. `/api/v2` keeps campaigns with the versions of their content, "
+            "and also accepts the session cookie of the web app."
         ),
         lifespan=lifespan,
         redoc_url=None,
@@ -164,6 +186,7 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         requests=requests,
         max_body_bytes=settings.api_max_body_bytes,
         render=render,
+        browser=BrowserAccess(platform.sessions, tenants=scopes.values(), links=links),
     )
 
     @app.exception_handler(ApiError)
@@ -174,7 +197,7 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     async def _domain_error(request: Request, exc: CampaignForgeError) -> JSONResponse:
         code, kind = _status_for(exc)
         details: list[str] = []
-        if isinstance(exc, (WorkflowValidationError, InvalidEditError)):
+        if isinstance(exc, (WorkflowValidationError, InvalidEditError, IncompleteBriefError)):
             details = list(exc.problems)
         headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
         return render(ApiError(code, kind, str(exc), details=details, headers=headers))
@@ -370,4 +393,6 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         )
 
     app.include_router(v1)
+    app.include_router(create_router(platform, run_starts))
+    add_web_app(app, web_root)
     return app
