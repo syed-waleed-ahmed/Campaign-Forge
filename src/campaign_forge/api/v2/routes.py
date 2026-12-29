@@ -13,7 +13,7 @@ from ...security.limits import SlidingWindowLimiter
 from ...services import Platform
 from ...services.campaigns import ExportFormat
 from ...services.sessions import SESSION_LIFETIME
-from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
+from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
 from . import brief, facts, launch, progress, publishing, results
@@ -46,6 +46,7 @@ from .paging import cursor_of, position_of
 from .runs import add_run_routes
 from .settings import add_settings_routes
 from .strategy import add_strategy_routes
+from .webhooks import add_webhook_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -119,7 +120,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             token,
             max_age=int(SESSION_LIFETIME.total_seconds()),
             path=_PREFIX,
-            secure=request.url.scheme == "https",
+            secure=came_over_https(request),
             httponly=True,
             samesite="strict",
         )
@@ -374,4 +375,5 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)
     add_settings_routes(router, platform, caller)
+    add_webhook_routes(router, platform, caller)
     return router

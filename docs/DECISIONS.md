@@ -26,7 +26,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 013 | Revised session order | Accepted | 2026-11-10 |
 | 014 | Keep v1 (Part I) and the target design (Part II) in one architecture document during migration | Accepted | 2026-11-10 |
 | 015 | Workflow definitions in JSON plus Python templates; no YAML dependency | Accepted | 2026-11-10 |
-| 016 | Python floor stays at 3.10 | Accepted | 2026-11-10 |
+| 016 | Python floor stays at 3.10 | Superseded by 065 | 2026-11-10 |
 | 017 | Live LLM calls are never part of mandatory CI | Accepted | 2026-11-10 |
 | 018 | UI studios are workflow templates over shared views | Accepted | 2026-11-10 |
 | 019 | Groq, not Gemini, is the default provider for the public live mode | Accepted | 2026-11-10 |
@@ -69,6 +69,9 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 | 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
+| 064 | A signed webhook for approved texts, sent when a person asks | Accepted | 2026-12-29 |
+| 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
+| 066 | Deleted text is written over at once | Accepted | 2026-12-29 |
 
 ---
 
@@ -899,3 +902,48 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
   - A record keeps its last 500 events. The log has all of them.
   - There are no traces across services. The program is one process, so the run id and the request id say the same.
+
+## ADR-064 A signed webhook for approved texts, sent when a person asks
+
+- **Context.** An approved text had to be copied by hand into the program that publishes it. Connections to single services would each need an account, a library and a review of what they may do.
+- **Decision.**
+  - One webhook per server, set in the environment. The API cannot change the address: whoever has a key could otherwise send requests from the server to any place.
+  - **A person asks for every delivery.** An approval says that a text is right; sending says that it should go out now. Between the two there can be an open launch check, or other texts of the campaign. `CF_WEBHOOK_ON_APPROVAL` joins them for those who want that.
+  - The format is Standard Webhooks: HMAC-SHA256 over id, time and body. A format of our own would have no libraries.
+  - A delivery is a row in SQLite, and a thread of the server sends what is due. No queue server is needed. A row is claimed for two minutes before it is sent, so two servers on one database do not send it twice, and one that dies loses nothing.
+  - The row has no copy of the text. The version cannot change, and reading it again before each attempt also reads the approval again: one that was taken back, or given for an older brief, stops the retries. An old price does not go out because of a receiver that was down.
+  - The connection goes to the address that was checked (`PinnedTransport`), and redirects are not followed. Fetching web sources uses the same transport.
+  - Six attempts within about six hours. An answer such as 404 ends them at once, because a person has to correct something. What waited for more than a day is not sent: a text that goes out long after everybody forgot it does harm.
+- **Consequences.**
+  - A message can arrive twice, if an answer gets lost. Receivers have to compare the id.
+  - With several API keys, all tenants share the webhook.
+  - The answer of a receiver is not kept, only its status.
+
+## ADR-065 Python 3.11, one image with the app, and backups in one file
+
+- **Context.** On 2026-12-29 the newest FastAPI, Starlette, Uvicorn and Streamlit all needed Python 3.11, so on 3.10 pip installed old releases that get no fixes. The Docker image had no campaign app. Somebody who wanted to keep their data had to know which three places hold it, and could not copy the database safely while the server ran.
+- **Decision.**
+  - The floor is Python 3.11 (supersedes ADR-016).
+  - The image is built in two steps: Node.js builds the app, and the second image takes only the result. It serves the app and the API on one port (ADR-044 had left this open). All paths point to the volume.
+  - A wheel contains the app if it was built. The program says what is missing if not. Building the app inside `pip install` was rejected: it would make Node.js a hidden requirement of every installation from source.
+  - `campaign-forge backup` writes the database, the runs and the saved briefs into one ZIP file with a manifest of sizes and hashes. The database comes from SQLite's own online backup, in one step. The runs follow: a campaign takes over what its run has finished whenever it is read, so a run that is newer than the database does no harm, and the other way round it would.
+  - The copy is cleaned before it is written: no browser sessions, no configured key in any text, no space of deleted rows.
+  - `restore` checks everything first, refuses while another program uses the database, and renames what is there. It never merges two sets of data.
+- **Consequences.**
+  - Ruff's rules for `datetime.UTC` and `StrEnum` are off. The first is only another spelling. The second changes how a value prints.
+  - A backup needs free disk space for a copy of the database, and a restore for a second set of the data, until the person deletes the renamed one.
+  - The file is not encrypted. A password would be one more thing to lose, and programs for that exist.
+  - A backup from an older version can be restored by a newer one, not the other way round.
+
+## ADR-066 Deleted text is written over at once
+
+- **Context.** SQLite marks the space of a deleted row as free and leaves the text in it. The log beside the file keeps old pages, and the search index only marks deleted words. `memory forget` wrote the whole file again, but nothing else did. That is too slow for one note or one campaign, and `VACUUM` fails while another program uses the file.
+- **Decision.**
+  - Every connection sets `PRAGMA secure_delete=ON`. What is deleted or replaced is then overwritten with zeros.
+  - A deletion ends with `wal_checkpoint(TRUNCATE)`: only then is the file itself changed, and the log empty. If another program keeps it from working, the deletion still counts, and the log of the server says what is left.
+  - After a deletion the search index is merged (`optimize`). The option `secure-delete` of FTS5 is about four times faster at 2,000 notes. It was rejected, because SQLite before 3.42 cannot read an index that used it, and a backup can move to such a computer.
+  - `memory forget` still writes the file again, for what earlier versions left there.
+- **Consequences.**
+  - Measured on 2026-12-29 with `scripts/load_test.py`, three times each way: no difference that is larger than the one between two runs of the same code (104 to 116 requests per second before, 109 to 117 after). A deletion itself takes longer: 15 ms instead of 4 for a campaign out of 1,000, and 0.16 seconds instead of 0.01 for a note out of 2,000, which is the limit.
+  - A new kind of deletion has to say so: `Database.write(deletes=True)`.
+  - Runs in files of their own are deleted, but not written over. On an SSD that would promise more than it does.

@@ -96,6 +96,8 @@ it("says what happened in one line for each entry", async () => {
       entry("text_approved", { item_id: "itm-1", version: 3 }),
       entry("approval_withdrawn", { item_id: "itm-1", version: 3 }),
       entry("text_edited", { item_id: "gone", version: 1 }),
+      entry("text_delivered", { by: "program", item_id: "itm-1", version: 3 }),
+      entry("delivery_failed", { by: "program", item_id: "itm-1", version: 3, note: "HTTP 404." }),
     ),
   ).toEqual([
     "Campaign created",
@@ -108,6 +110,8 @@ it("says what happened in one line for each entry", async () => {
     "Approved: Ads, version 3",
     "Approval taken back: Ads, version 3",
     "Edited: a text, version 1",
+    "Delivered to the webhook: Ads, version 3",
+    "Not delivered to the webhook: Ads, version 3HTTP 404.",
   ]);
 });
 

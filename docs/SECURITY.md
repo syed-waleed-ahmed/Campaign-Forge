@@ -36,18 +36,19 @@ Every control below is implemented.
 | T1 | **Direct prompt injection** through brief fields | Untrusted text goes into prompts inside delimited, labeled data blocks, with a "data, not instructions" policy in the system prompt. The framing removes invisible and bidirectional characters, marker phrases and chat-template tokens. Outputs are validated against schemas and checked for injection canaries: phrases that only an obeyed injection would write. The words of a test injection belong to its test case, not to this list. Agents have no tools that can act in the world. |
 | T2 | **Indirect prompt injection** through fetched pages, files or memory | The same framing, plus provenance labels. Tool output cannot change the workflow graph, tool permissions or budgets; the planner reads only validated brief data. |
 | T3 | **Fabricated sources or data** | Citations are evidence ids that only tools create, and an unknown id fails validation. Artifacts embed the evidence they cite, competitors must be named in the material, a fact checker compares claims with evidence, and numbers are computed by code. Assumptions are labeled. |
-| T4 | **SSRF** through user-supplied URLs | `security/url_safety.py` accepts only `http(s)` URLs, without credentials and on allowed ports, and refuses private, loopback, link-local and metadata addresses. It checks every resolved address, again on every redirect, and caps the redirects. **Residual risk:** DNS rebinding between the check and the connection. The public app never fetches user URLs, so this concerns the CLI and the API. |
+| T4 | **SSRF** through user-supplied URLs | `security/url_safety.py` accepts only `http(s)` URLs, without credentials and on allowed ports, and refuses private, loopback, link-local and metadata addresses. It checks every resolved address, again on every redirect, and caps the redirects. The connection goes to an address that was checked, so a DNS answer that changes in between gains nothing. **Residual risk:** with a proxy in the environment (`HTTPS_PROXY`), the proxy looks up the name again. The public app never fetches user URLs, so this concerns the CLI only. |
 | T5 | **Resource exhaustion** (huge inputs, long pages, endless loops) | Length-bounded models; caps on time, size and content type per fetch; a budget per run for calls, tokens, time, revisions and repairs; no unbounded loops (ADR-002). |
 | T6 | **Quota draining** of the public demo | Demo mode is the default. Live runs are capped per run, per session, per day and in concurrency ([below](#public-demo-and-live-mode)). |
-| T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger with its tracebacks, uvicorn's error log, every field of a JSON log line, every error message that the engine, the run service or the Lab records, and every string written to memory. `.env` and `.streamlit/secrets.toml` are git-ignored. |
+| T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger with its tracebacks, uvicorn's error log, every field of a JSON log line, every error message that the engine, the run service or the Lab records, and every string written to memory. A backup has no settings and no browser sessions, and a configured key in a stored text is replaced in it. `.env` and `.streamlit/secrets.toml` are git-ignored. |
 | T8 | **Visitor key misuse** | A visitor's key is entered in a masked field that clears on submit, must have the shape of a Groq key (so that redaction always matches), lives only in the live session's settings, and goes with "Forget my key" or the session. Live sessions use isolated settings, so a visitor's run cannot reach the deployment's other keys, fallbacks or overrides. |
-| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes` removes everything of a tenant, campaigns and their versions included. Copies of the database that an update made (`*.bak` next to it) have to be deleted by hand. The public demo stores no visitor data on the server (ADR-008). |
+| T9 | **Cross-tenant data access** | Every repository call needs a `Scope(org_id, user_id)`; there is no unscoped query. `memory forget --yes --runs` deletes everything of the local user: brands, notes, history, campaigns with their versions, and runs. Without `--runs` the runs stay, and they hold briefs and texts too. There is no such command for the tenant of an API key. What is gone at which moment: [Deleting for good](#deleting-for-good). The public demo stores no visitor data on the server (ADR-008). |
 | T10 | **Code execution** through generated output | The system never executes model-written Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. The architecture test enforces the first two. |
-| T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists. See [Human approval](#human-approval). |
+| T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists, and no agent can send anything. A person can send an approved text to the one webhook that the owner of the server set up. See [Human approval](#human-approval). |
 | T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. |
-| T13 | **Vulnerable dependencies** | Few core dependencies; optional extras isolate the heavy ones; `pip-audit` checks the runtime dependencies of every extra in CI. |
+| T13 | **Vulnerable dependencies** | Few core dependencies; optional extras isolate the heavy ones; in CI, `pip-audit` checks the runtime dependencies of every extra, and `npm audit` the packages in the campaign app. The interactive API docs load one exact version of Swagger UI, and the browser checks its hash. |
 | T14 | **Harmful or non-compliant marketing content** | Checks for grounding and injection echoes are critical, and the critic scores the fit with the brief. `safety_reviewer` flags health, finance and environmental claims, superlatives, price reductions, claims about time, stock and customers, and discriminatory targeting at the end of the longer content templates. The other templates have no such step. There, code still names the phrases that need proof, in the notes of every content step, in the critic's checks and in the campaign report; only the model's own flags are missing. The word rules exist for English; for a text in another language the app says that no phrase was checked ([CLAIM_RULES.md](CLAIM_RULES.md)). |
 | T15 | **Privacy exposure on free providers** | Live mode uses Groq only (ADR-019). Its page warns that submissions go to Groq under Groq's terms and must not be confidential. |
+| T16 | **Webhook abuse:** forged messages, a request into the private network, a leaked address | Off by default. The address comes from the environment only, never from a user of the API. HTTPS, except to the same computer. The host is resolved once, a private address needs the word of the owner, and redirects are not followed. Every message is signed over its id, time and body ([WEBHOOK.md](WEBHOOK.md)). The address and the secret are redacted like keys; logs and answers have the host only. **Not covered:** everyone with an API key can send approved texts to it. |
 
 ## Prompt injection
 
@@ -85,36 +86,64 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 
 ## HTTP API
 
-- **Closed by default.** Every endpoint except `/health` needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, every request gets 401. These keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
-- **The key comes before the body.** `api/gate.py` checks it before anything reads or parses the body, so a stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also when it does not say its length.
-- **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request, with the right key too. Behind a proxy, configure `FORWARDED_ALLOW_IPS`, or all clients share one address.
+- **Closed by default.** Every address below `/api/` needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, all of them answer 401. Open to everyone are `/health`, the schema (`/openapi.json`, `/docs`) and the files of the campaign app, which hold no data. The keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
+- **The key comes before the body.** `api/gate.py` checks it before anything reads or parses the body, so a stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also when it does not say its length or gives a wrong one.
+- **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request with a key, the right one too. Browsers that are signed in go on. The limit slows guessing down; what stops it is a long random key, because whoever has many addresses has many times the limit. Behind a proxy, configure `FORWARDED_ALLOW_IPS` ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)), or all clients share one address and can lock each other out.
 - **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
 - **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
 - **A file imported into a campaign is data.** No model reads it. Its cells are bounded, stored as text and shown as text. A row that cannot be read is left out with a reason, never repaired.
 - **An exported cell cannot run.** In the CSV files, a cell that a spreadsheet would run as a formula begins with `'`. File names are built from letters, digits and hyphens.
 - **The landing page is never opened** by the server. It must be an `http` or `https` address without a password.
-- **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback.
+- **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback. A run that the operating system stopped reports the reason; the file it was about is in the server's log only.
 - **Browser sessions.** The campaign app exchanges the key for a cookie, so no script can read either of them later.
-  - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it.
+  - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it. A cookie knows no ports, so another server on the same host name could ask a browser for it: do not run one that you do not trust under the same name.
   - A change with the cookie also needs the header `X-CF-Client`, which another site cannot send. There is no CORS.
-  - A session ends when the user signs out, there or everywhere (`DELETE /api/v2/sessions`), or when its key leaves `CF_API_KEYS`.
+  - A session ends when the user signs out, there or everywhere (`DELETE /api/v2/sessions`), or when its key leaves `CF_API_KEYS` and the server starts again.
   - A wrong key at the sign-in counts for the limit on wrong keys.
 - **The settings page** (`/api/v2/settings`) says whether a key is set, and nothing else about it. Paths on the server are for its local user only.
-- **`campaign-forge serve`** has no key. It listens on 127.0.0.1 only, and prints a link that signs in one browser, once. Anyone who can use your account on the computer could also read the files directly.
-- **The app's pages** may load scripts, styles, fonts and data from their own address only (`Content-Security-Policy`), and no other site can show them in a frame. Generated text reaches them as text, or as HTML that the server rendered with raw HTML turned off.
+- **`campaign-forge serve`** has no key. It listens on 127.0.0.1 only, and prints a link that signs in one browser, once. Anyone who can use your account on the computer could also read the files directly. Other accounts of the computer can reach the port, but have no session; whether they can read the files depends on the rights of the folder.
+- **The app's pages** may load scripts, styles, fonts and data from their own address only (`Content-Security-Policy`), without inline scripts, and send forms nowhere. Generated text reaches them as text, or as HTML that the server rendered with raw HTML turned off. The policy is the second lock: a browser test puts a script, a frame, a style, a foreign picture and a form into that HTML and finds that none of them works.
+- **Every answer, errors too,** has a policy of its own, `nosniff`, no referrer, and a ban on frames and on use by other sites. Answers with data are never stored by a browser or a proxy (`no-store`). `Strict-Transport-Security` is left to the proxy that has the certificate.
 - **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.
+
+## Deleting for good
+
+SQLite only marks the space of a deleted row as free, and its log and its search index keep old text even longer. Campaign Forge therefore writes over what is deleted ([ADR-066](DECISIONS.md)).
+
+| What | When the text is gone |
+| --- | --- |
+| A deleted note, brand or custom workflow, a deleted import of results (the history keeps the name of its file), a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
+| The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
+| What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief that it was started with. |
+| A value that was taken off the fact sheet | With its campaign, because the activity log keeps the old values |
+| A run in a file of its own (the default) | The file is deleted at once, but not written over |
+| What a version before this one deleted | With `memory forget`, which writes the whole file again |
+
+**What stays until you delete it yourself:**
+
+- copies next to the data, from an update (`*.bak`) or a restore (`*.replaced-*`), and your own backups;
+- briefs and reports in `CF_OUTPUT_DIR`, and exported files;
+- what already left the computer: prompts at the model provider, and texts at the receiver of the webhook.
+
+A disk or its snapshots can keep old blocks of a file. Only an encrypted disk helps against that.
 
 ## Human approval
 
 A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. The web app and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
 
-Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off. No such step exists.
+Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off.
+
+The only step that hands a finished text to another program is the [webhook](WEBHOOK.md). It takes only a version that a person approved for the current brief, and looks again right before each attempt. By default a person also asks for every delivery. `CF_WEBHOOK_ON_APPROVAL` joins the two decisions; it does not replace the approval.
 
 ## Security testing
 
 - `tests/security/`: redaction, framing of untrusted content, SSRF blocking, and the architecture test, which also forbids `eval`, `exec`, `compile`, `os.system` and imports of `subprocess`, `pickle` and `marshal` in the package.
 - Tenant isolation, definition validation and the live-mode rules have tests of their own. One drives a live session whose provider echoes the key, and looks for it in logs, errors, run records, exports and memory.
 - The injection dataset runs offline in CI. Live runs are opt-in.
-- `npm audit` checks the packages that the campaign app ships with, on every push and once a week.
+- `npm audit` checks the packages that the campaign app ships with, on every push and once a week. It leaves out the tools that only build and test it.
+- `tests/test_security_headers.py` checks the headers on every kind of answer, and sends raw requests to the real server: a false length, and a proxy that may or may not be believed. The browser tests fail when the app itself breaks its policy.
+- `tests/test_erase.py` looks for a deleted word in the bytes of every file of the database, while another program has it open.
+- `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved, whose approval was taken back, or whose brief has changed.
+- `scripts/load_test.py` is not in CI. It fills an account with 1,000 campaigns and reads while runs, people and a second process write ([DEPLOYMENT.md](DEPLOYMENT.md#load)).
 - `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:
   - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix: nothing here pins Pillow, so CI and a new install then get the fixed release without a version change.

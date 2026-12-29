@@ -3,7 +3,8 @@
 Every request is defended:
 
 * **SSRF:** the URL safety check runs on the first URL **and on every redirect
-  target**, and the number of redirects is capped.
+  target**, the connection goes to an address that was checked, and the number of
+  redirects is capped.
 * **robots.txt** is honoured, following RFC 9309: 4xx means no restrictions;
   5xx or an unreachable server means fetch nothing.
 * **Bounded responses:** a timeout, a byte cap enforced while streaming, and a
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import threading
 from urllib.parse import urljoin, urlsplit
+from urllib.request import getproxies
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -23,6 +25,7 @@ from ..domain.sources import trim
 from ..exceptions import ToolError
 from ..security.url_safety import Resolver, check_url
 from .html_text import html_to_text
+from .pinned import PinnedTransport
 
 USER_AGENT = "CampaignForge/2.0 (+https://github.com/syed-waleed-ahmed/Campaign-Forge)"
 ROBOTS_AGENT = "CampaignForge"
@@ -45,7 +48,11 @@ class SafeFetcher:
         max_redirects: int = 3,
         respect_robots: bool = True,
     ) -> None:
-        self._client = client or httpx.Client(timeout=timeout, follow_redirects=False)
+        # A proxy resolves the names itself, so there the check of the URL has to be enough.
+        transport = None if getproxies() else PinnedTransport(resolver=resolver)
+        self._client = client or httpx.Client(
+            timeout=timeout, follow_redirects=False, transport=transport
+        )
         self._resolver = resolver
         self._max_bytes = max_bytes
         self._max_redirects = max_redirects

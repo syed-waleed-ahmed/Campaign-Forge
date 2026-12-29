@@ -7,6 +7,7 @@
 * ``memory``: brand profiles, notes and history (:mod:`campaign_forge.cli_memory`).
 * ``bench``: a workflow over a dataset (:mod:`campaign_forge.cli_bench`).
 * ``serve``: the web app on this computer (:mod:`campaign_forge.cli_serve`).
+* ``backup`` and ``restore``: everything in one file (:mod:`campaign_forge.cli_backup`).
 
 Without a subcommand, ``run`` is assumed, so ``python main.py`` starts the
 interactive prompts.
@@ -29,6 +30,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from . import __version__
+from .cli_backup import add_backup_commands
 from .cli_bench import add_bench_command
 from .cli_claims import add_claims_command
 from .cli_memory import add_memory_commands
@@ -60,6 +62,8 @@ _KNOWN_COMMANDS = {
     "bench",
     "claims",
     "serve",
+    "backup",
+    "restore",
 }
 
 
@@ -123,6 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_bench_command(subparsers, _add_common_arguments)
     add_claims_command(subparsers, _add_common_arguments)
     add_serve_command(subparsers)
+    add_backup_commands(subparsers)
     return parser
 
 

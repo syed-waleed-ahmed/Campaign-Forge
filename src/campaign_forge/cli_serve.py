@@ -33,15 +33,13 @@ def add_serve_command(subparsers: Any) -> None:
 def cmd_serve(args: argparse.Namespace, console: Console, settings: Settings) -> int:
     try:
         from .api.__main__ import serve_local
-        from .api.web import web_app_is_built
+        from .api.web import how_to_get_the_app, web_app_is_built
     except ImportError as exc:
         raise ConfigurationError(
             'The web app needs the "api" extra: pip install "campaign-forge[api]"'
         ) from exc
     if not web_app_is_built():
-        raise ConfigurationError(
-            "The web app is not built yet. In the folder web/ run: npm ci && npm run build"
-        )
+        raise ConfigurationError(how_to_get_the_app())
 
     def announce(link: str) -> None:
         console.print("[bold]Campaign Forge is running.[/bold] Open this link to sign in:\n")

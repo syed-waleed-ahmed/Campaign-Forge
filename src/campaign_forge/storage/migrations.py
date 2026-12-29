@@ -213,4 +213,33 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        7,
+        "deliveries to the webhook",
+        (
+            """CREATE TABLE webhook_deliveries (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                campaign_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL,
+                attempts INTEGER NOT NULL,
+                http_status INTEGER,
+                error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                queued_at TEXT NOT NULL,
+                last_attempt_at TEXT,
+                next_attempt_at TEXT
+            )""",
+            "CREATE INDEX webhook_deliveries_by_time "
+            "ON webhook_deliveries (org_id, user_id, created_at, id)",
+            "CREATE INDEX webhook_deliveries_by_text ON webhook_deliveries (item_id, number)",
+            "CREATE INDEX webhook_deliveries_due "
+            "ON webhook_deliveries (next_attempt_at) WHERE status = 'waiting'",
+        ),
+    ),
 )

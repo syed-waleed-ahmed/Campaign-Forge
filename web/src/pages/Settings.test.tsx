@@ -76,6 +76,22 @@ it("names the folders of the data for the user of this computer", async () => {
   expect(screen.getByText("D:/.env")).toBeTruthy();
 });
 
+it.each([
+  [{ host: "hooks.test", problem: null }, "Approved texts can go to hooks.test."],
+  [{ host: null, problem: null }, "Approved texts are sent nowhere."],
+  [{ host: null, problem: "No secret." }, /^Nothing is sent, because/],
+])("says where approved texts go: %o", async (webhook, text) => {
+  const { user } = openPage("/settings", {
+    ...ANSWERS,
+    "GET /webhook": [200, { ...webhook, on_approval: false }],
+  });
+  const part = await screen.findByRole("region", { name: "Webhook" });
+  await within(part).findByText(text);
+  await user.click(within(part).getByRole("link", { name: "Webhook and deliveries" }));
+  await screen.findByRole("heading", { name: "Webhook", level: 1 });
+  expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("true");
+});
+
 it("signs out everywhere after a question", async () => {
   const { user, sent, router } = openPage("/settings", {
     ...ANSWERS,

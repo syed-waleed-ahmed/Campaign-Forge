@@ -663,7 +663,9 @@ def test_forget_deletes_campaigns_too(
 ) -> None:
     platform = _platform(tmp_path)
     _generate(platform, _new(platform))
-    platform.campaigns.create(OTHER, name="Theirs", workflow="ad-pack", brief=BRIEF)
+    theirs = BriefDraft(product_name="Theirs")
+    platform.campaigns.create(OTHER, name="Theirs", workflow="ad-pack", brief=theirs)
+    platform.memory.add_document(ME, kind="note", title="Survey", text="Commuters like cold water.")
     platform.close()
     monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
     monkeypatch.setenv("CF_PROVIDER", "fake")
@@ -672,6 +674,8 @@ def test_forget_deletes_campaigns_too(
     assert "1 saved campaigns" in " ".join(capsys.readouterr().out.split())
     assert cli_main(["memory", "forget", "--yes", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["campaigns"] == 1
+    for file in tmp_path.glob("memory.db*"):  # not even in the space of the deleted rows
+        assert b"commuters" not in file.read_bytes().lower()
     again = _platform(tmp_path)
     try:
         assert again.campaigns.page(ME, limit=5) == ([], None)

@@ -8,7 +8,7 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 
 | Concern | Choice | Installed with |
 | --- | --- | --- |
-| Language | Python 3.10 or newer (ADR-016); CI tests 3.10 to 3.13 | - |
+| Language | Python 3.11 or newer (ADR-065); CI tests 3.11 to 3.13 | - |
 | Models and validation | `pydantic`, `pydantic-settings` | core |
 | Model providers | One client on the `openai` SDK, with profiles for Groq, Gemini, Mistral and Cloudflare Workers AI (ADR-003) | core |
 | Tests and demo mode | `FakeProvider` with a deterministic offline responder (own code) | core |
@@ -28,7 +28,7 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | Tests | `pytest`, `pytest-cov`; the architecture rules are a test of their own, on the standard library's `ast` | `[dev]` |
 | CI | GitHub Actions, with `pip-audit` for known vulnerabilities | - |
 
-The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>=1.65,<2`, because the theme in `.streamlit/config.toml` and the text alternative of the graph need 1.65. CI tests that release on Python 3.10 and the newest one on 3.11 and later.
+The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>=1.65,<2`, because the theme in `.streamlit/config.toml` and the text alternative of the graph need 1.65. CI tests the newest release.
 
 ```bash
 pip install -e .                 # core: library and CLI
