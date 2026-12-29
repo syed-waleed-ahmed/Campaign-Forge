@@ -33,6 +33,7 @@ from campaign_forge.api import create_app  # noqa: E402
 from campaign_forge.config import isolated_settings  # noqa: E402
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder  # noqa: E402
 from campaign_forge.evaluation.offline.request import evidence_ids_of  # noqa: E402
+from campaign_forge.exceptions import ConfigurationError  # noqa: E402
 from campaign_forge.orchestration import WorkflowEngine, templates  # noqa: E402
 from campaign_forge.orchestration.store import JsonFileRunStore  # noqa: E402
 from campaign_forge.providers.base import CompletionRequest  # noqa: E402
@@ -144,6 +145,10 @@ def sample_texts() -> Callable[[CompletionRequest], str]:
         agent = request.metadata.get("agent", "")
         if agent not in answers or request.metadata.get("phase") == "plan":
             return offline_responder(request)
+        if any(message.role == "assistant" for message in request.messages):
+            # A second try would take the text of the next run without a word.
+            why = request.messages[-1].content
+            raise ConfigurationError(f"The sample text of {agent} was refused. {why}")
         answer = next(answers[agent])
         text = answer if isinstance(answer, str) else json.dumps(answer)
         return text.replace("EVIDENCE", next(iter(evidence_ids_of(request)), ""))
@@ -262,8 +267,9 @@ class Recorder:
         if not self._platform.runs.wait(60):
             raise SystemExit("The run did not end.")
         run = self.ask("GET", base)["run"]
-        if run["status"] != "completed":
-            errors = [step["error"] for step in run["steps"] if step["error"]]
+        # A run can be completed without a step that it can do without.
+        errors = [step["error"] for step in run["steps"] if step["error"]]
+        if errors or run["status"] != "completed":
             raise SystemExit(f"The run is {run['status']}: {errors}")
 
     def _text(self, base: str, name: str) -> Any:

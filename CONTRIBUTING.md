@@ -115,9 +115,10 @@ npm run preview:e2e                # a browser on the files, below a path like t
 ```
 
 `tests/test_preview.py` fails if the recording does not fit `docs/openapi.json`, or lacks an answer
-that a page can ask for. Record it again then, and read what changed in it. The script finds the
-new addresses itself, unless one needs a query whose values are not fixed: that takes a line in
-`queries`. A new page needs nothing here: visitors can read it, but its buttons are hidden and its
+that a page can ask for. Record it again then, and read what changed in it. If a rule for the texts
+refuses a sample text, the script stops and says why: correct it in `web/preview/texts.json`. It
+finds the new addresses itself, unless one needs a query whose values are not fixed: that takes a
+line in `queries`. A new page needs nothing here: visitors can read it, but its buttons are hidden and its
 fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out. A new
 control on a page that works there, such as the page of a text, is visible: hide it in
 `web/preview/preview.css` if it needs the server.
