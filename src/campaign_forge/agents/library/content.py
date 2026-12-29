@@ -22,6 +22,7 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
+    BRIEF_WITH_TONE,
     COPY,
     OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
@@ -56,7 +57,7 @@ class CopywriterAgent(StructuredAgent):
         "Copywriter",
         "Campaign core copy: tagline, primary message, headlines, body copy and CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=CORE_COPY_KIND,
         capabilities=("copywriting", "tagline", "headlines"),
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match", "memorability"),
@@ -169,7 +170,7 @@ class EmailMarketingAgent(StructuredAgent):
         "Email marketing",
         "An email sequence with send-day offsets, subjects, preview text, body and CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_TONE, COPY, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=EMAIL_KIND,
         capabilities=("email", "lifecycle", "nurture"),
         rubric=("on_brief", "sequence_logic", "persuasiveness", "tone_match"),

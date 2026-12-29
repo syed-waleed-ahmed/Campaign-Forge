@@ -172,7 +172,7 @@ class AssistantService:
     def _settle(self, scope: Scope, run_id: str) -> None:
         with self._starting:
             # In this order: a run that has ended made its last checkpoint before.
-            if self.runs.is_running(run_id, scope=scope):
+            if self.runs.is_running(run_id, scope=scope) or self.runs.runs_elsewhere(run_id):
                 return
             record = self.runs.record(run_id, scope=scope)
         if record is not None:
@@ -390,11 +390,9 @@ class AssistantService:
         return self._planned(scope, view, name)
 
     def _planned(self, scope: Scope, view: CampaignView, name: str) -> GenerateProposal:
-        """What generating ``name`` writes and costs with the campaign as it is now."""
-        plan = self._campaigns.plan(scope, view.campaign.id)
-        writes = tuple(d.title for d in plan.deliverables)
-        if name not in {d.name for d in plan.deliverables}:
-            raise ConflictError("The plan of this campaign leaves this text out.")
+        """What writing ``name`` again writes and costs with the campaign as it is now."""
+        plan = self._campaigns.plan(scope, view.campaign.id, only=name)
+        writes = tuple(text.title for text in plan.deliverables if text.change != "kept")
         return GenerateProposal(name=name, writes=writes, expected_calls=plan.expected_calls)
 
     def _check(self, scope: Scope, view: CampaignView, change: Proposal) -> None:
@@ -461,7 +459,13 @@ class AssistantService:
                 instruction=change.instruction,
             )
         else:
-            self._campaigns.generate(scope, campaign.id, revision=campaign.revision)
+            self._campaigns.generate(
+                scope,
+                campaign.id,
+                revision=campaign.revision,
+                only=change.name,
+                expected_calls=change.expected_calls,
+            )
 
     def dismiss(self, scope: Scope, campaign_id: str, proposal_id: str) -> None:
         """Note that the user does not want it.

@@ -495,6 +495,7 @@
           "workflows"
         ],
         "summary": "List Workflows",
+        "description": "The built-in workflows and your own.\n\nA workflow of yours can stop being valid, for example when a plugin is removed. It is\nthen not listed. The header `X-Invalid-Workflows` has the ids of such workflows, and\n`GET /workflows/{id}` says what is wrong.",
         "operationId": "list_workflows_api_v1_workflows_get",
         "responses": {
           "200": {
@@ -603,7 +604,7 @@
           "workflows"
         ],
         "summary": "Create Workflow",
-        "description": "Store a custom workflow for this key, validated against the agent registry.",
+        "description": "Store a custom workflow for this key, validated against the agent registry.\n\nOne of yours with the same id is replaced.",
         "operationId": "create_workflow_api_v1_workflows_post",
         "requestBody": {
           "content": {
@@ -747,6 +748,115 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including resources owned by another key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the run's state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, edit or workflow definition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Delete Workflow",
+        "description": "Delete a workflow of yours. Its runs stay.",
+        "operationId": "delete_workflow_api_v1_workflows__workflow_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workflow Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "400": {
             "description": "Bad request",
@@ -2689,7 +2799,7 @@
           "campaigns"
         ],
         "summary": "Update Campaign",
-        "description": "Change a campaign. Content that answers another brief is then `outdated`.",
+        "description": "Change a campaign. Content that depends on a changed field is then `outdated`.",
         "operationId": "update_campaign_api_v2_campaigns__campaign_id__patch",
         "security": [
           {
@@ -2830,7 +2940,7 @@
           "campaigns"
         ],
         "summary": "Get Plan",
-        "description": "What generating would do and use. Needs a complete brief; costs no model call.",
+        "description": "What generating would do and use. Needs a complete brief; costs no model call.\n\nSteps of earlier runs that still hold are `taken_over` and cost nothing.",
         "operationId": "get_plan_api_v2_campaigns__campaign_id__plan_get",
         "security": [
           {
@@ -2849,6 +2959,37 @@
               "type": "string",
               "title": "Campaign Id"
             }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Take nothing over from earlier runs.",
+              "default": false,
+              "title": "Fresh"
+            },
+            "description": "Take nothing over from earlier runs."
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name of the one text to write again.",
+              "title": "Only"
+            },
+            "description": "The name of the one text to write again."
           }
         ],
         "responses": {
@@ -3853,6 +3994,156 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/check": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Check",
+        "description": "The notes on a text that is not saved, and what would keep it from being saved.\n\nFor an editor, while someone writes. Calls no model and stores nothing.",
+        "operationId": "check_api_v2_campaigns__campaign_id__content__content_id__check_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInfo"
                 }
               }
             }
@@ -5946,6 +6237,137 @@
           }
         }
       }
+    },
+    "/api/v2/campaigns/{campaign_id}/run": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Run",
+        "description": "The last run, without the brief and the texts: the light way to follow it.\n\nAsk every 2 seconds while `running` is true. When `texts` has grown or the run has\nstopped, read the campaign again. Every answer is the whole state, so an answer that got\nlost needs no repair.",
+        "operationId": "get_run_api_v2_campaigns__campaign_id__run_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief or invalid edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6827,7 +7249,7 @@
           "outdated": {
             "type": "integer",
             "title": "Outdated",
-            "description": "Items written from another brief than the current one."
+            "description": "Items that depend on something the brief has changed."
           },
           "created_at": {
             "type": "string",
@@ -7122,6 +7544,100 @@
         ],
         "title": "CampaignView"
       },
+      "CaseInfo": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "The field that decides, e.g. `variants[].platform`."
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "How to name this value to people."
+          },
+          "equals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Equals",
+            "description": "Lower-case values that are this case."
+          },
+          "contains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Contains",
+            "description": "So is a value with one of these in it."
+          },
+          "limits": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CaseLimitInfo"
+            },
+            "type": "object",
+            "title": "Limits",
+            "description": "By path, as in `fields`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "names",
+          "equals",
+          "contains",
+          "limits"
+        ],
+        "title": "CaseInfo",
+        "description": "Lengths that hold while another field of the same item has a certain value."
+      },
+      "CaseLimitInfo": {
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "recommended": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended"
+          },
+          "per": {
+            "type": "string",
+            "enum": [
+              "text",
+              "paragraph"
+            ],
+            "title": "Per",
+            "description": "`paragraph`: for each part between blank lines, as in a thread of posts."
+          }
+        },
+        "type": "object",
+        "required": [
+          "max",
+          "recommended",
+          "per"
+        ],
+        "title": "CaseLimitInfo",
+        "description": "A length that replaces the one of the field."
+      },
       "ChangeInfo": {
         "properties": {
           "content_id": {
@@ -7159,6 +7675,48 @@
         ],
         "title": "ChangeInfo",
         "description": "What a person asked for in one text."
+      },
+      "CheckInfo": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteInfo"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemInfo"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why it could not be saved. Empty: it could."
+          }
+        },
+        "type": "object",
+        "required": [
+          "notes",
+          "problems"
+        ],
+        "title": "CheckInfo",
+        "description": "What code says about a text that is not saved."
+      },
+      "CheckRequest": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "description": "Every field of the text, as it is right now."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "CheckRequest"
       },
       "ComparisonInfo": {
         "properties": {
@@ -7287,12 +7845,7 @@
             "description": "The text for reading. Markup in it was written by the server."
           },
           "limits": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/LimitInfo"
-            },
-            "type": "object",
-            "title": "Limits",
-            "description": "Lengths of the fields of one email. Empty for kinds without an editor."
+            "$ref": "#/components/schemas/LimitsInfo"
           },
           "notes": {
             "items": {
@@ -7751,6 +8304,92 @@
         ],
         "title": "FieldChangeInfo"
       },
+      "FieldRuleInfo": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "list"
+            ],
+            "title": "Type"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "A text that may not be blank."
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min",
+            "description": "The smallest number, or the fewest items of a list."
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max",
+            "description": "The most characters of a text, the largest number, or the most items."
+          },
+          "recommended": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended",
+            "description": "A longer text is allowed, but cut off where people read it."
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices",
+            "description": "The only values, if there are any."
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern",
+            "description": "A regular expression that the text matches."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "required",
+          "min",
+          "max",
+          "recommended",
+          "choices",
+          "pattern"
+        ],
+        "title": "FieldRuleInfo",
+        "description": "What one field accepts."
+      },
       "GenerateProposal": {
         "properties": {
           "kind": {
@@ -7791,6 +8430,38 @@
             "minimum": 1.0,
             "title": "Revision",
             "description": "The revision whose plan you approve."
+          },
+          "fresh": {
+            "type": "boolean",
+            "title": "Fresh",
+            "description": "Take nothing over from earlier runs.",
+            "default": false
+          },
+          "only": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only",
+            "description": "The name of the one text to write again."
+          },
+          "expected_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Calls",
+            "description": "What the plan said. If the run would now need another number: 409."
           }
         },
         "additionalProperties": false,
@@ -7819,30 +8490,32 @@
         ],
         "title": "Health"
       },
-      "LimitInfo": {
+      "LimitsInfo": {
         "properties": {
-          "max": {
-            "type": "integer",
-            "title": "Max"
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldRuleInfo"
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "By path. `[]` is every item of a list: `emails[].subject`."
           },
-          "recommended": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recommended"
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseInfo"
+            },
+            "type": "array",
+            "title": "Cases",
+            "description": "The first case that matches a value counts."
           }
         },
         "type": "object",
         "required": [
-          "max",
-          "recommended"
+          "fields",
+          "cases"
         ],
-        "title": "LimitInfo"
+        "title": "LimitsInfo",
+        "description": "What the server accepts, read from the contract of the text."
       },
       "NoteInfo": {
         "properties": {
@@ -8038,7 +8711,7 @@
           },
           "deliverables": {
             "items": {
-              "$ref": "#/components/schemas/DeliverableInfo"
+              "$ref": "#/components/schemas/PlannedTextInfo"
             },
             "type": "array",
             "title": "Deliverables"
@@ -8047,6 +8720,16 @@
             "type": "integer",
             "title": "Expected Calls",
             "description": "Model calls if no text needs a revision."
+          },
+          "all_calls": {
+            "type": "integer",
+            "title": "All Calls",
+            "description": "The same if nothing is taken over from earlier runs."
+          },
+          "up_to_date": {
+            "type": "boolean",
+            "title": "Up To Date",
+            "description": "Every text fits the brief. Generating gets 409."
           },
           "max_calls": {
             "type": "integer",
@@ -8083,6 +8766,8 @@
           "steps",
           "deliverables",
           "expected_calls",
+          "all_calls",
+          "up_to_date",
           "max_calls",
           "max_tokens",
           "provider",
@@ -8113,10 +8798,28 @@
             "type": "string",
             "enum": [
               "runs",
+              "taken_over",
               "skipped",
-              "not_needed"
+              "not_needed",
+              "left_out"
             ],
             "title": "Status"
+          },
+          "taken_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier run that did this step."
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "A person edited the result. Later steps read their text."
           }
         },
         "type": "object",
@@ -8125,9 +8828,70 @@
           "name",
           "description",
           "optional",
-          "status"
+          "status",
+          "taken_from",
+          "edited"
         ],
         "title": "PlanStep"
+      },
+      "PlannedTextInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "written",
+              "kept",
+              "returns"
+            ],
+            "title": "Change",
+            "description": "`returns`: an older version fits the brief again and becomes the newest."
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "description": "The newest version is a person's. It is never deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "title",
+          "change",
+          "edited"
+        ],
+        "title": "PlannedTextInfo"
+      },
+      "ProblemInfo": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "The field in `data`. Empty: the text as a whole."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "message"
+        ],
+        "title": "ProblemInfo"
       },
       "ProposalInfo": {
         "properties": {
@@ -8601,6 +9365,14 @@
             "type": "boolean",
             "title": "Usage Complete"
           },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Texts",
+            "description": "The names of the texts that are finished so far."
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/RunStep"
@@ -8625,9 +9397,29 @@
           "llm_calls",
           "total_tokens",
           "usage_complete",
+          "texts",
           "steps"
         ],
         "title": "RunInfo"
+      },
+      "RunReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at"
+        ],
+        "title": "RunReference"
       },
       "RunRequest": {
         "properties": {
@@ -8746,6 +9538,17 @@
               }
             ],
             "title": "Error"
+          },
+          "taken_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier run that did this step."
           }
         },
         "type": "object",
@@ -8754,7 +9557,8 @@
           "name",
           "status",
           "detail",
-          "error"
+          "error",
+          "taken_from"
         ],
         "title": "RunStep"
       },

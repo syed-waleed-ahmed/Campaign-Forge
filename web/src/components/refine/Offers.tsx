@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
-import { type Content, type OptionsOffer, api, isConflict } from "../../api/client";
+import { type Content, type ContentSummary, type OptionsOffer, api, isConflict } from "../../api/client";
 import { keys } from "../../api/queries";
 import { capital, count, list, words } from "../../lib/text";
 import { Change } from "../CompareView";
@@ -10,7 +10,6 @@ import { Problem, Tag } from "../ui";
 export function Offer({
   campaign,
   item,
-  newest,
   offer,
   label,
   blocked,
@@ -18,8 +17,7 @@ export function Offer({
   tell,
 }: {
   campaign: string;
-  item: string;
-  newest: number;
+  item: ContentSummary;
   offer: OptionsOffer;
   label: (place: string) => string;
   /** The text has changes that are not saved. */
@@ -28,11 +26,12 @@ export function Offer({
   tell: (news: string) => void;
 }) {
   const client = useQueryClient();
+  const newest = item.version;
   const heading = useId();
   const refresh = () => void client.invalidateQueries({ queryKey: keys.campaign(campaign) });
   const pick = useMutation({
     mutationFn: (option: number) =>
-      api.pickOption(campaign, item, offer.id, { base_version: newest, option }),
+      api.pickOption(campaign, item.id, offer.id, { base_version: newest, option }),
     onSuccess: (content) => {
       store(content);
       tell(`Saved as version ${content.version.number}.`);
@@ -40,7 +39,7 @@ export function Offer({
     onError: (error) => isConflict(error) && refresh(),
   });
   const drop = useMutation({
-    mutationFn: () => api.dismissOptions(campaign, item, offer.id),
+    mutationFn: () => api.dismissOptions(campaign, item.id, offer.id),
     onSuccess: () => {
       refresh();
       tell("Dropped. The text stays as it is.");
@@ -76,7 +75,7 @@ export function Offer({
           </p>
           <ul className="changes">
             {(offer.changes ?? []).map((change) => (
-              <Change key={`${change.path} ${change.change}`} change={change} />
+              <Change key={`${change.path} ${change.change}`} kind={item.kind} change={change} />
             ))}
           </ul>
         </>

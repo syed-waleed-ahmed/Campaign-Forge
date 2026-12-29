@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, model_validator
 
 from ..fields import (
     Bullet,
     ButtonText,
+    FieldProblems,
     LeftOut,
     Long,
     MetaDescription,
@@ -20,6 +21,8 @@ from ..fields import (
     Short,
     Text,
     banned_in,
+    from_model,
+    item_places,
     left_out_markdown,
     may_leave_out,
     prose,
@@ -44,8 +47,13 @@ class ProofPoint(BaseModel):
     text: Text
 
     @model_validator(mode="after")
-    def _no_invented_proof(self) -> ProofPoint:
-        if self.kind in ("testimonial", "statistic") and not _PLACEHOLDER_RE.match(self.text):
+    def _no_invented_proof(self, info: ValidationInfo) -> ProofPoint:
+        """Only for the answer of a model: a person replaces the placeholder with the real one."""
+        if (
+            from_model(info)
+            and self.kind in ("testimonial", "statistic")
+            and not _PLACEHOLDER_RE.match(self.text)
+        ):
             raise ValueError(
                 f"a {self.kind} must be a bracketed placeholder such as "
                 f"'[Customer {self.kind} to be supplied]'; never invent one"
@@ -154,7 +162,15 @@ class RepurposedContent(BaseModel):
         if problems:
             kept = [p for p, problem in found if not problem]
             if not may_leave_out(info) or len(kept) < MIN_PIECES:
-                raise ValueError("; ".join(problems))
+                raise FieldProblems(
+                    "; ".join(problems),
+                    item_places(
+                        "pieces",
+                        self.pieces,
+                        info,
+                        lambda p: {"content": p.problem()} if p.problem() else {},
+                    ),
+                )
             self.pieces, self.left_out = kept, problems
         return self
 
@@ -167,7 +183,14 @@ class RepurposedContent(BaseModel):
     def _distinct_formats(self) -> RepurposedContent:
         formats = [p.format for p in self.pieces]
         if len(set(formats)) != len(formats):
-            raise ValueError("each format may appear only once")
+            raise FieldProblems(
+                "each format may appear only once",
+                [
+                    (f"pieces.{index}.format", "each format may appear only once")
+                    for index, name in enumerate(formats)
+                    if name in formats[:index]
+                ],
+            )
         return self
 
     def digest(self) -> str:
@@ -194,13 +217,14 @@ class ArticleOutline(OnBrand):
 
 
 class ArticleSection(BaseModel):
-    heading: str
-    body: str = Field(min_length=1)
+    heading: Short
+    #: Markdown. A section is as long as its writer wants.
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Article(BaseModel):
-    title: str
-    meta_description: str
+    title: PageTitle
+    meta_description: MetaDescription
     target_keyword: str | None = None
     sections: list[ArticleSection] = Field(min_length=1)
     word_count: int = 0

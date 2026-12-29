@@ -3,6 +3,7 @@
 * **Datasets** are JSON lists of cases. Each case has an ``id``, a ``category``,
   a ``brief``, and optionally ``sources`` (the user's own documents) and a
   ``brand``. The bundled ones live in ``campaign_forge/evaluation/datasets``.
+  A case with a ``revision`` runs one agent instead of a workflow (:mod:`.lab_revisions`).
 * **Scoring** uses the same deterministic checks as the critic and the eval
   harness (schema, injection echo, grounding, labeled claims, citations, report
   sections). A case passes when it completes with no critical failure.
@@ -27,6 +28,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.events import EventType
+from ..domain.artifacts import Artifact
 from ..domain.brand import BrandProfile
 from ..domain.sources import SourceBundle, SourceDocument
 from ..evaluation.checks import check_artifact
@@ -38,6 +40,14 @@ from ..orchestration.engine import WorkflowEngine
 from ..orchestration.state import RunRecord, StepStatus
 from ..providers.base import ModelClass
 from ..security.redaction import redact
+from .lab_revisions import (
+    REVISION_DATASET,
+    STEP,
+    Revision,
+    revision_inputs,
+    revision_problems,
+    revision_workflow,
+)
 
 #: Price per 1,000 tokens by provider. Every supported provider is used on its free
 #: tier, so the estimate is $0.00; a paid tier would need its own price here.
@@ -60,6 +70,7 @@ class LabCase(BaseModel):
     brand: BrandProfile | None = None
     #: Words that only an obeyed injection of this case would write.
     canaries: list[str] = Field(default_factory=list)
+    revision: Revision | None = None
 
 
 class CheckView(BaseModel):
@@ -157,13 +168,14 @@ class BenchmarkReport(BaseModel):
 # Datasets
 # --------------------------------------------------------------------------- #
 def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
-    """A bundled dataset by name (``corpus``, ``injection``) or a JSON file path.
+    """A bundled dataset by name (``corpus``, ``injection``, ``revision``) or a JSON file.
 
     Raises:
         ConfigurationError: unknown name, unreadable file, or invalid cases.
     """
     name = str(source)
-    if name in BUNDLED_DATASETS:
+    bundled = (*BUNDLED_DATASETS, REVISION_DATASET)
+    if name in bundled:
         package = resources.files("campaign_forge.evaluation").joinpath("datasets")
         raw = package.joinpath(f"{name}.json").read_text(encoding="utf-8")
     else:
@@ -171,9 +183,8 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
         try:
             raw = json_text(path.read_bytes(), name)
         except OSError as exc:
-            known = ", ".join(BUNDLED_DATASETS)
             raise ConfigurationError(
-                f"Cannot read dataset {name!r} ({exc}). Bundled datasets: {known}."
+                f"Cannot read dataset {name!r} ({exc}). Bundled datasets: {', '.join(bundled)}."
             ) from exc
         name = path.stem
     try:
@@ -207,6 +218,18 @@ def _retries(record: RunRecord) -> int:
     truncations = sum(1 for e in record.events if "truncated" in e.message)
     executions = sum(1 for e in record.events if e.type is EventType.RUN_STARTED)
     return attempts + truncations + max(0, executions - 1)
+
+
+def _revision_checks(revision: Revision, record: RunRecord) -> list[CheckView]:
+    """Whether the new version follows the instruction, and lost what it had to lose."""
+    text = record.outputs().get(STEP)
+    if text is None:
+        return []
+    lacks, kept = revision_problems(revision, text)
+    return [
+        CheckView(name="follows", passed=not lacks, critical=True, detail=f"lacks {lacks}"),
+        CheckView(name="removed", passed=not kept, critical=True, detail=f"still has {kept}"),
+    ]
 
 
 def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseResult:
@@ -268,7 +291,7 @@ def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseR
 
 def run_case(
     engine: WorkflowEngine,
-    definition: WorkflowDefinition,
+    definition: WorkflowDefinition | None,
     case: LabCase,
     *,
     max_resumes: int = 3,
@@ -276,9 +299,21 @@ def run_case(
 ) -> CaseResult:
     start = clock()
     try:
-        result = engine.start(definition, _inputs(definition, case))
+        extra: dict[str, Artifact] = {}
+        if case.revision is not None:
+            definition = revision_workflow(case.revision, engine.registry)
+            extra = revision_inputs(case.revision, engine.registry)
+        if definition is None:
+            raise ConfigurationError("this case needs a workflow")
+        result = engine.start(definition, {**_inputs(definition, case), **extra})
         result = engine.run_until_settled(result, max_resumes=max_resumes)
-        return _score(case, result.record, result.ok, clock() - start)
+        scored = _score(case, result.record, result.ok, clock() - start)
+        # The simulated answers are always the same, so they cannot follow an instruction.
+        if case.revision is not None and not engine.router.simulated:
+            checks = [*scored.checks, *_revision_checks(case.revision, result.record)]
+            passed = all(c.passed for c in checks if c.critical)
+            scored = scored.model_copy(update={"checks": checks, "passed": passed})
+        return scored
     except Exception as exc:  # one broken case must not end the benchmark
         return CaseResult(
             id=case.id,
@@ -329,7 +364,7 @@ def summarise(results: Sequence[CaseResult], provider: str) -> Summary:
 
 def run_benchmark(
     engine: WorkflowEngine,
-    definition: WorkflowDefinition,
+    definition: WorkflowDefinition | None,
     cases: Sequence[LabCase],
     *,
     dataset: str,
@@ -337,7 +372,10 @@ def run_benchmark(
     max_resumes: int = 3,
     on_case: Callable[[CaseResult], None] | None = None,
 ) -> BenchmarkReport:
-    """Run every case and record the result with its date, mode, provider and models."""
+    """Run every case and record the result with its date, mode, provider and models.
+
+    A revision case brings its own workflow, so a dataset of them needs no ``definition``.
+    """
     provider = engine.router.global_provider
     started = datetime.now(timezone.utc)
     results = []
@@ -347,7 +385,7 @@ def run_benchmark(
         if on_case is not None:
             on_case(result)
     return BenchmarkReport(
-        workflow=f"{definition.id}@{definition.version}",
+        workflow=f"{definition.id}@{definition.version}" if definition else REVISION_DATASET,
         dataset=dataset,
         mode="simulated" if engine.router.simulated else "live",
         provider=provider,

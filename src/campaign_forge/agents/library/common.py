@@ -59,8 +59,22 @@ from .refine import (
     part_shape,
 )
 
-BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
-OPTIONAL_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, required=False)
+_WHAT_AND_WHY = ("product_name", "product_description", "target_audience", "goal")
+
+
+def _brief(*more: str, required: bool = True) -> InputSpec:
+    return InputSpec(
+        name="brief", kind=BRIEF_KIND, required=required, fields=(*_WHAT_AND_WHY, *more)
+    )
+
+
+# How much of the brief an agent reads (ADR-051). When only the channels change, the work of
+# an agent that does not read them still holds, so choose the smallest one that is enough.
+BRIEF = _brief("tone", "channels")
+BRIEF_WITH_TONE = _brief("tone")
+BRIEF_WITH_CHANNELS = _brief("channels")
+BRIEF_WITHOUT_STYLE = _brief()
+OPTIONAL_BRIEF = _brief("tone", "channels", required=False)
 AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND)
 OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
 POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
@@ -119,7 +133,8 @@ def make_spec(
 
 
 def brief_of(inputs: Mapping[str, Artifact]) -> CampaignBrief:
-    return inputs["brief"].as_model(CampaignBrief)
+    """The brief with the fields that the agent declares. Reading another one raises."""
+    return CampaignBrief.part(inputs["brief"].data)
 
 
 def framed_brief(inputs: Mapping[str, Artifact]) -> str:
@@ -317,6 +332,12 @@ class StructuredAgent(ABC):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         """The user prompt: framed context plus the task."""
 
+    def request(self, inputs: Mapping[str, Artifact]) -> str:
+        """The task with the rules that hold for all of this agent's texts. A changed text and
+        options are asked for with the same words, so no rule is lost there (ADR-061)."""
+        rule = brand_rule(inputs) if self.spec.output_kind in CONTENT_KINDS else ""
+        return f"{self.task(inputs)}{rule}"
+
     def notes(self, value: Any) -> tuple[str, ...]:
         """Concise, user-facing status notes about the result (never private reasoning)."""
         return ()
@@ -343,8 +364,7 @@ class StructuredAgent(ABC):
         place of the feedback. For one part of the text the model returns only that part.
         """
         spec = self.spec
-        rule = ""
-        if spec.output_kind in CONTENT_KINDS and (rule := brand_rule(inputs)):
+        if spec.output_kind in CONTENT_KINDS and brand_rule(inputs):
             validation_context = {
                 **(validation_context or {}),
                 BANNED_TERMS: banned_terms(inputs),
@@ -363,7 +383,7 @@ class StructuredAgent(ABC):
             validation_context = {PART_EDIT: edit}
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
-            f"{self.task(inputs)}{rule}{extra}{ending}\n\n"
+            f"{self.request(inputs)}{extra}{ending}\n\n"
             f"Return ONLY a JSON object of this shape:\n{shape}"
         )
         result = ctx.complete_structured(
@@ -384,7 +404,7 @@ class StructuredAgent(ABC):
         all_notes.extend(risk_notes(spec.output_kind, value.model_dump(mode="json")))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
-        return agent_output(
+        output = agent_output(
             spec,
             value,
             result.responses,
@@ -392,3 +412,4 @@ class StructuredAgent(ABC):
             claims=claims,
             evidence=tuple(e for e in evidence if e.id in cited),
         )
+        return output.model_copy(update={"complete": not left_out})

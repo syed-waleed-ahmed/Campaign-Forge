@@ -118,7 +118,16 @@ def test_markdown_export_falls_back_for_runs_without_a_report(demo: AppSession) 
     kit = _run(demo, "brand-kit")
     markdown = run_markdown(kit)
     assert "## Brand" in markdown and "## Brand Check" in markdown
-    record = kit.model_copy(update={"events": []})  # no simulated provider events
+    # A run that made no call itself can still hold results of a simulated one.
+    record = kit.model_copy(update={"events": []})
+    assert is_simulated(record) and "SIMULATED" in run_html(record)
+    real = {
+        key: a.model_copy(
+            update={"produced_by": a.produced_by.model_copy(update={"provider": "groq"})}
+        )
+        for key, a in kit.artifacts.items()
+    }
+    record = record.model_copy(update={"artifacts": real})
     assert not is_simulated(record) and "SIMULATED" not in run_html(record)
 
 

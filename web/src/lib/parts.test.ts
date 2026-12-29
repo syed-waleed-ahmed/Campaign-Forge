@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupParts, valueAt } from "./parts";
+import { groupParts } from "./parts";
 
 const DATA = {
   name: "Launch",
@@ -30,11 +30,4 @@ it("does not take part 10 for a field of part 1", () => {
 it("names an ad by its platform and cuts a long name", () => {
   const [ad] = groupParts(["variants.0"], DATA);
   expect(ad?.start).toBe("google ads: A headline that is a good deal...");
-});
-
-it("finds a value by its place", () => {
-  expect(valueAt(DATA, "emails.0.subject")).toBe("Hello");
-  expect(valueAt(DATA, "")).toBe(DATA);
-  expect(valueAt(DATA, "emails.7.subject")).toBeUndefined();
-  expect(valueAt(DATA, "name.0.x")).toBeUndefined();
 });

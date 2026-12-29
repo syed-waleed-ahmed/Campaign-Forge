@@ -32,9 +32,11 @@ MAX_CONTEXT_CHARS = 6000
 #: The labels of the framed text.
 WHOLE_LABEL, PART_LABEL = "the text so far", "the part to write again"
 
+#: The text is not a source: what an earlier answer made up would stay in it for good.
 FACTS_RULE = (
-    "You may use a fact that the request states. Add no other fact, number, price or promise "
-    "that is not in the brief or in the text."
+    "In every new sentence, facts, numbers, prices, properties and promises come only from the "
+    "brief, the user's sources if there are any above, and what the user says here. That the "
+    "text says something now is no proof: leave out a claim that none of them supports."
 )
 
 

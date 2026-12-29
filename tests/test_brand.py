@@ -426,7 +426,12 @@ def test_cli_notes_listing_and_forget(offline_cli: dict[str, Path], capsys: Any)
     assert cli.main(["memory", "list", "--json"]) == 0
     assert len(json.loads(_out(capsys))) == 3
     assert cli.main(["memory", "forget", "--yes", "--runs", "--json"]) == 0
-    assert json.loads(_out(capsys)) == {"memory_records": 4, "campaigns": 0, "runs": 1}
+    assert json.loads(_out(capsys)) == {
+        "memory_records": 4,
+        "campaigns": 0,
+        "workflows": 0,
+        "runs": 1,
+    }
     assert cli.main(["memory", "list", "--json"]) == 0
     assert json.loads(_out(capsys)) == []
     assert cli.main(["runs", "list", "--json"]) == 0

@@ -63,6 +63,7 @@ const STEPS: Record<string, [label: string, mark: Mark]> = {
   running: ["running", "active"],
   waiting_for_approval: ["waiting for approval", "waiting"],
   succeeded: ["done", "done"],
+  taken_over: ["taken over", "done"],
   failed: ["failed", "failed"],
   skipped: ["not needed", "skipped"],
   cancelled: ["cancelled", "skipped"],

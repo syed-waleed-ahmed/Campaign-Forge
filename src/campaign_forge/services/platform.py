@@ -31,10 +31,18 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import AssistantStore, CampaignStore, Database, OptionStore, SessionStore
+from ..storage import (
+    AssistantStore,
+    CampaignStore,
+    Database,
+    OptionStore,
+    SessionStore,
+    WorkflowStore,
+)
 from .assistant import AssistantService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .locks import RunLocks
 from .plans import customize, tighten
 from .refine import RefineService
 from .runs import RunService
@@ -107,6 +115,7 @@ class Platform:
             )
             memory = self._own_memory
         self.memory = memory
+        locks = RunLocks(settings.memory_db.with_name(f"{settings.memory_db.name}.running"))
         self.runs = RunService(
             self.engine,
             memory,
@@ -114,8 +123,9 @@ class Platform:
             history=settings.memory_history,
             max_active=settings.api_max_active_runs,
             secrets=settings.secret_values(),
+            locks=locks,
         )
-        self.workflows = WorkflowCatalog(self.engine.registry)
+        self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
         campaigns = CampaignStore(self._database)
         self.campaigns = CampaignService(campaigns, self.runs)
         self.refine = RefineService(
@@ -133,6 +143,7 @@ class Platform:
                 history=False,
                 max_active=settings.api_max_active_runs,
                 secrets=settings.secret_values(),
+                locks=locks,
             ),
         )
         self.sessions = SessionService(SessionStore(self._database))
@@ -224,6 +235,8 @@ class Platform:
         error = self.runs.error(run_id, scope=scope)
         if record is None and not running and error is None:
             raise RunNotFoundError(f"Run {run_id!r} not found.")
+        # The record is saved, so ``run_id`` is a name that the program made.
+        running = running or (record is not None and self.runs.runs_elsewhere(run_id))
         return Execution(run_id, record, running, error)
 
     def executions(self, scope: Scope, *, limit: int | None = None, offset: int = 0) -> RunPage:

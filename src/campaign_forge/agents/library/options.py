@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
-from ...core.agent import AgentCategory, AgentOutput, InputSpec
+from ...core.agent import AgentCategory, AgentOutput, InputSpec, visible
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.refine import (
@@ -36,7 +36,6 @@ from .common import (
     StructuredAgent,
     agent_output,
     banned_terms,
-    brand_rule,
     make_spec,
 )
 from .content import AdCopyAgent, CopywriterAgent, EmailMarketingAgent, SocialMediaAgent
@@ -109,11 +108,13 @@ def _plain(value: Any) -> Any:
     return value
 
 
-class _Answer(BaseModel):
+class OptionsAnswer(BaseModel):
+    """What a model returns. Code sorts out later which options can be used."""
+
     options: list[Any] = Field(min_length=1, max_length=2 * MAX_OPTIONS)
 
     @model_validator(mode="after")
-    def _some_fit(self, info: ValidationInfo) -> _Answer:
+    def _some_fit(self, info: ValidationInfo) -> OptionsAnswer:
         edit = context_of(info).get(PART_EDIT)
         if isinstance(edit, PartEdit):
             kept, _, problems = usable_options(edit, self.options)
@@ -144,14 +145,16 @@ class OptionWriterAgent:
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         request = inputs[OPTION_REQUEST_INPUT].as_model(OptionRequest)
         writer = WRITERS[request.kind]()
+        # This agent declares what any writer reads. This text needs only what its own reads.
+        inputs = visible(writer.spec, inputs)
         edit = PartEdit(request.kind, request.data, request.part, tuple(banned_terms(inputs)))
         result = ctx.complete_structured(
             self.spec,
             CompletionRequest.from_prompts(
                 with_untrusted_policy(f"{writer.role} {JSON_ONLY}"),
-                f"{writer.task(inputs)}{brand_rule(inputs)}{_ending(edit, request)}",
+                f"{writer.request(inputs)}{_ending(edit, request)}",
             ),
-            _Answer,
+            OptionsAnswer,
             validation_context={PART_EDIT: edit},
         )
         kept, dropped, _ = usable_options(edit, result.value.options)

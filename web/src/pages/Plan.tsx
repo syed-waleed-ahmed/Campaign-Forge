@@ -1,31 +1,26 @@
-import { useMutation } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
-import { api } from "../api/client";
-import { usePlan, useStoreCampaign } from "../api/queries";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useId } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import {
+  type Campaign,
+  type Extent,
+  type Plan as PlanData,
+  type PlanStep,
+  api,
+  isConflict,
+} from "../api/client";
+import { keys, usePlan, useStoreCampaign } from "../api/queries";
 import { Loading, Notice, Problem } from "../components/ui";
-import { blocksNewRun, count, list, runLabel, words } from "../lib/text";
+import { blocksNewRun, capital, count, list, moment, runLabel, words } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
+import "./Plan.css";
 
 export function Plan() {
   const campaign = useCurrentCampaign();
-  const complete = campaign.missing.length === 0;
-  const plan = usePlan(campaign.id, campaign.revision, complete);
-  const navigate = useNavigate();
-  const store = useStoreCampaign();
-  const skip = useMutation({
-    mutationFn: (skip_steps: string[]) =>
-      api.update(campaign.id, { revision: campaign.revision, skip_steps }),
-    onSuccess: store,
-  });
-  const generate = useMutation({
-    mutationFn: (revision: number) => api.generate(campaign.id, revision),
-    onSuccess: async (started) => {
-      store(started);
-      await navigate(`/campaigns/${campaign.id}/content`);
-    },
-  });
+  const [params, setParams] = useSearchParams();
+  const extent: Extent = { fresh: params.has("fresh"), only: params.get("only") };
 
-  if (!complete) {
+  if (campaign.missing.length > 0) {
     return (
       <div className="empty">
         <h2>The brief is not complete</h2>
@@ -39,6 +34,87 @@ export function Plan() {
       </div>
     );
   }
+  return (
+    <>
+      {campaign.run && (
+        <Choice
+          campaign={campaign}
+          extent={extent}
+          onChange={({ fresh, only }) => {
+            setParams(fresh ? { fresh: "" } : only === null ? {} : { only }, { replace: true });
+          }}
+        />
+      )}
+      <Proposal campaign={campaign} extent={extent} />
+    </>
+  );
+}
+
+/** What the next run is for. Without a choice, only what no longer fits. */
+function Choice({
+  campaign,
+  extent,
+  onChange,
+}: {
+  campaign: Campaign;
+  extent: Extent;
+  onChange: (extent: Extent) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="field extent">
+      <label htmlFor={id}>What to write</label>
+      <select
+        id={id}
+        value={extent.fresh ? "fresh" : extent.only === null ? "" : `only:${extent.only}`}
+        onChange={({ target: { value } }) =>
+          onChange({
+            fresh: value === "fresh",
+            only: value.startsWith("only:") ? value.slice("only:".length) : null,
+          })
+        }
+      >
+        <option value="">Only what no longer fits the brief</option>
+        {campaign.content.map((text) => (
+          <option key={text.name} value={`only:${text.name}`}>
+            {text.title} again
+          </option>
+        ))}
+        <option value="fresh">Everything again</option>
+      </select>
+    </div>
+  );
+}
+
+function Proposal({ campaign, extent }: { campaign: Campaign; extent: Extent }) {
+  const client = useQueryClient();
+  const plan = usePlan(campaign.id, campaign.revision, extent, true);
+  const navigate = useNavigate();
+  const store = useStoreCampaign();
+  const skip = useMutation({
+    mutationFn: (skip_steps: string[]) =>
+      api.update(campaign.id, { revision: campaign.revision, skip_steps }),
+    onSuccess: store,
+  });
+  const generate = useMutation({
+    mutationFn: ({ plan, extent }: { plan: PlanData; extent: Extent }) =>
+      api.generate(campaign.id, {
+        revision: plan.revision,
+        expected_calls: plan.expected_calls,
+        ...extent,
+      }),
+    onSuccess: async (started) => {
+      store(started);
+      await navigate(`/campaigns/${campaign.id}/content`);
+    },
+    onError: (error) => {
+      // The plan on the screen is not the current one. The message says what changed.
+      if (isConflict(error)) {
+        void client.invalidateQueries({ queryKey: keys.campaign(campaign.id) });
+      }
+    },
+  });
+
   if (plan.error) {
     return (
       <Problem
@@ -50,8 +126,10 @@ export function Plan() {
   }
   if (!plan.data) return <Loading what="the plan" />;
 
-  const { steps, deliverables, expected_calls, max_calls } = plan.data;
-  const blocked = blocksNewRun(campaign.run);
+  const asked = generate.variables?.extent;
+  const refused = asked?.fresh === extent.fresh && asked.only === extent.only && generate.error && (
+    <Problem title="The run did not start" error={generate.error} />
+  );
   const current = plan.data.revision === campaign.revision && !plan.isPlaceholderData;
   const toggle = (id: string, include: boolean) =>
     skip.mutate(
@@ -59,12 +137,16 @@ export function Plan() {
         ? campaign.skip_steps.filter((step) => step !== id)
         : [...campaign.skip_steps, id],
     );
+  // One run did it all, as a rule. Then its date is said once and not at every step.
+  const runs = new Map(plan.data.steps.map((s) => [s.taken_from?.id, s.taken_from?.started_at]));
+  runs.delete(undefined);
+  const [only] = runs.values();
   return (
     <>
-      <p className="lead">
-        You get: {list(deliverables.map((d) => d.title.toLowerCase()))}. The steps run in this
-        order, and some at the same time.
-      </p>
+      <Outcome plan={plan.data} />
+      {only && runs.size === 1 && (
+        <p className="hint">Steps marked as taken over were done in the run of {moment(only)}.</p>
+      )}
       <table className="plan">
         <caption className="hidden">Steps of the plan</caption>
         <thead>
@@ -75,25 +157,25 @@ export function Plan() {
           </tr>
         </thead>
         <tbody>
-          {steps.map((step) => (
-            <tr key={step.id} className={step.status === "runs" ? undefined : "off"}>
+          {plan.data.steps.map((step) => (
+            <tr
+              key={step.id}
+              className={step.status === "runs" || step.status === "taken_over" ? undefined : "off"}
+            >
               <th scope="row">{step.name}</th>
               <td>{step.description}</td>
               <td>
-                {step.status === "not_needed" ? (
-                  "Not needed for this brief"
-                ) : step.optional ? (
+                <Part step={step} dated={runs.size > 1} />
+                {canSkip(step) && (
                   <label className="choice">
                     <input
                       type="checkbox"
-                      checked={step.status === "runs"}
+                      checked={step.status !== "skipped"}
                       disabled={skip.isPending || !current}
                       onChange={(event) => toggle(step.id, event.target.checked)}
                     />
                     Include<span className="hidden"> {step.name}</span>
                   </label>
-                ) : (
-                  "Always"
                 )}
               </td>
             </tr>
@@ -101,52 +183,164 @@ export function Plan() {
         </tbody>
       </table>
       {skip.error && <Problem title="The step was not changed" error={skip.error} />}
-
-      <section className="signoff" aria-labelledby="approve">
-        <h2 id="approve">Approve</h2>
-        <dl>
-          <dt>Model calls</dt>
-          <dd>
-            {expected_calls} if no text needs a second try. The run pauses at {max_calls}.
-          </dd>
-          <dt>Answered by</dt>
-          <dd>
-            {plan.data.simulated
-              ? "The offline demo. No model is called and nothing leaves this server."
-              : plan.data.provider}
-          </dd>
-          {plan.data.data_use_notice && (
-            <>
-              <dt>Your data</dt>
-              <dd>{plan.data.data_use_notice}</dd>
-            </>
-          )}
-          {campaign.content.length > 0 && (
-            <>
-              <dt>Existing texts</dt>
-              <dd>Each text gets a new version. The versions you have, edits too, are kept.</dd>
-            </>
-          )}
-        </dl>
-        {generate.error && <Problem title="The run did not start" error={generate.error} />}
-        {blocked && campaign.run ? (
-          <Notice title={`The last run is ${runLabel(campaign.run.status).toLowerCase()}`}>
-            It has to finish, or you <Link to={`/campaigns/${campaign.id}/content`}>cancel it</Link>, before
-            another one can start.
-          </Notice>
-        ) : (
-          <button
-            type="button"
-            className="primary"
-            disabled={generate.isPending || skip.isPending || !current}
-            onClick={() => generate.mutate(plan.data.revision)}
-          >
-            {generate.isPending
-              ? "Starting..."
-              : `Approve and generate (${count(expected_calls, "call")})`}
-          </button>
-        )}
-      </section>
+      {plan.data.up_to_date ? (
+        refused
+      ) : (
+        <Approval
+          campaign={campaign}
+          plan={plan.data}
+          refused={refused}
+          starting={generate.isPending}
+          ready={current && !generate.isPending && !skip.isPending}
+          onApprove={() => generate.mutate({ plan: plan.data, extent })}
+        />
+      )}
     </>
+  );
+}
+
+function canSkip(step: PlanStep): boolean {
+  return step.optional && ["runs", "taken_over", "skipped"].includes(step.status);
+}
+
+/** What a step does in this run, in words. */
+function Part({ step, dated }: { step: PlanStep; dated: boolean }) {
+  switch (step.status) {
+    case "runs":
+      return <p>Runs</p>;
+    case "taken_over":
+      return (
+        <p className="taken">
+          Taken over{step.edited && ", with your edits"}
+          {dated && step.taken_from && (
+            <span className="sub"> from {moment(step.taken_from.started_at)}</span>
+          )}
+        </p>
+      );
+    case "not_needed":
+      return "Not needed for this brief";
+    case "left_out":
+      return "Not part of this run";
+    case "skipped":
+      return null;
+  }
+}
+
+/** What happens to the texts. */
+function Outcome({ plan }: { plan: PlanData }) {
+  const titles = (change: PlanData["deliverables"][number]["change"]) =>
+    capital(
+      list(plan.deliverables.filter((t) => t.change === change).map((t) => t.title.toLowerCase())),
+    );
+  if (plan.up_to_date) {
+    return (
+      <Notice title="Nothing to write">
+        Every text fits the brief and the steps you chose. You can still have one text or
+        everything written again.
+      </Notice>
+    );
+  }
+  if (plan.deliverables.every((text) => text.change === "kept")) {
+    return (
+      <p className="lead">
+        Every text fits the brief. This run only brings the checks and the report up to date.
+      </p>
+    );
+  }
+  const rows: [string, string, ReactNode][] = [
+    ["Writes", titles("written"), null],
+    ["Brings back", titles("returns"), ". An earlier version fits the brief again."],
+    ["Keeps", titles("kept"), null],
+  ];
+  return (
+    <dl className="outcome">
+      {rows
+        .filter(([, texts]) => texts !== "")
+        .map(([label, texts, note]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {texts}
+              {note}
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function Approval({
+  campaign,
+  plan,
+  refused,
+  starting,
+  ready,
+  onApprove,
+}: {
+  campaign: Campaign;
+  plan: PlanData;
+  /** Why the last try did not start. */
+  refused: ReactNode;
+  starting: boolean;
+  ready: boolean;
+  onApprove: () => void;
+}) {
+  const { expected_calls, all_calls, max_calls } = plan;
+  const replaced = plan.deliverables.filter((text) => text.change === "written" && text.edited);
+  return (
+    <section className="signoff" aria-labelledby="approve">
+      <h2 id="approve">Approve</h2>
+      <dl>
+        <dt>Model calls</dt>
+        <dd>
+          {expected_calls === 0 ? (
+            "None"
+          ) : (
+            <>
+              {expected_calls}
+              {expected_calls < all_calls && ` of ${all_calls}`} if no text needs a second try. The
+              run pauses at {max_calls}.
+            </>
+          )}
+        </dd>
+        <dt>Answered by</dt>
+        <dd>
+          {plan.simulated
+            ? "The offline demo. No model is called and nothing leaves this server."
+            : plan.provider}
+        </dd>
+        {plan.data_use_notice && (
+          <>
+            <dt>Your data</dt>
+            <dd>{plan.data_use_notice}</dd>
+          </>
+        )}
+        {campaign.content.length > 0 && (
+          <>
+            <dt>Existing texts</dt>
+            <dd>
+              A text that is written gets a new version. The versions you have, edits too, are kept.
+              {replaced.length > 0 &&
+                ` The new version of the ${list(replaced.map((t) => t.title.toLowerCase()))} will not have your edits.`}
+            </dd>
+          </>
+        )}
+      </dl>
+      {refused}
+      {blocksNewRun(campaign.run) && campaign.run ? (
+        <Notice title={`The last run is ${runLabel(campaign.run.status).toLowerCase()}`}>
+          It has to finish, or you <Link to={`/campaigns/${campaign.id}/content`}>cancel it</Link>, before
+          another one can start.
+        </Notice>
+      ) : (
+        <button type="button" className="primary" disabled={!ready} onClick={onApprove}>
+          {starting
+            ? "Starting..."
+            : expected_calls === 0
+              ? "Approve and bring back"
+              : `Approve and generate (${count(expected_calls, "call")})`}
+        </button>
+      )}
+    </section>
   );
 }

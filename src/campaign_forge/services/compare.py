@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any, Literal
 
-#: Values that code computes from the others.
-_COMPUTED = frozenset({"warnings", "left_out", "week"})
+from ..agents.fields import COMPUTED_FIELDS
+
 _WORD_RE = re.compile(r"\S+\s*|\s+")
 
 
@@ -61,7 +61,7 @@ def _fields(old: Any, new: Any, path: str) -> Iterator[tuple[str, Any, Any]]:
     if isinstance(old, Mapping) or isinstance(new, Mapping):
         old, new = old or {}, new or {}
         for name in dict.fromkeys([*new, *old]):
-            if name not in _COMPUTED:
+            if name not in COMPUTED_FIELDS:
                 place = f"{path}.{name}" if path else str(name)
                 yield from _fields(old.get(name), new.get(name), place)
     elif isinstance(old, list) or isinstance(new, list):

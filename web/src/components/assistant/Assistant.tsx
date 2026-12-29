@@ -11,8 +11,9 @@ import {
 import { useMatch } from "react-router";
 import { type Assistant as Conversation, type Campaign, type Turn, api } from "../../api/client";
 import { keys, useAssistant } from "../../api/queries";
+import { overLimit } from "../../lib/limits";
 import { count, duration, list } from "../../lib/text";
-import { Confirm, Field, Loading, Notice, Problem, State, Tag, overLimit } from "../ui";
+import { Confirm, Field, Loading, Notice, Problem, State, Tag } from "../ui";
 import { ProposalCard } from "./Proposal";
 import "./assistant.css";
 
@@ -73,7 +74,7 @@ export function Assistant({
   const forget = () => act.mutate(() => api.forgetConversation(campaign.id));
 
   const blocked =
-    working || act.isPending || !question.trim() || overLimit(question, LIMIT) !== undefined;
+    working || act.isPending || !question.trim() || overLimit(question, { max: LIMIT, per: "text" }) !== undefined;
   const send = (event: SubmitEvent | KeyboardEvent) => {
     event.preventDefault();
     if (blocked) return;

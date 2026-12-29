@@ -1,7 +1,7 @@
 import { type Page, expect } from "@playwright/test";
 import { signIn } from "./page";
 
-export const subjects = (page: Page) => page.getByLabel("Subject line");
+export const subjects = (page: Page) => page.getByLabel("Subject line", { exact: true });
 
 /** Generates an email campaign with the demo and opens its emails. */
 export async function openEmails(page: Page) {

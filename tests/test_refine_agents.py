@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -10,10 +11,12 @@ import pytest
 
 from campaign_forge.agents.fields import content_fields
 from campaign_forge.agents.library.options import WRITERS, OptionWriterAgent
+from campaign_forge.agents.library.refine import FACTS_RULE
 from campaign_forge.agents.parts import PartEdit, part_at, parts_of, without_computed
 from campaign_forge.agents.schemas import ADS_KIND, BRIEF_KIND, EMAIL_KIND, MODELS_BY_KIND
 from campaign_forge.config import Settings
 from campaign_forge.core import AgentOutput
+from campaign_forge.core.agent import visible
 from campaign_forge.core.context import RunContext
 from campaign_forge.domain import BRAND_KIND, Artifact, BrandProfile, ProducedBy
 from campaign_forge.domain.refine import (
@@ -27,9 +30,13 @@ from campaign_forge.domain.refine import (
 from campaign_forge.evaluation.offline import RESPONDERS, offline_responder
 from campaign_forge.exceptions import OutputParsingError
 from campaign_forge.models import CampaignBrief
+from campaign_forge.orchestration.edits import edited_artifact
 from campaign_forge.providers import FakeProvider
 from campaign_forge.providers.base import CompletionRequest
 from campaign_forge.providers.router import ProviderRouter
+from campaign_forge.services.limits import text_limits
+
+from .test_reuse import MARKED, NOT_READ
 
 Answer = Callable[[CompletionRequest], str]
 BRIEF = CampaignBrief(
@@ -315,12 +322,84 @@ def test_the_option_writer_works_as_the_writer_of_the_text() -> None:
     _, requests = _options(
         draft, "variants.0.headline", [["A", "B"]], wish="More playful", brand=_brand("cheap")
     )
-    system, user = (m.content for m in requests[0].messages)
-    assert WRITERS[ADS_KIND].role in system
+    user = requests[0].messages[1].content
     assert "Platform limits:" in user
     assert "never use its banned terms" in user
     assert "The user says what they should be like:\nMore playful" in user
     assert part_at(draft.data, "variants.0.headline") in user
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_request_repeats_every_rule_of_the_writer(kind: str) -> None:
+    """A rule that a writer gets for a new text must hold for a change of it, too."""
+    draft, brand = _draft(kind), _brand("cheap")
+    part = next(iter(parts_of(kind, draft.data)))
+    given = {
+        "brief": _artifact(BRIEF_KIND, BRIEF),
+        "copy": _draft("content.core_copy@1"),
+        "brand": brand,
+    }
+    writer = WRITERS[kind]()
+    given = visible(writer.spec, given)
+    rules = writer.request(given)
+    good = json.dumps({"item": PartEdit(kind, draft.data, part).old})
+    _, changed = _change(draft, part, lambda _: good, **given)
+    _, whole = _change(draft, "", lambda _: json.dumps(without_computed(draft.data)), **given)
+    _, options = _options(draft, part, [[_other(draft, part)]], **given)
+    for requests in (changed, whole, options):
+        system, user = (m.content for m in requests[0].messages)
+        assert writer.role in system
+        assert user.startswith(rules)
+        assert FACTS_RULE in user
+
+
+def _other(draft: Artifact, part: str) -> Any:
+    """What the offline demo offers for this part."""
+    request = OptionRequest(item_id="itm-1", version=1, part=part, kind=draft.kind, data=draft.data)
+    output, _ = _run(
+        OptionWriterAgent(), {"request": _artifact(OPTION_REQUEST_KIND, request)}, offline_responder
+    )
+    return output.artifact.as_model(TextOptions).options[0]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_request_shows_only_what_the_writer_reads_of_the_brief(kind: str) -> None:
+    draft = _draft(kind)
+    part = next(iter(parts_of(kind, draft.data)))
+    inputs = {
+        "brief": _artifact(BRIEF_KIND, CampaignBrief(**MARKED)),
+        "copy": _draft("content.core_copy@1"),
+    }
+    request = OptionRequest(item_id="itm-1", version=1, part=part, kind=kind, data=draft.data)
+    options = {**inputs, "request": _artifact(OPTION_REQUEST_KIND, request)}
+    change = TextChange(item_id="itm-1", version=1, part=part, instruction="Shorter")
+    changed = {**inputs, "previous_draft": draft, CHANGE_INPUT: _artifact(CHANGE_KIND, change)}
+    writer = WRITERS[kind]
+    for agent, given in ((OptionWriterAgent, options), (writer, changed)):
+        _, requests = _run(agent(), visible(agent.spec, given), offline_responder)
+        prompt = "\n".join(m.content for m in requests[0].messages)
+        read = {n for n, v in MARKED.items() if (v if isinstance(v, str) else v[0]) in prompt}
+        assert read == set(MARKED) - NOT_READ.get(writer.spec.id, set()), agent.spec.id
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_part_has_the_limits_that_the_editor_shows(kind: str) -> None:
+    draft, limits = _draft(kind), text_limits(kind)
+    by_case = {place for case in limits.cases for place in case.limits}
+    tried = 0
+    for part in parts_of(kind, draft.data):
+        place = re.sub(r"\.\d+(?=\.|$)", "[]", part)
+        rule = limits.fields.get(place)
+        if rule is None or rule.type != "text" or rule.max is None or place in by_case:
+            continue
+        edit = PartEdit(kind, draft.data, part)
+        words = "word " * rule.max
+        text = edit.put(words[: rule.max - 1] + "x").model_dump(mode="json")
+        assert edited_artifact(draft, text).data == text  # a person may write it, too
+        with pytest.raises(ValueError, match="at most"):
+            edit.put(words[: rule.max] + "x")
+        tried += 1
+    assert tried
 
 
 def test_the_option_writer_reads_what_any_writer_reads() -> None:

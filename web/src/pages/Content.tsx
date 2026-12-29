@@ -1,35 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import {
-  ApiError,
-  type Campaign,
-  type Content,
-  type ContentSummary,
-  api,
-  isConflict,
-} from "../api/client";
+import { type Campaign, type Content, type ContentSummary, type Note, api } from "../api/client";
 import { keys, useComparison, useContent, useVersions } from "../api/queries";
 import { ComparePicker, CompareView } from "../components/CompareView";
-import { EmailEditor } from "../components/EmailEditor";
+import { type Draft, Editor } from "../components/editor/Editor";
+import { focusOn } from "../components/editor/form";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
 import { Refine } from "../components/refine/Refine";
-import { Confirm, Field, Loading, Notice, Problem, Tag, focusProblem } from "../components/ui";
+import { Loading, Notice, Problem, Tag } from "../components/ui";
 import { Versions } from "../components/Versions";
-import {
-  type EmailSequence,
-  type Problems,
-  findProblems,
-  readProblems,
-  withoutProblem,
-} from "../lib/emails";
-import { count, fieldLabel, moment, originLabel } from "../lib/text";
+import { useCheck } from "../lib/check";
+import { FORMS, placeLabel } from "../lib/forms";
 import { useCurrentCampaign } from "./Campaign";
-
-/** The kind that has an editor. */
-const EDITABLE = "content.email_sequence@1";
-const NOTE_LIMIT = 500;
 
 export function ContentPage() {
   const campaign = useCurrentCampaign();
@@ -45,12 +29,6 @@ export function ContentPage() {
     );
   }
   return <Workspace key={item.id} campaign={campaign} item={item} />;
-}
-
-/** A changed text that is not saved yet, and the version it started from. */
-interface Draft {
-  base: number;
-  data: EmailSequence;
 }
 
 function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummary }) {
@@ -77,7 +55,16 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
 
   // The newest version is for editing. While a draft of an older one is open, it is for reading.
   const reading = version !== null && (version !== newest || outrun);
-  const editing = item.kind === EDITABLE && !reading;
+  const form = reading ? undefined : FORMS[item.kind];
+  const label = (place: string) => placeLabel(item.kind, place);
+  const [heard, hear] = useState("");
+  const check = useCheck(
+    campaign.id,
+    form && content.data,
+    form && draft ? draft.data : null,
+    (notes: Note[]) =>
+      hear(`To check: ${notes.map((note) => `${label(note.path)}: ${note.quote}`).join("; ")}`),
+  );
 
   let text = <Loading what="the text" />;
   if (content.error) {
@@ -89,13 +76,15 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       />
     );
   } else if (content.data) {
-    text = editing ? (
-      <EmailWorkspace
-        campaign={campaign.id}
+    text = form ? (
+      <Editor
+        campaign={campaign}
         item={item}
+        parts={form}
         saved={content.data}
         draft={draft}
         setDraft={setDraft}
+        check={check}
         store={store}
         tell={tell}
       />
@@ -134,9 +123,6 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           aria-busy={content.isPlaceholderData}
           dangerouslySetInnerHTML={{ __html: content.data.html }}
         />
-        {item.kind !== EDITABLE && version === null && (
-          <p className="hint">Only emails can be edited here so far.</p>
-        )}
       </>
     );
   }
@@ -163,6 +149,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               blocked={draft !== null}
               store={store}
               tell={tell}
+              label={label}
             />
           )}
           {compared === null ? (
@@ -170,7 +157,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           ) : (
             <Compare
               campaign={campaign.id}
-              item={item.id}
+              item={item}
               old={compared}
               newer={shown}
               versions={versions.data ?? []}
@@ -181,7 +168,21 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           )}
         </div>
         <div className="aside">
-          {compared === null && content.data && <Notes notes={content.data.notes} />}
+          {compared === null &&
+            content.data &&
+            (form ? (
+              <>
+                <p className="hidden" role="status">
+                  {heard}
+                </p>
+                <Notes notes={check.notes} label={label} open={focusOn} />
+                {check.failed && (
+                  <p role="status">What to check is not up to date. {check.failed}</p>
+                )}
+              </>
+            ) : (
+              <Notes notes={content.data.notes} label={label} />
+            ))}
           {versions.data && <Versions versions={versions.data} shown={shown} />}
           {versions.error && (
             <Problem
@@ -257,13 +258,13 @@ function Compare({
   onChange,
 }: {
   campaign: string;
-  item: string;
+  item: ContentSummary;
   old: number;
   newer: number;
   versions: Content["version"][];
   onChange: (old: number, newer: number) => void;
 }) {
-  const comparison = useComparison(campaign, item, old, newer);
+  const comparison = useComparison(campaign, item.id, old, newer);
   return (
     <section className="comparison" aria-labelledby="compare">
       <div className="heading">
@@ -279,175 +280,7 @@ function Compare({
           retry={() => void comparison.refetch()}
         />
       )}
-      {comparison.data && <CompareView comparison={comparison.data} />}
+      {comparison.data && <CompareView kind={item.kind} comparison={comparison.data} />}
     </section>
-  );
-}
-
-function EmailWorkspace({
-  campaign,
-  item,
-  saved,
-  draft,
-  setDraft,
-  store,
-  tell,
-}: {
-  campaign: string;
-  item: ContentSummary;
-  saved: Content;
-  draft: Draft | null;
-  setDraft: (draft: Draft | null | ((current: Draft | null) => Draft | null)) => void;
-  store: (content: Content) => void;
-  tell: (news: string) => void;
-}) {
-  const client = useQueryClient();
-  const form = useRef<HTMLFormElement>(null);
-  const [note, setNote] = useState("");
-  const [refused, setRefused] = useState<Problems>({});
-  const [dropping, setDropping] = useState(false);
-  // The contract of this kind, which the server checked when it stored the text.
-  const data = draft?.data ?? (saved.data as EmailSequence);
-  const newest = item.version;
-  const outrun = draft !== null && draft.base < newest;
-  const found = draft ? findProblems(draft.data, saved.limits) : {};
-  const problems = { ...refused, ...found };
-
-  const save = useMutation({
-    mutationFn: ({ base, data }: Draft) =>
-      api.edit(campaign, item.id, { base_version: base, data, note: note.trim() }),
-    onSuccess: (content, sent) => {
-      store(content);
-      tell(`Saved as version ${content.version.number}.`);
-      setNote("");
-      setRefused({});
-      // What was typed while the request was on its way is a change to the new version.
-      setDraft((current) =>
-        current && current.data !== sent.data
-          ? { base: content.version.number, data: current.data }
-          : null,
-      );
-    },
-    onError: (error) => {
-      if (isConflict(error)) void client.invalidateQueries({ queryKey: keys.campaign(campaign) });
-      else if (error instanceof ApiError) setRefused(readProblems(error.details));
-    },
-  });
-
-  useEffect(() => {
-    if (save.isError) focusProblem(form.current);
-  }, [save.isError]);
-
-  const submit = (base: number) => {
-    if (!draft || save.isPending) return;
-    if (Object.keys(found).length > 0 || note.length > NOTE_LIMIT) focusProblem(form.current);
-    else save.mutate({ base, data: draft.data });
-  };
-  const shortcut = (event: KeyboardEvent) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      if (!outrun) submit(newest);
-    }
-  };
-  const drop = () => {
-    setDropping(false);
-    setDraft(null);
-    setRefused({});
-    save.reset();
-    tell("Your changes are dropped.");
-  };
-
-  const places = Object.keys(problems);
-  return (
-    <form
-      ref={form}
-      onKeyDown={shortcut}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!outrun) submit(newest);
-      }}
-      noValidate
-    >
-      <p className="hint">
-        Version {saved.version.number}. {originLabel(saved.version)}, {moment(saved.version.created_at)}.
-      </p>
-      {outrun && (
-        <Notice
-          kind="error"
-          title={`Version ${newest} was saved after you started`}
-          actions={
-            <>
-              <button type="button" disabled={save.isPending} onClick={() => submit(newest)}>
-                Save mine as version {newest + 1}
-              </button>
-              <button type="button" onClick={() => setDropping(true)}>
-                Drop mine
-              </button>
-              <Link to={`?version=${newest}`}>Read version {newest}</Link>
-            </>
-          }
-        >
-          You changed version {draft.base}. If you save yours, version {newest} stays in the list of
-          versions.
-        </Notice>
-      )}
-      {save.error && !isConflict(save.error) && (
-        <Notice kind="error" title="The text was not saved">
-          {save.error.message}
-        </Notice>
-      )}
-      <EmailEditor
-        value={data}
-        limits={saved.limits}
-        problems={problems}
-        onChange={(value, place) => {
-          setRefused((current) => withoutProblem(current, place));
-          tell("");
-          // The version on the page: a newer one may be known already, but not loaded yet.
-          const base = draft?.base ?? saved.version.number;
-          const undone = base === newest && JSON.stringify(value) === JSON.stringify(saved.data);
-          setDraft(undone ? null : { base, data: value });
-        }}
-      />
-      {draft && (
-        <div className="savebar" role="region" aria-label="Unsaved changes">
-          {places.length > 0 && (
-            <div className="error">
-              {count(places.length, "field needs", "fields need")} a change:{" "}
-              {places
-                .map((place) => (place ? fieldLabel(place) : problems[place]))
-                .slice(0, 3)
-                .join("; ")}
-              {places.length > 3 && "; ..."}
-            </div>
-          )}
-          <Field
-            label="What did you change? (optional)"
-            value={note}
-            onText={setNote}
-            max={NOTE_LIMIT}
-          />
-          <div className="actions">
-            <button type="submit" className="primary" disabled={save.isPending || outrun}>
-              {save.isPending ? "Saving..." : `Save as version ${newest + 1}`}
-            </button>
-            <button type="button" disabled={save.isPending} onClick={() => setDropping(true)}>
-              Drop changes
-            </button>
-          </div>
-        </div>
-      )}
-      {dropping && (
-        <Confirm
-          title="Drop your changes?"
-          confirm="Drop them"
-          cancel="Keep editing"
-          onCancel={() => setDropping(false)}
-          onConfirm={drop}
-        >
-          The text goes back to version {newest}.
-        </Confirm>
-      )}
-    </form>
   );
 }

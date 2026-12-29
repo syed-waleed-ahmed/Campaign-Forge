@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign, OptionsOffer, Refinable, Run } from "../../api/client";
 import { createQueryClient } from "../../api/queries";
+import { placeLabel } from "../../lib/forms";
 import { Refine } from "./Refine";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -102,6 +103,7 @@ function show(props: { campaign?: Campaign; blocked?: boolean } = {}) {
           blocked={props.blocked ?? false}
           store={store}
           tell={tell}
+          label={(place) => placeLabel(ITEM.kind, place)}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -132,7 +134,7 @@ it("asks for a change of one field and says what it costs", async () => {
   expect(screen.queryByRole("button", { name: "Show 3 options" })).toBeNull();
 
   await user.selectOptions(part, "Email 2: Second");
-  await user.selectOptions(screen.getByLabelText("Field"), "Subject");
+  await user.selectOptions(screen.getByLabelText("Field"), "Subject line");
   screen.getByText(/The rest stays word for word\./);
   await user.type(screen.getByLabelText("What should be different?"), " Shorter ");
   answers[`POST ${AT}/refine`] = [202, run({ status: "running", running: true })];
@@ -148,7 +150,7 @@ it("asks for a change of one field and says what it costs", async () => {
 it("needs words for a change, but not for options", async () => {
   const { user } = show();
   await user.click(screen.getByRole("button", { name: "Ask for a change" }));
-  await user.selectOptions(await screen.findByLabelText("Part"), "Name: Launch");
+  await user.selectOptions(await screen.findByLabelText("Part"), "Name of the sequence: Launch");
   await user.click(screen.getByRole("button", { name: "Write a new version" }));
   screen.getByText("Write what should be different.");
   expect(sent).toEqual({});
@@ -171,7 +173,7 @@ it("shows the options as text, with what was left out, and takes one", async () 
   answers[`GET ${AT}/refine`] = [200, { ...ABOUT, offers: [OFFER] }];
   answers[`POST ${AT}/options/opt-1/pick`] = [201, { version: { number: 3 } }];
   const { user, tell, store } = show();
-  const offer = await screen.findByRole("region", { name: "Options for email 2, subject" });
+  const offer = await screen.findByRole("region", { name: "Options for email 2, subject line" });
   within(offer).getByText("<b>One</b>");
   within(offer).getByText(
     "3 more options were left out: 1 was the same as another text here and " +

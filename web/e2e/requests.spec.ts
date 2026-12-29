@@ -17,11 +17,11 @@ test("one email is changed on request, and the others stay as they are", async (
   await openEmails(page);
   const before = await values(page);
   await page.getByRole("button", { name: "Ask for a change" }).click();
-  await expect(page.getByLabel("Part")).toBeFocused();
+  await expect(page.getByLabel("Part", { exact: true })).toBeFocused();
   await expect(page.getByText(/^1 model call\./)).toBeVisible();
   await check(page);
-  await page.getByLabel("Part").selectOption({ index: 3 });
-  await expect(page.getByLabel("Part").locator("option:checked")).toHaveText(/^Email 2: /);
+  await page.getByLabel("Part", { exact: true }).selectOption({ index: 3 });
+  await expect(page.getByLabel("Part", { exact: true }).locator("option:checked")).toHaveText(/^Email 2: /);
   await page.getByLabel("What should be different?").fill("Shorter, mention the 2-year warranty");
   server.hold();
   await page.getByRole("button", { name: "Write a new version" }).click();
@@ -53,10 +53,10 @@ test("a subject line is picked from options", async ({ page }) => {
   const first = await subjects(page).first().inputValue();
   await page.getByRole("button", { name: "Ask for a change" }).focus();
   await page.keyboard.press("Enter");
-  await page.getByLabel("Part").selectOption({ index: 2 });
-  await page.getByLabel("Field").selectOption({ label: "Subject" });
+  await page.getByLabel("Part", { exact: true }).selectOption({ index: 2 });
+  await page.getByLabel("Field", { exact: true }).selectOption({ label: "Subject line" });
   await page.getByRole("button", { name: "Show 3 options" }).click();
-  const offer = page.getByRole("region", { name: "Options for email 1, subject" });
+  const offer = page.getByRole("region", { name: "Options for email 1, subject line" });
   await expect(offer.getByRole("button", { name: /^Use option/ })).toHaveCount(3);
   await expect(offer).toContainText(first);
   await expect(saved(page, 2)).toBeHidden();
@@ -78,7 +78,7 @@ test("a subject line is picked from options", async ({ page }) => {
 test("a change does not replace an edit that was made meanwhile", async ({ page, server }) => {
   await openEmails(page);
   await page.getByRole("button", { name: "Ask for a change" }).click();
-  await page.getByLabel("Part").selectOption({ index: 3 });
+  await page.getByLabel("Part", { exact: true }).selectOption({ index: 3 });
   await page.getByLabel("What should be different?").fill("Shorter");
   server.hold();
   await page.getByRole("button", { name: "Write a new version" }).click();

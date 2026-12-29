@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from .fields import WRITTEN_BY_CODE, banned_problem, content_text
+from .fields import COMPUTED_FIELDS, WRITTEN_BY_CODE, banned_problem, content_text
 from .schemas import (
     ADS_KIND,
     LANDING_KIND,
@@ -31,10 +31,8 @@ _FIXED: dict[str, frozenset[str]] = {
     REPURPOSED_KIND: frozenset({"format"}),
     LANDING_KIND: frozenset({"kind"}),
 }
-#: Values that code works out from the rest.
-_COMPUTED = frozenset({"warnings", "left_out", "week", "word_count"})
 #: Settings that are no text of their own. They change with the item they belong to.
-_SETTINGS = WRITTEN_BY_CODE | _COMPUTED | {"aspect_ratio"}
+_SETTINGS = WRITTEN_BY_CODE | COMPUTED_FIELDS | {"aspect_ratio"}
 
 
 class BannedTermError(ValueError):
@@ -81,7 +79,7 @@ def part_at(data: Any, part: str) -> Any:
 def without_computed(value: Any) -> Any:
     """``value`` without what code works out: what a writer writes, and what a model is shown."""
     if isinstance(value, Mapping):
-        return {k: without_computed(v) for k, v in value.items() if k not in _COMPUTED}
+        return {k: without_computed(v) for k, v in value.items() if k not in COMPUTED_FIELDS}
     if isinstance(value, list):
         return [without_computed(item) for item in value]
     return value

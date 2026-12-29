@@ -4,8 +4,9 @@ import { Link } from "react-router";
 import { type Campaign, type Content, type ContentSummary, api } from "../../api/client";
 import { useRefinable, useSession, useStoreCampaign } from "../../api/queries";
 import { RunPanel } from "../../pages/ContentList";
+import { overLimit } from "../../lib/limits";
 import { groupParts } from "../../lib/parts";
-import { blocksNewRun, count, fieldLabel } from "../../lib/text";
+import { blocksNewRun, capital, count } from "../../lib/text";
 import { Field, Notice, Problem, State, focusProblem } from "../ui";
 import { Offer } from "./Offers";
 import "./refine.css";
@@ -25,7 +26,7 @@ export function Refine({
   blocked,
   store,
   tell,
-  label = fieldLabel,
+  label,
 }: {
   campaign: Campaign;
   item: ContentSummary;
@@ -36,7 +37,7 @@ export function Refine({
   store: (content: Content) => void;
   tell: (news: string) => void;
   /** How the places in this text are called. */
-  label?: (place: string) => string;
+  label: (place: string) => string;
 }) {
   const { run } = campaign;
   const [open, setOpen] = useState(false);
@@ -93,8 +94,7 @@ export function Refine({
         <Offer
           key={offer.id}
           campaign={campaign.id}
-          item={item.id}
-          newest={item.version}
+          item={item}
           offer={offer}
           label={label}
           blocked={blocked}
@@ -221,7 +221,8 @@ function Form({
   const { run } = campaign;
   // A generation that failed can still go on. The server keeps it from being replaced.
   const waiting = blocksNewRun(run) || (run !== null && run.can_resume && !run.change);
-  const stopped = blocked || waiting || start.isPending || instruction.length > LIMIT;
+  const tooLong = overLimit(instruction, { max: LIMIT, per: "text" }) !== undefined;
+  const stopped = blocked || waiting || start.isPending || tooLong;
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (stopped) return;
@@ -265,7 +266,7 @@ function Form({
               <option value="">All of it</option>
               {choice.fields.map((path) => (
                 <option key={path} value={path}>
-                  {fieldLabel(path.slice(choice.path.length + 1))}
+                  {capital(label(path).slice(label(choice.path).length + 2))}
                 </option>
               ))}
             </select>

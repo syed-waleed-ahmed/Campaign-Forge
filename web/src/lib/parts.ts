@@ -1,3 +1,5 @@
+import { at } from "./places";
+
 /** A part of a text that can be changed alone. */
 export interface Part {
   /** Its place in the data, such as `emails.1`. */
@@ -12,23 +14,13 @@ export interface Part {
 const NAMES = ["subject", "headline", "title", "name", "question", "caption", "text", "content"];
 const START_LENGTH = 48;
 
-/** The value at a place such as `emails.1.subject`. The whole data for an empty one. */
-export function valueAt(data: unknown, path: string): unknown {
-  let value = data;
-  for (const step of path ? path.split(".") : []) {
-    if (typeof value !== "object" || value === null) return undefined;
-    value = (value as Record<string, unknown>)[step];
-  }
-  return value;
-}
-
 /** The parts that the server names, with the fields of an item below the item. */
 export function groupParts(paths: string[], data: unknown): Part[] {
   const parts: Part[] = [];
   for (const path of paths) {
     const item = parts.find((part) => path.startsWith(`${part.path}.`));
     if (item) item.fields.push(path);
-    else parts.push({ path, start: startOf(valueAt(data, path)), fields: [] });
+    else parts.push({ path, start: startOf(at(data, path)), fields: [] });
   }
   return parts;
 }

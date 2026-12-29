@@ -52,13 +52,19 @@ class AgentLimits(BaseModel):
 
 
 class InputSpec(BaseModel):
-    """One named input an agent consumes."""
+    """One named input an agent consumes.
+
+    ``fields`` names the top-level fields of the input that the agent reads. The engine
+    passes no others on, and a result stays valid while the declared ones are the same
+    (ADR-051). ``None``: all of them, which is always right and never saves a call.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     name: _Identifier
     kind: _ArtifactKind
     required: bool = True
+    fields: tuple[str, ...] | None = None
 
 
 class AgentSpec(BaseModel):
@@ -94,17 +100,45 @@ class AgentSpec(BaseModel):
         return tuple(item for item in self.inputs if item.required)
 
 
+def visible(
+    spec: AgentSpec, inputs: Mapping[str, Artifact], *, within: AgentSpec | None = None
+) -> dict[str, Artifact]:
+    """Those of ``inputs`` that ``spec`` takes, each with only the fields it declares.
+
+    ``within`` is the agent whose work a critic judges. A critic that declares its fields
+    sees only those that this agent read too: a text cannot be measured against a part of
+    the brief that its writer never got.
+    """
+    limits = {item.name: item.fields for item in within.inputs} if within else {}
+    seen: dict[str, Artifact] = {}
+    for item in spec.inputs:
+        if item.name not in inputs:
+            continue
+        artifact = inputs[item.name]
+        if item.fields is not None:
+            limit = limits.get(item.name)
+            names = [name for name in item.fields if limit is None or name in limit]
+            data = {name: artifact.data[name] for name in names if name in artifact.data}
+            artifact = artifact.model_copy(update={"data": data})
+        seen[item.name] = artifact
+    return seen
+
+
 class AgentOutput(BaseModel):
     """What an agent returns: one artifact plus concise, user-facing status notes.
 
     ``notes`` summarise decisions ("2 claims downgraded to assumptions"). They are
     not private reasoning and must never contain chain-of-thought.
+
+    ``complete`` is false when parts of the answer had to be left out. The result is used,
+    but the next run of the campaign asks for it again.
     """
 
     model_config = ConfigDict(frozen=True)
 
     artifact: Artifact
     notes: tuple[str, ...] = ()
+    complete: bool = True
 
 
 @runtime_checkable

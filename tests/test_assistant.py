@@ -44,6 +44,7 @@ from campaign_forge.services.assistant_context import (
     unknown_numbers,
 )
 from campaign_forge.services.campaigns import CampaignView
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database
 
 ME = Scope.local()
@@ -277,16 +278,18 @@ def test_a_change_of_a_text_runs_like_one_asked_for_by_hand(
     assert new.artifact.data["emails"][1] != old.artifact.data["emails"][1]
 
 
-def test_generating_says_what_it_writes_and_costs(platform: Platform, view: CampaignView) -> None:
+def test_writing_one_text_again_writes_only_that_text(platform: Platform) -> None:
+    view = _generated(platform, "ecommerce-campaign")
     _script(platform, {"action": "generate_text", "text": "email", "part": None})
     (proposal,) = _ask(platform, view, "Write the emails again").proposals
-    plan = platform.campaigns.plan(ME, view.campaign.id)
     change = proposal.proposal.change
     assert change.kind == "generate_text"
-    assert change.writes == tuple(d.title for d in plan.deliverables)
-    assert change.expected_calls == plan.expected_calls
+    assert (change.writes, change.expected_calls) == (("Email sequence",), 1)
+    assert platform.campaigns.plan(ME, view.campaign.id, fresh=True).expected_calls > 5
     _apply(platform, view, proposal)
     now = _now(platform, view)
+    written = {c.item.name for c in now.content if c.newest == 2}
+    assert written == {"email"}
     assert now.run is not None and view.run is not None
     assert now.run.run.run_id != view.run.run.run_id
     assert now.run.record is not None and now.run.record.llm_calls == change.expected_calls
@@ -349,7 +352,7 @@ def test_a_text_that_the_plan_leaves_out_is_not_proposed(platform: Platform) -> 
     )
     _script(platform, {"action": "generate_text", "text": "email"})
     asked = _ask(platform, view)
-    assert asked.proposals == () and "leaves this text out" in asked.turn.refused[0]
+    assert asked.proposals == () and "does not write this text now" in asked.turn.refused[0]
 
 
 def test_equal_proposals_count_once_and_too_many_are_left_out(
@@ -421,13 +424,25 @@ def test_generating_is_refused_when_the_plan_costs_something_else(platform: Plat
     view = _generated(platform, "ecommerce-campaign")
     _script(platform, {"action": "generate_text", "text": "email"})
     (proposal,) = _ask(platform, view).proposals
-    plan = platform.campaigns.plan(ME, view.campaign.id)
-    skip = next(step.id for step in plan.steps if step.optional and step.id != "email")
     platform.campaigns.update(
-        ME, view.campaign.id, revision=view.campaign.revision, skip_steps=(skip,)
+        ME,
+        view.campaign.id,
+        revision=view.campaign.revision,
+        brief=BRIEF.model_copy(update={"tone": "calm"}),
     )
     with pytest.raises(ConflictError, match="plan has changed"):
         _apply(platform, view, proposal)
+    (proposal,) = _ask(platform, view).proposals
+    change = proposal.proposal.change
+    # The core copy depends on the tone, and the emails are written from it. A critic reads
+    # the copy, so there is one more call than there are texts.
+    assert change.kind == "generate_text"
+    assert (change.writes, change.expected_calls) == (("Core copy", "Email sequence"), 3)
+    _apply(platform, view, proposal)
+    now = _now(platform, view)
+    assert {c.item.name for c in now.content if c.newest == 2} == {"copy", "email"}
+    assert now.run is not None and now.run.record is not None
+    assert now.run.record.llm_calls == 3
 
 
 def test_applying_needs_the_campaign_that_the_user_saw(
@@ -721,7 +736,7 @@ def test_an_answer_does_not_wait_for_a_generation_and_the_other_way_round(live: 
     view = _generated(live)
     go = _held(live)
     live.assistant.ask(ME, view.campaign.id, "Slow one")
-    live.campaigns.generate(ME, view.campaign.id, revision=view.campaign.revision)
+    live.campaigns.generate(ME, view.campaign.id, revision=view.campaign.revision, fresh=True)
     go.set()
     assert live.runs.wait(30) and live.assistant.runs.wait(30)
     now = _now(live, view)
@@ -750,12 +765,35 @@ def test_a_question_without_room_is_not_kept(tmp_path: Path) -> None:
         live.close()
 
 
-def test_a_question_that_was_open_when_the_server_stopped(tmp_path: Path) -> None:
+def test_an_answer_of_another_process_is_waited_for(tmp_path: Path) -> None:
+    first = _platform(tmp_path, background=True)
+    view = _generated(first)
+    go = _held(first)
+    first.assistant.ask(ME, view.campaign.id, "Who answers this?")
+    second = _platform(tmp_path, background=True)  # a second server on the same data
+    try:
+        assert _last(second, view).turn.state is TurnState.WORKING
+        with pytest.raises(ConflictError, match="being answered"):
+            second.assistant.ask(ME, view.campaign.id, "And this?")
+        go.set()
+        assert first.assistant.runs.wait(30)
+        assert _last(second, view).turn.state is TurnState.ANSWERED
+    finally:
+        go.set()
+        first.close()
+        second.close()
+
+
+def test_a_question_that_was_open_when_the_server_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     first = _platform(tmp_path, background=True)
     view = _generated(first)
     go = _held(first)
     first.assistant.ask(ME, view.campaign.id, "Will it survive?")
     second = _platform(tmp_path)  # as after a restart: the run is only in the first one
+    # The operating system ends the lock of a process that has died.
+    monkeypatch.setattr(RunLocks, "held", lambda self, run_id: False)
     try:
         asked = _last(second, view)
         assert asked.turn.state is TurnState.FAILED
@@ -837,9 +875,20 @@ def test_a_database_from_before_the_assistant_is_upgraded(tmp_path: Path) -> Non
         old = CampaignStore(database).create(
             ME, name="Old one", workflow="email-sequence", brief=BRIEF
         )
+        with database.write() as conn:
+            conn.execute(
+                "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
+                "status, settled, started_at) "
+                "VALUES ('run-old', 'local', 'local', ?, ?, 'completed', 1, ?)",
+                (old.id, BRIEF.digest(), old.created_at.isoformat()),
+            )
     platform = _platform(tmp_path)
     try:
         assert platform.campaigns.view(ME, old.id).campaign == old
+        store = CampaignStore(platform._database)
+        # A run from before is one that wrote the texts.
+        assert [run.run_id for run in store.runs(ME, old.id, one_text=False)] == ["run-old"]
+        assert store.runs(OTHER, old.id) == []
         platform.campaigns.generate(ME, old.id, revision=1)
         view = platform.campaigns.view(ME, old.id)
         assert _ask(platform, view).turn.state is TurnState.ANSWERED

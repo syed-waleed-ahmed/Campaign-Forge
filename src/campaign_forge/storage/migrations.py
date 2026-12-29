@@ -89,9 +89,27 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     Migration(
+        3,
+        "the brief of every run, and custom workflows",
+        (
+            # NULL for runs from before this change.
+            "ALTER TABLE campaign_runs ADD COLUMN brief_json TEXT",
+            """CREATE TABLE custom_workflows (
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                id TEXT NOT NULL,
+                definition_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (org_id, user_id, id)
+            )""",
+        ),
+    ),
+    Migration(
         6,
         "options for a part of a text, and the assistant's conversation",
         (
+            # 1: the run changed one text on request, so a later run takes no step from it.
+            "ALTER TABLE campaign_runs ADD COLUMN one_text INTEGER NOT NULL DEFAULT 0",
             """CREATE TABLE text_options (
                 id TEXT PRIMARY KEY,
                 org_id TEXT NOT NULL,

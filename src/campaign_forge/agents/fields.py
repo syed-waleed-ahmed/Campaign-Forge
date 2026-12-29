@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from typing import Annotated, Any
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Annotated, Any, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -13,9 +13,12 @@ from pydantic import (
     ValidationInfo,
     model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 from ..domain.brand import term_counts
 from ..parsing import LEAVE_OUT
+
+ItemT = TypeVar("ItemT", bound=BaseModel)
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
@@ -23,7 +26,11 @@ Long = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 # Texts with a limit of their own, because a page, a shop or a search engine cuts them off.
 ButtonText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
-SearchTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+#: A search result shows about this much of a title.
+SEARCH_TITLE_LENGTH = 60
+SearchTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SEARCH_TITLE_LENGTH)
+]
 PageTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=70)]
 Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 ProductTitle = Annotated[
@@ -33,6 +40,12 @@ MetaDescription = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
 ]
 Bullet = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+_T = TypeVar("_T")
+#: ``ByCode[int]``: a number that code fills. The schema that a model is asked for leaves such a
+#: field out (ADR-060).
+ByCode = SkipJsonSchema[_T]
 
 
 def clip(text: str, limit: int = 160) -> str:
@@ -97,9 +110,30 @@ def context_of(info: ValidationInfo) -> dict[str, Any]:
     return info.context if isinstance(info.context, dict) else {}
 
 
+def from_model(info: ValidationInfo) -> bool:
+    """Whether a model has just written this, and not a person or an artifact that is stored."""
+    return LEAVE_OUT in context_of(info)
+
+
 def may_leave_out(info: ValidationInfo) -> bool:
     """Whether a contract may drop items over a hard limit (no repair is left)."""
     return bool(context_of(info).get(LEAVE_OUT))
+
+
+class FieldProblems(ValueError):
+    """Rules that a contract checks for several fields at once, each problem with its field.
+
+    The message is for the model that repairs its answer. ``places`` are for the person who
+    edits the text: (the field below the one that was checked, what is wrong with it).
+    """
+
+    def __init__(self, message: str, places: Iterable[tuple[str, str]]) -> None:
+        super().__init__(message)
+        self.places = tuple(places)
+
+
+#: Values that code computes from the others. Nobody edits them, and a comparison skips them.
+COMPUTED_FIELDS = frozenset({"warnings", "left_out", "week", "share_percent", "word_count"})
 
 
 #: Data fields that hold values written by code (labels, numbers), not content.
@@ -148,23 +182,52 @@ def banned_in(item: BaseModel, info: ValidationInfo) -> str:
     )
 
 
+def banned_places(item: BaseModel, info: ValidationInfo, path: str = "") -> list[tuple[str, str]]:
+    """The fields of ``item`` that use a banned term, for :class:`FieldProblems`."""
+    banned = context_of(info).get(BANNED_TERMS) or ()
+    return [
+        (place, problem)
+        for place, text in content_fields(item.model_dump(mode="json"), path)
+        if (problem := banned_problem(text, banned))
+    ]
+
+
+def item_places(
+    name: str,
+    items: Sequence[ItemT],
+    info: ValidationInfo,
+    broken: Callable[[ItemT], Mapping[str, str]],
+) -> list[tuple[str, str]]:
+    """Where the items of the list ``name`` break a rule: what ``broken`` says of the fields of
+    one item, and the banned terms in it."""
+    places = []
+    for index, item in enumerate(items):
+        place = f"{name}.{index}"
+        places += [(f"{place}.{field}", problem) for field, problem in broken(item).items()]
+        places += banned_places(item, info, place)
+    return places
+
+
 class OnBrand(BaseModel):
     """A deliverable that is refused as a whole while it uses one of the brand's banned terms."""
 
     @model_validator(mode="after")
     def _no_banned_terms(self, info: ValidationInfo) -> OnBrand:
         if problem := banned_in(self, info):
-            raise ValueError(f"the text {problem}; the brand never does, so rewrite it without")
+            raise FieldProblems(
+                f"the text {problem}; the brand never does, so rewrite it without",
+                banned_places(self, info),
+            )
         return self
 
 
 def _written_by_code(value: Any, info: ValidationInfo) -> Any:
     """Ignore what a model puts in this field; keep what a stored artifact holds."""
-    return [] if LEAVE_OUT in context_of(info) else value
+    return [] if from_model(info) else value
 
 
 #: One line per item a contract left out, with the reason. Filled by code only.
-LeftOut = Annotated[list[str], BeforeValidator(_written_by_code)]
+LeftOut = Annotated[ByCode[list[str]], BeforeValidator(_written_by_code)]
 
 
 def left_out_markdown(items: list[str]) -> str:

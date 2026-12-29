@@ -363,7 +363,7 @@ def test_a_failed_generation_is_not_lost_to_a_change(platform: Platform) -> None
     """A change is a new run. It must not take the place of a campaign run that can go on."""
     view = _generated(platform)
     _answer(platform, lambda _: "no json")
-    platform.campaigns.generate(ME, view.campaign.id, revision=1)
+    platform.campaigns.generate(ME, view.campaign.id, revision=1, fresh=True)
     run = platform.campaigns.view(ME, view.campaign.id).run
     assert run is not None and (run.status, run.can_resume) == ("failed", True)
     _answer(platform)

@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Link } from "react-router";
 import { type Campaign, type Proposal, api } from "../../api/client";
 import { keys, useStoreCampaign } from "../../api/queries";
-import { capital, count, fieldLabel, list, words } from "../../lib/text";
+import { placeLabel } from "../../lib/forms";
+import { capital, count, list, words } from "../../lib/text";
 import { LABELS, SAVE } from "../../pages/Brief";
 import { Problem, State } from "../ui";
 
@@ -104,8 +105,9 @@ function describe(
       };
     case "refine_text": {
       const text = change.title ?? "a text that is gone";
+      const kind = campaign.content.find((item) => item.id === change.content_id)?.kind ?? "";
       return {
-        title: `Change ${text}${change.part && `: ${fieldLabel(change.part)}`}`,
+        title: `Change ${text}${change.part && `: ${placeLabel(kind, change.part)}`}`,
         body: (
           <>
             <p>

@@ -7,10 +7,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, type Campaign, type Run, api, isSignedOut } from "./client";
+import { ApiError, type Campaign, type Extent, type Run, api, isSignedOut } from "./client";
 
-/** How often a page asks for news while a run is executing. */
-const POLL_MS = 1500;
+/** How often the campaign table asks for news while a run is executing. */
+const POLL_MS = 3000;
+/** How often the assistant's panel asks for an answer that is being written. */
+const ANSWER_MS = 2000;
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page
@@ -41,7 +43,7 @@ export const keys = {
   session: ["session"],
   campaigns: ["campaigns"],
   campaign: (id: string) => ["campaign", id],
-  plan: (id: string, revision: number) => ["campaign", id, "plan", revision],
+  plan: (id: string, revision: number, extent: Extent) => ["campaign", id, "plan", revision, extent],
   versions: (id: string, item: string, newest: number) => ["campaign", id, "versions", item, newest],
   content: (id: string, item: string, version: number) => ["content", id, item, version],
   refinable: (id: string, item: string, newest: number, run: Run | null) => [
@@ -81,18 +83,13 @@ export function useCampaigns() {
       query.state.data?.pages.some((page) =>
         page.campaigns.some((c) => c.run_status === "running" || c.run_status === "starting"),
       )
-        ? POLL_MS * 2
+        ? POLL_MS
         : false,
   });
 }
 
 export function useCampaign(id: string, enabled = true) {
-  return useQuery({
-    queryKey: keys.campaign(id),
-    queryFn: () => api.campaign(id),
-    enabled,
-    refetchInterval: (query) => (query.state.data?.run?.running ? POLL_MS : false),
-  });
+  return useQuery({ queryKey: keys.campaign(id), queryFn: () => api.campaign(id), enabled });
 }
 
 /** Puts a campaign that a change returned where every page finds it. */
@@ -104,11 +101,13 @@ export function useStoreCampaign() {
   };
 }
 
-export function usePlan(id: string, revision: number, enabled: boolean) {
+export function usePlan(id: string, revision: number, extent: Extent, enabled: boolean) {
   return useQuery({
-    queryKey: keys.plan(id, revision),
-    queryFn: () => api.plan(id),
+    queryKey: keys.plan(id, revision, extent),
+    queryFn: () => api.plan(id, extent),
     enabled,
+    // An edited text changes the plan, but not the revision of the campaign.
+    staleTime: 0,
     placeholderData: keepPreviousData,
   });
 }
@@ -154,6 +153,6 @@ export function useAssistant(campaign: string) {
     queryKey: keys.assistant(campaign),
     queryFn: () => api.assistant(campaign),
     refetchInterval: (query) =>
-      query.state.data?.turns.at(-1)?.state === "working" ? POLL_MS : false,
+      query.state.data?.turns.at(-1)?.state === "working" ? ANSWER_MS : false,
   });
 }
