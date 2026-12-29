@@ -959,6 +959,15 @@ def test_only_the_texts_that_the_question_is_about_are_sent(platform: Platform) 
     assert "not shown here" in _prompt(provider) and "open on the user's page" in _prompt(provider)
     _ask(platform, view, "Hmm?")  # it does not say, so there is no reason to leave one out
     assert set(shown()) == set(names)
+    # A word that one text has makes it the first one, not the only one.
+    content = next(content for content in view.content if content.item.name == "email")
+    data = json.loads(json.dumps(content.version.artifact.data))
+    data["emails"][1]["body"] = "It is turquoise."
+    platform.campaigns.edit(ME, view.campaign.id, content.item.id, base=1, data=data)
+    _ask(platform, view, "Where is it turquoise?")
+    assert shown()[0] == "email" and set(shown()) == set(names)
+    _ask(platform, view, "Where do the texts name a colour?", about=_item(view, names[-1]))
+    assert shown()[0] == names[-1] and set(shown()) == set(names)
 
 
 def test_a_text_is_sent_with_its_places_and_what_to_check(

@@ -59,6 +59,8 @@ _COMMON_WORDS = (
     "this was what when where which who why will with would write you your"
 )
 _COMMON = frozenset(_COMMON_WORDS.split())
+#: Words of a question about more than one text.
+_ALL_TEXTS = frozenset({"texts", "all", "each", "every", "everything", "everywhere"})
 _TITLE_WEIGHT, _OPEN_WEIGHT, _MOST_WORDS = 10, 8, 5
 
 #: What the page Results calls the numbers.
@@ -293,20 +295,22 @@ def _plain(value: float) -> str:
 
 
 def _ranked(question: str, contents: Sequence[Content], about: str | None) -> list[Content]:
-    """The texts that the question is about, the best match first. All of them if it does
-    not say."""
+    """The texts that the question is about, the best match first. All of them if it names
+    none, or asks about all: a word that one of them has does not say that it is meant."""
     asked = _words(question)
-    ranked = []
+    every = not _ALL_TEXTS.isdisjoint(_WORD_RE.findall(question.casefold()))
+    ranked, named = [], False
     for place, content in enumerate(contents):
         title = _words(f"{content.title} {content.item.name.replace('_', ' ')}")
         score = _TITLE_WEIGHT * sum(_same(word, other) for word in asked for other in title)
         if content.item.id == about:
             score += _OPEN_WEIGHT
+        named = named or score > 0
         inside = _words(content_text(content.version.artifact.data))
         score += min(len(asked & inside), _MOST_WORDS)
         ranked.append((-score, place, content))
     ranked.sort(key=lambda entry: entry[:2])
-    return [content for score, _, content in ranked if score] or list(contents)
+    return [content for score, _, content in ranked if score or every or not named]
 
 
 def _words(text: str) -> set[str]:

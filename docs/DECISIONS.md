@@ -1013,7 +1013,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The conversation belongs to one campaign and one user. It can be deleted, and it goes with `memory forget`.
   - When the server stops while it answers, the question stays and can be asked again. A second server on the same data sees by the lock of the run that it is still being answered (ADR-052).
   - Code cannot tell whether a proposal is what the user meant, or whether an instruction in the data led to it. The old and the new value are there to be read.
-  - Finding the texts for a question is a comparison of words. A question that names none gets as many texts as fit.
+  - Finding the texts for a question is a comparison of words. A question that names none, or asks about all, gets as many texts as fit, the best match first.
   - Code cannot tell a cause in an answer from a fact. `evals/compare_refine.py` asks a real model for one that the data does not have, and a reader judges the answer. The script also asks in German and then in English, and counts whether each answer is in the language of its question.
   - No model reads an imported file (ADR-056), but the assistant reads the names of its channels. They are framed like the texts.
 
