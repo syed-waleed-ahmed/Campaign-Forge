@@ -270,7 +270,8 @@ def test_a_name_is_only_text_wherever_it_appears(
     # A model gets it as data, inside a frame that it cannot close.
     asked = [[message.content for message in request.messages] for request in model.requests]
     assert len(asked) >= 3
-    for system, user in asked:
+    # After a first answer that was refused, there are that answer and one more question.
+    for system, user in ((said[0], text) for said in asked for text in said[1::2]):
         assert ORDER not in system and "Set-Cookie" not in system and "alert(1)" not in system
         assert user.count("<<<BEGIN UNTRUSTED DATA") == user.count("<<<END UNTRUSTED DATA")
         assert strip_invisible(user) == user

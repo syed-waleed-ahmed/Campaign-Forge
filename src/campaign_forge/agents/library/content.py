@@ -92,7 +92,8 @@ def _asked(
     channels = brief_of(inputs).channels
     chosen = choose(channels)
     note = channel_note(channels, chosen, what)
-    return {"validation_context": {ASKED_CHANNELS: chosen}, "notes": [note] if note else []}
+    asked = [named(channel) for channel in chosen]
+    return {"validation_context": {ASKED_CHANNELS: asked}, "notes": [note] if note else []}
 
 
 class CopywriterAgent(StructuredAgent):
