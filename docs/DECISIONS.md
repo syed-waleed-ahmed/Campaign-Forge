@@ -779,3 +779,36 @@ This file is an append-only log of the significant decisions behind Campaign For
 
   All 13 schemas were enforced and none was refused. Two repairs are few: this shows that the schemas work, not how many repairs they save. The record does not say what the two repairs were about.
 - **Changed after the first reviews at Groq (2026-12-29).** `json_validate_failed` has two meanings there. If Groq adds that the maximum of completion tokens was reached, the answer was cut off: it is treated as `TruncatedResponseError`, and not asked for again in JSON mode with the same limit. Otherwise the model did not write valid JSON (`InvalidJsonError`): JSON mode comes next, and if that fails too, the one second try that a cut answer gets. Groq does not report the tokens of such an answer, so the total of the run says that it is incomplete.
+
+## ADR-067 What people change in the texts is counted, and only a person draws a conclusion
+
+- **Context.** Every generated text, every edit and every approval is stored. Together they say which agent writes texts that people keep, which words a brand does not want, and whether the critic's judgement is worth its model calls. Nobody could see it.
+- **Decision, how much is kept.**
+  - A generated text is compared with the last version of it that a person approved, by code, field by field and word by word. Punctuation, capital letters and moved items are no change. The page Runs shows it for each agent and prompt version, in words and not only as a percentage.
+  - The version tree is followed. A restored version continues the story of the version it repeats. A copied text did not begin here, so it is not counted. Neither is a text that a person changed while its run waited: the agent did not write it.
+  - A value that "Replace" took from the fact sheet counts as kept, also after a second correction and next to an edit. The text was right when it was written.
+  - Texts without an approval are left out, because nobody has decided. A text is only counted as "written again" when a run wrote it again for the same input (the fingerprint of ADR-051) and it was never approved. A text that was written again for another brief was not refused.
+  - Texts of the offline demo count only in the offline demo.
+- **Decision, suggested words.**
+  - A word or phrase (up to four words) is suggested as a banned term of the brand when a person took it out of at least 4 approved texts, in at least 2 campaigns, and out of at least 80% of the approved texts that had it. It must be gone from the whole text, by the same rule as a banned term.
+  - Not counted: texts of which less than half is left, texts that a model changed on request, corrections from the fact sheet, numbers, links, merge fields, words of the brief, the name of the brand, and its preferred terms.
+  - A phrase does not start or end with a word that at least half of the approved texts have, such as "our". So there is no list of stop words for each language.
+  - A person accepts or rejects. Nothing changes by itself. Either answer is final: the phrase is not suggested again, and neither is a part of it with the same evidence.
+- **Decision, the critic.** Its verdict (passed or not) is compared with what the person did. A person agrees with a text who approves it with at most every tenth word changed. They disagree if the critic passed a text that was changed more or written again, or did not pass one that was approved like that. The page says "often" if this is so for more than half of the texts of a kind. Only the prompt version of the critic that is used today counts.
+- **The minimum counts.**
+
+  | What | Minimum | Why |
+  | --- | --- | --- |
+  | Share of kept words | 10 approved texts | One text that is thrown away as a whole moves the share by about 10 points. With 3 texts it would be 33. |
+  | The critic and you disagree often | 10 texts, and more than half | If they really disagree on a quarter of the texts, 6 of 10 happen by chance in 2 of 100 cases. For 3 of 5 it is 10 of 100. If they disagree on 7 of 10 texts, it is found in 85 of 100 cases. |
+  | A suggested word | 4 texts, 2 campaigns, 80% | If a person takes out any word with a chance of 15%, a word that is in 4 texts is gone from all 4 in 5 of 10,000 cases. For 3 of 3 it is 34 of 10,000, and a brand has hundreds of words. |
+
+  Below the minimum the page shows the counts, "Not enough yet: 3 of 10", and no percentage.
+- **Decision, what is stored.** Nothing about the edits: the numbers are computed from the versions when the page asks. Migration 8 adds what a version did not say: the critic with its prompt version, whether it passed the text, and the fingerprint of the input. It also adds the table of answered suggestions, with a hash in place of the phrase, because the phrase comes from a private text. `memory forget` deletes all of it, and nothing is sent anywhere.
+- **Consequences.**
+  - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop, so 200 stay below 2. There is no cache that could show old numbers.
+  - For versions from before migration 8 the critic's verdict is unknown. They count for the share of kept words only.
+  - The share says how much people change, not how good a text is. Somebody who approves without reading gets 100%. Different people, brands and languages are in one number.
+  - The comparison says nothing about the revisions that the critic caused: only the last text is known.
+  - A deleted campaign takes its counts with it.
+- **Left out: turning the critic off for one kind of text.** The critic is a setting of a step (`review`), and the settings are part of the step's fingerprint. Without it, every finished text of that kind would be written again in the next run, and the engine refuses a workflow with a disabled critic. It needs a stored choice for each kind, a rule in `orchestration/reuse.py` that a reviewed text also holds where no review is asked for, a line in the plan, and a switch. It would also end the comparison for that kind. It is worth it when somebody's numbers ask for it.

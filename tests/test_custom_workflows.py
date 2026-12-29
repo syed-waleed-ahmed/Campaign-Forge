@@ -21,7 +21,7 @@ from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
-from campaign_forge.storage import WorkflowStore
+from campaign_forge.storage import LearningStore, WorkflowStore
 from campaign_forge.storage.campaigns import CAMPAIGN_TABLES
 
 from .test_api import _custom
@@ -165,6 +165,7 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         text = platform.campaigns.view(scope, campaign.id).content[0]
         platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
         platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
+        LearningStore(platform._database).answer(scope, "ecosip", ["groundbreaking"])
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
     assert {*CAMPAIGN_TABLES, "campaigns"} <= set(_rows(tmp_path, mine)), "fill the new table"

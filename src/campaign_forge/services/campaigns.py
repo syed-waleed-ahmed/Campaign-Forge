@@ -56,7 +56,7 @@ from ..orchestration.engine import new_run_id
 from ..orchestration.factory import simulated_engine
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
-from ..storage import CampaignStore, Output
+from ..storage import CampaignStore, CriticVerdict, Output
 from ..storage.campaigns import stale_version
 from .compare import Difference, compare
 from .notes import notes_for
@@ -224,7 +224,7 @@ class Content:
 
     @property
     def title(self) -> str:
-        return _TITLES[self.item.kind]
+        return title_of(self.item.kind)
 
     @property
     def approval(self) -> Approval | None:
@@ -795,13 +795,33 @@ def planned_status(state: StepState) -> PlannedStatus:
     return _SKIPPED_AS[state.skip_reason]
 
 
+def title_of(kind: str) -> str:
+    return _TITLES[kind]
+
+
 def _texts_of(record: RunRecord) -> list[Output]:
     """The finished outputs of a run that a campaign keeps."""
     return [
-        Output(name, artifact)
+        Output(name, artifact, *_circumstances(record, name))
         for name, artifact in record.outputs().items()
         if artifact.kind in ADOPTED_KINDS
     ]
+
+
+def _circumstances(record: RunRecord, output: str) -> tuple[CriticVerdict | None, str | None]:
+    """What the critic said of a text, and the key of the input it was written for."""
+    step = record.output_step(output)
+    if step is None:
+        return None, None
+    review = record.definition.step(step.step_id).review
+    judged = record.artifacts.get(step.review_artifact_id or "")
+    verdict = None
+    if review is not None and judged is not None and step.review_score is not None:
+        by = judged.produced_by
+        verdict = CriticVerdict(
+            f"{by.agent_id}@{by.prompt_version}", step.review_score >= review.threshold
+        )
+    return verdict, step.input_fingerprint
 
 
 def _is_edited(record: RunRecord, output: str) -> bool:

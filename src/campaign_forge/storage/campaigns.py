@@ -31,6 +31,7 @@ from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
 from .activity import forget_run, log
 from .database import Database, now
+from .learning import CriticVerdict
 
 MAX_CAMPAIGNS_PER_SCOPE = 1000
 MAX_VERSIONS_PER_ITEM = 500
@@ -61,6 +62,9 @@ class Output:
 
     name: str
     artifact: Artifact
+    #: What the critic said, and the input it was written for (ADR-067).
+    verdict: CriticVerdict | None = None
+    request_key: str | None = None
 
     @property
     def simulated(self) -> bool:
@@ -386,6 +390,8 @@ class CampaignStore:
                         run_id=run.run_id,
                         output_id=output.artifact.id,
                         simulated=output.simulated,
+                        verdict=output.verdict,
+                        request_key=output.request_key,
                     )
             (before,) = conn.execute(
                 "SELECT status FROM campaign_runs WHERE run_id = ? AND org_id = ? AND user_id = ?",
@@ -546,6 +552,8 @@ class CampaignStore:
         output_id: str | None = None,
         restored_from: int | None = None,
         note: str = "",
+        verdict: CriticVerdict | None = None,
+        request_key: str | None = None,
     ) -> None:
         (last,) = conn.execute(
             "SELECT coalesce(max(number), 0) FROM content_versions "
@@ -556,8 +564,9 @@ class CampaignStore:
             raise CapacityError(f"This text already has {last} versions, which is the limit.")
         conn.execute(
             "INSERT INTO content_versions (item_id, number, org_id, user_id, artifact_json, "
-            "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at, "
+            "critic, critic_passed, request_key) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 item_id,
                 last + 1,
@@ -571,6 +580,9 @@ class CampaignStore:
                 restored_from,
                 self._database.clean(note),
                 now(),
+                verdict.critic if verdict else None,
+                int(verdict.passed) if verdict else None,
+                request_key,
             ),
         )
 
@@ -596,7 +608,7 @@ class CampaignStore:
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
         with self._database.write() as conn:
-            for table in (*CAMPAIGN_TABLES, "browser_sessions"):
+            for table in (*CAMPAIGN_TABLES, "answered_suggestions", "browser_sessions"):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
             deleted = conn.execute(
                 "DELETE FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)

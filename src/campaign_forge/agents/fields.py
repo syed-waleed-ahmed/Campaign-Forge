@@ -158,6 +158,11 @@ def content_fields(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
             yield from content_fields(item, f"{path}.{number}" if path else str(number))
 
 
+def is_content(path: str) -> bool:
+    """Whether the field at this place holds words that somebody wrote."""
+    return _WRITTEN_BY_CODE.isdisjoint(path.split("."))
+
+
 def content_text(data: Any) -> str:
     """Every content string in an artifact's data, skipping fields written by code."""
     return "\n".join(text for _, text in content_fields(data))

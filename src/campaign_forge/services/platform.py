@@ -31,11 +31,13 @@ from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
-from ..storage import CampaignStore, Database, SessionStore, WorkflowStore
+from ..storage import CampaignStore, Database, LearningStore, SessionStore, WorkflowStore
+from .brand_link import StoredBrands
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .facts import FactService
 from .launch import LaunchService
+from .learning import LearningService
 from .locks import RunLocks
 from .plans import customize, tighten
 from .reviews import ReviewService
@@ -124,6 +126,12 @@ class Platform:
         self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
         self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
+        self.learning = LearningService(
+            LearningStore(self._database),
+            self.engine.registry,
+            StoredBrands(memory),
+            simulated=lambda: self.simulated,
+        )
         self.sessions = SessionService(SessionStore(self._database))
 
     @property

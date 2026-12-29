@@ -6,6 +6,7 @@
   :class:`SessionService` signs a browser in (ADR-042).
 * :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
   :class:`LaunchService` approves texts and takes a campaign live (ADR-049).
+* :class:`LearningService` counts what people changed in the texts (ADR-067).
 * :mod:`.live` holds the public demo's live-mode caps (ADR-037).
 * :class:`Platform` covers agents, workflows (built-in and per-tenant custom),
   runs, providers and status. The API is a thin HTTP mapping over it, and an
@@ -18,6 +19,7 @@ from .campaigns import CampaignService
 from .catalog import MAX_CUSTOM_WORKFLOWS, CatalogEntry, WorkflowCatalog
 from .facts import FactService
 from .launch import LaunchService
+from .learning import LearningService
 from .live import LiveLimits, LiveQuota
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
@@ -32,6 +34,7 @@ __all__ = [
     "Execution",
     "FactService",
     "LaunchService",
+    "LearningService",
     "LiveLimits",
     "LiveQuota",
     "LoginLinks",

@@ -44,7 +44,7 @@ class Difference:
 def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Difference:
     changes: list[FieldChange] = []
     same = 0
-    for path, before, after in _fields(old, new, ""):
+    for path, before, after in field_pairs(old, new):
         if before == after:
             same += 1
         elif before is None:
@@ -56,18 +56,18 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Difference:
     return Difference(tuple(changes), same)
 
 
-def _fields(old: Any, new: Any, path: str) -> Iterator[tuple[str, Any, Any]]:
+def field_pairs(old: Any, new: Any, path: str = "") -> Iterator[tuple[str, Any, Any]]:
     """Every single value with its path, before and after (``None``: not there)."""
     if isinstance(old, Mapping) or isinstance(new, Mapping):
         old, new = old or {}, new or {}
         for name in dict.fromkeys([*new, *old]):
             if name not in COMPUTED_FIELDS:
                 place = f"{path}.{name}" if path else str(name)
-                yield from _fields(old.get(name), new.get(name), place)
+                yield from field_pairs(old.get(name), new.get(name), place)
     elif isinstance(old, list) or isinstance(new, list):
         old, new = old or [], new or []
         for i, j in _pairs(old, new):
-            yield from _fields(
+            yield from field_pairs(
                 None if i is None else old[i],
                 None if j is None else new[j],
                 f"{path}.{i if j is None else j}",
