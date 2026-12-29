@@ -73,7 +73,7 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
-| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what no longer fits the brief, and a form for every text with its limits and what to check at the field, its versions, a word-by-word comparison, restore and export. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
+| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what no longer fits the brief, and a form for every text with its limits and what to check at the field, its versions, a word-by-word comparison, restore and export. The posts and emails on a calendar, tagged links, and the results that you import, compared with your targets. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
 | **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
 | **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |
@@ -550,7 +550,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Campaign app.** It uses neither brand profiles nor your own sources yet. The Docker image does not contain it. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
+- **Campaign app.** It uses neither brand profiles nor your own sources yet. Results come only from CSV files that you import. The Docker image does not contain it. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
 

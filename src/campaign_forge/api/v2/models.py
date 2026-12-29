@@ -31,7 +31,6 @@ from ...services.campaigns import (
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
 from ...services.limits import text_limits
-from ...services.reviews import published
 
 RunStatusName = Literal[
     "starting",
@@ -444,7 +443,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 version=c.version.number,
                 origin=c.version.origin,
                 outdated=c.outdated,
-                review=_review(c),
+                review=c.review_status,
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
             )
@@ -496,7 +495,7 @@ def content_detail(content: Content) -> ContentDetail:
         kind=content.item.kind,
         newest_version=content.newest,
         outdated=content.outdated,
-        review=_review(content),
+        review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
@@ -508,12 +507,6 @@ def content_detail(content: Content) -> ContentDetail:
             for note in content.review.accepted_in(content.item)
         ],
     )
-
-
-def _review(content: Content) -> ReviewStatus | None:
-    if not published(content.item):
-        return None
-    return ReviewStatus.APPROVED if content.approval else ReviewStatus.DRAFT
 
 
 def check_info(check: TextCheck) -> CheckInfo:

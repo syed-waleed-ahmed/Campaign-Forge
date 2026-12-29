@@ -63,6 +63,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
 | 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
 | 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
+| 056 | Results come only from files that the user imports | Accepted | 2026-12-29 |
+| 057 | Files for other tools, and what they say about their origin | Accepted | 2026-12-29 |
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 | 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
@@ -712,6 +714,53 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - `memory forget` deletes the workflows of the local user too, and says how many. A test looks into every table that has an owner, so a table that is added later cannot be forgotten.
   - A run keeps its own copy of its definition, so it can go on after its workflow was changed or deleted.
+
+## ADR-056 Results come only from files that the user imports
+
+- **Context.** A marketer wants to know what a campaign did. Campaign Forge has no access to ad accounts, and a tool that writes with a model must not give the impression that it knows results. The reader for performance files and its statistics existed, but only for one model step with one file, without days.
+- **Decision.**
+  - A number on the Results page was in an imported file, or code computes it from such numbers. There is no estimate, no benchmark and no forecast. No model reads the file.
+  - An import is a CSV file with one row for each day and channel. The reader is the existing one, extended with a day, a text and a reason for each row that it leaves out. A preview shows how the file was read. Only the second step saves it.
+  - **What is missing stays missing.** A measure that a row does not have, or a division by zero, is empty and never 0. So a sum is empty too if one of its rows does not have the measure. A file has to say 0 where there was none.
+  - **A part of a sum can still decide a target.** Impressions, clicks, conversions, spend and revenue are never below 0, because the import leaves such rows out. So what the rows with the number add up to is a lower limit. If it is above a ceiling already, the target is missed; if it reaches a goal already, the target is reached, whatever the other channels did. The page says "At least", names the channels without the number, and never shows this sum as the total.
+  - **Rates and costs per click or conversion get no such verdict.** The other channels add clicks too, so the value of some channels is no limit for all. A limit exists in one case only: when every row has its clicks and only a spend is missing. It is rare, and a second rule would be harder to explain on the page than it helps, so it is left out.
+  - **A day with rows from fewer channels than others is marked.** Otherwise a report that ends a day earlier looks like a collapse. No gap is filled.
+  - **A date that can be read in two ways** (03/04/2026) is not guessed. If the file does not settle it, the API answers 422 `ambiguous_dates` and the user chooses.
+  - **Nothing counts twice.** The same rows again are refused. If two imports have the same day and channel, the newer one counts. This is worked out when the page is read, so deleting the newer import brings the older rows back.
+  - **Rows find their text through a tag** in `utm_content`: `ads-2-v3` is the second ad of the ads, in version 3. Code builds the links. The other utm tags hold the channel, the kind of channel and the name of the campaign.
+  - **Two texts are compared only when there is enough data.** The size is the one of a test that starts from the first text's measured rate, with 5% false alarms and 80% power. Below it, the answer is "not enough data yet" and the counts. Above it, a two-proportion z-test decides.
+- **Consequences.**
+  - The page is as current as the last import. A report that adds up a whole month cannot be used, because it has no days.
+  - Two reports of the same days for the same channel cannot be added up in two imports. They have to be one file.
+  - The two texts were usually not shown to the same people at random, so a difference is not proof that the text caused it. The page says so.
+  - The test counts every impression as independent. One person can see an ad several times, so the real uncertainty is somewhat larger than the numbers say.
+  - One import can have 20,000 rows, a campaign 50 imports. On the development computer the page read 200,000 rows in under a second.
+  - Migration 5 adds three tables. Money has no currency: the page says that it is the one of the file.
+  - An import and a deleted import are in the activity log (ADR-049), each with the name of the file. The name stays there after the numbers are gone.
+
+## ADR-057 Files for other tools, and what they say about their origin
+
+- **Context.** Texts leave Campaign Forge for ad managers, planning tools, calendars and mail tools. Since 2 August 2026 the transparency rules of Article 50 of the EU AI Act apply. It was open whether they ask for something on exported marketing text.
+- **What the sources say** (read on 2026-12-29):
+  - *Marking by the provider, Article 50(2).* Who offers an AI system that writes text has to mark its output in a machine-readable way, as far as this is technically possible. The Commission's guidelines count open-source systems too, and allow a provider to rely on the marking of the model it uses. Systems that were on the market before 2 August 2026 got time until 2 December 2026.
+  - *A visible label, Article 50(4).* For text, it is a duty only if the text is published to inform the public on matters of public interest, and nobody reviewed it and takes editorial responsibility for it. The guidelines (point 131) name text in an advertisement or a product description as outside this, but not its claims about health, consumer safety or sustainability.
+  - *How to mark text.* The Code of Practice, which is voluntary, says that plain text cannot carry metadata. For it the code expects a watermark that the model puts in, except in very short texts. For documents such as HTML it expects signed metadata and a watermark.
+  - Sources: [Commission guidelines C/2026/6005](https://eur-lex.europa.eu/eli/C/2026/6005), [the Commission's questions and answers on Article 50](https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act), [Code of Practice on transparency of AI-generated content](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content). The text of the code was read in a copy on another site, and nobody with legal training checked this summary.
+- **Decision.**
+  - **Every export says who wrote the text**, where its format has a place for it: AI with the name of the model, or AI and a person who edited it. In the files for other tools these are columns in the CSV files, properties in the calendar, and `emails.json` and `meta` elements for the emails. The full export has a line in Markdown, fields in JSON and `meta` elements in HTML. Next to it is the term of the IPTC vocabulary for digital sources, which other programs can read.
+  - **A run does not change the origin of a text it did not write.** A text that is taken over from an earlier run (ADR-051) stays the version it was. One that a run brings back is a new version, and the files name the version it was restored from and the day the text was written, not the day it came back.
+  - **Every export says whether a text is approved** (ADR-049): the CSV files in a column, the full export under each text, and `emails.json` and the JSON export in `review`. In the calendar the title of an entry begins with "Not approved:", because people see nothing else of it on the day. Nothing is held back: a draft often goes to a colleague to be read.
+  - **The text itself stays as it is.** No label is written into an ad, a post or an email. If one is needed, for example for an article on a matter of public interest or for a claim about health, safety or sustainability, the person who publishes decides.
+  - The origin is not signed, and there is no watermark. The program runs on the user's own computer, so a key in it would prove nothing, and the text comes from models whose sampling it does not control. Whoever wants to remove the origin can.
+  - The app and the documents do not say that an export complies with a law. This is a product decision and not legal advice. If Campaign Forge is offered as a service, its operator has to check these duties again.
+  - **Ads and the social calendar are CSV, the calendar is iCalendar, the emails are a ZIP** with HTML and text. All are made on request from the newest versions and are not stored.
+  - **A cell that a spreadsheet would run as a formula gets a `'` in front.** Taking one away gives the text back. The hashtags and handles of posts begin with such characters, so removing or refusing them would damage real texts.
+  - Calendar entries are whole days without a time zone. An entry keeps its id over all versions, so a second import updates it instead of adding another one. A calendar program does that only if the number of the entry (`SEQUENCE`) went up. The number is therefore the minute of the campaign's last change and not the version of the text: moving the first day, an approval and a new landing page change the entries too.
+- **Consequences.**
+  - A program that reads the CSV files has to take the `'` away.
+  - The columns are separated by commas. Excel with Italian or German settings expects semicolons, so there the file has to be opened with "From Text/CSV".
+  - The calendar file needs the first day of the campaign. Without it the calendar shows "Day 1", "Day 4" with a link to the place where the dates are entered, and the file is refused with a reason.
+  - The guidelines and the code are new and can change. The place to change is `domain/origin.py`.
 
 ## ADR-059 The critic is another model than the writer, and answers yes/no questions
 
