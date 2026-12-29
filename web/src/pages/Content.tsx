@@ -183,7 +183,9 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               campaign={campaign.id}
               item={item.id}
               version={content.data.version.number}
-              approved={content.data.review === "approved" && !content.data.outdated}
+              approved={content.data.review === "approved"}
+              outdated={content.data.outdated}
+              newest={content.data.version.number === newest}
             />
           )}
           {/* What can be done with the whole text, such as other versions of it to choose from,

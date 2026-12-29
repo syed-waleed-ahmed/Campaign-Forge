@@ -101,7 +101,7 @@ def test_a_generated_campaign_has_no_note_on_figures(platform: Platform, campaig
     view = platform.campaigns.view(ME, campaign_id)
     assert len(view.content) == 6
     for text in view.content:
-        assert _noted(text, "figure", "old_value", "placeholder") == []
+        assert _noted(text, "figure", "old_value", "property", "placeholder") == []
 
 
 def test_notes_name_what_is_not_backed_in_the_order_of_the_text(
@@ -112,13 +112,14 @@ def test_notes_name_what_is_not_backed_in_the_order_of_the_text(
         campaign_id,
         "email",
         subject="Only 39 EUR",
-        body="Hi {first_name}, the best bottle in the world costs 29 EUR and saves 40%.",
+        body="Hi {first_name}, the best leak-proof bottle in the world costs 29 EUR and saves 40%.",
     )
     notes = text.notes()
     assert [(n.path, n.source, n.quote) for n in notes] == [
         ("emails.0.subject", "figure", "39 EUR"),
         ("emails.0.body", "placeholder", "{first_name}"),
         ("emails.0.body", "claim", "the best"),
+        ("emails.0.body", "property", "leak-proof"),
         ("emails.0.body", "figure", "40%"),
     ]
 
@@ -467,12 +468,33 @@ def test_a_figure_is_right_in_one_text_and_a_field_in_all(
     assert field_note.item_id is None
 
 
-@pytest.mark.parametrize("quote", ["the best", "TBD", "39 EUR and 49 EUR"])
-def test_only_a_figure_or_a_field_can_be_marked(
+def test_a_property_is_right_in_one_text_or_as_a_fact_in_all(
+    platform: Platform, campaign_id: str
+) -> None:
+    for name in ("email", "ads"):
+        _write(platform, campaign_id, name, call_to_action="Get it, 100% leak-proof")
+    email = _text(platform, campaign_id, "email")
+    noted = [("property", "100% leak-proof")]
+    assert _noted(email, "property", "figure") == noted
+    marked = platform.facts.accept(ME, campaign_id, email.item.id, "100% leak-proof")
+    assert _noted(marked, "property", "figure") == []
+    assert _noted(_text(platform, campaign_id, "ads"), "property") == noted
+    (mark,) = marked.review.accepted_in(marked.item)
+    assert mark.item_id == email.item.id
+    undone = platform.facts.undo(ME, campaign_id, email.item.id, mark.id)
+    assert _noted(undone, "property") == noted
+    claim = FactDraft(label="Lid", kind=FactKind.CLAIM, value="Leak-proof in a test of 2026")
+    platform.facts.add(ME, campaign_id, claim)
+    for name in ("email", "ads"):
+        assert _noted(_text(platform, campaign_id, name), "property") == []
+
+
+@pytest.mark.parametrize("quote", ["the best", "TBD", "39 EUR and 49 EUR", "waterproof, certified"])
+def test_only_what_a_note_offers_can_be_marked(
     platform: Platform, campaign_id: str, quote: str
 ) -> None:
     text = _text(platform, campaign_id, "email")
-    with pytest.raises(InvalidEditError, match="neither a figure nor a field"):
+    with pytest.raises(InvalidEditError, match="no figure, no absolute property and no field"):
         platform.facts.accept(ME, campaign_id, text.item.id, quote)
 
 

@@ -107,6 +107,7 @@ def test_a_finished_campaign_passes_every_rule() -> None:
         "limits": "passed",
         "prices": "passed",
         "figures": "passed",
+        "properties": "passed",
         "links": "passed",
         "dates": "passed",
     }
@@ -218,6 +219,21 @@ def test_other_figures_and_old_claims_are_a_rule_of_their_own() -> None:
         ("tagline", "2-year warranty"),
     ]
     assert _places(_rule(check, "prices")) == [("tagline", "9 EUR")]
+
+
+def test_a_property_without_a_source_is_open_until_a_person_marks_it() -> None:
+    fact = _fact(FactKind.CLAIM, "BPA-free")
+    data = {"tagline": "100% leak-proof and BPA-free", "body_copy": "A certified lid."}
+
+    def check(*accepted: str) -> LaunchCheck:
+        text = _launch_text(CORE_COPY_KIND, data, accepted=frozenset(accepted))
+        return check_launch([text], FactSheet([fact]), DATES)
+
+    rule = _rule(check(), "properties")
+    assert _places(rule) == [("tagline", "100% leak-proof"), ("body_copy", "certified")]
+    assert rule.name.startswith("English words")  # "passed" says nothing about other languages
+    assert check().open_points == 2
+    assert check("property:leakproof", "property:certified").open_points == 0
 
 
 def test_links_are_compared_between_the_emails() -> None:

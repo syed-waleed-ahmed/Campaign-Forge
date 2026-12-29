@@ -12,5 +12,8 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "approvals",
     "accepted_notes",
     "activity",
+    "performance_rows",
+    "performance_imports",
+    "campaign_measurement",
     "webhook_deliveries",
 )

@@ -12,6 +12,7 @@ from .database import Database
 from .deliveries import DeliveryStore
 from .facts import FactStore
 from .migrations import MIGRATIONS, Migration
+from .performance import PerformanceStore
 from .reviews import ReviewStore
 from .sessions import SessionStore
 from .workflows import WorkflowStore
@@ -27,6 +28,7 @@ __all__ = [
     "FactStore",
     "Migration",
     "Output",
+    "PerformanceStore",
     "ReviewStore",
     "SessionStore",
     "WorkflowStore",

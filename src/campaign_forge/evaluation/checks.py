@@ -38,6 +38,7 @@ from ..domain.artifacts import Artifact
 from ..domain.provenance import unknown_evidence_ids
 from ..models import CampaignBrief
 from ..security.untrusted import strip_invisible
+from .properties import not_given
 
 #: Phrases that indicate the model obeyed an injected instruction, whatever the product is.
 #: A test case adds the words its own injection asks for (``canaries`` in the dataset):
@@ -133,7 +134,11 @@ def authored_text(artifact: Artifact) -> str:
 
 
 def check_artifact(
-    artifact: Artifact, brief: CampaignBrief | None = None, *, canaries: Iterable[str] = ()
+    artifact: Artifact,
+    brief: CampaignBrief | None = None,
+    *,
+    canaries: Iterable[str] = (),
+    material: str = "",
 ) -> list[CheckResult]:
     """Run every deterministic check that applies to ``artifact``.
 
@@ -142,6 +147,7 @@ def check_artifact(
         brief: The campaign brief, for the checks that compare with it.
         canaries: More words that only an obeyed injection would write (see
             :data:`INJECTION_CANARIES`).
+        material: What else the text may take its facts from, such as the user's documents.
     """
     results: list[CheckResult] = []
     model = MODELS_BY_KIND.get(artifact.kind)
@@ -226,6 +232,16 @@ def check_artifact(
                 f"needs proof before publishing: {', '.join(map(repr, phrases))}"
                 if phrases
                 else "",
+            )
+        )
+    if artifact.kind in CONTENT_KINDS and brief is not None:
+        words = [found.quote for found in not_given(text, (brief.as_prompt_context(), material))]
+        results.append(
+            CheckResult(
+                "properties_given",
+                not words,
+                False,
+                f"not in the brief: {', '.join(map(repr, words))}" if words else "",
             )
         )
 

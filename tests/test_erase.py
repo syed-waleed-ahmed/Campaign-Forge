@@ -6,6 +6,7 @@ import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,10 @@ import pytest
 from campaign_forge.domain import Scope
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.performance import PerformanceRow
 from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration.store import SqliteRunStore
-from campaign_forge.storage import CampaignStore, Database, WorkflowStore
+from campaign_forge.storage import CampaignStore, Database, PerformanceStore, WorkflowStore
 
 ME = Scope.local()
 OTHER = Scope(org_id="api", user_id="key-0123456789abcdef")
@@ -88,6 +90,22 @@ def test_a_brand_a_workflow_and_a_tenant_are_gone(path: Path) -> None:
             assert memory.delete_scope(ME) == 1
             assert found_in(path) == []
         assert campaigns.get(OTHER, kept.id) == kept
+
+
+def test_an_import_of_results_is_gone(path: Path) -> None:
+    with closing(Database(path)) as database:
+        results = PerformanceStore(database)
+        campaign = CampaignStore(database).create(
+            ME, name="Mine", workflow="ad-pack", brief=BriefDraft()
+        )
+        rows = [
+            PerformanceRow(day=date(2026, 12, day), channel=SECRET[:9], clicks=day)
+            for day in range(1, 32)
+        ]
+        found = results.add(ME, campaign.id, name="week.csv", rows=rows, skipped=0)
+        assert found_in(path)
+        results.delete(ME, campaign.id, found.id)
+        assert found_in(path) == []
 
 
 def test_a_run_in_the_database_is_gone(path: Path) -> None:

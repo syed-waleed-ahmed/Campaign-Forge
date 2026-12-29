@@ -266,8 +266,8 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ContentDetail:
         """Mark the words of a note as right, if its `can_accept` says so.
 
-        A figure is then right in this text. A field in brackets, such as `{first_name}`, is
-        right in every text of the campaign.
+        A figure or a property is then right in this text. A field in brackets, such as
+        `{first_name}`, is right in every text of the campaign.
         """
         return content_detail(facts.accept(scope, campaign_id, content_id, body.quote))
 

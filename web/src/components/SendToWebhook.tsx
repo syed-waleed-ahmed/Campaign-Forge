@@ -3,13 +3,18 @@ import { type TextRef, useDeliveries, useRepeatDelivery, useSendText, useWebhook
 import { DeliveryState } from "./Delivery";
 import { Problem } from "./ui";
 
+interface Shown {
+  version: number;
+  approved: boolean;
+  /** The brief has changed since the version was written or approved. */
+  outdated: boolean;
+  newest: boolean;
+}
+
 /** Sends the shown version of a text to the webhook of this server. Without one: nothing. */
-export function SendToWebhook({
-  campaign,
-  item,
-  version,
-  approved,
-}: TextRef & { version: number; approved: boolean }) {
+export function SendToWebhook({ campaign, item, ...shown }: TextRef & Shown) {
+  const { version } = shown;
+  const ready = shown.approved && !shown.outdated;
   const text = { campaign, item };
   const webhook = useWebhook();
   const host = webhook.data?.host;
@@ -28,8 +33,8 @@ export function SendToWebhook({
       <h2 id="webhook">Webhook</h2>
       <p className="sub">Approved texts go to {host}.</p>
       <div role="status">{last && <DeliveryState delivery={last} />}</div>
-      {!approved && <p className="hint">Approve version {version} to send it.</p>}
-      {approved && last?.status !== "waiting" && (
+      {!ready && <p className="hint">{missing(shown)}</p>}
+      {ready && last?.status !== "waiting" && (
         <button
           type="button"
           disabled={busy || deliveries.isPending}
@@ -41,5 +46,16 @@ export function SendToWebhook({
       {failed && <Problem title="The text was not sent" error={failed} />}
       <Link to="/webhook">All deliveries</Link>
     </aside>
+  );
+}
+
+/** Why this version is not sent, and what to do about it. */
+function missing({ version, approved, newest }: Shown): string {
+  if (!newest) return `Version ${version} is not sent: only the newest version can be approved.`;
+  if (!approved) return `Approve version ${version} to send it.`;
+  return (
+    `Version ${version} is not sent. It was approved before the brief changed, so it can still ` +
+    `have an old price. If it is right, "Approve version ${version}" approves it for the new ` +
+    "brief. Then it can be sent."
   );
 }

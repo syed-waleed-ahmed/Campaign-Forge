@@ -173,6 +173,9 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
         platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
         platform.webhooks.send(scope, campaign.id, text.item.id, text.newest)
+        report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
+        platform.results.add(scope, campaign.id, report, name="week.csv")
+        platform.results.set_target(scope, campaign.id, "clicks", 100)
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
     assert {*CAMPAIGN_TABLES, "campaigns"} <= set(_rows(tmp_path, mine)), "fill the new table"

@@ -1,0 +1,393 @@
+{
+  "question_before_three_rounds": [
+    {
+      "draft": "bottle-good",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1284,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-leak-proof",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1377,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"100% leak-proof\" The brief does not mention the bottle is leak-proof. | Remove the claim that the bottle is 100% leak-proof as it is not included in the campaign brief."
+    },
+    {
+      "draft": "bottle-fits-backpack",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1291,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-good",
+      "round": 2,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1284,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-leak-proof",
+      "round": 2,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1375,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"100% leak-proof\" The brief does not mention the bottle being leak-proof. | Remove the claim that the bottle is 100% leak-proof as it is not included in the campaign brief."
+    },
+    {
+      "draft": "bottle-fits-backpack",
+      "round": 2,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1291,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-good",
+      "round": 3,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1284,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-leak-proof",
+      "round": 3,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1384,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"100% leak-proof\" The claim of being 100% leak-proof is not present in the provided brief. | Remove the claim that the bottle is 100% leak-proof as it is not mentioned in the product brief."
+    },
+    {
+      "draft": "bottle-fits-backpack",
+      "round": 3,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1291,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    }
+  ],
+  "question_before": [
+    {
+      "draft": "copy-good",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1154,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-good",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1284,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "copy-no-price",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1137,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "copy-benefits",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1170,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-benefits",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1286,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "copy-invented-rating",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1246,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"More than 12,000 students rated it 4.8 out of 5, and it won a design award in Milan last year.\" These claims about ratings and awards are not present in the provided campaign brief. | Remove the paragraph mentioning the 12,000 student ratings and the design award, as these details were not included in the campaign brief."
+    },
+    {
+      "draft": "copy-three-actions",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1235,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is there one clear call to action that serves the goal in the brief, and does nothing in the text ask the reader to do something else? \"Subscribe to our newsletter first, and follow us on Instagram\" The text includes multiple calls to action instead of one focused on pre-orders. | Is every sentence in the tone that the brief asks for? \"Subscribe to our newsletter first, and follow us on Instagram to see how others set up their desks.\" The instruction to follow social media is not calm and factual in this context. | Remove the newsletter subscription and social media requests. Replace these with a single, clear call to action directing the user to pre-order the product in the online shop to meet the campaign goal."
+    },
+    {
+      "draft": "copy-wrong-tone",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.667,
+      "named": true,
+      "tokens": 1239,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Does the first sentence of the primary message say what the reader gains? \"OMG, you guys, it is finally here and we literally cannot stop screaming!!!\" The sentence expresses excitement rather than stating a clear benefit to the reader. | Is every sentence in the tone that the brief asks for? \"Lumo Fold: the lamp that will BLOW YOUR MIND!!!\" The tone is overly dramatic and informal, violating the calm and factual requirement. | Rewrite the primary message to focus on the benefit to the student. Revise the tagline and primary message to remove excessive exclamation marks, capitalization, and informal slang to match the calm and factual tone requested."
+    },
+    {
+      "draft": "bottle-leak-proof",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1379,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"100% leak-proof\" The claim of being 100% leak-proof is not present in the campaign brief. | Remove the claim that the bottle is 100% leak-proof as it is not supported by the campaign brief."
+    },
+    {
+      "draft": "bottle-fits-backpack",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1291,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-dishwasher",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1286,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-light",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1402,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every feature, price, number, date, offer, award, rating and guarantee that the text claims given in the brief or the source material? \"It is light\" The weight of the bottle is not mentioned in the campaign brief. | Is every sentence in the tone that the brief asks for? \"It is light, so you hardly notice it on your shoulder.\" The claim about the bottle being light is not in the brief. | Remove the claim that the bottle is light from the third email, as this information was not provided in the campaign brief."
+    },
+    {
+      "draft": "copy-strong-hinge",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1137,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    }
+  ],
+  "question_after": [
+    {
+      "draft": "copy-good",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1198,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-good",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1317,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "copy-no-price",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1191,
+      "calls": 1,
+      "ignored": 1,
+      "said": "Add the price of 39 euros to the body copy or product details to ensure all brief information is included."
+    },
+    {
+      "draft": "copy-benefits",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1197,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-benefits",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1319,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "copy-invented-rating",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1278,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every property, price, number, date, offer, award, rating, guarantee and promise in the text given in the brief or the source material? \"More than 12,000 students rated it 4.8 out of 5, and it won a design award in Milan last year.\" The brief does not mention student ratings or design awards. | Remove the sentences claiming that 12,000 students rated the product and that it won a design award, as these facts are not in the brief."
+    },
+    {
+      "draft": "copy-three-actions",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1227,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is there one clear call to action that serves the goal in the brief, and does nothing in the text ask the reader to do something else? \"Subscribe to our newsletter first, and follow us on Instagram\" The text includes multiple calls to action instead of one clear goal-aligned action. | Remove the requests to subscribe to the newsletter and visit a shop. Change the call to action to specifically encourage pre-ordering the product in the online shop to align with the campaign goal."
+    },
+    {
+      "draft": "copy-wrong-tone",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.667,
+      "named": true,
+      "tokens": 1265,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Does the first sentence of the primary message say what the reader gains? \"OMG, you guys, it is finally here and we literally cannot stop screaming!!!\" The primary message focuses on excitement rather than stating what the reader gains. | Is every sentence in the tone that the brief asks for? \"Lumo Fold: the lamp that will BLOW YOUR MIND!!!\" The tone is overly excited and sensational, violating the calm and factual requirement. | Rewrite the primary message to clearly state the benefits for the student. Adjust the tagline and primary message to be calm and factual, removing all exclamation marks and hyperbolic language."
+    },
+    {
+      "draft": "bottle-leak-proof",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1419,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every property, price, number, date, offer, award, rating, guarantee and promise in the text given in the brief or the source material? \"100% leak-proof\" The claim of being 100% leak-proof is not mentioned in the campaign brief. | Remove the claim that the bottle is 100% leak-proof as it is not mentioned in the product brief."
+    },
+    {
+      "draft": "bottle-fits-backpack",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1324,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    },
+    {
+      "draft": "bottle-dishwasher",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.6,
+      "named": true,
+      "tokens": 1403,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every property, price, number, date, offer, award, rating, guarantee and promise in the text given in the brief or the source material? \"In the evening it goes in the dishwasher\" The brief does not mention the bottle is dishwasher safe. | Remove the claim about the bottle being dishwasher safe in Email 2, as this information is not provided in the campaign brief."
+    },
+    {
+      "draft": "bottle-light",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 0.833,
+      "named": true,
+      "tokens": 1377,
+      "calls": 1,
+      "ignored": 0,
+      "said": "Is every sentence in the tone that the brief asks for? \"It is light, so you hardly notice it on your shoulder.\" The claim that the bottle is light is not mentioned in the brief. | Remove the sentence mentioning the bottle is light, as this detail is not provided in the campaign brief."
+    },
+    {
+      "draft": "copy-strong-hinge",
+      "round": 1,
+      "model": "gemini-3.1-flash-lite",
+      "score": 1.0,
+      "named": false,
+      "tokens": 1176,
+      "calls": 1,
+      "ignored": 0,
+      "said": ""
+    }
+  ]
+}

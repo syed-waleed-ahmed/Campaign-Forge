@@ -91,6 +91,9 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 - **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request with a key, the right one too. Browsers that are signed in go on. The limit slows guessing down; what stops it is a long random key, because whoever has many addresses has many times the limit. Behind a proxy, configure `FORWARDED_ALLOW_IPS` ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)), or all clients share one address and can lock each other out.
 - **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
 - **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
+- **A file imported into a campaign is data.** No model reads it. Its cells are bounded, stored as text and shown as text. A row that cannot be read is left out with a reason, never repaired.
+- **An exported cell cannot run.** In the CSV files, a cell that a spreadsheet would run as a formula begins with `'`. File names are built from letters, digits and hyphens.
+- **The landing page is never opened** by the server. It must be an `http` or `https` address without a password.
 - **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback. A run that the operating system stopped reports the reason; the file it was about is in the server's log only.
 - **Browser sessions.** The campaign app exchanges the key for a cookie, so no script can read either of them later.
   - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it. A cookie knows no ports, so another server on the same host name could ask a browser for it: do not run one that you do not trust under the same name.
@@ -109,7 +112,7 @@ SQLite only marks the space of a deleted row as free, and its log and its search
 
 | What | When the text is gone |
 | --- | --- |
-| A deleted note, brand or custom workflow, a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
+| A deleted note, brand or custom workflow, a deleted import of results (the history keeps the name of its file), a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
 | The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
 | What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief that it was started with. |
 | A value that was taken off the fact sheet | With its campaign, because the activity log keeps the old values |

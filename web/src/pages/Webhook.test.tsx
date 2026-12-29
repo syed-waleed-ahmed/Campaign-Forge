@@ -69,7 +69,14 @@ function show(element: React.ReactNode) {
   return userEvent.setup();
 }
 const panel = (approved: boolean) => (
-  <SendToWebhook campaign="cmp-1" item="itm-1" version={2} approved={approved} />
+  <SendToWebhook
+    campaign="cmp-1"
+    item="itm-1"
+    version={2}
+    approved={approved}
+    outdated={false}
+    newest
+  />
 );
 
 it("sends an approved version when the user asks for it", async () => {
@@ -155,16 +162,33 @@ it("shows at once that an approval has sent the text", async () => {
   screen.getByRole("button", { name: "Send version 2 again" });
 });
 
-it("sends no text that was approved for an older brief", async () => {
+it("does not send a text that was approved for an older brief, and says why", async () => {
+  const text = "/campaigns/cmp-1/content/itm-1";
+  const approved = { ...TEXT, review: "approved", approved_at: "2026-07-02T10:00:00Z" };
+  const server = serve({
+    "GET /webhook": [200, WEBHOOK],
+    "GET /webhook/deliveries?campaign_id=cmp-1&content_id=itm-1": [200, { items: [], next_before: null }],
+    [`GET ${text}?version=2`]: [200, { ...approved, outdated: true }],
+    [`POST ${text}/approval`]: [200, approved],
+  });
+  const user = open("content/itm-1");
+  await screen.findByText(/^Version 2 is not sent. It was approved before the brief changed/);
+  expect(screen.queryByRole("button", { name: "Send version 2" })).toBeNull();
+  // One click, as the page says.
+  server.answers[`GET ${text}?version=2`] = [200, approved];
+  await user.click(screen.getByRole("button", { name: "Approve version 2" }));
+  await screen.findByRole("button", { name: "Send version 2" });
+  expect(screen.queryByText(/is not sent/)).toBeNull();
+});
+
+it("asks for no approval of an older version, which nobody can give", async () => {
+  const older = { ...TEXT, version: { ...TEXT.version, number: 1 } };
   serve({
     "GET /webhook": [200, WEBHOOK],
     "GET /webhook/deliveries?campaign_id=cmp-1&content_id=itm-1": [200, { items: [], next_before: null }],
-    "GET /campaigns/cmp-1/content/itm-1?version=2": [
-      200,
-      { ...TEXT, review: "approved", outdated: true },
-    ],
+    "GET /campaigns/cmp-1/content/itm-1?version=1": [200, older],
   });
-  open("content/itm-1");
-  await screen.findByText("Approve version 2 to send it.");
-  expect(screen.queryByRole("button", { name: "Send version 2" })).toBeNull();
+  open("content/itm-1?version=1");
+  await screen.findByText("Version 1 is not sent: only the newest version can be approved.");
+  expect(screen.queryByRole("button", { name: /^(Approve|Send) version/ })).toBeNull();
 });

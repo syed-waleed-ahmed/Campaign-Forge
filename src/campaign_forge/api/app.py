@@ -43,12 +43,15 @@ from ..exceptions import (
     ConfigurationError,
     ConflictError,
     IncompleteBriefError,
+    InvalidAddressError,
     InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
     RunStateError,
     RunStoreError,
     StorageError,
+    UnclearDatesFileError,
+    UnreadableFileError,
     WorkflowValidationError,
 )
 from ..logging_config import get_logger
@@ -114,6 +117,12 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_edit"
     if isinstance(exc, IncompleteBriefError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "incomplete_brief"
+    if isinstance(exc, UnclearDatesFileError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "ambiguous_dates"
+    if isinstance(exc, UnreadableFileError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
+    if isinstance(exc, InvalidAddressError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
@@ -213,6 +222,8 @@ def create_app(
         details: list[str] = []
         if isinstance(exc, (WorkflowValidationError, InvalidEditError, IncompleteBriefError)):
             details = list(exc.problems)
+        if isinstance(exc, UnclearDatesFileError):
+            details = [exc.example]
         headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
         return render(ApiError(code, kind, str(exc), details=details, headers=headers))
 
