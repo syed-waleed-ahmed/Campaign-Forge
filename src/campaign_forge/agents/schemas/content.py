@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -15,6 +16,7 @@ from pydantic import (
 )
 
 from ..fields import (
+    FieldProblems,
     LeftOut,
     Long,
     OnBrand,
@@ -23,6 +25,7 @@ from ..fields import (
     banned_in,
     cell,
     clip,
+    item_places,
     left_out_markdown,
     may_leave_out,
     prose,
@@ -72,20 +75,35 @@ PLATFORM_LIMITS: dict[str, dict[str, tuple[int, Literal["hard", "recommended"]]]
 }
 
 
+@dataclass(frozen=True)
+class PlatformNames:
+    """How people name a platform. The same table tells the web app which limits an ad has."""
+
+    #: The names to offer.
+    names: tuple[str, ...]
+    #: Lower-case text that a name has in it.
+    contains: tuple[str, ...]
+    #: Lower-case names that mean it only as a whole.
+    equals: tuple[str, ...] = ()
+
+    def match(self, name: str) -> bool:
+        value = name.casefold()
+        return value in self.equals or any(part in value for part in self.contains)
+
+
+#: The first one that matches a name is the platform. The keys are those of PLATFORM_LIMITS.
+PLATFORM_NAMES: dict[str, PlatformNames] = {
+    "google_search": PlatformNames(("Google Search",), ("google",), ("search", "sem", "ppc")),
+    "meta": PlatformNames(("Facebook", "Instagram"), ("facebook", "instagram", "meta")),
+    "linkedin": PlatformNames(("LinkedIn",), ("linkedin",)),
+    "x": PlatformNames(("X",), ("twitter",), ("x",)),
+    "tiktok": PlatformNames(("TikTok",), ("tiktok",)),
+}
+
+
 def platform_key(name: str) -> str | None:
     """Map a free-form platform or channel name to a key in :data:`PLATFORM_LIMITS`."""
-    value = name.casefold()
-    if "google" in value or value in {"search", "sem", "ppc"}:
-        return "google_search"
-    if any(k in value for k in ("facebook", "instagram", "meta")):
-        return "meta"
-    if "linkedin" in value:
-        return "linkedin"
-    if value in {"x", "twitter", "x (twitter)"} or "twitter" in value:
-        return "x"
-    if "tiktok" in value:
-        return "tiktok"
-    return None
+    return next((key for key, names in PLATFORM_NAMES.items() if names.match(name)), None)
 
 
 #: A pack with fewer ads than this is refused, also when others were left out.
@@ -112,14 +130,14 @@ class AdVariant(BaseModel):
     call_to_action: Short
     warnings: list[str] = Field(default_factory=list)
 
-    def over(self, kind: Literal["hard", "recommended"]) -> list[str]:
-        """The fields over a limit of this kind, as "headline is 31 characters; ..."."""
+    def over(self, kind: Literal["hard", "recommended"]) -> dict[str, str]:
+        """The fields over a limit of this kind, each with "headline is 31 characters; ..."."""
         limits = PLATFORM_LIMITS.get(platform_key(self.platform) or "", {})
-        return [
-            f"{field} is {length} characters; the limit is {limit}"
+        return {
+            field: f"{field} is {length} characters; the limit is {limit}"
             for field, (limit, limit_kind) in limits.items()
             if limit_kind == kind and (length := len(str(getattr(self, field)))) > limit
-        ]
+        }
 
 
 class AdPack(BaseModel):
@@ -128,18 +146,22 @@ class AdPack(BaseModel):
 
     @model_validator(mode="after")
     def _check_limits(self, info: ValidationInfo) -> AdPack:
-        found = [(v, [*v.over("hard"), *filter(None, [banned_in(v, info)])]) for v in self.variants]
+        found = [
+            (v, [*v.over("hard").values(), *filter(None, [banned_in(v, info)])])
+            for v in self.variants
+        ]
         kept = [v for v, problems in found if not problems]
         if len(kept) < len(self.variants):
             if not may_leave_out(info) or len(kept) < MIN_ADS:
                 too_long = any(v.over("hard") for v in self.variants)
-                raise ValueError(
+                raise FieldProblems(
                     ("shorten these fields: " if too_long else "rewrite these ads: ")
                     + "; ".join(
                         f"variant {number} ({v.platform}) {problem}"
                         for number, (v, problems) in enumerate(found, 1)
                         for problem in problems
-                    )
+                    ),
+                    item_places("variants", self.variants, info, lambda v: v.over("hard")),
                 )
             self.left_out = [
                 f'{v.platform} ad "{clip(v.headline, 80)}": {"; ".join(problems)}'
@@ -150,7 +172,7 @@ class AdPack(BaseModel):
         for number, variant in enumerate(self.variants, 1):
             variant.warnings = [
                 f"variant {number} ({variant.platform}) {problem} (recommended)"
-                for problem in variant.over("recommended")
+                for problem in variant.over("recommended").values()
             ]
         return self
 
@@ -200,16 +222,18 @@ class SocialCalendar(BaseModel):
     posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
     left_out: LeftOut = Field(default_factory=list)
 
+    def _over(self, post: SocialPost) -> dict[str, str]:
+        """The fields of this post that do not fit the calendar or the platform."""
+        problems = {}
+        if post.day > self.weeks * 7:
+            problems["day"] = f"is outside the {self.weeks}-week calendar"
+        if platform_key(post.platform) == "x" and len(post.caption) > X_POST_LIMIT:
+            problems["caption"] = f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}"
+        return problems
+
     def _problem(self, post: SocialPost, info: ValidationInfo) -> str:
         """Why this post cannot be published as planned ("" when it can)."""
-        problems = []
-        if post.day > self.weeks * 7:
-            problems.append(f"is outside the {self.weeks}-week calendar")
-        if platform_key(post.platform) == "x" and len(post.caption) > X_POST_LIMIT:
-            problems.append(f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}")
-        if banned := banned_in(post, info):
-            problems.append(banned)
-        return " and ".join(problems)
+        return " and ".join(filter(None, [*self._over(post).values(), banned_in(post, info)]))
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:
@@ -217,8 +241,14 @@ class SocialCalendar(BaseModel):
         if refused:
             kept = [p for p in self.posts if not self._problem(p, info)]
             if not may_leave_out(info) or len(kept) < MIN_POSTS:
-                raise ValueError(
-                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused)
+                raise FieldProblems(
+                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused),
+                    item_places(
+                        "posts",
+                        self.posts,
+                        info,
+                        lambda p: {name: f"{name} {why}" for name, why in self._over(p).items()},
+                    ),
                 )
             self.left_out = [
                 f'{p.platform} post on day {p.day} "{clip(p.caption, 80)}": {why}'

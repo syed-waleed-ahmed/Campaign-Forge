@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
+- A person could not put a real testimonial or figure in the place of its placeholder on a landing page: the rule against invented proof refused it. It now holds for the answers of a model only.
+- An edit that broke a rule about several fields was refused without saying where. Every problem now names its field: an ad that is too long for its platform, a post after the end of the calendar, a channel or a format that is used twice, a banned term.
+- A comparison of two articles or marketing plans listed the word count and the shares, which follow from the text. It now shows only what was written.
 
 ### Changed
 

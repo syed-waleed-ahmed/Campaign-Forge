@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from ...models import MAX_CHANNELS
-from ..fields import Long, Short, Text, bullets, cell, clip, prose
+from ..fields import FieldProblems, Long, Short, Text, bullets, cell, clip, prose
 
 POSITIONING_KIND = "strategy.positioning@1"
 PLAN_KIND = "strategy.plan@1"
@@ -100,7 +100,14 @@ class MarketingPlan(BaseModel):
         names = [c.channel.casefold() for c in self.channels]
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
-            raise ValueError(f"each channel must appear once; duplicated: {', '.join(duplicates)}")
+            raise FieldProblems(
+                f"each channel must appear once; duplicated: {', '.join(duplicates)}",
+                [
+                    (f"channels.{index}.channel", "each channel may appear only once")
+                    for index, name in enumerate(names)
+                    if name in names[:index]
+                ],
+            )
         for channel, share in zip(
             self.channels, allocate_shares([c.weight for c in self.channels]), strict=True
         ):
