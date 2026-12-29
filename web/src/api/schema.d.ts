@@ -682,7 +682,7 @@ export interface paths {
         };
         /**
          * Compare Texts
-         * @description Compare two texts, or two versions of one, once enough people have seen both.
+         * @description Compare two texts, or two versions of one, once there is enough data.
          */
         get: operations["compare_texts_api_v2_campaigns__campaign_id__results_compare_get"];
         put?: never;

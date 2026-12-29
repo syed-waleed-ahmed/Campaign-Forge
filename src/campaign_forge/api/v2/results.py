@@ -322,7 +322,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
         ),
         scope: Scope = Depends(caller),
     ) -> TextComparisonInfo:
-        """Compare two texts, or two versions of one, once enough people have seen both."""
+        """Compare two texts, or two versions of one, once there is enough data."""
         return _comparison_info(
             results.compare(scope, campaign_id, first=first, second=second, rate=rate, lift=lift)
         )

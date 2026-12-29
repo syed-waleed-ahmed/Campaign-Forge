@@ -176,7 +176,7 @@ const TITLES: Record<TextComparison["state"], (comparison: TextComparison) => st
 
 export function TestSizes({ tests }: { tests: TestPlan[] }) {
   return (
-    <Wide label="People for each variant">
+    <Wide label="Size for each variant">
       <table className="metrics">
         <thead>
           <tr>

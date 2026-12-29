@@ -123,7 +123,7 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 - **Dates.** `2026-12-29` is always clear. If every date of a file can be read in two ways, the answer is 422 `ambiguous_dates` with an example in `details`. Send it again with `day_first=true` or `false`.
 - **The same rows** a second time are refused with 409. If two imports have the same day and channel, the newer one counts. Deleting it brings the older rows back.
 - **Targets** for `spend`, `cpc` and `cpa` are ceilings, all others are goals to reach. `ctr` and `cvr` are shares: 0.025 is 2.5%.
-- **A comparison** is `not_enough` until both texts have `needed` people. Its reasons are in [ADR-056](DECISIONS.md).
+- **A comparison** is `not_enough` until both texts have the `needed` impressions (for `click`) or clicks (for `conversion`). Its reasons are in [ADR-056](DECISIONS.md).
 
 ### Links, calendar and files
 

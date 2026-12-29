@@ -47,7 +47,7 @@ from ..storage.performance import MAX_ROWS_PER_IMPORT
 from .links import landing_address
 from .parts import Part, parts_of, read_tag
 
-#: A share of people: what they did, out of how many who could.
+#: Clicks out of impressions, or conversions out of clicks.
 Rate = Literal["click", "conversion"]
 #: Differences to plan a test for, relative to the measured rate.
 LIFTS = (0.1, 0.2, 0.3, 0.5)
@@ -106,7 +106,7 @@ class TargetResult:
 
 @dataclass(frozen=True)
 class SampleSize:
-    """People that each of two variants needs before a difference can be seen."""
+    """Impressions or clicks that each of two variants needs to show a difference."""
 
     lift: float
     #: ``None`` when the rate cannot grow by that much.
@@ -282,7 +282,7 @@ class ResultsService:
         rate: Rate,
         lift: float,
     ) -> TextComparison:
-        """Two texts, or two versions of one, by the share of people who did something.
+        """Two texts, or two versions of one, by their click rate or conversion rate.
 
         Raises:
             NotFoundError: if one of them has no imported row.
@@ -415,7 +415,7 @@ def _share_of(metrics: ChannelMetrics, rate: Rate) -> tuple[float | None, int | 
 
 
 def _needed(share: float, lift: float) -> int | None:
-    """People per variant, or ``None`` if the rate is 0 or cannot grow by ``lift``."""
+    """The size of each variant, or ``None`` if the rate is 0 or cannot grow by ``lift``."""
     return sample_size(share, lift) if share > 0 and share * (1 + lift) < 1 else None
 
 

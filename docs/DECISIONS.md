@@ -616,6 +616,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The page is as current as the last import. A report that adds up a whole month cannot be used, because it has no days.
   - Two reports of the same days for the same channel cannot be added up in two imports. They have to be one file.
   - The two texts were usually not shown to the same people at random, so a difference is not proof that the text caused it. The page says so.
+  - The test counts every impression as independent. One person can see an ad several times, so the real uncertainty is somewhat larger than the numbers say.
   - One import can have 20,000 rows, a campaign 50 imports. On the development computer the page read 200,000 rows in under a second.
   - Migration 5 adds three tables. Money has no currency: the page says that it is the one of the file.
 
