@@ -85,7 +85,7 @@ class RunStore(Protocol):
 
 
 def _check_run_id(run_id: str) -> None:
-    if not _RUN_ID_RE.match(run_id):
+    if not _RUN_ID_RE.fullmatch(run_id):
         raise RunNotFoundError(f"Invalid run id {run_id!r}.")
 
 
@@ -207,12 +207,21 @@ class JsonFileRunStore:
         self._root = Path(root)
         self._lock = threading.Lock()
 
+    def _inside(self, *names: str) -> Path:
+        """A path below the root. The names are safe already; this holds if that ever changes."""
+        root = os.path.join(os.path.abspath(self._root), "")
+        path = os.path.abspath(os.path.join(root, *names))
+        if not path.startswith(root):
+            raise RunNotFoundError("This run is outside of the folder of the runs.")
+        return Path(path)
+
     def _dir(self, scope: Scope) -> Path:
-        return self._root / _safe_component(scope.org_id) / _safe_component(scope.user_id)
+        return self._inside(_safe_component(scope.org_id), _safe_component(scope.user_id))
 
     def _path(self, run_id: str, scope: Scope) -> Path:
         _check_run_id(run_id)
-        return self._dir(scope) / f"{run_id}.json"
+        org, user = _safe_component(scope.org_id), _safe_component(scope.user_id)
+        return self._inside(org, user, f"{run_id}.json")
 
     def save(self, record: RunRecord) -> None:
         path = self._path(record.run_id, record.scope)
@@ -245,7 +254,7 @@ class JsonFileRunStore:
         summaries, unreadable = [], []
         for path in directory.glob("*.json"):
             run_id = path.stem
-            if not _RUN_ID_RE.match(run_id):  # a temporary file, or not one of ours
+            if not _RUN_ID_RE.fullmatch(run_id):  # a temporary file, or not one of ours
                 continue
             try:
                 stamp = _stamp(path)  # before reading: a save in between makes it outdated
@@ -290,7 +299,7 @@ class JsonFileRunStore:
     def files(self) -> Iterator[tuple[str, bytes]]:
         """The runs of every scope, for a backup: the path below the root, and the content."""
         for path in sorted(self._root.glob("*/*/*.json")):
-            if _RUN_ID_RE.match(path.stem):
+            if _RUN_ID_RE.fullmatch(path.stem):
                 with suppress(FileNotFoundError):  # deleted meanwhile
                     yield path.relative_to(self._root).as_posix(), _patiently(path.read_bytes)
 

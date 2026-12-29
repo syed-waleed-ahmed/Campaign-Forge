@@ -332,9 +332,23 @@ def test_file_store_encodes_scope_and_rejects_bad_ids(tmp_path: Path) -> None:
     assert (tmp_path / "runs") in files[0].parents  # never escapes the root
     (files[0].parent / ".tmp-x.json").write_text("{}", encoding="utf-8")
     assert len(store.list_runs(weird)) == 1  # temp files ignored
-    for bad in ("../x", "a/b", "", "x" * 80):
+    for bad in ("../x", "a/b", "", "x" * 80, "run-test\n"):
         with pytest.raises(RunNotFoundError, match="Invalid run id"):
             store.load(bad, weird)
+
+
+@pytest.mark.parametrize(
+    "names", [("..", "x"), ("a", "..", "..", "x"), ("..", "runs-of-others", "x")]
+)
+def test_file_store_has_a_second_barrier_around_its_folder(
+    tmp_path: Path, names: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for root in (tmp_path / "runs", Path("runs"), Path()):
+        store = JsonFileRunStore(root)
+        with pytest.raises(RunNotFoundError, match="outside"):
+            store._inside(*names)
+        assert store._inside("a", "b") == root.absolute() / "a" / "b"
 
 
 def test_sqlite_store_is_durable_and_rejects_bad_ids(tmp_path: Path) -> None:
