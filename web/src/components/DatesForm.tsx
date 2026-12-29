@@ -59,12 +59,12 @@ export function DatesForm({
           error={reversed ? "This is before the first day" : undefined}
           onText={(value) => setTyped({ ...typed, end: value })}
         />
-        {changed && (
-          <button type="submit" disabled={save.isPending || reversed}>
-            {save.isPending ? "Saving..." : "Save the dates"}
-          </button>
-        )}
       </div>
+      {changed && (
+        <button type="submit" disabled={save.isPending || reversed}>
+          {save.isPending ? "Saving..." : "Save the dates"}
+        </button>
+      )}
       {save.error && <Problem title="The dates were not saved" error={save.error} />}
     </form>
   );

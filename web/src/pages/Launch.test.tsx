@@ -111,6 +111,14 @@ it("completes an active campaign, or sets it back", async () => {
   expect(server.sent).toEqual([[STATUS, body]]);
 });
 
+it("says nothing about a last change before the first launch", async () => {
+  const planned = { ...ACTIVE.last_change, status: "planned", note: "", open_points: null };
+  serve({ [LAUNCH]: [200, { ...CHECK, last_change: planned }] });
+  open("launch");
+  await screen.findByRole("heading", { name: "Go live" });
+  expect(screen.queryByText(/Since/)).toBeNull();
+});
+
 it("says why a campaign cannot go live", async () => {
   serve({ [LAUNCH]: [200, { ...CHECK, blocked: "A run is still writing texts." }] });
   open("launch");

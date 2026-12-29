@@ -78,7 +78,7 @@ const RESULTS: Record<LaunchRule["status"], Mark> = {
 
 function Rules({ campaign, check }: { campaign: string; check: LaunchCheck }) {
   return (
-    <section aria-labelledby="rules">
+    <section className="check" aria-labelledby="rules">
       <h2 id="rules">
         {check.open_points > 0 ? count(check.open_points, "open point") : "No open points"}
       </h2>
@@ -87,7 +87,9 @@ function Rules({ campaign, check }: { campaign: string; check: LaunchCheck }) {
           <li key={rule.id}>
             <h3>
               <State mark={RESULTS[rule.status]}>
-                {rule.name} <span className="sub">{result(rule)}</span>
+                <span>
+                  {rule.name} <span className="sub">{result(rule)}</span>
+                </span>
               </State>
             </h3>
             {rule.unchecked && rule.status === "not_checked" && (
@@ -224,15 +226,15 @@ function Status({
   );
 }
 
-/** When the status was changed last, and what was open then. */
+/** Since when the campaign is live or over, and what was open then. */
 function LastChange({ check }: { check: LaunchCheck }) {
   const last = check.last_change;
-  if (!last) return null;
+  if (!last || check.status === "planned") return null;
   const open = last.open_points ?? 0;
   return (
     <div>
       <p>
-        {check.status === "planned" ? "Set back to planned" : "Since"} {moment(last.at)}
+        Since {moment(last.at)}
         {open > 0 && `, with ${count(open, "open point")}`}.
       </p>
       {last.note && (

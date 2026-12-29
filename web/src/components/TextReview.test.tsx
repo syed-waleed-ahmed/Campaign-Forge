@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Note } from "../api/client";
 import { TEXT, open, refusal, serve } from "../test-campaign";
@@ -27,6 +27,9 @@ it("approves the version on the page, and takes it back", async () => {
   await user.click(within(panel).getByRole("button", { name: "Approve version 2" }));
   await within(panel).findByText("Version 2 is approved");
   expect(server.sent).toEqual([[`POST ${ITEM}/approval`, { version: 2 }]]);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(panel).getByRole("heading", { name: "Approval" })),
+  );
   server.answers[LOAD] = [200, TEXT];
   await user.click(within(panel).getByRole("button", { name: "Take the approval back" }));
   await within(panel).findByText("Version 2 is not approved");

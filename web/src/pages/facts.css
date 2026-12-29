@@ -30,6 +30,9 @@
 .facts td.actions button + button {
   margin-inline-start: 0.5rem;
 }
+.given td.actions button {
+  white-space: nowrap;
+}
 main > .given {
   margin-top: 2rem;
 }

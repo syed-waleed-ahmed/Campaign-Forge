@@ -30,6 +30,13 @@ export function TextReview({
         : launchApi.withdraw(campaign, content.id, content.version.number),
     onSuccess: store,
   });
+  // The button that did it is gone, as soon as this page shows the answer. The focus stays near.
+  const decided =
+    approve.data?.review === content.review &&
+    approve.data.version.number === content.version.number;
+  useEffect(() => {
+    if (decided && document.activeElement === document.body) heading.current?.focus();
+  }, [decided]);
   const undo = useMutation({
     mutationFn: (id: string) => factsApi.undoAccept(campaign, content.id, id),
     onSuccess: store,

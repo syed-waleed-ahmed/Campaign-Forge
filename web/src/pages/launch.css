@@ -2,6 +2,9 @@
   display: grid;
   gap: 0.5rem;
 }
+main > :is(.dates, .check, .signoff) {
+  margin-top: 1.5rem;
+}
 .dates > * + *,
 .signoff form > * + * {
   margin-top: 0;
@@ -9,8 +12,10 @@
 .dates .cells {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
   gap: 0.75rem 1rem;
+}
+.dates > button {
+  justify-self: start;
 }
 .rules,
 .rules ul {
