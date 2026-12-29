@@ -118,7 +118,16 @@ def test_markdown_export_falls_back_for_runs_without_a_report(demo: AppSession) 
     kit = _run(demo, "brand-kit")
     markdown = run_markdown(kit)
     assert "## Brand" in markdown and "## Brand Check" in markdown
-    record = kit.model_copy(update={"events": []})  # no simulated provider events
+    # A run that made no call itself can still hold results of a simulated one.
+    record = kit.model_copy(update={"events": []})
+    assert is_simulated(record) and "SIMULATED" in run_html(record)
+    real = {
+        key: a.model_copy(
+            update={"produced_by": a.produced_by.model_copy(update={"provider": "groq"})}
+        )
+        for key, a in kit.artifacts.items()
+    }
+    record = record.model_copy(update={"artifacts": real})
     assert not is_simulated(record) and "SIMULATED" not in run_html(record)
 
 
@@ -285,7 +294,7 @@ def test_table_rows(demo: AppSession) -> None:
     assert [r["step"] for r in steps] == ["audience", "brand", "positioning", "copy", "brand_check"]
     assert all(r["status"] == "succeeded" and r["seconds"] is not None for r in steps)
     assert steps[3]["review"] is not None  # the copy step is reviewed
-    runs = views.run_rows([record])
+    runs = views.run_rows([record.overview()])
     assert runs[0]["workflow"] == "brand-kit" and runs[0]["calls"] == record.llm_calls
     usage = views.usage_summary(record)
     assert usage["steps finished"] == "5/5" and usage["model calls"] == record.llm_calls
@@ -369,13 +378,13 @@ def test_demo_session_is_simulated_in_memory_and_seeded(demo: AppSession) -> Non
     assert [b.name for b in demo.memory.list_brands(demo.scope)] == ["EcoSip"]
     record = _run(demo, "full-campaign", brand=SAMPLE_BRAND)
     assert record.steps["brand_check"].status.value == "succeeded"
-    assert demo.runs()[0].run_id == record.run_id
+    assert demo.runs().runs[0].run_id == record.run_id
     history = demo.memory.list_documents(demo.scope, kind="campaign")
     assert [d.ref for d in history] == [record.run_id]  # completed runs are remembered
     assert demo.record("run-unknown") is None and not demo.is_running(record.run_id)
     with pytest.raises(WorkflowValidationError):
         demo.start(get_template("full-campaign"), {})  # nothing created on invalid input
-    assert len(demo.runs()) == 1
+    assert demo.runs().total == 1
 
 
 def test_the_demo_stays_simulated_whatever_the_deployment_routes_elsewhere(

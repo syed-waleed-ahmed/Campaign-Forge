@@ -19,6 +19,7 @@ import copy
 from openai import OpenAI
 
 from .config import AgentRoute, Settings
+from .exceptions import ConfigurationError
 from .logging_config import get_logger
 from .providers.base import CompletionRequest, CompletionResponse
 from .providers.openai_compat import OpenAICompatibleProvider
@@ -42,10 +43,20 @@ class LLMClient:
         self._route: AgentRoute | None = None
         self._log = get_logger("llm")
         profile = profile_for_base_url(settings.base_url) or custom_profile(settings.base_url)
+        api_key = None
+        if client is None:
+            # A known vendor gets its own key or none: another vendor's key is not its business.
+            field = profile.api_key_field
+            api_key = settings.secret(field) if field else settings.api_key
+            if not api_key:
+                raise ConfigurationError(
+                    f"No API key for {profile.display_name}. Set {profile.api_key_env}, or set "
+                    "CF_BASE_URL to the address of the provider whose key you have."
+                )
         self._provider = OpenAICompatibleProvider(
             profile,
             model=settings.model,
-            api_key=None if client is not None else settings.api_key,
+            api_key=api_key,
             base_url=settings.base_url,
             temperature=settings.temperature,
             max_tokens=settings.max_tokens,

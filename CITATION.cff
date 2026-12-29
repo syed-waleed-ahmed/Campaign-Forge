@@ -5,7 +5,8 @@ title: "Campaign Forge: a multi-agent marketing platform"
 abstract: >-
   A platform in which AI agents turn a product brief into a reviewed marketing
   campaign: research, strategy, copy and channel content, with every claim labeled with
-  where it came from. It has a Streamlit app, a CLI and a REST API.
+  where it came from. A person edits, compares and approves the texts in the campaign app.
+  It also has a CLI, a REST API and a public demo on Streamlit.
 authors:
   - given-names: Syed Waleed
     family-names: Ahmed

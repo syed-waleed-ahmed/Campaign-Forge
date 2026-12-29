@@ -35,7 +35,9 @@ class VisualConcepts(BaseModel):
         return "\n".join(f"- {c.name}: {clip(c.description, 120)}" for c in self.concepts)
 
     def to_markdown(self) -> str:
-        return "\n".join(
-            f"{i}. **{cell(c.name)}** ({c.aspect_ratio}, {cell(c.mood)}): `{c.image_prompt}`"
+        return "\n\n".join(
+            f"### Concept {i}: {cell(c.name)}\n\n{c.description}\n\n"
+            f"- **Mood:** {cell(c.mood)}\n- **Palette:** {cell(', '.join(c.palette))}\n"
+            f"- **Format:** {c.aspect_ratio}\n- **Image prompt:** `{c.image_prompt}`"
             for i, c in enumerate(self.concepts, 1)
         )

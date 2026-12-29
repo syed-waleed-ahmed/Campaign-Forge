@@ -20,7 +20,7 @@ in an issue.
 ## Getting started
 
 1. Fork and clone the repository.
-2. Create and activate a virtual environment (Python 3.10+):
+2. Create and activate a virtual environment (Python 3.11+):
 
    ```bash
    python -m venv .venv
@@ -28,7 +28,7 @@ in an issue.
    ```
 
 3. Install the package with development dependencies (add `ui` and `api` to run
-   the web app, the HTTP API and their tests):
+   the Streamlit app, the campaign app, the HTTP API and their tests):
 
    ```bash
    pip install -e ".[dev,ui,api]"
@@ -50,16 +50,16 @@ opening a pull request, make sure every quality gate passes locally:
 ruff check .            # lint
 ruff format .           # format
 mypy src                # strict type-check
-pytest                  # tests, including the Streamlit AppTest suite (90% coverage floor)
+pytest --cov=campaign_forge --cov-fail-under=90   # tests, with the Streamlit pages
 python evals/run_eval.py --offline   # end-to-end eval smoke (no API key)
 campaign-forge bench full-campaign --offline --dataset injection \
   --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 ```
 
-These are the same checks that run in continuous integration on Python 3.10,
-3.11, 3.12, and 3.13, next to a Docker smoke test of the API and a `pip-audit`
-of the dependencies. A pull request will not be merged unless all of them pass. They
-also run once a week, so a new advisory or a dependency release that breaks the build
+Continuous integration runs these on Python 3.11, 3.12, and 3.13, with the
+`full-campaign` evaluation and two more benchmarks. It also runs a Docker smoke
+test of the API, `pip-audit` and `npm audit`, and the checks of the campaign app
+below. A pull request will not be merged unless all of them pass. They also run once a week, so a new advisory or a dependency release that breaks the build
 shows up without a push. Every action is pinned to a full commit SHA; the repository's
 settings refuse one that is not.
 
@@ -68,10 +68,64 @@ settings refuse one that is not.
 workflow's calls or tokens, rerun the benchmark with `--save-baseline` and say why
 in the pull request.
 
-**The web app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
+**Prompts.** `tests/data/prompts/` has one file for each prompt, with its `prompt_version` and
+digests of the text that a model gets. If you change a prompt, or a text that several prompts
+share, a test fails and names every prompt that changed. Raise the `prompt_version` of each one,
+then run:
+
+```bash
+python -m tests.prompt_digests                  # write the digests of what changed
+python -m tests.prompt_digests --show ad_copy   # read the prompts of one agent
+python -m tests.prompt_digests --unreleased     # accept a version that was raised since the last release
+```
+
+The first command refuses a changed prompt that still has its old version. After a merge, run it
+with `--unreleased`: it writes a file with a merge conflict again, so do not solve the conflict by
+hand. A new field of the brief or the brand needs a value in `tests/data/prompt_samples.json`.
+An optional field of the brief is only in the scenario `options`. If that is the only digest that
+is new or changed, every other brief still gives the same prompt: keep the version, and run the
+command with `--unreleased`.
+
+**The campaign app** is in `web/` (Node.js 22.22 or newer). It has checks of its own, and CI
+runs them too:
+
+```bash
+cd web
+npm ci
+npm run lint            # ESLint, types, and whether the API types are up to date
+npm test                # components, without a server
+npm run build           # into src/campaign_forge/web_dist, which FastAPI serves
+npm run e2e             # the whole path in a browser, on the real server with the offline demo
+```
+
+`npm run e2e` starts its own servers with temporary data. It uses the `python` on your path, or
+`CF_PYTHON`, and `CF_BROWSER=chrome` or `msedge` uses a browser that you have. While you work on
+it, `npm run dev` reloads on every change and sends API calls to a server on port 8000. After a
+change of the API, run `python scripts/export_openapi.py` and `npm run api`.
+
+**The preview** is the campaign app without a server, for a static host. In `web/preview/`, a
+recorded campaign answers in the place of the API ([ADR-068](docs/DECISIONS.md)):
+
+```bash
+python scripts/record_preview.py   # record the sample campaign again
+cd web
+npm run preview:build              # into web/preview/dist
+npm run preview:open               # look at it
+npm run preview:e2e                # a browser on the files, below a path like that of GitHub Pages
+```
+
+`tests/test_preview.py` fails if the recording does not fit `docs/openapi.json`, or lacks an answer
+that a page can ask for. Record it again then, and read what changed in it. If a rule for the texts
+refuses a sample text, the script stops and says why: correct it in `web/preview/texts.json`. It
+finds the new addresses itself, unless one needs a query whose values are not fixed: that takes a
+line in `queries`. A new page needs nothing here: visitors can read it, but its buttons are hidden and its
+fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out. A new
+control on a page that works there, such as the page of a text, is visible: hide it in
+`web/preview/preview.css` if it needs the server.
+
+**The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
 key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
-CI runs Python 3.11+ with a newer Streamlit than 3.10 can install, so type-check UI
-changes on 3.11 too if you can. The look lives in `.streamlit/config.toml` (colours,
+CI installs the newest Streamlit, so type-check UI changes with that one. The look lives in `.streamlit/config.toml` (colours,
 type, and the Archivo font the app serves from `app/static/fonts/`), in `app/style.css`
 (the one rule the theme cannot express) and, for the workflow graph, in
 `src/campaign_forge/ui/views.py`. Keep text at 4.5:1 and control borders at 3:1 in both
@@ -112,13 +166,14 @@ prompts, parsing or a workflow.
 3. Put its output contract in `src/campaign_forge/agents/schemas/` and add the class to
    `LIBRARY_AGENTS`, or ship it from another package through the
    `campaign_forge.agents` entry-point group.
-4. Use it in a `WorkflowDefinition` (a built-in template, or a JSON file
+4. Run `python -m tests.prompt_digests`, which records its prompts.
+5. Use it in a `WorkflowDefinition` (a built-in template, or a JSON file
    checked with `campaign-forge workflows validate`).
-5. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
+6. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
    and test it with `FakeProvider` (see `tests/agent_helpers.py`).
 
-The four agents of version 1 (`BaseAgent` and its subclasses) are kept for the
-`run` and `batch` commands and the 1.x Python API. New agents do not use them.
+`BaseAgent` and its subclasses belong to the classic pipeline: the `run` and `batch`
+commands and `CampaignWorkflow`. New agents do not use them.
 
 The import layers in `tests/security/test_architecture.py` apply to all code: a
 module may import only from its own layer or a lower one.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -14,17 +16,24 @@ from pydantic import (
     model_validator,
 )
 
-from ...domain.brand import term_counts
+from ..channels import ASKED_CHANNELS, fits, takes_ads, takes_posts
 from ..fields import (
+    ByCode,
+    FieldProblems,
     LeftOut,
     Long,
+    OnBrand,
     Short,
     Text,
+    banned_in,
     cell,
     clip,
     context_of,
+    item_places,
     left_out_markdown,
     may_leave_out,
+    prose,
+    repeat_problems,
 )
 
 CORE_COPY_KIND = "content.core_copy@1"
@@ -34,29 +43,12 @@ EMAIL_KIND = "content.email_sequence@1"
 _HASHTAG_RE = re.compile(r"[^\w]+", re.UNICODE)
 
 
-class CoreCopy(BaseModel):
+class CoreCopy(OnBrand):
     tagline: Short
     primary_message: Long
     headlines: list[Short] = Field(min_length=3, max_length=5)
     body_copy: Long
     call_to_action: Short
-
-    @model_validator(mode="after")
-    def _no_banned_terms(self, info: ValidationInfo) -> CoreCopy:
-        """With a brand in play (validation context ``banned_terms``), banned terms are errors."""
-        banned = context_of(info).get("banned_terms") or ()
-        used = sorted(term for term, n in term_counts(self.text(), banned).items() if n)
-        if used:
-            raise ValueError(
-                f"the copy uses the brand's banned term(s) {', '.join(map(repr, used))}; "
-                "rewrite it without them"
-            )
-        return self
-
-    def text(self) -> str:
-        """Every line of copy, for vocabulary checks."""
-        parts = [self.tagline, self.primary_message, *self.headlines, self.body_copy]
-        return "\n".join([*parts, self.call_to_action])
 
     def digest(self) -> str:
         return (
@@ -68,7 +60,7 @@ class CoreCopy(BaseModel):
         headlines = "\n".join(f"- {h}" for h in self.headlines)
         return (
             f"**Tagline:** {self.tagline}\n\n**Primary message:** {self.primary_message}\n\n"
-            f"**Headlines:**\n{headlines}\n\n**Body copy:** {self.body_copy}\n\n"
+            f"**Headlines:**\n{headlines}\n\n**Body copy:** {prose(self.body_copy)}\n\n"
             f"**Call to action:** {self.call_to_action}"
         )
 
@@ -88,36 +80,50 @@ PLATFORM_LIMITS: dict[str, dict[str, tuple[int, Literal["hard", "recommended"]]]
 }
 
 
+@dataclass(frozen=True)
+class PlatformNames:
+    """How people name a platform. The same table tells the web app which limits an ad has."""
+
+    #: The names to offer.
+    names: tuple[str, ...]
+    #: Lower-case text that a name has in it.
+    contains: tuple[str, ...]
+    #: Lower-case names that mean it only as a whole.
+    equals: tuple[str, ...] = ()
+
+    def match(self, name: str) -> bool:
+        value = name.casefold()
+        return value in self.equals or any(part in value for part in self.contains)
+
+
+#: The first one that matches a name is the platform. The keys are those of PLATFORM_LIMITS.
+PLATFORM_NAMES: dict[str, PlatformNames] = {
+    "google_search": PlatformNames(("Google Search",), ("google",), ("search", "sem", "ppc")),
+    "meta": PlatformNames(("Facebook", "Instagram"), ("facebook", "instagram", "meta")),
+    "linkedin": PlatformNames(("LinkedIn",), ("linkedin",)),
+    "x": PlatformNames(("X",), ("twitter",), ("x",)),
+    "tiktok": PlatformNames(("TikTok",), ("tiktok",)),
+}
+
+
 def platform_key(name: str) -> str | None:
     """Map a free-form platform or channel name to a key in :data:`PLATFORM_LIMITS`."""
-    value = name.casefold()
-    if "google" in value or value in {"search", "sem", "ppc"}:
-        return "google_search"
-    if any(k in value for k in ("facebook", "instagram", "meta")):
-        return "meta"
-    if "linkedin" in value:
-        return "linkedin"
-    if value in {"x", "twitter", "x (twitter)"} or "twitter" in value:
-        return "x"
-    if "tiktok" in value:
-        return "tiktok"
-    return None
+    return next((key for key, names in PLATFORM_NAMES.items() if names.match(name)), None)
 
 
 #: A pack with fewer ads than this is refused, also when others were left out.
 MIN_ADS = 2
-#: At most this many channels get ads (2 variants each fits the 12-variant pack).
-MAX_AD_CHANNELS = 6
 
 
-def ad_channels(channels: list[str]) -> list[str]:
-    """The channels that get ads: ad-capable platforms first, at most :data:`MAX_AD_CHANNELS`.
+def _other_channel(platform: str, info: ValidationInfo, takes: Callable[[str], bool]) -> str:
+    """What is wrong with a platform that the writer was not asked for ("" when it was).
 
-    Chosen by code so the prompt and the output contract can never disagree.
+    Only for the answer of a model: a person may write a post for anything.
     """
-    capable = [c for c in channels if platform_key(c) is not None]
-    others = [c for c in channels if platform_key(c) is None]
-    return (capable + others)[:MAX_AD_CHANNELS]
+    asked = context_of(info).get(ASKED_CHANNELS)
+    if not asked or fits(platform, asked, takes):
+        return ""
+    return f"is not for one of these channels: {', '.join(asked)}"
 
 
 class AdVariant(BaseModel):
@@ -126,16 +132,16 @@ class AdVariant(BaseModel):
     primary_text: Long
     description: str = Field(default="", max_length=800)
     call_to_action: Short
-    warnings: list[str] = Field(default_factory=list)
+    warnings: ByCode[list[str]] = Field(default_factory=list)
 
-    def over(self, kind: Literal["hard", "recommended"]) -> list[str]:
-        """The fields over a limit of this kind, as "headline is 31 characters; ..."."""
+    def over(self, kind: Literal["hard", "recommended"]) -> dict[str, str]:
+        """The fields over a limit of this kind, each with "headline is 31 characters; ..."."""
         limits = PLATFORM_LIMITS.get(platform_key(self.platform) or "", {})
-        return [
-            f"{field} is {length} characters; the limit is {limit}"
+        return {
+            field: f"{field} is {length} characters; the limit is {limit}"
             for field, (limit, limit_kind) in limits.items()
             if limit_kind == kind and (length := len(str(getattr(self, field)))) > limit
-        ]
+        }
 
 
 class AdPack(BaseModel):
@@ -144,27 +150,48 @@ class AdPack(BaseModel):
 
     @model_validator(mode="after")
     def _check_limits(self, info: ValidationInfo) -> AdPack:
-        kept = [v for v in self.variants if not v.over("hard")]
-        if len(kept) < len(self.variants):
+        found = [
+            (
+                v,
+                [
+                    *v.over("hard").values(),
+                    *filter(
+                        None,
+                        [_other_channel(v.platform, info, takes_ads), banned_in(v, info)],
+                    ),
+                ],
+            )
+            for v in self.variants
+        ]
+        kept = [v for v, problems in found if not problems]
+        repeated = repeat_problems(self, info)
+        if len(kept) < len(self.variants) or repeated:
             if not may_leave_out(info) or len(kept) < MIN_ADS:
-                raise ValueError(
-                    "shorten these fields: "
+                too_long = any(v.over("hard") for v in self.variants)
+                raise FieldProblems(
+                    ("shorten these fields: " if too_long else "rewrite these ads: ")
                     + "; ".join(
-                        f"variant {number} ({v.platform}) {problem}"
-                        for number, v in enumerate(self.variants, 1)
-                        for problem in v.over("hard")
-                    )
+                        [
+                            *(
+                                f"variant {number} ({v.platform}) {problem}"
+                                for number, (v, problems) in enumerate(found, 1)
+                                for problem in problems
+                            ),
+                            *repeated,
+                        ]
+                    ),
+                    item_places("variants", self.variants, info, lambda v: v.over("hard")),
                 )
             self.left_out = [
                 f'{v.platform} ad "{clip(v.headline, 80)}": {"; ".join(problems)}'
-                for v in self.variants
-                if (problems := v.over("hard"))
+                for v, problems in found
+                if problems
             ]
             self.variants = kept
         for number, variant in enumerate(self.variants, 1):
             variant.warnings = [
                 f"variant {number} ({variant.platform}) {problem} (recommended)"
-                for problem in variant.over("recommended")
+                for problem in variant.over("recommended").values()
             ]
         return self
 
@@ -174,12 +201,13 @@ class AdPack(BaseModel):
     def to_markdown(self) -> str:
         rows = "\n".join(
             f"| {cell(v.platform)} | {cell(v.headline)} | {cell(v.primary_text)} | "
-            f"{cell(v.call_to_action)} | {cell('; '.join(v.warnings)) or '-'} |"
+            f"{cell(v.description) or '-'} | {cell(v.call_to_action)} | "
+            f"{cell('; '.join(v.warnings)) or '-'} |"
             for v in self.variants
         )
         return (
-            "| Platform | Headline | Primary text | CTA | Notes |\n"
-            "| --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+            "| Platform | Headline | Primary text | Description | CTA | Notes |\n"
+            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
         )
 
 
@@ -190,46 +218,77 @@ class SocialPost(BaseModel):
     caption: Long
     hashtags: list[str] = Field(default_factory=list, max_length=12)
     visual_idea: Text
-    week: int | None = None
+    week: ByCode[int | None] = None
 
     @field_validator("hashtags", mode="before")
     @classmethod
     def _normalise_hashtags(cls, value: Any) -> list[str]:
         items = value.split() if isinstance(value, str) else list(value or [])
-        tags: list[str] = []
+        tags: dict[str, str] = {}
         for item in items:
-            tag = _HASHTAG_RE.sub("", str(item))
-            if tag and f"#{tag}".casefold() not in {t.casefold() for t in tags}:
-                tags.append(f"#{tag}")
-        return tags
+            if tag := _HASHTAG_RE.sub("", str(item)):
+                tags.setdefault(tag.casefold(), f"#{tag}")
+        return list(tags.values())
 
 
 #: A calendar with fewer posts than this is refused, also when others were left out.
 MIN_POSTS = 3
+#: Without a duration in the brief, a calendar has this many weeks.
+CALENDAR_WEEKS = 2
+MAX_CALENDAR_WEEKS = 4
+
+
+def calendar_weeks(duration_weeks: int | None) -> int:
+    """The weeks of the social calendar for a campaign of this length: its first ones.
+
+    Chosen by code so the prompt and the output contract can never disagree.
+    """
+    return min(duration_weeks or CALENDAR_WEEKS, MAX_CALENDAR_WEEKS)
 
 
 class SocialCalendar(BaseModel):
-    weeks: int = Field(ge=1, le=4)
+    weeks: int = Field(ge=1, le=MAX_CALENDAR_WEEKS)
     posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
     left_out: LeftOut = Field(default_factory=list)
 
-    def _problem(self, post: SocialPost) -> str:
-        """Why this post cannot be published as planned ("" when it can)."""
-        problems = []
+    def _over(self, post: SocialPost) -> dict[str, str]:
+        """The fields of this post that do not fit the calendar or the platform."""
+        problems = {}
         if post.day > self.weeks * 7:
-            problems.append(f"is outside the {self.weeks}-week calendar")
+            problems["day"] = f"is outside the {self.weeks}-week calendar"
         if platform_key(post.platform) == "x" and len(post.caption) > X_POST_LIMIT:
-            problems.append(f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}")
-        return " and ".join(problems)
+            problems["caption"] = f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}"
+        return problems
+
+    def _problem(self, post: SocialPost, info: ValidationInfo) -> str:
+        """Why this post cannot be published as planned ("" when it can)."""
+        other = _other_channel(post.platform, info, takes_posts)
+        return " and ".join(
+            filter(None, [*self._over(post).values(), other, banned_in(post, info)])
+        )
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:
-        refused = [(p, problem) for p in self.posts if (problem := self._problem(p))]
-        if refused:
-            kept = [p for p in self.posts if not self._problem(p)]
+        if duration := context_of(info).get("duration_weeks"):
+            self.weeks = calendar_weeks(duration)
+        refused = [(p, problem) for p in self.posts if (problem := self._problem(p, info))]
+        repeated = repeat_problems(self, info)
+        if refused or repeated:
+            kept = [p for p in self.posts if not self._problem(p, info)]
             if not may_leave_out(info) or len(kept) < MIN_POSTS:
-                raise ValueError(
-                    "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused)
+                raise FieldProblems(
+                    "; ".join(
+                        [
+                            *(f"post on day {p.day} for {p.platform} {why}" for p, why in refused),
+                            *repeated,
+                        ]
+                    ),
+                    item_places(
+                        "posts",
+                        self.posts,
+                        info,
+                        lambda p: {name: f"{name} {why}" for name, why in self._over(p).items()},
+                    ),
                 )
             self.left_out = [
                 f'{p.platform} post on day {p.day} "{clip(p.caption, 80)}": {why}'
@@ -249,42 +308,59 @@ class SocialCalendar(BaseModel):
         rows = "\n".join(
             f"| {p.week} | {p.day} | {cell(p.platform)} | {cell(p.format)} | "
             f"{cell(p.caption)} | "
-            f"{cell(' '.join(p.hashtags)) or '-'} |"
+            f"{cell(' '.join(p.hashtags)) or '-'} | {cell(p.visual_idea)} |"
             for p in self.posts
         )
         return (
-            "| Week | Day | Platform | Format | Caption | Hashtags |\n"
-            "| --- | --- | --- | --- | --- | --- |\n" + rows + left_out_markdown(self.left_out)
+            "| Week | Day | Platform | Format | Caption | Hashtags | Visual idea |\n"
+            "| --- | --- | --- | --- | --- | --- | --- |\n"
+            + rows
+            + left_out_markdown(self.left_out)
         )
 
 
+#: Mail programs cut a longer subject or preview text off.
+EMAIL_RECOMMENDED = {"subject": 60, "preview_text": 90}
+MAX_SEND_DAY = 60
+
+
+def last_send_day(duration_weeks: int) -> int:
+    """The last day on which a campaign of this length sends an email (0 is the first day)."""
+    return min(duration_weeks * 7 - 1, MAX_SEND_DAY)
+
+
 class Email(BaseModel):
-    send_day: int = Field(ge=0, le=60)
+    send_day: int = Field(ge=0, le=MAX_SEND_DAY)
     purpose: Text
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     preview_text: str = Field(default="", max_length=200)
     body: Long
     call_to_action: Short
-    warnings: list[str] = Field(default_factory=list)
+    warnings: ByCode[list[str]] = Field(default_factory=list)
 
 
-class EmailSequence(BaseModel):
+class EmailSequence(OnBrand):
     name: Short
     emails: list[Email] = Field(min_length=3, max_length=6)
 
     @model_validator(mode="after")
-    def _derive(self) -> EmailSequence:
+    def _derive(self, info: ValidationInfo) -> EmailSequence:
         self.emails.sort(key=lambda e: e.send_day)
+        if duration := context_of(info).get("duration_weeks"):
+            last = last_send_day(duration)
+            if late := [str(e.send_day) for e in self.emails if e.send_day > last]:
+                raise ValueError(
+                    f"the campaign ends on day {last}, but emails are sent on day "
+                    f"{', '.join(late)}; choose earlier days"
+                )
         for email in self.emails:
             email.warnings = []
-            if len(email.subject) > 60:
-                email.warnings.append(
-                    f"subject is {len(email.subject)} characters (60 recommended)"
-                )
-            if len(email.preview_text) > 90:
-                email.warnings.append(
-                    f"preview text is {len(email.preview_text)} characters (90 recommended)"
-                )
+            for field, recommended in EMAIL_RECOMMENDED.items():
+                if (length := len(getattr(email, field))) > recommended:
+                    email.warnings.append(
+                        f"{field.replace('_', ' ')} is {length} characters "
+                        f"({recommended} recommended)"
+                    )
         return self
 
     def digest(self) -> str:
@@ -294,12 +370,20 @@ class EmailSequence(BaseModel):
 
     def to_markdown(self) -> str:
         rows = "\n".join(
-            f"| {e.send_day} | {cell(e.purpose)} | {cell(e.subject)} | "
-            f"{cell(e.preview_text) or '-'} | "
-            f"{cell(e.call_to_action)} |"
-            for e in self.emails
+            f"| {number} | {e.send_day} | {cell(e.purpose)} |"
+            for number, e in enumerate(self.emails, 1)
         )
-        return (
-            f"**{cell(self.name)}**\n\n| Day | Purpose | Subject | Preview | CTA |\n"
-            "| --- | --- | --- | --- | --- |\n" + rows
-        )
+        overview = f"| Email | Day | Purpose |\n| --- | --- | --- |\n{rows}"
+        letters = [
+            "\n\n".join(
+                [
+                    f"### Email {number}: {cell(e.subject)}",
+                    *([f"**Preview text:** {e.preview_text}"] if e.preview_text else []),
+                    prose(e.body),
+                    f"**Call to action:** {e.call_to_action}",
+                    *([f"_Note: {'; '.join(e.warnings)}_"] if e.warnings else []),
+                ]
+            )
+            for number, e in enumerate(self.emails, 1)
+        ]
+        return "\n\n".join([f"**{cell(self.name)}**", overview, *letters])

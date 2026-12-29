@@ -1,7 +1,8 @@
 """Domain models shared by every layer: artifacts, provenance, usage and scope.
 
-This package imports nothing from the rest of ``campaign_forge``, which keeps
-it at the bottom of the dependency graph (enforced by tests/security/test_architecture.py).
+This package imports nothing from the rest of ``campaign_forge`` except the brief in
+:mod:`campaign_forge.models`, which keeps it at the bottom of the dependency graph
+(enforced by tests/security/test_architecture.py).
 """
 
 from __future__ import annotations

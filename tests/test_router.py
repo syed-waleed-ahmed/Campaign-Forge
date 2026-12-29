@@ -10,7 +10,10 @@ from campaign_forge.config import DEFAULT_MODEL, AgentRoute, Settings
 from campaign_forge.exceptions import (
     ConfigurationError,
     ProviderAuthError,
+    ProviderError,
     ProviderNotAllowedError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
     QuotaExhaustedError,
     RateLimitedError,
 )
@@ -93,7 +96,31 @@ def test_precedence_override_then_agent_config_then_preference() -> None:
 def test_missing_model_for_non_global_provider_is_a_clear_error() -> None:
     router = ProviderRouter(_settings())
     with pytest.raises(ConfigurationError, match="CF_PROVIDER_MODELS"):
-        router.resolve("a", provider_preference="gemini")
+        router.resolve("a", provider_preference="cloudflare")
+
+
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        {"provider": "mistral"},
+        {"provider": "cloudflare"},
+        {"provider": "openai", "free_only": False},
+        {"base_url": "https://api.mistral.ai/v1"},  # the provider is inferred
+    ],
+)
+def test_a_global_provider_without_a_model_never_gets_the_name_of_a_groq_model(
+    chosen: dict[str, Any],
+) -> None:
+    settings = _settings(**chosen)
+    name = ProviderRouter(settings).global_provider
+    provider = FakeProvider("answer", name=name)
+    router = ProviderRouter(settings, providers={name: provider})
+    with pytest.raises(ConfigurationError, match=f"provider '{name}'. Set CF_PROVIDER_MODELS"):
+        router.complete("a", _request())
+    assert provider.requests == []  # refused before anything was sent
+
+    for model in ({"model": "own"}, {"provider_models": {name: "own"}}):
+        assert ProviderRouter(_settings(**chosen, **model)).resolve("a").model == "own"
 
 
 def test_custom_global_endpoint_uses_cf_model() -> None:
@@ -163,7 +190,50 @@ def test_unresolvable_or_failing_fallbacks_reraise_original() -> None:
     failing_backup = FakeProvider(name="mistral", failures=[QuotaExhaustedError("also out")])
     settings = _settings(fallback_providers="gemini,mistral", provider_models={"mistral": "m"})
     router = ProviderRouter(settings, providers={"groq": primary, "mistral": failing_backup})
-    with pytest.raises(RateLimitedError):  # gemini has no model -> skipped; mistral fails
+    with pytest.raises(RateLimitedError):  # gemini has no key -> skipped; mistral fails
+        router.complete("a", _request())
+    assert len(failing_backup.requests) == 1
+
+
+@pytest.mark.parametrize("overload", [ProviderUnavailableError, ProviderTimeoutError])
+def test_an_overloaded_provider_falls_back_visibly_when_configured(
+    overload: type[ProviderError],
+) -> None:
+    """Gemini's free models answer HTTP 503, or not at all, while they are overloaded."""
+    primary = FakeProvider(failures=[overload("high demand"), overload("high demand")])
+    backup = FakeProvider("from backup", name="mistral")
+    with pytest.raises(overload):  # not listed, so not used
+        ProviderRouter(_settings(), providers={"groq": primary, "mistral": backup}).complete(
+            "a", _request()
+        )
+    settings = _settings(fallback_providers="mistral", provider_models={"mistral": "m"})
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": backup})
+    response = router.complete("a", _request())
+    assert (response.text, response.fallback_from) == ("from backup", "groq")
+    assert backup.call_count == 1
+
+
+def test_an_overload_with_the_backup_at_its_limit_pauses_instead_of_failing() -> None:
+    primary = FakeProvider(failures=[ProviderUnavailableError("high demand")])
+    busy = FakeProvider(name="mistral", failures=[RateLimitedError("slow", retry_after=600)])
+    down = FakeProvider(name="gemini", failures=[ProviderUnavailableError("also down")])
+    settings = _settings(
+        fallback_providers="mistral,gemini", provider_models={"mistral": "m", "gemini": "g"}
+    )
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": busy, "gemini": down})
+    with pytest.raises(RateLimitedError) as caught:  # the engine pauses on this error
+        router.complete("a", _request())
+    assert caught.value.retry_after == 600
+    assert isinstance(caught.value.__cause__, ProviderUnavailableError)
+    assert down.call_count == 1
+
+
+def test_an_overload_without_a_working_backup_reports_the_first_provider() -> None:
+    primary = FakeProvider(failures=[ProviderUnavailableError("first")])
+    backup = FakeProvider(name="mistral", failures=[ProviderTimeoutError("second")])
+    settings = _settings(fallback_providers="mistral", provider_models={"mistral": "m"})
+    router = ProviderRouter(settings, providers={"groq": primary, "mistral": backup})
+    with pytest.raises(ProviderUnavailableError, match="first"):
         router.complete("a", _request())
 
 
@@ -202,6 +272,46 @@ def test_default_factory_resolves_cloudflare_account_url() -> None:
     provider = ProviderRouter(settings).provider("cloudflare")
     assert isinstance(provider, OpenAICompatibleProvider)
     assert "/accounts/acc-9/" in str(provider._client.base_url)
+
+
+@pytest.mark.parametrize(
+    ("provider", "key_field", "host"),
+    [
+        ("groq", "groq_api_key", "api.groq.com"),
+        ("gemini", "gemini_api_key", "generativelanguage.googleapis.com"),
+        ("mistral", "mistral_api_key", "api.mistral.ai"),
+        ("openai", "openai_api_key", "api.openai.com"),
+    ],
+)
+def test_each_vendor_key_goes_only_to_its_own_vendor(
+    provider: str, key_field: str, host: str
+) -> None:
+    """CF_PROVIDER alone selects the endpoint: the default address is Groq's, not the vendor's."""
+    settings = _settings(provider=provider, model="m", free_only=False, **{key_field: "k" * 24})
+    built = ProviderRouter(settings).provider(provider)
+    assert isinstance(built, OpenAICompatibleProvider)
+    assert built._client.base_url.host == host
+    assert built._client.api_key == "k" * 24
+
+
+def test_an_explicit_proxy_address_still_applies_to_the_chosen_vendor() -> None:
+    settings = _settings(
+        provider="gemini", model="m", gemini_api_key="k" * 24, base_url="https://proxy.example/v1"
+    )
+    built = ProviderRouter(settings).provider("gemini")
+    assert isinstance(built, OpenAICompatibleProvider)
+    assert built._client.base_url.host == "proxy.example"
+
+
+def test_an_address_of_another_vendor_is_refused() -> None:
+    clash = {"provider": "gemini", "gemini_api_key": "k" * 24}
+    with pytest.raises(ConfigurationError, match="CF_BASE_URL"):
+        ProviderRouter(_settings(**clash, base_url="https://api.mistral.ai/v1"))
+    with pytest.raises(ConfigurationError, match="CF_BASE_URL"):
+        ProviderRouter(_settings(**clash, base_url="https://api.groq.com/openai/v1"))
+    # The simulated provider calls no address, so a leftover one does not matter.
+    simulated = ProviderRouter(_settings(provider="fake", base_url="https://api.mistral.ai/v1"))
+    assert simulated.simulated
 
 
 def test_fake_profile_builds_fake_provider() -> None:

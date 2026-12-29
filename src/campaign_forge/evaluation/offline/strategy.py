@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from ...providers.base import CompletionRequest
+from .options import duration_of, option_of
+from .pages import site_of
 from .request import Responder, channels_of, product_of
 
 
@@ -33,6 +35,18 @@ def _positioning(request: CompletionRequest) -> str:
 
 def _plan(request: CompletionRequest) -> str:
     channels = channels_of(request)
+    weeks = duration_of(request) or 4
+    launch = (weeks + 1) // 2
+    phases = [
+        {"name": "Launch", "weeks": launch, "focus": "Awareness", "activities": ["Announce"]},
+        {
+            "name": "Sustain",
+            "weeks": weeks - launch,
+            "focus": "Conversion",
+            "activities": ["Retarget"],
+        },
+    ]
+    money = {"budget_weight": 5} if option_of(request, "budget") else {}
     return json.dumps(
         {
             "objectives": [f"Grow awareness of {product_of(request)}"],
@@ -42,14 +56,12 @@ def _plan(request: CompletionRequest) -> str:
                     "channel": c,
                     "role": "Drive awareness and action",
                     "weight": 5,
+                    **money,
                     "kpis": ["clicks"],
                 }
                 for c in channels
             ],
-            "phases": [
-                {"name": "Launch", "weeks": 2, "focus": "Awareness", "activities": ["Announce"]},
-                {"name": "Sustain", "weeks": 2, "focus": "Conversion", "activities": ["Retarget"]},
-            ],
+            "phases": [phase for phase in phases if phase["weeks"]],
         }
     )
 
@@ -112,7 +124,7 @@ def _growth(request: CompletionRequest) -> str:
 
 
 def _brand(request: CompletionRequest) -> str:
-    product = product_of(request)
+    product = site_of(request) or product_of(request)
     return json.dumps(
         {
             "name": product,

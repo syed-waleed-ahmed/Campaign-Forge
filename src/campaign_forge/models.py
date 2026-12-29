@@ -9,11 +9,23 @@ strongly-typed, already-validated data.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from .domain.brief import (
+    OPTION_LABELS,
+    Budget,
+    DurationWeeks,
+    Exclusions,
+    KeyMessages,
+    Objective,
+    option_text,
+)
+from .domain.language import LanguageTag
 
 # A string that is trimmed of surrounding whitespace and must not be empty.
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -23,6 +35,8 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 # every prompt, blowing past the model context window, and running up API cost.
 MAX_NAME_LEN = 200
 MAX_LINE_LEN = 500
+#: Room for an audience with its criteria and its personas (ADR-055).
+MAX_AUDIENCE_LEN = 2000
 MAX_DESCRIPTION_LEN = 4000
 MAX_CHANNELS = 25
 MAX_CHANNEL_LEN = 60
@@ -33,13 +47,32 @@ ChannelStr = Annotated[
 ]
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+#: Windows keeps these names for devices, also with an extension such as ``con.md``.
+_DEVICES = frozenset(
+    ["con", "prn", "aux", "nul", *(f"{port}{n}" for port in ("com", "lpt") for n in range(10))]
+)
 
 
 def slugify(value: str, *, max_length: int = 60) -> str:
     """Convert an arbitrary string into a filesystem-safe slug."""
     slug = _SLUG_RE.sub("-", value.strip().lower()).strip("-")
     slug = slug[:max_length].strip("-")
-    return slug or "campaign"
+    return f"{slug}-campaign" if slug in _DEVICES else slug or "campaign"
+
+
+def split_channels(value: object) -> list[str]:
+    """Channels from a list or a comma-separated string: trimmed, no blanks, no repeats."""
+    if isinstance(value, str):
+        items = value.split(",")
+    elif isinstance(value, (list, tuple)):
+        items = [str(item) for item in value]
+    else:
+        raise ValueError("channels must be a list of strings or a comma-separated string")
+    unique: dict[str, str] = {}
+    for item in items:
+        if name := item.strip():
+            unique.setdefault(name.lower(), name)
+    return list(unique.values())
 
 
 class CampaignBrief(BaseModel):
@@ -49,43 +82,74 @@ class CampaignBrief(BaseModel):
 
     product_name: NonEmptyStr = Field(max_length=MAX_NAME_LEN)
     product_description: NonEmptyStr = Field(max_length=MAX_DESCRIPTION_LEN)
-    target_audience: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
+    target_audience: NonEmptyStr = Field(max_length=MAX_AUDIENCE_LEN)
     goal: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     tone: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     channels: list[ChannelStr] = Field(min_length=1, max_length=MAX_CHANNELS)
+    # Optional (ADR-058). A field that is not set leaves no trace in any prompt.
+    objective: Objective | None = None
+    budget: Budget | None = None
+    duration_weeks: DurationWeeks | None = None
+    key_messages: KeyMessages = Field(default_factory=list)
+    exclusions: Exclusions = Field(default_factory=list)
+    language: LanguageTag = None
 
     @field_validator("channels", mode="before")
     @classmethod
     def _coerce_channels(cls, value: object) -> list[str]:
         """Accept a list or a comma-separated string; trim, drop blanks, dedupe."""
-        if isinstance(value, str):
-            items = value.split(",")
-        elif isinstance(value, (list, tuple)):
-            items = [str(item) for item in value]
-        else:
-            raise TypeError("channels must be a list of strings or a comma-separated string")
-
-        seen: set[str] = set()
-        cleaned: list[str] = []
-        for item in items:
-            normalised = item.strip()
-            key = normalised.lower()
-            if normalised and key not in seen:
-                seen.add(key)
-                cleaned.append(normalised)
+        cleaned = split_channels(value)
         if not cleaned:
             raise ValueError("At least one non-empty channel is required.")
         return cleaned
 
-    def as_prompt_context(self) -> str:
-        """Render the brief as a bullet list for inclusion in an LLM prompt."""
-        return (
-            f"- Product name: {self.product_name}\n"
-            f"- Product description: {self.product_description}\n"
-            f"- Target audience: {self.target_audience}\n"
-            f"- Goal: {self.goal}\n"
-            f"- Tone: {self.tone}\n"
-            f"- Channels: {', '.join(self.channels)}"
+    def as_prompt_context(self, options: Collection[str] = tuple(OPTION_LABELS)) -> str:
+        """Render the brief as a bullet list for inclusion in an LLM prompt.
+
+        ``options`` names the optional fields to show, as far as they are set.
+        """
+        lines = []
+        for name in CampaignBrief.model_fields:
+            if name not in self.__dict__:  # a part of a brief has only some of them
+                continue
+            value = getattr(self, name)
+            if name not in OPTION_LABELS:
+                text = ", ".join(value) if isinstance(value, list) else value
+                lines.append(f"- {name.replace('_', ' ').capitalize()}: {text}")
+            elif name in options and (said := option_text(name, value)):
+                text = f" {said}" if isinstance(said, str) else "\n  - " + "\n  - ".join(said)
+                lines.append(f"- {OPTION_LABELS[name]}:{text}")
+        return "\n".join(lines)
+
+    def given(self, names: Collection[str] = tuple(OPTION_LABELS)) -> dict[str, Any]:
+        """The optional fields in ``names`` that are set. A part of a brief gives only those
+        that it has."""
+        return {n: value for n in OPTION_LABELS if n in names and (value := self.__dict__.get(n))}
+
+    @classmethod
+    def part(cls, values: Mapping[str, Any]) -> CampaignBrief:
+        """A brief with only the fields in ``values``. Reading another one raises.
+
+        Raises:
+            ValidationError: if a value is not valid for its field.
+        """
+        required = {name: "-" for name, field in cls.model_fields.items() if field.is_required()}
+        whole = cls.model_validate({**required, **values})
+        part = _BriefPart.model_construct()  # type: ignore[call-arg]  # filled below
+        # Exactly these: a default for another field would hide that it was not declared.
+        part.__dict__.clear()
+        part.__dict__.update({name: getattr(whole, name) for name in values})
+        return part
+
+
+class _BriefPart(CampaignBrief):
+    """What an agent sees of a brief: the fields that it declares (``InputSpec.fields``)."""
+
+    def __getattr__(self, name: str) -> Any:  # only called for what is not there
+        raise AttributeError(
+            f"The agent reads {name!r} of the brief without declaring it in InputSpec.fields."
+            if name in CampaignBrief.model_fields
+            else name
         )
 
 
@@ -107,7 +171,7 @@ class CopyContent(BaseModel):
         if isinstance(value, str):
             value = [value]
         if not isinstance(value, (list, tuple)):
-            raise TypeError("headlines must be a string or list of strings")
+            raise ValueError("headlines must be a string or list of strings")
         cleaned = [str(item).strip() for item in value if str(item).strip()]
         if not cleaned:
             raise ValueError("At least one non-empty headline is required.")

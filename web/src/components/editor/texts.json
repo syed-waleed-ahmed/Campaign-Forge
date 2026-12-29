@@ -1,0 +1,1439 @@
+{
+ "content.ads@1": {
+  "data": {
+   "variants": [
+    {
+     "platform": "online ads",
+     "headline": "Meet EcoSip Bottle",
+     "primary_text": "EcoSip Bottle is built for every day. Try it now.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    },
+    {
+     "platform": "online ads",
+     "headline": "Meet EcoSip Bottle",
+     "primary_text": "EcoSip Bottle is made to last. See it in the shop.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    }
+   ],
+   "left_out": []
+  },
+  "limits": {
+   "fields": {
+    "variants": {
+     "type": "list",
+     "required": false,
+     "min": 2,
+     "max": 12,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "variants[].platform": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "variants[].headline": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "variants[].primary_text": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "variants[].description": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "variants[].call_to_action": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": [
+    {
+     "field": "variants[].platform",
+     "names": [
+      "Google Search"
+     ],
+     "equals": [
+      "search",
+      "sem",
+      "ppc"
+     ],
+     "contains": [
+      "google"
+     ],
+     "limits": {
+      "variants[].headline": {
+       "max": 30,
+       "recommended": null,
+       "per": "text"
+      },
+      "variants[].description": {
+       "max": 90,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "variants[].platform",
+     "names": [
+      "Facebook",
+      "Instagram"
+     ],
+     "equals": [],
+     "contains": [
+      "facebook",
+      "instagram",
+      "meta"
+     ],
+     "limits": {
+      "variants[].headline": {
+       "max": null,
+       "recommended": 40,
+       "per": "text"
+      },
+      "variants[].primary_text": {
+       "max": null,
+       "recommended": 125,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "variants[].platform",
+     "names": [
+      "LinkedIn"
+     ],
+     "equals": [],
+     "contains": [
+      "linkedin"
+     ],
+     "limits": {
+      "variants[].headline": {
+       "max": null,
+       "recommended": 70,
+       "per": "text"
+      },
+      "variants[].primary_text": {
+       "max": null,
+       "recommended": 150,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "variants[].platform",
+     "names": [
+      "X"
+     ],
+     "equals": [
+      "x"
+     ],
+     "contains": [
+      "twitter"
+     ],
+     "limits": {
+      "variants[].primary_text": {
+       "max": 280,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "variants[].platform",
+     "names": [
+      "TikTok"
+     ],
+     "equals": [],
+     "contains": [
+      "tiktok"
+     ],
+     "limits": {
+      "variants[].primary_text": {
+       "max": null,
+       "recommended": 100,
+       "per": "text"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "content.article@1": {
+  "data": {
+   "title": "How to choose",
+   "meta_description": "A guide.",
+   "target_keyword": "bottle",
+   "sections": [
+    {
+     "heading": "Part 1",
+     "body": "Some words."
+    },
+    {
+     "heading": "Part 2",
+     "body": "Some words."
+    }
+   ],
+   "word_count": 8
+  },
+  "limits": {
+   "fields": {
+    "title": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 70,
+     "recommended": 60,
+     "choices": [],
+     "pattern": null
+    },
+    "meta_description": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 160,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "target_keyword": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "sections": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 100,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "sections[].heading": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "sections[].body": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ },
+ "content.core_copy@1": {
+  "data": {
+   "tagline": "EcoSip Bottle: made to last",
+   "primary_message": "EcoSip Bottle keeps up with your day, every day, for years.",
+   "headlines": [
+    "Meet EcoSip Bottle",
+    "Built for every day",
+    "Buy once, use for years"
+   ],
+   "body_copy": "EcoSip Bottle is designed for people who want things that simply work.",
+   "call_to_action": "Get EcoSip Bottle today"
+  },
+  "limits": {
+   "fields": {
+    "tagline": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "primary_message": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "headlines": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 5,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "headlines[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "body_copy": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "call_to_action": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ },
+ "content.email_sequence@1": {
+  "data": {
+   "name": "EcoSip Bottle launch sequence",
+   "emails": [
+    {
+     "send_day": 0,
+     "purpose": "Introduce",
+     "subject": "Meet EcoSip Bottle",
+     "preview_text": "A quick note from the team.",
+     "body": "Here is why EcoSip Bottle is worth a look.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    },
+    {
+     "send_day": 3,
+     "purpose": "Educate",
+     "subject": "How to use EcoSip Bottle",
+     "preview_text": "A quick note from the team.",
+     "body": "Three ways to use EcoSip Bottle on an ordinary day.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    },
+    {
+     "send_day": 7,
+     "purpose": "Convert",
+     "subject": "Time to try EcoSip Bottle",
+     "preview_text": "A quick note from the team.",
+     "body": "This is a good week to try EcoSip Bottle.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    }
+   ]
+  },
+  "limits": {
+   "fields": {
+    "name": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "emails": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].send_day": {
+     "type": "number",
+     "required": false,
+     "min": 0,
+     "max": 60,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].purpose": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].subject": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 150,
+     "recommended": 60,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].preview_text": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": 200,
+     "recommended": 90,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].body": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "emails[].call_to_action": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ },
+ "content.landing_page@1": {
+  "data": {
+   "headline": "EcoSip Bottle: built for every day",
+   "subheadline": "EcoSip Bottle is made for people who want gear that simply works.",
+   "benefits": [
+    {
+     "title": "Lasts for years",
+     "text": "Built to be used daily without wearing out."
+    },
+    {
+     "title": "Easy to carry",
+     "text": "Fits your bag and your routine."
+    },
+    {
+     "title": "Simple to clean",
+     "text": "Takes seconds at the end of the day."
+    }
+   ],
+   "proof": [
+    {
+     "kind": "testimonial",
+     "text": "[Customer quote to be supplied]"
+    },
+    {
+     "kind": "feature",
+     "text": "EcoSip Bottle is designed for daily use."
+    }
+   ],
+   "faq": [
+    {
+     "question": "How do I clean it?",
+     "answer": "Rinse with warm water."
+    },
+    {
+     "question": "Does it come with a warranty?",
+     "answer": "See the product page."
+    },
+    {
+     "question": "How long is delivery?",
+     "answer": "See the shipping details."
+    }
+   ],
+   "cta_text": "Get EcoSip Bottle today.",
+   "cta_button": "Get yours now"
+  },
+  "limits": {
+   "fields": {
+    "headline": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 70,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "subheadline": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "benefits": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "benefits[].title": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "benefits[].text": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "proof": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 5,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "proof[].kind": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [
+      "testimonial",
+      "statistic",
+      "guarantee",
+      "feature"
+     ],
+     "pattern": null
+    },
+    "proof[].text": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "faq": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "faq[].question": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "faq[].answer": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "cta_text": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "cta_button": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 30,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ },
+ "content.product_descriptions@1": {
+  "data": {
+   "title": "EcoSip Bottle - built for every day",
+   "short_description": "EcoSip Bottle: dependable, easy to carry, made to last.",
+   "long_description": "EcoSip Bottle is designed for people who want gear that simply works, day after day.",
+   "bullets": [
+    "Made to last for years",
+    "Easy to carry",
+    "Simple to clean"
+   ],
+   "seo_title": "EcoSip Bottle | Built to last",
+   "meta_description": "Discover EcoSip Bottle: dependable, easy to carry and made to last."
+  },
+  "limits": {
+   "fields": {
+    "title": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 150,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "short_description": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 160,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "long_description": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "bullets": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 7,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "bullets[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 200,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "seo_title": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 60,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "meta_description": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 160,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ },
+ "content.repurposed@1": {
+  "data": {
+   "source": "the campaign's core copy",
+   "pieces": [
+    {
+     "format": "x_thread",
+     "content": "Meet EcoSip Bottle.\n\nBuilt for every day, made to last for years.\n\nWhat would you take with you?"
+    },
+    {
+     "format": "linkedin_post",
+     "content": "We built EcoSip Bottle for people who want gear that simply works."
+    },
+    {
+     "format": "newsletter_blurb",
+     "content": "This week: why EcoSip Bottle keeps up with your day."
+    }
+   ],
+   "left_out": []
+  },
+  "limits": {
+   "fields": {
+    "source": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "pieces": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "pieces[].format": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [
+      "x_thread",
+      "linkedin_post",
+      "instagram_caption",
+      "newsletter_blurb",
+      "video_script",
+      "faq"
+     ],
+     "pattern": null
+    },
+    "pieces[].content": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": [
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "x_thread"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 280,
+       "recommended": null,
+       "per": "paragraph"
+      }
+     }
+    },
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "linkedin_post"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 3000,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "instagram_caption"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 2200,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "newsletter_blurb"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 1200,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "video_script"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 2500,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "pieces[].format",
+     "names": [],
+     "equals": [
+      "faq"
+     ],
+     "contains": [],
+     "limits": {
+      "pieces[].content": {
+       "max": 2500,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "content.social@1": {
+  "data": {
+   "weeks": 2,
+   "posts": [
+    {
+     "platform": "social media",
+     "day": 1,
+     "format": "post",
+     "caption": "Day 1: why EcoSip Bottle belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#EcoSipBottle"
+     ],
+     "visual_idea": "EcoSip Bottle in everyday use",
+     "week": 1
+    },
+    {
+     "platform": "social media",
+     "day": 4,
+     "format": "reel",
+     "caption": "Day 4: why EcoSip Bottle belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#EcoSipBottle"
+     ],
+     "visual_idea": "EcoSip Bottle in everyday use",
+     "week": 1
+    },
+    {
+     "platform": "social media",
+     "day": 8,
+     "format": "story",
+     "caption": "Day 8: why EcoSip Bottle belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#EcoSipBottle"
+     ],
+     "visual_idea": "EcoSip Bottle in everyday use",
+     "week": 2
+    },
+    {
+     "platform": "social media",
+     "day": 11,
+     "format": "post",
+     "caption": "Day 11: why EcoSip Bottle belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#EcoSipBottle"
+     ],
+     "visual_idea": "EcoSip Bottle in everyday use",
+     "week": 2
+    }
+   ],
+   "left_out": []
+  },
+  "limits": {
+   "fields": {
+    "weeks": {
+     "type": "number",
+     "required": false,
+     "min": 1,
+     "max": 4,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 20,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].platform": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].day": {
+     "type": "number",
+     "required": false,
+     "min": 1,
+     "max": null,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].format": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 30,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].caption": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 4000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].hashtags": {
+     "type": "list",
+     "required": false,
+     "min": null,
+     "max": 12,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].hashtags[]": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "posts[].visual_idea": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": [
+    {
+     "field": "posts[].platform",
+     "names": [],
+     "equals": [
+      "search",
+      "sem",
+      "ppc"
+     ],
+     "contains": [
+      "google"
+     ],
+     "limits": {}
+    },
+    {
+     "field": "posts[].platform",
+     "names": [
+      "Facebook",
+      "Instagram"
+     ],
+     "equals": [],
+     "contains": [
+      "facebook",
+      "instagram",
+      "meta"
+     ],
+     "limits": {
+      "posts[].caption": {
+       "max": null,
+       "recommended": 125,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "posts[].platform",
+     "names": [
+      "LinkedIn"
+     ],
+     "equals": [],
+     "contains": [
+      "linkedin"
+     ],
+     "limits": {
+      "posts[].caption": {
+       "max": null,
+       "recommended": 150,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "posts[].platform",
+     "names": [
+      "X"
+     ],
+     "equals": [
+      "x"
+     ],
+     "contains": [
+      "twitter"
+     ],
+     "limits": {
+      "posts[].caption": {
+       "max": 280,
+       "recommended": null,
+       "per": "text"
+      }
+     }
+    },
+    {
+     "field": "posts[].platform",
+     "names": [
+      "TikTok"
+     ],
+     "equals": [],
+     "contains": [
+      "tiktok"
+     ],
+     "limits": {
+      "posts[].caption": {
+       "max": null,
+       "recommended": 100,
+       "per": "text"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "creative.visual_concepts@1": {
+  "data": {
+   "concepts": [
+    {
+     "name": "Morning routine",
+     "description": "EcoSip Bottle shown on a kitchen counter at sunrise.",
+     "image_prompt": "EcoSip Bottle on a kitchen counter at sunrise, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "calm",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "4:5"
+    },
+    {
+     "name": "On the move",
+     "description": "EcoSip Bottle shown in a commuter's bag on a city street.",
+     "image_prompt": "EcoSip Bottle in a commuter's bag on a city street, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "energetic",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "9:16"
+    },
+    {
+     "name": "Detail",
+     "description": "EcoSip Bottle shown in a close-up studio shot.",
+     "image_prompt": "EcoSip Bottle in a close-up studio shot, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "premium",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "1:1"
+    }
+   ]
+  },
+  "limits": {
+   "fields": {
+    "concepts": {
+     "type": "list",
+     "required": false,
+     "min": 3,
+     "max": 5,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].name": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].description": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].image_prompt": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": 1000,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].mood": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].palette": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].palette[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "concepts[].aspect_ratio": {
+     "type": "text",
+     "required": false,
+     "min": null,
+     "max": null,
+     "recommended": null,
+     "choices": [],
+     "pattern": "^\\d{1,2}:\\d{1,2}$"
+    }
+   },
+   "cases": []
+  }
+ },
+ "strategy.plan@1": {
+  "data": {
+   "objectives": [
+    "Grow awareness of EcoSip Bottle"
+   ],
+   "kpis": [
+    "reach",
+    "conversion rate"
+   ],
+   "channels": [
+    {
+     "channel": "email",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 34,
+     "budget_weight": 6,
+     "budget_amount": 3333
+    },
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 33,
+     "budget_weight": 3,
+     "budget_amount": 1667
+    },
+    {
+     "channel": "referrals",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 33,
+     "budget_weight": 0,
+     "budget_amount": 0
+    }
+   ],
+   "phases": [
+    {
+     "name": "Launch",
+     "weeks": 2,
+     "focus": "Awareness",
+     "activities": [
+      "Announce"
+     ]
+    },
+    {
+     "name": "Sustain",
+     "weeks": 2,
+     "focus": "Conversion",
+     "activities": [
+      "Retarget"
+     ]
+    }
+   ],
+   "budget": {
+    "amount": 5000,
+    "currency": "EUR"
+   }
+  },
+  "limits": {
+   "fields": {
+    "objectives": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 4,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "objectives[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "kpis": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "kpis[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 25,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].channel": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].role": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].weight": {
+     "type": "number",
+     "required": false,
+     "min": 1,
+     "max": 10,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].kpis": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 4,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].kpis[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "channels[].budget_weight": {
+     "type": "number",
+     "required": false,
+     "min": 0,
+     "max": 10,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 4,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases[].name": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 120,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases[].weeks": {
+     "type": "number",
+     "required": false,
+     "min": 1,
+     "max": 52,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases[].focus": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases[].activities": {
+     "type": "list",
+     "required": false,
+     "min": 1,
+     "max": 6,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
+    "phases[].activities[]": {
+     "type": "text",
+     "required": true,
+     "min": null,
+     "max": 800,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    }
+   },
+   "cases": []
+  }
+ }
+}

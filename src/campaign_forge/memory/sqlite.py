@@ -11,6 +11,8 @@
   matches "words") ranked by term counts. If documents
   are written while FTS5 is unavailable, the index is marked stale and rebuilt
   the next time the database is opened with FTS5.
+* **Deleted is gone.** Deleted text is written over in the file and removed from the log and
+  the search index at once (docs/SECURITY.md, "Deleting for good").
 * **Concurrency.** One connection per store, guarded by a lock. File databases
   use WAL, so the CLI and a run store on the same file do not block readers.
 
@@ -36,7 +38,8 @@ from pydantic import ValidationError
 
 from ..domain.brand import BrandProfile, brand_slug, hashed_slug
 from ..domain.scope import Scope
-from ..exceptions import MemoryNotFoundError, MemoryStoreError
+from ..exceptions import ConflictError, MemoryNotFoundError, MemoryStoreError
+from ..logging_config import get_logger
 from ..security.redaction import redact
 from .base import (
     MAX_BRANDS_PER_SCOPE,
@@ -47,12 +50,15 @@ from .base import (
     MemoryHit,
     MemoryKind,
     MetadataValue,
+    StoredBrand,
 )
 
 IN_MEMORY = ":memory:"
 SCHEMA_VERSION = 1
 MAX_QUERY_TOKENS = 12
 _LIKE_CANDIDATES = 500
+
+_log = get_logger("memory")
 
 _TOKEN_RE = re.compile(r"\w+")
 _DOC_ID_RE = re.compile(r"^mem-[0-9a-f]{12}$")
@@ -90,6 +96,9 @@ _FTS_SCHEMA = (
     "doc_id UNINDEXED, org_id UNINDEXED, user_id UNINDEXED, kind UNINDEXED, title, body, "
     "tokenize = 'unicode61 remove_diacritics 2')"
 )
+#: The index only marks deleted words, until its parts are merged. SQLite 3.42 has an option
+#: that removes them at once, but older versions cannot read a file that used it.
+_FTS_FORGET = "INSERT INTO documents_fts (documents_fts) VALUES ('optimize')"
 #: BM25 column weights, in column order: the four UNINDEXED columns, title, body.
 _BM25 = "bm25(documents_fts, 0.0, 0.0, 0.0, 0.0, 2.0, 1.0)"
 
@@ -102,8 +111,43 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(target, check_same_thread=False, timeout=10.0)
     conn.row_factory = sqlite3.Row
     if target != IN_MEMORY:
-        conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            # What is deleted or replaced is written over, and not only marked as free.
+            conn.execute("PRAGMA secure_delete=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
+        except BaseException:  # not a database, or locked
+            conn.close()
+            raise
     return conn
+
+
+def erase(conn: sqlite3.Connection) -> None:
+    """Take what was just deleted out of the files of a database, after the commit.
+
+    A deletion is first written to the log beside the file (``-wal``). Until the log is moved
+    into the file, the file still has the old text, and older parts of the log can have it
+    even longer. This moves the log and empties it. It waits while another connection reads
+    or writes, but not for ever: the next deletion, or the last program that closes the file,
+    does it then.
+    """
+    try:
+        (busy, *_) = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    except sqlite3.Error:  # the deletion itself is done, so it must not look failed
+        busy = True
+    if busy:
+        _log.warning(
+            "Deleted text is not yet out of the database file, because another program uses it. "
+            "It goes with the next deletion, or when every program has closed the file."
+        )
+
+
+@contextmanager
+def _database_errors() -> Iterator[None]:
+    """A locked, full or damaged database, as the package's own error."""
+    try:
+        yield
+    except sqlite3.Error as exc:
+        raise MemoryStoreError(f"The memory database cannot be used: {exc}.") from exc
 
 
 def fts5_available(conn: sqlite3.Connection) -> bool:
@@ -151,11 +195,13 @@ class SqliteMemoryStore:
         secrets: Iterable[str] = (),
         use_fts: bool | None = None,
     ) -> None:
-        self._conn = connect(path)
+        with _database_errors():
+            self._conn = connect(path)
         self._lock = threading.Lock()
         self._secrets = tuple(secrets)
         try:
-            self._fts = use_fts is not False and fts5_available(self._conn)
+            with _database_errors():
+                self._fts = use_fts is not False and fts5_available(self._conn)
             self._create_schema()
         except BaseException:
             self._conn.close()  # never leave a connection open behind a failed constructor
@@ -226,45 +272,57 @@ class SqliteMemoryStore:
 
     def save_brand(self, scope: Scope, profile: BrandProfile) -> BrandProfile:
         """Create or replace the brand with this name. Returns the profile as stored."""
+        clean = self._clean_brand(profile)
+        with self._tx() as conn:
+            stored = self._brand_keys(conn, scope)
+            key = self._find_brand(stored, clean.name) or self._new_brand_key(stored, clean)
+            self._write_brand(conn, scope, key, clean)
+        return clean
+
+    def _clean_brand(self, profile: BrandProfile) -> BrandProfile:
         try:
-            clean = BrandProfile.model_validate(self._clean(profile.model_dump(mode="json")))
+            return BrandProfile.model_validate(self._clean(profile.model_dump(mode="json")))
         except ValidationError as exc:
             message = exc.errors()[0]["msg"]
             raise MemoryStoreError(f"Brand profile cannot be stored: {message}") from exc
-        now = _now()
-        with self._tx() as conn:
-            stored = self._brand_keys(conn, scope)
-            key = self._find_brand(stored, clean.name)
-            if key is None:
-                if len(stored) >= MAX_BRANDS_PER_SCOPE:
-                    raise MemoryStoreError(
-                        f"This scope already stores {len(stored)} brands (the limit); "
-                        "delete one first."
-                    )
-                key = clean.slug
-                while key in stored:  # another brand's old key
-                    key = hashed_slug(clean.slug, key)
-            conn.execute(
-                "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
-                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT (org_id, user_id, slug) DO UPDATE SET name = excluded.name, "
-                "profile_json = excluded.profile_json, updated_at = excluded.updated_at",
-                (
-                    scope.org_id,
-                    scope.user_id,
-                    key,
-                    clean.name,
-                    clean.model_dump_json(),
-                    now,
-                    now,
-                ),
+
+    @staticmethod
+    def _new_brand_key(stored: dict[str, str], profile: BrandProfile) -> str:
+        if len(stored) >= MAX_BRANDS_PER_SCOPE:
+            raise MemoryStoreError(
+                f"This scope already stores {len(stored)} brands (the limit); delete one first."
             )
-        return clean
+        key = profile.slug
+        while key in stored:  # another brand's old key
+            key = hashed_slug(profile.slug, key)
+        return key
+
+    @staticmethod
+    def _write_brand(
+        conn: sqlite3.Connection, scope: Scope, key: str, profile: BrandProfile
+    ) -> None:
+        now = _now()
+        conn.execute(
+            "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
+            "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (org_id, user_id, slug) DO UPDATE SET name = excluded.name, "
+            "profile_json = excluded.profile_json, updated_at = excluded.updated_at",
+            (
+                scope.org_id,
+                scope.user_id,
+                key,
+                profile.name,
+                # An older version can still read a brand that does not use a newer field.
+                profile.model_dump_json(exclude_defaults=True),
+                now,
+                now,
+            ),
+        )
 
     def get_brand(self, scope: Scope, name: str) -> BrandProfile:
-        with self._lock:
-            key = self._find_brand(self._brand_keys(self._conn, scope), name)
-            row = self._conn.execute(
+        with self._read() as conn:
+            key = self._find_brand(self._brand_keys(conn, scope), name)
+            row = conn.execute(
                 "SELECT profile_json FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
                 (scope.org_id, scope.user_id, key),
             ).fetchone()
@@ -273,8 +331,8 @@ class SqliteMemoryStore:
         return BrandProfile.model_validate_json(row["profile_json"])
 
     def list_brands(self, scope: Scope) -> list[BrandProfile]:
-        with self._lock:
-            rows = self._conn.execute(
+        with self._read() as conn:
+            rows = conn.execute(
                 "SELECT profile_json FROM brands WHERE org_id = ? AND user_id = ? "
                 "ORDER BY name COLLATE NOCASE",
                 (scope.org_id, scope.user_id),
@@ -282,14 +340,99 @@ class SqliteMemoryStore:
         return [BrandProfile.model_validate_json(row["profile_json"]) for row in rows]
 
     def delete_brand(self, scope: Scope, name: str) -> None:
-        with self._tx() as conn:
+        with self._tx(deletes=True) as conn:
             key = self._find_brand(self._brand_keys(conn, scope), name)
-            deleted = conn.execute(
-                "DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?",
-                (scope.org_id, scope.user_id, key),
-            ).rowcount
-        if not deleted:
-            raise MemoryNotFoundError(f"Brand {name!r} not found.")
+            if key is None:
+                raise MemoryNotFoundError(f"Brand {name!r} not found.")
+            self._drop_brand(conn, scope, key)
+
+    def stored_brands(self, scope: Scope) -> list[StoredBrand]:
+        """Every brand with its key, by name."""
+        with self._read() as conn:
+            rows = conn.execute(
+                "SELECT slug, profile_json, updated_at FROM brands "
+                "WHERE org_id = ? AND user_id = ? ORDER BY name COLLATE NOCASE",
+                (scope.org_id, scope.user_id),
+            ).fetchall()
+        return [_stored_brand(row) for row in rows]
+
+    def stored_brand(self, scope: Scope, brand_id: str) -> StoredBrand:
+        with self._read() as conn:
+            return _stored_brand(self._brand_row(conn, scope, brand_id))
+
+    def create_brand(self, scope: Scope, profile: BrandProfile) -> StoredBrand:
+        """Store a new brand.
+
+        Raises:
+            ConflictError: if there is a brand with this name already.
+        """
+        clean = self._clean_brand(profile)
+        with self._tx(immediate=True) as conn:
+            stored = self._brand_keys(conn, scope)
+            if other := self._find_brand(stored, clean.name):
+                raise ConflictError(f"There is a brand called {stored[other]!r} already.")
+            key = self._new_brand_key(stored, clean)
+            self._write_brand(conn, scope, key, clean)
+            return _stored_brand(self._brand_row(conn, scope, key))
+
+    def change_brand(
+        self, scope: Scope, brand_id: str, profile: BrandProfile, *, base: str
+    ) -> StoredBrand:
+        """Replace the brand with this key, also under a new name.
+
+        Raises:
+            ConflictError: if ``base`` is not the fingerprint of what is stored, or another
+                brand has the new name.
+        """
+        clean = self._clean_brand(profile)
+        with self._tx(immediate=True) as conn:
+            before = _stored_brand(self._brand_row(conn, scope, brand_id)).profile
+            if before.fingerprint() != base:
+                raise ConflictError(
+                    "The brand was changed after you opened it. Your change was not saved."
+                )
+            others = {k: n for k, n in self._brand_keys(conn, scope).items() if k != brand_id}
+            if other := self._find_brand(others, clean.name):
+                raise ConflictError(f"There is a brand called {others[other]!r} already.")
+            if clean != before:
+                self._write_brand(conn, scope, brand_id, clean)
+            return _stored_brand(self._brand_row(conn, scope, brand_id))
+
+    def remove_brand(self, scope: Scope, brand_id: str) -> None:
+        """Delete the brand with this key."""
+        with self._tx(deletes=True) as conn:
+            self._brand_row(conn, scope, brand_id)
+            self._drop_brand(conn, scope, brand_id)
+
+    @staticmethod
+    def _drop_brand(conn: sqlite3.Connection, scope: Scope, key: str) -> None:
+        """Delete a brand with what a person answered about its suggested words (ADR-067).
+
+        The next brand with this name gets the same key, and it must not inherit the answers.
+        The campaign app keeps them in the same file. The file has no such table if only the
+        command line or the Streamlit app has used it.
+        """
+        owned = (scope.org_id, scope.user_id, key)
+        conn.execute("DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?", owned)
+        if conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'answered_suggestions'"
+        ).fetchone():
+            conn.execute(
+                "DELETE FROM answered_suggestions "
+                "WHERE org_id = ? AND user_id = ? AND brand_id = ?",
+                owned,
+            )
+
+    @staticmethod
+    def _brand_row(conn: sqlite3.Connection, scope: Scope, brand_id: str) -> sqlite3.Row:
+        row: sqlite3.Row | None = conn.execute(
+            "SELECT slug, profile_json, updated_at FROM brands "
+            "WHERE org_id = ? AND user_id = ? AND slug = ?",
+            (scope.org_id, scope.user_id, brand_id),
+        ).fetchone()
+        if row is None:
+            raise MemoryNotFoundError(f"Brand {brand_id!r} not found.")
+        return row
 
     # ------------------------------------------------------------------ #
     # Documents
@@ -375,8 +518,8 @@ class SqliteMemoryStore:
     def get_document(self, scope: Scope, doc_id: str) -> MemoryDocument:
         if not _DOC_ID_RE.match(doc_id):
             raise MemoryNotFoundError(f"Memory document {doc_id!r} not found.")
-        with self._lock:
-            row = self._conn.execute(
+        with self._read() as conn:
+            row = conn.execute(
                 "SELECT * FROM documents WHERE id = ? AND org_id = ? AND user_id = ?",
                 (doc_id, scope.org_id, scope.user_id),
             ).fetchone()
@@ -389,8 +532,8 @@ class SqliteMemoryStore:
     ) -> list[MemoryDocument]:
         kinds = (kind,) if kind else MEMORY_KINDS
         marks = ", ".join("?" for _ in kinds)
-        with self._lock:
-            rows = self._conn.execute(
+        with self._read() as conn:
+            rows = conn.execute(
                 "SELECT * FROM documents WHERE org_id = ? AND user_id = ? "
                 f"AND kind IN ({marks}) ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (scope.org_id, scope.user_id, *kinds, max(1, min(limit, 500))),
@@ -399,17 +542,28 @@ class SqliteMemoryStore:
 
     def delete_document(self, scope: Scope, doc_id: str) -> None:
         self.get_document(scope, doc_id)
-        with self._tx() as conn:
+        with self._tx(deletes=True) as conn:
             self._delete_documents(conn, [doc_id])
+
+    def delete_reference(self, scope: Scope, kind: MemoryKind, ref: str) -> None:
+        """Delete the document with this ``ref``, if there is one."""
+        with self._tx(deletes=True) as conn:
+            row = conn.execute(
+                "SELECT id FROM documents WHERE org_id = ? AND user_id = ? AND kind = ? "
+                "AND ref = ?",
+                (scope.org_id, scope.user_id, kind, ref),
+            ).fetchone()
+            if row is not None:
+                self._delete_documents(conn, [row["id"]])
 
     def counts(self, scope: Scope) -> dict[str, int]:
         """How many brands and documents of each kind this scope stores."""
-        with self._lock:
-            (brands,) = self._conn.execute(
+        with self._read() as conn:
+            (brands,) = conn.execute(
                 "SELECT count(*) FROM brands WHERE org_id = ? AND user_id = ?",
                 (scope.org_id, scope.user_id),
             ).fetchone()
-            rows = self._conn.execute(
+            rows = conn.execute(
                 "SELECT kind, count(*) AS n FROM documents WHERE org_id = ? AND user_id = ? "
                 "GROUP BY kind",
                 (scope.org_id, scope.user_id),
@@ -435,7 +589,7 @@ class SqliteMemoryStore:
         if not tokens or not kinds:
             return []
         limit = max(1, min(limit, MAX_SEARCH_RESULTS))
-        with self._lock:
+        with self._read():
             if self._fts:
                 return self._search_fts(scope, tokens, kinds, limit)
             return self._search_like(scope, tokens, kinds, limit)
@@ -493,10 +647,11 @@ class SqliteMemoryStore:
     # ------------------------------------------------------------------ #
     def delete_scope(self, scope: Scope) -> int:
         """Delete every brand and document in ``scope``. Returns how many records were removed."""
-        with self._tx() as conn:
+        with self._tx(deletes=True) as conn:
             params = (scope.org_id, scope.user_id)
             if self._fts:
                 conn.execute("DELETE FROM documents_fts WHERE org_id = ? AND user_id = ?", params)
+                conn.execute(_FTS_FORGET)
             else:
                 self._set_meta(conn, "fts_stale", "1")
             documents = conn.execute(
@@ -511,14 +666,27 @@ class SqliteMemoryStore:
     # Internals
     # ------------------------------------------------------------------ #
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
-        with self._lock:
+    def _tx(
+        self, *, immediate: bool = False, deletes: bool = False
+    ) -> Iterator[sqlite3.Connection]:
+        """A transaction. ``immediate``: no other process writes between what is read and what
+        is written. ``deletes``: what it deletes leaves the file at once."""
+        with self._lock, _database_errors():
             try:
+                if immediate:
+                    self._conn.execute("BEGIN IMMEDIATE")
                 yield self._conn
                 self._conn.commit()
             except BaseException:
                 self._conn.rollback()
                 raise
+            if deletes:
+                erase(self._conn)
+
+    @contextmanager
+    def _read(self) -> Iterator[sqlite3.Connection]:
+        with self._lock, _database_errors():
+            yield self._conn
 
     def _clean(self, value: Any) -> Any:
         """Redact secrets from every string in ``value`` (recursively)."""
@@ -533,6 +701,7 @@ class SqliteMemoryStore:
     def _delete_documents(self, conn: sqlite3.Connection, ids: Sequence[str]) -> None:
         if self._fts:
             conn.executemany("DELETE FROM documents_fts WHERE doc_id = ?", [(i,) for i in ids])
+            conn.execute(_FTS_FORGET)
         else:
             self._set_meta(conn, "fts_stale", "1")
         conn.executemany("DELETE FROM documents WHERE id = ?", [(i,) for i in ids])
@@ -544,6 +713,7 @@ class SqliteMemoryStore:
             "INSERT INTO documents_fts (doc_id, org_id, user_id, kind, title, body) "
             "SELECT id, org_id, user_id, kind, title, body FROM documents"
         )
+        conn.execute(_FTS_FORGET)
         conn.execute("DELETE FROM memory_meta WHERE key = 'fts_stale'")
 
     @staticmethod
@@ -558,6 +728,14 @@ class SqliteMemoryStore:
             "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             (key, value),
         )
+
+
+def _stored_brand(row: sqlite3.Row) -> StoredBrand:
+    return StoredBrand(
+        id=row["slug"],
+        profile=BrandProfile.model_validate_json(row["profile_json"]),
+        updated_at=row["updated_at"],
+    )
 
 
 def _document(row: sqlite3.Row) -> MemoryDocument:

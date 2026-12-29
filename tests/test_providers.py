@@ -10,6 +10,7 @@ from typing import Any
 import openai
 import pytest
 
+from campaign_forge.domain import TokenUsage
 from campaign_forge.exceptions import (
     ConfigurationError,
     ContentFilteredError,
@@ -22,6 +23,7 @@ from campaign_forge.exceptions import (
     QuotaExhaustedError,
     RateLimitedError,
     TruncatedResponseError,
+    UnusableResponseError,
 )
 from campaign_forge.providers import (
     BUILTIN_PROFILES,
@@ -143,6 +145,12 @@ def test_profile_detection_from_base_url() -> None:
     assert profile_for_base_url("https://llm.internal.example/v1") is None
 
 
+def test_custom_profile_does_not_show_the_password_of_its_address() -> None:
+    profile = custom_profile("https://user:hunter2-secret@llm.internal.example:8443/v1")
+    assert profile.display_name == "Custom endpoint (llm.internal.example:8443)"
+    assert custom_profile("not an address").display_name == "Custom endpoint"
+
+
 def test_custom_profile_is_not_free_eligible() -> None:
     profile = custom_profile("https://llm.internal.example/v1")
     assert profile.name == "custom"
@@ -150,11 +158,26 @@ def test_custom_profile_is_not_free_eligible() -> None:
     assert "llm.internal.example" in profile.display_name
 
 
+def test_half_of_an_emoji_in_an_answer_does_not_stop_the_run() -> None:
+    answer = FakeProvider("Sun \ud83d, \U0001f600").complete(CompletionRequest.from_prompts("", ""))
+    assert answer.text == "Sun ?, \U0001f600"
+
+
 def test_model_for_uses_aliases_then_default() -> None:
     assert GROQ.model_for(ModelClass.SMALL) == "qwen/qwen3.8-27b"
     assert GROQ.model_for(ModelClass.STRONG) == "openai/gpt-oss-120b"
     assert GROQ.model_for(None) == GROQ.default_model
-    assert BUILTIN_PROFILES["gemini"].model_for(ModelClass.SMALL) is None
+    assert BUILTIN_PROFILES["mistral"].model_for(ModelClass.SMALL) is None
+
+
+def test_gemini_thinks_little_and_no_model_reviews_its_own_text() -> None:
+    gemini = BUILTIN_PROFILES["gemini"]
+    writer = gemini.model_for(ModelClass.STANDARD)
+    assert writer == gemini.default_model != gemini.model_for(ModelClass.SMALL)
+    # Thinking counts as output, so an agent with 700 tokens would run out of room.
+    assert gemini.params_for("gemini-3.8-flash") == {"reasoning_effort": "low"}
+    assert gemini.params_for("gemini-3.6-flash") == {"reasoning_effort": "minimal"}
+    assert gemini.params_for("gemini-3.5-flash-lite") == {}  # minimal is its default
 
 
 def test_resolve_base_url_fills_account_id() -> None:
@@ -170,6 +193,7 @@ def test_resolve_base_url_fills_account_id() -> None:
     [
         ("Rate limit reached on tokens per day (TPD): Limit 500000", True),
         ("Quota exceeded for metric GenerateRequestsPerDayPerProjectPerModel-FreeTier", True),
+        ("quotaId: GenerateRequestsPerMinutePerProjectPerModel-FreeTier. Retry in 35s", False),
         ("Monthly token cap reached", True),
         ("Rate limit reached on tokens per minute (TPM). Please try again in 5s", False),
     ],
@@ -263,13 +287,16 @@ def test_json_mode_respects_profile_support() -> None:
         (_completion(choices=False), EmptyResponseError),
         (_completion("   "), EmptyResponseError),
         (_completion("cut", finish_reason="length"), TruncatedResponseError),
+        # A reasoning model can spend the whole limit before its first visible word.
+        (_completion(None, finish_reason="length"), TruncatedResponseError),
         (_completion(None, finish_reason="content_filter"), ContentFilteredError),
     ],
 )
-def test_bad_responses_fail_loudly(completion: Any, error: type[Exception]) -> None:
+def test_bad_responses_fail_loudly(completion: Any, error: type[UnusableResponseError]) -> None:
     provider, client = _provider(lambda _: completion)
-    with pytest.raises(error):
+    with pytest.raises(error) as excinfo:
         provider.complete(_request())
+    assert excinfo.value.usage == TokenUsage(prompt_tokens=12, completion_tokens=3)
     assert len(client.calls) == 1  # never retried
 
 
@@ -453,7 +480,7 @@ def test_output_cap_clamps_requests_the_provider_would_reject() -> None:
     provider.complete(_request(model="qwen/qwen3.8-27b", max_tokens=1500))
     provider.complete(_request(model="openai/gpt-oss-120b", max_tokens=1500))
     assert client.calls[0]["max_tokens"] == 1000
-    assert client.calls[1]["max_tokens"] == 1500
+    assert client.calls[1]["max_tokens"] == 2300  # 800 more for its reasoning
     assert GROQ.output_cap_for("qwen/qwen3.8-27b") == 1000 and GROQ.output_cap_for("x") is None
 
 

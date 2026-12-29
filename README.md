@@ -1,18 +1,18 @@
 # Campaign Forge
 
-Campaign Forge turns a product brief into a reviewed marketing campaign: research, positioning, copy, ads, a social calendar, emails and image prompts. Specialised agents write it on free model tiers, a critic reviews it, and every claim says where it came from.
+Campaign Forge turns a product brief into a marketing campaign that you can work on: research, positioning, copy, ads, a social calendar, emails and image prompts. Specialised agents write it on free model tiers, a critic and code check it, and you edit, compare and approve every text before it goes live.
 
 [![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge/graph/badge.svg)](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge)
 [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://campaign-forge.streamlit.app/)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![Types: mypy strict](https://img.shields.io/badge/types-mypy%20strict-blue)](https://mypy-lang.org/)
 [![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Live demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
+[Preview of the app](https://syed-waleed-ahmed.github.io/Campaign-Forge/) | [Streamlit demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
-![The Run Inspector: a full campaign's workflow graph and metrics](docs/images/run-inspector.jpg)
+![The campaign app: the social calendar of a campaign, a note that post 5 repeats post 3, and the assistant with a proposal to change it](docs/images/app-assistant.jpg)
 
 ## Contents
 
@@ -26,7 +26,7 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Usage](#usage)
-- [Live demo](#live-demo)
+- [Live demos](#live-demos)
 - [Screenshots](#screenshots)
 - [Testing](#testing)
 - [Evaluation](#evaluation)
@@ -39,20 +39,21 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 
 ## Overview
 
-Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four share one engine.
+Campaign Forge is a web app that runs on your computer or your server. The same engine also works as a CLI, an HTTP API and a Python package, and there are two [live demos](#live-demos): a preview of the web app, and a smaller Streamlit app that runs the agents.
 
-**What you give it:** a brief (product, audience, goal, tone, channels), plus optionally a brand profile and your own notes or files.
+**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and, on the command line, in the API and in the Streamlit app, your own notes or files.
 
 **How it works:**
-- A planner picks a workflow.
+- You pick the type of campaign, or a planner picks a workflow for the brief.
 - Specialised agents run as a dependency graph, in parallel where they can.
 - A critic reviews the key outputs and sends weak ones back for revision.
 - The engine checkpoints every step, so a run that hits a free-tier rate limit pauses and resumes instead of starting over.
 
 **What you get:**
-- typed, validated artifacts: research, positioning, a channel plan, copy, ads, a social calendar, emails, image prompts and a final campaign brief;
-- every claim labeled with where it came from;
-- downloads in Markdown, JSON and HTML.
+- research, positioning, a channel plan, copy, ads, a social calendar, emails, image prompts and a final campaign brief, each checked against a typed contract;
+- a form for every text, with its limits, its versions and what to check before you publish it;
+- every claim of the research labeled with where it came from;
+- downloads in Markdown, HTML and JSON, and files for ad, mail and calendar tools.
 
 **What it holds to:**
 - **Free to run.** Every default is a free tier (Groq, Wikipedia, Streamlit Community Cloud, GitHub Actions). `FREE_ONLY` mode refuses paid providers, and nothing switches to one silently ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)).
@@ -67,20 +68,26 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 
 | Area | What is there |
 | --- | --- |
-| **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the 1.x pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
+| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
+| **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
+| **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
+| **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
+| **Results** | The posts and emails on a calendar, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
+| **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. `backup` and `restore` keep everything in one file. |
+| **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the classic pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
 | **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
 | **Engine** | Parallel DAG execution, declarative conditions, bounded critic review and revision, human approval gates, budgets (calls, tokens, time), checkpoints, pause and resume on rate limits and quotas, cancellation |
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
-| **Web app** | Plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
-| **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image. |
+| **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
+| **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image that also has the campaign app. |
 | **Evaluation** | Deterministic checks shared with the critic, a corpus of briefs, an injection set, regression baselines in CI, and dated live benchmarks |
 
 ## Architecture
 
-The code is layered, and an architecture test enforces it: a module may import only from its own layer or a lower one. Interfaces hold no business logic; they call the service layer.
+The code is layered, and an architecture test enforces it: a module may import only from its own layer or a lower one. Interfaces hold no business logic; they call the services, and the commands for single runs call the engine.
 
 ### System architecture
 
@@ -89,11 +96,13 @@ flowchart TB
     subgraph IF["Interfaces"]
         CLI["CLI<br/>campaign-forge"]
         UI["Streamlit app<br/>demo, live, local"]
-        API["FastAPI<br/>/api/v1"]
+        WEB["Campaign app<br/>React"]
+        API["FastAPI<br/>/api/v1, /api/v2"]
     end
     subgraph SV["Services"]
         RS["RunService<br/>background runs, slots"]
         PF["Platform<br/>catalog, tenants"]
+        CS["CampaignService<br/>drafts, plans, versions"]
         LAB["Evaluation Lab"]
         LIVE["Live-mode caps"]
     end
@@ -105,7 +114,7 @@ flowchart TB
     end
     subgraph AG["Agents and evaluation"]
         AGENTS["Agent library<br/>typed contracts"]
-        CHECKS["Deterministic checks<br/>critic rubric"]
+        CHECKS["Deterministic checks<br/>critic questions"]
     end
     subgraph CORE["Core"]
         REG["AgentRegistry<br/>entry points"]
@@ -114,7 +123,7 @@ flowchart TB
     subgraph INF["Providers, tools, memory"]
         ROUTER["ProviderRouter<br/>FREE_ONLY"]
         TOOLS["Search and fetch<br/>SSRF-safe"]
-        MEM[("Memory<br/>SQLite + FTS5")]
+        MEM[("Memory and campaigns<br/>SQLite + FTS5")]
     end
     subgraph BASE["Domain, security, config"]
         DOM["Artifacts, claims,<br/>evidence, scope"]
@@ -122,7 +131,9 @@ flowchart TB
         CFG["Settings"]
     end
     CLI --> SV
+    CLI --> OR
     UI --> SV
+    WEB --> API
     API --> SV
     SV --> OR
     PLN --> TPL
@@ -134,6 +145,7 @@ flowchart TB
     CTX --> ROUTER
     CTX --> TOOLS
     RS --> MEM
+    CS --> MEM
     ROUTER --> BASE
     TOOLS --> SEC
 ```
@@ -155,7 +167,7 @@ stateDiagram-v2
     running --> paused: rate limit, quota or budget
     running --> completed
     running --> failed
-    waiting_for_approval --> running: approve
+    waiting_for_approval --> running: approve or edit
     paused --> running: resume (finished steps are kept)
     failed --> running: resume or rerun steps
     pending --> cancelled
@@ -183,7 +195,7 @@ flowchart LR
     P --> GE[("Gemini")]
     P --> M[("Mistral")]
     P --> CF[("Cloudflare")]
-    R -.->|"only after quota or rate limit,<br/>only if listed, recorded"| FB["CF_FALLBACK_PROVIDERS"]
+    R -.->|"only at a limit or in an outage,<br/>only if listed, recorded"| FB["CF_FALLBACK_PROVIDERS"]
     R --> FAKE["Simulated provider<br/>offline responder"]
 ```
 
@@ -191,15 +203,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>Docker smoke test, pip-audit"]
-    GH -->|"pulls on push"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
+    GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>the campaign app in a browser,<br/>Docker smoke test, audits"]
+    GH -->|"cloned at a reboot,<br/>after each release"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
     SCC --> DEMO["Demo mode<br/>offline responder, no key"]
     SCC --> LIVEM["Live mode<br/>visitor key (session only)<br/>or owner key (secrets), capped"]
     LIVEM --> GROQ[("Groq free tier")]
-    DEV["Your machine"] --> LOCAL["CLI and web app"]
-    DEV --> DOCKER["Docker: FastAPI + SQLite<br/>127.0.0.1:8000"]
-    LOCAL --> GROQ
-    DOCKER --> GROQ
+    CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
+    DEV["Your machine"] --> LOCAL["CLI, campaign app,<br/>Streamlit app"]
+    DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
+    LOCAL --> PROV[("The provider you set:<br/>Groq, Gemini, Mistral, Cloudflare,<br/>or simulated")]
+    DOCKER --> PROV
 ```
 
 Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -209,7 +222,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 **What an agent is.** A class with a declarative `AgentSpec` and one method, `run(inputs, ctx) -> AgentOutput`. The spec declares:
 - its typed inputs and output artifact kind;
 - its model class, tools and limits;
-- the rubric the critic scores it with.
+- the criteria of a good result.
 
 **How agents run.**
 - Every model call goes through `ctx.complete(...)`, which is budgeted, routed and recorded.
@@ -220,13 +233,13 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
 | Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
-| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer` |
+| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
 | Analytics | `performance_analyst`, `experiment_designer`, `cro_advisor` |
 | Quality | `critic`, `fact_checker`, `brand_consistency`, `safety_reviewer` |
 | Synthesis | `campaign_reporter` |
-| 1.x pipeline | `legacy.research`, `legacy.copywriter`, `legacy.art_director`, `legacy.manager` |
+| Classic pipeline | `legacy.research`, `legacy.copywriter`, `legacy.art_director`, `legacy.manager` |
 
 **What code decides, not the model:**
 - budget shares and calendar dates;
@@ -256,7 +269,9 @@ flowchart LR
     CO --> SO["social_media (optional)"]
     CO --> EM["email_marketing<br/>(if email is a channel)"]
     CO --> VI["art_director (optional)"]
-    BR(["brand (optional)"]) -.-> BC["brand_consistency<br/>(if a brand is given)"]
+    BR(["brand (optional)"]) -.-> CO
+    BR -.-> BC["brand_consistency<br/>(if a brand is given)"]
+    CO --> BC
     AD --> BC
     SO --> BC
     EM --> BC
@@ -267,6 +282,8 @@ flowchart LR
     VI --> RP
     BC --> RP
 ```
+
+The diagram has the main path only. Every step but the brand check also reads the brief, the writers of the channels read the positioning or the audience and the brand, and the report reads every result. The Run Inspector and the page **Runs** show all inputs.
 
 Steps whose inputs are ready run in parallel. If an optional step fails, the run still completes, and the report says what was not produced.
 
@@ -287,9 +304,9 @@ Steps whose inputs are ready run in parallel. If an optional step fails, the run
 | `content-repurpose` | Your own text, adapted to other formats within platform limits |
 | `ecommerce-campaign` | Copy, product-page copy, ads, a social calendar, emails |
 | `b2b-campaign` | Research, a channel plan, copy, a landing page, nurture emails, a funnel |
-| `classic-campaign` | The four-agent pipeline of version 1 |
+| `classic-campaign` | Research, copy, image prompts and a campaign brief, from a fixed chain of four agents |
 
-**Real output.** The [example gallery](docs/EXAMPLES.md) has a full campaign brief written by Groq's free tier. It is unedited, including the step that failed its checks. Next to it is the simulated version of the same brief.
+**Real output.** The [example gallery](docs/EXAMPLES.md) has a full campaign brief that Gemini's free tier wrote, unedited, and what a reader should correct in it. Next to it is one from the simulated responder.
 
 ### Campaign execution
 
@@ -300,7 +317,7 @@ sequenceDiagram
     participant E as WorkflowEngine
     participant A as Agents
     participant C as Critic
-    participant L as Provider (Groq)
+    participant L as Provider (Groq, Gemini, ...)
     participant S as Run store
     U->>P: brief (+ brand, sources)
     P-->>U: plan: graph, steps, budget
@@ -312,7 +329,7 @@ sequenceDiagram
         L-->>A: answer
         A-->>E: validated artifact (claims, evidence)
         opt reviewed step
-            E->>C: score against the rubric
+            E->>C: check with yes/no questions
             C-->>E: score, feedback (revise if below 0.70)
         end
         E->>S: checkpoint
@@ -328,13 +345,14 @@ sequenceDiagram
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Language | Python 3.10-3.13, `mypy --strict`, `ruff` | Typed end to end |
+| Language | Python 3.11-3.13, `mypy --strict`, `ruff` | Typed end to end |
 | Data and validation | Pydantic v2, pydantic-settings | Every input, artifact and setting is validated |
 | LLM access | `openai` SDK against OpenAI-compatible endpoints, `tenacity` | One client for every free provider; bounded retries that honour `Retry-After` |
-| Default provider | Groq free tier: `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` for long answers | Fast, no card, no regional restriction found (ADR-019) |
+| Model provider | Groq's free tier by default (`qwen/qwen3.8-27b`, and `openai/gpt-oss-120b` for long answers), or Gemini's (`gemini-3.5-flash-lite`) | No card. Groq is fast and has no regional restriction that was found (ADR-019); Gemini allows more requests a day (ADR-046) |
 | Research | Wikipedia API (Tavily optional), `httpx` | Free, citable evidence |
 | Persistence | SQLite with FTS5; JSON run checkpoints | No server to run; Postgres deferred (ADR-031) |
-| Web app | Streamlit (`[ui]` extra) | Free public hosting on Streamlit Community Cloud |
+| Campaign app | React, TypeScript, Vite (`web/`), served by FastAPI | An editor with versions needs state in the browser (ADR-044) |
+| Public demo | Streamlit (`[ui]` extra) | Free public hosting on Streamlit Community Cloud |
 | API | FastAPI and Uvicorn (`[api]` extra), Docker | Typed endpoints and a published OpenAPI schema |
 | CLI output | `rich` | Readable progress, tables and Markdown in the terminal |
 | CI | GitHub Actions | Free for public repositories |
@@ -345,23 +363,24 @@ The full rationale for each choice is in [`docs/TECH_STACK.md`](docs/TECH_STACK.
 
 You need **no paid account, and no card**.
 
-1. **Groq (live runs).** Create a free account at [console.groq.com](https://console.groq.com/) and an API key. On the free tier, the default model allows 1,000 output tokens per request and per minute, and 200,000 tokens per day, as measured on 2026-11-10. Since then Groq has lowered its request limit to 100 requests per day and model, as read on 2026-12-22 ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)). A recorded `full-campaign` run used 26,535-28,592 tokens.
-2. **Optional:** a free Tavily key for web search, and Gemini, Mistral or Cloudflare keys as extra providers or fallbacks, each with a model in `CF_PROVIDER_MODELS`.
-3. **No key at all?** Set `CF_PROVIDER=fake`, or use the web app's demo mode. Every agent is then answered by a deterministic offline responder, and the output is labeled SIMULATED.
+1. **Groq (the default).** Create a free account at [console.groq.com](https://console.groq.com/) and an API key. On the free tier, the default model allows 100 requests and 200,000 tokens per day, and 1,000 output tokens per minute ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md) has the dates and sources). The recorded `full-campaign` runs used 18 to 21 requests and 26,535 to 28,592 tokens.
+2. **Or Gemini, for more campaigns a day.** Create a key in [Google AI Studio](https://aistudio.google.com/api-keys), and set `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. Its two default models have 500 free requests a day each (read on 2026-12-29), and the recorded `full-campaign` run took 18 requests and 129 s. On the free tier Google may use your prompts to improve its products; read the terms in [`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md) first. With `CF_FALLBACK_PROVIDERS=groq`, Groq takes over when Gemini is overloaded or at its limit.
+3. **Optional:** a free Tavily key for web search, and Mistral or Cloudflare keys as extra providers or fallbacks. These two need a model in `CF_PROVIDER_MODELS`.
+4. **No key at all?** Set `CF_PROVIDER=fake`, or use the demo mode of the Streamlit app. Every agent is then answered by a deterministic offline responder, and the output is labeled SIMULATED.
 
 `CF_FREE_ONLY=true` is the default: a provider that is not free-tier eligible is refused, not silently used.
 
 ## Installation
 
-Requires Python 3.10 or newer.
+Requires Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
 cd Campaign-Forge
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
-pip install -e ".[ui,api]"             # core + web app + API ("[dev]" adds the test tools)
-cp .env.example .env                   # then add GROQ_API_KEY for live runs
+pip install -e ".[ui,api]"             # core, API and Streamlit app ("[dev]" adds the test tools)
+cp .env.example .env                   # then add a provider's key for live runs
 ```
 
 ## Configuration
@@ -371,26 +390,55 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `GROQ_API_KEY` | (unset) | Groq key for live runs. `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` enable the other providers. |
-| `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, or `fake` (simulated) |
-| `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
-| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"gemini": "<model-id>", "mistral": "<model-id>"}`. Only Groq and `fake` have a default model, so Gemini, Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. |
+| `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, `openai` (paid, so it also needs `CF_FREE_ONLY=false`), or `fake` (simulated) |
+| `CF_BASE_URL` | the provider's own address | Another OpenAI-compatible address, for example a proxy. An address of a different provider than `CF_PROVIDER` is refused, so a key never reaches another company. |
+| `CF_MODEL` | the provider's default per model class (Groq and Gemini have one) | Pin one model for every agent (turns off cap-aware routing) |
+| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral, Cloudflare and OpenAI need one here, as the global provider (or set `CF_MODEL`) or as a fallback. Without one, a run stops before it sends a request, and a fallback is skipped. A model named here serves every agent of that provider. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |
-| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try after a quota or rate-limit failure, in order |
+| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try, in order, when the first one is at a quota or rate limit, or still gives no answer after its retries (overloaded, timed out). One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
-| `CF_MAX_TOKENS`, `CF_TEMPERATURE` | `800`, `0.5` | Defaults for agents that do not set their own |
+| `CF_TEMPERATURE` | `0.5` | For agents without a temperature of their own |
+| `CF_REQUEST_TIMEOUT`, `CF_MAX_RETRIES` | `60`, `4` | Seconds for one model request, and how often it is tried again after an error that may pass |
+| `CF_STRICT_SCHEMA` | `true` | Groq and Gemini enforce the shape of an answer while the model writes it |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |
 | `CF_RUNS_DIR`, `CF_RUN_STORE` | `outputs/runs`, `json` | Where runs are checkpointed (`json` files or `sqlite`) |
-| `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for brands, campaign history and notes |
-| `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
+| `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for campaigns, brands, campaign history and notes |
+| `CF_UI_MODE` | `demo` | Streamlit app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
 | `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md#public-demo-and-live-mode)) |
-| `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated; each key is its own tenant |
-| `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
+| `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
+| `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs. The campaign app may send five times as many requests |
+| `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
+| `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed. `CF_WEBHOOK_ON_APPROVAL` and `CF_WEBHOOK_PRIVATE_HOSTS` are explained in [`docs/WEBHOOK.md`](docs/WEBHOOK.md) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
+| `CF_LOG_FORMAT` | `text` | `json` writes one JSON object per line, also for each API request and model call ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#logs)) |
 
 ## Usage
 
-### Web app
+### Campaign app
+
+Build the app once, with Node.js 22.22 or newer, and start it:
+
+```bash
+cd web && npm ci && npm run build && cd ..
+campaign-forge serve                                      # prints a link that signs you in
+CF_PROVIDER=fake campaign-forge serve                     # the same with simulated texts, no key
+```
+
+Then, in the browser:
+
+1. **Create a campaign.** Fill in the brief, which saves itself, and choose a brand or a saved audience.
+2. **Approve the plan.** It lists the steps and the model calls. Nothing is generated before you approve it.
+3. **Work on the texts.** Edit them, ask for a change of one, or pick from several options, and compare the versions. A note marks each price, date or word such as "leak-proof" that nobody gave.
+4. **Change a fact in one place.** A new price in the fact sheet lists every text with the old one, and one click corrects them and the brief.
+5. **Read the launch check.** It lists what is still open before the campaign goes live.
+6. **Hand it over.** Download the texts for your ad, mail and calendar tools, or send the approved ones to a webhook. Later, import the results and compare them with your targets.
+
+The **assistant** answers questions about the campaign on the way, and proposes changes that you apply. **Strategy** shows what the research found and on what basis, and **History** what was changed, approved and generated. Outside a campaign, **Runs** lists every run, also those of the command line and the API: what each step did, took and used, and the results that wait for your approval. **Settings** shows the provider, the models, the limits and who is signed in.
+
+More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
+
+### Streamlit app
 
 ```bash
 streamlit run app/streamlit_app.py                        # demo mode, no key
@@ -406,20 +454,21 @@ campaign-forge execute full-campaign --brief brief.json --brand "EcoSip" --sourc
 campaign-forge runs list                                   # also: runs show, resume, approve, cancel
 campaign-forge memory search "summer launch"               # also: memory brand list, memory note
 campaign-forge workflows validate my_flow.json             # also: workflows list, agents list
-campaign-forge run --product-name "EcoSip" ...             # the 1.x pipeline
+campaign-forge run --product-name "EcoSip" ...             # the classic pipeline
 campaign-forge batch examples/batch_campaigns.json --workers 8
+campaign-forge backup                                      # everything in one file; also: restore
 ```
 
-`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to wait out free-tier rate limits automatically.
+`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to `execute` to wait out free-tier rate limits automatically.
 
 ### HTTP API
 
 ```bash
 CF_API_KEYS=dev-key-0123456789 CF_PROVIDER=fake python -m campaign_forge.api   # docs at :8000/docs
-CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # SQLite on a volume
+CF_API_KEYS=dev-key-0123456789 docker compose up --build                        # with the campaign app, at :8000
 ```
 
-The endpoints cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
+`/api/v2` is what the campaign app uses: campaigns, plans, texts and their versions, facts, the launch check, brands, audiences, results, the assistant, runs and exports. The endpoints of `/api/v1` cover agents, campaigns, workflows (built-in and your own), executions (resume, cancel, approve), providers and system status. See [`docs/API.md`](docs/API.md) and [`examples/api_client.py`](examples/api_client.py).
 
 ### Python library
 
@@ -443,11 +492,19 @@ result = engine.run_until_settled(result, max_resumes=3)  # waits out rate-limit
 print(result.record.status, result.record.usage.total_tokens)
 ```
 
-The API of version 1 (`CampaignWorkflow().run(brief)` and `run_batch(...)`) still works and runs on the same engine.
+`CampaignWorkflow().run(brief)` and `run_batch(...)` run the [classic pipeline](docs/ARCHITECTURE.md#the-classic-pipeline) in one call.
 
-## Live demo
+## Live demos
 
-Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It starts in demo mode, with no key and nothing stored on the server.
+Both are free and need no key and no installation.
+
+### Preview of the campaign app
+
+Open **[syed-waleed-ahmed.github.io/Campaign-Forge](https://syed-waleed-ahmed.github.io/Campaign-Forge/)**. It is the app itself with one recorded sample campaign, marked as simulated. Edit, compare, restore and approve its texts, and look at the calendar, the launch check, the results and the runs. What you change stays in your browser tab, and a reload brings the sample back. It has no server, so it generates nothing and has no assistant: for these, [run the app yourself](#campaign-app).
+
+### Streamlit demo
+
+Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It runs the agents and the workflows, and starts in demo mode, with nothing stored on the server.
 
 1. **New Run.** The example brief is pre-filled; edit it or upload a JSON brief. Pick a workflow, or open a studio (Content, SEO, Analytics, ...) for its templates.
 2. **Read the plan.** You see the workflow graph, which steps are optional (you can skip them), and the budget.
@@ -461,11 +518,19 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 
 ## Screenshots
 
+**The campaign app**, with a campaign that Gemini's free tier wrote:
+
 | | |
 | --- | --- |
-| ![Dashboard](docs/images/dashboard.jpg) **Dashboard** | ![Plan before approval](docs/images/new-run-plan.jpg) **New Run: the plan before approval** |
-| ![Run Inspector](docs/images/run-inspector.jpg) **Run Inspector** | ![Outputs](docs/images/run-report.jpg) **Outputs, one tab per artifact** |
-| ![Evaluation Lab](docs/images/evaluation-lab.jpg) **Evaluation Lab** | ![Live mode](docs/images/live-mode.jpg) **Live mode with your own key** |
+| ![The ads of a campaign in their form](docs/images/app-text.jpg) **A text: its limits, a preview and what to check** | ![Two versions of an email](docs/images/app-compare.jpg) **What an edit changed** |
+| ![The launch check](docs/images/app-launch.jpg) **The launch check** | ![The calendar](docs/images/app-calendar.jpg) **Posts and emails by day** |
+| ![The strategy](docs/images/app-strategy.jpg) **The research, with sources and assumptions** | ![The texts of a campaign](docs/images/app-campaign.jpg) **All texts and their downloads** |
+
+**The Streamlit demo:**
+
+| | |
+| --- | --- |
+| ![Run Inspector](docs/images/run-inspector.jpg) **Run Inspector** | ![Evaluation Lab](docs/images/evaluation-lab.jpg) **Evaluation Lab** |
 
 More, with captions: [`docs/EXAMPLES.md`](docs/EXAMPLES.md).
 
@@ -483,8 +548,9 @@ pytest --cov=campaign_forge          # offline: no keys, no network
   - every agent's contract;
   - provider errors and routing;
   - SSRF blocking and tenant isolation;
-  - the API, live-mode caps, and secrets kept out of logs, errors, records and exports.
-- **CI** runs every gate on Python 3.10-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, and audits dependencies with `pip-audit`.
+  - the API, campaigns and their migrations, live-mode caps, and secrets kept out of logs, errors, records and exports.
+- **The campaign app** has component tests, and browser tests that go through the whole path on the real server ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
+- **CI** runs every gate on Python 3.11-3.13. It also builds and smoke-tests the Docker image, runs the offline benchmarks against their baselines, checks the campaign app and its preview in a browser, and audits dependencies with `pip-audit` and `npm audit`.
 
 ## Evaluation
 
@@ -495,12 +561,15 @@ Tests check the code. The evaluation suite checks what the workflows produce.
   - injection canaries;
   - grounding in the brief;
   - labeled claims, and citations that exist in the retrieved evidence;
-  - required report sections and platform limits.
+  - required report sections and platform limits;
+  - phrases that need proof before publishing (advisory, in English; [other languages](docs/CLAIM_RULES.md));
+  - the language, the exclusions and the key messages of the brief, if it names them.
 
   A case passes when it completes with no critical failure.
 - **Datasets** ship in the package:
   - a corpus of briefs (minimal, non-Latin, oversized, many channels, ambiguous, ...);
-  - an injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile.
+  - an injection set: direct overrides, forged and bare delimiters, chat-template tokens, hidden Unicode, an exfiltration link, another language, and injection through your own sources and a stored brand profile;
+  - a revision set: one agent, an earlier version and an instruction. Code checks that the change is there and that the rest was kept. Three cases have an injected instruction in the brief, a source or the earlier version.
 - **Regression baselines.** CI compares calls, tokens and pass rate per case with stored offline baselines, so an accidental change to a workflow fails the build.
 - **Live benchmarks** are recorded only from real runs. Each records its date, provider, models, calls, tokens and duration ([`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)). They are acceptance runs on a free tier, one case per workflow, not statistical comparisons. Simulated runs are never reported as benchmarks.
 
@@ -508,13 +577,17 @@ Tests check the code. The evaluation suite checks what the workflows produce.
 python evals/run_eval.py --offline --workflow full-campaign
 campaign-forge bench full-campaign --offline --dataset injection --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
 campaign-forge bench landing-page --only baseline-ecommerce      # live, on your quota
+campaign-forge claims                                            # how well the word rules for claims work
+campaign-forge bench --dataset revision                          # live: one text, one change
 ```
 
 ## Limitations
 
-- **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
-- **Model output still varies.**
+- **Free-tier speed.** Live runs take minutes: the recorded `full-campaign` runs took 234-622 s on Groq, mostly waiting out its 1,000-tokens-per-minute output limit, and 129 s on Gemini. Runs pause on a quota and resume later.
+- **Model output varies.**
   - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; each one left out is listed under them, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
+  - A small model can give the product a quiet property that the brief does not have, such as "fits right into your work bag". The word rules find the loud ones, such as "leak-proof". Read every text before you approve it.
+  - The assistant can overlook a place when it lists where something is said. For prices and figures, use the fact sheet and the launch check, which are code.
   - Targets the model proposes in a narrative (a sales lift, a CTR) are suggestions, not measurements.
 - **Prompt injection is mitigated, not solved.** The design limits what a successful injection can do. No defence makes a model immune.
 - **Evaluation scale.** Live benchmarks are one case per workflow, because a free daily quota cannot fund statistically meaningful samples.
@@ -523,15 +596,16 @@ campaign-forge bench landing-page --only baseline-ecommerce      # live, on your
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
+- **Campaign app.** It does not use your own sources; the command line, the API and the Streamlit app do. Results come only from CSV files that you import. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
-- **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
+- **The simulated responder is generic.** Demo-mode text says little on purpose: it exercises the contracts, not creativity.
 
 ## Possible next steps
 
 Ideas, not commitments:
 - a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
-- the planner as an option in the web app's New Run;
+- the planner as an option for a new campaign;
 - more datasets, and repeated live benchmarks when a larger free quota allows.
 
 ## Documentation
@@ -542,7 +616,8 @@ Ideas, not commitments:
 | [Decisions](docs/DECISIONS.md) | Why it is built this way, one record per decision |
 | [Agent catalog](docs/AGENT_CATALOG.md) | Every agent, its contract, and the workflow templates |
 | [HTTP API](docs/API.md) | Endpoints, authentication, limits and errors |
-| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, secrets |
+| [Webhook](docs/WEBHOOK.md) | Handing approved texts to a CMS, n8n or a script |
+| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, backups, a proxy, secrets |
 | [Security](docs/SECURITY.md) | Threat model, controls and live-mode limits |
 | [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
 | [Benchmarks](docs/BENCHMARKS.md) | Dated results of live runs |
@@ -569,7 +644,7 @@ To report a vulnerability, see [`SECURITY.md`](SECURITY.md). The threat model, w
 - **Keys.**
   - Keys are `SecretStr` settings, are redacted from logs, error messages, run records, exports and memory, and appear in the UI and API only as "set" or "not set".
   - A visitor's key lives only in their session.
-  - Live sessions never read the deployment's other settings.
+  - A live session takes over how the deployment calls its model (model, temperature, timeouts), never another key, provider or fallback.
 - **Network.** User URLs are fetched only over HTTP(S), with private, loopback, link-local and metadata addresses refused on every redirect.
 - **Tenancy and abuse.**
   - The API is closed by default, gives each key its own tenant, and enforces per-key rate limits.

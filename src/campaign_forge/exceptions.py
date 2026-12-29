@@ -14,6 +14,12 @@ provider error is also an :class:`LLMError`, so v1 code that catches
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    from .domain.usage import TokenUsage
+
 
 class CampaignForgeError(Exception):
     """Base class for every error raised by Campaign Forge."""
@@ -96,15 +102,33 @@ class ProviderUnavailableError(ProviderError):
     retryable = True
 
 
-class EmptyResponseError(ProviderError):
+class UnusableResponseError(ProviderError):
+    """The provider answered, but the answer cannot be used. Its tokens are spent all the same.
+
+    Attributes:
+        usage: The tokens of the answer, or ``None`` when the provider did not report them.
+    """
+
+    def __init__(
+        self, message: str, *, provider: str = "unknown", usage: TokenUsage | None = None
+    ) -> None:
+        self.usage = usage
+        super().__init__(message, provider=provider)
+
+
+class EmptyResponseError(UnusableResponseError):
     """The provider returned no choices or empty content."""
 
 
-class TruncatedResponseError(ProviderError):
-    """The response was cut off at the token limit (``finish_reason == "length"``)."""
+class TruncatedResponseError(UnusableResponseError):
+    """The response was cut off at the token limit."""
 
 
-class ContentFilteredError(ProviderError):
+class InvalidJsonError(UnusableResponseError):
+    """The provider kept back an answer in JSON mode, because it was not valid JSON."""
+
+
+class ContentFilteredError(UnusableResponseError):
     """The provider withheld the response because of a content filter."""
 
 
@@ -164,8 +188,33 @@ class RunStateError(CampaignForgeError):
     """Raised for an illegal run-state transition or an operation the run's state forbids."""
 
 
+class EditProblem(NamedTuple):
+    """A rule that an edit breaks, and the field that breaks it."""
+
+    #: The place in the data, such as ``emails.0.subject``. Empty: the text as a whole.
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.path or 'the whole text'}: {self.message}"
+
+
+class InvalidEditError(CampaignForgeError):
+    """Raised when a person's edit of a deliverable breaks its contract. Nothing changed.
+
+    Attributes:
+        problems: Every problem found, so all of them can be fixed in one pass.
+        fields: The same problems with their fields, for those that belong to one.
+    """
+
+    def __init__(self, problems: Sequence[str | EditProblem]) -> None:
+        self.problems = [str(problem) for problem in problems]
+        self.fields = tuple(p for p in problems if isinstance(p, EditProblem))
+        super().__init__("The edit was not accepted:\n- " + "\n- ".join(self.problems))
+
+
 class NotFoundError(CampaignForgeError):
-    """Base class for an unknown run, workflow, agent, brand or memory document."""
+    """Base class for an unknown run, workflow, agent, campaign, brand or memory document."""
 
 
 class CapacityError(CampaignForgeError):
@@ -180,12 +229,58 @@ class RunNotFoundError(NotFoundError):
     """Raised when a run id is unknown in the given scope."""
 
 
+class RunStoreError(CampaignForgeError):
+    """Raised when a stored run cannot be read, for example because its file is damaged."""
+
+
 class ToolError(CampaignForgeError):
     """Raised when a research tool cannot return evidence (network, policy, limits)."""
 
 
+class StorageError(CampaignForgeError):
+    """Raised when the campaign database cannot be used (locked, full, damaged, or written
+    by a newer version), or when upgrading it failed. A failed upgrade changes nothing."""
+
+
+class ConflictError(CampaignForgeError):
+    """Raised when something changed since the caller read it, so a write is refused."""
+
+
+class UnreadableFileError(CampaignForgeError):
+    """Raised when an imported file cannot be understood. Nothing was saved."""
+
+
+class UnclearDatesFileError(UnreadableFileError):
+    """Raised when only the user can say how a file writes its dates.
+
+    Attributes:
+        example: One of its dates, such as ``03/04/2026``.
+    """
+
+    def __init__(self, message: str, *, example: str) -> None:
+        super().__init__(message)
+        self.example = example
+
+
+class InvalidAddressError(CampaignForgeError):
+    """Raised when the address of a landing page is not one that people can open."""
+
+
+class IncompleteBriefError(CampaignForgeError):
+    """Raised when a plan is asked for a brief that still has gaps.
+
+    Attributes:
+        problems: Every field that is missing.
+    """
+
+    def __init__(self, missing: list[str]) -> None:
+        self.problems = [f"{name}: missing" for name in missing]
+        super().__init__("The brief is not complete: " + ", ".join(missing) + ".")
+
+
 class MemoryStoreError(CampaignForgeError):
-    """Raised when the memory store refuses an operation (limits, invalid records)."""
+    """Raised when the memory store refuses an operation (limits, invalid records), or when
+    its database cannot be used (locked, full, damaged)."""
 
 
 class MemoryNotFoundError(MemoryStoreError, NotFoundError):

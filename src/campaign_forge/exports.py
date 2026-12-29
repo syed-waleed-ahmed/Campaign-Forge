@@ -11,14 +11,17 @@
   similar schemes. An image becomes a link, so opening the page loads nothing
   from other sites.
 
-Simulated runs (the offline demo responder) are labeled SIMULATED in every format.
+Simulated runs (the offline demo responder) are labeled SIMULATED in every format. What a
+model wrote says so: in words, and in HTML and JSON also in a form for machines (ADR-057).
 """
 
 from __future__ import annotations
 
 import html
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from markdown_it import MarkdownIt
@@ -26,8 +29,13 @@ from markdown_it.renderer import RendererHTML
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 
+from .agents.fields import prose
 from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
 from .domain.artifacts import Artifact
+from .domain.brief import OPTION_LABELS, option_text
+from .domain.campaign import BriefDraft, ContentVersion, ReviewStatus
+from .domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
+from .domain.refine import OPTIONS_KIND, TextOptions
 from .orchestration.state import RunRecord
 
 SIMULATED_NOTICE = (
@@ -48,7 +56,9 @@ _STYLE = (
 
 def is_simulated(record: RunRecord) -> bool:
     """Whether any of the run's model calls were answered by the simulated provider."""
-    return any(event.data.get("provider") == "fake" for event in record.events)
+    return any(event.data.get("provider") == "fake" for event in record.events) or any(
+        artifact.produced_by.provider == "fake" for artifact in record.artifacts.values()
+    )
 
 
 def artifact_markdown(artifact: Artifact) -> str:
@@ -57,6 +67,8 @@ def artifact_markdown(artifact: Artifact) -> str:
     In order: the contract's ``to_markdown()``; a ``markdown`` or ``text`` field (reports
     and v1 text payloads); the contract's ``digest()``; a bullet list; JSON.
     """
+    if artifact.kind == OPTIONS_KIND:
+        return _options_markdown(artifact.as_model(TextOptions))
     model = MODELS_BY_KIND.get(artifact.kind)
     value: Any = artifact.as_model(model) if model is not None else None
     to_markdown = getattr(value, "to_markdown", None)
@@ -74,6 +86,19 @@ def artifact_markdown(artifact: Artifact) -> str:
         if isinstance(only, list) and all(isinstance(item, str) for item in only):
             return "\n".join(f"- {item}" for item in only)
     return "```json\n" + json.dumps(data, indent=2, ensure_ascii=True) + "\n```"
+
+
+def _options_markdown(found: TextOptions) -> str:
+    """Each option in full. It is a text, or a part with fields such as an email."""
+    parts = []
+    for number, option in enumerate(found.options, 1):
+        parts.append(f"### Option {number}")
+        fields = option if isinstance(option, Mapping) else {"": option}
+        for name, value in fields.items():
+            text = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
+            label = f"**{name.replace('_', ' ').capitalize()}:** " if name else ""
+            parts.append(label + prose(text))
+    return "\n\n".join(parts)
 
 
 def _title(record: RunRecord) -> str:
@@ -151,17 +176,150 @@ def run_html(record: RunRecord) -> str:
         notice = f'<p class="notice">{html.escape(SIMULATED_NOTICE)}</p>\n'
     else:
         notice = ""
-    body = markdown_to_html(markdown)
+    return _page(_title(record), notice, markdown_to_html(markdown), "" if notice else BY_A_MODEL)
+
+
+def _page(title: str, notice: str, body: str, origin: str) -> str:
+    """``origin`` is the term of :mod:`.domain.origin` for the text, or empty."""
+    source = f'<meta name="digital-source-type" content="{origin}">\n' if origin else ""
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{html.escape(_title(record))}</title>\n<style>{_STYLE}</style>\n</head>\n"
-        f"<body>\n{notice}{body}<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
+        f'<meta name="generator" content="Campaign Forge">\n{source}'
+        f"<title>{html.escape(title)}</title>\n<style>{_STYLE}</style>\n</head>\n"
+        f"<body>\n{notice}{body}"
+        "<footer>Exported by Campaign Forge.</footer>\n</body>\n</html>\n"
     )
 
 
+# --------------------------------------------------------------------------- #
+# Campaigns
+# --------------------------------------------------------------------------- #
+SIMULATED_CONTENT = (
+    "SIMULATED: the offline demo responder wrote some of these texts, not a real model. They "
+    "are illustrative only."
+)
+
+
+_APPROVAL = {
+    None: "",
+    ReviewStatus.APPROVED: ". Approved.",
+    ReviewStatus.DRAFT: ". Not approved.",
+}
+
+
+@dataclass(frozen=True)
+class ExportedText:
+    """One deliverable in a campaign export, in its newest version."""
+
+    name: str
+    title: str
+    version: ContentVersion
+    #: ``None``: it is not for publishing, so it needs no approval.
+    review: ReviewStatus | None = None
+
+
+@dataclass(frozen=True)
+class CampaignExport:
+    """A campaign's brief and content, to be written as Markdown, HTML or JSON."""
+
+    name: str
+    brief: BriefDraft
+    texts: tuple[ExportedText, ...]
+    exported_at: datetime
+
+    @property
+    def simulated(self) -> bool:
+        return any(text.version.simulated for text in self.texts)
+
+    def _parts(self) -> list[tuple[str, str | None]]:
+        """The document in Markdown, in parts, each with its language if the brief names one."""
+        brief = self.brief
+        rows = [
+            ("Product", brief.product_name),
+            ("Description", brief.product_description),
+            ("Audience", brief.target_audience),
+            ("Goal", brief.goal),
+            ("Tone", brief.tone),
+            ("Channels", ", ".join(brief.channels)),
+        ]
+        for name, label in OPTION_LABELS.items():
+            if value := option_text(name, getattr(brief, name)):
+                rows.append((label, value if isinstance(value, str) else "; ".join(value)))
+        listed = "\n".join(f"- **{label}:** {_line(value) or '-'}" for label, value in rows)
+        parts: list[tuple[str, str | None]] = [
+            (f"# {_line(self.name)}\n\n## Brief\n\n{listed}", None)
+        ]
+        for text in self.texts:
+            artifact = text.version.artifact
+            parts += [
+                (f"## {text.title}", None),
+                (artifact_markdown(artifact), artifact.language),
+                (
+                    f"_Version {text.version.number} of "
+                    f"{text.version.created_at:%Y-%m-%d %H:%M} UTC, written by "
+                    f"{_line(written_by(text.version))}{_APPROVAL[text.review]}_",
+                    None,
+                ),
+            ]
+        parts.append((f"---\n\nExported on {self.exported_at:%Y-%m-%d %H:%M} UTC", None))
+        return parts
+
+    def markdown(self) -> str:
+        notice = f"> {SIMULATED_CONTENT}\n\n" if self.simulated else ""
+        return notice + "\n\n".join(text for text, _ in self._parts()) + "\n"
+
+    def html(self) -> str:
+        """A standalone page without scripts or anything loaded from elsewhere."""
+        notice = f'<p class="notice">{html.escape(SIMULATED_CONTENT)}</p>\n'
+        body = "".join(
+            f'<section lang="{html.escape(language)}">\n{markdown_to_html(text)}</section>\n'
+            if language
+            else markdown_to_html(text)
+            for text, language in self._parts()
+        )
+        terms = {source_type(text.version) for text in self.texts} - {""}
+        origin = "" if not terms else BY_A_MODEL if terms == {BY_A_MODEL} else BY_BOTH
+        return _page(self.name, notice if self.simulated else "", body, origin)
+
+    def json(self) -> str:
+        """The data of every text, with its claims, its evidence and who wrote it."""
+        payload = {
+            "simulated": self.simulated,
+            "exported_at": self.exported_at.isoformat(),
+            "campaign": {"name": self.name, "brief": self.brief.model_dump(mode="json")},
+            "content": [
+                {
+                    "name": text.name,
+                    "title": text.title,
+                    "version": text.version.number,
+                    "origin": text.version.origin.value,
+                    "written_by": written_by(text.version),
+                    "digital_source_type": source_type(text.version) or None,
+                    "simulated": text.version.simulated,
+                    "review": text.review,
+                    "created_at": text.version.created_at.isoformat(),
+                    **text.version.artifact.model_dump(
+                        mode="json",
+                        include={"kind", "data", "claims", "evidence", "produced_by", "language"},
+                    ),
+                }
+                for text in self.texts
+            ],
+        }
+        return json.dumps(payload, indent=2, ensure_ascii=True)
+
+
+def _line(text: str) -> str:
+    """Text of the user on one line, so that it cannot start a heading or a list of its own."""
+    return " ".join(text.split())
+
+
 __all__ = [
+    "SIMULATED_CONTENT",
     "SIMULATED_NOTICE",
+    "CampaignExport",
+    "ExportedText",
     "artifact_markdown",
     "is_simulated",
     "markdown_to_html",

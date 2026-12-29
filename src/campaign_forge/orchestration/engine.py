@@ -13,13 +13,16 @@ Rules (docs/ARCHITECTURE.md, "Orchestration engine"):
 * **Pause, don't lose.**
   - A quota or rate-limit error that was not retried pauses the run, with a
     ``resume_after`` hint.
-  - Exhausting the budget also pauses it.
+  - Exhausting the budget also pauses it, and so does a person who asks for it: the
+    steps that are running finish first.
   - The affected step goes back to pending, and every finished step stays done.
 * **Approval gates.** A step marked ``approval`` waits for a human. Its
   dependants are blocked, while other branches carry on.
-* **Idempotent resume.** Each step's result is keyed by a fingerprint of its
-  definition, the agent version and the ids of its input artifacts. Resuming
-  reuses matching results and re-runs only what changed, failed or was never run.
+* **Idempotent resume.** Each step's result is keyed by a fingerprint of the agent,
+  its critic and what its inputs say. Resuming reuses matching results and re-runs
+  only what changed, failed or was never run.
+* **Reuse.** A new run can take over finished steps of earlier runs (``reuse``). What
+  it takes over is decided before its first step, by :meth:`WorkflowEngine.prepare`.
 
 The main loop is the only code that mutates the run record. Worker threads run
 agents and return results. A step that exceeds its timeout is abandoned: its
@@ -28,8 +31,7 @@ cancel token is set, and its thread ends at its next model call.
 
 from __future__ import annotations
 
-import hashlib
-import json
+import contextvars
 import threading
 import time
 import uuid
@@ -43,17 +45,24 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from ..config import AgentRoute
-from ..core.agent import Agent, AgentOutput, AgentSpec
+from ..core.agent import Agent, AgentOutput, AgentSpec, visible
 from ..core.budget import Budget, BudgetLimits
 from ..core.context import CancellationToken, RunContext
 from ..core.events import Event, EventBus, EventType
 from ..core.registry import AgentRegistry
 from ..domain.artifacts import Artifact, ProducedBy
-from ..domain.review import REVIEW_FEEDBACK_INPUT, REVIEW_SUBJECT_INPUT, ReviewResult
+from ..domain.review import (
+    PREVIOUS_DRAFT_INPUT,
+    REVIEW_FEEDBACK_INPUT,
+    REVIEW_SUBJECT_INPUT,
+    ReviewResult,
+)
 from ..domain.scope import Scope
 from ..exceptions import (
     AgentError,
     BudgetExceededError,
+    InvalidEditError,
+    LLMError,
     QuotaExhaustedError,
     RateLimitedError,
     RunCancelledError,
@@ -66,13 +75,17 @@ from ..providers.router import ProviderRouter
 from ..security.redaction import redact
 from ..tools.base import ToolBox
 from .definition import StepDefinition, WorkflowDefinition, parse_ref, validate_definition
+from .edits import edited_artifact
+from .reuse import Reuse, fingerprint, fingerprint_by_id, reuse_key
 from .state import RunRecord, RunStatus, SkipReason, StepState, StepStatus
-from .store import InMemoryRunStore, RunStore
+from .store import InMemoryRunStore, RunPage, RunStore
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
 _PAUSE_ERRORS = (QuotaExhaustedError, RateLimitedError, BudgetExceededError)
 _POLL_SECONDS = 0.25
+#: The reason of a run that :meth:`WorkflowEngine.pause` stopped, and no time to wait.
+_USER_PAUSE: tuple[str, float | None] = ("paused by user", None)
 
 
 def _now() -> datetime:
@@ -126,6 +139,16 @@ class _StepOutcome:
     score: float | None
     revisions: int
     notes: tuple[str, ...]
+    complete: bool
+
+
+@dataclass(frozen=True)
+class _Reviewed:
+    """One version of a step's output with the critic's verdict on it."""
+
+    output: AgentOutput
+    verdict: AgentOutput
+    score: float
 
 
 @dataclass
@@ -133,17 +156,6 @@ class _Attempt:
     future: Future[_StepOutcome]
     token: CancellationToken
     deadline: float
-
-
-def fingerprint(step: StepDefinition, spec: AgentSpec, inputs: Mapping[str, Artifact]) -> str:
-    """A stable key for "this step, this agent version, these exact inputs"."""
-    payload = {
-        "step": step.model_dump(mode="json"),
-        "agent": [spec.id, spec.version, spec.prompt_version],
-        "inputs": {name: inputs[name].id for name in sorted(inputs)},
-    }
-    raw = json.dumps(payload, sort_keys=True).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()[:16]
 
 
 class WorkflowEngine:
@@ -202,15 +214,46 @@ class WorkflowEngine:
         limits: BudgetLimits | None = None,
         overrides: Mapping[str, AgentRoute] | None = None,
         cancel_token: CancellationToken | None = None,
+        reuse: Reuse | None = None,
     ) -> RunResult:
         """Validate and run a workflow to completion, a pause, or an approval gate.
 
         ``cancel_token`` lets the caller cancel the run before it has a checkpoint, which
-        :meth:`cancel` needs.
+        :meth:`cancel` needs. ``reuse`` is what the run may take over from earlier ones;
+        without it every step runs.
 
         Raises:
             WorkflowValidationError: if the definition or inputs are invalid. No run
                 is created in that case.
+        """
+        record = self.prepare(
+            definition,
+            inputs,
+            scope=scope,
+            run_id=run_id,
+            limits=limits,
+            overrides=overrides,
+            reuse=reuse,
+        )
+        return self.execute(record, cancel_token)
+
+    def prepare(
+        self,
+        definition: WorkflowDefinition,
+        inputs: Mapping[str, BaseModel | Artifact],
+        *,
+        scope: Scope | None = None,
+        run_id: str | None = None,
+        limits: BudgetLimits | None = None,
+        overrides: Mapping[str, AgentRoute] | None = None,
+        reuse: Reuse | None = None,
+    ) -> RunRecord:
+        """The record of a new run before its first step, with what it takes over.
+
+        Nothing runs and nothing is saved, so this also tells what a run would do.
+
+        Raises:
+            WorkflowValidationError: if the definition or inputs are invalid.
         """
         self.validate(definition)
         record = RunRecord.new(
@@ -221,6 +264,14 @@ class WorkflowEngine:
             limits=limits or definition.limits,
             overrides=dict(overrides or {}),
         )
+        if reuse is not None:
+            self._take_over(record, reuse)
+        return record
+
+    def execute(
+        self, record: RunRecord, cancel_token: CancellationToken | None = None
+    ) -> RunResult:
+        """Run a record from :meth:`prepare`."""
         with self._claim(record.run_id, record.scope, cancel_token) as cancel_token:
             record.set_status(RunStatus.PLANNING, "definition validated")
             record.set_status(RunStatus.RUNNING)
@@ -331,20 +382,23 @@ class WorkflowEngine:
         """Approve (optionally with edits) or reject a step that waits for a human.
 
         Approval continues the run, within ``limits`` if given (a new budget for this
-        execution session, as in :meth:`resume`). Rejection cancels it.
+        execution session, as in :meth:`resume`). Rejection cancels it. ``edited_data`` is
+        the whole deliverable as changed by a person; it must meet the agent's contract.
 
         Raises:
             RunStateError: if the run is executing, or the step does not wait for a human.
+            InvalidEditError: if the edit breaks the contract. The run keeps waiting.
             WorkflowValidationError: if the step is approved, but the definition of the run
                 is no longer valid.
         """
         scope = scope or Scope.local()
         with self._claim(run_id, scope) as cancel_token:
             record = self._awaiting_approval(run_id, step_id, scope, approved=approved)
+            edited = self._edited(record, step_id, edited_data, approved=approved)
             if not approved:
                 self._reject(record, step_id, comment or "Rejected by reviewer.")
                 return RunResult(record)
-            self._accept(record, step_id, edited_data, comment or "approved")
+            self._accept(record, step_id, edited, comment or "approved")
             if limits is not None:
                 record.limits = limits
             if record.status is not RunStatus.WAITING_FOR_APPROVAL:
@@ -362,30 +416,44 @@ class WorkflowEngine:
         state.finished_at = _now()
         self._cancel_record(record, f"step {step_id} rejected")
 
+    @staticmethod
+    def _edited(
+        record: RunRecord, step_id: str, data: Mapping[str, Any] | None, *, approved: bool
+    ) -> Artifact | None:
+        """The checked edit of a waiting step, or ``None`` if its output stays as it is."""
+        artifact_id = record.steps[step_id].artifact_id
+        if data is None or artifact_id is None:
+            return None
+        if not approved:
+            raise InvalidEditError(["a step cannot be edited and rejected at once"])
+        original = record.artifacts[artifact_id]
+        ref = record.definition.step(step_id).inputs.get("brand")
+        brand = record.resolve(ref) if ref else None
+        banned = brand.data.get("banned_terms", ()) if brand is not None else ()
+        edited = edited_artifact(original, data, banned_terms=banned)
+        return None if edited is original else edited
+
     def _accept(
-        self,
-        record: RunRecord,
-        step_id: str,
-        edited_data: Mapping[str, Any] | None,
-        comment: str,
+        self, record: RunRecord, step_id: str, edited: Artifact | None, comment: str
     ) -> None:
         state = record.steps[step_id]
-        if edited_data is not None and state.artifact_id is not None:
-            original = record.artifacts[state.artifact_id]
-            edited = Artifact(
-                kind=original.kind,
-                data=dict(edited_data),
-                produced_by=ProducedBy(agent_id="human", agent_version="edit"),
-            )
+        if edited is not None:
             record.artifacts[edited.id] = edited
             state.artifact_id = edited.id
+            state.incomplete = False
             state.notes = (*state.notes, "edited by reviewer")
         state.status = StepStatus.SUCCEEDED
         state.detail = comment
         self._publish_direct(record, EventType.STEP_FINISHED, f"{step_id} approved", step_id)
 
     def check_approval(
-        self, run_id: str, step_id: str, *, scope: Scope | None = None, approved: bool = True
+        self,
+        run_id: str,
+        step_id: str,
+        *,
+        scope: Scope | None = None,
+        approved: bool = True,
+        edited_data: Mapping[str, Any] | None = None,
     ) -> RunRecord:
         """The run, if :meth:`approve` accepts this answer for ``step_id`` as the run is now.
 
@@ -393,10 +461,13 @@ class WorkflowEngine:
             RunStateError: if the run is executing, or the step does not wait for a human.
             WorkflowValidationError: if the step is approved, but the definition of the run
                 is no longer valid. A rejection only cancels the run, so it is accepted.
+            InvalidEditError: if ``edited_data`` breaks the contract of the deliverable.
         """
         scope = scope or Scope.local()
         self._ensure_idle(run_id, scope)
-        return self._awaiting_approval(run_id, step_id, scope, approved=approved)
+        record = self._awaiting_approval(run_id, step_id, scope, approved=approved)
+        self._edited(record, step_id, edited_data, approved=approved)
+        return record
 
     def _awaiting_approval(
         self, run_id: str, step_id: str, scope: Scope, *, approved: bool
@@ -430,10 +501,40 @@ class WorkflowEngine:
         finally:
             self._release(run_id, scope)
 
+    def pause(self, run_id: str, *, scope: Scope | None = None) -> None:
+        """Let a run that is executing in this process stop after its current steps.
+
+        A run without another step to start just ends. One that waits for an approval by
+        then keeps waiting for it.
+
+        Raises:
+            RunStateError: if the run is not executing here.
+        """
+        scope = scope or Scope.local()
+        self._store.load(run_id, scope)  # 404 for an unknown one
+        with self._lock:
+            token = self._active.get((scope, run_id))
+        if token is None:
+            raise RunStateError(f"Run {run_id} is not executing here, so it cannot be paused.")
+        token.pause()
+
+    def pausing(self, run_id: str, *, scope: Scope | None = None) -> bool:
+        """Whether the run is executing here and will stop after its current steps."""
+        with self._lock:
+            token = self._active.get((scope or Scope.local(), run_id))
+        return token is not None and token.pausing
+
     def get(self, run_id: str, *, scope: Scope | None = None) -> RunRecord:
         return self._store.load(run_id, scope or Scope.local())
 
+    def list_summaries(
+        self, *, scope: Scope | None = None, limit: int | None = None, offset: int = 0
+    ) -> RunPage:
+        """An overview of the runs, newest first. Records that cannot be read are named."""
+        return self._store.list_summaries(scope or Scope.local(), limit=limit, offset=offset)
+
     def list_runs(self, *, scope: Scope | None = None) -> list[RunRecord]:
+        """Every record that can be read, newest first. Slow: prefer the summaries."""
         return self._store.list_runs(scope or Scope.local())
 
     # ------------------------------------------------------------------ #
@@ -488,9 +589,13 @@ class WorkflowEngine:
         bus = EventBus()
         record_lock = threading.Lock()
 
+        changes = 0
+
         def on_event(event: Event) -> None:
+            nonlocal changes
             with record_lock:
                 record.add_event(event)
+                changes += 1
             self._events.publish(event)
 
         bus.subscribe(on_event)
@@ -506,13 +611,22 @@ class WorkflowEngine:
         )
         base_usage, base_calls = record.usage, record.llm_calls
 
+        saved: object = None
+
         def save() -> None:
+            """Checkpoint the run, unless nothing changed since the last checkpoint."""
+            nonlocal saved
             snapshot = budget.snapshot()
             with record_lock:
                 record.usage = base_usage + snapshot.usage
                 record.llm_calls = base_calls + snapshot.llm_calls
+                steps = tuple((s.status, s.attempts) for s in record.steps.values())
+                state = (changes, record.status, record.usage, record.llm_calls, steps)
+                if state == saved:
+                    return
                 record.touch()
                 self._store.save(record)
+                saved = state
 
         def emit(kind: EventType, message: str, step_id: str | None = None, **data: Any) -> None:
             bus.publish(
@@ -539,6 +653,8 @@ class WorkflowEngine:
                     except BudgetExceededError as exc:
                         errors.setdefault("__run__", exc)
                         pause = (f"budget exceeded: {exc.limit}", None)
+                if pause is None and cancel_token.pausing and self._has(record, StepStatus.PENDING):
+                    pause = _USER_PAUSE
                 if pause is None:
                     for step_id in self._schedule(record, running=set(attempts)):
                         if len(attempts) >= definition.max_parallel:
@@ -559,7 +675,9 @@ class WorkflowEngine:
                     attempt.token.cancel()
                 self._cancel_open_steps(record)
                 record.set_status(RunStatus.CANCELLED, "cancelled by user")
-            elif pause is not None:
+            elif pause is not None and not (
+                pause is _USER_PAUSE and self._has(record, StepStatus.WAITING_FOR_APPROVAL)
+            ):
                 record.set_status(RunStatus.PAUSED, pause[0])
                 record.resume_after = pause[1]
             else:
@@ -623,11 +741,13 @@ class WorkflowEngine:
         state.attempts += 1
         state.started_at = _now()
         state.finished_at = None
-        state.input_fingerprint = fingerprint(step, spec, inputs)
+        state.input_fingerprint, state.reuse_key = self._keys(record, step, spec, inputs)
         step_ctx = ctx.for_step(step_id)
         timeout = step.timeout_s or spec.limits.timeout_s
         emit(EventType.STEP_STARTED, f"{step_id}: {spec.name}", step_id, attempt=state.attempts)
-        future = executor.submit(self._run_step, step, inputs, step_ctx)
+        # In a copy of the context, so the log lines of the step name the request too.
+        context = contextvars.copy_context()
+        future = executor.submit(context.run, self._run_step, step, inputs, step_ctx)
         return _Attempt(
             future=future, token=step_ctx.cancel_token, deadline=self._clock() + timeout
         )
@@ -686,7 +806,11 @@ class WorkflowEngine:
         state.review_score = outcome.score
         state.revisions = outcome.revisions
         state.notes = outcome.notes
+        state.incomplete = not outcome.complete
         state.error = state.error_type = None
+        if step.review is not None and outcome.review is None:
+            state.detail = outcome.notes[-1]
+            emit(EventType.WARNING, f"{step.id}: {state.detail}", step.id)
         if step.approval:
             state.status = StepStatus.WAITING_FOR_APPROVAL
             emit(EventType.APPROVAL_REQUESTED, f"{step.id} awaits approval", step.id)
@@ -734,37 +858,71 @@ class WorkflowEngine:
     ) -> _StepOutcome:
         """Run one step (agent plus optional bounded review). Executes in a worker thread."""
         agent = self._registry.create(step.agent)
-        output = self._invoke(agent, inputs, ctx)
-        notes = list(output.notes)
-        review_artifact: Artifact | None = None
-        score: float | None = None
+        own_inputs = visible(agent.spec, inputs)
+        output = self._invoke(agent, own_inputs, ctx)
+        if step.review is None:
+            return _StepOutcome(
+                output.artifact, None, None, 0, tuple(output.notes), output.complete
+            )
+
+        critic = self._registry.create(step.review.critic)
+        # The critic also receives any of the step's inputs it declares (e.g. the brief).
+        critic_context = visible(critic.spec, inputs, within=agent.spec)
+
+        def review(candidate: AgentOutput) -> _Reviewed:
+            subject = {**critic_context, REVIEW_SUBJECT_INPUT: candidate.artifact}
+            verdict = self._invoke(critic, subject, ctx)
+            score = verdict.artifact.as_model(ReviewResult).score
+            return _Reviewed(candidate, verdict, score)
+
+        takes_draft = any(item.name == PREVIOUS_DRAFT_INPUT for item in agent.spec.inputs)
+        best: _Reviewed | None = None
         revisions = 0
-        if step.review is not None:
-            critic = self._registry.create(step.review.critic)
-            # The critic also receives any of the step's inputs it declares (e.g. the brief).
-            critic_context = {
-                item.name: inputs[item.name] for item in critic.spec.inputs if item.name in inputs
-            }
-            while True:
-                verdict = self._invoke(
-                    critic, {**critic_context, REVIEW_SUBJECT_INPUT: output.artifact}, ctx
-                )
-                review_artifact = verdict.artifact
-                score = review_artifact.as_model(ReviewResult).score
-                if score >= step.review.threshold or revisions >= step.review.max_revisions:
-                    break
+        notes: list[str] = []
+        try:
+            best = review(output)
+            while best.score < step.review.threshold and revisions < step.review.max_revisions:
                 ctx.budget.charge_revision()
                 revisions += 1
-                output = self._invoke(
-                    agent, {**inputs, REVIEW_FEEDBACK_INPUT: review_artifact}, ctx
+                revision = {**own_inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
+                if takes_draft:
+                    revision[PREVIOUS_DRAFT_INPUT] = best.output.artifact
+                candidate = review(self._invoke(agent, revision, ctx))
+                if candidate.score >= best.score:
+                    best = candidate
+                else:
+                    notes.append(
+                        f"kept the version that scored {best.score:.2f}: "
+                        f"revision {revisions} scored {candidate.score:.2f}"
+                    )
+        except _PAUSE_ERRORS:
+            raise
+        except (LLMError, AgentError) as exc:
+            # A finished text is not lost because the critic, or the writer of a better
+            # version, gave no answer. The step says what is missing.
+            reason = " ".join(redact(str(exc), self._router.secret_values).split())[:300]
+            if best is None:
+                note = f"not reviewed, the critic gave no usable answer: {reason}"
+                return _StepOutcome(
+                    output.artifact, None, None, 0, (*output.notes, note), output.complete
                 )
-                notes.extend(output.notes)
-            if score < step.review.threshold:
-                notes.append(
-                    f"review score {score:.2f} is below {step.review.threshold:.2f} "
-                    f"after {revisions} revision(s)"
-                )
-        return _StepOutcome(output.artifact, review_artifact, score, revisions, tuple(notes))
+            notes.append(
+                f"kept the version that scored {best.score:.2f}: "
+                f"revision {revisions} was not written or not reviewed: {reason}"
+            )
+        if best.score < step.review.threshold:
+            notes.append(
+                f"review score {best.score:.2f} is below {step.review.threshold:.2f} "
+                f"after {revisions} revision(s)"
+            )
+        return _StepOutcome(
+            best.output.artifact,
+            best.verdict.artifact,
+            best.score,
+            revisions,
+            (*best.output.notes, *(f"review: {note}" for note in best.verdict.notes), *notes),
+            best.output.complete,
+        )
 
     @staticmethod
     def _invoke(agent: Agent, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -824,12 +982,72 @@ class WorkflowEngine:
                 inputs[name] = artifact
         return inputs
 
+    def _keys(
+        self,
+        record: RunRecord,
+        step: StepDefinition,
+        spec: AgentSpec,
+        inputs: Mapping[str, Artifact],
+    ) -> tuple[str, str | None]:
+        """What a resume and what a later run compare a result of this step with."""
+        critic = self._registry.spec(step.review.critic) if step.review is not None else None
+        result = fingerprint(step, spec, inputs, critic)
+        key = reuse_key(result, spec, critic, self._router, record.overrides, self._tools)
+        if record.fingerprint_format == 1:
+            result = fingerprint_by_id(step, spec, inputs)
+        return result, key
+
+    def _take_over(self, record: RunRecord, reuse: Reuse) -> None:
+        """Finish the steps whose results still hold, and leave out what nobody asked for.
+
+        The conditions of the workflow are decided as in a run. A step after one that runs
+        is never taken over, so what this decides is what the run does, and can be counted.
+        """
+        definition = record.definition
+        wanted = set(definition.step_ids())
+        if reuse.only is not None:
+            wanted = {reuse.only} | definition.ancestors({reuse.only})
+        to_run: set[str] = set()
+        while ready := self._schedule(record, running=to_run):
+            for step_id in ready:
+                step = definition.step(step_id)
+                spec = self._registry.spec(step.agent)
+                _, key = self._keys(record, step, spec, self._step_inputs(record, step))
+                found = reuse.take_over(step_id, key)
+                if found is None:
+                    to_run.add(step_id)
+                    continue
+                state, artifacts = found
+                if step.review is not None and state.review_artifact_id is None:
+                    state.detail = f"{state.detail}, not reviewed"
+                state.finished_at = _now()
+                record.steps[step_id] = state
+                record.artifacts.update({artifact.id: artifact for artifact in artifacts})
+                # Not published: this may be a plan, and then there is no such run.
+                record.add_event(
+                    Event(
+                        type=EventType.STEP_FINISHED,
+                        run_id=record.run_id,
+                        step_id=step_id,
+                        message=f"{step_id} {state.detail}",
+                        data={"status": "succeeded", "reused_from": state.reused_from},
+                    )
+                )
+        for step_id in set(definition.step_ids()) - wanted:
+            state = record.steps[step_id]
+            if not state.terminal or state.skip_reason is SkipReason.DEPENDENCY:
+                self._skip(state, SkipReason.NOT_REQUESTED, "not part of this run")
+
     @staticmethod
     def _skip(state: StepState, reason: SkipReason, detail: str) -> None:
         state.status = StepStatus.SKIPPED
         state.skip_reason = reason
         state.detail = detail
         state.finished_at = _now()
+
+    @staticmethod
+    def _has(record: RunRecord, status: StepStatus) -> bool:
+        return any(state.status is status for state in record.steps.values())
 
     def _finish(self, record: RunRecord) -> None:
         waiting = [
@@ -887,7 +1105,7 @@ class WorkflowEngine:
             if state.status is StepStatus.SUCCEEDED:
                 step = definition.step(step_id)
                 spec = self._registry.spec(step.agent)
-                current = fingerprint(step, spec, self._step_inputs(record, step))
+                current, _ = self._keys(record, step, spec, self._step_inputs(record, step))
                 if current != state.input_fingerprint:
                     dirty.add(step_id)
             elif state.status is StepStatus.WAITING_FOR_APPROVAL:

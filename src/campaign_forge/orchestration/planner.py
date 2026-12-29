@@ -144,7 +144,7 @@ class LLMPlanner:
             "Catalog:\n"
             f"{json.dumps(catalog, indent=2)}\n\n"
             "Campaign brief:\n"
-            f"{frame_untrusted(brief.as_prompt_context(), label='campaign brief')}"
+            f"{frame_untrusted(brief.as_prompt_context(('objective',)), label='campaign brief')}"
         )
         request = CompletionRequest.from_prompts(
             system, user, max_tokens=300, metadata={"agent": PLANNER_AGENT_ID}

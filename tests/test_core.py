@@ -374,3 +374,22 @@ def test_truncated_answers_get_one_concise_retry() -> None:
     )
     with pytest.raises(TruncatedResponseError):
         _context(twice).complete(_spec(), CompletionRequest.from_prompts("s", "u"))
+
+
+def test_an_unusable_answer_still_counts_its_tokens() -> None:
+    from campaign_forge.exceptions import EmptyResponseError, TruncatedResponseError
+
+    spent = TokenUsage(prompt_tokens=700, completion_tokens=800)
+    ctx = _context(FakeProvider("short answer", failures=[TruncatedResponseError("", usage=spent)]))
+    response = ctx.complete(_spec(), CompletionRequest.from_prompts("s", "u"))
+    assert ctx.budget.snapshot().usage == spent + response.usage
+
+    failed = _context(FakeProvider("x", failures=[EmptyResponseError("", usage=spent)]))
+    with pytest.raises(EmptyResponseError):
+        failed.complete(_spec(), CompletionRequest.from_prompts("s", "u"))
+    assert failed.budget.snapshot().usage == spent
+
+    # A provider that reports no counts leaves a lower bound, and the total says so.
+    unknown = _context(FakeProvider("x", failures=[TruncatedResponseError("cut")]))
+    unknown.complete(_spec(), CompletionRequest.from_prompts("s", "u"))
+    assert unknown.budget.snapshot().usage.complete is False

@@ -1,0 +1,53 @@
+{
+  "name": "Approved texts from Campaign Forge",
+  "nodes": [
+    {
+      "id": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a01",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a02",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "campaign-forge",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a03",
+      "name": "Check the signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Checks that a message comes from your Campaign Forge, and leaves out repeats.\n// The secret is the value of CF_WEBHOOK_SECRET on the server.\nconst secret = 'whsec_PUT_YOUR_SECRET_HERE';\nconst crypto = require('crypto');\n\nconst headers = $input.first().json.headers;\nconst id = headers['webhook-id'];\nconst time = headers['webhook-timestamp'];\nconst body = await this.helpers.getBinaryDataBuffer(0, 'data');\n\nconst key = Buffer.from(secret.replace('whsec_', ''), 'base64');\nconst signed = Buffer.concat([Buffer.from(`${id}.${time}.`), body]);\nconst expected = crypto.createHmac('sha256', key).update(signed).digest();\nconst given = Buffer.from(String(headers['webhook-signature']).replace('v1,', ''), 'base64');\nconst recent = Math.abs(Date.now() / 1000 - Number(time)) < 300;\nif (!recent || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {\n  throw new Error('This message is not from your Campaign Forge, or it is old.');\n}\n\n// The same message comes again if an answer got lost.\nconst memory = $getWorkflowStaticData('global');\nconst seen = memory.ids || [];\nif (seen.includes(id)) {\n  return [];\n}\nmemory.ids = [...seen, id].slice(-500);\n\nreturn [{ json: JSON.parse(body.toString('utf8')).data }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check the signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

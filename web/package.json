@@ -1,0 +1,50 @@
+{
+  "name": "campaign-forge-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The Campaign Forge web app. FastAPI serves its build.",
+  "//": "The scripts call the tools with node: npm's own shortcuts fail on Windows when the path has an & in it.",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "npm run types && node node_modules/vite/bin/vite.js build",
+    "types": "node node_modules/typescript/bin/tsc --noEmit",
+    "lint": "node node_modules/eslint/bin/eslint.js . && npm run types && npm run api:check",
+    "test": "node node_modules/vitest/vitest.mjs run",
+    "e2e": "node node_modules/@playwright/test/cli.js test",
+    "preview:build": "npm run types && node node_modules/vite/bin/vite.js build --config preview/vite.config.ts",
+    "preview:open": "node node_modules/vite/bin/vite.js preview --config preview/vite.config.ts --open",
+    "preview:e2e": "node node_modules/@playwright/test/cli.js test --config preview/playwright.config.ts",
+    "api": "node node_modules/openapi-typescript/bin/cli.js ../docs/openapi.json -o src/api/schema.d.ts",
+    "api:check": "node node_modules/openapi-typescript/bin/cli.js ../docs/openapi.json -o src/api/schema.d.ts --check"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.109.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.3.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

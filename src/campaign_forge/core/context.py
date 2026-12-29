@@ -23,8 +23,16 @@ from pydantic import BaseModel
 from ..config import AgentRoute
 from ..domain.provenance import Evidence
 from ..domain.scope import Scope
-from ..exceptions import AgentError, RunCancelledError, ToolError, TruncatedResponseError
-from ..logging_config import get_logger
+from ..domain.usage import TokenUsage
+from ..exceptions import (
+    AgentError,
+    InvalidJsonError,
+    RunCancelledError,
+    ToolError,
+    TruncatedResponseError,
+    UnusableResponseError,
+)
+from ..logging_config import get_logger, log_context
 from ..providers.base import (
     ChatMessage,
     CompletionRequest,
@@ -44,14 +52,25 @@ _log = get_logger("context")
 
 
 class CancellationToken:
-    """Cooperative cancellation. A child token is cancelled when it or any parent is."""
+    """Cooperative cancellation. A child token is cancelled when it or any parent is.
+
+    The token of a run can also ask it to pause: the engine then starts no further step.
+    """
 
     def __init__(self, parent: CancellationToken | None = None) -> None:
         self._event = threading.Event()
+        self._pause = threading.Event()
         self._parent = parent
 
     def cancel(self) -> None:
         self._event.set()
+
+    def pause(self) -> None:
+        self._pause.set()
+
+    @property
+    def pausing(self) -> bool:
+        return self._pause.is_set()
 
     @property
     def cancelled(self) -> bool:
@@ -88,11 +107,11 @@ class CallCounter:
             self._calls += 1
 
 
-def _concise(request: CompletionRequest, max_tokens: int) -> CompletionRequest:
-    """The same request with a brevity instruction added to its last user message."""
+def _second_try(request: CompletionRequest, max_tokens: int, problem: str) -> CompletionRequest:
+    """The same request with half as much room again, and the wish for a shorter answer."""
     words = max(50, int(max_tokens * 0.55))
     note = (
-        "\n\nIMPORTANT: a previous answer to this request was cut off at the length limit. "
+        f"\n\nIMPORTANT: a previous answer to this request was {problem}. "
         f"Answer again completely, in at most {words} words, keeping any required format."
     )
     messages = list(request.messages)
@@ -100,7 +119,7 @@ def _concise(request: CompletionRequest, max_tokens: int) -> CompletionRequest:
         if messages[index].role == "user":
             messages[index] = ChatMessage(role="user", content=messages[index].content + note)
             break
-    return request.model_copy(update={"messages": tuple(messages)})
+    return request.model_copy(update={"messages": tuple(messages), "extra_tokens": max_tokens // 2})
 
 
 @dataclass
@@ -146,9 +165,18 @@ class RunContext:
         )
 
     def complete(
-        self, spec: AgentSpec, request: CompletionRequest, *, step_id: str | None = None
+        self,
+        spec: AgentSpec,
+        request: CompletionRequest,
+        *,
+        step_id: str | None = None,
+        avoid_model: str | None = None,
     ) -> CompletionResponse:
-        """Perform one budgeted, routed, observable LLM call on behalf of an agent."""
+        """Perform one budgeted, routed, observable LLM call on behalf of an agent.
+
+        A judge names in ``avoid_model`` the model that wrote what it judges, so that
+        another one answers if the provider has one (ADR-059).
+        """
         step_id = step_id or self.step_id
         self.cancel_token.raise_if_cancelled()
         override = self.overrides.get(spec.id)
@@ -161,38 +189,45 @@ class RunContext:
         metadata = {**request.metadata, "agent": spec.id, "run_id": self.run_id}
         routed = request.model_copy(update={"max_tokens": max_tokens, "metadata": metadata})
 
-        def reserve() -> None:
+        def reserve(prepared: CompletionRequest) -> None:
             if self.call_counter is not None:
                 self.call_counter.charge(spec)
-            self.budget.reserve_call(max_tokens)
+            self.budget.reserve_call(max_tokens + prepared.extra_tokens)
 
         def call(prepared: CompletionRequest) -> CompletionResponse:
-            return self.router.complete(
-                spec.id,
-                prepared,
-                model_class=spec.model_class,
-                provider_preference=spec.provider,
-                override=override,
-            )
+            try:
+                with log_context(run_id=self.run_id, step_id=step_id or ""):
+                    return self.router.complete(
+                        spec.id,
+                        prepared,
+                        model_class=spec.model_class,
+                        provider_preference=spec.provider,
+                        override=override,
+                        avoid_model=avoid_model,
+                    )
+            except UnusableResponseError as exc:
+                # The answer is lost, its tokens are not: they count for the budget too.
+                self.budget.record_usage(exc.usage or TokenUsage.unreported())
+                raise
 
-        reserve()
+        reserve(routed)
         try:
             response = call(routed)
-        except TruncatedResponseError:
-            # One bounded recovery: ask again for a shorter, complete answer.
+        except (TruncatedResponseError, InvalidJsonError) as exc:
+            # One bounded recovery: ask again for a shorter, complete answer, with more room.
+            cut = isinstance(exc, TruncatedResponseError)
+            problem = "cut off at the length limit" if cut else "not valid JSON"
+            again = _second_try(routed, max_tokens, problem)
             self.budget.charge_repair()
-            reserve()
-            _log.warning(
-                "%s: answer truncated at %d tokens; asking once for a concise version",
-                spec.id,
-                max_tokens,
-            )
+            reserve(again)
+            _log.warning("%s: answer was %s; asking once more", spec.id, problem)
             self._publish(
                 EventType.WARNING,
-                f"{spec.id}: answer was truncated; asking once for a concise version",
+                f"{spec.id}: answer was {'truncated' if cut else problem}; "
+                "asking once for a concise version",
                 step_id,
             )
-            response = call(_concise(routed, max_tokens))
+            response = call(again)
         self.budget.record_usage(response.usage)
         self._publish(
             EventType.LLM_CALL_FINISHED,
@@ -206,6 +241,7 @@ class RunContext:
             usage_complete=response.usage.complete,
             latency_s=round(response.latency_s, 3),
             attempts=response.attempts,
+            schema_enforced=response.schema_enforced,
         )
         if response.fallback_from:
             self._publish(
@@ -231,11 +267,12 @@ class RunContext:
         *,
         step_id: str | None = None,
         validation_context: dict[str, Any] | None = None,
+        avoid_model: str | None = None,
     ) -> StructuredResult[ModelT]:
         """Structured output with repairs, each re-ask charged to the run budget."""
         step_id = step_id or self.step_id
         return run_structured(
-            lambda r: self.complete(spec, r, step_id=step_id),
+            lambda r: self.complete(spec, r, step_id=step_id, avoid_model=avoid_model),
             request.model_copy(update={"metadata": {**request.metadata, "agent": spec.id}}),
             schema,
             max_repairs=spec.limits.max_repairs,

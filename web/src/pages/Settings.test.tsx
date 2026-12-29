@@ -1,0 +1,111 @@
+import { screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import type { OpenSession, Settings } from "../api/settings";
+import { type Answers, openPage } from "./open-page";
+
+const NOW = "2026-07-01T10:00:00Z";
+const GEMINI = {
+  name: "gemini",
+  display_name: "Google Gemini",
+  ready: true,
+  has_model: true,
+  refused: false,
+  data_use_notice: "Google may use it.",
+};
+const SETTINGS: Settings = {
+  version: "2.2.0",
+  simulated: false,
+  free_only: true,
+  provider: GEMINI,
+  fallbacks: [
+    { ...GEMINI, name: "groq", display_name: "Groq", ready: false },
+    { ...GEMINI, name: "openai", display_name: "OpenAI", refused: true },
+    { ...GEMINI, name: "mistral", display_name: "Mistral AI", has_model: false },
+  ],
+  models: [
+    { provider: "gemini", model: "some-model", agents: ["Copywriter", "Critic"] },
+    { provider: "gemini", model: "other-model", agents: ["Marketing strategist", "Critic"] },
+  ],
+  problems: ["No model configured for provider 'mistral'."],
+  keys: [
+    { setting: "GEMINI_API_KEY", used_for: "Google Gemini", is_set: true },
+    { setting: "GROQ_API_KEY", used_for: "Groq", is_set: false },
+  ],
+  research_tools: ["wikipedia_search"],
+  call_limits: { max_tokens: 800, max_retries: 4, request_timeout_s: 60 },
+  server_limits: {
+    requests_per_minute: 120,
+    browser_requests_per_minute: 600,
+    run_starts_per_minute: 10,
+    max_active_runs: 4,
+  },
+  budgets: [
+    {
+      workflow: "Full campaign",
+      max_llm_calls: 60,
+      max_total_tokens: 400_000,
+      max_wall_seconds: 1800,
+    },
+  ],
+  location: null,
+};
+const SESSIONS: OpenSession[] = [
+  { started_at: NOW, expires_at: "2026-07-08T10:00:00Z", current: true },
+];
+const ANSWERS: Answers = {
+  "GET /settings": [200, SETTINGS],
+  "GET /sessions": [200, SESSIONS],
+};
+
+it("says what is set and what is missing", async () => {
+  openPage("/settings", ANSWERS);
+  await screen.findByText("These values are read only");
+  const provider = screen.getByRole("region", { name: "Model provider" });
+  expect(within(provider).getByText("Key is not set")).toBeTruthy();
+  expect(within(provider).getByText("Refused, it is not free")).toBeTruthy();
+  expect(within(provider).getByText("No model is set")).toBeTruthy();
+  expect(screen.getByText(/^Critic: in more than one row/)).toBeTruthy();
+  expect(screen.getByText("No model configured for provider 'mistral'.")).toBeTruthy();
+  const keys = screen.getByRole("region", { name: "Keys" });
+  expect(within(keys).getByRole("row", { name: /GEMINI_API_KEY/ }).textContent).toContain("Set");
+  expect(within(keys).getByRole("row", { name: /GROQ_API_KEY/ }).textContent).toContain("Not set");
+  // Folders of the server are for the user of this computer only.
+  expect(screen.queryByRole("region", { name: "Your data" })).toBeNull();
+});
+
+it("names the folders of the data for the user of this computer", async () => {
+  const location = { database: "D:/data/memory.db", runs: "D:/data/runs", env_file: "D:/.env" };
+  openPage("/settings", { ...ANSWERS, "GET /settings": [200, { ...SETTINGS, location }] });
+  const data = await screen.findByRole("region", { name: "Your data" });
+  expect(within(data).getByText("D:/data/memory.db")).toBeTruthy();
+  expect(screen.getByText("D:/.env")).toBeTruthy();
+});
+
+it.each([
+  [{ host: "hooks.test", problem: null }, "Approved texts can go to hooks.test."],
+  [{ host: null, problem: null }, "Approved texts are sent nowhere."],
+  [{ host: null, problem: "No secret." }, /^Nothing is sent, because/],
+])("says where approved texts go: %o", async (webhook, text) => {
+  const { user } = openPage("/settings", {
+    ...ANSWERS,
+    "GET /webhook": [200, { ...webhook, on_approval: false }],
+  });
+  const part = await screen.findByRole("region", { name: "Webhook" });
+  await within(part).findByText(text);
+  await user.click(within(part).getByRole("link", { name: "Webhook and deliveries" }));
+  await screen.findByRole("heading", { name: "Webhook", level: 1 });
+  expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("true");
+});
+
+it("signs out everywhere after a question", async () => {
+  const { user, sent, router } = openPage("/settings", {
+    ...ANSWERS,
+    "DELETE /sessions": [204, null],
+  });
+  await user.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+  const dialog = screen.getByRole("dialog", { name: "Sign out everywhere?" });
+  await user.click(within(dialog).getByRole("button", { name: "Sign out everywhere" }));
+  await screen.findByLabelText("API key");
+  expect(sent).toEqual([["DELETE /sessions", null]]);
+  expect(router.state.location.pathname).toBe("/login");
+});

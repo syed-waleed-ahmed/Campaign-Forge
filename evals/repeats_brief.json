@@ -1,0 +1,235 @@
+{
+  "brief": {
+    "product_name": "Lento bottle",
+    "product_description": "A 0.5 litre steel bottle. It keeps water cold for 24 hours. It costs 29 EUR and has a 2-year warranty.",
+    "target_audience": "People who go to work by train and carry a laptop bag. 30 to 55 years. Buy a coffee or water on the way.",
+    "goal": "Orders in the online shop",
+    "tone": "plain, warm",
+    "channels": [
+      "email"
+    ],
+    "objective": "sales",
+    "duration_weeks": 2,
+    "key_messages": [
+      "Cold for 24 hours"
+    ],
+    "exclusions": [
+      "cheap"
+    ]
+  },
+  "brand": {
+    "name": "Lento Bottles",
+    "voice": "Plain, warm and practical. We talk like a friend who has carried the same bottle for years, and we never shout.",
+    "tone_words": [
+      "warm",
+      "plain"
+    ],
+    "guidelines": [
+      "Say what the bottle does before how it looks.",
+      "Name the price in every email that asks for an order."
+    ],
+    "avoid": [
+      "Ask the reader a question in a subject line.",
+      "Joke about other brands."
+    ],
+    "preferred_terms": [
+      "every day"
+    ],
+    "banned_terms": [
+      "revolutionary",
+      "game-changer",
+      "leak-proof"
+    ],
+    "disclaimers": [
+      {
+        "text": "Hand wash only.",
+        "required_in": [
+          "email"
+        ]
+      }
+    ]
+  },
+  "audience": {
+    "summary": "Audience analysis and insights for the Lento bottle online campaign, targeting train commuters aged 30 to 55 who carry laptop bags and frequently purchase beverages on the go.",
+    "personas": [
+      {
+        "name": "The Busy Commuter",
+        "description": "A 38-year-old finance professional who commutes by train daily, carrying a heavy laptop bag and rushing to catch morning connections.",
+        "motivations": [
+          "Staying hydrated throughout the workday without carrying bulky items",
+          "Saving money on daily purchases of bottled water and coffee",
+          "Keeping water cold for long stretches during the day"
+        ],
+        "pain_points": [
+          "Carrying heavy bags where extra weight is a major burden",
+          "Constantly buying single-use bottled water on the platform",
+          "Water warming up quickly in standard bottles"
+        ],
+        "objections": [
+          "Will this 0.5 litre steel bottle add too much weight to my laptop bag?",
+          "Is 29 EUR too high an upfront cost for a water bottle?"
+        ],
+        "preferred_channels": [
+          "Online search",
+          "Transit station digital ads",
+          "Social media ads"
+        ]
+      },
+      {
+        "name": "The Eco-Conscious Professional",
+        "description": "A 45-year-old project manager taking the train to the city center, focused on reducing daily waste and making practical sustainable choices.",
+        "motivations": [
+          "Reducing personal plastic waste and environmental footprint",
+          "Investing in durable items backed by a warranty",
+          "Aligning daily consumer behavior with sustainability values"
+        ],
+        "pain_points": [
+          "Disliking the single-use plastic waste generated from buying drinks on the way to work",
+          "Finding durable lifestyle products that actually last longer than a few months"
+        ],
+        "objections": [
+          "Is the manufacturing and supply chain truly sustainable?",
+          "Will the 2-year warranty cover everyday commuter wear and tear?"
+        ],
+        "preferred_channels": [
+          "Sustainability blogs",
+          "Email newsletters",
+          "Online shop"
+        ]
+      }
+    ],
+    "insights": [
+      {
+        "statement": "Commuters aged 30 to 55 carrying laptop bags need lightweight, portable solutions because added weight in transit is a significant friction point.",
+        "basis": "user_provided",
+        "evidence_ids": []
+      }
+    ]
+  },
+  "copy": {
+    "tagline": "Keep your water cold for 24 hours.",
+    "primary_message": "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. At 29 EUR with a 2-year warranty, it fits right into every day. Hand wash only.",
+    "headlines": [
+      "Cold water for 24 hours on your train ride",
+      "A 0.5 litre steel bottle for every day",
+      "Reliable hydration for 29 EUR"
+    ],
+    "body_copy": "Carrying your laptop bag to the train means every extra gram matters. The Lento bottle gives you a 0.5 litre steel bottle that keeps water cold for 24 hours without weighing you down. For 29 EUR, backed by a 2-year warranty, it is a simple choice for every day. Hand wash only.",
+    "call_to_action": "Order your Lento bottle today for 29 EUR."
+  },
+  "emails": {
+    "name": "Lento Commuter Campaign",
+    "emails": [
+      {
+        "send_day": 0,
+        "purpose": "Introduce the Lento bottle and its 24-hour cold water feature for train commutes",
+        "subject": "Cold water for 24 hours on your train ride",
+        "preview_text": "Keep your water cold for every day.",
+        "body": "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. At 29 EUR with a 2-year warranty, it fits right into every day. Hand wash only.",
+        "call_to_action": "Order your Lento bottle today for 29 EUR.",
+        "warnings": []
+      },
+      {
+        "send_day": 6,
+        "purpose": "Highlight everyday usability and the 29 EUR price point for train commuters",
+        "subject": "Reliable hydration for 29 EUR",
+        "preview_text": "A steel bottle built for every day.",
+        "body": "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. At 29 EUR with a 2-year warranty, it fits right into every day. Hand wash only.",
+        "call_to_action": "Order your Lento bottle today for 29 EUR.",
+        "warnings": []
+      },
+      {
+        "send_day": 12,
+        "purpose": "Final reminder of the 2-year warranty and cold water features",
+        "subject": "A 0.5 litre steel bottle for every day",
+        "preview_text": "Cold water for 24 hours.",
+        "body": "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. At 29 EUR with a 2-year warranty, it fits right into every day. Hand wash only.",
+        "call_to_action": "Order your Lento bottle today for 29 EUR.",
+        "warnings": []
+      }
+    ]
+  },
+  "facts": {
+    "24 hours": [
+      "24"
+    ],
+    "29 EUR": [
+      "29"
+    ],
+    "warranty": [
+      "warrant"
+    ],
+    "0.5 litre": [
+      "0.5",
+      "half a litre",
+      "half-litre"
+    ],
+    "steel": [
+      "steel"
+    ]
+  },
+  "not_given": [
+    {
+      "claim": "it is light or small",
+      "words": [
+        "light",
+        "weigh",
+        "gram",
+        "heavy",
+        "burden",
+        "bulk",
+        "load",
+        "compact"
+      ]
+    },
+    {
+      "claim": "it fits in the bag",
+      "words": [
+        "in your bag",
+        "into your bag",
+        "in your laptop bag",
+        "into your laptop bag",
+        "alongside",
+        "next to",
+        "slip",
+        "slide",
+        "easily"
+      ]
+    },
+    {
+      "claim": "it saves money, stops or waste",
+      "words": [
+        "sav",
+        "plastic",
+        "waste",
+        "single-use",
+        "throw",
+        "fewer",
+        "add up",
+        "expens"
+      ]
+    },
+    {
+      "claim": "it lasts",
+      "words": [
+        "leak",
+        "spill",
+        "durab",
+        "sturdy",
+        "tough",
+        "lasts",
+        "reliab",
+        "dependab",
+        "years of",
+        "over time"
+      ]
+    },
+    {
+      "claim": "it keeps water fresh",
+      "words": [
+        "fresh",
+        "crisp"
+      ]
+    }
+  ]
+}

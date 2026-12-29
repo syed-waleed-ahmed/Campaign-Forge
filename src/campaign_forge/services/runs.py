@@ -14,9 +14,11 @@ browser session its own service, and one shared pool of slots (ADR-037).
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -35,15 +37,19 @@ from ..logging_config import get_logger
 from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
-from ..orchestration.history import remember_run
+from ..orchestration.history import HISTORY_KIND, remember_run
+from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord
+from ..orchestration.store import RunPage
 from ..security.redaction import redact
+from .locks import RunLock, RunLocks
 
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
 #: How often a cancel looks for the first checkpoint of a run that was just accepted.
 _POLL_SECONDS = 0.01
+_ELSEWHERE = "Run {} is executing in another process on the same data. Wait, or cancel it there."
 #: Returns the budget for the next execution of a run (``None``: the run's own limits).
 LimitsSource = Callable[[], BudgetLimits | None]
 
@@ -94,6 +100,7 @@ class RunService:
         max_active: the most background runs executing at once (``None``: no cap).
         slots: a pool shared with other services; every execution holds one slot.
         secrets: values to redact from recorded errors (key-shaped strings always are).
+        locks: tell other processes on the same data which runs this one is executing.
     """
 
     def __init__(
@@ -106,6 +113,7 @@ class RunService:
         max_active: int | None = None,
         slots: RunSlots | None = None,
         secrets: Iterable[str] = (),
+        locks: RunLocks | None = None,
     ) -> None:
         self.engine = engine
         self.memory = memory
@@ -114,6 +122,7 @@ class RunService:
         self.max_active = max_active
         self.slots = slots
         self._secrets = tuple(secrets)
+        self._locks = locks
         self._threads: dict[str, threading.Thread] = {}
         self._errors: dict[str, str] = {}
         self._owners: dict[str, Scope] = {}
@@ -122,6 +131,14 @@ class RunService:
         self._start_tokens: dict[str, CancellationToken] = {}
         self._lock = threading.Lock()
         self._released = threading.Condition(self._lock)
+        self._listeners: list[Callable[[RunRecord], None]] = []
+
+    def when_executed(self, listener: Callable[[RunRecord], None]) -> None:
+        """Call ``listener`` with the record each time a run stops: over, paused or waiting.
+
+        A crash can prevent the call, so what it does must also be possible later.
+        """
+        self._listeners.append(listener)
 
     # ------------------------------------------------------------------ #
     # Commands
@@ -132,8 +149,17 @@ class RunService:
         inputs: Mapping[str, BaseModel | Artifact],
         *,
         scope: Scope,
+        run_id: str | None = None,
+        reuse: Reuse | None = None,
+        note: Callable[[], object] | None = None,
     ) -> str:
         """Validate, then start a run. Returns its id (a background run may still execute).
+
+        ``run_id`` (from ``new_run_id()``) lets the caller note the run before it starts, in
+        ``note``. Whoever finds the run by that note finds it executing: :meth:`is_still` says
+        no, and :meth:`delete` refuses. If ``note`` raises, the run does not start. If there is
+        no room for the run, the note is there already, and the caller takes it back.
+        ``reuse``: what it may take over from earlier runs.
 
         Raises:
             WorkflowValidationError: if the definition is invalid; no run is created.
@@ -141,13 +167,18 @@ class RunService:
                 or every shared slot is taken.
         """
         self.engine.validate(definition)
-        run_id = new_run_id()
+        run_id = run_id or new_run_id()
         token = CancellationToken()
 
         def work(_: BudgetLimits | None) -> RunResult:
             try:
                 return self.engine.start(
-                    definition, inputs, scope=scope, run_id=run_id, cancel_token=token
+                    definition,
+                    inputs,
+                    scope=scope,
+                    run_id=run_id,
+                    cancel_token=token,
+                    reuse=reuse,
                 )
             finally:
                 self._forget_start(run_id)
@@ -155,7 +186,9 @@ class RunService:
         with self._lock:
             self._start_tokens[run_id] = token
         try:
-            self._dispatch(run_id, scope, work)
+            if note is not None and not self.background:
+                note()
+            self._dispatch(run_id, scope, work, check=note)
         except Exception:  # no room, or no thread: ``work`` never ran
             self._forget_start(run_id)
             raise
@@ -191,15 +224,21 @@ class RunService:
         scope: Scope,
         approved: bool,
         comment: str = "",
+        edited_data: Mapping[str, Any] | None = None,
         limits: LimitsSource | None = None,
     ) -> None:
         """Approve a step that waits for a human, or reject it, which cancels the run.
+
+        ``edited_data`` replaces the step's deliverable: all of its fields, as changed by
+        the person who approves it.
 
         Raises:
             RunStateError: if the run is executing already, or the step does not wait for
                 an approval. The run stays as it is.
             WorkflowValidationError: if an approved run's workflow is no longer valid. The
                 run stays as it is, and the step can still be rejected.
+            InvalidEditError: if the edit breaks the deliverable's contract. The run keeps
+                waiting.
         """
         self.engine.get(run_id, scope=scope)
         self._dispatch(
@@ -211,22 +250,36 @@ class RunService:
                 scope=scope,
                 approved=approved,
                 comment=comment or None,
+                edited_data=edited_data,
                 limits=budget,
             ),
             limits,
             check=lambda: self.engine.check_approval(
-                run_id, step_id, scope=scope, approved=approved
+                run_id, step_id, scope=scope, approved=approved, edited_data=edited_data
             ),
         )
+
+    def pause(self, run_id: str, *, scope: Scope) -> None:
+        """Let a run stop after its current steps. It can be resumed.
+
+        Raises:
+            RunNotFoundError: if the run is unknown in this scope.
+            RunStateError: if the run is not executing in this process.
+        """
+        self.engine.pause(run_id, scope=scope)
 
     def cancel(self, run_id: str, *, scope: Scope) -> RunRecord:
         """Cancel a run. One that is executing stops at its next safe point.
 
         Raises:
             RunNotFoundError: if the run is unknown in this scope.
-            RunStateError: if the run is over.
+            RunStateError: if the run is over, or another process is executing it.
         """
-        if self.is_running(run_id, scope=scope) and self.record(run_id, scope=scope) is None:
+        record = self.record(run_id, scope=scope)
+        # A lock has no scope: whose run it is has to be known before.
+        if record is not None and self.runs_elsewhere(run_id):
+            raise RunStateError(_ELSEWHERE.format(run_id))
+        if self.is_running(run_id, scope=scope) and record is None:
             record = self._cancel_start(run_id, scope)
             if record is not None:
                 return record
@@ -252,6 +305,20 @@ class RunService:
             record = self.record(run_id, scope=scope)
         return record
 
+    def delete(self, run_id: str, *, scope: Scope) -> None:
+        """Delete the record of a run and its entry in the history, if they are there.
+
+        Raises:
+            RunStateError: if the run is executing, here or in another process.
+        """
+        with self._claim(run_id):  # so it cannot be resumed meanwhile
+            if self.is_running(run_id, scope=scope):
+                raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
+            with self._locked(run_id):  # nor by another process
+                with contextlib.suppress(RunNotFoundError):
+                    self.engine.store.delete(run_id, scope)
+                self.memory.delete_reference(scope, HISTORY_KIND, run_id)
+
     # ------------------------------------------------------------------ #
     # Queries
     # ------------------------------------------------------------------ #
@@ -262,8 +329,9 @@ class RunService:
         except RunNotFoundError:
             return None
 
-    def runs(self, *, scope: Scope) -> list[RunRecord]:
-        return self.engine.list_runs(scope=scope)
+    def runs(self, *, scope: Scope, limit: int | None = None, offset: int = 0) -> RunPage:
+        """An overview of the runs, newest first."""
+        return self.engine.list_summaries(scope=scope, limit=limit, offset=offset)
 
     def is_running(self, run_id: str, *, scope: Scope | None = None) -> bool:
         """Whether a background run executes now (only for its own scope, when given)."""
@@ -273,6 +341,18 @@ class RunService:
         if scope is not None and owner != scope:
             return False
         return thread is not None and thread.is_alive()
+
+    def is_still(self, run_id: str, *, scope: Scope) -> bool:
+        """Whether nothing works on the run. One that is just ending gets a moment for it."""
+        with self._lock:
+            thread = self._threads.get(run_id) if self._owners.get(run_id) == scope else None
+        if thread is not None:
+            thread.join(_HANDOVER_SECONDS)
+        return not self.is_running(run_id, scope=scope) and not self.runs_elsewhere(run_id)
+
+    def runs_elsewhere(self, run_id: str) -> bool:
+        """Whether another process on the same data is executing the run now."""
+        return self._locks is not None and not self.is_running(run_id) and self._locks.held(run_id)
 
     def error(self, run_id: str, *, scope: Scope | None = None) -> str | None:
         """An error that stopped a background run outside the engine's own record."""
@@ -309,6 +389,18 @@ class RunService:
                 self._claims.remove(run_id)
                 self._released.notify_all()
 
+    @contextlib.contextmanager
+    def _locked(self, run_id: str) -> Iterator[None]:
+        """Keep other processes from executing the run. The file of a dead one goes too."""
+        lock = self._locks.acquire(run_id) if self._locks is not None else None
+        if self._locks is not None and lock is None:
+            raise RunStateError(_ELSEWHERE.format(run_id))
+        try:
+            yield
+        finally:
+            if lock is not None:
+                lock.release()
+
     def _dispatch(
         self,
         run_id: str,
@@ -326,12 +418,13 @@ class RunService:
         ``check`` raises first if the run's state does not allow it.
         """
         budget: BudgetLimits | None = None
+        lock: RunLock | None = None
         if not self.background:
             budget = limits() if limits is not None else None
             if self.slots is not None:
                 self.slots.acquire()
             try:
-                self._remember(work(budget).record)
+                self._executed(work(budget).record)
             finally:
                 if self.slots is not None:
                     self.slots.release()
@@ -339,37 +432,60 @@ class RunService:
 
         def target() -> None:
             try:
-                self._remember(work(budget).record)
+                self._executed(work(budget).record)
             except CampaignForgeError as exc:
                 if check is not None and isinstance(exc, RunStateError):
                     # The run changed after the check (a cancel came first). Its status
                     # says so; nothing went wrong with it.
                     _log.info("%s", exc)
                     return
-                with self._lock:
-                    self._errors[run_id] = redact(str(exc), self._secrets)
-            except Exception as exc:  # a worker thread must report, not die silently
-                message = redact(f"Unexpected {type(exc).__name__}: {exc}", self._secrets)
+                message = redact(str(exc), self._secrets)
                 with self._lock:
                     self._errors[run_id] = message
+                _log.warning("run %s stopped: %s", run_id, message)
+            except Exception as exc:  # a worker thread must report, not die silently
+                kind = f"Unexpected {type(exc).__name__}"
+                message = redact(f"{kind}: {exc}", self._secrets)
+                _log.error("run %s stopped: %s", run_id, message, exc_info=True)
+                # The text of a system error has the path of a file on the server.
+                reason = exc.strerror if isinstance(exc, OSError) else exc
+                with self._lock:
+                    self._errors[run_id] = redact(f"{kind}: {reason}", self._secrets)
             finally:
                 if self.slots is not None:
                     self.slots.release()
+                if lock is not None:
+                    lock.release()
 
         with self._lock:
             previous = self._threads.get(run_id)
         if previous is not None:
             previous.join(_HANDOVER_SECONDS)
-        thread = threading.Thread(target=target, name=f"campaign-forge-{run_id}", daemon=True)
+        # In a copy of the context, so the log of the run names the request that started it.
+        thread = threading.Thread(
+            target=contextvars.copy_context().run,
+            args=(target,),
+            name=f"campaign-forge-{run_id}",
+            daemon=True,
+        )
         with self._claim(run_id):  # of two requests at once, the second sees the first
             if self.is_running(run_id):
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
-            # Both load the run, so not under the lock that every run shares.
-            if check is not None:
-                check()
-            budget = limits() if limits is not None else None
-            with self._lock:
-                self._launch(run_id, scope, thread)
+            if self._locks is not None:
+                lock = self._locks.acquire(run_id)
+                if lock is None:
+                    raise RunStateError(_ELSEWHERE.format(run_id))
+            try:
+                # Both load the run, so not under the lock that every run shares.
+                if check is not None:
+                    check()
+                budget = limits() if limits is not None else None
+                with self._lock:
+                    self._launch(run_id, scope, thread)
+            except BaseException:  # the thread was never started
+                if lock is not None:
+                    lock.release()
+                raise
 
     def _launch(self, run_id: str, scope: Scope, thread: threading.Thread) -> None:
         """Start and register the thread of a run, if there is room. Needs the lock.
@@ -399,9 +515,22 @@ class RunService:
         for done in [k for k, t in self._threads.items() if not t.is_alive() and k != run_id]:
             del self._threads[done]
 
+    def _executed(self, record: RunRecord) -> None:
+        self._remember(record)
+        for listener in self._listeners:
+            try:
+                listener(record)
+            except Exception as exc:  # the run itself is fine, and it is saved
+                _log.warning(
+                    "run %s was not taken over: %s",
+                    record.run_id,
+                    redact(str(exc), self._secrets),
+                )
+
     def _remember(self, record: RunRecord) -> None:
         if not self.history:
             return
-        # History is a convenience: a full memory never fails a run.
-        with contextlib.suppress(MemoryStoreError):
+        try:
             remember_run(self.memory, record)
+        except MemoryStoreError as exc:  # history is a convenience: it never fails a run
+            _log.warning("run %s is not in the campaign history: %s", record.run_id, exc)

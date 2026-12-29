@@ -37,6 +37,8 @@ class ProducedBy(BaseModel):
     provider: str | None = None
     model: str | None = None
     fallback_from: str | None = None
+    #: A person had changed the text before the model changed it again (ADR-061).
+    edited_before: bool = False
 
 
 class Artifact(BaseModel):
@@ -53,6 +55,8 @@ class Artifact(BaseModel):
     produced_by: ProducedBy
     usage: TokenUsage = TokenUsage()
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    #: The language tag its texts were asked for in. ``None``: the brief did not name one.
+    language: str | None = None
 
     @classmethod
     def from_model(
@@ -64,6 +68,7 @@ class Artifact(BaseModel):
         claims: tuple[Claim, ...] = (),
         usage: TokenUsage | None = None,
         evidence: tuple[Evidence, ...] = (),
+        language: str | None = None,
     ) -> Artifact:
         """Create an artifact from a validated Pydantic payload."""
         return cls(
@@ -73,6 +78,7 @@ class Artifact(BaseModel):
             evidence=evidence,
             produced_by=produced_by,
             usage=usage or TokenUsage(),
+            language=language,
         )
 
     def as_model(self, model_cls: type[ModelT]) -> ModelT:

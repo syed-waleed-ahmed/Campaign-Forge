@@ -13,7 +13,7 @@ import hashlib
 import re
 import unicodedata
 from collections.abc import Iterable
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -29,6 +29,19 @@ MAX_TERMS = 25
 
 Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+#: The kinds of texts that a disclaimer can be required in.
+PublishedText = Literal["ads", "social", "email", "landing", "product", "article", "repurposed"]
+MAX_DISCLAIMERS = 5
+_NEEDED_IN: dict[PublishedText, str] = {
+    "ads": "every ad",
+    "social": "every social post",
+    "email": "every email",
+    "landing": "the landing page",
+    "product": "the product description",
+    "article": "the article",
+    "repurposed": "every repurposed piece",
+}
 
 MAX_SLUG_CHARS = 60
 
@@ -80,6 +93,32 @@ def term_counts(text: str, terms: Iterable[str]) -> dict[str, int]:
     return {term: len(_term_pattern(term).findall(text)) for term in terms if term.strip()}
 
 
+def term_places(text: str, term: str) -> list[str]:
+    """The words of ``text`` that match ``term``, exactly as they are written there."""
+    return [match.group() for match in _term_pattern(term).finditer(text)]
+
+
+class Disclaimer(BaseModel):
+    """A sentence that must be in the brand's texts, word for word (checked by code)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    text: Line
+    #: The kinds of texts that need it. Empty: every one that is published.
+    required_in: list[PublishedText] = Field(default_factory=list, max_length=7)
+
+    @field_validator("required_in")
+    @classmethod
+    def _each_once(cls, value: list[PublishedText]) -> list[PublishedText]:
+        return list(dict.fromkeys(value))
+
+    @property
+    def where(self) -> str:
+        """The texts that need it, in words."""
+        *most, last = [_NEEDED_IN[name] for name in self.required_in] or ["every published text"]
+        return f"{', '.join(most)} and {last}" if most else last
+
+
 class BrandProfile(BaseModel):
     """A practical brand voice guide: what writers follow, and what code checks."""
 
@@ -98,6 +137,7 @@ class BrandProfile(BaseModel):
     #: Words or phrases that must not appear in the brand's content (checked by code).
     banned_terms: list[Term] = Field(default_factory=list, max_length=MAX_TERMS)
     visual_style: str = Field(default="", max_length=600)
+    disclaimers: list[Disclaimer] = Field(default_factory=list, max_length=MAX_DISCLAIMERS)
 
     @field_validator(
         "tone_words", "values", "guidelines", "avoid", "preferred_terms", "banned_terms"
@@ -118,6 +158,21 @@ class BrandProfile(BaseModel):
     def slug(self) -> str:
         return brand_slug(self.name)
 
+    def without_text_rules(self) -> BrandProfile:
+        """The profile without what code checks in every text."""
+        return self.model_copy(
+            update={"banned_terms": [], "preferred_terms": [], "disclaimers": []}
+        )
+
+    def fingerprint(self) -> str:
+        """Identifies the content of the profile: the same content gives the same result.
+
+        Fields that are not used are left out, so a field that a later version adds does not
+        make every stored brand look changed.
+        """
+        content = self.model_dump_json(exclude_defaults=True)
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()[:16]
+
     def digest(self) -> str:
         lines = [f"Brand: {self.name}", f"Voice: {self.voice}"]
         if self.tone_words:
@@ -134,6 +189,8 @@ class BrandProfile(BaseModel):
             lines.append(f"Preferred terms: {', '.join(self.preferred_terms)}")
         if self.banned_terms:
             lines.append(f"Banned terms: {', '.join(self.banned_terms)}")
+        for sentence in self.disclaimers:
+            lines.append(f"Required word for word in {sentence.where}: {sentence.text}")
         if self.visual_style:
             lines.append(f"Visual style: {self.visual_style}")
         return "\n".join(lines)
@@ -152,4 +209,8 @@ class BrandProfile(BaseModel):
             f"**Preferred terms:** {', '.join(self.preferred_terms) or '(none)'}\n\n"
             f"**Banned terms:** {', '.join(self.banned_terms) or '(none)'}"
             + (f"\n\n**Visual style:** {self.visual_style}" if self.visual_style else "")
+            + "".join(
+                f"\n\n**Required ({', '.join(d.required_in) or 'every published text'}):** {d.text}"
+                for d in self.disclaimers
+            )
         )

@@ -7,11 +7,13 @@
    of ``subprocess``, ``pickle`` or ``marshal`` (docs/SECURITY.md, T10).
 3. Python files are ASCII only (CONTRIBUTING.md), so an invisible or look-alike
    character cannot hide in them.
+4. Every decision in docs/DECISIONS.md is in the index at its top, and the other way round.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -33,6 +35,7 @@ LAYERS: dict[str, int] = {
     "campaign_forge.tools": 2,
     "campaign_forge.llm": 2,
     "campaign_forge.memory": 2,
+    "campaign_forge.storage": 2,
     "campaign_forge.core": 3,
     "campaign_forge.agents": 4,
     "campaign_forge.evaluation": 4,
@@ -159,8 +162,8 @@ def test_python_files_are_ascii_only() -> None:
 #: core (library and CLI) works without the extra installed.
 EXTRA_IMPORTS: dict[str, str] = {
     "streamlit": "campaign_forge.ui.pages",
-    "fastapi": "campaign_forge.api.app",
-    "starlette": "campaign_forge.api.app",
+    "fastapi": "campaign_forge.api",
+    "starlette": "campaign_forge.api",
     "uvicorn": "campaign_forge.api.__main__",
 }
 
@@ -202,7 +205,7 @@ API_ALLOWED_PREFIXES = (
 
 
 def test_the_api_holds_no_business_logic() -> None:
-    api_files = sorted((PACKAGE_ROOT / "api").glob("*.py"))
+    api_files = sorted((PACKAGE_ROOT / "api").rglob("*.py"))
     assert api_files
     problems = []
     for path in api_files:
@@ -221,3 +224,11 @@ def test_the_api_holds_no_business_logic() -> None:
             if not allowed:
                 problems.append(f"{importer} imports {target}")
     assert problems == []
+
+
+def test_every_decision_is_in_the_index() -> None:
+    """A merge of two branches that each add a decision can lose a row without a conflict."""
+    text = (REPO_ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
+    index = re.findall(r"^\| (\d{3}) \|", text, re.MULTILINE)
+    decisions = re.findall(r"^## ADR-(\d{3}) ", text, re.MULTILINE)
+    assert index == decisions == sorted(set(decisions))

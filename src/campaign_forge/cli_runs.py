@@ -292,21 +292,27 @@ def cmd_execute(args: argparse.Namespace, console: Console, settings: Settings) 
 
 
 def cmd_runs_list(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    records = build_engine(settings).list_runs()
+    page = build_engine(settings).list_summaries()
+    if page.unreadable:
+        print(
+            f"warning: {len(page.unreadable)} stored run(s) cannot be read: "
+            f"{', '.join(page.unreadable)}",
+            file=sys.stderr,
+        )
     if args.json:
-        print(json.dumps([r.summary() for r in records], indent=2))
+        print(json.dumps([run.as_dict() for run in page.runs], indent=2))
         return 0
     table = Table(title=f"Runs in {settings.runs_location}")
     table.add_column("Run", no_wrap=True)
     table.add_column("Workflow", overflow="fold")
     table.add_column("Status", no_wrap=True)
     table.add_column("Updated", overflow="fold")
-    for record in records:
+    for run in page.runs:
         table.add_row(
-            record.run_id,
-            record.definition.id,
-            _styled(record.status.value),
-            record.updated_at.strftime("%Y-%m-%d %H:%M:%S"),
+            run.run_id,
+            run.workflow_id,
+            _styled(run.status.value),
+            run.updated_at.strftime("%Y-%m-%d %H:%M:%S"),
         )
     console.print(table)
     return 0

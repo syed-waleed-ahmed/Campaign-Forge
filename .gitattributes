@@ -5,3 +5,7 @@
 *.jpg binary
 *.png binary
 *.woff2 binary
+*.db binary
+
+# Files as the program wrote them: a calendar file has CRLF, also for a visitor of the preview.
+web/preview/public/sample/* -text

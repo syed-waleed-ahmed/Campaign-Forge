@@ -4,7 +4,7 @@ Free-tier facts change often, so they live here as data instead of being spread
 through the code. The values were verified on 2026-11-10; see
 ``docs/FREE_TIER_POLICY.md`` for the sources.
 
-Default model ids are set only where they are known to work (Groq).
+Default model ids are set only where they are known to work (Groq and Gemini).
 For the other vendors, configure a model with ``CF_PROVIDER_MODELS`` or a
 per-agent override. That is safer than shipping guessed model ids that may
 already be retired.
@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from functools import cached_property
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,6 +35,15 @@ GENERIC_QUOTA_PATTERNS: tuple[str, ...] = (
 )
 
 
+ValueT = TypeVar("ValueT")
+
+
+def _for_model(values: Mapping[str, ValueT], model: str) -> ValueT | None:
+    """The value for ``model`` in a table by model-id prefix (the longest match wins)."""
+    matches = [prefix for prefix in values if model.startswith(prefix)]
+    return values[max(matches, key=len)] if matches else None
+
+
 class ProviderProfile(BaseModel):
     """Everything Campaign Forge needs to know about one OpenAI-compatible vendor."""
 
@@ -51,12 +60,21 @@ class ProviderProfile(BaseModel):
     model_aliases: Mapping[str, str] = Field(default_factory=dict)
     free_tier: bool
     json_mode: bool = True
+    #: Models whose provider documents that it enforces a JSON Schema (exact ids, ADR-060).
+    #: Every other model is asked for plain JSON.
+    strict_schema_models: tuple[str, ...] = ()
     quota_patterns: tuple[str, ...] = GENERIC_QUOTA_PATTERNS
     #: Extra request parameters by model-id prefix (sent as ``extra_body``).
     model_params: Mapping[str, Mapping[str, Any]] = Field(default_factory=dict)
     #: Hard per-request completion caps by model-id prefix. A request asking for more
     #: is clamped, because the provider would reject it outright.
     max_output_tokens: Mapping[str, int] = Field(default_factory=dict)
+    #: What a model may spend on reasoning, by model-id prefix. The provider counts it as
+    #: output, so it is asked for on top of the length of the answer.
+    reasoning_tokens: Mapping[str, int] = Field(default_factory=dict)
+    #: The most tokens of one request, prompt and answer together, by model-id prefix. The
+    #: room for reasoning and for a second try stays below it.
+    max_request_tokens: Mapping[str, int] = Field(default_factory=dict)
     #: Requests in flight at once. On an output-token-capped free tier, parallel requests
     #: only displace each other (and burn retries), so they are serialised.
     max_concurrency: int | None = Field(default=None, ge=1, le=64)
@@ -76,13 +94,19 @@ class ProviderProfile(BaseModel):
 
     def params_for(self, model: str) -> dict[str, Any]:
         """Extra request parameters for ``model`` (longest matching prefix wins)."""
-        matches = [prefix for prefix in self.model_params if model.startswith(prefix)]
-        return dict(self.model_params[max(matches, key=len)]) if matches else {}
+        return dict(_for_model(self.model_params, model) or {})
 
     def output_cap_for(self, model: str) -> int | None:
         """The per-request completion cap for ``model`` (longest matching prefix), if any."""
-        matches = [prefix for prefix in self.max_output_tokens if model.startswith(prefix)]
-        return self.max_output_tokens[max(matches, key=len)] if matches else None
+        return _for_model(self.max_output_tokens, model)
+
+    def reasoning_tokens_for(self, model: str) -> int:
+        """What ``model`` may spend on reasoning, on top of its answer."""
+        return _for_model(self.reasoning_tokens, model) or 0
+
+    def request_cap_for(self, model: str) -> int | None:
+        """The most tokens of one request to ``model``, prompt and answer together, if any."""
+        return _for_model(self.max_request_tokens, model)
 
     def model_for(self, model_class: ModelClass | None) -> str | None:
         """The model for a capability class, else the profile default."""
@@ -116,8 +140,16 @@ GROQ = ProviderProfile(
         ModelClass.STANDARD.value: "qwen/qwen3.8-27b",
         ModelClass.STRONG.value: "openai/gpt-oss-120b",
     },
-    # gpt-oss models spend completion tokens on reasoning; keep that small.
+    # https://console.groq.com/docs/structured-outputs, read on 2026-12-29.
+    strict_schema_models=("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+    # gpt-oss models spend completion tokens on reasoning; keep that small. It is still a lot
+    # when they judge a text: on 2026-12-29 the reasoning of three of four reviews left too
+    # little of 700 tokens for the answer, once nothing at all.
     model_params={"openai/gpt-oss": {"reasoning_effort": "low"}},
+    reasoning_tokens={"openai/gpt-oss": 800},
+    # 8,000 tokens a minute for each model (https://console.groq.com/docs/rate-limits, read on
+    # 2026-12-29). A larger request is refused.
+    max_request_tokens={"openai/gpt-oss": 8000},
     # Verified live 2026-11-10: on the free tier qwen3.8-27b allows 1,000 output tokens per
     # minute, and a request whose max_tokens exceeds that is rejected ("Request too large").
     max_output_tokens={"qwen/qwen3.8": 1000},
@@ -138,11 +170,35 @@ GEMINI = ProviderProfile(
     base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     api_key_field="gemini_api_key",
     api_key_env="GEMINI_API_KEY",
+    # Verified live on 2026-12-29: both answer in JSON, mostly within 2 seconds, with some
+    # HTTP 503 answers that a retry solved. The critic uses another model than the writers,
+    # so no model reviews its own text, and Google counts the free requests per model. The
+    # larger Flash models gave no answer that day, so nothing depends on them by default.
+    default_model="gemini-3.5-flash-lite",
+    model_aliases={
+        ModelClass.SMALL.value: "gemini-3.1-flash-lite",
+        ModelClass.STANDARD.value: "gemini-3.5-flash-lite",
+        ModelClass.STRONG.value: "gemini-3.5-flash-lite",
+    },
+    # The model pages of https://aistudio.google.com/docs, read on 2026-12-29.
+    strict_schema_models=(
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
+    ),
+    # Thinking cannot be switched off on Gemini 3, and Google counts it as output. The
+    # Flash-Lite models think least by default; 3.8 Flash refuses "minimal".
+    model_params={
+        "gemini-3.6-flash": {"reasoning_effort": "minimal"},
+        "gemini-3.8-flash": {"reasoning_effort": "low"},
+    },
     free_tier=True,
     data_use_notice=(
-        "On the free tier Google uses submitted content to improve its products, and "
-        "human reviewers may read it. Google offers only paid services to users in "
-        "the EEA, Switzerland and the UK."
+        "On the free tier Google uses submitted content to improve its products, and human "
+        "reviewers may read it. For users in the EEA, Switzerland and the UK the terms of "
+        "the paid services apply to their data instead, but an app offered to them may use "
+        "only paid services."
     ),
     docs_url="https://ai.google.dev/gemini-api/docs/pricing",
 )
@@ -229,9 +285,10 @@ def profile_for_base_url(base_url: str) -> ProviderProfile | None:
 
 def custom_profile(base_url: str) -> ProviderProfile:
     """A profile for an unrecognised endpoint. Its cost is unknown, so it is not free-eligible."""
+    host = urlsplit(base_url).netloc.rpartition("@")[2]  # without a name and a password
     return ProviderProfile(
         name="custom",
-        display_name=f"Custom endpoint ({urlsplit(base_url).netloc or base_url})",
+        display_name=f"Custom endpoint ({host})" if host else "Custom endpoint",
         base_url=base_url,
         api_key_field=None,
         free_tier=False,

@@ -9,15 +9,20 @@ Each setting is resolved from the first source that defines it:
 
 The model is resolved the same way. After the overrides, it comes from
 ``CF_MODEL`` (when routing to the global provider), then ``CF_PROVIDER_MODELS``,
-then the profile's alias for the agent's model class, then the profile default.
+then the profile's alias for the agent's model class, then the profile default. A
+built-in provider without any of these is refused before a request goes out.
 
 Policy:
 
 * **FREE_ONLY.** While ``CF_FREE_ONLY`` is true, only profiles marked free-tier
   eligible can run. Unknown endpoints are refused.
 * **No silent substitution.** A fallback provider is tried only when it is listed
-  in ``CF_FALLBACK_PROVIDERS``, only after a quota or rate-limit failure, and the
-  response records ``fallback_from`` so the substitution is visible downstream.
+  in ``CF_FALLBACK_PROVIDERS``, only when the first provider is at a limit or gives
+  no answer after its retries, and the response records ``fallback_from`` so the
+  substitution is visible downstream.
+* **A judge does not judge its own model's text.** A caller can name the model that
+  wrote a text (``avoid_model``). While the model comes from the profile's defaults, another
+  one of the same provider answers then, if there is one (ADR-059).
 """
 
 from __future__ import annotations
@@ -29,7 +34,10 @@ from dataclasses import dataclass
 from ..config import AgentRoute, Settings
 from ..exceptions import (
     ConfigurationError,
+    ProviderError,
     ProviderNotAllowedError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
     QuotaExhaustedError,
     RateLimitedError,
 )
@@ -40,8 +48,20 @@ from .profiles import FAKE, ProviderProfile, custom_profile, get_profile, profil
 
 ProviderFactory = Callable[[ProviderProfile, "ResolvedRoute"], Provider]
 
+#: A run pauses on these and can go on later.
+_LIMIT_ERRORS = (QuotaExhaustedError, RateLimitedError)
+#: The provider still gave no answer after its retries, for example while it is overloaded.
+_OUTAGE_ERRORS = (ProviderUnavailableError, ProviderTimeoutError)
+
 #: Agent ids under this prefix also match the v1 override keys without it.
 LEGACY_PREFIX = "legacy."
+
+
+def same_model(first: str | None, second: str | None) -> bool:
+    """Whether two ids name the same model, also at two providers (``openai/gpt-oss-120b``)."""
+    if not first or not second:
+        return False
+    return first.rsplit("/", 1)[-1].casefold() == second.rsplit("/", 1)[-1].casefold()
 
 
 @dataclass(frozen=True)
@@ -83,6 +103,19 @@ class ProviderRouter:
             if settings.provider
             else inferred or custom_profile(settings.base_url)
         )
+        # ``base_url`` defaults to Groq, so it counts only when somebody set it.
+        self._base_url = settings.base_url if "base_url" in settings.model_fields_set else None
+        if (
+            self._base_url
+            and inferred is not None
+            and inferred is not self._global_profile
+            and self._global_profile is not FAKE
+        ):
+            raise ConfigurationError(
+                f"CF_BASE_URL is the address of {inferred.display_name}, but CF_PROVIDER is "
+                f"{self._global_profile.name!r}: its key would go to the wrong company. "
+                "Remove CF_BASE_URL, or set CF_PROVIDER to match it."
+            )
 
     # ------------------------------------------------------------------ #
     # Resolution
@@ -137,13 +170,16 @@ class ProviderRouter:
         provider_preference: str | None = None,
         override: AgentRoute | None = None,
         output_tokens: int | None = None,
+        avoid_model: str | None = None,
     ) -> ResolvedRoute:
         """Resolve the route for an agent and enforce the FREE_ONLY policy.
 
         ``output_tokens`` is how long the answer may be. When the model would come
         from the profile's defaults and its per-request output cap is lower, the
         profile's strong model is used instead (same provider and tier), rather
-        than truncating the answer (ADR-035). Explicitly configured models never change.
+        than truncating the answer (ADR-035). ``avoid_model`` works in the same way: the
+        profile's next model answers instead of that one, if the profile has another (ADR-059).
+        Explicitly configured models never change.
 
         Raises:
             ProviderNotAllowedError: if policy refuses the provider.
@@ -181,7 +217,10 @@ class ProviderRouter:
         if model is None:
             model = self._default_model(profile, model_class)
             if model == profile.model_for(model_class) and not self._model_pinned(profile):
-                model = self._fit_output(profile, model, output_tokens or max_tokens, agent_id)
+                tokens = output_tokens or max_tokens
+                model = self._fit_output(profile, model, tokens, agent_id)
+                if same_model(model, avoid_model):
+                    model = self._other_model(profile, model, tokens)
         return ResolvedRoute(
             provider=profile.name, model=model, temperature=temperature, max_tokens=max_tokens
         )
@@ -215,6 +254,15 @@ class ProviderRouter:
         )
         return strong
 
+    @staticmethod
+    def _other_model(profile: ProviderProfile, model: str, output_tokens: int) -> str:
+        """The profile's next model that can answer in full, or ``model`` if it has no other."""
+        for other in profile.model_aliases.values():
+            cap = profile.output_cap_for(other)
+            if not same_model(other, model) and (cap is None or output_tokens <= cap):
+                return other
+        return model
+
     def configured_max_tokens(
         self, agent_id: str | None, override: AgentRoute | None = None
     ) -> int | None:
@@ -241,8 +289,8 @@ class ProviderRouter:
         model = settings.provider_models.get(profile.name) or profile.model_for(model_class)
         if model:
             return model
-        if is_global:
-            return settings.model  # v1 default for an unrecognised global endpoint
+        if profile.name == "custom":
+            return settings.model  # v1 default for an endpoint of the user's own
         raise ConfigurationError(
             f"No model configured for provider {profile.name!r}. Set CF_PROVIDER_MODELS "
             f'(e.g. {{"{profile.name}": "<model-id>"}}) or a per-agent override.'
@@ -271,6 +319,7 @@ class ProviderRouter:
         model_class: ModelClass | None = None,
         provider_preference: str | None = None,
         override: AgentRoute | None = None,
+        avoid_model: str | None = None,
     ) -> CompletionResponse:
         """Route and perform one completion, falling back only where configured."""
         route = self.resolve(
@@ -279,10 +328,12 @@ class ProviderRouter:
             provider_preference=provider_preference,
             override=override,
             output_tokens=request.max_tokens,
+            avoid_model=avoid_model,
         )
         try:
             return self._call(route, request, agent_id)
-        except (QuotaExhaustedError, RateLimitedError) as primary_error:
+        except (*_LIMIT_ERRORS, *_OUTAGE_ERRORS) as primary_error:
+            backup_limit: ProviderError | None = None
             for name in self._settings.fallback_provider_names:
                 if name == route.provider:
                     continue
@@ -292,7 +343,9 @@ class ProviderRouter:
                         model_class=model_class,
                         override=AgentRoute(provider=name),
                         output_tokens=request.max_tokens,
+                        avoid_model=avoid_model,
                     )
+                    self.provider(name, fallback_route)  # refuses a missing key
                 except ConfigurationError as exc:
                     self._log.warning("Skipping fallback provider %r: %s", name, exc)
                     continue
@@ -304,9 +357,15 @@ class ProviderRouter:
                 )
                 try:
                     response = self._call(fallback_route, request, agent_id)
-                except (QuotaExhaustedError, RateLimitedError):
+                except _LIMIT_ERRORS as exc:
+                    backup_limit = backup_limit or exc
+                    continue
+                except _OUTAGE_ERRORS:
                     continue
                 return response.model_copy(update={"fallback_from": route.provider})
+            if backup_limit is not None and isinstance(primary_error, _OUTAGE_ERRORS):
+                # An outage fails the step, a limit pauses the run: the backup can go on later.
+                raise backup_limit from primary_error
             raise
 
     def _call(
@@ -340,8 +399,12 @@ class ProviderRouter:
             raise ConfigurationError(
                 f"No API key for {profile.display_name}. Set {profile.api_key_env}."
             )
-        if profile.name == self._global_profile.name and profile.account_id_field is None:
-            base_url = settings.base_url
+        if (
+            self._base_url
+            and profile.name == self._global_profile.name
+            and profile.account_id_field is None
+        ):
+            base_url = self._base_url
         else:
             account_id = (
                 getattr(settings, profile.account_id_field) if profile.account_id_field else None
@@ -357,4 +420,5 @@ class ProviderRouter:
             timeout=settings.request_timeout,
             max_retries=settings.max_retries,
             max_concurrency=settings.provider_concurrency.get(profile.name),
+            strict=settings.strict_schema,
         )

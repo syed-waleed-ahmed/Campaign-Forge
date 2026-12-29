@@ -11,16 +11,16 @@ Literal IPs in any notation are covered, because the host is resolved and the
 resolved addresses are what get checked. That includes decimal (``2130706433``),
 IPv6 and IPv4-mapped IPv6 forms.
 
-The fetcher re-checks each redirect target. Known limitation (documented in
-SECURITY.md): a DNS answer can change between this check and the connection
-(DNS rebinding).
+The fetcher re-checks each redirect target. A DNS answer can change after the check, so
+connect to one of the addresses that :func:`safe_addresses` returns and not to the name:
+:class:`~campaign_forge.tools.pinned.PinnedTransport` does.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import socket
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from urllib.parse import urlsplit
 
 from ..exceptions import ToolError
@@ -33,6 +33,10 @@ Resolver = Callable[[str, int], Iterable[str]]
 
 class UnsafeURLError(ToolError):
     """Raised when a URL must not be fetched."""
+
+
+class UnresolvedHostError(UnsafeURLError):
+    """The host has no address now. That can change, unlike the other reasons."""
 
 
 def _system_resolver(host: str, port: int) -> list[str]:
@@ -51,12 +55,29 @@ def _is_public(address: str) -> bool:
         or ip.is_multicast
         or ip.is_reserved
         or ip.is_unspecified
+        or getattr(ip, "is_site_local", False)  # fec0::/10, the older private addresses
         or not ip.is_global
     )
 
 
 def check_url(url: str, *, resolver: Resolver | None = None) -> str:
     """Validate ``url`` for fetching and return it unchanged.
+
+    Raises:
+        UnsafeURLError: with a reason a user can act on.
+    """
+    safe_addresses(url, resolver=resolver)
+    return url
+
+
+def safe_addresses(
+    url: str, *, resolver: Resolver | None = None, private_hosts: Collection[str] = ()
+) -> tuple[str, ...]:
+    """The addresses of the host of ``url``, after every check above.
+
+    Args:
+        private_hosts: Hosts that the owner of this server allows by name, in lower case.
+            They may have any address and any port.
 
     Raises:
         UnsafeURLError: with a reason a user can act on.
@@ -73,22 +94,23 @@ def check_url(url: str, *, resolver: Resolver | None = None) -> str:
     host = parts.hostname
     if not host:
         raise UnsafeURLError("The URL has no host.")
+    allowed = host.rstrip(".") in private_hosts  # urlsplit makes it lower case
     effective_port = port or (443 if parts.scheme.lower() == "https" else 80)
-    if effective_port not in ALLOWED_PORTS:
+    if effective_port not in ALLOWED_PORTS and not allowed:
         raise UnsafeURLError(f"Port {effective_port} is not allowed; use 80 or 443.")
     try:
         addresses = list((resolver or _system_resolver)(host, effective_port))
     except (OSError, UnicodeError) as exc:
-        raise UnsafeURLError(f"Cannot resolve {host!r}: {exc}") from exc
+        raise UnresolvedHostError(f"Cannot resolve {host!r}: {exc}") from exc
     if not addresses:
-        raise UnsafeURLError(f"{host!r} did not resolve to any address.")
+        raise UnresolvedHostError(f"{host!r} did not resolve to any address.")
     for address in addresses:
         try:
             public = _is_public(address)
         except ValueError as exc:
             raise UnsafeURLError(f"{host!r} resolved to an invalid address.") from exc
-        if not public:
+        if not public and not allowed:
             raise UnsafeURLError(
                 f"{host!r} resolves to a non-public address ({address}); it is not fetched."
             )
-    return url
+    return tuple(dict.fromkeys(addresses))

@@ -8,8 +8,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
+from pydantic import BaseModel
+
 from ...core.agent import AgentCategory, InputSpec
 from ...domain.artifacts import Artifact
+from ...domain.brief import OBJECTIVES
+from ...models import CampaignBrief
 from ..schemas import (
     FUNNEL_KIND,
     GROWTH_KIND,
@@ -17,6 +21,7 @@ from ..schemas import (
     PERFORMANCE_KIND,
     PLAN_KIND,
     POSITIONING_KIND,
+    BudgetedPlan,
     FunnelPlan,
     GrowthBacklog,
     MarketingPlan,
@@ -24,7 +29,8 @@ from ..schemas import (
 )
 from .common import (
     AUDIENCE,
-    BRIEF,
+    BRIEF_WITH_CHANNELS,
+    BRIEF_WITHOUT_STYLE,
     OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
     OPTIONAL_POSITIONING,
@@ -35,11 +41,24 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    named,
+    with_options,
 )
 
 _MARKET = InputSpec(name="market", kind=MARKET_KIND, required=False)
 _PLAN = InputSpec(name="plan", kind=PLAN_KIND, required=False)
 _PERFORMANCE = InputSpec(name="performance", kind=PERFORMANCE_KIND, required=False)
+
+
+def _measured_by(brief: CampaignBrief) -> str:
+    """What the main objective of the brief means for a plan ("" when there is none)."""
+    if brief.objective is None:
+        return ""
+    objective = OBJECTIVES[brief.objective]
+    return (
+        f" The main objective is that {objective.result}. Put it first and measure it with "
+        f"numbers such as {objective.measures}; everything else serves it."
+    )
 
 
 class PositioningAgent(StructuredAgent):
@@ -48,11 +67,12 @@ class PositioningAgent(StructuredAgent):
         "Positioning",
         "Positioning statement, value propositions, messaging pillars and benefit ladder.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, AUDIENCE, _MARKET),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "key_messages", "exclusions"), AUDIENCE, _MARKET),
         output_kind=POSITIONING_KIND,
         capabilities=("positioning", "messaging", "value_proposition"),
         rubric=("distinctiveness", "on_brief", "clarity"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[Positioning]] = Positioning
     role = (
@@ -77,6 +97,17 @@ class PositioningAgent(StructuredAgent):
             "features beyond the brief."
         )
 
+    def rules(self, brief: CampaignBrief) -> str:
+        return (
+            " Build the messaging pillars around the key messages of the brief."
+            if brief.key_messages
+            else ""
+        ) + (
+            " Do not build on anything the brief lists under 'Must not be said'."
+            if brief.exclusions
+            else ""
+        )
+
 
 class MarketingStrategistAgent(StructuredAgent):
     spec = make_spec(
@@ -84,11 +115,16 @@ class MarketingStrategistAgent(StructuredAgent):
         "Marketing strategist",
         "Objectives, KPIs, channel mix and phases; effort shares are computed by code.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, POSITIONING, OPTIONAL_AUDIENCE),
+        inputs=(
+            with_options(BRIEF_WITH_CHANNELS, "objective", "budget", "duration_weeks"),
+            POSITIONING,
+            OPTIONAL_AUDIENCE,
+        ),
         output_kind=PLAN_KIND,
         capabilities=("strategy", "channel_mix", "kpis", "timeline"),
         rubric=("feasibility", "on_brief", "measurability"),
         max_tokens=1000,
+        prompt_version="2",
     )
     output_model: ClassVar[type[MarketingPlan]] = MarketingPlan
     role = (
@@ -102,7 +138,7 @@ class MarketingStrategistAgent(StructuredAgent):
     )
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
-        channels = ", ".join(brief_of(inputs).channels)
+        channels = ", ".join(map(named, brief_of(inputs).channels))
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, 'positioning', 'audience')}\n\n"
@@ -112,9 +148,34 @@ class MarketingStrategistAgent(StructuredAgent):
             "compute percentages; weights are enough."
         )
 
+    def rules(self, brief: CampaignBrief) -> str:
+        rules = _measured_by(brief)
+        if weeks := brief.duration_weeks:
+            phases = {1: "one phase", 2: "1-2 phases"}.get(weeks, f"2-{min(weeks, 4)} phases")
+            rules += (
+                f" The campaign lasts {weeks} week(s): plan {phases} whose weeks add up to "
+                f"exactly {weeks}."
+            )
+        if brief.budget:
+            rules += (
+                " Also give each channel a 'budget_weight' from 0 to 10: how much of the budget "
+                "it needs compared with the others, 0 when it costs nothing. Do not state "
+                "amounts of money; code computes them from these weights."
+            )
+        return rules
+
+    def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
+        if "budget" not in given:
+            return super().contract(given)
+        shape = self.shape.replace('"weight": 5,', '"weight": 5, "budget_weight": 5,')
+        return BudgetedPlan, shape
+
     def notes(self, value: Any) -> tuple[str, ...]:
         shares = ", ".join(f"{c.channel} {c.share_percent}%" for c in value.channels)
-        return (f"effort shares computed from weights: {shares}",)
+        notes = [f"effort shares computed from weights: {shares}"]
+        if value.budget:
+            notes.append(f"{value.budget} divided among the channels by code")
+        return tuple(notes)
 
 
 class FunnelStrategistAgent(StructuredAgent):
@@ -123,12 +184,18 @@ class FunnelStrategistAgent(StructuredAgent):
         "Funnel strategist",
         "Funnel stages with content, conversion points and metrics, plus lead-magnet concepts.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_CHANNELS, "objective"),
+            OPTIONAL_POSITIONING,
+            OPTIONAL_AUDIENCE,
+            OPTIONAL_BRAND,
+        ),
         output_kind=FUNNEL_KIND,
         capabilities=("funnel_design", "lead_magnets", "conversion_paths"),
         rubric=("on_brief", "completeness", "actionability"),
         max_tokens=1000,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[FunnelPlan]] = FunnelPlan
     role = (
@@ -143,12 +210,15 @@ class FunnelStrategistAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
-            f"{context(inputs, 'positioning', 'audience')}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"{framed_brand(inputs)}{context(inputs, 'positioning', 'audience')}\n\n"
             "Task: design a 3-5 stage funnel for this campaign. For each stage give its goal, "
             "1-4 content pieces, one conversion point and one metric. Then propose 1-3 lead "
             "magnets, each naming the stage it serves (use the stage names exactly)."
         )
+
+    def rules(self, brief: CampaignBrief) -> str:
+        return _measured_by(brief)
 
     def notes(self, value: Any) -> tuple[str, ...]:
         return (value.digest(),)
@@ -161,12 +231,13 @@ class GrowthStrategistAgent(StructuredAgent):
         "A backlog of growth experiments; the model rates impact, confidence and ease, and "
         "code computes ICE scores and the ranking.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, _PLAN, _PERFORMANCE),
+        inputs=(BRIEF_WITH_CHANNELS, _PLAN, _PERFORMANCE),
         output_kind=GROWTH_KIND,
         capabilities=("growth_strategy", "experiment_backlog", "ice_scoring"),
         rubric=("on_brief", "actionability", "variety"),
         max_tokens=1000,
         reviewable=True,
+        prompt_version="2",
     )
     output_model: ClassVar[type[GrowthBacklog]] = GrowthBacklog
     role = (

@@ -505,6 +505,34 @@ def test_review_loop_revises_until_threshold() -> None:
     assert state.review_artifact_id in result.record.artifacts
 
 
+def test_a_revision_starts_from_the_draft_and_the_best_version_wins() -> None:
+    texts = iter(["first", "second", "third"])
+    writer = make_agent("writer", feedback=True, draft=True, behaviour=lambda *_: next(texts))
+    engine, _ = make_engine(writer, make_critic([0.5, 0.0, 0.6]))
+    definition = workflow(
+        step("w", "writer", review=ReviewSpec(critic="critic", threshold=0.8, max_revisions=2))
+    )
+    result = engine.start(definition, topic())
+    assert [c["previous_draft"].data["text"] for c in writer.calls[1:]] == ["first", "first"]
+    state = result.record.steps["w"]
+    assert state.artifact_id and result.record.artifacts[state.artifact_id].data["text"] == "third"
+    assert state.review_score == 0.6 and state.revisions == 2
+
+    texts = iter(["first", "second"])
+    worse = make_agent("writer", feedback=True, behaviour=lambda *_: next(texts))
+    engine, _ = make_engine(worse, make_critic([0.5, 0.0]))
+    definition = workflow(
+        step("w", "writer", review=ReviewSpec(critic="critic", threshold=0.8, max_revisions=1))
+    )
+    record = engine.start(definition, topic()).record
+    state = record.steps["w"]
+    assert state.artifact_id and record.artifacts[state.artifact_id].data["text"] == "first"
+    assert state.review_artifact_id and state.review_score == 0.5
+    assert record.artifacts[state.review_artifact_id].data["score"] == 0.5
+    assert "kept the version that scored 0.50: revision 1 scored 0.00" in state.notes
+    assert "previous_draft" not in worse.calls[1]  # an agent gets only what it declares
+
+
 def test_review_loop_is_bounded_and_noted() -> None:
     writer = make_agent("writer", feedback=True)
     engine, _ = make_engine(writer, make_critic([0.1]))

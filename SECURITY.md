@@ -4,9 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 2.1.x | Yes |
-| 2.0.x and its pre-releases (`2.0.0b1`, `2.0.0rc1`) | No: upgrade to 2.1.x |
-| 1.x | No |
+| 2.2.x | Yes |
+| Older versions | No: upgrade to 2.2.x |
 
 ## Reporting a vulnerability
 
@@ -31,7 +30,7 @@ Fixes are released as a patch version and noted in [`CHANGELOG.md`](CHANGELOG.md
 ## Scope
 
 In scope:
-- the `campaign_forge` package, the CLI, the web app and the HTTP API in this repository;
+- the `campaign_forge` package, the CLI, the campaign app, the Streamlit app and the HTTP API in this repository;
 - the public demo at https://campaign-forge.streamlit.app/.
 
 Out of scope:

@@ -3,23 +3,29 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, model_validator
 
 from ..fields import (
     Bullet,
     ButtonText,
+    FieldProblems,
     LeftOut,
     Long,
     MetaDescription,
+    OnBrand,
     PageTitle,
     ProductTitle,
     SearchTitle,
     Short,
     Text,
+    banned_in,
+    from_model,
+    item_places,
     left_out_markdown,
     may_leave_out,
+    prose,
     word_count,
 )
 from .content import X_POST_LIMIT
@@ -41,8 +47,13 @@ class ProofPoint(BaseModel):
     text: Text
 
     @model_validator(mode="after")
-    def _no_invented_proof(self) -> ProofPoint:
-        if self.kind in ("testimonial", "statistic") and not _PLACEHOLDER_RE.match(self.text):
+    def _no_invented_proof(self, info: ValidationInfo) -> ProofPoint:
+        """Only for the answer of a model: a person replaces the placeholder with the real one."""
+        if (
+            from_model(info)
+            and self.kind in ("testimonial", "statistic")
+            and not _PLACEHOLDER_RE.match(self.text)
+        ):
             raise ValueError(
                 f"a {self.kind} must be a bracketed placeholder such as "
                 f"'[Customer {self.kind} to be supplied]'; never invent one"
@@ -55,7 +66,7 @@ class FaqItem(BaseModel):
     answer: Text
 
 
-class LandingPage(BaseModel):
+class LandingPage(OnBrand):
     headline: PageTitle
     subheadline: Text
     benefits: list[Benefit] = Field(min_length=3, max_length=6)
@@ -81,7 +92,7 @@ class LandingPage(BaseModel):
         )
 
 
-class ProductDescriptions(BaseModel):
+class ProductDescriptions(OnBrand):
     title: ProductTitle
     short_description: MetaDescription
     long_description: Long
@@ -146,28 +157,52 @@ class RepurposedContent(BaseModel):
 
     @model_validator(mode="after")
     def _within_limits(self, info: ValidationInfo) -> RepurposedContent:
-        problems = [problem for p in self.pieces if (problem := p.problem())]
+        found = [(p, p.problem() or self._off_brand(p, info)) for p in self.pieces]
+        problems = [problem for _, problem in found if problem]
         if problems:
-            kept = [p for p in self.pieces if not p.problem()]
+            kept = [p for p, problem in found if not problem]
             if not may_leave_out(info) or len(kept) < MIN_PIECES:
-                raise ValueError("; ".join(problems))
+                raise FieldProblems(
+                    "; ".join(problems),
+                    item_places(
+                        "pieces",
+                        self.pieces,
+                        info,
+                        lambda p: {"content": p.problem()} if p.problem() else {},
+                    ),
+                )
             self.pieces, self.left_out = kept, problems
         return self
+
+    @staticmethod
+    def _off_brand(piece: RepurposedPiece, info: ValidationInfo) -> str:
+        problem = banned_in(piece, info)
+        return f"{piece.format} {problem}" if problem else ""
 
     @model_validator(mode="after")
     def _distinct_formats(self) -> RepurposedContent:
         formats = [p.format for p in self.pieces]
         if len(set(formats)) != len(formats):
-            raise ValueError("each format may appear only once")
+            raise FieldProblems(
+                "each format may appear only once",
+                [
+                    (f"pieces.{index}.format", "each format may appear only once")
+                    for index, name in enumerate(formats)
+                    if name in formats[:index]
+                ],
+            )
         return self
 
     def digest(self) -> str:
         return f"Repurposed {self.source!r} into: {', '.join(p.format for p in self.pieces)}"
 
     def to_markdown(self) -> str:
-        return "\n\n".join(
-            f"**{p.format.replace('_', ' ').title()}:**\n\n{p.content}" for p in self.pieces
-        ) + left_out_markdown(self.left_out)
+        pieces = [
+            f"**{p.format.replace('_', ' ').title()}:**\n\n{prose(p.content)}" for p in self.pieces
+        ]
+        return "\n\n".join([f"**Source:** {self.source}", *pieces]) + left_out_markdown(
+            self.left_out
+        )
 
 
 class OutlineSection(BaseModel):
@@ -175,22 +210,23 @@ class OutlineSection(BaseModel):
     points: list[Short] = Field(min_length=1, max_length=5)
 
 
-class ArticleOutline(BaseModel):
+class ArticleOutline(OnBrand):
     title: PageTitle
     meta_description: MetaDescription
     sections: list[OutlineSection] = Field(min_length=3, max_length=6)
 
 
 class ArticleSection(BaseModel):
-    heading: str
-    body: str = Field(min_length=1)
+    heading: Short
+    #: Markdown. A section is as long as its writer wants.
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Article(BaseModel):
-    title: str
-    meta_description: str
+    title: PageTitle
+    meta_description: MetaDescription
     target_keyword: str | None = None
-    sections: list[ArticleSection] = Field(min_length=1)
+    sections: list[ArticleSection] = Field(min_length=1, max_length=100)
     word_count: int = 0
 
     @model_validator(mode="after")
@@ -205,4 +241,5 @@ class Article(BaseModel):
         return f"Article {self.title!r}: {len(self.sections)} sections, {self.word_count} words"
 
     def to_markdown(self) -> str:
-        return f"# {self.title}\n\n_{self.meta_description}_\n\n{self.markdown_body()}"
+        keyword = f"\n\n**Target keyword:** {self.target_keyword}" if self.target_keyword else ""
+        return f"# {self.title}\n\n_{self.meta_description}_{keyword}\n\n{self.markdown_body()}"

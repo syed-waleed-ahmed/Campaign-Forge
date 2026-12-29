@@ -1,0 +1,16 @@
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.finding {
+  display: grid;
+  /* A wide table scrolls by itself, and does not make the page wider. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ink);
+}
+.finding > .reading > :first-child {
+  margin-top: 0;
+}

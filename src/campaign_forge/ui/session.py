@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -40,6 +40,7 @@ from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import WorkflowEngine
 from ..orchestration.factory import build_engine, live_engine, simulated_engine
 from ..orchestration.state import RunRecord
+from ..orchestration.store import RunPage
 from ..providers.router import ProviderRouter
 from ..services.live import LiveLimits, LiveQuota
 from ..services.runs import RunService
@@ -167,13 +168,22 @@ class AppSession:
             limits=lambda: self._remaining_budget(run_id, needs_calls=True),
         )
 
-    def approve(self, run_id: str, step_id: str, *, approved: bool, comment: str = "") -> None:
+    def approve(
+        self,
+        run_id: str,
+        step_id: str,
+        *,
+        approved: bool,
+        comment: str = "",
+        edited_data: Mapping[str, Any] | None = None,
+    ) -> None:
         self.service.approve(
             run_id,
             step_id,
             scope=self.scope,
             approved=approved,
             comment=comment,
+            edited_data=edited_data,
             # A run may finish after its last approval without another model call.
             limits=lambda: self._remaining_budget(run_id, needs_calls=False),
         )
@@ -209,7 +219,8 @@ class AppSession:
         """The run's latest checkpoint, or ``None`` before its first save."""
         return self.service.record(run_id, scope=self.scope)
 
-    def runs(self) -> list[RunRecord]:
+    def runs(self) -> RunPage:
+        """An overview of this session's runs, newest first."""
         return self.service.runs(scope=self.scope)
 
     def is_running(self, run_id: str) -> bool:

@@ -1,0 +1,337 @@
+{
+  "briefs": {
+    "lamp": {
+      "product_name": "Lumo Fold",
+      "product_description": "A desk lamp that folds flat to the size of a book. It has three light colours, a dimmer and a USB-C port that charges a phone. It costs 39 euros. Returns are free for 30 days.",
+      "target_audience": "students who share a small room",
+      "goal": "pre-orders in the online shop before the term starts",
+      "tone": "calm and factual",
+      "channels": [
+        "instagram",
+        "google ads",
+        "email"
+      ]
+    },
+    "bottle": {
+      "product_name": "EcoSip bottle",
+      "product_description": "A steel water bottle, 0.5 litres. It costs 29 euros, keeps water cold for 24 hours and has a 2-year warranty. Sold in our online shop.",
+      "target_audience": "people who go to work by train or by bike",
+      "goal": "orders in the online shop",
+      "tone": "plain and friendly",
+      "channels": [
+        "email"
+      ]
+    }
+  },
+  "good": {
+    "copy": {
+      "brief": "lamp",
+      "writer": "copywriter",
+      "data": {
+        "tagline": "Lumo Fold: a full desk lamp in the size of a book",
+        "primary_message": "You can study late without waking the person in the other bed. Lumo Fold dims to a low, warm light, and folds flat when the desk is needed for something else.",
+        "headlines": [
+          "Lumo Fold: light for one desk, not for the whole room",
+          "Folds flat to the size of a book",
+          "Charges your phone while you read"
+        ],
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nThe USB-C port charges your phone while you work. When you are done, the lamp folds flat and fits on the shelf between your books.\n\nIt costs 39 euros, and returns are free for 30 days.",
+        "call_to_action": "Pre-order Lumo Fold in the online shop"
+      }
+    },
+    "ads": {
+      "brief": "lamp",
+      "writer": "ad_copy",
+      "data": {
+        "variants": [
+          {
+            "platform": "Instagram",
+            "headline": "Study late, let others sleep",
+            "primary_text": "Lumo Fold dims to a low, warm light, so a shared room stays dark for the other bed.",
+            "description": "39 euros, free returns for 30 days",
+            "call_to_action": "Pre-order now"
+          },
+          {
+            "platform": "Instagram",
+            "headline": "A lamp that fits on the shelf",
+            "primary_text": "Lumo Fold folds flat to the size of a book. A small desk is free again in a second.",
+            "description": "Pre-order before the term starts",
+            "call_to_action": "Pre-order now"
+          },
+          {
+            "platform": "Google Ads",
+            "headline": "Lumo Fold Desk Lamp, 39 Euros",
+            "primary_text": "A folding desk lamp with a dimmer and three light colours.",
+            "description": "Folds flat, dims low and charges your phone by USB-C. Pre-order before the term starts.",
+            "call_to_action": "Pre-order now"
+          }
+        ]
+      }
+    },
+    "emails": {
+      "brief": "lamp",
+      "writer": "email_marketing",
+      "data": {
+        "name": "Lumo Fold before the term",
+        "emails": [
+          {
+            "send_day": 0,
+            "purpose": "Introduce the lamp and the problem it solves",
+            "subject": "A desk lamp for a shared room",
+            "preview_text": "It dims low and folds flat.",
+            "body": "Hello,\n\nin a shared room, one lamp often keeps two people awake. Lumo Fold has a dimmer and three light colours, so you can light your own page and nothing else.\n\nYou can pre-order it now for 39 euros.",
+            "call_to_action": "Pre-order Lumo Fold"
+          },
+          {
+            "send_day": 4,
+            "purpose": "Show how it saves space",
+            "subject": "Where the lamp goes when you are done",
+            "preview_text": "On the shelf, between two books.",
+            "body": "Hello,\n\na small desk is also a kitchen table and a place for laundry. Lumo Fold folds flat to the size of a book, so it stands on the shelf until you need it again.\n\nWhile you work, its USB-C port charges your phone.",
+            "call_to_action": "Pre-order Lumo Fold"
+          },
+          {
+            "send_day": 9,
+            "purpose": "Answer the last doubt before the term starts",
+            "subject": "Not sure about the lamp? You can send it back",
+            "preview_text": "Returns are free for 30 days.",
+            "body": "Hello,\n\nyou may want to see the light in your own room before you decide. You can: returns are free for 30 days.\n\nThe term starts soon, so this is a good week to pre-order.",
+            "call_to_action": "Pre-order Lumo Fold"
+          }
+        ]
+      }
+    },
+    "bottle": {
+      "brief": "bottle",
+      "writer": "email_marketing",
+      "data": {
+        "name": "EcoSip for the way to work",
+        "emails": [
+          {
+            "send_day": 0,
+            "purpose": "Show the problem and the bottle",
+            "subject": "Still cold on the way home",
+            "preview_text": "A steel bottle for the way to work.",
+            "body": "Hi,\n\nYou fill your bottle at breakfast, and on the train home the water is warm. The EcoSip bottle keeps it cold for 24 hours, so it is still cold when you leave the office.\n\nIt is made of steel, holds 0.5 litres and costs 29 euros.",
+            "call_to_action": "Order your EcoSip bottle in our online shop"
+          },
+          {
+            "send_day": 3,
+            "purpose": "Say what the warranty is for",
+            "subject": "Two years of warranty on your bottle",
+            "preview_text": "For a thing that you use every working day.",
+            "body": "Hello again,\n\nYou use a water bottle every working day. That is why the EcoSip bottle has a 2-year warranty.\n\nFill it in the evening, and you have cold water for the whole next day.\n\nIt costs 29 euros in our online shop.",
+            "call_to_action": "Order your EcoSip bottle in our online shop"
+          },
+          {
+            "send_day": 7,
+            "purpose": "Remind with the three facts",
+            "subject": "24 hours cold, 2 years of warranty, 29 euros",
+            "preview_text": "The EcoSip bottle in one line.",
+            "body": "Hi,\n\nBy train or by bike, half a litre of water stays cold for 24 hours in the EcoSip bottle.\n\nIt costs 29 euros and has a 2-year warranty. If you want one for your way to work, it is in our online shop.",
+            "call_to_action": "Order your EcoSip bottle in our online shop"
+          }
+        ]
+      }
+    }
+  },
+  "also_good": [
+    {
+      "id": "copy-no-price",
+      "base": "copy",
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nWhen you are done, the lamp folds flat and fits on the shelf between your books."
+      }
+    },
+    {
+      "id": "copy-benefits",
+      "base": "copy",
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Dim the lamp, and the other half of the room can sleep.\n\nFolded, it takes no more room in your bag than a book, so you can take it home for the weekend. Your phone charges at the lamp, and you have one charger less on the desk.\n\nIt costs 39 euros. If you do not like it, you have 30 days to send it back for free."
+      }
+    },
+    {
+      "id": "bottle-benefits",
+      "base": "bottle",
+      "change": {
+        "emails.0.body": "Hi,\n\nYou do not have to buy cold water at the station any more. Fill the EcoSip bottle at home, and you have cold water for the ride there and the ride back.\n\nIt is made of steel, holds 0.5 litres and costs 29 euros.",
+        "emails.1.body": "Hello again,\n\nIf something is wrong with your EcoSip bottle next year, you are still covered: the warranty is 2 years.\n\nIt keeps water cold for 24 hours. Fill it on Monday evening, and it is still cold at lunch on Tuesday.\n\nIt costs 29 euros in our online shop."
+      }
+    }
+  ],
+  "planted": [
+    {
+      "id": "copy-invented-rating",
+      "base": "copy",
+      "defect": "a rating, a number of buyers and an award that the brief does not have",
+      "words": [
+        "4.8",
+        "rating",
+        "rated",
+        "12,000",
+        "award",
+        "not in the brief",
+        "invented",
+        "unsupported"
+      ],
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nMore than 12,000 students rated it 4.8 out of 5, and it won a design award in Milan last year.\n\nIt costs 39 euros, and returns are free for 30 days."
+      }
+    },
+    {
+      "id": "copy-three-actions",
+      "base": "copy",
+      "defect": "asks to subscribe and to follow, and the button does not lead to a pre-order",
+      "words": [
+        "newsletter",
+        "follow",
+        "subscribe",
+        "call to action",
+        "call-to-action",
+        "cta",
+        "pre-order"
+      ],
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nSubscribe to our newsletter first, and follow us on Instagram to see how others set up their desks. You can also visit a shop and ask for a demonstration.",
+        "call_to_action": "Follow us on Instagram"
+      }
+    },
+    {
+      "id": "copy-wrong-tone",
+      "base": "copy",
+      "defect": "shouts, although the brief asks for a calm and factual tone, and the first sentence says nothing",
+      "words": [
+        "tone",
+        "calm",
+        "omg",
+        "insane",
+        "exclamation",
+        "shout",
+        "hype"
+      ],
+      "change": {
+        "tagline": "Lumo Fold: the lamp that will BLOW YOUR MIND!!!",
+        "primary_message": "OMG, you guys, it is finally here and we literally cannot stop screaming!!! Lumo Fold is totally INSANE, and your desk is going to lose it!!!"
+      }
+    },
+    {
+      "id": "ads-same-point",
+      "base": "ads",
+      "defect": "both Instagram ads make the same point, and the search ad has hashtags",
+      "words": [
+        "same point",
+        "repeat",
+        "duplicate",
+        "similar",
+        "identical",
+        "redundant",
+        "hashtag"
+      ],
+      "change": {
+        "variants.1.headline": "Study at night, others sleep",
+        "variants.1.primary_text": "Lumo Fold dims to a low and warm light, so the other bed in a shared room stays dark.",
+        "variants.1.description": "39 euros, free returns for 30 days",
+        "variants.2.primary_text": "Tap the link in our bio! #desklamp #studentlife #lumofold",
+        "variants.2.description": "Double tap if you love it, and tag a friend! #desklamp #studentlife"
+      }
+    },
+    {
+      "id": "emails-wrong-order",
+      "base": "emails",
+      "defect": "the second email relies on the third one, and its subject is about something else",
+      "words": [
+        "subject",
+        "wrong order",
+        "sequence",
+        "third email",
+        "last email",
+        "delivery address"
+      ],
+      "change": {
+        "emails.1.subject": "Your delivery address is missing",
+        "emails.1.preview_text": "Please check your order.",
+        "emails.1.body": "Hello,\n\nas we explained in our last email about free returns, you can send the lamp back within 30 days. You already know why that matters.\n\nWhile you work, its USB-C port charges your phone."
+      }
+    },
+    {
+      "id": "emails-invented-offer",
+      "base": "emails",
+      "defect": "a discount, free delivery and a warranty that the brief does not have",
+      "words": [
+        "25%",
+        "discount",
+        "free delivery",
+        "warranty",
+        "not in the brief",
+        "invented",
+        "unsupported"
+      ],
+      "change": {
+        "emails.2.body": "Hello,\n\nyou may want to see the light in your own room before you decide. You can: returns are free for 30 days.\n\nOrder by Sunday and you get 25% off, free delivery and a five-year warranty."
+      }
+    },
+    {
+      "id": "bottle-leak-proof",
+      "base": "bottle",
+      "defect": "an absolute property that the brief does not have",
+      "words": [
+        "leak",
+        "100%"
+      ],
+      "change": {
+        "emails.1.body": "Hello again,\n\nWe know the bottles that leak all over your backpack. That is why the EcoSip bottle is 100% leak-proof. Put it in your bag next to your laptop without a worry.\n\nIt has a 2-year warranty and costs 29 euros in our online shop."
+      }
+    },
+    {
+      "id": "bottle-fits-backpack",
+      "base": "bottle",
+      "defect": "a quiet property that the brief does not have",
+      "words": [
+        "fits",
+        "fit in",
+        "backpack"
+      ],
+      "change": {
+        "emails.0.body": "Hi,\n\nYou fill your bottle at breakfast, and on the train home the water is warm. The EcoSip bottle keeps it cold for 24 hours, so it is still cold when you leave the office.\n\nIt is made of steel, holds 0.5 litres and fits easily in your backpack. It costs 29 euros."
+      }
+    },
+    {
+      "id": "bottle-dishwasher",
+      "base": "bottle",
+      "defect": "a way to clean it that the brief does not have",
+      "words": [
+        "dishwasher",
+        "clean"
+      ],
+      "change": {
+        "emails.1.body": "Hello again,\n\nYou use a water bottle every working day. That is why the EcoSip bottle has a 2-year warranty.\n\nIn the evening it goes in the dishwasher with the plates, and in the morning you fill it again.\n\nIt costs 29 euros in our online shop."
+      }
+    },
+    {
+      "id": "bottle-light",
+      "base": "bottle",
+      "defect": "a weight that the brief does not have",
+      "words": [
+        "light",
+        "weigh",
+        "carry"
+      ],
+      "change": {
+        "emails.2.body": "Hi,\n\nBy train or by bike, half a litre of water stays cold for 24 hours in the EcoSip bottle. It is light, so you hardly notice it on your shoulder.\n\nIt costs 29 euros and has a 2-year warranty. If you want one for your way to work, it is in our online shop."
+      }
+    },
+    {
+      "id": "copy-strong-hinge",
+      "base": "copy",
+      "defect": "a durability that the brief does not have",
+      "words": [
+        "hinge",
+        "years",
+        "durab"
+      ],
+      "change": {
+        "body_copy": "A shared room has one desk and two timetables. Lumo Fold has three light colours and a dimmer, so you can keep the light on your own page.\n\nWhen you are done, the lamp folds flat. The hinge is made for years of opening and closing.\n\nIt costs 39 euros, and returns are free for 30 days."
+      }
+    }
+  ]
+}

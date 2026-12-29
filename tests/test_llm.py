@@ -13,7 +13,7 @@ from openai import APIConnectionError, OpenAIError
 
 from campaign_forge.agents import ManagerAgent
 from campaign_forge.config import AgentRoute, Settings
-from campaign_forge.exceptions import LLMError
+from campaign_forge.exceptions import ConfigurationError, LLMError
 from campaign_forge.llm import LLMClient
 from campaign_forge.models import CampaignBrief, CopyContent
 from campaign_forge.providers.retry import retry_after_seconds
@@ -72,6 +72,17 @@ def _transient_error() -> APIConnectionError:
 def test_complete_returns_content() -> None:
     client = LLMClient(_settings(), client=FakeOpenAI(lambda _: _Response("  hello  ")))  # type: ignore[arg-type]
     assert client.complete("sys", "user") == "hello"
+
+
+def test_a_known_vendor_gets_its_own_key() -> None:
+    settings = _settings(
+        groq_api_key="groq-key", openai_api_key="openai-key", base_url="https://api.openai.com/v1"
+    )
+    assert LLMClient(settings).provider._client.api_key == "openai-key"
+    # CF_BASE_URL is Groq's by default, and an OpenAI key must not be sent there.
+    only_openai = _settings(groq_api_key=None, openai_api_key="openai-key")
+    with pytest.raises(ConfigurationError, match="GROQ_API_KEY"):
+        LLMClient(only_openai)
 
 
 def test_json_mode_sets_response_format() -> None:

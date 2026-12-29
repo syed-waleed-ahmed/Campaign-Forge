@@ -1,4 +1,4 @@
-# Only pyproject.toml, README.md and src/ are needed to build the API image.
+# The image needs pyproject.toml, README.md, src/, web/ and the fonts in app/static/.
 .git
 .github
 .venv
@@ -20,6 +20,12 @@ outputs
 tests
 evals
 docs
-app
+app/*
+!app/static
+# The app is built in the image, not copied from this computer.
+src/campaign_forge/web_dist
+web/node_modules
+web/test-results
+web/playwright-report
 examples
 scripts

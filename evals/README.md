@@ -6,7 +6,7 @@ The briefs are the corpus of the package, [`corpus.json`](../src/campaign_forge/
 
 ## Running
 
-Offline, with the deterministic responder. This needs no key and checks the workflows and the harness itself (CI runs it on every push):
+Offline, with the deterministic responder. This needs no key and checks the workflows and the harness itself (CI runs it for every pull request and every push to `main`):
 
 ```bash
 python evals/run_eval.py --offline
@@ -23,9 +23,38 @@ python evals/run_eval.py --report report.json                 # also write a JSO
 
 The process exits with an error when the pass rate is below `--min-pass-rate` (default `0.8`).
 
+## Measuring with a few real calls
+
+These scripts answer a question that only a real model can answer. Each sends at most 40 requests, retries included, at a pace that fits a free plan, and prints a table. Without `--live` they only say what they would send.
+
+| Script | Question |
+| --- | --- |
+| `measure_critic.py` | Does the critic find planted defects without sending good drafts back, and does it decide the same twice? (ADR-059) |
+| `measure_writers.py` | Do the writers promise that the product solves a problem that the brief does not solve? (ADR-059) |
+| `measure_repeats.py` | Do the emails of one sequence say different things, and the options for one body too, with the sentences against repeats and without them? It stops at 24 requests. (ADR-059) |
+| `compare_language.py` | Does the language of a brief give Italian emails more reliably than "write in Italian" in the tone, and at what cost? It counts and prints; whether the Italian is good is for a reader. (ADR-058) |
+| `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
+| `compare_refine.py` | Does a text that is changed on request meet the request, and does the rest stay as it was? Do options differ from each other and from the rest of the text, does the assistant propose what was asked for, and does it leave open what the results do not show? (ADR-061, ADR-062) |
+
+```bash
+python evals/measure_critic.py --live --provider gemini --rounds 1   # about 2 minutes
+python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 7 reviews
+python evals/measure_writers.py --live --provider gemini --report writers.json   # about 2 minutes
+python evals/measure_writers.py --writers pages --live --provider gemini --report pages.json   # about 2 minutes
+python evals/measure_writers.py --read writers.json   # count again, no call
+python evals/measure_repeats.py --live --ways before after --provider gemini --report repeats.json   # with and without the sentences
+python evals/measure_repeats.py --live --provider gemini   # two wordings of them, about 2 minutes
+python evals/compare_language.py --live --provider gemini     # about 2 minutes
+python evals/measure_structured.py --live --provider gemini   # about 4 minutes
+python evals/compare_refine.py --live --provider gemini       # about 2 minutes
+python evals/compare_refine.py --live --provider gemini --only options   # 10 calls
+```
+
+`critic_drafts.json` has the drafts: good ones for two products, and copies of them with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. `writer_briefs.json` has three products with the problems of their audience, and for each problem the words that show that a text takes it up. Read the places that `measure_writers.py` prints: a word is no promise yet. With `--writers pages` it measures landing pages, product descriptions, repurposed pieces and visual concepts, and prints every scene for you to read. `repeats_brief.json` has what the email writer read in the campaign in which it wrote one body three times. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
+
 ## What is scored
 
-- **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the four-agent pipeline of version 1. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
-- **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps and low review scores are warnings, and the scorecard includes calls and tokens.
+- **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the classic pipeline of four agents. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.
+- **With `--workflow <template>`**, every output artifact is scored with the deterministic checks of `campaign_forge.evaluation`, the same ones the critic uses. Failed optional steps, low review scores and texts without a review are warnings, and the scorecard includes calls and tokens.
 
 `campaign-forge bench` runs the same checks with datasets, reports and stored baselines ([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md)).

@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from campaign_forge.api import create_app
 from campaign_forge.api.__main__ import main as api_main
-from campaign_forge.api.app import _scope_for
+from campaign_forge.api.gate import scope_for
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.evaluation.offline import offline_responder
@@ -120,6 +120,27 @@ def test_each_key_is_its_own_tenant(client: TestClient, platform: Platform) -> N
     assert client.get("/api/v1/executions", headers=B).json() == []
 
 
+def test_executions_come_in_pages_and_a_damaged_one_is_counted(
+    client: TestClient, platform: Platform, tmp_path: Path
+) -> None:
+    ids = []
+    for _ in range(3):
+        body = {"brief": BRIEF, "workflow": "classic-campaign"}
+        ids.append(client.post("/api/v1/campaigns", json=body, headers=A).json()["id"])
+        _done(platform)
+    page = client.get("/api/v1/executions?limit=1&offset=1", headers=A)
+    assert [e["id"] for e in page.json()] == [ids[1]]
+    assert page.headers["X-Total-Count"] == "3" and "X-Unreadable-Count" not in page.headers
+    _error(client.get("/api/v1/executions?limit=0", headers=A), 422, "invalid_request")
+
+    (path,) = (tmp_path / "runs").rglob(f"{ids[0]}.json")
+    path.write_text("{", encoding="utf-8")
+    page = client.get("/api/v1/executions", headers=A)
+    assert [e["id"] for e in page.json()] == [ids[2], ids[1]]
+    assert page.headers["X-Total-Count"] == "3" and page.headers["X-Unreadable-Count"] == "1"
+    _error(client.get(f"/api/v1/executions/{ids[0]}", headers=A), 500, "unreadable_run")
+
+
 # --------------------------------------------------------------------------- #
 # Agents, providers, status
 # --------------------------------------------------------------------------- #
@@ -181,7 +202,7 @@ def test_campaign_options_brand_sources_skips_and_tighter_limits(
     }
     run_id = client.post("/api/v1/campaigns", json=request, headers=A).json()["id"]
     _done(platform)
-    record = platform.execution(_scope_for(ALPHA), run_id).record
+    record = platform.execution(scope_for(ALPHA), run_id).record
     assert record is not None and record.status.value == "completed"
     assert {s for s, st in record.steps.items() if st.status.value == "skipped"} == {
         "visuals",
@@ -376,7 +397,7 @@ def test_a_waiting_run_refuses_everything_but_its_own_step(
 ) -> None:
     run_id = _gated_run(client, platform)
     assert "'adds'" in _refused(client, platform, run_id, "adds")  # a typing error
-    finished = platform.execution(_scope_for(ALPHA), run_id).record
+    finished = platform.execution(scope_for(ALPHA), run_id).record
     assert finished is not None and finished.steps["copy"].status.value == "succeeded"
     assert "'copy'" in _refused(client, platform, run_id, "copy")
     assert "is waiting for approval" in _refused(client, platform, run_id, None)
@@ -401,7 +422,7 @@ def test_a_run_whose_workflow_is_no_longer_valid_refuses_a_resume(
     client: TestClient, platform: Platform
 ) -> None:
     run_id = _gated_run(client, platform)
-    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    record = platform.engine.get(run_id, scope=scope_for(ALPHA))
     record.status = RunStatus.PAUSED
     first, *others = record.definition.steps
     gone = first.model_copy(update={"agent": "an_agent_of_an_older_version"})
@@ -418,7 +439,7 @@ def test_a_step_of_such_a_run_can_be_rejected_but_not_approved(
     client: TestClient, platform: Platform
 ) -> None:
     run_id = _gated_run(client, platform, "copy")
-    record = platform.engine.get(run_id, scope=_scope_for(ALPHA))
+    record = platform.engine.get(run_id, scope=scope_for(ALPHA))
     *done, ads = record.definition.steps
     assert ads.id == "ads" and record.steps["ads"].status.value == "pending"
     gone = ads.model_copy(update={"agent": "an_agent_of_an_older_version"})
@@ -443,7 +464,7 @@ def test_one_of_two_approvals_at_the_same_moment_is_refused(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run_id = _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     outcomes: list[str] = []
 
     def approve() -> None:
@@ -481,7 +502,7 @@ def test_a_slow_check_of_one_run_does_not_hold_up_the_others(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slow, other = _gated_run(client, platform), _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     check = platform.engine.check_approval
     in_time: list[bool] = []
 
@@ -527,7 +548,7 @@ def test_a_cancel_that_comes_first_after_all_is_no_error_of_the_run(
     client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch, action: str
 ) -> None:
     run_id = _gated_run(client, platform)
-    scope = _scope_for(ALPHA)
+    scope = scope_for(ALPHA)
     if action == "resume":
         record = platform.engine.get(run_id, scope=scope)
         record.status = RunStatus.PAUSED
@@ -580,7 +601,7 @@ def test_capacity_and_runs_that_are_still_starting(tmp_path: Path) -> None:
     original = capped.engine.start
 
     def slow_start(*args: Any, **kwargs: Any) -> Any:
-        gate.wait(10)
+        gate.wait(60)
         return original(*args, **kwargs)
 
     capped.engine.start = slow_start  # type: ignore[method-assign]
@@ -621,11 +642,11 @@ def test_a_run_that_is_still_starting_can_be_cancelled(
     loads: list[str] = []
 
     def late_start(*args: Any, **kwargs: Any) -> Any:
-        go.wait(10)
+        go.wait(60)
         return start(*args, **kwargs)
 
     def late_save(record: RunRecord) -> None:
-        go.wait(10)
+        go.wait(60)
         save(record)
 
     def load_after_the_run(run_id: str, scope: Scope) -> RunRecord:
@@ -654,7 +675,10 @@ def test_a_run_that_is_still_starting_can_be_cancelled(
 
 
 def test_background_errors_and_unexpected_failures_are_safe(
-    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    platform: Platform,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     def explode(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError(f"boom with {ALPHA}")
@@ -667,6 +691,19 @@ def test_background_errors_and_unexpected_failures_are_safe(
     failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
     assert failed["status"] == "failed" and failed["running"] is False
     assert failed["error"].startswith("Unexpected RuntimeError") and ALPHA not in failed["error"]
+
+    def no_access(*args: Any, **kwargs: Any) -> Any:
+        raise PermissionError(13, "Permission denied", "/home/owner/runs/run-1.json")
+
+    monkeypatch.setattr(platform.engine, "start", no_access)
+    with caplog.at_level("ERROR", logger="campaign_forge"):
+        run_id = client.post(
+            "/api/v1/campaigns", json={"brief": BRIEF, "workflow": "ad-pack"}, headers=A
+        ).json()["id"]
+        _done(platform)
+    failed = client.get(f"/api/v1/executions/{run_id}", headers=A).json()
+    assert failed["error"] == "Unexpected PermissionError: Permission denied"
+    assert "/home/owner/runs" in caplog.text  # whoever runs the server can see which file
 
     monkeypatch.setattr(platform, "agents", explode)
     with _client(platform, raise_server_exceptions=False) as raw:

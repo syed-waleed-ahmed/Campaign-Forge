@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
-from .app import API_KEY_HEADER, create_app
+from .app import create_app
+from .gate import API_KEY_HEADER
 
 __all__ = ["API_KEY_HEADER", "create_app"]

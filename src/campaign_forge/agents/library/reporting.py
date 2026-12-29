@@ -5,6 +5,7 @@ one repair attempt. Code then appends the **exact deliverables**, rendered from
 the upstream artifacts:
 
 * copy, ads, calendar, emails, visual prompts and the channel plan;
+* phrases in the content that need proof before publishing, found by rules;
 * every model assumption collected from the research claims;
 * a list of what this run did not produce.
 
@@ -20,15 +21,19 @@ from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND
+from ...domain.language import language_name
 from ...domain.provenance import Basis, Evidence
 from ...evaluation.checks import REPORT_SECTIONS, missing_sections
 from ...exceptions import OutputParsingError
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import with_untrusted_policy
+from ..claims import checked_as, why_unchecked
+from ..fields import cell, clip, content_text
 from ..schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
     BRAND_CHECK_KIND,
+    CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
     MARKET_KIND,
@@ -36,9 +41,11 @@ from ..schemas import (
     POSITIONING_KIND,
     REPORT_DIVIDER,
     REPORT_KIND,
+    SAFETY_DISCLAIMER,
     SOCIAL_KIND,
     VISUALS_KIND,
     CampaignReport,
+    rule_flags,
 )
 from .common import (
     BRIEF,
@@ -47,6 +54,7 @@ from .common import (
     context,
     framed_brief,
     make_spec,
+    named,
     rendered,
 )
 
@@ -91,6 +99,7 @@ class CampaignReporterAgent:
         max_tokens=1600,
         # A 350-600 word narrative does not fit a 1,000 output-token cap (ADR-032).
         model_class=ModelClass.STRONG,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -103,8 +112,8 @@ class CampaignReporterAgent:
         user = (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, *(name for name, _, _ in _SOURCES))}\n\n"
-            f"Task: write the narrative of the campaign brief for {brief.product_name} using "
-            f"exactly these Markdown headings, in this order:\n{sections}\n\n"
+            f"Task: write the narrative of the campaign brief for {named(brief.product_name)} "
+            f"using exactly these Markdown headings, in this order:\n{sections}\n\n"
             "Explain the reasoning and how the pieces fit together in 350-600 words. Do not "
             "restate every deliverable: the full copy, ads, calendar, emails and prompts are "
             "appended automatically. Write plain Markdown, not JSON."
@@ -150,7 +159,15 @@ class CampaignReporterAgent:
 
     @staticmethod
     def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
-        parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
+        report_title = " ".join(f"Campaign Brief - {product}".split())
+        parts = [f"# {report_title}", narrative, REPORT_DIVIDER]
+        # The texts know it. The narrative must not read it, or it may be written in it as well.
+        language = inputs["copy"].language
+        if language is not None:
+            parts.append(
+                f"_The copy, ads, posts and emails are in {language_name(language)}. The rest of "
+                "this document is for the team and in English._"
+            )
         missing: list[str] = []
         for name, _, title in _SOURCES:
             artifact = inputs.get(name)
@@ -161,6 +178,27 @@ class CampaignReporterAgent:
             markdown = rendered(artifact)
             if markdown:
                 parts.append(f"## {title}\n\n{markdown}")
+        risky = [
+            f"| {flag.category} | {title} | {cell(flag.quote)} |"
+            for name, kind, title in _SOURCES
+            if kind in CONTENT_KINDS and name in inputs
+            for flag in rule_flags(name, content_text(inputs[name].data), language)
+        ]
+        texts = [
+            content_text(inputs[name].data)
+            for name, kind, _ in _SOURCES
+            if kind in CONTENT_KINDS and name in inputs
+        ]
+        if texts and (unchecked := why_unchecked(checked_as("\n".join(texts), language))):
+            parts.append(
+                f"## Claims to check before publishing\n\n{unchecked} So no phrase in these texts "
+                "was checked by a rule. Read their claims yourself before you publish them."
+            )
+        elif risky:
+            parts.append(
+                "## Claims to check before publishing\n\n| Kind | Where | Phrase |\n"
+                "| --- | --- | --- |\n" + "\n".join(risky) + f"\n\n{SAFETY_DISCLAIMER}"
+            )
         assumptions: list[str] = []
         for name, _, _ in _SOURCES:
             source = inputs.get(name)
@@ -193,7 +231,7 @@ class CampaignReporterAgent:
         if missing:
             parts.append("## Not produced in this run\n\n" + "\n".join(f"- {m}" for m in missing))
         return CampaignReport(
-            title=f"Campaign Brief - {product}",
+            title=clip(report_title, 120),  # a product may have a longer name than a title
             markdown="\n\n".join(parts) + "\n",
             missing_inputs=missing,
             assumptions=assumptions,

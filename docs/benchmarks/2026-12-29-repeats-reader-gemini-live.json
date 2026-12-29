@@ -1,0 +1,211 @@
+[
+  {
+    "what": "emails",
+    "way": "after",
+    "round": 1,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. It is designed to fit right into every day as you travel. Hand wash only.",
+      "Carrying your items on the train is heavy enough. This steel vessel holds a half litre of water and stays with you through every day. Hand wash only.",
+      "You receive a 2-year warranty with your purchase. It is a straightforward addition to every day for 29 EUR. Hand wash only.",
+      "Your water stays cold for 24 hours in this steel bottle. It costs 29 EUR and has a 2-year warranty for every day. Hand wash only."
+    ],
+    "kept": [
+      "The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. It is designed to fit right into every day as you travel. Hand wash only.",
+      "Carrying your items on the train is heavy enough. This steel vessel holds a half litre of water and stays with you through every day. Hand wash only.",
+      "You receive a 2-year warranty with your purchase. It is a straightforward addition to every day for 29 EUR. Hand wash only.",
+      "Your water stays cold for 24 hours in this steel bottle. It costs 29 EUR and has a 2-year warranty for every day. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "emails",
+    "way": "reader",
+    "round": 1,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When your laptop bag is already heavy on the morning train, extra weight is a burden. The Lento bottle is a 0.5 litre steel bottle that fits right into every day. Its size makes carrying it simple. Hand wash only.",
+      "When you buy water on the platform because your usual drink warms up too quickly, you need a better option. The Lento bottle keeps water cold for 24 hours. That means your drink stays chilled throughout your journey and your workday. Hand wash only.",
+      "When you want a durable item that lasts through years of travel without needing replacement, reliability matters. At 29 EUR with a 2-year warranty, it provides dependable use over time. Hand wash only."
+    ],
+    "kept": [
+      "When your laptop bag is already heavy on the morning train, extra weight is a burden. The Lento bottle is a 0.5 litre steel bottle that fits right into every day. Its size makes carrying it simple. Hand wash only.",
+      "When you buy water on the platform because your usual drink warms up too quickly, you need a better option. The Lento bottle keeps water cold for 24 hours. That means your drink stays chilled throughout your journey and your workday. Hand wash only.",
+      "When you want a durable item that lasts through years of travel without needing replacement, reliability matters. At 29 EUR with a 2-year warranty, it provides dependable use over time. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "options",
+    "way": "after",
+    "round": 1,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When you pack your laptop bag for the morning train, slide in a steel bottle that holds 0.5 litres. Hand wash only.",
+      "Your train commute gets simpler with a 0.5 litre steel bottle designed to hold your drinks. Hand wash only.",
+      "Carrying a laptop bag on the train means every extra gram matters in your daily routine. Hand wash only.",
+      "Avoid buying single-use bottles on the train platform by packing your own water from home. Hand wash only.",
+      "A 2-year warranty covers your steel bottle for peace of mind through every commute. Hand wash only."
+    ],
+    "kept": [
+      "When you pack your laptop bag for the morning train, slide in a steel bottle that holds 0.5 litres. Hand wash only.",
+      "Your train commute gets simpler with a 0.5 litre steel bottle designed to hold your drinks. Hand wash only.",
+      "Carrying a laptop bag on the train means every extra gram matters in your daily routine. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "options",
+    "way": "reader",
+    "round": 1,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When your morning train ride leaves you with warm water from a standard bottle, you need a change. The Lento bottle keeps water cold for 24 hours. That means your drink stays chilled from the platform to your desk. Hand wash only.",
+      "When your laptop bag already feels too heavy during your commute, extra weight matters. The Lento bottle is a 0.5 litre steel bottle. That size keeps your daily load light while you travel. Hand wash only.",
+      "When you want something reliable for your work trips, long-term backing helps. The Lento bottle comes with a 2-year warranty. That coverage gives you steady support for every day. Hand wash only.",
+      "When you stop to buy bottled water on the platform, expenses add up. The Lento bottle costs 29 EUR. That price gives you a steel bottle for your daily routine. Hand wash only.",
+      "When you need a practical companion for your daily transit, material choice matters. The Lento bottle is made of steel. That build gives you a sturdy option for every day. Hand wash only."
+    ],
+    "kept": [
+      "When your morning train ride leaves you with warm water from a standard bottle, you need a change. The Lento bottle keeps water cold for 24 hours. That means your drink stays chilled from the platform to your desk. Hand wash only.",
+      "When your laptop bag already feels too heavy during your commute, extra weight matters. The Lento bottle is a 0.5 litre steel bottle. That size keeps your daily load light while you travel. Hand wash only.",
+      "When you want something reliable for your work trips, long-term backing helps. The Lento bottle comes with a 2-year warranty. That coverage gives you steady support for every day. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "emails",
+    "way": "after",
+    "round": 2,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "The Lento bottle keeps water cold for 24 hours. It is a 0.5 litre steel bottle that fits right into every day for 29 EUR with a 2-year warranty. Hand wash only.",
+      "This 0.5 litre steel bottle carries easily in your bag. It keeps water cold for 24 hours. The price is 29 EUR with a 2-year warranty built for every day. Hand wash only.",
+      "At 29 EUR with a 2-year warranty, the Lento bottle delivers. It is a 0.5 litre steel bottle that keeps water cold for 24 hours every day. Hand wash only."
+    ],
+    "kept": [
+      "The Lento bottle keeps water cold for 24 hours. Hand wash only.",
+      "It is a 0.5 litre steel bottle that fits right into every day. Hand wash only.",
+      "It costs 29 EUR and has a 2-year warranty. Hand wash only."
+    ],
+    "repairs": 1
+  },
+  {
+    "what": "emails",
+    "way": "reader",
+    "round": 2,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When your morning train ride starts and your bag is already heavy with a laptop, the last thing you want is warm water. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means your drink stays crisp from the first platform stop until you reach your desk every day. Hand wash only.",
+      "When you pack your laptop bag in a rush and need gear that lasts, durability matters. The Lento bottle costs 29 EUR and has a 2-year warranty. That means reliable use through every trip and meeting without worry. Hand wash only.",
+      "When you buy beverages on the way and want a simpler routine, having your own hydration ready helps. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means fewer station stops and a steady drink on hand. Hand wash only."
+    ],
+    "kept": [
+      "When your morning train ride starts and your bag is already heavy with a laptop, the last thing you want is warm water. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means your drink stays crisp from the first platform stop until you reach your desk every day. Hand wash only.",
+      "When you pack your laptop bag in a rush and need gear that lasts, durability matters. The Lento bottle costs 29 EUR and has a 2-year warranty. That means reliable use through every trip and meeting without worry. Hand wash only.",
+      "When you buy beverages on the way and want a simpler routine, having your own hydration ready helps. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means fewer station stops and a steady drink on hand. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "options",
+    "way": "after",
+    "round": 2,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "A 0.5 litre steel bottle stays cold for 24 hours. At 29 EUR, it comes with a 2-year warranty for every day. Hand wash only.",
+      "It keeps water cold for 24 hours in a 0.5 litre steel bottle. You get a 2-year warranty for 29 EUR every day. Hand wash only.",
+      "We offer a 0.5 litre steel bottle with a 2-year warranty for 29 EUR. It keeps water cold for 24 hours every day. Hand wash only.",
+      "Built with a 2-year warranty, this 0.5 litre steel bottle keeps water cold for 24 hours at 29 EUR every day. Hand wash only.",
+      "Your 0.5 litre steel bottle keeps water cold for 24 hours. It is priced at 29 EUR with a 2-year warranty every day. Hand wash only."
+    ],
+    "kept": [
+      "This 0.5 litre steel bottle maintains temperature for 24 hours. The price is 29 EUR with a 2-year warranty for every day. Hand wash only.",
+      "At 29 EUR, this 0.5 litre steel bottle holds a 2-year warranty while keeping water cold for 24 hours every day. Hand wash only."
+    ],
+    "repairs": 1
+  },
+  {
+    "what": "options",
+    "way": "reader",
+    "round": 2,
+    "model": "gemini-3.5-flash-lite",
+    "first": [],
+    "kept": [
+      "When you rush to catch the morning train with your laptop bag, water warming up in standard bottles is a frustration. The Lento bottle keeps water cold for 24 hours. That means your drink stays chilled through your entire commute. Hand wash only.",
+      "When you carry a heavy laptop bag on the train every day, extra weight on the platform matters. This steel bottle weighs little and keeps water cold for 24 hours. That means reliable hydration without extra burden on your journey. Hand wash only.",
+      "When you buy bottled water on the platform during your commute, costs add up over time. The Lento bottle costs 29 EUR and has a 2-year warranty. That means a durable, practical choice for every day. Hand wash only."
+    ],
+    "repairs": 1
+  },
+  {
+    "what": "emails",
+    "way": "after",
+    "round": 3,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "The Lento bottle is a 0.5 litre steel bottle that fits right into every day. At 29 EUR with a 2-year warranty, it comes ready for your routine. Hand wash only.",
+      "Keep your water cold for 24 hours during your commute. This steel build handles your travel hours with ease. Hand wash only.",
+      "You get a 2-year warranty with your purchase. The price is set at 29 EUR for this steel build. Hand wash only."
+    ],
+    "kept": [
+      "The Lento bottle is a 0.5 litre steel bottle that fits right into every day. At 29 EUR with a 2-year warranty, it comes ready for your routine. Hand wash only.",
+      "Keep your water cold for 24 hours during your commute. This steel build handles your travel hours with ease. Hand wash only.",
+      "You get a 2-year warranty with your purchase. The price is set at 29 EUR for this steel build. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "emails",
+    "way": "reader",
+    "round": 3,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When you sit down on the morning train with your heavy laptop bag, the last thing you want is warm water. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means your drink stays fresh from the first station until you leave the office. Hand wash only.",
+      "When you pack your laptop bag for another commute, extra weight slows you down. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours, and it comes with a 2-year warranty to support you every day. Hand wash only.",
+      "When you grab a drink on the platform to beat the heat, you end up carrying more than you need. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours, available for 29 EUR. Hand wash only."
+    ],
+    "kept": [
+      "When you sit down on the morning train with your heavy laptop bag, the last thing you want is warm water. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. That means your drink stays fresh from the first station until you leave the office. Hand wash only.",
+      "When you pack your laptop bag for another commute, extra weight slows you down. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours, and it comes with a 2-year warranty to support you every day. Hand wash only.",
+      "When you grab a drink on the platform to beat the heat, you end up carrying more than you need. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours, available for 29 EUR. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "options",
+    "way": "after",
+    "round": 3,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "This 0.5 litre steel bottle stays cold for 24 hours. At 29 EUR, it comes with a 2-year warranty for every day. Hand wash only.",
+      "We built this 0.5 litre steel bottle to keep water cold for 24 hours. It has a 2-year warranty for 29 EUR every day. Hand wash only.",
+      "Your train bag fits this 0.5 litre steel bottle easily. It keeps water cold for 24 hours and costs 29 EUR with a 2-year warranty every day. Hand wash only.",
+      "A 2-year warranty protects this 0.5 litre steel bottle. It keeps water cold for 24 hours and costs 29 EUR every day. Hand wash only.",
+      "Keep your drink cold for 24 hours with a 0.5 litre steel bottle. It costs 29 EUR with a 2-year warranty every day. Hand wash only."
+    ],
+    "kept": [
+      "We built this 0.5 litre steel bottle to keep water cold for 24 hours. It has a 2-year warranty for 29 EUR every day. Hand wash only."
+    ],
+    "repairs": 0
+  },
+  {
+    "what": "options",
+    "way": "reader",
+    "round": 3,
+    "model": "gemini-3.5-flash-lite",
+    "first": [
+      "When you rush to the morning train with a heavy laptop bag, warm water in a standard bottle feels like a burden. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means refreshing, cold water stays ready in your bag throughout the trip. Hand wash only.",
+      "When you want to stop buying single-use plastic bottles at the station kiosk every morning, you need a dependable steel option. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means you can pack your own chilled water for every train ride. Hand wash only.",
+      "When your commute makes you thirsty and standard bottles let your water warm up too fast, you need reliable temperature control. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means your water stays cold during the entire journey. Hand wash only.",
+      "When you carry a laptop bag and extra weight in transit is a daily frustration, you need a lightweight steel vessel. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means you get easy hydration without unnecessary extra bulk. Hand wash only.",
+      "When you need a dependable everyday companion for your work commute, durability matters. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means consistent cold water on every trip you take. Hand wash only."
+    ],
+    "kept": [
+      "When you rush to the morning train with a heavy laptop bag, warm water in a standard bottle feels like a burden. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means refreshing, cold water stays ready in your bag throughout the trip. Hand wash only.",
+      "When you want to stop buying single-use plastic bottles at the station kiosk every morning, you need a dependable steel option. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means you can pack your own chilled water for every train ride. Hand wash only.",
+      "When your commute makes you thirsty and standard bottles let your water warm up too fast, you need reliable temperature control. The Lento bottle is a 0.5 litre steel bottle that keeps water cold for 24 hours. This means your water stays cold during the entire journey. Hand wash only."
+    ],
+    "repairs": 0
+  }
+]

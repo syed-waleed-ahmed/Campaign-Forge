@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import re
+from itertools import product as pairs
 
-from ...agents.schemas import ad_channels
+from ...agents.channels import ad_channels, social_channels
+from ...agents.schemas import calendar_weeks, last_send_day
 from ...providers.base import CompletionRequest
+from .options import duration_of, follow_options, items_of
 from .request import Responder, channels_of, product_of, prompt_of
 
 
@@ -17,7 +20,12 @@ def _copy(request: CompletionRequest) -> str:
             "tagline": f"{product}: made to last",
             "primary_message": f"{product} keeps up with your day, every day, for years.",
             "headlines": [f"Meet {product}", "Built for every day", "Buy once, use for years"],
-            "body_copy": f"{product} is designed for people who want things that simply work.",
+            "body_copy": " ".join(
+                [
+                    f"{product} is designed for people who want things that simply work.",
+                    *items_of(request, "key_messages"),
+                ]
+            ),
             "call_to_action": f"Get {product} today",
         }
     )
@@ -26,12 +34,13 @@ def _copy(request: CompletionRequest) -> str:
 def _ads(request: CompletionRequest) -> str:
     product = product_of(request)
     variants = []
-    for channel in ad_channels(channels_of(request)) * 2:
+    points = ("is built for every day. Try it now.", "is made to last. See it in the shop.")
+    for point, channel in pairs(points, ad_channels(channels_of(request))):
         variants.append(
             {
                 "platform": channel,
                 "headline": f"Meet {product}"[:30],
-                "primary_text": f"{product} is built for every day. Try it now."[:120],
+                "primary_text": f"{product} {point}"[:120],
                 "description": "Made to last."[:90],
                 "call_to_action": "Shop now",
             }
@@ -41,7 +50,8 @@ def _ads(request: CompletionRequest) -> str:
 
 def _social(request: CompletionRequest) -> str:
     product = product_of(request)
-    channels = channels_of(request)
+    channels = social_channels(channels_of(request))
+    weeks = calendar_weeks(duration_of(request))
     posts = [
         {
             "platform": channels[i % len(channels)],
@@ -51,26 +61,27 @@ def _social(request: CompletionRequest) -> str:
             "hashtags": ["#launch", product.replace(" ", "")],
             "visual_idea": f"{product} in everyday use",
         }
-        for i, day in enumerate((1, 4, 8, 11))
+        for i, day in enumerate(1 + i * weeks * 7 // 4 for i in range(4))
     ]
-    return json.dumps({"weeks": 2, "posts": posts})
+    return json.dumps({"weeks": weeks, "posts": posts})
 
 
 def _email(request: CompletionRequest) -> str:
     product = product_of(request)
+    last = last_send_day(duration_of(request) or 2)
     emails = [
         {
-            "send_day": day,
+            "send_day": min(day, last),
             "purpose": purpose,
             "subject": f"{subject} {product}"[:58],
             "preview_text": "A quick note from the team.",
-            "body": f"Here is why {product} is worth a look.",
+            "body": body,
             "call_to_action": "Learn more",
         }
-        for day, purpose, subject in (
-            (0, "Introduce", "Meet"),
-            (3, "Educate", "How to use"),
-            (7, "Convert", "Time to try"),
+        for day, purpose, subject, body in (
+            (0, "Introduce", "Meet", f"Here is why {product} is worth a look."),
+            (3, "Educate", "How to use", f"Three ways to use {product} on an ordinary day."),
+            (7, "Convert", "Time to try", f"This is a good week to try {product}."),
         )
     ]
     return json.dumps({"name": f"{product} launch sequence", "emails": emails})
@@ -190,14 +201,17 @@ def _blog(request: CompletionRequest) -> str:
     return sentence * 5
 
 
-RESPONDERS: dict[str, Responder] = {
+_WRITERS: dict[str, Responder] = {
     "copywriter": _copy,
     "ad_copy": _ads,
     "social_media": _social,
     "email_marketing": _email,
-    "art_director": _visuals,
     "landing_page": _landing,
     "product_description": _product_copy,
     "repurposer": _repurposed,
     "blog_writer": _blog,
+}
+RESPONDERS: dict[str, Responder] = {
+    **{agent: follow_options(responder) for agent, responder in _WRITERS.items()},
+    "art_director": _visuals,
 }

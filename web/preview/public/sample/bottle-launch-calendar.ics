@@ -1,0 +1,179 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Campaign Forge//Campaign calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Bottle launch
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-1@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261207
+DTEND;VALUE=DATE:20261208
+SUMMARY:instagram post: Seven in the morning\, kitchen\, coffee. Now it com
+ es with you\, and it is still...
+DESCRIPTION:Seven in the morning\, kitchen\, coffee. Now it comes with you\
+ , and it is still hot at noon.\n\n#coffeetogo #commute\n\nhttps://example.
+ com/ecosip?utm_source=instagram&utm_medium=social&utm_campaign=bottle-laun
+ ch&utm_content=social-1-v3\n\nVisual idea: The bottle next to a kettle\, e
+ arly light
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-1-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-511d75cfcc2c-1@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261207
+DTEND;VALUE=DATE:20261208
+SUMMARY:Email: Cold till tomorrow\, hot till tonight
+DESCRIPTION:Subject: Cold till tomorrow\, hot till tonight\nPreview: A stee
+ l bottle for the way to work.\n\nHello\,\n\nwe have a new bottle. It is ca
+ lled EcoSip\, and it is for the way to work.\n\nWater stays cold in it for
+  24 hours. Coffee stays hot for 12. So you can fill it at home at seven\, 
+ and it is still good at four.\n\nIt is made of steel\, holds 500 ml and co
+ sts 32 EUR.\n\nQuestions? Just answer this email.\n\nSee the bottle: https
+ ://example.com/ecosip?utm_source=email&utm_medium=email&utm_campaign=bottl
+ e-launch&utm_content=email-1-v3
+CATEGORIES:Email
+URL:https://example.com/ecosip?utm_source=email&utm_medium=email&utm_campai
+ gn=bottle-launch&utm_content=email-1-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-2@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261209
+DTEND;VALUE=DATE:20261210
+SUMMARY:instagram reel: One bottle\, four pieces\, one dishwasher. That is 
+ the whole manual.
+DESCRIPTION:One bottle\, four pieces\, one dishwasher. That is the whole ma
+ nual.\n\n#dishwasher #steelbottle\n\nhttps://example.com/ecosip?utm_source
+ =instagram&utm_medium=social&utm_campaign=bottle-launch&utm_content=social
+ -2-v3\n\nVisual idea: Two hands take the bottle apart and put the pieces i
+ n the rack\, in one shot
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-2-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-511d75cfcc2c-2@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261210
+DTEND;VALUE=DATE:20261211
+SUMMARY:Email: Four pieces\, one dishwasher
+DESCRIPTION:Subject: Four pieces\, one dishwasher\nPreview: How to clean it
+ . This is a short email.\n\nHello\,\n\nmost people stop using a bottle bec
+ ause it is hard to clean. So this one comes apart.\n\nThere are four piece
+ s\, and the lid is one of them. All four go in the dishwasher. In the morn
+ ing you put them back together and fill in your coffee.\n\nThat is all the
+ re is to say about it.\n\nQuestions? Just answer this email.\n\nSee the fo
+ ur pieces: https://example.com/ecosip?utm_source=email&utm_medium=email&ut
+ m_campaign=bottle-launch&utm_content=email-2-v3
+CATEGORIES:Email
+URL:https://example.com/ecosip?utm_source=email&utm_medium=email&utm_campai
+ gn=bottle-launch&utm_content=email-2-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-3@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+SUMMARY:instagram story: What was in your cup this morning? Coffee\, tea\, 
+ or water?
+DESCRIPTION:What was in your cup this morning? Coffee\, tea\, or water?\n\n
+ https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_camp
+ aign=bottle-launch&utm_content=social-3-v3\n\nVisual idea: A question stic
+ ker over the open bottle
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-3-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-4@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261214
+DTEND;VALUE=DATE:20261215
+SUMMARY:instagram post: The water in this bottle was filled in yesterday. Y
+ es\, it is cold.
+DESCRIPTION:The water in this bottle was filled in yesterday. Yes\, it is c
+ old.\n\n#water #steelbottle\n\nhttps://example.com/ecosip?utm_source=insta
+ gram&utm_medium=social&utm_campaign=bottle-launch&utm_content=social-4-v3\
+ n\nVisual idea: The bottle on a desk\, with yesterday's date on a note
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-4-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-511d75cfcc2c-3@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261214
+DTEND;VALUE=DATE:20261215
+SUMMARY:Email: Coffee from home\, on Monday
+DESCRIPTION:Subject: Coffee from home\, on Monday\nPreview: What the bottle
+  costs\, and what it does.\n\nHello\,\n\nif you order this week\, you can 
+ take your own coffee to work soon.\n\nThe EcoSip bottle costs 32 EUR. It h
+ olds 500 ml\, keeps coffee hot for 12 hours\, and all of it goes in the di
+ shwasher.\n\nIf it is not for you\, that is fine too. This is the last ema
+ il about it.\n\nQuestions? Just answer this email.\n\nOrder your bottle: h
+ ttps://example.com/ecosip?utm_source=email&utm_medium=email&utm_campaign=b
+ ottle-launch&utm_content=email-3-v3
+CATEGORIES:Email
+URL:https://example.com/ecosip?utm_source=email&utm_medium=email&utm_campai
+ gn=bottle-launch&utm_content=email-3-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-5@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261216
+DTEND;VALUE=DATE:20261217
+SUMMARY:instagram post: 500 ml. Enough for the train\, the first meeting an
+ d the walk back.
+DESCRIPTION:500 ml. Enough for the train\, the first meeting and the walk b
+ ack.\n\n#commute\n\nhttps://example.com/ecosip?utm_source=instagram&utm_me
+ dium=social&utm_campaign=bottle-launch&utm_content=social-5-v3\n\nVisual i
+ dea: The bottle in a rucksack with a book and a set of keys
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-5-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+BEGIN:VEVENT
+UID:itm-e6e78c2dffb0-6@campaign-forge
+DTSTAMP:20261222T162000Z
+SEQUENCE:29965940
+DTSTART;VALUE=DATE:20261219
+DTEND;VALUE=DATE:20261220
+SUMMARY:instagram post: 32 EUR\, once. Then you fill it at home.
+DESCRIPTION:32 EUR\, once. Then you fill it at home.\n\n#coffeetogo\n\nhttp
+ s://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_campaign
+ =bottle-launch&utm_content=social-6-v3\n\nVisual idea: The bottle alone on
+  a plain table\, the price in small type
+CATEGORIES:Social post
+URL:https://example.com/ecosip?utm_source=instagram&utm_medium=social&utm_c
+ ampaign=bottle-launch&utm_content=social-6-v3
+TRANSP:TRANSPARENT
+X-CAMPAIGN-FORGE-WRITTEN-BY:the offline demo\, edited by a person
+END:VEVENT
+END:VCALENDAR

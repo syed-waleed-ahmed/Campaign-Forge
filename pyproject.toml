@@ -7,7 +7,7 @@ name = "campaign-forge"
 dynamic = ["version"]
 description = "Multi-agent platform that turns a product brief into a reviewed marketing campaign and labels where each claim comes from."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Syed Waleed Ahmed" }]
 keywords = [
@@ -17,14 +17,14 @@ keywords = [
     "llm",
     "marketing",
     "workflow-automation",
+    "gemini",
     "groq",
-    "openai",
+    "fastapi",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -46,7 +46,7 @@ ui = [
 ]
 api = [
     "fastapi>=0.115,<1",  # the HTTP API in campaign_forge.api
-    "uvicorn>=0.30,<1",
+    "uvicorn>=0.31,<1",  # 0.31 for networks in FORWARDED_ALLOW_IPS
 ]
 dev = [
     "pytest>=8.0",
@@ -73,7 +73,13 @@ version = { attr = "campaign_forge.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-campaign_forge = ["py.typed", "evaluation/datasets/*.json", "evaluation/baselines/*.json"]
+campaign_forge = [
+    "py.typed",
+    "evaluation/datasets/*.json",
+    "evaluation/baselines/*.json",
+    # The campaign app, if it was built (web/): the folder is not in the repository.
+    "web_dist/**/*",
+]
 
 # ---------------------------------------------------------------------------
 # Tooling
@@ -81,7 +87,7 @@ campaign_forge = ["py.typed", "evaluation/datasets/*.json", "evaluation/baseline
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -96,13 +102,19 @@ select = [
     "SIM", # flake8-simplify
     "RUF100", # noqa comments that suppress nothing
 ]
-ignore = ["B008"]
+ignore = [
+    "B008",
+    # Newer names for the same thing. A StrEnum also prints in another way than the classes
+    # that are both str and Enum, which saved files and messages rely on.
+    "UP017",
+    "UP042",
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["campaign_forge"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 packages = ["campaign_forge"]
 strict = true
 warn_unused_configs = true
@@ -111,7 +123,7 @@ no_implicit_optional = true
 plugins = ["pydantic.mypy"]
 
 # Streamlit's annotations import numpy, pandas and pyarrow. New numpy stubs use the
-# Python 3.12 `type` statement, which mypy rejects when checking for 3.10, so these
+# Python 3.12 `type` statement, which mypy rejects when checking for 3.11, so these
 # third-party trees are not followed (they type as Any). Nothing here imports them.
 [[tool.mypy.overrides]]
 module = ["numpy", "numpy.*", "pandas", "pandas.*", "pyarrow", "pyarrow.*"]

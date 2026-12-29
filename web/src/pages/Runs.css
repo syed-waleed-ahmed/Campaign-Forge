@@ -1,0 +1,115 @@
+/* The list of runs, one run, and one of its steps. */
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+.runs .sub {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.runs .sub a {
+  font-weight: 400;
+}
+.runs td:first-child {
+  width: 36%;
+}
+:is(th, td).number {
+  text-align: end;
+}
+td.number {
+  white-space: nowrap;
+}
+.runs .sub.narrow,
+.run-steps .sub.narrow {
+  display: none;
+}
+
+/* Two links on top of each other: each one big enough to hit. */
+:is(.runs, .run-steps) td a {
+  display: inline-block;
+  min-height: 24px;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+}
+.figures dt {
+  font-size: var(--small);
+}
+.figures dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.run-steps tbody th {
+  width: 24%;
+}
+.run-steps :is(th, td) {
+  padding-block: 0.375rem;
+}
+.run-steps :is(th, td) {
+  vertical-align: baseline;
+}
+.run-steps th.number {
+  white-space: nowrap;
+}
+.run-steps .sub {
+  display: block;
+  font-weight: 400;
+}
+.run-steps .sub a {
+  font-weight: 400;
+}
+.run-steps tr:has(+ .more) > * {
+  border-bottom: 0;
+}
+.run-steps .more td {
+  padding-top: 0;
+}
+.run-steps .more > td > * + * {
+  margin-top: 0.25rem;
+}
+.long summary {
+  cursor: pointer;
+}
+.long pre {
+  max-height: 20rem;
+  margin: 0.375rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+
+@media (width < 60rem) {
+  .run-steps .wide {
+    display: none;
+  }
+  .run-steps .sub.narrow {
+    display: block;
+  }
+  /* The baseline of a link in two lines is that of its last one. */
+  .run-steps :is(th, td) {
+    vertical-align: top;
+  }
+}
+@media (width < 40rem) {
+  .runs .wide {
+    display: none;
+  }
+  .runs .sub.narrow {
+    display: block;
+  }
+  .runs td:first-child,
+  .run-steps tbody th {
+    width: auto;
+  }
+}

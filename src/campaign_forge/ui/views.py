@@ -27,7 +27,8 @@ from ..domain.sources import MAX_SOURCES, SourceBundle, SourceDocument
 from ..exceptions import CampaignForgeError, ConfigurationError
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
-from ..orchestration.state import RunRecord, StepState
+from ..orchestration.state import RunRecord, RunSummary, StepState
+from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.base import ModelClass
 from ..providers.router import ProviderRouter
@@ -418,18 +419,30 @@ def step_rows(record: RunRecord) -> list[dict[str, Any]]:
     return rows
 
 
-def run_rows(records: Iterable[RunRecord]) -> list[dict[str, Any]]:
+def run_rows(runs: Iterable[RunSummary]) -> list[dict[str, Any]]:
     return [
         {
             "run": r.run_id,
-            "workflow": r.definition.id,
+            "workflow": r.workflow_id,
             "status": r.status.value,
             "calls": r.llm_calls,
             "tokens": r.usage.total_tokens,
             "updated": r.updated_at.strftime("%Y-%m-%d %H:%M:%S"),
         }
-        for r in records
+        for r in runs
     ]
+
+
+def unreadable_notice(page: RunPage) -> str | None:
+    """What to say about stored runs that the list cannot show, or ``None``."""
+    if not page.unreadable:
+        return None
+    count = len(page.unreadable)
+    noun, verb = ("run", "is") if count == 1 else ("runs", "are")
+    return (
+        f"{count} stored {noun} cannot be read and {verb} not in the list: "
+        f"{', '.join(page.unreadable)}. The file may be damaged, or written by a newer version."
+    )
 
 
 def usage_summary(record: RunRecord) -> dict[str, Any]:

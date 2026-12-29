@@ -39,7 +39,7 @@ def run_structured(
 
     Args:
         call: Performs one completion (a provider's ``complete`` or a budgeted wrapper).
-        request: The initial request; JSON mode is forced on.
+        request: The initial request; JSON mode is forced on, with ``schema`` as its contract.
         schema: The Pydantic model the output must validate against.
         max_repairs: Corrective re-asks allowed after the first attempt (0-3).
         on_repair: Invoked before each re-ask (used to charge the run budget).
@@ -49,7 +49,8 @@ def run_structured(
     A contract made of independent items (ads, posts) refuses an answer with one item over
     a hard limit, so the model is asked to shorten it. When no repair is left, the answers
     are validated once more, newest first, and such a contract keeps the items that fit
-    and lists the ones it left out. Every other contract fails again as before.
+    and lists the ones it left out. A text whose items only repeat each other is kept as it is.
+    Every other contract fails again as before.
 
     Raises:
         OutputParsingError: if no attempt produced valid output.
@@ -57,7 +58,7 @@ def run_structured(
     if not 0 <= max_repairs <= MAX_REPAIRS_LIMIT:
         raise ValueError(f"max_repairs must be between 0 and {MAX_REPAIRS_LIMIT}.")
     agent = request.metadata.get("agent", "structured-output")
-    current = request.model_copy(update={"json_mode": True})
+    current = request.model_copy(update={"json_mode": True, "contract": schema})
     context = {**(validation_context or {}), LEAVE_OUT: False}
     responses: list[CompletionResponse] = []
     last_error: Exception | None = None

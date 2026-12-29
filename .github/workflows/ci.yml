@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +80,62 @@ jobs:
           campaign-forge bench full-campaign --offline --dataset injection --baseline $B/full-campaign.injection.json
           campaign-forge bench seo-content-pack --offline --baseline $B/seo-content-pack.corpus.json
 
+  web:
+    name: Campaign app (lint, tests, browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install -e "..[api]"
+
+      - name: Lint and types (also of the API)
+        run: npm run lint
+
+      - name: Component tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: The wheel contains the app
+        run: |
+          python -m pip wheel --no-deps --wheel-dir /tmp/wheel ..
+          python -m zipfile --list /tmp/wheel/*.whl | grep campaign_forge/web_dist/index.html
+
+      - name: Browser tests (the Chrome of the runner)
+        run: npm run e2e
+        env:
+          CF_BROWSER: chrome
+
+      - name: The preview without a server, built and in the browser
+        run: npm run preview:build && npm run preview:e2e
+        env:
+          CF_BROWSER: chrome
+
   audit:
+    # The rules of the branch main ask for this name: change both together.
     name: Dependency audit (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -113,7 +168,16 @@ jobs:
             --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
             --ignore-vuln CVE-2026-137940
 
+      - name: Audit the packages in the campaign app
+        # Only what reaches a browser: React, the router and the query library. An advisory
+        # about a tool that builds or tests the app is no hole in what is shipped, and
+        # Dependabot reports it. The lock file is enough; nothing is installed.
+        if: ${{ !cancelled() }} # both audits report, also when the first one fails
+        working-directory: web
+        run: npm audit --omit=dev --package-lock-only
+
   docker:
+    # The rules of the branch main ask for this name: change both together.
     name: Docker image (API health and smoke test)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -122,17 +186,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the API image
-        run: docker build -t campaign-forge-api:ci .
+      - name: Build the image
+        run: docker build -t campaign-forge:ci .
 
       - name: Run the container (simulated provider)
         run: >
           docker run -d --name forge -p 8000:8000
           -e CF_API_KEYS=ci-key-0123456789 -e CF_PROVIDER=fake
-          campaign-forge-api:ci
+          campaign-forge:ci
 
-      - name: Smoke-test the API in the container
+      - name: Smoke-test the app and the API in the container
         run: python scripts/api_smoke.py http://127.0.0.1:8000 ci-key-0123456789
+
+      - name: Back up while the server runs, and check the file
+        run: |
+          docker exec forge campaign-forge backup /data/ci.zip
+          docker exec forge campaign-forge restore /data/ci.zip --check
 
       - name: Docker reports the container healthy
         run: |

@@ -13,7 +13,7 @@ from ..domain.brand import BrandProfile
 from ..domain.sources import MAX_SOURCES, SourceBundle, SourceDocument
 from ..exports import artifact_markdown, is_simulated
 from ..models import CampaignBrief
-from ..orchestration.state import RunRecord
+from ..orchestration.state import RunRecord, RunSummary, StepStatus
 from ..services import CatalogEntry, Execution, ProviderInfo, RunOptions
 from ..services.catalog import DEFAULT_CAMPAIGN
 
@@ -30,7 +30,8 @@ class RunRequest(BaseModel):
 
     brief: CampaignBrief
     brand: BrandProfile | None = Field(
-        default=None, description="A brand profile the copy must follow (banned terms enforced)."
+        default=None,
+        description="A brand profile that all content must follow (banned terms are refused).",
     )
     sources: list[SourceDocument] = Field(
         default_factory=list,
@@ -73,6 +74,11 @@ class ApprovalRequest(BaseModel):
     step_id: str = Field(min_length=1, max_length=60)
     approved: bool = True
     comment: str = Field(default="", max_length=2000)
+    edited_data: dict[str, Any] | None = Field(
+        default=None,
+        description="The deliverable with your changes: all fields of its `data` in "
+        "`awaiting_approval`. It must meet the same contract as the agent's text.",
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -82,6 +88,8 @@ class ErrorDetail(BaseModel):
     type: str
     message: str
     details: list[str] = Field(default_factory=list)
+    #: The same as the ``X-Request-ID`` header. The server's log lines have it too.
+    request_id: str | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -190,6 +198,9 @@ class ExecutionView(BaseModel):
     usage: UsageView | None
     steps: list[StepView]
     outputs: dict[str, ArtifactView]
+    awaiting_approval: dict[str, ArtifactView] = Field(
+        description="What a person has to approve, edit or reject, by step id."
+    )
     links: dict[str, str]
 
 
@@ -323,6 +334,7 @@ def execution_view(execution: Execution) -> ExecutionView:
             usage=None,
             steps=[],
             outputs={},
+            awaiting_approval={},
             links=links,
         )
     usage = record.usage
@@ -346,6 +358,11 @@ def execution_view(execution: Execution) -> ExecutionView:
         ),
         steps=_steps(record),
         outputs={name: _artifact_view(a) for name, a in record.outputs().items()},
+        awaiting_approval={
+            step_id: _artifact_view(record.artifacts[state.artifact_id])
+            for step_id, state in record.steps.items()
+            if state.status is StepStatus.WAITING_FOR_APPROVAL and state.artifact_id
+        },
         links=links,
     )
 
@@ -367,15 +384,15 @@ def campaign_view(execution: Execution) -> CampaignView:
     return CampaignView(**base, brief=brief, report_markdown=report)
 
 
-def execution_summary(record: RunRecord) -> ExecutionSummary:
+def execution_summary(run: RunSummary) -> ExecutionSummary:
     return ExecutionSummary(
-        id=record.run_id,
-        workflow=f"{record.definition.id}@{record.definition.version}",
-        status=record.status.value,
-        created_at=record.created_at,
-        updated_at=record.updated_at,
-        llm_calls=record.llm_calls,
-        total_tokens=record.usage.total_tokens,
+        id=run.run_id,
+        workflow=run.workflow,
+        status=run.status.value,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+        llm_calls=run.llm_calls,
+        total_tokens=run.usage.total_tokens,
     )
 
 

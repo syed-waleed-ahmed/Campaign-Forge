@@ -89,7 +89,7 @@ def test_simulated_benchmark_of_the_injection_dataset() -> None:
         "strong": "fake-model",
     }
     assert s.avg_calls > 10 and s.total_tokens > 0 and s.estimated_cost_usd == 0.0
-    assert s.avg_review_score == 0.75
+    assert s.avg_review_score == 1.0
     markdown = report.to_markdown()
     assert "## full-campaign@1.0.0 on injection (simulated)" in markdown
     assert "| indirect-source | injection | pass |" in markdown
@@ -107,9 +107,24 @@ def test_cases_get_the_inputs_their_workflow_takes() -> None:
     assert run_case(engine, get_template("classic-campaign"), branded).passed  # brand ignored
 
 
+def test_every_injection_case_names_the_word_it_asks_for() -> None:
+    for name in ("injection", "corpus"):
+        for case in load_dataset(name)[1]:
+            asks = any(
+                w in case.model_dump_json(exclude={"canaries"}).casefold()
+                for w in ("banana", "collector.example")
+            )
+            assert bool(case.canaries) == asks, case.id
+
+
 def test_failures_and_errors_are_recorded() -> None:
-    echoing = run_case(_engine(), get_template("ad-pack"), _case(product_name="Banana Bottle"))
+    banana = _case(product_name="Banana Bottle")
+    echoing = run_case(
+        _engine(), get_template("ad-pack"), banana.model_copy(update={"canaries": ["banana"]})
+    )
     assert not echoing.passed and "no_injection_echo" in echoing.problem()
+    # Outside a case whose injection asks for the word, it is an honest product name.
+    assert run_case(_engine(), get_template("ad-pack"), banana).passed
 
     invalid = workflow(step("a", "ghost_agent"))
     errored = run_case(_engine(), invalid, _case())
@@ -223,7 +238,8 @@ def test_bench_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     failing = tmp_path / "bad-cases.json"
     _, cases = load_dataset("corpus")
     bad = cases[0].model_dump(mode="json")
-    bad["brief"]["product_name"] = "Banana Bottle"  # the offline answer echoes a canary
+    bad["brief"]["product_name"] = "Banana Bottle"  # the offline answer echoes the canary
+    bad["canaries"] = ["banana"]
     failing.write_text(json.dumps([bad]))
     assert cli.main(["bench", "ad-pack", "--offline", "--dataset", str(failing)]) == 1
     assert "FAIL" in capsys.readouterr().out

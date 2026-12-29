@@ -47,11 +47,14 @@ def make_agent(
     limits: AgentLimits | None = None,
     version: str = "1.0.0",
     feedback: bool = False,
+    draft: bool = False,
 ) -> type:
     """Build a test agent. By default it makes one model call and returns the text."""
     declared = inputs + (
         (InputSpec(name="feedback", kind=REVIEW_KIND, required=False),) if feedback else ()
     )
+    if draft:
+        declared += (InputSpec(name="previous_draft", kind=output_kind, required=False),)
 
     class _Agent:
         spec: ClassVar[AgentSpec] = AgentSpec(

@@ -47,6 +47,8 @@ SECRET_FIELDS: tuple[str, ...] = (
     "cloudflare_api_token",
     "tavily_api_key",
     "api_keys",
+    "webhook_secret",
+    "webhook_url",
 )
 
 
@@ -124,6 +126,8 @@ class Settings(BaseSettings):
     agent_overrides: dict[str, AgentRoute] = Field(default_factory=dict)
     fallback_providers: str = ""
     free_only: bool = True
+    #: Let the provider enforce the JSON Schema of an answer where it can (ADR-060).
+    strict_schema: bool = True
     #: Per-provider limit on requests in flight, e.g. {"groq": 4} on a paid tier.
     provider_concurrency: dict[str, int] = Field(default_factory=dict)
 
@@ -141,6 +145,8 @@ class Settings(BaseSettings):
     output_dir: Path = Path("outputs")
     runs_dir: Path = Path("outputs/runs")
     log_level: str = "INFO"
+    #: ``json``: one JSON object per line, for a log collector (ADR-063).
+    log_format: Literal["text", "json"] = "text"
 
     # --- Memory and persistence (ADR-031) -----------------------------------
     #: SQLite file holding brand profiles, campaign history and notes (and runs
@@ -162,8 +168,21 @@ class Settings(BaseSettings):
     #: Requests per minute per key, and run starts per minute per key.
     api_rate_limit: int = Field(default=120, ge=1, le=10_000)
     api_run_limit: int = Field(default=10, ge=1, le=1_000)
+    #: The largest request body, in bytes. Ten full sources take about 1.2 MB at most.
+    api_max_body_bytes: int = Field(default=2_000_000, ge=1_000, le=100_000_000)
     #: Background runs executing at once in one API process.
     api_max_active_runs: int = Field(default=4, ge=1, le=64)
+
+    # --- Webhook for approved texts (ADR-064) -------------------------------
+    #: Where approved texts are sent. Unset: nowhere. It is a secret, because many services
+    #: put a token into the address.
+    webhook_url: SecretStr | None = None
+    #: Signs every message: ``whsec_`` and 24 to 64 random bytes in base64.
+    webhook_secret: SecretStr | None = None
+    #: Comma-separated hosts that may be on this computer or in a private network.
+    webhook_private_hosts: str = ""
+    #: Send a text in the moment it is approved, and not only when a person asks for it.
+    webhook_on_approval: bool = False
 
     # --- Public demo: live mode (ADR-037) -----------------------------------
     #: Offer live runs on the deployment's own Groq key (the owner's). Off by
@@ -230,6 +249,11 @@ class Settings(BaseSettings):
     def api_key_values(self) -> tuple[str, ...]:
         """The keys in ``CF_API_KEYS``."""
         return _comma_list(self.secret("api_keys") or "")
+
+    @property
+    def webhook_private_host_names(self) -> tuple[str, ...]:
+        """The hosts in ``CF_WEBHOOK_PRIVATE_HOSTS``, in lower case."""
+        return _comma_list(self.webhook_private_hosts.lower())
 
     @property
     def runs_location(self) -> Path:

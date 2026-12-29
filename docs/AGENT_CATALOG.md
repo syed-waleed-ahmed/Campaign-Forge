@@ -1,6 +1,6 @@
 # Agent catalog
 
-Every agent of the library: what it returns, what it reads, and the rules it keeps. The built-in workflow templates that combine them are [below](#built-in-workflow-templates). `campaign-forge agents list` and `agents show <id>` print the same information from the code.
+Every agent of the library: what it returns, what it reads, and the rules it keeps. The built-in workflow templates that combine them are [below](#built-in-workflow-templates). `campaign-forge agents list` prints them from the code, and with `--json` everything that an agent declares.
 
 - [Principles](#principles)
 - [What an agent declares](#what-an-agent-declares)
@@ -23,16 +23,16 @@ Every agent of the library: what it returns, what it reads, and the rules it kee
 id                 snake_case, unique, stable          e.g. "ad_copy"
 name, description  catalog metadata
 version            semantic version of the agent
-prompt_version     raised on every prompt change
-category           research | strategy | content | seo | creative | analytics | quality | synthesis
+prompt_version     raised on every prompt change; a test compares the prompts
+category           research | strategy | content | seo | creative | analytics | quality | synthesis | legacy
 capabilities       tags shown in the catalog
-inputs             named artifact kinds, required or optional
+inputs             named artifact kinds, required or optional, with the fields that are read
 output_kind        artifact kind; its Pydantic model is in campaign_forge.agents.schemas
 allowed_tools      tool allowlist (default: none)
 model_class        small | standard | strong
 provider           optional preferred provider
 limits             max_tokens, max_calls, timeout_s, max_repairs
-rubric             criteria the critic scores the output with
+rubric             criteria of a good result, for the catalog
 ```
 
 The library registers its agents in `campaign_forge/agents/library/__init__.py`. Other packages use the `campaign_forge.agents` entry-point group. The engine does not change when an agent is added.
@@ -41,7 +41,7 @@ The library registers its agents in `campaign_forge/agents/library/__init__.py`.
 
 ### Research
 
-These agents search Wikipedia (or Tavily, if configured) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
+These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
 
 | Agent | Output | What it does |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | --- | --- | --- |
 | `positioning` | `strategy.positioning@1` | Positioning statement, value propositions, messaging pillars, a ladder from feature to benefit, proof points needed |
 | `marketing_strategist` | `strategy.plan@1` | Objectives, KPIs, channel mix and phases. Code turns the proposed weights into effort shares that add up to 100%. |
-| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. Saved to memory with `memory brand save --run`. |
+| `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. It works from a brief, or from the text of the brand's website. Saved to memory with `memory brand save --run`. |
 | `funnel_strategist` | `strategy.funnel@1` | Funnel stages with content, conversion points and metrics, and lead-magnet ideas |
 | `growth_strategist` | `strategy.growth@1` | A backlog of growth experiments. Code computes the ICE scores and the ranking. |
 
@@ -64,13 +64,18 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | Agent | Output | What it does |
 | --- | --- | --- |
 | `copywriter` | `content.core_copy@1` | Tagline, primary message, headlines, body copy, call to action |
-| `ad_copy` | `content.ads@1` | Ad variants per platform, for at most six channels. Code checks each platform's character limits (ADR-027). |
-| `social_media` | `content.social@1` | Posts per platform in a calendar. Code computes the weeks and the order. |
+| `ad_copy` | `content.ads@1` | Ad variants for the channels of the brief that sell ads, at most six (ADR-058). Code checks each platform's character limits (ADR-027). |
+| `social_media` | `content.social@1` | Posts for the social networks of the brief in a calendar (ADR-058). Code computes the weeks and the order. |
 | `email_marketing` | `content.email_sequence@1` | Subject, preview text, body, call to action and send day of each email |
-| `landing_page` | `content.landing_page@1` | Hero, benefits, proof, FAQ, call to action. Testimonials and statistics must be bracketed placeholders. |
+| `landing_page` | `content.landing_page@1` | Hero, benefits, proof, FAQ, call to action. The agent may write testimonials and statistics only as bracketed placeholders; a person puts the real ones there. |
 | `product_description` | `content.product_descriptions@1` | Title, short and long descriptions, bullets, SEO title and meta description within marketplace limits |
 | `repurposer` | `content.repurposed@1` | The core copy, or the user's own text, in other formats within each platform's limits |
 | `blog_writer` | `content.article@1` | A long article: one call for the outline, then one per section, so each call fits a free tier's output cap |
+| `option_writer` | `content.options@1` | 2 to 5 versions of one part of a text, such as a subject line or an ad, to choose from. Code drops the ones that say the same as the text or each other, are over a limit or off brand (ADR-061). |
+
+A person can ask every agent of this table except `blog_writer` and `option_writer`, and the art director, to change its text or one part of it (ADR-061).
+
+The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`). It answers questions about a campaign and proposes changes that the user applies (ADR-062). It is not in the library, so no workflow can use it.
 
 ### SEO
 
@@ -98,20 +103,20 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `critic` | `quality.review@1` | Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
+| `critic` | `quality.review@1` | Reads the deliverable, up to 6,000 characters; a note says when it was cut. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
-| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
-| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. Flags are not legal advice. |
+| `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
+| `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
 
 ### Synthesis
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `campaign_reporter` | `report.campaign_brief@1` | The final document. The model writes the narrative in six required sections; code adds the exact deliverables, every model assumption, and a list of what the run did not produce. |
+| `campaign_reporter` | `report.campaign_brief@1` | The final document. The model writes the narrative in six required sections; code adds the exact deliverables, the phrases in them that need proof, every model assumption, and a list of what the run did not produce. |
 
-### The 1.x pipeline
+### The classic pipeline
 
-`legacy.research`, `legacy.copywriter`, `legacy.art_director` and `legacy.manager` are the four agents of version 1. They back the `classic-campaign` template and `CampaignWorkflow`.
+`legacy.research`, `legacy.copywriter`, `legacy.art_director` and `legacy.manager` are the four agents of the `classic-campaign` template and of `CampaignWorkflow` ([ARCHITECTURE.md](ARCHITECTURE.md#the-classic-pipeline)).
 
 ## How agents work together
 
@@ -119,14 +124,14 @@ See ADR-026 and ADR-027 for the reasons.
 
 - **Digests, not full JSON.** An agent receives a compact digest of each upstream artifact, so that a request stays inside a free tier's tokens per minute.
 - **Contracts are code.** An output contract carries its own rules. A violation, such as a Google headline over 30 characters or a post outside the calendar, becomes the exact text of the repair request.
-- **One bad item does not lose the others.** If a repair does not shorten an ad, a post or a repurposed piece that is over a hard limit, the ones that fit are kept and the rest are listed with the reason (ADR-039).
-- **Brand profile.** Every content template accepts a brand. The copywriter's contract then rejects banned terms, and the critic judges the copy against the brand's voice.
+- **One bad item does not lose the others.** If a repair does not correct an ad, a post or a repurposed piece that is over a hard limit or uses a banned term, the ones that fit are kept and the rest are listed with the reason (ADR-039).
+- **Brand profile.** Every content template accepts a brand and hands it to every agent that writes or draws. The writers use its voice, their contracts reject its banned terms, the art director follows its visual style, and the critic judges against it.
 
 The planner, scheduler and state machine are parts of the engine, not agents ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Built-in workflow templates
 
-An arrow is a dependency, `||` means that the steps run in parallel, and `*` marks a step the critic reviews. `classic-campaign` takes only a brief, `content-repurpose` needs your own text, and the others accept your own sources as an option.
+An arrow is the order, `||` means that the steps do not depend on each other, and `*` marks a step the critic reviews. `full-campaign` and `competitor-report` run two steps at a time, the other templates one. `email_marketing` runs in `full-campaign` and `ecommerce-campaign` only if email is a channel of the brief. `classic-campaign` takes only a brief, `content-repurpose` needs your own text, and the others accept your own sources as an option.
 
 | Template | Steps |
 | --- | --- |
@@ -145,7 +150,7 @@ An arrow is a dependency, `||` means that the steps run in parallel, and `*` mar
 | `ecommerce-campaign` | `audience_research` -> `positioning` -> `copywriter`* -> `product_description`*, `ad_copy`, `social_media`, `email_marketing` -> `safety_reviewer` |
 | `b2b-campaign` | (`audience_research` \|\| `market_research`) -> `positioning` -> `marketing_strategist`, `copywriter`* -> `landing_page`*, `email_marketing`, `funnel_strategist` -> `safety_reviewer` |
 
-The studios of the web app (Research, Strategy, Content, SEO, Creative, Social, Analytics) are entry points that pre-select these templates (ADR-018).
+The studios of the Streamlit app (Research, Strategy, Content, SEO, Creative, Social, Analytics) are entry points that pre-select these templates (ADR-018).
 
 ## Agent names of the project brief
 

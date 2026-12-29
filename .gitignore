@@ -52,3 +52,9 @@ desktop.ini
 
 # Notebooks
 .ipynb_checkpoints/
+
+# The web app: packages, its build (served by FastAPI) and browser test output
+node_modules/
+src/campaign_forge/web_dist/
+web/test-results/
+web/playwright-report/

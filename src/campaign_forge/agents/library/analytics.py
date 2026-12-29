@@ -19,6 +19,7 @@ from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..fields import ChecklistItem, checklist_score, checklist_text
 from ..schemas import (
+    BRIEF_KIND,
     CRO_KIND,
     EXPERIMENTS_KIND,
     LANDING_KIND,
@@ -33,7 +34,7 @@ from ..schemas import (
     totals,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITH_CHANNELS,
     OPTIONAL_BRIEF,
     StructuredAgent,
     agent_output,
@@ -45,6 +46,8 @@ from .common import (
 _DATA = InputSpec(name="sources", kind=SOURCES_KIND)
 _PERFORMANCE = InputSpec(name="performance", kind=PERFORMANCE_KIND, required=False)
 _LANDING = InputSpec(name="landing", kind=LANDING_KIND)
+#: Workflows bind the brief, but the landing page already says all that the advisor needs.
+_UNREAD_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, required=False, fields=())
 _OPTIONAL_LANDING = InputSpec(name="landing", kind=LANDING_KIND, required=False)
 
 
@@ -120,11 +123,12 @@ class ExperimentDesignerAgent(StructuredAgent):
         "A/B tests with hypotheses, variants and a primary metric; code computes the sample "
         "size, and baselines are labeled assumptions unless measured.",
         category=AgentCategory.ANALYTICS,
-        inputs=(BRIEF, _PERFORMANCE, _OPTIONAL_LANDING),
+        inputs=(BRIEF_WITH_CHANNELS, _PERFORMANCE, _OPTIONAL_LANDING),
         output_kind=EXPERIMENTS_KIND,
         capabilities=("ab_testing", "experiment_design", "sample_size"),
         rubric=("on_brief", "actionability", "rigor"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[ExperimentPlan]] = ExperimentPlan
     role = (
@@ -205,7 +209,7 @@ class CroAdvisorAgent:
         "Conversion recommendations for a landing page: a checklist computed by code, plus "
         "prioritised changes.",
         category=AgentCategory.ANALYTICS,
-        inputs=(_LANDING, OPTIONAL_BRIEF),
+        inputs=(_LANDING, _UNREAD_BRIEF),
         output_kind=CRO_KIND,
         capabilities=("conversion_optimization", "landing_page_review"),
         rubric=("actionability", "accuracy"),

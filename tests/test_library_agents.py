@@ -13,7 +13,6 @@ from campaign_forge.agents.library import (
     LIBRARY_AGENTS,
     CampaignReporterAgent,
     CriticAgent,
-    rubric_score,
 )
 from campaign_forge.agents.library.common import digest
 from campaign_forge.agents.schemas import (
@@ -56,7 +55,13 @@ MULTI_STEP = (
     "safety_reviewer",
     "cro_advisor",
 )
-NEEDS_DATA = ("performance_analyst", "seo_optimizer", "safety_reviewer", "cro_advisor")
+NEEDS_DATA = (
+    "performance_analyst",
+    "seo_optimizer",
+    "safety_reviewer",
+    "cro_advisor",
+    "option_writer",  # tests/test_refine_agents.py
+)
 
 
 def _ctx(
@@ -77,7 +82,7 @@ def _inputs_for(agent_cls: type) -> dict[str, Artifact]:
         "brief": Artifact.from_model(BRIEF_KIND, BRIEF, produced_by=ProducedBy(agent_id="user"))
     }
     # Agents whose offline responder returns their artifact payload directly.
-    custom = ("critic", "fact_checker", "brand_consistency", *MULTI_STEP)
+    custom = ("critic", "fact_checker", "brand_consistency", "option_writer", *MULTI_STEP)
     by_kind = {
         cls.spec.output_kind: cls.spec.id for cls in LIBRARY_AGENTS if cls.spec.id not in custom
     }
@@ -153,7 +158,13 @@ def test_feedback_is_framed_into_the_revision_prompt() -> None:
     CopywriterAgent().run(inputs, ctx)
     prompt = fake.requests[0].messages[1].content
     assert "BEGIN UNTRUSTED DATA: reviewer feedback" in prompt
-    assert "Be specific" in prompt and "improved version" in prompt
+    assert "Be specific" in prompt and "Improve that version" in prompt
+    draft = prompt.split("BEGIN UNTRUSTED DATA: draft")[1].split("reviewer feedback")[0]
+    assert inputs["previous_draft"].data["body_copy"] in draft
+
+    del inputs["previous_draft"]  # e.g. a stored run of an earlier version
+    CopywriterAgent().run(inputs, ctx)
+    assert "Write an improved version" in fake.requests[1].messages[1].content
 
 
 # --------------------------------------------------------------------------- #
@@ -268,6 +279,7 @@ def test_one_ad_over_the_limit_does_not_lose_the_others() -> None:
     assert "headline is 31 characters; the limit is 30" in pack.left_out[0]
     assert "z" * 31 in pack.to_markdown()
     assert any("1 left out" in note for note in output.notes)
+    assert not output.complete  # so the next run of a campaign asks for the ads again
     assert len(fake.requests) == 2  # the model was asked to shorten it first
 
 
@@ -333,8 +345,8 @@ def test_the_artifact_names_the_model_whose_answer_was_kept() -> None:
 
 
 def test_left_out_lines_are_not_brand_content() -> None:
+    from campaign_forge.agents.fields import content_text
     from campaign_forge.agents.library import AdCopyAgent
-    from campaign_forge.agents.library.brand import content_text
 
     ctx, _ = _ctx(_ads_with_headlines("Cold all day", "z" * 31))
     artifact = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact
@@ -476,22 +488,7 @@ def _brief_artifact() -> Artifact:
     return Artifact.from_model(BRIEF_KIND, BRIEF, produced_by=ProducedBy(agent_id="user"))
 
 
-def test_rubric_score_mapping() -> None:
-    assert rubric_score({"a": 5, "b": 5}, ("a", "b")) == 1.0
-    assert rubric_score({"a": 1}, ("a", "b")) == 0.0  # a skipped criterion counts as 1
-    assert rubric_score({"a": 3, "b": 4}, ("a", "b")) == 0.625
-
-
-def test_critic_scores_with_rubric_and_receives_the_brief() -> None:
-    ctx, fake = _ctx(offline_responder)
-    output = CriticAgent().run({"subject": _copy_artifact(), "brief": _brief_artifact()}, ctx)
-    review = output.artifact.as_model(ReviewResult)
-    assert review.score == 0.75  # all criteria 4/5
-    assert "campaign brief" in fake.requests[0].messages[1].content
-    assert "rubric 0.75; 0 critical" in output.notes[0]
-
-
-def test_critic_caps_the_score_on_deterministic_failures() -> None:
+def test_the_critic_caps_the_score_on_deterministic_failures() -> None:
     ctx, _ = _ctx(offline_responder)
     off_brief = _copy_artifact(
         tagline="Great things",
@@ -510,13 +507,6 @@ def test_critic_caps_the_score_on_deterministic_failures() -> None:
     assert any(i.startswith("grounded") for i in review.issues)
 
 
-def test_judge_scores_must_be_in_range() -> None:
-    from campaign_forge.agents.library import JudgeVerdict
-
-    with pytest.raises(ValidationError, match="from 1 to 5"):
-        JudgeVerdict(scores={"clarity": 9})
-
-
 # --------------------------------------------------------------------------- #
 # Reporter
 # --------------------------------------------------------------------------- #
@@ -532,6 +522,7 @@ def test_reporter_appends_code_rendered_deliverables_and_assumptions() -> None:
     report = output.artifact.data
     markdown = report["markdown"]
     assert markdown.startswith("# Campaign Brief - EcoSip Bottle")
+    assert report["title"] == "Campaign Brief - EcoSip Bottle"  # and not that of a section
     for heading in (
         "## Core copy",
         "## Ads",
@@ -575,7 +566,7 @@ def test_every_library_agent_is_registered_once() -> None:
 
     registry = AgentRegistry()
     register_library_agents(registry)
-    assert len(registry) == 28
+    assert len(registry) == 29
     ids: Mapping[str, Any] = {s.id: s for s in registry.specs()}
     assert {"copywriter", "critic", "campaign_reporter"} <= set(ids)
     assert all(s.rubric for s in ids.values())

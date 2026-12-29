@@ -7,26 +7,28 @@ docs/openapi.json.
 * **Authentication.** Every ``/api/v1`` endpoint needs an ``X-API-Key`` header
   matching one of ``CF_API_KEYS``. With no keys configured, they answer 401: the
   API is closed by default. ``/health`` is open.
+  The key is checked before the body is read, and a client that sends ten wrong keys in
+  a minute has to wait (:mod:`~campaign_forge.api.gate`).
 * **Tenancy.** Each key is its own scope, so clients never see each other's runs
   or workflows.
-* **Limits.** Requests per minute and run starts per minute per key, plus a cap
-  on background runs executing at once. A limited request gets 429 (503 when the
+* **Limits.** The size of a body, requests per minute and run starts per minute per key,
+  plus a cap on background runs executing at once. A limited request gets 429 (503 when the
   server is at capacity) with ``Retry-After``.
-* **Errors.** One JSON shape: ``{"error": {"type", "message", "details"}}``.
+* **Errors.** One JSON shape: ``{"error": {"type", "message", "details", "request_id"}}``.
   Messages are redacted, and unexpected errors return a generic 500.
+* **Request ids.** Every answer has an ``X-Request-ID`` header, and the log lines of the
+  request have the same id (:mod:`~campaign_forge.api.request_log`).
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import math
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Request, Response, Security, status
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response, Security, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
@@ -39,16 +41,29 @@ from ..exceptions import (
     CampaignForgeError,
     CapacityError,
     ConfigurationError,
+    ConflictError,
+    IncompleteBriefError,
+    InvalidAddressError,
+    InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
     RunStateError,
+    RunStoreError,
+    StorageError,
+    UnclearDatesFileError,
+    UnreadableFileError,
     WorkflowValidationError,
 )
 from ..logging_config import get_logger
 from ..orchestration.definition import WorkflowDefinition
 from ..security.limits import SlidingWindowLimiter
 from ..security.redaction import redact
-from ..services import Platform
+from ..services import LoginLinks, Platform
+from .browser import BrowserAccess
+from .docs import add_docs
+from .errors import ApiError, enforce
+from .gate import API_KEY_HEADER, RequestGate, check_keys, scope_for
+from .headers import DEFAULT_HEADERS, SecurityHeaders
 from .models import (
     API_PREFIX,
     AgentDetail,
@@ -74,15 +89,18 @@ from .models import (
     workflow_detail,
     workflow_view,
 )
+from .request_log import REQUEST_ID_HEADER, RequestIds, configure_server_logs, request_id
+from .v2 import create_router
+from .web import WEB_ROOT, add_web_app
 
-API_KEY_HEADER = "X-API-Key"
 _CAPACITY_RETRY_S = 30
 _ERROR_DESCRIPTIONS = {
     400: "Bad request",
     401: "Missing or invalid API key",
     404: "Not found (including resources owned by another key)",
     409: "Conflict with the run's state",
-    422: "Invalid request or workflow definition",
+    413: "The request body is too large",
+    422: "Invalid request, edit or workflow definition",
     429: "Rate limited",
     503: "At capacity",
 }
@@ -90,61 +108,66 @@ _ERROR_DESCRIPTIONS = {
 _log = get_logger("api")
 
 
-class ApiError(Exception):
-    """An error with an HTTP status, rendered in the API's error shape."""
-
-    def __init__(
-        self,
-        status_code: int,
-        error_type: str,
-        message: str,
-        *,
-        details: list[str] | None = None,
-        headers: dict[str, str] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.error_type = error_type
-        self.message = message
-        self.details = details or []
-        self.headers = headers or {}
-
-
-def _scope_for(key: str) -> Scope:
-    """A stable, non-reversible tenant id for an API key."""
-    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-    return Scope(org_id="api", user_id=f"key-{digest}")
-
-
 def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
     if isinstance(exc, NotFoundError):
         return status.HTTP_404_NOT_FOUND, "not_found"
     if isinstance(exc, WorkflowValidationError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"
+    if isinstance(exc, InvalidEditError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_edit"
+    if isinstance(exc, IncompleteBriefError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "incomplete_brief"
+    if isinstance(exc, UnclearDatesFileError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "ambiguous_dates"
+    if isinstance(exc, UnreadableFileError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
+    if isinstance(exc, InvalidAddressError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
         return status.HTTP_400_BAD_REQUEST, "bad_request"
-    if isinstance(exc, RunStateError):
+    if isinstance(exc, (RunStateError, ConflictError)):
         return status.HTTP_409_CONFLICT, "conflict"
     if isinstance(exc, CapacityError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "at_capacity"
+    if isinstance(exc, RunStoreError):
+        return status.HTTP_500_INTERNAL_SERVER_ERROR, "unreadable_run"
+    if isinstance(exc, StorageError):
+        return status.HTTP_500_INTERNAL_SERVER_ERROR, "storage_error"
     return status.HTTP_400_BAD_REQUEST, "error"
 
 
-def create_app(settings: Settings | None = None, *, platform: Platform | None = None) -> FastAPI:
-    """Build the API. Tests pass their own ``platform``; production builds one from settings."""
-    settings = settings or Settings()
+def create_app(
+    settings: Settings | None = None,
+    *,
+    platform: Platform | None = None,
+    links: LoginLinks | None = None,
+    web_root: Path = WEB_ROOT,
+) -> FastAPI:
+    """Build the API. Tests pass their own ``platform``; production builds one from settings.
+
+    ``links`` signs the local user in without a key: only for a server that nobody else can
+    reach (``campaign-forge serve``). The web app is served if ``web_root`` has a build of it.
+
+    Raises:
+        ConfigurationError: if a key in ``CF_API_KEYS`` is too short.
+    """
+    if settings is None:  # started by uvicorn: this is the whole application
+        settings = Settings()
+        configure_server_logs(settings)
+    check_keys(settings.api_key_values)  # before the platform opens its databases
     platform = platform or Platform(settings)
     secrets = settings.secret_values()
-    scopes = {key: _scope_for(key) for key in settings.api_key_values}
+    scopes = {key: scope_for(key) for key in settings.api_key_values}
     requests = SlidingWindowLimiter(settings.api_rate_limit)
     run_starts = SlidingWindowLimiter(settings.api_run_limit)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not scopes:
+        if not scopes and links is None:
             _log.warning("CF_API_KEYS is not set: every /api/v1 endpoint will answer 401.")
+        platform.webhooks.start()
         yield
         platform.close()
 
@@ -152,10 +175,13 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         title="Campaign Forge API",
         version=__version__,
         description=(
-            "Multi-agent marketing workflows over HTTP. Send `X-API-Key` on every `/api/v1` "
-            "request. Runs execute in the background: start one, then poll its execution."
+            "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. "
+            "Runs execute in the background: start one, then poll it. `/api/v1` starts and "
+            "controls single runs. `/api/v2` keeps campaigns with the versions of their content, "
+            "and also accepts the session cookie of the web app."
         ),
         lifespan=lifespan,
+        docs_url=None,  # add_docs
         redoc_url=None,
     )
     app.state.platform = platform
@@ -167,10 +193,24 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
                     "type": exc.error_type,
                     "message": redact(exc.message, secrets),
                     "details": [redact(d, secrets) for d in exc.details],
+                    "request_id": request_id(),
                 }
             }
         )
-        return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=exc.headers)
+        headers = {REQUEST_ID_HEADER: request_id() or "", **exc.headers}
+        return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=headers)
+
+    app.add_middleware(
+        RequestGate,
+        tenants=scopes,
+        requests=requests,
+        max_body_bytes=settings.api_max_body_bytes,
+        render=render,
+        browser=BrowserAccess(platform.sessions, tenants=scopes.values(), links=links),
+    )
+    app.add_middleware(SecurityHeaders)
+    # The last one added is the outermost, so the answers of the gate have an id too.
+    app.add_middleware(RequestIds, log_requests=settings.log_format == "json")
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
@@ -179,7 +219,11 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     @app.exception_handler(CampaignForgeError)
     async def _domain_error(request: Request, exc: CampaignForgeError) -> JSONResponse:
         code, kind = _status_for(exc)
-        details = list(exc.problems) if isinstance(exc, WorkflowValidationError) else []
+        details: list[str] = []
+        if isinstance(exc, (WorkflowValidationError, InvalidEditError, IncompleteBriefError)):
+            details = list(exc.problems)
+        if isinstance(exc, UnclearDatesFileError):
+            details = [exc.example]
         headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
         return render(ApiError(code, kind, str(exc), details=details, headers=headers))
 
@@ -197,34 +241,33 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         kind = "not_found" if exc.status_code == 404 else "http_error"
         return render(ApiError(exc.status_code, kind, str(exc.detail)))
 
+    @app.exception_handler(UnicodeEncodeError)
+    @app.exception_handler(OverflowError)
+    @app.exception_handler(RecursionError)
+    async def _unusable(request: Request, exc: Exception) -> JSONResponse:
+        """JSON can say half of an emoji, a number of 30 digits, and a list in 1,000 lists."""
+        _log.warning("%s on %s %s", type(exc).__name__, request.method, request.url.path)
+        problem = "a number that is too large, half of a character, or too many lists in lists"
+        return render(ApiError(422, "invalid_request", f"The request has {problem}."))
+
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
         _log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
-        return render(ApiError(500, "internal_error", "Internal server error."))
+        failure = ApiError(500, "internal_error", "Internal server error.")
+        failure.headers.update(DEFAULT_HEADERS)  # this answer passes no middleware
+        return render(failure)
 
     api_key = APIKeyHeader(name=API_KEY_HEADER, auto_error=False)
 
-    def caller(key: str | None = Security(api_key)) -> Scope:
-        if not scopes:
-            raise ApiError(
-                401, "unauthorized", "API keys are not configured on this server (CF_API_KEYS)."
-            )
-        matched: Scope | None = None
-        for known, scope in scopes.items():  # compare against every key: constant time
-            if key is not None and hmac.compare_digest(key.encode(), known.encode()):
-                matched = scope
-        if matched is None:
-            raise ApiError(
-                401,
-                "unauthorized",
-                f"Missing or invalid {API_KEY_HEADER} header.",
-                headers={"WWW-Authenticate": API_KEY_HEADER},
-            )
-        _limit(requests, matched, "requests")
-        return matched
+    def caller(request: Request, _: str | None = Security(api_key)) -> Scope:
+        """The tenant that :class:`RequestGate` found; the header is named for the schema."""
+        tenant = getattr(request.state, "tenant", None)
+        if not isinstance(tenant, Scope):
+            raise ApiError(401, "unauthorized", f"Missing or invalid {API_KEY_HEADER} header.")
+        return tenant
 
     def run_starter(scope: Scope = Depends(caller)) -> Scope:
-        _limit(run_starts, scope, "run starts")
+        enforce(run_starts, scope.user_id, "run starts")
         return scope
 
     @app.get("/health", response_model=Health, tags=["system"])
@@ -270,7 +313,15 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         return campaign_view(platform.execution(scope, campaign_id))
 
     @v1.get("/workflows", response_model=list[WorkflowView], tags=["workflows"])
-    def list_workflows(scope: Scope = Depends(caller)) -> list[WorkflowView]:
+    def list_workflows(response: Response, scope: Scope = Depends(caller)) -> list[WorkflowView]:
+        """The built-in workflows and your own.
+
+        A workflow of yours can stop being valid, for example when a plugin is removed. It is
+        then not listed. The header `X-Invalid-Workflows` has the ids of such workflows, and
+        `GET /workflows/{id}` says what is wrong.
+        """
+        if invalid := platform.workflows.invalid(scope):
+            response.headers["X-Invalid-Workflows"] = ", ".join(invalid)
         return [workflow_view(entry) for entry in platform.list_workflows(scope)]
 
     @v1.post(
@@ -282,7 +333,10 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     def create_workflow(
         definition: WorkflowDefinition, response: Response, scope: Scope = Depends(caller)
     ) -> WorkflowDetail:
-        """Store a custom workflow for this key, validated against the agent registry."""
+        """Store a custom workflow for this key, validated against the agent registry.
+
+        One of yours with the same id is replaced.
+        """
         entry = platform.save_workflow(scope, definition)
         response.headers["Location"] = f"{API_PREFIX}/workflows/{definition.id}"
         return workflow_detail(entry)
@@ -290,6 +344,13 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     @v1.get("/workflows/{workflow_id}", response_model=WorkflowDetail, tags=["workflows"])
     def get_workflow(workflow_id: str, scope: Scope = Depends(caller)) -> WorkflowDetail:
         return workflow_detail(platform.workflow(scope, workflow_id))
+
+    @v1.delete(
+        "/workflows/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["workflows"]
+    )
+    def delete_workflow(workflow_id: str, scope: Scope = Depends(caller)) -> None:
+        """Delete a workflow of yours. Its runs stay."""
+        platform.workflows.delete(scope, workflow_id)
 
     @v1.post(
         "/workflows/{workflow_id}/run",
@@ -308,8 +369,22 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         return execution_view(platform.execution(scope, run_id))
 
     @v1.get("/executions", response_model=list[ExecutionSummary], tags=["executions"])
-    def list_executions(scope: Scope = Depends(caller)) -> list[ExecutionSummary]:
-        return [execution_summary(record) for record in platform.executions(scope)]
+    def list_executions(
+        response: Response,
+        limit: int | None = Query(default=None, ge=1, le=500, description="Default: all."),
+        offset: int = Query(default=0, ge=0, description="How many of the newest to skip."),
+        scope: Scope = Depends(caller),
+    ) -> list[ExecutionSummary]:
+        """Your runs, newest first.
+
+        The header `X-Total-Count` has the number of stored runs. `X-Unreadable-Count` is
+        there when some of them cannot be read; those are counted, but not listed.
+        """
+        page = platform.executions(scope, limit=limit, offset=offset)
+        response.headers["X-Total-Count"] = str(page.total)
+        if page.unreadable:
+            response.headers["X-Unreadable-Count"] = str(len(page.unreadable))
+        return [execution_summary(run) for run in page.runs]
 
     @v1.get("/executions/{execution_id}", response_model=ExecutionView, tags=["executions"])
     def get_execution(execution_id: str, scope: Scope = Depends(caller)) -> ExecutionView:
@@ -340,9 +415,18 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
     def approve_step(
         execution_id: str, body: ApprovalRequest, scope: Scope = Depends(run_starter)
     ) -> ExecutionView:
-        """Approve (or reject, which cancels the run) a step waiting for a human."""
+        """Approve, edit and approve, or reject (which cancels the run) a waiting step.
+
+        The deliverable is in `awaiting_approval` of the execution. An edit that breaks its
+        contract is refused with 422 `invalid_edit`, and the run keeps waiting.
+        """
         platform.approve(
-            scope, execution_id, body.step_id, approved=body.approved, comment=body.comment
+            scope,
+            execution_id,
+            body.step_id,
+            approved=body.approved,
+            comment=body.comment,
+            edited_data=body.edited_data,
         )
         return execution_view(platform.execution(scope, execution_id))
 
@@ -363,15 +447,7 @@ def create_app(settings: Settings | None = None, *, platform: Platform | None = 
         )
 
     app.include_router(v1)
+    app.include_router(create_router(platform, run_starts))
+    add_docs(app)
+    add_web_app(app, web_root)
     return app
-
-
-def _limit(limiter: SlidingWindowLimiter, scope: Scope, what: str) -> None:
-    retry = limiter.check(scope.user_id)
-    if retry is not None:
-        raise ApiError(
-            429,
-            "rate_limited",
-            f"Too many {what}: the limit is {limiter.limit} per minute.",
-            headers={"Retry-After": str(math.ceil(retry))},
-        )

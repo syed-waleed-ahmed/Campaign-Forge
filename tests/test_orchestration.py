@@ -332,9 +332,23 @@ def test_file_store_encodes_scope_and_rejects_bad_ids(tmp_path: Path) -> None:
     assert (tmp_path / "runs") in files[0].parents  # never escapes the root
     (files[0].parent / ".tmp-x.json").write_text("{}", encoding="utf-8")
     assert len(store.list_runs(weird)) == 1  # temp files ignored
-    for bad in ("../x", "a/b", "", "x" * 80):
+    for bad in ("../x", "a/b", "", "x" * 80, "run-test\n"):
         with pytest.raises(RunNotFoundError, match="Invalid run id"):
             store.load(bad, weird)
+
+
+@pytest.mark.parametrize(
+    "names", [("..", "x"), ("a", "..", "..", "x"), ("..", "runs-of-others", "x")]
+)
+def test_file_store_has_a_second_barrier_around_its_folder(
+    tmp_path: Path, names: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for root in (tmp_path / "runs", Path("runs"), Path()):
+        store = JsonFileRunStore(root)
+        with pytest.raises(RunNotFoundError, match="outside"):
+            store._inside(*names)
+        assert store._inside("a", "b") == root.absolute() / "a" / "b"
 
 
 def test_sqlite_store_is_durable_and_rejects_bad_ids(tmp_path: Path) -> None:
@@ -446,3 +460,22 @@ def test_file_store_waits_out_a_brief_windows_file_lock(
     with pytest.raises(PermissionError):
         store.save(_record())
     assert not list(tmp_path.rglob(".tmp-*"))  # the temporary file is cleaned up
+
+
+def test_a_checkpoint_can_be_read_in_the_moment_it_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses to open a file that is being replaced. A page that polls a run hit it."""
+    store = JsonFileRunStore(tmp_path)
+    store.save(_record())
+    read, refusals = Path.read_text, [1, 2]
+
+    def busy(self: Path, *args: Any, **kwargs: Any) -> str:
+        if refusals:
+            refusals.pop()
+            raise PermissionError(13, "Permission denied")
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", busy)
+    assert store.load("run-test", Scope.local()).run_id == "run-test"
+    assert refusals == []

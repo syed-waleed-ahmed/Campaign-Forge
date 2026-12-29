@@ -1,14 +1,17 @@
-# Campaign Forge API with SQLite on a named volume.
+# The campaign app and the HTTP API, with SQLite on a named volume.
 #
 #   CF_API_KEYS=change-me-0123456789 docker compose up --build
+#
+# Open http://127.0.0.1:8000 and sign in with the key, or call the API:
+#
 #   curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/status
 #
 # Provider keys (GROQ_API_KEY, ...) and other settings are read from .env when it
-# exists. Set CF_PROVIDER=fake there for a key-free, simulated API.
+# exists. Set CF_PROVIDER=fake there to try it without one: the texts are then simulated.
 services:
   api:
     build: .
-    image: campaign-forge-api
+    image: campaign-forge
     ports:
       - "127.0.0.1:8000:8000"  # local only; put a TLS proxy in front to expose it
     environment:

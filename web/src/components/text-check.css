@@ -1,0 +1,13 @@
+.messages,
+.messages ul {
+  display: grid;
+  gap: 0.625rem;
+}
+.messages ul {
+  padding: 0;
+  list-style: none;
+}
+.messages li {
+  display: grid;
+  overflow-wrap: anywhere;
+}

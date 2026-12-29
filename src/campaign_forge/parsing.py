@@ -72,7 +72,14 @@ def parse_json_object(text: str) -> dict[str, Any]:
         data = json.loads(_outermost_braces(candidate))
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON object at the top level of the model output.")
-    return data
+    written = json.dumps(data, ensure_ascii=False)
+    try:
+        written.encode("utf-8")
+        return data
+    except UnicodeEncodeError:
+        # Half of an emoji, such as \ud83d. JSON can say that, but no file can hold it.
+        whole: dict[str, Any] = json.loads(written.encode("utf-8", "replace"))
+        return whole
 
 
 def parse_prompt_lines(text: str, *, min_words: int = 4) -> list[str]:

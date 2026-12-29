@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from ...exceptions import ConfigurationError
 from ...providers.base import CompletionRequest
-from . import analytics, content, legacy, quality, research, seo, strategy
+from . import analytics, assistant, content, legacy, quality, refine, research, seo, strategy
+from .pages import OfflinePages
 from .request import Responder
 from .search import OFFLINE_COMPETITOR, OFFLINE_SEARCH_SPEC, OfflineSearch
 
@@ -23,6 +24,8 @@ RESPONDERS: dict[str, Responder] = {
     **seo.RESPONDERS,
     **analytics.RESPONDERS,
     **quality.RESPONDERS,
+    **refine.RESPONDERS,
+    **assistant.RESPONDERS,
     **legacy.RESPONDERS,
 }
 
@@ -33,13 +36,14 @@ def offline_responder(request: CompletionRequest) -> str:
     responder = RESPONDERS.get(agent)
     if responder is None:
         raise ConfigurationError(f"The offline responder has no script for agent {agent!r}.")
-    return responder(request)
+    return refine.changed(request) if refine.is_change(request) else responder(request)
 
 
 __all__ = [
     "OFFLINE_COMPETITOR",
     "OFFLINE_SEARCH_SPEC",
     "RESPONDERS",
+    "OfflinePages",
     "OfflineSearch",
     "offline_responder",
 ]
