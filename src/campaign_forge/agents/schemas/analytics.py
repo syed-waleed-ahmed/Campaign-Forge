@@ -44,9 +44,15 @@ POWER = 0.8
 
 def sample_size(baseline: float, relative_lift: float) -> int:
     """Visitors per variant to detect ``relative_lift`` over ``baseline`` (two-sided,
-    two-proportion z-test, alpha 0.05, power 0.8)."""
+    two-proportion z-test, alpha 0.05, power 0.8).
+
+    Raises:
+        ValueError: if the baseline is so small that no difference can be computed.
+    """
     p1 = baseline
-    p2 = min(p1 * (1 + relative_lift), 0.999)
+    p2 = min(p1 * (1 + relative_lift), max(0.999, (1 + p1) / 2))
+    if (p2 - p1) ** 2 == 0:
+        raise ValueError(f"a rate of {baseline} is too small to plan a test for")
     z_alpha = NormalDist().inv_cdf(1 - ALPHA / 2)
     z_beta = NormalDist().inv_cdf(POWER)
     pooled = (p1 + p2) / 2
@@ -231,6 +237,10 @@ MAX_COLUMNS = 200
 MAX_LABEL_CHARS = 120
 #: No campaign counts more than this, and the database could not store it.
 MAX_VALUE = 1e12
+#: Nothing real is smaller, except 0. A cost divided by such a number would be endless.
+MIN_VALUE = 1e-6
+#: A file with more names than this has something else in the column, such as a link or an id.
+MAX_CHANNELS = 1_000
 #: The row that exports add below the data. Counting it would double every total.
 _TOTAL_ROW_RE = re.compile(r"(?:grand )?totals?(?:\s*[:(].*)?", re.IGNORECASE)
 #: "Total - all campaigns" is such a row too, but "Total-Energies" is a name.
@@ -250,9 +260,12 @@ class _Table:
 
 
 def _read_columns(
-    text: str, notation: Sequence[tuple[int, str]], known: Mapping[str, Sequence[str]]
+    text: str,
+    notation: Sequence[tuple[int, str]],
+    known: Mapping[str, Sequence[str]],
+    max_rows: int | None = None,
 ) -> _Table:
-    separator, table = read_table(text)
+    separator, table = read_table(text, max_rows)
     if not table:
         raise ValueError("performance CSV has no data rows")
     if len(table[0]) > MAX_COLUMNS:
@@ -345,6 +358,8 @@ def _measures(record: dict[str, str], mark: str, without: Collection[str] = ()) 
             value = parse(record[field], mark)
             if value > MAX_VALUE:
                 raise ValueError(f"{record[field]!r} is too large")
+            if 0 < value < MIN_VALUE:
+                raise ValueError(f"{record[field]!r} is too small")
         except ValueError as exc:
             raise ValueError(f"{field}: {exc}") from exc
         is_count = field in ("impressions", "clicks", "conversions")
@@ -372,7 +387,9 @@ class PerformanceTable:
     skipped: tuple[SkippedRow, ...]
 
 
-def read_dated_performance(text: str, *, day_first: bool | None = None) -> PerformanceTable:
+def read_dated_performance(
+    text: str, *, day_first: bool | None = None, max_rows: int | None = None
+) -> PerformanceTable:
     """The rows of a campaign's CSV, each for one day and channel.
 
     It is as exact as :func:`parse_performance_csv`, but a file may have fewer columns, and a
@@ -382,12 +399,15 @@ def read_dated_performance(text: str, *, day_first: bool | None = None) -> Perfo
     Args:
         text: the whole file.
         day_first: how to read ``03/04/2026``, if the file does not show it by itself.
+        max_rows: how many rows the file may have.
 
     Raises:
+        TooManyRowsError: if it has more.
         UnclearDatesError: if the file does not show it and ``day_first`` is ``None``.
-        ValueError: if a needed column is missing, or the file mixes two notations.
+        ValueError: if a needed column is missing, the file mixes two notations, or nearly
+            every row has a channel of its own.
     """
-    table = _read_columns(text, (), {**_COLUMNS, **_DATED_COLUMNS})
+    table = _read_columns(text, (), {**_COLUMNS, **_DATED_COLUMNS}, max_rows)
     if "day" not in table.columns:
         raise ValueError(f'the file has no column "date" (or "day"). {_RENAME}')
     if "name" not in table.columns:
@@ -414,13 +434,21 @@ def read_dated_performance(text: str, *, day_first: bool | None = None) -> Perfo
             skipped.append(SkippedRow(number, _TOTAL_REASON if total else clip(str(exc), 200)))
     total_rows = _total_rows([(row.channel, row.impressions, row.clicks) for _, row in rows])
     skipped += [SkippedRow(rows[n][0], _TOTAL_REASON) for n in total_rows]
+    headers = [clip(_one_line(header), MAX_LABEL_CHARS) for header in table.headers]
+    channels = len({row.channel.casefold() for _, row in rows})
+    if channels > MAX_CHANNELS:
+        raise ValueError(
+            f'the column "{headers[table.columns["name"]]}" has {channels:,} different names; '
+            f"the limit is {MAX_CHANNELS:,}. Give the column with the channel the heading "
+            '"channel"'
+        )
     used = set(table.columns.values())
     return PerformanceTable(
         columns={
-            "channel" if field == "name" else field: table.headers[index]
+            "channel" if field == "name" else field: headers[index]
             for field, index in table.columns.items()
         },
-        unused=tuple(h for i, h in enumerate(table.headers) if i not in used and h),
+        unused=tuple(h for i, h in enumerate(headers) if i not in used and h),
         rows=tuple(row for n, (_, row) in enumerate(rows) if n not in total_rows),
         skipped=tuple(sorted(skipped, key=lambda row: row.number)),
     )
@@ -450,9 +478,14 @@ def _dated_row(record: dict[str, str], mark: str, day_first: bool) -> Performanc
     )
 
 
+def _one_line(cell: str) -> str:
+    """A text from the file without line breaks and without characters that nobody sees."""
+    return " ".join("".join(c if c.isprintable() else " " for c in cell).split())
+
+
 def _label(cell: str, field: str) -> str:
-    """A name from the file on one line, without characters that nobody sees."""
-    text = " ".join("".join(c if c.isprintable() else " " for c in cell).split())
+    """A name from the file."""
+    text = _one_line(cell)
     if len(text) > MAX_LABEL_CHARS:
         raise ValueError(f"{field}: longer than {MAX_LABEL_CHARS} characters")
     return text

@@ -1,5 +1,7 @@
 """A load test of one server with much data, for about a minute. Not a part of CI.
 
+``load_pages.py`` measures each page of a very large campaign, and two servers on one file.
+
     python scripts/load_test.py [--seconds 40] [--campaigns 1000] [--readers 8]
 
 It makes a temporary folder with a full account (1,000 campaigns is the limit), starts the
@@ -29,7 +31,7 @@ import tempfile
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -116,7 +118,7 @@ def served(folder: Path) -> Iterator[str]:
         "CF_API_RATE_LIMIT": "10000",
         "CF_API_RUN_LIMIT": "1000",
     }
-    log = (folder / "server.log").open("w", encoding="utf-8")
+    log = (folder / "server.log").open("a", encoding="utf-8")
     server = subprocess.Popen(
         [sys.executable, "-m", "campaign_forge.api", "--port", str(port)],
         cwd=folder,  # so that no .env file is read
@@ -202,7 +204,7 @@ class Measured:
         if answer.status_code >= 400:
             self.errors.append(f"{what}: {answer.status_code} {answer.text[:200]}")
             return None
-        return answer.json()
+        return answer.json() if "json" in answer.headers["content-type"] else answer.content
 
 
 def read(client: Measured, rounds: int) -> None:
@@ -256,10 +258,16 @@ def write(client: Measured, campaign: str) -> None:
         client.ask("save a text", "POST", f"{path}/content/{item['id']}/versions", json=edit)
 
 
-def phase(name: str, base: str, seconds: float, workers: list[Callable[[Measured], None]]) -> int:
-    """Runs every worker again and again at the same time. Returns the number of errors."""
+def phase(
+    name: str, bases: Sequence[str], seconds: float, workers: list[Callable[[Measured], None]]
+) -> int:
+    """Runs every worker again and again at the same time. Returns the number of errors.
+
+    With two servers in ``bases``, the workers take turns: one asks the first, the next the
+    second.
+    """
     end = time.monotonic() + seconds
-    clients = [Measured(base) for _ in workers]
+    clients = [Measured(bases[n % len(bases)]) for n in range(len(workers))]
     for client in clients:  # all of them together stay under the highest limit of a key
         client.pause = len(clients) / 150
 
@@ -318,13 +326,13 @@ def main() -> int:
             used = [campaign["id"] for campaign in json.loads(listed.text)["campaigns"]]
             readers = [lambda client: read(client, 20)] * args.readers
             writers = [lambda client, own=own: write(client, own) for own in used]
-            errors = phase("Quiet", base, 5, readers[:1])
+            errors = phase("Quiet", [base], 5, readers[:1])
             with second_process(folder, 0) as times:
-                errors += phase("Load", base, args.seconds, [*readers, *writers])
+                errors += phase("Load", [base], args.seconds, [*readers, *writers])
                 report({"other process: note": list(times)})
             with second_process(folder, 1.0):
                 workers = [readers[0], lambda client: save(client, used[0])]
-                errors += phase("Long write elsewhere", base, 10, workers)
+                errors += phase("Long write elsewhere", [base], 10, workers)
         log = (folder / "server.log").read_text(encoding="utf-8", errors="replace").splitlines()
         for line in [line for line in log if "WARNING" in line or "ERROR" in line][:20]:
             print(f"  server: {line}")
