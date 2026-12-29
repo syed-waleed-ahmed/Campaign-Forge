@@ -1,13 +1,13 @@
 # Benchmarks
 
-This page lists **measured results only**: runs with a real model, and [checks by code](#checks-by-code). Each entry for a run records:
+This page lists **measured results only**: runs with a real model, [checks by code](#checks-by-code) and the [speed of the server](#speed-of-the-server). Each entry for a run records:
 - the date;
 - the provider;
 - the models that answered;
 - the dataset and cases;
 - what was measured.
 
-Simulated runs (the offline responder) are **not benchmarks**. They check the workflows' contracts and are used as regression baselines in CI (`src/campaign_forge/evaluation/baselines/`). They never appear here.
+Simulated runs (the offline responder) are **not benchmarks**. They check the workflows' contracts and are used as regression baselines in CI (`src/campaign_forge/evaluation/baselines/`). They never appear here, except to make work for the server when its speed is measured.
 
 To produce an entry:
 
@@ -84,6 +84,51 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051). The question about invented facts got a clearer wording afterwards, because one review counted a missing price as an invented one.
 
 **The run with the writers** is one run with one model. The other writers read the core copy, so the four texts of a product are not independent. The words that are counted were chosen after the run; `python evals/measure_writers.py --read docs/benchmarks/2026-12-29-writers-gemini-live.json` counts again and shows each place. With the rule, the texts still had smaller inventions: "in seconds", "before our current stock runs out". A model that listed inventions in these texts missed "leak-proof" in all four of the bottle, so its list is not used as a number.
+
+## Speed of the server
+
+These numbers say how long the server takes, not how long a model writes: the answers come from the offline demo. All were measured on one desktop computer with Windows that was also busy with other work, so only a difference of a factor means something.
+
+**Many people at once** (`scripts/load_test.py`). An account with 1,000 campaigns of 9 texts each: 8 clients read while 2 generate and save, and a second process writes into the same database. Each number is the worst of three runs, for `92bef18` and `ba44194`, both on 2026-12-29. No request failed.
+
+| Request | Quiet, median / 95%, `92bef18` | `ba44194` | Under load, median / 95% / slowest, `92bef18` | `ba44194` |
+| --- | --- | --- | --- | --- |
+| List of 50 campaigns out of 1,000 | 8 / 10 ms | 10 / 13 ms | 16 / 66 / 184 ms | 18 / 74 / 480 ms |
+| One campaign with its texts | 3 / 4 ms | 4 / 6 ms | 8 / 54 / 236 ms | 11 / 89 / 511 ms |
+| One text | 4 / 5 ms | 5 / 7 ms | 7 / 53 / 161 ms | 10 / 81 / 255 ms |
+| Save a text | | | 26 / 181 / 569 ms | 22 / 133 / 332 ms |
+| Start a run | | | 86 / 337 / 717 ms | 86 / 369 / 821 ms |
+| Answers per second, at least | | | 109 | 102 |
+
+Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 95 ms (36 ms in `92bef18`), but one save waited for 10 seconds (9 in `92bef18`).
+
+**One very large campaign** (`scripts/load_pages.py`), measured on 2026-12-29 with `b5302a9`: a text in 500 versions, which is the limit, and five imported years of results, together 91,250 rows. One client asks for one page after the other.
+
+| Page | Account with 300 campaigns, median / 95% | With 1,000 |
+| --- | --- | --- |
+| List, first 50 campaigns (what the app asks for) | 11 / 22 ms | 9 / 14 ms |
+| List, all campaigns in pages of 100 | 49 / 55 ms | 142 / 220 ms |
+| The campaign; its calendar; the first page of its history; each at most | 5 / 6 ms | 4 / 5 ms |
+| List of the 500 versions | 13 / 99 ms | 11 / 84 ms |
+| Launch check | 10 / 15 ms | 9 / 10 ms |
+| Results | 706 / 792 ms | 659 / 731 ms |
+| Two texts compared | 185 / 203 ms | 178 / 200 ms |
+| A file of 18,250 rows: check it / save it / delete it, median | 907 / 2,010 / 766 ms | 810 / 1,844 / 769 ms |
+| A question to the assistant, until the demo has answered | 877 / 1,029 ms | 870 / 1,012 ms |
+
+- **Results** grow with the imported rows. With one year instead of five they took 125 ms. The question to the assistant takes this long for the same reason: it is told the totals. At the limit of an import file (20,000 rows) times the limit of imports (50), the page would take several seconds; that was not measured.
+- **Following runs.** The app has no open connections to the server: a page that follows a run asks every 2 seconds. With 8 such pages, 2 people who generate and save, and one who reads, a page got its answer in 9 ms (95%: 20 ms, slowest 33 ms).
+- **Two servers on one file**, each with 3 readers and one person who generates and saves: no request failed, a list of 50 took 11 ms (95%: 79 ms, slowest 695 ms), and a save of a text 9 ms (95%: 262 ms, slowest 662 ms).
+
+**The first page in the browser.** Time from the address to the heading "Campaigns" with an empty cache, median of 7, in Edge, on 2026-12-29 with the app of `f6c9604` (520 kB of JavaScript):
+
+| Files of the app | Sent | Desktop computer | Slowed down to a phone (processor 4 times slower, 1.6 Mbit/s, 150 ms) |
+| --- | --- | --- | --- |
+| As before, not compressed | 588 kB | 168 ms | 3.7 s |
+| **Compressed** (as it is now) | 205 kB | 162 ms | 2.1 s |
+| Compressed, and each page in a file of its own | 161 kB | 138 ms | 1.7 s |
+
+The app stays one file. Splitting it would save 0.02 seconds on a computer, once for each version, and every page would then need another request when it is opened first. It would also stop working in an open tab after the server was updated, because the files of the old version are gone.
 
 ## What the numbers do and do not show
 

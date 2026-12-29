@@ -225,19 +225,14 @@ Logs go to stderr, and secrets are redacted in all of them, also in tracebacks a
 
 ## Load
 
-One process with SQLite is meant for a person or a small team. `scripts/load_test.py` measures what that means on your machine: it fills an account with 1,000 campaigns (the limit) of 9 texts each, and reads with 8 clients while runs write, people save, and a second process writes into the same database.
+One process with SQLite is meant for a person or a small team. On a desktop computer that was also busy with other work:
 
-Measured on 2026-12-29 on a desktop computer with Windows that was also busy with other work. The test ran three times, and each number is the worst of the three. No request failed.
+- 8 people who read, 2 who write and generate, and a second program that writes into the same database get at least 102 answers per second, from an account with 1,000 campaigns (the limit). Half of the lists of 50 campaigns come within 18 ms, and 95% within 74 ms.
+- Reading does not wait for a write. A save that gets no turn within about 10 seconds fails with a message that says so.
+- Two servers can share one database file on the same computer. Each has its own limits for requests and runs.
+- The page of the results gets slower with the rows that were imported: about 0.7 seconds for 90,000 rows. For a year of five channels and ten texts (18,250 rows) it is about an eighth of a second.
 
-| Request | Quiet, median / 95% | Under load, median / 95% / slowest |
-|---|---|---|
-| List of 50 campaigns out of 1,000 | 8 / 10 ms | 16 / 66 / 184 ms |
-| One campaign with its texts | 3 / 4 ms | 8 / 54 / 236 ms |
-| One text | 4 / 5 ms | 7 / 53 / 161 ms |
-| Save a text | | 26 / 181 / 569 ms |
-| Start a run | | 86 / 337 / 717 ms |
-
-Under load the server answered at least 109 requests per second. Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 36 ms, but one save waited for 9 seconds. A save that gets no turn within about 10 seconds fails with a message that says so.
+[BENCHMARKS.md](BENCHMARKS.md#speed-of-the-server) has all numbers. `scripts/load_test.py` and `scripts/load_pages.py` measure the same on your machine.
 
 ## Secrets checklist
 
