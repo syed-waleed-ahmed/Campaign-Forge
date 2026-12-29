@@ -57,6 +57,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
+| 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 
 ---
 
