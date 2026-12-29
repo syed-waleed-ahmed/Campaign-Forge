@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The texts of a campaign could be listed in a different order from one campaign to the next, and so could the posts and emails of one day in the calendar and its file. Posts and emails are written at the same time, and the one that was ready first came first. The order is now always that of the campaign type.
+
 ## [2.2.1] - 2026-12-29
 
 ### Fixed

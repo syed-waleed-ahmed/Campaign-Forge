@@ -820,10 +820,12 @@ class CampaignService:
         brand = self._brand(scope, campaign)
         review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
+        places = _places(campaign.workflow)
         content = [
             self._content(campaign, brand, item, version, version.number, review, briefs)
             for item, version in self._store.items(scope, campaign_id)
         ]
+        content.sort(key=lambda text: places.get(text.item.name, len(places)))
         return CampaignView(campaign, run, tuple(content), brand, review)
 
     def content(
@@ -1025,6 +1027,16 @@ def planned_status(state: StepState) -> PlannedStatus:
     if state.skip_reason is None:
         return "runs"
     return _SKIPPED_AS[state.skip_reason]
+
+
+def _places(workflow: str) -> dict[str, int]:
+    """Where each text of a campaign type is listed: in the order of the type's outputs.
+
+    The order in which they were saved says nothing. Steps that run at the same time finish in
+    any order, and a look at a run that is going on saves what is ready.
+    """
+    template = BUILTIN_TEMPLATES.get(workflow)
+    return {name: place for place, name in enumerate(template.build().outputs if template else ())}
 
 
 def _texts_of(record: RunRecord) -> list[Output]:

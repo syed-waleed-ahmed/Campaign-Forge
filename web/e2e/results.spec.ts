@@ -159,7 +159,7 @@ test("the calendar lists every post and email, and the files can be downloaded",
   const entries = await readFile(await (await saving).path(), "utf8");
   expect(entries).toContain("DTSTART;VALUE=DATE:20270104");
   expect(entries).toContain("SUMMARY:Not approved: ");
-  await page.getByRole("listitem").filter({ hasText: "Email 1" }).getByRole("link").last().click();
+  await page.getByRole("listitem").filter({ hasText: "Email 1" }).last().getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Email 1" })).toBeVisible();
 
   await page.getByRole("link", { name: "Content", exact: true }).click();
