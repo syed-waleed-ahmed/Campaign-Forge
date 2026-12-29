@@ -1277,7 +1277,7 @@ export interface components {
         /** ColumnInfo */
         ColumnInfo: {
             /** Field */
-            field: string;
+            field: ("day" | "channel" | "tag") | ("impressions" | "clicks" | "conversions" | "spend" | "revenue");
             /**
              * Header
              * @description The heading in the file.

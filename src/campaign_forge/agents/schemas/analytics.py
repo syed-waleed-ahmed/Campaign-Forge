@@ -192,10 +192,33 @@ _COLUMNS = {
     "clicks": ("clicks", "link clicks"),
     "conversions": ("conversions", "purchases", "leads", "signups", "key events"),
     "spend": ("spend", "cost", "amount spent"),
-    "revenue": ("revenue", "sales", "conversion value", "conv. value"),
+    "revenue": (
+        "revenue",
+        "sales",
+        "conversion value",
+        "conv. value",
+        "purchases conversion value",
+        "purchase revenue",
+        "total revenue",
+    ),
 }
-#: Columns that only an import into a campaign reads.
+#: Columns that an import into a campaign reads in addition. A file of one campaign names the
+#: campaign in every row, so for the channel it comes last.
 _DATED_COLUMNS = {
+    "name": (
+        "channel",
+        "platform",
+        "publisher platform",
+        "utm_source",
+        "source",
+        "session source",
+        "session source / medium",
+        "session default channel group",
+        "campaign type",
+        "campaign",
+        "campaign name",
+        "name",
+    ),
     "day": ("date", "day"),
     "tag": ("utm_content", "content", "ad content", "session manual ad content"),
 }
@@ -340,7 +363,7 @@ class SkippedRow:
 class PerformanceTable:
     """A dated performance CSV as it was understood."""
 
-    #: The header in the file of each field that was found.
+    #: The header in the file of ``day``, ``channel``, ``tag`` and the measures it has.
     columns: dict[str, str]
     #: The headers that nothing was read from.
     unused: tuple[str, ...]
@@ -365,9 +388,9 @@ def read_dated_performance(text: str, *, day_first: bool | None = None) -> Perfo
     """
     table = _read_columns(text, (), {**_COLUMNS, **_DATED_COLUMNS})
     if "day" not in table.columns:
-        raise ValueError('the file has no column "date" (or "day")')
+        raise ValueError(f'the file has no column "date" (or "day"). {_RENAME}')
     if "name" not in table.columns:
-        raise ValueError('the file has no column "channel"')
+        raise ValueError(f'the file has no column "channel" (or "platform"). {_RENAME}')
     if not any(field in table.columns for field in MEASURES):
         raise ValueError(f"the file has none of the columns {', '.join(MEASURES)}")
     try:
@@ -392,13 +415,17 @@ def read_dated_performance(text: str, *, day_first: bool | None = None) -> Perfo
     skipped += [SkippedRow(rows[n][0], _TOTAL_REASON) for n in total_rows]
     used = set(table.columns.values())
     return PerformanceTable(
-        columns={field: table.headers[index] for field, index in table.columns.items()},
+        columns={
+            "channel" if field == "name" else field: table.headers[index]
+            for field, index in table.columns.items()
+        },
         unused=tuple(h for i, h in enumerate(table.headers) if i not in used and h),
         rows=tuple(row for n, (_, row) in enumerate(rows) if n not in total_rows),
         skipped=tuple(sorted(skipped, key=lambda row: row.number)),
     )
 
 
+_RENAME = "If the column has another name, change its heading"
 _TOTAL_REASON = "a total. The rows above it are counted already"
 
 

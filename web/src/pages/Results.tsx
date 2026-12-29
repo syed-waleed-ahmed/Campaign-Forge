@@ -37,8 +37,22 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
     setSaid(what);
     top.current?.focus();
   };
-  const { imports, channels, total, days, texts, tests } = results;
-  const hasData = imports.length > 0;
+  const { texts, tests } = results;
+  const hasData = results.imports.length > 0;
+  const files = (
+    <Part title={hasData ? "Imported files" : "Import a file"}>
+      {hasData && <Imports campaign={campaign} results={results} onDeleted={changed} />}
+      <ImportForm campaign={campaign} onSaved={changed} />
+    </Part>
+  );
+  const links = (
+    <Part
+      title="Links for your texts"
+      about="A link that carries the channel, the campaign, the text and its version in utm tags. Web analytics reads them, and so does the import."
+    >
+      <TaggedLinks campaign={campaign} />
+    </Part>
+  );
   return (
     <div className="results">
       <section aria-labelledby="results">
@@ -50,21 +64,8 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         </p>
         {hasData ? <Channels results={results} /> : <WhatToImport />}
       </section>
-      {hasData && (
-        <>
-          <MetricsTable
-            label="Results by channel"
-            first="Channel"
-            rows={channels.map((row) => ({ key: row.name, name: row.name, metrics: row }))}
-            total={channels.length > 1 ? total : null}
-          />
-          <p className="hint">
-            A dash means that nobody measured it, or that it would be a division by zero. Money is in
-            the currency of your files.
-          </p>
-          {days.length > 1 && <DaysChart days={days} />}
-        </>
-      )}
+      {!hasData && files}
+      {!hasData && links}
       <Part title="Targets" about="What you want to reach with this campaign as a whole.">
         <Targets campaign={campaign} targets={results.targets} />
       </Part>
@@ -94,16 +95,8 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
           <TestSizes tests={tests} />
         </Part>
       )}
-      <Part title={hasData ? "Imported files" : "Import a file"}>
-        {hasData && <Imports campaign={campaign} results={results} onDeleted={changed} />}
-        <ImportForm campaign={campaign} onSaved={changed} />
-      </Part>
-      <Part
-        title="Links for your texts"
-        about="A link that carries the channel, the campaign, the text and its version in utm tags. Web analytics reads them, and so does the import."
-      >
-        <TaggedLinks campaign={campaign} />
-      </Part>
+      {hasData && files}
+      {hasData && links}
     </div>
   );
 }
@@ -120,15 +113,30 @@ function Part({ title, about, children }: { title: string; about?: string; child
 }
 
 function Channels({ results }: { results: ResultsData }) {
-  const days = results.days;
+  const { channels, days, total } = results;
   const first = days[0]?.name;
   const last = days[days.length - 1]?.name;
   return (
-    <p>
-      {first && last && `${daysText(first, last)}, `}
-      from {count(results.imports.length, "imported file")}. Only these numbers count here; nothing is
-      estimated.
-    </p>
+    <>
+      <p>
+        {first && last && `${daysText(first, last)}, `}
+        from {count(results.imports.length, "imported file")}. Only these numbers count here; nothing
+        is estimated.
+      </p>
+      <MetricsTable
+        label="Results by channel"
+        first="Channel"
+        rows={channels.map((row) => ({ key: row.name, name: row.name, metrics: row }))}
+        total={channels.length > 1 ? total : null}
+      />
+      <p className="hint">
+        A dash means that your files do not say it, or that it would be a division by zero.
+        {channels.length > 1 &&
+          " A total needs the number of every channel: write 0 in the file where there was none."}{" "}
+        Money is in the currency of your files.
+      </p>
+      {days.length > 1 && <DaysChart days={days} />}
+    </>
   );
 }
 

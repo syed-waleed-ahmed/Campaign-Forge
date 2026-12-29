@@ -4,7 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign, Session } from "../api/client";
-import type { Calendar, Links, Metrics, Preview, Results, TextComparison } from "../api/results";
+import type {
+  Calendar,
+  Links,
+  Metrics,
+  Preview,
+  Results,
+  TextComparison,
+  TextResult,
+} from "../api/results";
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
 
@@ -302,10 +310,38 @@ it("does not name a winner before there is enough data", async () => {
   expect(screen.getByText(/each text needs 21,109 impressions/)).toBeTruthy();
   expect(screen.getByText(/20 clicks of 1,000 impressions/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Smallest difference that matters"), "50%");
-  expect(await screen.findByText("Facebook ad 2, version 1 did better")).toBeTruthy();
+  expect(await screen.findByText("Facebook ad 2, version 1 has the higher click rate")).toBeTruthy();
+  expect(screen.queryByText(/different channels/)).toBeNull();
   expect(screen.getByText(/in less than 0.1% of cases/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Second"), "ads-1-v1");
   expect(screen.getByText("Choose two different texts.")).toBeTruthy();
+});
+
+it("compares texts of one channel first, and warns about two channels", async () => {
+  const email = { ...text(1, 9), tag: "email-1-v1", kind: "email" as const, channel: "Email" };
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, texts: [email, ...FULL.texts] }];
+  const user = open("results");
+  const first = await screen.findByLabelText<HTMLSelectElement>("First");
+  expect(first.value).toBe("ads-1-v1");
+  expect(screen.getByLabelText<HTMLSelectElement>("Second").value).toBe("ads-2-v1");
+  const side = (shown: TextResult) => ({ text: shown, hits: 9, base: 1000, share: 0.009 });
+  answers[
+    "GET /campaigns/cmp-1/results/compare?first=email-1-v1&second=ads-2-v1&rate=click&lift=0.2"
+  ] = [
+    200,
+    {
+      rate: "click",
+      lift: 0.2,
+      first: side(email),
+      second: side({ ...email, ...FULL.texts[1] }),
+      needed: 100,
+      state: "no_difference",
+      p_value: 0.9,
+    },
+  ];
+  await user.selectOptions(first, "email-1-v1");
+  expect(await screen.findByText("No clear difference")).toBeTruthy();
+  expect(screen.getByText(/They ran in different channels/)).toBeTruthy();
 });
 
 it("makes links and copies them", async () => {

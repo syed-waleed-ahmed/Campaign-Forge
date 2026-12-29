@@ -57,7 +57,7 @@ class MetricsInfo(BaseModel):
 
 
 class ColumnInfo(BaseModel):
-    field: str
+    field: Literal["day", "channel", "tag"] | Measure
     header: str = Field(description="The heading in the file.")
 
 
@@ -157,7 +157,10 @@ class TextComparisonInfo(BaseModel):
 
 def _preview_info(preview: Preview) -> PreviewInfo:
     return PreviewInfo(
-        columns=[ColumnInfo(field=k, header=v) for k, v in preview.columns.items()],
+        columns=[
+            ColumnInfo.model_validate({"field": field, "header": header})
+            for field, header in preview.columns.items()
+        ],
         missing=list(preview.missing),
         unused=list(preview.unused),
         rows=preview.rows,

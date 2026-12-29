@@ -88,16 +88,18 @@ def test_an_unclear_file_is_read_as_the_user_says_and_a_clear_one_as_it_is() -> 
 # --------------------------------------------------------------------------- #
 def test_an_export_of_an_ad_platform_is_read() -> None:
     text = (
-        "Day;Campaign name;Channel;Impr.;Clicks (all);Link clicks;Amount spent (EUR);utm_content\n"
-        "31.12.2026;Winter;Instagram;1.200;80;60;12,50;ads-1-v2\n"
-        "01.01.2027;Winter;Instagram;900;50;40;9,90;\n"
+        "Day;Campaign name;Channel;Impr.;Clicks (all);Link clicks;Amount spent (EUR);"
+        "utm_content;Purchases conversion value\n"
+        "31.12.2026;Winter;Instagram;1.200;80;60;12,50;ads-1-v2;1.740,00\n"
+        "01.01.2027;Winter;Instagram;900;50;40;9,90;;0\n"
     )
     table = read_dated_performance(text)
     assert table.columns == {
-        "name": "Channel",
+        "channel": "Channel",
         "impressions": "Impr.",
         "clicks": "Link clicks",
         "spend": "Amount spent (EUR)",
+        "revenue": "Purchases conversion value",
         "day": "Day",
         "tag": "utm_content",
     }
@@ -105,9 +107,26 @@ def test_an_export_of_an_ad_platform_is_read() -> None:
     first, second = table.rows
     assert (first.day, second.day) == (date(2026, 12, 31), date(2027, 1, 1))
     assert (first.impressions, first.clicks, first.spend, first.tag) == (1200, 60, 12.5, "ads-1-v2")
-    # The file has no such columns, so there is no number and not a 0.
-    assert first.conversions is None and first.revenue is None
+    assert (first.revenue, second.revenue) == (1740, 0)
+    # The file has no such column, so there is no number and not a 0.
+    assert first.conversions is None
     assert table.skipped == ()
+
+
+@pytest.mark.parametrize(
+    ("headings", "channel"),
+    [
+        ("Campaign name,Platform", "Platform"),
+        ("Campaign,Campaign type", "Campaign type"),
+        ("Campaign,Session source / medium", "Session source / medium"),
+        ("Campaign,Colour", "Campaign"),
+    ],
+)
+def test_the_channel_is_not_the_name_of_the_campaign_if_there_is_a_better_column(
+    headings: str, channel: str
+) -> None:
+    table = read_dated_performance(f"Day,{headings},Clicks\n2026-12-31,a,b,1\n")
+    assert table.columns["channel"] == channel
 
 
 def test_an_empty_cell_is_not_zero() -> None:

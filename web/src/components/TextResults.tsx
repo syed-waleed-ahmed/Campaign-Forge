@@ -47,6 +47,15 @@ export function TextResults({ campaign, texts }: { campaign: Campaign; texts: Te
   );
 }
 
+/** Two texts of one channel if there are such: only then is the text what differs. */
+function firstPair(texts: TextResult[]): [string, string] {
+  for (const text of texts) {
+    const other = texts.find(({ tag, channel }) => tag !== text.tag && channel === text.channel);
+    if (other) return [text.tag, other.tag];
+  }
+  return [texts[0]?.tag ?? "", texts[1]?.tag ?? ""];
+}
+
 function CompareTexts({ campaign, texts }: { campaign: Campaign; texts: TextResult[] }) {
   const id = useId();
   const tags = texts.map((text) => text.tag);
@@ -54,8 +63,9 @@ function CompareTexts({ campaign, texts }: { campaign: Campaign; texts: TextResu
   const [rate, setRate] = useState<Rate>("click");
   const [lift, setLift] = useState(0.2);
   // An import can be deleted, and a text with it.
-  const first = tags.includes(chosen[0]) ? chosen[0] : (tags[0] ?? "");
-  const second = tags.includes(chosen[1]) ? chosen[1] : (tags[1] ?? "");
+  const [start, next] = firstPair(texts);
+  const first = tags.includes(chosen[0]) ? chosen[0] : start;
+  const second = tags.includes(chosen[1]) ? chosen[1] : next;
   const same = first === second;
   const comparison = useTextComparison(campaign.id, { first, second, rate, lift }, !same);
 
@@ -144,8 +154,12 @@ function Verdict({ comparison }: { comparison: TextComparison }) {
           {comparison.p_value < 0.001
             ? "Chance alone gives such a difference in less than 0.1% of cases."
             : `Chance alone gives such a difference in ${share(Number(comparison.p_value.toFixed(3)))} of cases.`}{" "}
-          The channel decides who sees which text, so other reasons are possible too.
+          {first.text.channel === second.text.channel &&
+            "The channel decides who sees which text, so other reasons are possible too."}
         </p>
+      )}
+      {first.text.channel !== second.text.channel && (
+        <p>They ran in different channels. That alone can make the difference.</p>
       )}
     </Notice>
   );
@@ -155,8 +169,9 @@ const TITLES: Record<TextComparison["state"], (comparison: TextComparison) => st
   no_data: () => "These numbers cannot be compared",
   not_enough: () => "Not enough data yet",
   no_difference: () => "No clear difference",
-  first: ({ first }) => `${nameOf(first.text)} did better`,
-  second: ({ second }) => `${nameOf(second.text)} did better`,
+  first: ({ first, rate }) => `${nameOf(first.text)} has the higher ${RATES[rate].label.toLowerCase()}`,
+  second: ({ second, rate }) =>
+    `${nameOf(second.text)} has the higher ${RATES[rate].label.toLowerCase()}`,
 };
 
 export function TestSizes({ tests }: { tests: TestPlan[] }) {

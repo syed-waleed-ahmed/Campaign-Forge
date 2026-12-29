@@ -132,13 +132,18 @@ function readAs(example: string, dayFirst: boolean): string {
   return dayText(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`);
 }
 
-const FIELDS: Record<string, string> = {
-  day: "Day",
-  channel: "Channel",
-  tag: "Text",
-};
-const fieldName = (field: string) =>
-  FIELDS[field] ?? METRICS[field as keyof typeof METRICS].label;
+function fieldName(field: Preview["columns"][number]["field"]): string {
+  switch (field) {
+    case "day":
+      return "Day";
+    case "channel":
+      return "Channel";
+    case "tag":
+      return "Text";
+    default:
+      return METRICS[field].label;
+  }
+}
 
 function Check({
   name,

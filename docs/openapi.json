@@ -7135,7 +7135,26 @@
       "ColumnInfo": {
         "properties": {
           "field": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "channel",
+                  "tag"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "impressions",
+                  "clicks",
+                  "conversions",
+                  "spend",
+                  "revenue"
+                ]
+              }
+            ],
             "title": "Field"
           },
           "header": {

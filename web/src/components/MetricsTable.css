@@ -1,4 +1,6 @@
 .wide {
+  /* What only screen readers read must stay inside too, or it makes the page wider. */
+  position: relative;
   overflow-x: auto;
 }
 .metrics {
