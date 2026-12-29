@@ -37,16 +37,30 @@ export function stepMark({ status, taken_from }: Pick<RunStep, "status" | "taken
   return stepState(status);
 }
 
-/** "3 of 5 steps", what became of the others, and how many an earlier run had done. */
-export function progress({ steps }: Pick<RunDetail, "steps">): string {
-  const own = steps.filter((step) => !step.taken_from);
-  const taken = steps.length - own.length;
-  const number = (status: string) => own.filter((step) => step.status === status).length;
-  return [
-    ...(own.length > 0 ? [`${number("succeeded")} of ${count(own.length, "step")}`] : []),
-    ...rest(number("failed"), number("skipped")),
-    ...(taken > 0 ? [`${taken} taken over`] : []),
-  ].join(", ");
+/** The groups of steps in the order they are named. Any other state comes after them. */
+const GROUPS = ["done", "failed", "waiting for approval", "running", "to do", "taken over", "skipped"];
+
+/**
+ * "6 steps done, 4 taken over, 1 skipped": every step of the table, with the word of its row.
+ * While the run executes, "2 of 6 steps done" counts against the steps that it does itself.
+ */
+export function progress({ steps, running }: Pick<RunDetail, "steps" | "running">): string {
+  const groups = new Map(GROUPS.map((label) => [label, 0]));
+  for (const step of steps) {
+    const { label } = stepMark(step);
+    groups.set(label, (groups.get(label) ?? 0) + 1);
+  }
+  const number = (label: string) => groups.get(label) ?? 0;
+  const own = steps.length - number("taken over") - number("skipped");
+  const parts: string[] = [];
+  if (running && own > 0) {
+    parts.push(`${number("done")} of ${count(own, "step")} done`);
+    for (const label of ["done", "running", "to do"]) groups.delete(label);
+  }
+  for (const [label, found] of groups) {
+    if (found > 0) parts.push(`${parts.length > 0 ? found : count(found, "step")} ${label}`);
+  }
+  return parts.join(", ");
 }
 
 export function rest(failed: number, skipped: number): string[] {

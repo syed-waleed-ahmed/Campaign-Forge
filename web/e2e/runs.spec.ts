@@ -85,7 +85,7 @@ test("a run that waits is edited, approved and finishes", async ({ page }) => {
   await page.getByLabel("Comment (optional)").fill("Shorter");
   await page.getByRole("button", { name: "Approve with your changes" }).click();
 
-  await expect(page.getByText(/^Completed: 4 of 4 steps/)).toBeVisible();
+  await expect(page.getByText("Completed: 4 steps done")).toBeVisible();
   await check(page);
   await page.getByRole("link", { name: "Positioning", exact: true }).click();
   await expect(page.getByRole("article")).toContainText("For people who refill, not rebuy.");
@@ -165,7 +165,7 @@ test("a run and the strategy name the run that a step was taken over from", asyn
   await expect(page.getByText("Last run completed")).toBeVisible();
 
   await page.getByRole("link", { name: "Details of this run" }).click();
-  await expect(page.getByText(/^Completed: 2 of 2 steps, 2 taken over/)).toBeVisible();
+  await expect(page.getByText("Completed: 2 steps done, 2 taken over")).toBeVisible();
   const second = page.url();
   await check(page);
   await page.getByRole("link", { name: "Audience research" }).click();
@@ -175,7 +175,7 @@ test("a run and the strategy name the run that a step was taken over from", asyn
   await expect(page.getByText(/^Found out in the run of/)).toBeVisible();
   await check(page);
   await page.getByRole("link", { name: /^run of/ }).first().click();
-  await expect(page.getByText(/^Completed: 4 of 4 steps/)).toBeVisible();
+  await expect(page.getByText("Completed: 4 steps done")).toBeVisible();
   expect(page.url()).not.toBe(second);
 });
 

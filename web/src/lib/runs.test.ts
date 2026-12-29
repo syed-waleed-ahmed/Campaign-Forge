@@ -61,11 +61,21 @@ it("does not call a run interrupted that another program may execute", () => {
 it("counts what an earlier run did apart from the work of this one", () => {
   const taken = { ...STEP, taken_from: { id: "run-1", started_at: null } };
   expect(stepMark(taken)).toEqual({ label: "taken over", mark: "done" });
-  const open = { ...STEP, status: "pending" };
-  const skipped = { ...STEP, status: "skipped" };
-  expect(progress({ steps: [STEP, open, skipped] })).toBe("1 of 3 steps, 1 skipped");
-  expect(progress({ steps: [taken, taken, STEP, open] })).toBe("1 of 2 steps, 2 taken over");
-  expect(progress({ steps: [taken] })).toBe("1 taken over");
+  const as = (status: string): RunStep => ({ ...STEP, status });
+  const [open, active, skipped] = [as("pending"), as("running"), as("skipped")];
+  const [failed, stopped, waiting] = [as("failed"), as("interrupted"), as("waiting_for_approval")];
+  const said = (running: boolean, ...steps: RunStep[]) => progress({ running, steps });
+  // The numbers add up to the rows of the table.
+  expect(said(false, STEP, STEP, taken, skipped)).toBe("2 steps done, 1 taken over, 1 skipped");
+  expect(said(false, taken, taken)).toBe("2 steps taken over");
+  expect(said(false, waiting, open, STEP)).toBe("1 step done, 1 waiting for approval, 1 to do");
+  expect(said(false, failed, stopped)).toBe("1 step failed, 1 interrupted");
+  // While it executes, against the steps that this run does itself.
+  expect(said(true, taken, taken, STEP, active, open, skipped)).toBe(
+    "1 of 3 steps done, 2 taken over, 1 skipped",
+  );
+  expect(said(true, STEP, failed, active)).toBe("1 of 3 steps done, 1 failed");
+  expect(said(true, taken)).toBe("1 step taken over");
 });
 
 it("counts claims by what they rest on", () => {

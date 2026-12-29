@@ -189,7 +189,7 @@ it("says which steps an earlier run did, and links to it", async () => {
     "GET /runs/run-1": [200, { ...RUN, status: "completed", steps: [taken, own] }],
     "GET /runs/run-1/steps/positioning": [200, { ...DETAIL, can_decide: false, step: taken }],
   });
-  await screen.findByText("Completed: 1 of 1 step, 1 taken over");
+  await screen.findByText("Completed: 1 step done, 1 taken over");
   const row = screen.getByRole("row", { name: /^Brand strategist/ });
   expect(within(row).getByText("taken over")).toBeTruthy();
   expect(row.textContent).toContain("with your edits, from the run of");
