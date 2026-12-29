@@ -15,6 +15,15 @@ updates:
   # line, so every image build already gets the newest patch release, and a new
   # Python minor is a deliberate upgrade made together with CI's python-version.
 
+  # The campaign app has exact versions in its lock file. A major version gets a PR of its own.
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: monthly
+    groups:
+      web:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
