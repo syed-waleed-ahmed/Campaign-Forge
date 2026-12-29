@@ -21,8 +21,9 @@ _CONTROLS = ("\t", "\r", "\n")
 #: A formula in the middle of a cell. Excel separates cells with semicolons where the comma is
 #: the decimal mark, so there it cuts a text such as "Nice; =1+1" in two. Signs that begin a
 #: list, a hashtag or an amount are left alone: only ``=`` and a call of another program count.
+#: Looked for once in each row of semicolons and spaces, which can be long.
 _INNER_FORMULA_RE = re.compile(
-    r"([;\t\r\n]\s*)(?=[=\uff1d]\s*[\w\"'(+\-@$\[{]|[+\-@\uff0b\uff0d\uff20][^;\t\r\n]*\w\|\S)"
+    r"(?<![;\s])(?=\s*[;\t\r\n])([;\s]++)(?=[=\uff1d]\s*[\w\"'(+\-@$\[{]|[+\-@\uff0b\uff0d\uff20][^;\t\r\n]*\w\|\S)"
 )
 #: RFC 5545: a longer line is folded.
 _LINE_OCTETS = 75

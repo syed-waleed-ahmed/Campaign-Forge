@@ -27,7 +27,8 @@ _FIELD = re.compile(rf"(?:{_BRACES}|{_BRACKETS})")
 _FIELD_IN_A_SCRIPT = re.compile(_BRACES)
 _NEVER_MEANT = re.compile(
     r"\b(?:TBD|TBC|TODO|FIXME|XX+)\b|(?i:\blorem\sipsum\b)"
-    r"|(?i:(?:https?://)?(?:[\w-]+\.)*example\.(?:com|org|net)\b(?:/\S*)?)"
+    r"|(?i:(?:(?:https?://|(?<![\w.-]))(?:(?!example\.(?:com|org|net)\b)[\w-]++\.)*+)?"
+    r"example\.(?:com|org|net)\b(?:/\S*)?)"
     r"|(?i:(?:https?://)?(?:www\.)?your-?(?:company|domain|website|site|brand|store|shop|link)"
     r"\.[a-z]{2,}\b)"
     r"|(?i:\binsert\s(?:\w+\s){1,3}here\b)"

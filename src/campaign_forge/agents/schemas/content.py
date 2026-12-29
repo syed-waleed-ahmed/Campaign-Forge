@@ -207,12 +207,11 @@ class SocialPost(BaseModel):
     @classmethod
     def _normalise_hashtags(cls, value: Any) -> list[str]:
         items = value.split() if isinstance(value, str) else list(value or [])
-        tags: list[str] = []
+        tags: dict[str, str] = {}
         for item in items:
-            tag = _HASHTAG_RE.sub("", str(item))
-            if tag and f"#{tag}".casefold() not in {t.casefold() for t in tags}:
-                tags.append(f"#{tag}")
-        return tags
+            if tag := _HASHTAG_RE.sub("", str(item)):
+                tags.setdefault(tag.casefold(), f"#{tag}")
+        return list(tags.values())
 
 
 #: A calendar with fewer posts than this is refused, also when others were left out.

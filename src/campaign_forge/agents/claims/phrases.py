@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+#: A number with its separators. It does not start inside of another one: a long row of digits
+#: and points would be read again from each of them.
+DIGITS = r"(?<!\d[.,])\d[\d.,]*+"
 #: A sum of money with its sign or name, such as ``$40`` or ``40 euro``.
-MONEY = r"(?:[$\u20ac\u00a3]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$\u20ac\u00a3]|euros?|dollars?|pounds?))"
+MONEY = rf"(?:[$\u20ac\u00a3]\s?\d[\d.,]*|{DIGITS}\s?(?:[$\u20ac\u00a3]|euros?|dollars?|pounds?))"
 
 
 def any_of(phrases: Iterable[str]) -> re.Pattern[str]:

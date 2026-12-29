@@ -226,7 +226,7 @@ class Article(BaseModel):
     title: PageTitle
     meta_description: MetaDescription
     target_keyword: str | None = None
-    sections: list[ArticleSection] = Field(min_length=1)
+    sections: list[ArticleSection] = Field(min_length=1, max_length=100)
     word_count: int = 0
 
     @model_validator(mode="after")

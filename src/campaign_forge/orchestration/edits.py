@@ -20,6 +20,9 @@ from ..exceptions import EditProblem, InvalidEditError
 
 #: Values that code took from the brief. They stay as they were.
 _FROM_THE_BRIEF = ("budget",)
+#: Characters of a whole deliverable. The longest that its contract allows has 110,000, and an
+#: article has no limit of its own.
+MAX_CHARS = 200_000
 
 
 def edited_artifact(
@@ -34,6 +37,7 @@ def edited_artifact(
     Raises:
         InvalidEditError: with every problem found.
     """
+    check_size(data)
     model = MODELS_BY_KIND.get(original.kind)
     claims: tuple[Claim, ...] = original.claims
     if model is None:
@@ -65,6 +69,26 @@ def edited_artifact(
         produced_by=ProducedBy(agent_id=A_PERSON, agent_version="edit"),
         language=original.language,
     )
+
+
+def check_size(data: Mapping[str, Any]) -> None:
+    """
+    Raises:
+        InvalidEditError: if ``data`` is too long to be looked at.
+    """
+    size = 0
+    parts: list[Any] = [data]
+    while parts:
+        part = parts.pop()
+        size += len(part) if isinstance(part, str) else 1
+        if isinstance(part, Mapping):
+            parts += part.values()
+        elif isinstance(part, (list, tuple)):
+            parts += part
+        if size > MAX_CHARS:
+            raise InvalidEditError(
+                [EditProblem("", f"The text is longer than {MAX_CHARS:,} characters.")]
+            )
 
 
 def _with_brief_of(original: Artifact, data: Mapping[str, Any]) -> dict[str, Any]:

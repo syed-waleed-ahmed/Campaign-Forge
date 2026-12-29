@@ -65,7 +65,7 @@ from ..exports import CampaignExport, ExportedText
 from ..memory.base import StoredBrand
 from ..models import slugify
 from ..orchestration.definition import WorkflowDefinition
-from ..orchestration.edits import edited_artifact
+from ..orchestration.edits import check_size, edited_artifact
 from ..orchestration.engine import new_run_id
 from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
@@ -922,6 +922,10 @@ class CampaignService:
         """The notes on ``data`` and what :meth:`edit` would refuse. Nothing is stored."""
         content = self.content(scope, campaign_id, item_id)
         problems: tuple[EditProblem, ...] = ()
+        try:
+            check_size(data)
+        except InvalidEditError as exc:
+            return TextCheck((), (), exc.fields)
         try:
             edited_artifact(content.version.artifact, data)
         except InvalidEditError as exc:

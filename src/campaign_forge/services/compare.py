@@ -8,6 +8,7 @@ to another day must not show every email as rewritten.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -16,6 +17,13 @@ from typing import Any, Literal
 from ..agents.fields import COMPUTED_FIELDS
 
 _WORD_RE = re.compile(r"\S+\s*|\s+")
+#: A pair of equal words in two texts is a step of the comparison. Ordinary texts have a few
+#: steps for each word. One that repeats a word 10,000 times has 100 million, and would keep
+#: the server busy for half a minute.
+_STEPS_PER_WORD = 50
+_FREE_STEPS = 20_000
+#: What to do with the words ``a:b`` of the old and ``c:d`` of the new text.
+Opcode = tuple[str, int, int, int, int]
 
 
 @dataclass(frozen=True)
@@ -113,8 +121,7 @@ def _common(old: Any, new: Any) -> int:
 def _segments(old: str, new: str) -> tuple[Segment, ...]:
     before, after = _WORD_RE.findall(old), _WORD_RE.findall(new)
     segments: list[Segment] = []
-    matcher = SequenceMatcher(None, before, after, autojunk=False)
-    for op, a, b, c, d in matcher.get_opcodes():
+    for op, a, b, c, d in opcodes(before, after):
         if op == "equal":
             segments.append(Segment("same", "".join(before[a:b])))
             continue
@@ -123,3 +130,30 @@ def _segments(old: str, new: str) -> tuple[Segment, ...]:
         if d > c:
             segments.append(Segment("added", "".join(after[c:d])))
     return tuple(segments)
+
+
+def opcodes(old: Sequence[str], new: Sequence[str]) -> Sequence[Opcode]:
+    """What became of which words. In a text that repeats the same words again and again, all
+    between the first and the last difference counts as rewritten."""
+    if _is_quick(old, new):
+        return SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+    shorter = min(len(old), len(new))
+    start = next((n for n in range(shorter) if old[n] != new[n]), shorter)
+    same = next((n for n in range(shorter - start) if old[-1 - n] != new[-1 - n]), shorter - start)
+    a, b, c, d = start, len(old) - same, start, len(new) - same
+    op = "insert" if a == b else "delete" if c == d else "replace"
+    middle: Sequence[Opcode] = [(op, a, b, c, d)]
+    if _is_quick(old[a:b], new[c:d]):
+        found = SequenceMatcher(None, old[a:b], new[c:d], autojunk=False).get_opcodes()
+        middle = [(op, a + i, a + j, c + k, c + m) for op, i, j, k, m in found]
+    return [
+        *([("equal", 0, a, 0, c)] if start else []),
+        *middle,
+        *([("equal", b, len(old), d, len(new))] if same else []),
+    ]
+
+
+def _is_quick(old: Sequence[str], new: Sequence[str]) -> bool:
+    there = Counter(old)
+    steps = sum(count * there[word] for word, count in Counter(new).items())
+    return steps <= _FREE_STEPS + _STEPS_PER_WORD * (len(old) + len(new))

@@ -359,6 +359,7 @@ BODIES: dict[str, dict[str, Any]] = {
     "RestoreRequest": {"base_version": 1},
     "RunRequest": {"brief": BRIEF},
     "StatusRequest": {"status": "active", "revision": 1},
+    "SuggestionAnswer": {"term": "quick", "decision": "reject"},
     "TargetRequest": {"value": 1},
     "campaign_forge__api__v2__launch__ApproveRequest": {"version": 1},
     "campaign_forge__api__v2__runs__ApproveRequest": {},

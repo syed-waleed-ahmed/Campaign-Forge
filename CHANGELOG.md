@@ -49,7 +49,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A full campaign for a product with a name of more than 103 characters failed at its last step, after all of its model calls. The title of the document is now shortened. The offline demo failed at the first text for such a name.
 - The name of the product, the tone and the channels stand in the task of a prompt, outside of the frame around the brief. There they could bring line breaks, hidden characters and imitated frame markers. They are now one line without them. Ordinary briefs give the same prompts as before.
 - Requests with a number of 30 digits, half of an emoji, or lists nested a thousand deep were answered with an internal error (500). They are now refused as not valid (422). A campaign could name a revision of its audience that does not exist, and a list of campaigns with very long names, sorted by name, ended with an error after the first page.
-- The search for a campaign also finds names that have hidden characters in them, such as the direction marks of a copied text.
 
 ### Changed
 
