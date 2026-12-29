@@ -127,6 +127,11 @@ jobs:
         env:
           CF_BROWSER: chrome
 
+      - name: The preview without a server, built and in the browser
+        run: npm run preview:build && npm run preview:e2e
+        env:
+          CF_BROWSER: chrome
+
   audit:
     name: Dependency audit (pip-audit)
     runs-on: ubuntu-latest
