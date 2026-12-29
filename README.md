@@ -400,7 +400,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 
 ### Campaign app
 
-Create a campaign, approve its plan, edit the emails, compare versions and export. It needs a build, once, with Node.js 22.22 or newer:
+Create a campaign, approve its plan, edit the emails or ask for a change of a text, compare versions and export. An assistant answers questions about the campaign and proposes changes that you apply. It needs a build, once, with Node.js 22.22 or newer:
 
 ```bash
 cd web && npm ci && npm run build && cd ..

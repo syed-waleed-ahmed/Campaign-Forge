@@ -33,7 +33,7 @@ const EMPTY: BriefDraft = {
   tone: "",
   channels: [],
 };
-const LABELS: Record<keyof BriefDraft, string> = {
+export const LABELS: Record<keyof BriefDraft, string> = {
   product_name: "Product name",
   product_description: "Product description",
   target_audience: "Audience",
@@ -42,7 +42,7 @@ const LABELS: Record<keyof BriefDraft, string> = {
   channels: "Channels",
 };
 const UNNAMED = "Untitled campaign";
-const SAVE = ["save-brief"];
+export const SAVE = ["save-brief"];
 
 export function Brief() {
   const campaign = useOutletContext<Campaign | null>();
@@ -112,6 +112,12 @@ function BriefForm({
     },
   });
   const { state, change, flush } = useAutosave(save.mutateAsync);
+
+  // The assistant changed the brief, as the user asked. With nothing unsaved here, show it.
+  useEffect(() => {
+    const behind = saved && base.current && saved.revision > base.current.revision;
+    if (behind && state.status === "saved" && fits(form)) restart();
+  }, [saved, state.status, form, restart]);
 
   const update = (part: Partial<NewCampaign>) => {
     const next = { ...form, ...part };

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
-import { count, moment, runLabel, runMark, stepState } from "../lib/text";
+import { count, duration, moment, runLabel, runMark, stepState } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 const ORIGINS = {
@@ -184,10 +184,4 @@ function Reason({ run }: { run: Run }) {
       </p>
     </Notice>
   );
-}
-
-function duration(seconds: number): string {
-  if (seconds < 90) return count(Math.ceil(seconds), "second");
-  if (seconds < 5400) return count(Math.ceil(seconds / 60), "minute");
-  return count(Math.ceil(seconds / 3600), "hour");
 }

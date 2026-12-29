@@ -12,9 +12,12 @@ export type ContentSummary = Schemas["ContentSummary"];
 export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
+export type Assistant = Schemas["AssistantInfo"];
 export type OptionsOffer = Schemas["OptionsInfo"];
 export type Plan = Schemas["PlanInfo"];
+export type Proposal = Schemas["ProposalInfo"];
 export type Refinable = Schemas["RefineInfo"];
+export type Turn = Schemas["TurnInfo"];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
@@ -130,4 +133,21 @@ export const api = {
     request<Content>("POST", `${content(campaign, item)}/options/${options}/pick`, { body }),
   dismissOptions: (campaign: string, item: string, options: string) =>
     request<undefined>("POST", `${content(campaign, item)}/options/${options}/dismiss`),
+  assistant: (campaign: string) => request<Assistant>("GET", `/campaigns/${campaign}/assistant`),
+  ask: (campaign: string, question: string, about: string | null) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/messages`, {
+      body: { question, about },
+    }),
+  askAgain: (campaign: string) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/retry`),
+  stopAnswer: (campaign: string) =>
+    request<Assistant>("POST", `/campaigns/${campaign}/assistant/stop`),
+  forgetConversation: (campaign: string) =>
+    request<undefined>("DELETE", `/campaigns/${campaign}/assistant`),
+  applyProposal: (campaign: string, proposal: string, revision: number) =>
+    request<Campaign>("POST", `/campaigns/${campaign}/assistant/proposals/${proposal}/apply`, {
+      body: { revision },
+    }),
+  dismissProposal: (campaign: string, proposal: string) =>
+    request<undefined>("POST", `/campaigns/${campaign}/assistant/proposals/${proposal}/dismiss`),
 };

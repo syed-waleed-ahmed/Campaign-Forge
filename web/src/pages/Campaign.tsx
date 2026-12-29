@@ -1,6 +1,8 @@
+import { useRef, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
 import { useCampaign } from "../api/queries";
+import { Assistant } from "../components/assistant/Assistant";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 
 /** The id in the address of a campaign that is not saved yet. */
@@ -12,6 +14,9 @@ export function CampaignFrame() {
   const isNew = id === NEW;
   const query = useCampaign(id, !isNew);
   const campaign = query.data ?? null;
+  const [asking, setAsking] = useState(false);
+  const [question, setQuestion] = useState("");
+  const opener = useRef<HTMLButtonElement>(null);
 
   if (!isNew && !campaign) {
     if (query.isPending) return <Loading what="the campaign" />;
@@ -37,7 +42,20 @@ export function CampaignFrame() {
   // One tree for a new and a saved campaign: the form must survive its first save.
   return (
     <>
-      <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+      <div className="heading campaign-title">
+        <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+        {campaign && (
+          <button
+            ref={opener}
+            type="button"
+            aria-expanded={asking}
+            aria-controls={asking ? "assistant" : undefined}
+            onClick={() => setAsking(!asking)}
+          >
+            Assistant
+          </button>
+        )}
+      </div>
       <nav className="tabs" aria-label="Campaign">
         <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
         {campaign && <NavLink to={`/campaigns/${id}/plan`}>Plan</NavLink>}
@@ -51,6 +69,17 @@ export function CampaignFrame() {
         </Notice>
       )}
       <Outlet context={campaign} />
+      {campaign && asking && (
+        <Assistant
+          campaign={campaign}
+          question={question}
+          onQuestion={setQuestion}
+          onClose={() => {
+            setAsking(false);
+            opener.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

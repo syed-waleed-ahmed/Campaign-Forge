@@ -53,6 +53,7 @@ export const keys = {
     run?.id,
     run?.status,
   ],
+  assistant: (id: string) => ["campaign", id, "assistant"],
   comparison: (id: string, item: string, old: number, newer: number) => [
     "comparison",
     id,
@@ -145,5 +146,14 @@ export function useRefinable(campaign: string, item: string, newest: number, run
     queryKey: keys.refinable(campaign, item, newest, run),
     queryFn: () => api.refinable(campaign, item),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useAssistant(campaign: string) {
+  return useQuery({
+    queryKey: keys.assistant(campaign),
+    queryFn: () => api.assistant(campaign),
+    refetchInterval: (query) =>
+      query.state.data?.turns.at(-1)?.state === "working" ? POLL_MS : false,
   });
 }

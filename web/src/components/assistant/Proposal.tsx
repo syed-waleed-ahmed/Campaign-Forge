@@ -1,0 +1,146 @@
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useId, useRef } from "react";
+import { Link } from "react-router";
+import { type Campaign, type Proposal, api } from "../../api/client";
+import { keys, useStoreCampaign } from "../../api/queries";
+import { capital, count, fieldLabel, list, words } from "../../lib/text";
+import { LABELS, SAVE } from "../../pages/Brief";
+import { Problem, State } from "../ui";
+
+/** A change that the assistant suggests, with exactly what it would do. */
+export function ProposalCard({ campaign, proposal }: { campaign: Campaign; proposal: Proposal }) {
+  const client = useQueryClient();
+  const store = useStoreCampaign();
+  const heading = useId();
+  const card = useRef<HTMLElement>(null);
+  // What is being typed into the brief is saved first, or one of the two would be lost.
+  const typing = useIsMutating({ mutationKey: SAVE }) > 0;
+  const refresh = () => client.invalidateQueries({ queryKey: keys.campaign(campaign.id) });
+  const apply = useMutation({
+    mutationFn: () => api.applyProposal(campaign.id, proposal.id, campaign.revision),
+    onSuccess: async (updated) => {
+      store(updated);
+      await refresh();
+    },
+    // It may have been refused because something changed: then the page is behind.
+    onError: refresh,
+  });
+  const dismiss = useMutation({
+    mutationFn: () => api.dismissProposal(campaign.id, proposal.id),
+    onSettled: refresh,
+  });
+  const busy = apply.isPending || dismiss.isPending;
+  const open = proposal.state === "open";
+
+  // The buttons are gone after the decision. The focus stays at the card.
+  useEffect(() => {
+    if (!open && document.activeElement === document.body) card.current?.focus();
+  }, [open]);
+
+  const { title, body, result } = describe(campaign, proposal);
+  return (
+    <section ref={card} className="proposal" aria-labelledby={heading} tabIndex={-1}>
+      <h4 id={heading}>{title}</h4>
+      {body}
+      {open && proposal.outdated && <p className="caution">Out of date. {proposal.outdated}</p>}
+      {apply.error && <Problem title="It was not applied" error={apply.error} />}
+      {dismiss.error && <Problem title="It was not dismissed" error={dismiss.error} />}
+      {open ? (
+        <div className="actions">
+          {!proposal.outdated && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || typing}
+              onClick={() => apply.mutate()}
+            >
+              Apply
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => dismiss.mutate()}>
+            Dismiss
+          </button>
+          {proposal.expected_calls > 0 && (
+            <span className="hint">{count(proposal.expected_calls, "model call")}</span>
+          )}
+        </div>
+      ) : (
+        <p>
+          <State mark={proposal.state === "applied" ? "done" : "skipped"}>
+            {proposal.state === "applied" ? <>Applied. {result}</> : "Dismissed"}
+          </State>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function describe(
+  campaign: Campaign,
+  { change }: Proposal,
+): { title: string; body: ReactNode; result: ReactNode } {
+  // Read here and not above: the brief's page imports the frame that this panel is in.
+  const labels: Partial<Record<string, string>> = LABELS;
+  switch (change.kind) {
+    case "change_brief":
+      return {
+        title: "Change the brief",
+        body: (
+          <dl>
+            {change.changes.map(({ field, old, new: next }) => (
+              <div key={field}>
+                <dt>{labels[field] ?? capital(words(field))}</dt>
+                <dd>
+                  <span className="sub">Old</span> <Value value={old} as="del" />
+                </dd>
+                <dd>
+                  <span className="sub">New</span> <Value value={next} as="ins" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ),
+        result: <Link to={`/campaigns/${campaign.id}/brief`}>See the brief</Link>,
+      };
+    case "refine_text": {
+      const text = change.title ?? "a text that is gone";
+      return {
+        title: `Change ${text}${change.part && `: ${fieldLabel(change.part)}`}`,
+        body: (
+          <>
+            <p>
+              The writer gets this request: <q>{change.instruction}</q>
+            </p>
+            <p>The result is a new version.</p>
+          </>
+        ),
+        result: (
+          <>
+            The run was started.{" "}
+            {change.title && (
+              <Link to={`/campaigns/${campaign.id}/content/${change.content_id}`}>
+                See the text
+              </Link>
+            )}
+          </>
+        ),
+      };
+    }
+    case "generate_text":
+      return {
+        title: "Write from the brief",
+        body: <p>A new version of: {list(change.writes)}.</p>,
+        result: (
+          <>
+            The run was started.{" "}
+            <Link to={`/campaigns/${campaign.id}/content`}>See the texts</Link>
+          </>
+        ),
+      };
+  }
+}
+
+function Value({ value, as: Mark }: { value: string | string[]; as: "del" | "ins" }) {
+  const text = typeof value === "string" ? value : value.join(", ");
+  return text ? <Mark>{text}</Mark> : <span className="sub">(empty)</span>;
+}
