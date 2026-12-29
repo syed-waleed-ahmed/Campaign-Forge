@@ -24,7 +24,7 @@ from ..storage.learning import (
     phrase_hash,
 )
 from .brand_link import BrandLink
-from .campaigns import title_of
+from .campaigns import TITLES
 from .kept import Kept, compare_words, corrections
 from .phrases import MIN_TEXTS, Edited, Suggestion, phrase_of, suggestions
 
@@ -205,7 +205,7 @@ class LearningService:
             verdict = outcome.generated.verdict
             if verdict is not None and self._judges_today(verdict):
                 kind = outcome.history.kind
-                _count(critic.setdefault(kind, CriticRow(kind, title_of(kind))), verdict, kept)
+                _count(critic.setdefault(kind, CriticRow(kind, TITLES[kind])), verdict, kept)
         return LearningReport(
             tuple(sorted(writing.values(), key=_newest_prompt_first)),
             tuple(sorted(critic.values(), key=lambda row: row.title)),
@@ -228,7 +228,7 @@ class LearningService:
             if kept is None or outcome.approved is None:
                 continue
             campaign = campaigns[outcome.history.campaign_id]
-            titles[outcome.history.item_id] = (campaign.name, title_of(outcome.history.kind))
+            titles[outcome.history.item_id] = (campaign.name, TITLES[outcome.history.kind])
             texts.append(
                 Edited(
                     campaign_id=campaign.id,

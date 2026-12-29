@@ -99,6 +99,30 @@ def test_missing_model_for_non_global_provider_is_a_clear_error() -> None:
         router.resolve("a", provider_preference="cloudflare")
 
 
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        {"provider": "mistral"},
+        {"provider": "cloudflare"},
+        {"provider": "openai", "free_only": False},
+        {"base_url": "https://api.mistral.ai/v1"},  # the provider is inferred
+    ],
+)
+def test_a_global_provider_without_a_model_never_gets_the_name_of_a_groq_model(
+    chosen: dict[str, Any],
+) -> None:
+    settings = _settings(**chosen)
+    name = ProviderRouter(settings).global_provider
+    provider = FakeProvider("answer", name=name)
+    router = ProviderRouter(settings, providers={name: provider})
+    with pytest.raises(ConfigurationError, match=f"provider '{name}'. Set CF_PROVIDER_MODELS"):
+        router.complete("a", _request())
+    assert provider.requests == []  # refused before anything was sent
+
+    for model in ({"model": "own"}, {"provider_models": {name: "own"}}):
+        assert ProviderRouter(_settings(**chosen, **model)).resolve("a").model == "own"
+
+
 def test_custom_global_endpoint_uses_cf_model() -> None:
     router = ProviderRouter(_settings(base_url="https://llm.example/v1", free_only=False))
     assert router.resolve("a").model == DEFAULT_MODEL

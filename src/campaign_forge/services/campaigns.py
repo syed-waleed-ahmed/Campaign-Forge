@@ -68,7 +68,7 @@ from .runs import RunService
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
 #: Reports and checks stay with the run.
 ADOPTED_KINDS = CONTENT_KINDS | {PLAN_KIND, VISUALS_KIND}
-_TITLES = {
+TITLES = {
     PLAN_KIND: "Marketing plan",
     CORE_COPY_KIND: "Core copy",
     ADS_KIND: "Ads",
@@ -224,7 +224,7 @@ class Content:
 
     @property
     def title(self) -> str:
-        return title_of(self.item.kind)
+        return TITLES[self.item.kind]
 
     @property
     def approval(self) -> Approval | None:
@@ -448,7 +448,7 @@ class CampaignService:
             agent = agents.get(ref.removeprefix("step:"))
             kind = self._runs.engine.registry.spec(agent).output_kind if agent else None
             if kind in ADOPTED_KINDS:
-                found.append(Deliverable(name, kind, _TITLES[kind]))
+                found.append(Deliverable(name, kind, TITLES[kind]))
         return tuple(found)
 
     # ------------------------------------------------------------------ #
@@ -793,10 +793,6 @@ def planned_status(state: StepState) -> PlannedStatus:
     if state.skip_reason is None:
         return "runs"
     return _SKIPPED_AS[state.skip_reason]
-
-
-def title_of(kind: str) -> str:
-    return _TITLES[kind]
 
 
 def _texts_of(record: RunRecord) -> list[Output]:

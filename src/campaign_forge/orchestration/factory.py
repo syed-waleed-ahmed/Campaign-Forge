@@ -13,6 +13,7 @@ from ..providers.fake import FakeProvider
 from ..providers.router import ProviderRouter
 from ..tools import ToolBox, build_toolbox
 from .engine import WorkflowEngine
+from .run_log import level_for, run_logger
 from .store import InMemoryRunStore, JsonFileRunStore, RunStore, SqliteRunStore
 from .templates import default_registry
 
@@ -30,7 +31,10 @@ def build_engine(settings: Settings) -> WorkflowEngine:
         if settings.run_store == "sqlite"
         else JsonFileRunStore(settings.runs_dir)
     )
-    return WorkflowEngine(default_registry(load_plugins=True), router, store=store, tools=tools)
+    registry = default_registry(load_plugins=True)
+    engine = WorkflowEngine(registry, router, store=store, tools=tools)
+    engine.events.subscribe(run_logger(level_for(settings.log_format)))
+    return engine
 
 
 def live_engine(settings: Settings) -> WorkflowEngine:

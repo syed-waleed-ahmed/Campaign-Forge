@@ -46,7 +46,10 @@ def test_free_only_now_covers_the_v1_entry_point() -> None:
     with pytest.raises(ProviderNotAllowedError, match="FREE_ONLY"):
         CampaignWorkflow(paid)
     allowed = paid.model_copy(update={"free_only": False})
-    assert isinstance(CampaignWorkflow(allowed).engine, WorkflowEngine)
+    with pytest.raises(ConfigurationError, match="'openai'. Set CF_PROVIDER_MODELS"):
+        CampaignWorkflow(allowed)  # it would ask for a model of Groq
+    named = allowed.model_copy(update={"provider_models": {"openai": "some-model"}})
+    assert isinstance(CampaignWorkflow(named).engine, WorkflowEngine)
 
 
 @pytest.mark.usefixtures("no_keys")

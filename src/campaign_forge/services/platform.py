@@ -32,17 +32,21 @@ from ..orchestration.store import RunPage
 from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import CampaignStore, Database, LearningStore, SessionStore, WorkflowStore
+from ..storage.run_links import RunLinks
 from .brand_link import StoredBrands
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .facts import FactService
+from .installation import Installation
 from .launch import LaunchService
 from .learning import LearningService
 from .locks import RunLocks
 from .plans import customize, tighten
 from .reviews import ReviewService
+from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
+from .strategy import StrategyService
 
 
 @dataclass(frozen=True)
@@ -133,6 +137,10 @@ class Platform:
             simulated=lambda: self.simulated,
         )
         self.sessions = SessionService(SessionStore(self._database))
+        links = RunLinks(self._database)
+        self.run_views = RunViews(self.runs, links)
+        self.strategy = StrategyService(self.campaigns, self.runs, campaigns)
+        self.installation = Installation(settings, self.engine.router, self.engine.registry)
 
     @property
     def simulated(self) -> bool:
@@ -230,6 +238,9 @@ class Platform:
 
     def resume(self, scope: Scope, run_id: str) -> None:
         self.runs.resume(run_id, scope=scope)
+
+    def pause(self, scope: Scope, run_id: str) -> None:
+        self.runs.pause(run_id, scope=scope)
 
     def cancel(self, scope: Scope, run_id: str) -> RunRecord:
         return self.runs.cancel(run_id, scope=scope)
