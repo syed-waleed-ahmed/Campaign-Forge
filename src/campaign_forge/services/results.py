@@ -92,11 +92,23 @@ class TextResult:
 
 
 @dataclass(frozen=True)
+class DayResult:
+    metrics: ChannelMetrics
+    #: How many channels have a row for this day.
+    channels: int
+
+
+@dataclass(frozen=True)
 class TargetResult:
     metric: Metric
     target: float
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
+    #: Only for a spend that some rows lack: what the others add up to. It is never the total.
+    #: No spend is below 0, so the total cannot be lower, and may be over the target already.
+    known: float | None = None
+    #: The channels of those rows.
+    missing: tuple[str, ...] = ()
 
     @property
     def at_most(self) -> bool:
@@ -130,7 +142,7 @@ class Results:
     imports: tuple[PerformanceImport, ...]
     channels: tuple[ChannelMetrics, ...]
     total: ChannelMetrics | None
-    days: tuple[ChannelMetrics, ...]
+    days: tuple[DayResult, ...]
     texts: tuple[TextResult, ...]
     unknown_tags: tuple[str, ...]
     unknown_rows: int
@@ -259,7 +271,10 @@ class ResultsService:
             imports=tuple(self._store.imports(scope, campaign_id)),
             channels=tuple(named),
             total=total,
-            days=tuple(metrics_of(s.name, s) for s in self._store.sums(scope, campaign_id, "day")),
+            days=tuple(
+                DayResult(metrics_of(s.name, s), s.channels)
+                for s in self._store.sums(scope, campaign_id, "day")
+            ),
             texts=tuple(
                 sorted(
                     (_text_result(tag, texts[tag], tags[tag]) for tag in texts),
@@ -268,7 +283,7 @@ class ResultsService:
             ),
             unknown_tags=tuple(unknown[:MAX_NAMED_TAGS]),
             unknown_rows=sum(tags[tag].rows for tag in unknown),
-            targets=_against_targets(measurement, total),
+            targets=_against_targets(measurement, total, channels),
             tests=_test_plans([*named, *([total] if total and len(named) > 1 else [])]),
         )
 
@@ -393,7 +408,7 @@ def _text_result(tag: str, text: tuple[ContentItem, int, Part], sums: Summed) ->
 
 
 def _against_targets(
-    measurement: Measurement, total: ChannelMetrics | None
+    measurement: Measurement, total: ChannelMetrics | None, channels: Sequence[Summed]
 ) -> tuple[TargetResult, ...]:
     results = []
     for metric in METRICS:
@@ -401,10 +416,18 @@ def _against_targets(
             continue
         measured: float | None = getattr(total, metric) if total else None
         state: Literal["met", "not_met", "no_data"] = "no_data"
+        known: float | None = None
+        missing: tuple[str, ...] = ()
         if measured is not None:
             met = measured <= target if metric in COSTS else measured >= target
             state = "met" if met else "not_met"
-        results.append(TargetResult(metric, target, measured, state))
+        elif metric == "spend":
+            missing = tuple(c.name for c in channels if c.spend is None)
+            amounts = [c.known_spend for c in channels if c.known_spend is not None]
+            known = round(sum(amounts), 2) if amounts else None
+            if known is not None and known > target:
+                state = "not_met"
+        results.append(TargetResult(metric, target, measured, state, known, missing))
     return tuple(results)
 
 

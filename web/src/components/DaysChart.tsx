@@ -1,13 +1,14 @@
 import { useId, useState } from "react";
-import type { Metrics } from "../api/results";
+import type { Day } from "../api/results";
 import { MEASURES, METRICS, dayText, daysBetween, metricText } from "../lib/metrics";
+import { count } from "../lib/text";
 import { MetricsTable } from "./MetricsTable";
 import "./DaysChart.css";
 
 type Measure = (typeof MEASURES)[number];
 
 /** How one number went from day to day. A day that no file has leaves a gap in the line. */
-export function DaysChart({ days }: { days: Metrics[] }) {
+export function DaysChart({ days }: { days: Day[] }) {
   const id = useId();
   const measured = MEASURES.filter((name) => days.some((day) => day[name] !== null));
   const [wanted, setWanted] = useState<Measure>("clicks");
@@ -33,6 +34,9 @@ export function DaysChart({ days }: { days: Metrics[] }) {
     line += `${follows ? "L" : "M"}${x(point.at)} ${y(point.value)}`;
     if (!follows && !next) line += "h0";
   });
+
+  const all = Math.max(...days.map((day) => day.channels));
+  const fewer = daysWithFewer(days, all);
 
   const reach = points.map((point) => point.value);
   const label = METRICS[measure].label;
@@ -91,16 +95,44 @@ export function DaysChart({ days }: { days: Metrics[] }) {
           <span>{dayText(last)}</span>
         </div>
       </div>
+      {fewer && (
+        <p className="hint">
+          {fewer} rows from fewer channels than the other days. The line can be lower there for that
+          reason alone. The table shows where.
+        </p>
+      )}
       <details>
         <summary>Every day as a table</summary>
         <MetricsTable
           label="Results by day"
           first="Day"
-          rows={days.map((day) => ({ key: day.name, name: dayText(day.name), metrics: day }))}
+          rows={days.map((day) => ({
+            key: day.name,
+            name: (
+              <>
+                {dayText(day.name)}
+                {day.channels < all && (
+                  <span className="sub">
+                    {day.channels} of {all} channels
+                  </span>
+                )}
+              </>
+            ),
+            metrics: day,
+          }))}
         />
       </details>
     </figure>
   );
+}
+
+/** "1 of 7 days, the last one, has": a channel without a row makes a day look like a bad one. */
+function daysWithFewer(days: Day[], all: number): string | null {
+  const fewer = days.filter((day) => day.channels < all).length;
+  if (fewer === 0) return null;
+  const last = (days[days.length - 1]?.channels ?? all) < all;
+  const which = !last ? "" : fewer === 1 ? ", the last one," : ", also the last one,";
+  return `${fewer} of ${count(days.length, "day")}${which} ${fewer === 1 ? "has" : "have"}`;
 }
 
 /** The next round number: 1, 2 or 5 with zeros. */

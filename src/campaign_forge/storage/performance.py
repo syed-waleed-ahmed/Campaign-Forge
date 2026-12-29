@@ -209,7 +209,8 @@ class PerformanceStore:
         group = _GROUPS[by]
         with self._database.read() as conn:
             rows = conn.execute(
-                f"{_COUNTED} SELECT max({by}) AS name, count(*) AS row_count, {_SUMS} "
+                f"{_COUNTED} SELECT max({by}) AS name, count(*) AS row_count, "
+                f"count(DISTINCT channel_key) AS channels, sum(spend) AS known_spend, {_SUMS} "
                 f"FROM counted GROUP BY {group} ORDER BY {group}",
                 _owner(scope, campaign_id) * 2,
             ).fetchall()
@@ -217,6 +218,8 @@ class PerformanceStore:
             Summed(
                 name=row["name"],
                 rows=row["row_count"],
+                channels=row["channels"],
+                known_spend=row["known_spend"],
                 **{measure: row[measure] for measure in MEASURES},
             )
             for row in rows

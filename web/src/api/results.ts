@@ -5,6 +5,7 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type CalendarEntry = Schemas["CalendarEntryInfo"];
 export type Calendar = Schemas["CalendarInfo"];
+export type Day = Schemas["DayInfo"];
 export type Import = Schemas["PerformanceImport"];
 export type Link = Schemas["LinkInfo"];
 export type Links = Schemas["LinksInfo"];

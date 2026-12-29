@@ -97,6 +97,22 @@ test("results are imported after a look at them, counted, and deleted", async ({
   await page.getByRole("button", { name: "Set the target" }).click();
   // The newsletter has no number of conversions, so the campaign has none either.
   await expect(page.getByRole("row", { name: /^Conversions at least 10/ })).toContainText("No data");
+  // It has no spend either, but Facebook alone is over this target.
+  await page.getByLabel("Number", { exact: true }).selectOption({ label: "Spend" });
+  await page.getByLabel("At most").fill("20");
+  await page.getByRole("button", { name: "Set the target" }).click();
+  const spend = page.getByRole("row", { name: /^Spend at most 20.00/ });
+  await expect(spend).toContainText("At least 25.00");
+  await expect(spend).toContainText("Spend is missing for <b>Newsletter</b>");
+  await expect(spend).toContainText("Over");
+  await expect(page.getByText(/^1 of 2 days has rows from fewer channels/)).toBeVisible();
+  await page.getByText("Every day as a table").click();
+  await expect(page.getByText("1 of 2 channels")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Size of a test" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Size for each variant" })).toBeHidden();
+  await check(page);
+  await page.getByText(/^What each variant needs/).click();
+  await expect(page.getByRole("region", { name: "Size for each variant" })).toBeVisible();
   await check(page);
 
   await file.setInputFiles(csv("the same again.csv", WEEK));

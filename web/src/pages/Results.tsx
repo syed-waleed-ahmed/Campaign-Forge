@@ -88,10 +88,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         </Part>
       )}
       {tests.length > 0 && (
-        <Part
-          title="Size of a test"
-          about="What each of two variants needs before a difference can be told from chance: impressions for a click rate, clicks for a conversion rate. It starts from the rates you measured, with 5% false alarms, and finds 80% of real differences."
-        >
+        <Part title="Size of a test">
           <TestSizes tests={tests} />
         </Part>
       )}

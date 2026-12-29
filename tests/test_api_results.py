@@ -143,7 +143,10 @@ def test_targets_are_set_and_removed(client: TestClient, url: str) -> None:
     target = f"{url}/results/targets"
     body = client.put(f"{target}/clicks", json={"value": 60}, headers=A).json()
     assert body["targets"] == [
-        {"metric": "clicks", "target": 60, "at_most": False, "measured": 55, "state": "not_met"}
+        {
+            **{"metric": "clicks", "target": 60, "at_most": False},
+            **{"measured": 55, "state": "not_met", "known": None, "missing": []},
+        }
     ]
     for value in (0, -1, 1e13, "many", None):
         answer = client.put(f"{target}/clicks", json={"value": value}, headers=A)
@@ -151,6 +154,19 @@ def test_targets_are_set_and_removed(client: TestClient, url: str) -> None:
     _error(client.put(f"{target}/ctr", json={"value": 2.5}, headers=A), 400, "bad_request")
     _error(client.put(f"{target}/fame", json={"value": 1}, headers=A), 422, "invalid_request")
     assert client.delete(f"{target}/clicks", headers=A).json()["targets"] == []
+
+
+def test_a_target_says_which_channel_has_no_spend(client: TestClient, url: str) -> None:
+    file = "Day,Channel,Clicks,Spend\n2026-12-30,Ads,9,950\n2026-12-31,Ads,1,1\n"
+    client.post(f"{url}/results/imports", content=f"{file}2026-12-31,News,7,\n", headers=CSV)
+    body = client.put(f"{url}/results/targets/spend", json={"value": 900}, headers=A).json()
+    (target,) = body["targets"]
+    assert (target["state"], target["measured"]) == ("not_met", None)
+    assert (target["known"], target["missing"]) == (951, ["News"])
+    assert [(day["name"], day["channels"]) for day in body["days"]] == [
+        ("2026-12-30", 1),
+        ("2026-12-31", 2),
+    ]
 
 
 def test_links_appear_with_the_landing_page(client: TestClient, url: str) -> None:

@@ -2,6 +2,7 @@ import { type SubmitEvent, useId, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
 import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
+import { count, list } from "../lib/text";
 import { Value } from "./MetricsTable";
 import { Problem, State } from "./ui";
 
@@ -18,6 +19,12 @@ function stateOf(target: Target) {
   ) : (
     <State mark="waiting">Not reached</State>
   );
+}
+
+/** What was measured. A part of the spend is a lower limit, and is shown only if it decides. */
+function measuredText({ metric, measured, known, state }: Target): string | null {
+  if (measured !== null) return metricText(metric, measured);
+  return state === "not_met" && known !== null ? `At least ${metricText(metric, known)}` : null;
 }
 
 export function Targets({ campaign, targets }: { campaign: Campaign; targets: Target[] }) {
@@ -50,9 +57,15 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
                   </span>
                 </th>
                 <td>
-                  <Value>
-                    {target.measured === null ? null : metricText(target.metric, target.measured)}
-                  </Value>
+                  <Value>{measuredText(target)}</Value>
+                  {target.missing.length > 0 && (
+                    <span className="sub">
+                      Spend is missing for{" "}
+                      {target.missing.length > 5
+                        ? count(target.missing.length, "channel")
+                        : list(target.missing)}
+                    </span>
+                  )}
                 </td>
                 <td>{stateOf(target)}</td>
                 <td>

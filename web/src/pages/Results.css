@@ -4,6 +4,8 @@
 }
 .results section {
   display: grid;
+  /* A wide table in a <details> scrolls in its frame and does not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
 }
@@ -44,6 +46,10 @@
 .targets .sub {
   display: block;
   font-weight: 400;
+}
+/* The name of a channel can be long and without a space. */
+.targets td .sub {
+  overflow-wrap: anywhere;
 }
 .metrics th .sub {
   display: block;
@@ -109,6 +115,9 @@
   width: max-content;
   max-width: 100%;
   cursor: pointer;
+}
+.results details > .lead {
+  margin-block: 0.75rem;
 }
 .address {
   display: flex;

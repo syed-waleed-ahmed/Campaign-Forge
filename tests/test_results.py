@@ -74,7 +74,7 @@ def test_metrics_equal_the_ones_computed_by_hand(results: ResultsService, campai
     assert (view.total.impressions, view.total.clicks, view.total.conversions) == (4500, 110, 9)
     # From the sums, not from the averages of the channels: 110 / 4500 and 45 / 9.
     assert (view.total.ctr, view.total.cpa) == (0.0244, 5)
-    assert [(day.name, day.clicks) for day in view.days] == [
+    assert [(day.metrics.name, day.metrics.clicks) for day in view.days] == [
         ("2026-12-31", 20),
         ("2027-01-01", 90),
     ]
@@ -403,6 +403,56 @@ def test_targets_are_compared_with_what_was_measured(
     assert targets["spend"].measured == 45
     results.set_target(ME, campaign, "clicks", None)
     assert "clicks" not in {t.metric for t in results.view(ME, campaign).targets}
+
+
+SPEND = "Day,Channel,Clicks,Spend\n"
+
+
+@pytest.mark.parametrize(
+    ("rows", "target", "state", "known", "missing"),
+    [
+        # Two channels alone spent more, so the third one cannot change that.
+        (("Facebook,10,763.62", "Search,10,609.84", "News,10,"), 900, "not_met", 1373.46, ["News"]),
+        # The third one can still make the difference here, also when nothing is left for it.
+        (("Facebook,10,763.62", "News,10,"), 900, "no_data", 763.62, ["News"]),
+        (("Facebook,10,900", "News,10,"), 900, "no_data", 900, ["News"]),
+        # A channel with a number on one day only counts as missing, and its number as known.
+        (("Facebook,10,950", "Facebook,10,"), 900, "not_met", 950, ["Facebook"]),
+        (("Facebook,10,", "News,10,"), 900, "no_data", None, ["Facebook", "News"]),
+        # Nothing is missing: the total says it all.
+        (("Facebook,10,763.62", "News,10,0"), 900, "met", None, []),
+    ],
+)
+def test_a_missing_spend_does_not_hide_that_the_target_is_exceeded(
+    results: ResultsService,
+    campaign: str,
+    rows: tuple[str, ...],
+    target: float,
+    state: str,
+    known: float | None,
+    missing: list[str],
+) -> None:
+    lines = (f"2026-12-{day},{row}" for day, row in enumerate(rows, 10))
+    _add(results, campaign, SPEND + "\n".join(lines))
+    results.set_target(ME, campaign, "spend", target)
+    results.set_target(ME, campaign, "cpc", 0.01)
+    view = results.view(ME, campaign)
+    cpc, spend = sorted(view.targets, key=lambda t: t.metric)
+    assert (spend.state, spend.known, list(spend.missing)) == (state, known, missing)
+    # What is known is never shown as the total.
+    total = 763.62 if not missing else None
+    assert view.total is not None and (view.total.spend, spend.measured) == (total, total)
+    # The cost per click of some channels is no limit for all of them, so it is not judged.
+    assert (cpc.state, cpc.known, cpc.missing) == ("no_data" if missing else "not_met", None, ())
+
+
+def test_a_day_says_how_many_channels_it_has(results: ResultsService, campaign: str) -> None:
+    _add(results, campaign, FILE + "2027-01-01,facebook,,5,1,,,\n")
+    days = results.view(ME, campaign).days
+    assert [(day.metrics.name, day.metrics.clicks, day.channels) for day in days] == [
+        ("2026-12-31", 20, 1),
+        ("2027-01-01", 91, 2),  # Facebook has two rows, but it is one channel
+    ]
 
 
 def test_a_rate_above_one_is_refused_as_a_target(results: ResultsService, campaign: str) -> None:

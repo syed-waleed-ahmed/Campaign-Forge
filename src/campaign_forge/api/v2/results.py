@@ -56,6 +56,13 @@ class MetricsInfo(BaseModel):
     roas: float | None = Field(description="Revenue for each unit of spend.")
 
 
+class DayInfo(MetricsInfo):
+    channels: int = Field(
+        description="How many channels have a row for this day. With fewer than on other days, "
+        "its numbers can be lower for that reason alone."
+    )
+
+
 class ColumnInfo(BaseModel):
     field: Literal["day", "channel", "tag"] | Measure
     header: str = Field(description="The heading in the file.")
@@ -104,6 +111,11 @@ class TargetInfo(BaseModel):
     at_most: bool = Field(description="The target is a ceiling.")
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
+    known: float | None = Field(
+        description="Only for a `spend` that some rows lack: what the others add up to. It is a "
+        "lower limit and not the total. Above the target it makes the state `not_met`."
+    )
+    missing: list[str] = Field(description="The channels of the rows without a spend.")
 
 
 class SampleSizeInfo(BaseModel):
@@ -125,7 +137,7 @@ class ResultsInfo(BaseModel):
     imports: list[PerformanceImport]
     channels: list[MetricsInfo]
     total: MetricsInfo | None
-    days: list[MetricsInfo]
+    days: list[DayInfo]
     texts: list[TextResultInfo]
     unknown_tags: list[str] = Field(description="Names in the file that fit no text. At most 10.")
     unknown_rows: int
@@ -198,7 +210,7 @@ def _results_info(results: Results) -> ResultsInfo:
         imports=list(results.imports),
         channels=[MetricsInfo(**row.model_dump()) for row in results.channels],
         total=MetricsInfo(**results.total.model_dump()) if results.total else None,
-        days=[MetricsInfo(**row.model_dump()) for row in results.days],
+        days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],
         texts=[_text_info(text) for text in results.texts],
         unknown_tags=list(results.unknown_tags),
         unknown_rows=results.unknown_rows,
@@ -209,6 +221,8 @@ def _results_info(results: Results) -> ResultsInfo:
                 at_most=t.at_most,
                 measured=t.measured,
                 state=t.state,
+                known=t.known,
+                missing=list(t.missing),
             )
             for t in results.targets
         ],

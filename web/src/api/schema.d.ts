@@ -1380,6 +1380,54 @@ export interface components {
              */
             updated_at: string;
         };
+        /** DayInfo */
+        DayInfo: {
+            /** Name */
+            name: string;
+            /** Impressions */
+            impressions: number | null;
+            /** Clicks */
+            clicks: number | null;
+            /** Conversions */
+            conversions: number | null;
+            /**
+             * Spend
+             * @description In the currency of the file.
+             */
+            spend: number | null;
+            /** Revenue */
+            revenue: number | null;
+            /**
+             * Ctr
+             * @description Clicks for each impression.
+             */
+            ctr: number | null;
+            /**
+             * Cvr
+             * @description Conversions for each click.
+             */
+            cvr: number | null;
+            /**
+             * Cpc
+             * @description Spend for each click.
+             */
+            cpc: number | null;
+            /**
+             * Cpa
+             * @description Spend for each conversion.
+             */
+            cpa: number | null;
+            /**
+             * Roas
+             * @description Revenue for each unit of spend.
+             */
+            roas: number | null;
+            /**
+             * Channels
+             * @description How many channels have a row for this day. With fewer than on other days, its numbers can be lower for that reason alone.
+             */
+            channels: number;
+        };
         /** DeliverableInfo */
         DeliverableInfo: {
             /** Name */
@@ -1824,7 +1872,7 @@ export interface components {
             channels: components["schemas"]["MetricsInfo"][];
             total: components["schemas"]["MetricsInfo"] | null;
             /** Days */
-            days: components["schemas"]["MetricsInfo"][];
+            days: components["schemas"]["DayInfo"][];
             /** Texts */
             texts: components["schemas"]["TextResultInfo"][];
             /**
@@ -2136,6 +2184,16 @@ export interface components {
              * @enum {string}
              */
             state: "met" | "not_met" | "no_data";
+            /**
+             * Known
+             * @description Only for a `spend` that some rows lack: what the others add up to. It is a lower limit and not the total. Above the target it makes the state `not_met`.
+             */
+            known: number | null;
+            /**
+             * Missing
+             * @description The channels of the rows without a spend.
+             */
+            missing: string[];
         };
         /** TargetRequest */
         TargetRequest: {

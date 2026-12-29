@@ -176,40 +176,48 @@ const TITLES: Record<TextComparison["state"], (comparison: TextComparison) => st
 
 export function TestSizes({ tests }: { tests: TestPlan[] }) {
   return (
-    <Wide label="Size for each variant">
-      <table className="metrics">
-        <thead>
-          <tr>
-            <th scope="col">Measured</th>
-            {LIFTS.map((lift) => (
-              <th key={lift} scope="col">
-                {share(lift)} better
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {tests.map((test) => (
-            <tr key={`${test.name} ${test.rate}`}>
-              <th scope="row">
-                {test.name}{" "}
-                <span className="sub">
-                  {RATES[test.rate].label} {share(test.hits / test.base)}:{" "}
-                  {metricText("conversions", test.hits)} {RATES[test.rate].hits} of{" "}
-                  {count(test.base, RATES[test.rate].base, RATES[test.rate].base)}
-                </span>
-              </th>
-              {test.sizes.map((size) => (
-                <td key={size.lift}>
-                  <Value>
-                    {size.per_variant === null ? null : metricText("clicks", size.per_variant)}
-                  </Value>
-                </td>
+    <details>
+      <summary>What each variant needs, for {count(tests.length, "measured rate")}</summary>
+      <p className="lead">
+        Before a difference can be told from chance, each of two variants needs so many impressions
+        for a click rate, or clicks for a conversion rate. It starts from the rates you measured,
+        with 5% false alarms, and finds 80% of real differences.
+      </p>
+      <Wide label="Size for each variant">
+        <table className="metrics">
+          <thead>
+            <tr>
+              <th scope="col">Measured</th>
+              {LIFTS.map((lift) => (
+                <th key={lift} scope="col">
+                  {share(lift)} better
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </Wide>
+          </thead>
+          <tbody>
+            {tests.map((test) => (
+              <tr key={`${test.name} ${test.rate}`}>
+                <th scope="row">
+                  {test.name}{" "}
+                  <span className="sub">
+                    {RATES[test.rate].label} {share(test.hits / test.base)}:{" "}
+                    {metricText("conversions", test.hits)} {RATES[test.rate].hits} of{" "}
+                    {count(test.base, RATES[test.rate].base, RATES[test.rate].base)}
+                  </span>
+                </th>
+                {test.sizes.map((size) => (
+                  <td key={size.lift}>
+                    <Value>
+                      {size.per_variant === null ? null : metricText("clicks", size.per_variant)}
+                    </Value>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Wide>
+    </details>
   );
 }

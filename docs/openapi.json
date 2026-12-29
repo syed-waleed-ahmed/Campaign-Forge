@@ -7382,6 +7382,151 @@
         ],
         "title": "ContentSummary"
       },
+      "DayInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks"
+          },
+          "conversions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversions"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend",
+            "description": "In the currency of the file."
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr",
+            "description": "Clicks for each impression."
+          },
+          "cvr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvr",
+            "description": "Conversions for each click."
+          },
+          "cpc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpc",
+            "description": "Spend for each click."
+          },
+          "cpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpa",
+            "description": "Spend for each conversion."
+          },
+          "roas": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roas",
+            "description": "Revenue for each unit of spend."
+          },
+          "channels": {
+            "type": "integer",
+            "title": "Channels",
+            "description": "How many channels have a row for this day. With fewer than on other days, its numbers can be lower for that reason alone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "impressions",
+          "clicks",
+          "conversions",
+          "spend",
+          "revenue",
+          "ctr",
+          "cvr",
+          "cpc",
+          "cpa",
+          "roas",
+          "channels"
+        ],
+        "title": "DayInfo"
+      },
       "DeliverableInfo": {
         "properties": {
           "name": {
@@ -8448,7 +8593,7 @@
           },
           "days": {
             "items": {
-              "$ref": "#/components/schemas/MetricsInfo"
+              "$ref": "#/components/schemas/DayInfo"
             },
             "type": "array",
             "title": "Days"
@@ -9292,6 +9437,26 @@
               "no_data"
             ],
             "title": "State"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known",
+            "description": "Only for a `spend` that some rows lack: what the others add up to. It is a lower limit and not the total. Above the target it makes the state `not_met`."
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "The channels of the rows without a spend."
           }
         },
         "type": "object",
@@ -9300,7 +9465,9 @@
           "target",
           "at_most",
           "measured",
-          "state"
+          "state",
+          "known",
+          "missing"
         ],
         "title": "TargetInfo"
       },

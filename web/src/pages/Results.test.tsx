@@ -10,6 +10,7 @@ import type {
   Metrics,
   Preview,
   Results,
+  Target,
   TextComparison,
   TextResult,
 } from "../api/results";
@@ -101,8 +102,8 @@ const FULL: Results = {
   ],
   total: metrics("Total", { clicks: 20 }),
   days: [
-    metrics("2026-12-31", { clicks: 5 }),
-    metrics("2027-01-02", { clicks: 15 }),
+    { ...metrics("2026-12-31", { clicks: 5 }), channels: 2 },
+    { ...metrics("2027-01-02", { clicks: 15 }), channels: 2 },
   ],
   texts: [text(1, 20), text(2, 30)],
 };
@@ -254,6 +255,84 @@ it("draws days that follow each other as a line, and a lonely one as a dot", asy
   expect(within(await table("Results by day")).getAllByRole("row")).toHaveLength(3);
 });
 
+it("says which days have rows from fewer channels, and marks them", async () => {
+  const day = (name: string, channels: number) => ({ ...metrics(name, { clicks: 9 }), channels });
+  const days = [day("2027-01-06", 3), day("2027-01-07", 3), day("2027-01-08", 1)];
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, days }];
+  const user = open("results");
+  expect(await screen.findByText(/^1 of 3 days, the last one, has rows from fewer channels/)).toBeTruthy();
+  await user.click(screen.getByText("Every day as a table"));
+  const rows = within(await table("Results by day")).getAllByRole("rowheader");
+  expect(rows.map((row) => row.textContent.includes("1 of 3 channels"))).toEqual([false, false, true]);
+});
+
+it("counts the days with fewer channels, wherever they are", async () => {
+  const day = (name: string, channels: number) => ({ ...metrics(name, { clicks: 9 }), channels });
+  const days = [day("2027-01-05", 1), day("2027-01-06", 2), day("2027-01-07", 3), day("2027-01-08", 3)];
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, days }];
+  open("results");
+  expect(await screen.findByText(/^2 of 4 days have rows from fewer channels/)).toBeTruthy();
+});
+
+it("says nothing about channels when every day has all of them", async () => {
+  answers["GET /campaigns/cmp-1/results"] = [200, FULL];
+  open("results");
+  await screen.findByRole("img", { name: /^Clicks from/ });
+  expect(screen.queryByText(/fewer channels/)).toBeNull();
+});
+
+it("says that the spend is over its target although a channel has no number", async () => {
+  const spend: Target = {
+    metric: "spend",
+    target: 900,
+    at_most: true,
+    measured: null,
+    state: "not_met",
+    known: 1373.46,
+    missing: ["Newsletter"],
+  };
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, targets: [spend] }];
+  open("results");
+  const row = await screen.findByRole("row", { name: /^Spend at most 900.00/ });
+  expect(within(row).getByText("Over")).toBeTruthy();
+  expect(within(row).getByText("At least 1,373.46")).toBeTruthy();
+  expect(within(row).getByText("Spend is missing for Newsletter")).toBeTruthy();
+});
+
+it("names the channel without a spend when nothing can be said about the target", async () => {
+  const spend: Target = {
+    metric: "spend",
+    target: 900,
+    at_most: true,
+    measured: null,
+    state: "no_data",
+    known: 763.62,
+    missing: ["Facebook", "Newsletter"],
+  };
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, targets: [spend] }];
+  open("results");
+  const row = await screen.findByRole("row", { name: /^Spend at most 900.00/ });
+  expect(within(row).getByText("No data")).toBeTruthy();
+  expect(within(row).getByText("Spend is missing for Facebook and Newsletter")).toBeTruthy();
+  // A part of the sum could be taken for the whole.
+  expect(row.textContent).not.toContain("763.62");
+});
+
+it("keeps the sizes of a test closed until they are wanted", async () => {
+  const tests: Results["tests"] = [
+    { name: "Facebook", rate: "click", hits: 20, base: 1000, sizes: [{ lift: 0.1, per_variant: 80682 }] },
+  ];
+  answers["GET /campaigns/cmp-1/results"] = [200, { ...FULL, tests }];
+  const user = open("results");
+  expect(await screen.findByRole("heading", { name: "Size of a test" })).toBeTruthy();
+  const summary = screen.getByText("What each variant needs, for 1 measured rate");
+  expect(summary.closest("details")?.open).toBe(false);
+  expect(within(summary).queryByRole("heading")).toBeNull();
+  await user.click(summary);
+  expect(summary.closest("details")?.open).toBe(true);
+  expect(within(await table("Size for each variant")).getByText("80,682")).toBeTruthy();
+});
+
 it("deletes an import after asking", async () => {
   answers["GET /campaigns/cmp-1/results"] = [200, FULL];
   answers["DELETE /campaigns/cmp-1/results/imports/imp-1"] = [200, EMPTY];
@@ -275,7 +354,7 @@ it("sends a rate as a share and refuses an impossible one", async () => {
   expect(screen.getByText("A number above 0, up to 100")).toBeTruthy();
   await user.clear(value);
   await user.type(value, "2.5");
-  const target = { metric: "ctr", target: 0.025, at_most: false, measured: null, state: "no_data" };
+  const target = { metric: "ctr", target: 0.025, at_most: false, measured: null, state: "no_data", known: null, missing: [] };
   answers["PUT /campaigns/cmp-1/results/targets/ctr"] = [200, { ...EMPTY, targets: [target] }];
   await user.click(screen.getByRole("button", { name: "Set the target" }));
   const row = await screen.findByRole("row", { name: /Click rate at least 2.5%/ });

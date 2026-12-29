@@ -63,6 +63,9 @@ class Summed(Counts):
 
     name: str
     rows: int
+    channels: int
+    #: The spend of the rows that have one: no more than a lower limit if ``spend`` is ``None``.
+    known_spend: float | None
 
 
 class PerformanceImport(BaseModel):
