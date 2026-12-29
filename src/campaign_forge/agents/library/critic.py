@@ -220,6 +220,8 @@ class CriticAgent:
         if failures:
             score = min(score, CRITICAL_FAILURE_CAP)
         problems = [item.line() for item in checklist if item.passed is False]
+        # The judge also writes what to change for a "no" that is not counted.
+        to_change = bool(problems) or any(not check.passed for check in checks)
         own_text = judged_own_text(subject, result.responses[-1])
         counted = [item for item in checklist if item.passed is not None]
         summary = f"{len(counted) - len(problems)} of {len(counted)} questions answered with yes."
@@ -227,7 +229,7 @@ class CriticAgent:
             score=score,
             summary=summary,
             issues=(*(f"{c.name}: {c.detail}" for c in failures), *problems),
-            instructions=result.value.instructions.strip(),
+            instructions=result.value.instructions.strip() if to_change else "",
             same_model=own_text,
             checklist=checklist,
         )
