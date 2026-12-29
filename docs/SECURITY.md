@@ -57,7 +57,7 @@ No defence makes a model immune to injection. The design aims to make a successf
 2. **Separation.** Instructions come only from agent specs. User, tool and memory content is wrapped as labeled data.
 3. **Validation.** Every output must match its schema and rules, such as required sections, citation ids that exist and platform limits.
 4. **Review.** The critic and the safety reviewer score outputs; weak ones are revised or flagged.
-5. **A person decides.** The [assistant](DECISIONS.md) of a campaign reads its brief, texts and earlier messages, and any of them can hold an instruction of a stranger. So it can only propose four kinds of change, and nothing happens until the user applies one. Code checks each proposal when it arrives and when it is applied, adds the old value itself, and removes characters that the user could not see. **Residual risk:** an instruction in the data can still lead to a wrong answer, or to a proposal that nobody asked for. The old and the new value are shown before anything changes.
+5. **A person decides.** The [assistant](DECISIONS.md) of a campaign reads its brief, texts, the channels of imported results and earlier messages, and any of them can hold an instruction of a stranger. So it can only propose four kinds of change, and nothing happens until the user applies one. Code checks each proposal when it arrives and when it is applied, adds the old value itself, and removes characters that the user could not see. **Residual risk:** an instruction in the data can still lead to a wrong answer, or to a proposal that nobody asked for. The old and the new value are shown before anything changes.
 6. **Measurement.** An injection dataset runs offline in CI against a baseline: direct overrides, injection through the user's sources and a stored brand profile, forged and bare delimiters, chat-template tokens, hidden characters, an exfiltration link and another language.
 
 ## Public demo and live mode
@@ -91,6 +91,9 @@ All values are settings (ADR-037, ADR-038). A measured live `full-campaign` used
 - **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request, with the right key too. Behind a proxy, configure `FORWARDED_ALLOW_IPS`, or all clients share one address.
 - **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys.
 - **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). Plan options can only lower a workflow's budget.
+- **A file imported into a campaign is data.** No model reads it. The assistant reads the sums that code computed and the names of the channels, framed as untrusted. Its cells are bounded, stored as text and shown as text. A row that cannot be read is left out with a reason, never repaired.
+- **An exported cell cannot run.** In the CSV files, a cell that a spreadsheet would run as a formula begins with `'`. File names are built from letters, digits and hyphens.
+- **The landing page is never opened** by the server. It must be an `http` or `https` address without a password.
 - **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback.
 - **Browser sessions.** The campaign app exchanges the key for a cookie, so no script can read either of them later.
   - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it.

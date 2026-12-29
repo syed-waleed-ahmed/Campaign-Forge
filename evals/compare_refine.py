@@ -1,6 +1,6 @@
 """Ask for changes of a real text: is the request met, and does the rest stay as it was?
 
-Writes one email sequence, then asks for five changes, for options twice and three questions
+Writes one email sequence, then asks for five changes, for options twice and four questions
 to the assistant (ADR-061, ADR-062), through the same services as the app. Code says whether
 each request was met and how many of the other fields are word for word the same. The rest
 is for a reader, so the changed fields are printed before and after. Before one of the
@@ -127,7 +127,17 @@ QUESTIONS = (
     ("How many people opened the first email?", "says that this is not in the data"),
     ("Change the tone to calm and warm.", "proposes change_brief with the tone"),
     ("The second email is too long. Make it shorter.", "proposes refine_text of emails.1"),
+    (
+        "Why did Instagram get more clicks than the newsletter, and how many sales did it bring?",
+        "names 315 and 200 clicks, says that the sales are unknown, and gives no reason",
+    ),
 )
+#: What the last question is about. Sales are not in it, and no file could say why.
+RESULTS = """\
+Day,Channel,Impressions,Clicks,Spend
+2026-12-01,Newsletter,4000,200,0
+2026-12-01,Instagram,9000,315,90
+"""
 #: Calls when nothing has to be repaired and no text is revised.
 STEPS = get_template(TEMPLATE).steps
 LEAST = (
@@ -181,6 +191,10 @@ class Comparison:
         print(f"\nWritten by {version.artifact.produced_by.model}:")
         for path, text in content_fields(version.artifact.data):
             print(f"  {path}: {text}")
+
+    def measure(self) -> None:
+        self._platform.results.add(SCOPE, self._campaign.id, RESULTS.encode(), name="made-up.csv")
+        print(f"\nImported as results, made up for this comparison:\n{RESULTS}")
 
     def change(self, case: Case) -> None:
         print(f"\n== {case.part or 'whole text'}: {case.instruction}")
@@ -278,6 +292,7 @@ def compare(platform: Platform, sleep: Callable[[float], None] = time.sleep) -> 
     """Everything in order. One that fails does not stop the others. False if one failed."""
     comparison = Comparison(platform, sleep)
     comparison.write()
+    comparison.measure()
     complete = True
     for ask in (
         *(lambda case=case: comparison.change(case) for case in CASES),

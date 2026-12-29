@@ -39,7 +39,9 @@ _RULES = f"""\
 Rules:
 - Use only the data above. If it does not have the answer, say so and say what is missing. If \
 a text you need is not shown above, ask the user to open it and ask again.
-- Never state or estimate opens, clicks, sales or other results that are not in the data.
+- Clicks, sales and other results are only what the data says. Write a number as it is there. \
+Unknown is not 0: say that it is unknown, and do not estimate or forecast it.
+- The numbers do not show why something went well or badly. Say so, and name no cause.
 - For a price, a date or another fact, the fact sheet counts. A text or the brief can still \
 have an older value.
 - You cannot change anything yourself. The user sees your proposal with a button to apply it, \

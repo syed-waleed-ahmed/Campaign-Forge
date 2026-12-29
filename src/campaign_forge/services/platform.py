@@ -36,6 +36,7 @@ from ..storage import (
     CampaignStore,
     Database,
     OptionStore,
+    PerformanceStore,
     SessionStore,
     WorkflowStore,
 )
@@ -48,7 +49,9 @@ from .installation import Installation
 from .launch import LaunchService
 from .locks import RunLocks
 from .plans import customize, tighten
+from .publishing import PublishingService
 from .refine import RefineService
+from .results import ResultsService
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
@@ -138,12 +141,15 @@ class Platform:
         self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
         self.launch = LaunchService(self.campaigns, campaigns, self.reviews)
+        self.results = ResultsService(PerformanceStore(self._database), campaigns)
+        self.publishing = PublishingService(self.campaigns, self.results)
         self.refine = RefineService(
             self.campaigns, campaigns, OptionStore(self._database), self.runs
         )
         self.assistant = AssistantService(
             self.campaigns,
             self.facts,
+            self.results,
             self.refine,
             AssistantStore(self._database),
             self.engine,

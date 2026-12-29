@@ -169,6 +169,9 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         platform.refine.offer(scope, campaign.id, text.item.id, base=text.newest, part=part)
         platform.assistant.ask(scope, campaign.id, "Change the tone to calm")
         assert platform.runs.wait(30) and platform.assistant.runs.wait(30)
+        report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
+        platform.results.add(scope, campaign.id, report, name="week.csv")
+        platform.results.set_target(scope, campaign.id, "clicks", 100)
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
     assert {*CAMPAIGN_TABLES, "campaigns"} <= set(_rows(tmp_path, mine)), "fill the new table"

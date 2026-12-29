@@ -6,7 +6,7 @@ often it names the defect, how often it sends a draft back, good ones included, 
 often it decides the same twice.
 
     python evals/measure_critic.py                            # what would be sent, no call
-    python evals/measure_critic.py --live --provider gemini   # 20 reviews, about 2 minutes
+    python evals/measure_critic.py --live --provider gemini --rounds 1   # 18 reviews
     python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1
 
 ``--drafts`` takes ids or their beginnings: ``copy`` stands for the four drafts of the core
@@ -49,6 +49,7 @@ PER_REVIEW = 2
 @dataclass(frozen=True)
 class Draft:
     id: str
+    brief: CampaignBrief
     writer: str
     data: dict[str, Any]
     defect: str = ""
@@ -86,15 +87,17 @@ def _changed(data: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def load(path: Path = DRAFTS) -> tuple[CampaignBrief, list[Draft]]:
+def load(path: Path = DRAFTS) -> list[Draft]:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    briefs = {name: CampaignBrief(**item) for name, item in raw["briefs"].items()}
     good = {
-        name: Draft(id=f"{name}-good", writer=item["writer"], data=item["data"])
+        name: Draft(f"{name}-good", briefs[item["brief"]], item["writer"], item["data"])
         for name, item in raw["good"].items()
     }
     changed = [
         Draft(
             id=item["id"],
+            brief=good[item["base"]].brief,
             writer=good[item["base"]].writer,
             data=_changed(good[item["base"]].data, item["change"]),
             defect=item.get("defect", ""),
@@ -102,7 +105,7 @@ def load(path: Path = DRAFTS) -> tuple[CampaignBrief, list[Draft]]:
         )
         for item in [*raw["also_good"], *raw["planted"]]
     ]
-    return CampaignBrief(**raw["brief"]), [*good.values(), *changed]
+    return [*good.values(), *changed]
 
 
 def choose(drafts: Sequence[Draft], names: Sequence[str]) -> list[Draft]:
@@ -124,9 +127,9 @@ def subject_of(draft: Draft, router: ProviderRouter) -> Artifact:
     return Artifact.from_model(spec.output_kind, value, produced_by=by)
 
 
-def judge(draft: Draft, number: int, brief: CampaignBrief, router: ProviderRouter) -> Verdict:
+def judge(draft: Draft, number: int, router: ProviderRouter) -> Verdict:
     ctx = RunContext.create(router)
-    whole = Artifact.from_model(BRIEF_KIND, brief, produced_by=ProducedBy(agent_id="user"))
+    whole = Artifact.from_model(BRIEF_KIND, draft.brief, produced_by=ProducedBy(agent_id="user"))
     # As in a run, the critic sees of the brief what the writer was given.
     writer = default_registry().spec(draft.writer)
     given = visible(CriticAgent.spec, {"brief": whole}, within=writer)
@@ -148,7 +151,7 @@ def judge(draft: Draft, number: int, brief: CampaignBrief, router: ProviderRoute
 
 
 def measure(
-    brief: CampaignBrief, drafts: Sequence[Draft], router: ProviderRouter, rounds: int = ROUNDS
+    drafts: Sequence[Draft], router: ProviderRouter, rounds: int = ROUNDS
 ) -> tuple[list[Verdict], list[str]]:
     """Every verdict, and what went wrong."""
     verdicts: list[Verdict] = []
@@ -156,7 +159,7 @@ def measure(
     for number in range(1, rounds + 1):
         for draft in drafts:
             try:
-                verdicts.append(judge(draft, number, brief, router))
+                verdicts.append(judge(draft, number, router))
             except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
                 return verdicts, [*problems, f"stopped in round {number}: {exc}"]
             except CampaignForgeError as exc:
@@ -170,14 +173,14 @@ def _share(items: Sequence[bool]) -> str:
 
 def summary(drafts: Sequence[Draft], verdicts: Sequence[Verdict]) -> str:
     """The result as text: each draft with its judge, then the totals."""
-    lines = [f"{'draft':24}{'scores':14}{'sent back':11}{'names the defect':18}judged by"]
+    lines = [f"{'draft':24}{'scores':21}{'sent back':11}{'names the defect':18}judged by"]
     for draft in drafts:
         found = [v for v in verdicts if v.draft == draft.id]
         scores = " ".join(f"{v.score:.2f}" for v in found)
         names = _share([v.named for v in found]) if draft.defect else "-"
         judges = ", ".join(sorted({v.model for v in found})) or "nobody"
         sent = _share([v.rejected for v in found])
-        lines.append(f"{draft.id:24}{scores:14}{sent:11}{names:18}{judges}")
+        lines.append(f"{draft.id:24}{scores:21}{sent:11}{names:18}{judges}")
     planted = {draft.id for draft in drafts if draft.defect}
     bad = [v for v in verdicts if v.draft in planted]
     good = [v for v in verdicts if v.draft not in planted]
@@ -213,8 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, help="Write every verdict to this JSON file.")
     args = parser.parse_args(argv)
 
-    brief, drafts = load()
-    drafts = choose(drafts, args.drafts)
+    drafts = choose(load(), args.drafts)
     planned = len(drafts) * args.rounds
     limit = min(MAX_REQUESTS, planned * PER_REVIEW)
     minutes = planned / PER_MINUTE[args.provider]
@@ -227,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     gate = Gate(PER_MINUTE[args.provider], limit)
     router = live_router(Settings(), args.provider, gate)
-    verdicts, problems = measure(brief, drafts, router, args.rounds)
+    verdicts, problems = measure(drafts, router, args.rounds)
     print(summary(drafts, verdicts))
     print(f"\n{gate.sent} requests sent")
     for problem in problems:

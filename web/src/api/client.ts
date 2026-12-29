@@ -68,7 +68,10 @@ interface Options {
   signal?: AbortSignal;
 }
 
+/** One request. A `Blob` is sent as it is, anything else as JSON. */
 export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+  const { body } = options;
+  const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {
@@ -79,10 +82,10 @@ export async function request<T>(method: string, path: string, options: Options 
       // The server wants this header with every change that uses the cookie.
       headers: {
         "X-CF-Client": "web",
-        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || isFile ? {} : { "Content-Type": "application/json" }),
         ...options.headers,
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, "offline", "The server does not answer. Check that it is running.");

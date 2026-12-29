@@ -22,6 +22,7 @@ from ..core.agent import AgentSpec
 from ..core.budget import BudgetLimits
 from ..domain.artifacts import Artifact, ProducedBy
 from ..domain.campaign import CampaignRun, ContentVersion, VersionOrigin
+from ..domain.origin import changed_from
 from ..domain.refine import (
     CHANGE_INPUT,
     CHANGE_KIND,
@@ -397,7 +398,7 @@ class RefineService:
             self._store.add_version(
                 scope,
                 item,
-                output,
+                changed_from(output, source),
                 base=change.version,
                 origin=VersionOrigin.REFINED,
                 source=source,
@@ -480,13 +481,14 @@ class RefineService:
         artifact = _with_option(newest, source.artifact.data, offer, choices[option])
         made = newest
         if artifact is not newest.artifact:
+            changed = newest if offer.part else source
             made = self._store.add_version(
                 scope,
                 item,
-                artifact,
+                changed_from(artifact, changed),
                 base=base,
                 origin=offer.origin,
-                source=newest if offer.part else source,
+                source=changed,
                 note=offer.instruction,
                 run_id=offer.run_id,
                 output=offer.artifact,

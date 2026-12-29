@@ -10,10 +10,18 @@ from typing import Any
 import pytest
 
 from campaign_forge.agents.fields import content_fields
+from campaign_forge.agents.library.common import product_rule
 from campaign_forge.agents.library.options import WRITERS, OptionWriterAgent
 from campaign_forge.agents.library.refine import FACTS_RULE
 from campaign_forge.agents.parts import PartEdit, part_at, parts_of, without_computed
-from campaign_forge.agents.schemas import ADS_KIND, BRIEF_KIND, EMAIL_KIND, MODELS_BY_KIND
+from campaign_forge.agents.schemas import (
+    ADS_KIND,
+    BRIEF_KIND,
+    CORE_COPY_KIND,
+    EMAIL_KIND,
+    MODELS_BY_KIND,
+    SOCIAL_KIND,
+)
 from campaign_forge.config import Settings
 from campaign_forge.core import AgentOutput
 from campaign_forge.core.agent import visible
@@ -48,6 +56,13 @@ BRIEF = CampaignBrief(
     channels=["instagram", "google ads", "x"],
 )
 KINDS = sorted(WRITERS)
+#: What the product is comes only from the sources that these writers have.
+PRODUCT_RULES = {
+    CORE_COPY_KIND: product_rule("the brief"),
+    ADS_KIND: product_rule("the brief and the core copy"),
+    SOCIAL_KIND: product_rule("the brief and the core copy"),
+    EMAIL_KIND: product_rule("the brief and the core copy"),
+}
 
 
 def _artifact(kind: str, value: Any) -> Artifact:
@@ -351,6 +366,7 @@ def test_a_request_repeats_every_rule_of_the_writer(kind: str) -> None:
         assert writer.role in system
         assert user.startswith(rules)
         assert FACTS_RULE in user
+        assert PRODUCT_RULES.get(kind, "") in user
 
 
 def _other(draft: Artifact, part: str) -> Any:

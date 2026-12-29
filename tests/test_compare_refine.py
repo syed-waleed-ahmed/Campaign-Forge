@@ -72,6 +72,7 @@ def test_everything_is_asked_with_the_calls_it_names(
     assert printed.count("dropped by code: ") == len(script.OPTIONS)
     assert printed.count("claim without support is gone: ") == 1
     assert '"kind":"change_brief"' in printed and '"kind":"refine_text"' in printed
+    assert script.RESULTS in printed and "sales are unknown" in printed
 
 
 def test_a_rate_limit_is_waited_for(

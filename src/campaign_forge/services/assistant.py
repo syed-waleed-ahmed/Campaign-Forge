@@ -57,6 +57,7 @@ from .assistant_context import campaign_question, unknown_numbers
 from .campaigns import CampaignService, CampaignType, CampaignView, Content
 from .facts import FactService
 from .refine import RefineService
+from .results import ResultsService
 from .runs import RunService
 
 #: Model calls for one answer when nothing has to be repaired.
@@ -136,6 +137,7 @@ class AssistantService:
         self,
         campaigns: CampaignService,
         facts: FactService,
+        results: ResultsService,
         refine: RefineService,
         store: AssistantStore,
         engine: WorkflowEngine,
@@ -143,6 +145,7 @@ class AssistantService:
     ) -> None:
         self._campaigns = campaigns
         self._facts = facts
+        self._results = results
         self._refine = refine
         self._store = store
         self._memory = InMemoryRunStore()
@@ -268,6 +271,7 @@ class AssistantService:
             type_name=kind.name,
             deliverables=kind.deliverables,
             facts=self._facts.view(scope, view.campaign.id).lines,
+            results=self._results.view(scope, view.campaign.id),
             about=about,
             turns=turns,
             proposals=self._store.proposals(scope, view.campaign.id),

@@ -1,9 +1,9 @@
 """What the assistant gets to know about a campaign for one question (ADR-062).
 
 Code chooses it, within a fixed number of tokens: the brief, an overview and the fact sheet
-always, the texts that the question is about, and the end of the conversation. So a long
-campaign costs no more than a short one, and a question about one email does not send the
-landing page.
+always, what the user imported about the results, the texts that the question is about, and
+the end of the conversation. So a long campaign costs no more than a short one, and a
+question about one email does not send the landing page.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from ..agents.fields import content_text
+from ..agents.schemas import ChannelMetrics
 from ..domain.assistant import (
     AssistantTurn,
     CampaignQuestion,
@@ -20,15 +21,20 @@ from ..domain.assistant import (
     StoredProposal,
     TurnState,
 )
+from ..domain.performance import MEASURES, METRICS, Metric
 from ..security.untrusted import neutralise_markers
 from .campaigns import CampaignView, Content, Deliverable
 from .facts import FactLine
+from .results import Results, TargetResult
 from .reviews import published
 
 #: The question and all blocks together. The rules of the agent come on top.
 MAX_CONTEXT_TOKENS = 4000
 #: The most that each part takes. The texts get what the others leave.
-_BRIEF_TOKENS, _OVERVIEW_TOKENS, _FACTS_TOKENS, _TALK_TOKENS = 1000, 600, 500, 900
+_BRIEF_TOKENS, _OVERVIEW_TOKENS, _TALK_TOKENS = 1000, 600, 900
+_FACTS_TOKENS = _RESULTS_TOKENS = 500
+#: What the conversation leaves for the texts.
+_KEPT_FOR_TEXTS = 500
 #: A text with less room than this would say more about the cut than about the text.
 _LEAST_TEXT_TOKENS = 120
 #: The markers around a block.
@@ -39,7 +45,7 @@ RECENT_TURNS = 3
 _LONGEST_MESSAGE, _LONGEST_FIELD, _LONGEST_SOURCE = 700, 1500, 120
 
 BRIEF_LABEL, OVERVIEW_LABEL, FACTS_LABEL = "the brief", "the campaign", "the fact sheet"
-TALK_LABEL = "earlier in this conversation"
+RESULTS_LABEL, TALK_LABEL = "the results", "earlier in this conversation"
 TEXT_LABEL = "text "
 _CUT = "[cut here: it goes on]"
 
@@ -52,6 +58,20 @@ _COMMON_WORDS = (
 )
 _COMMON = frozenset(_COMMON_WORDS.split())
 _TITLE_WEIGHT, _OPEN_WEIGHT, _MOST_WORDS = 10, 8, 5
+
+#: What the page Results calls the numbers.
+_METRIC_NAMES: Mapping[Metric, str] = {
+    "impressions": "impressions",
+    "clicks": "clicks",
+    "conversions": "conversions",
+    "spend": "spend",
+    "revenue": "revenue",
+    "ctr": "click rate",
+    "cvr": "conversion rate",
+    "cpc": "cost per click",
+    "cpa": "cost per conversion",
+    "roas": "return on ad spend",
+}
 
 _NUMBER_RE = re.compile("([$\u20ac\u00a3]\\s?)?(\\d+(?:[.,]\\d+)*)(\\s?(?:%|[$\u20ac\u00a3]))?")
 #: Whole numbers up to here are mostly counts and places, such as "3 emails" or "email 2".
@@ -71,17 +91,22 @@ def campaign_question(
     type_name: str,
     deliverables: Sequence[Deliverable],
     facts: Sequence[FactLine],
+    results: Results,
     about: str | None,
     turns: Sequence[AssistantTurn],
     proposals: Sequence[StoredProposal],
 ) -> CampaignQuestion:
     """The question with everything the answer is written from."""
     answered = [turn for turn in turns if turn.state is TurnState.ANSWERED]
-    brief = _clip(_brief(view), _BRIEF_TOKENS)
-    sheet = _clip(_facts(question, facts), _FACTS_TOKENS)
     room = MAX_CONTEXT_TOKENS - tokens(neutralise_markers(question))
-    room -= tokens(brief) + _OVERVIEW_TOKENS + tokens(sheet) + 4 * _FRAME_TOKENS
-    talk = _talk(answered, proposals, min(room, _TALK_TOKENS))
+    room -= _OVERVIEW_TOKENS + 5 * _FRAME_TOKENS
+    brief = _clip(_brief(view), _BRIEF_TOKENS)
+    room -= tokens(brief)
+    sheet = _clip(_facts(question, facts), min(room, _FACTS_TOKENS))
+    room -= tokens(sheet)
+    numbers = _clip(_results(question, results), min(room, _RESULTS_TOKENS))
+    room -= tokens(numbers)
+    talk = _talk(answered, proposals, min(room - _KEPT_FOR_TEXTS, _TALK_TOKENS))
     texts = _texts(_ranked(question, view.content, about), room - tokens(talk))
     overview = _clip(
         _overview(view, type_name, deliverables, about, [block.label for block in texts]),
@@ -91,6 +116,7 @@ def campaign_question(
     blocks.append(ContextBlock(label=OVERVIEW_LABEL, text=overview))
     if sheet:
         blocks.append(ContextBlock(label=FACTS_LABEL, text=sheet))
+    blocks.append(ContextBlock(label=RESULTS_LABEL, text=numbers))
     blocks += texts
     if talk:
         blocks.append(ContextBlock(label=TALK_LABEL, text=talk))
@@ -170,7 +196,6 @@ def _overview(
     there = {content.item.name for content in view.content}
     if missing := [d.name for d in deliverables if d.name not in there]:
         lines.append(f"Can be written, not there yet: {', '.join(missing)}")
-    lines.append("Results such as opens, clicks and sales: none are in this data.")
     return "\n".join(lines)
 
 
@@ -191,6 +216,69 @@ def _facts(question: str, lines: Sequence[FactLine]) -> str:
         told.append(f"{_one_line(fact.label)} ({fact.kind.value}): {_one_line(fact.value)}")
         told += [f"  {'; '.join(more)}"] if more else []
     return "\n".join(told)
+
+
+def _results(question: str, results: Results) -> str:
+    """What was measured, against the targets. What is missing is named, or the model would
+    fill the gap. The channels that the question names come first, because a long list is cut."""
+    targets = [f"- {_target(target)}" for target in results.targets]
+    targets = ["Targets:", *targets] if targets else ["No targets are set."]
+    if results.total is None:
+        there_is_none = "There are no results: the user has not imported any on the page Results."
+        return "\n".join([there_is_none, *targets])
+    days = sorted(day.metrics.name for day in results.days)
+    lines = [
+        f"From files that the user imported, {days[0]} to {days[-1]}. Money is in the currency "
+        "of the files. Numbers of single days and texts are on the page Results, not here."
+    ]
+    if skipped := sum(file.skipped for file in results.imports):
+        lines.append(f"Rows of the files that could not be read and are not counted: {skipped}.")
+    if any(day.channels < len(results.channels) for day in results.days):
+        lines.append("Not every channel has numbers for every day.")
+    lines += [_measured(results.total), *targets, "Channels:"]
+    asked = _words(question)
+    channels = sorted(results.channels, key=lambda channel: not asked & _words(channel.name))
+    return "\n".join([*lines, *(f"- {_measured(channel)}" for channel in channels)])
+
+
+def _measured(row: ChannelMetrics) -> str:
+    known, unknown = [], []
+    for metric in METRICS:
+        value = getattr(row, metric)
+        name = _METRIC_NAMES[metric]
+        if value is None:
+            unknown.append(name)
+        else:
+            known.append(f"{name} {_amount(metric, value)}")
+    text = f"{_one_line(row.name)}: {', '.join(known)}."
+    return f"{text} Unknown: {', '.join(unknown)}." if unknown else text
+
+
+def _target(result: TargetResult) -> str:
+    """Such as "clicks: target 500, measured 240, not met"."""
+    limit = "at most" if result.at_most else "target"
+    parts = [f"{limit} {_amount(result.metric, result.target)}"]
+    if result.measured is not None:
+        parts.append(f"measured {_amount(result.metric, result.measured)}")
+    elif result.known is not None:
+        without = ", ".join(_one_line(name) for name in result.missing)
+        parts.append(f"at least {_amount(result.metric, result.known)} (unknown for {without})")
+    said = {"met": "met", "not_met": "not met", "no_data": "unknown whether it is met"}
+    return f"{_METRIC_NAMES[result.metric]}: {', '.join(parts)}, {said[result.state]}"
+
+
+def _amount(metric: Metric, value: float) -> str:
+    """A number as the page Results writes it."""
+    if metric in ("ctr", "cvr"):
+        return f"{_plain(value * 100)}%"
+    if metric in MEASURES and metric not in ("spend", "revenue"):
+        return _plain(value)
+    # A click for less than a cent is not free.
+    return f"{value:,.4f}" if 0 < value < 0.1 else f"{value:,.2f}"
+
+
+def _plain(value: float) -> str:
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
 
 
 def _ranked(question: str, contents: Sequence[Content], about: str | None) -> list[Content]:
@@ -302,7 +390,7 @@ def _shorten(text: str, longest: int = _LONGEST_MESSAGE) -> str:
 
 def _clip(text: str, room: int) -> str:
     """``text`` within ``room`` tokens, cut between two words."""
-    if tokens(text) <= room:
+    if not text or tokens(text) <= room:
         return text
     size = max(0, 3 * room - len(_CUT) - 1)
     kept = text.encode("utf-8")[:size].decode("utf-8", "ignore")

@@ -30,8 +30,8 @@ def notes_for(
 ) -> list[TextNote]:
     """Every note on a deliverable, in the order of the text.
 
-    With the fact ``sheet`` of its campaign also those on figures and on gaps that nobody
-    filled in, without the ones that a person ``accepted``.
+    With the fact ``sheet`` of its campaign also those on figures, on absolute properties and
+    on gaps that nobody filled in, without the ones that a person ``accepted``.
     """
     fields = dict(content_fields(data))
     notes = [

@@ -38,6 +38,7 @@ from ..domain.campaign import (
     CampaignStatus,
     ContentItem,
     ContentVersion,
+    ReviewStatus,
     VersionOrigin,
 )
 from ..domain.notes import TextNote
@@ -240,6 +241,13 @@ class Content:
     def approval(self) -> Approval | None:
         """The approval of this version. A newer one is not approved with it."""
         return self.review.approval(self.version)
+
+    @property
+    def review_status(self) -> ReviewStatus | None:
+        """Whether this version may be published. ``None``: nobody publishes this text."""
+        if not published(self.item):
+            return None
+        return ReviewStatus.APPROVED if self.approval else ReviewStatus.DRAFT
 
     def notes(self) -> list[TextNote]:
         """What to check in this text before it is published. The one place that asks for
@@ -824,7 +832,9 @@ class CampaignService:
         document = CampaignExport(
             name=view.campaign.name,
             brief=view.campaign.brief,
-            texts=tuple(ExportedText(c.item.name, c.title, c.version) for c in view.content),
+            texts=tuple(
+                ExportedText(c.item.name, c.title, c.version, c.review_status) for c in view.content
+            ),
             exported_at=datetime.now(timezone.utc),
         )
         media_type, text = {

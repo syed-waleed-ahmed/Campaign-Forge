@@ -15,6 +15,7 @@ from campaign_forge.agents.parts import parts_of, without_computed
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.domain.campaign import BriefDraft, VersionOrigin
+from campaign_forge.domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from campaign_forge.domain.refine import ProposalState
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
@@ -533,6 +534,43 @@ def test_options_are_shown_and_picking_one_makes_the_version(platform: Platform)
     assert picked.version.note == "Ask a question"
     assert picked.version.artifact.data["emails"][1:] == text.version.artifact.data["emails"][1:]
     assert _about(platform, text).offers == ()
+
+
+def test_a_change_by_a_model_is_not_told_as_the_edit_of_a_person(platform: Platform) -> None:
+    """In the exports: a person asked for it, but the words are the model's."""
+    view = _generated(platform)
+
+    def told() -> tuple[str, str]:
+        version = _text(platform, view).version
+        # The offline demo is no model, so it has no term of its own.
+        real = version.model_copy(update={"simulated": False})
+        return written_by(version), source_type(real)
+
+    def pick() -> None:
+        text = _text(platform, view)
+        _offer(platform, text, "emails.0.subject")
+        (offer,) = _about(platform, text).offers
+        ids = (ME, view.campaign.id, text.item.id, offer.options.id)
+        platform.refine.pick(*ids, option=0, base=text.newest)
+
+    models, both = (
+        ("the offline demo", BY_A_MODEL),
+        ("the offline demo, edited by a person", BY_BOTH),
+    )
+    _refine(platform, _text(platform, view), "emails.1")
+    assert told() == models
+    pick()
+    assert told() == models
+
+    # From an edited text, some words are still those of the person.
+    _edit(platform, _text(platform, view), lambda d: d["emails"][2].update(subject="My own"))
+    assert told() == both
+    _refine(platform, _text(platform, view), "emails.1", instruction="Shorter")
+    assert _text(platform, view).version.origin is VersionOrigin.REFINED
+    assert told() == both
+    pick()
+    assert _text(platform, view).version.origin is VersionOrigin.VARIATION
+    assert told() == both
 
 
 def test_a_changed_text_is_not_approved_and_the_log_says_what_happened(platform: Platform) -> None:
