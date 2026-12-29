@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A list of runs read every full record, which took about 3 seconds for 300 JSON files. It now reads small summaries: under 0.02 seconds after the first time. A SQLite run store gets the new column when it is opened.
 - A run was saved four times a second while it waited for a model. It is now saved only when something changed.
 - On Windows, reading a run in the moment it was saved could fail with "Permission denied" (a 500 from the API). The read now waits for the file, as the save already did.
+- A fallback provider without a key turned a rate limit into a failed run. It is now skipped with a warning, and the run pauses.
 - A locked or damaged memory database could mark a finished run as failed. The run now stays completed, and the log says that it is not in the history.
 - The API read and parsed a request body of any size before it looked at the key. It now checks the key first, and refuses a body over 2 MB (`CF_API_MAX_BODY_BYTES`) with 413.
 - Nothing limited wrong API keys. A client address that sends 10 in a minute now gets 429 until the minute is over.
@@ -39,6 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `campaign-forge serve` runs the campaign app and the API on your own computer, without a key. It prints a link that signs in one browser.
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
+- Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
+- A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 

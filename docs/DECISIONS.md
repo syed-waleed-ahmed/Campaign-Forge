@@ -55,6 +55,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 042 | Numbered migrations with a copy of the file first | Accepted | 2026-12-29 |
 | 043 | `/api/v2` for campaigns, and browser sessions in the same gate | Accepted | 2026-12-29 |
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
+| 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
+| 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
 
 ---
 
@@ -574,3 +576,27 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A second language and toolchain, with lint, type, component and browser tests in CI.
   - Features for runs exist in both apps for now, in a simpler form in the new one.
   - The Docker image does not contain the app yet.
+
+## ADR-046 Gemini has default models: Flash-Lite, with another model as critic
+
+- **Context.** Groq's free limits fell to 100 requests per day and model, about four full campaigns. Gemini was supported, but the user had to name one model for every agent, and nothing accounted for its thinking tokens. On 2026-12-29 a new free project had 500 requests per day for each Flash-Lite model and 20 for each larger Flash model.
+- **Decision.**
+  - Writers and the report use `gemini-3.5-flash-lite`. The critic and the other checks use `gemini-3.1-flash-lite`, so no model reviews its own text and the load is spread over two daily quotas.
+  - The larger Flash models are not used by default: 20 requests a day are less than one campaign, and they were overloaded when tested. If a user pins one, the profile asks for its lowest thinking level.
+  - A fallback provider without a key is skipped with a warning. Before, its missing key replaced the rate-limit error, so the run failed instead of pausing.
+- **Consequences.**
+  - `CF_PROVIDER=gemini` needs only `GEMINI_API_KEY`. With `CF_FALLBACK_PROVIDERS=groq`, Groq takes over when a Gemini limit is reached.
+  - The public demo stays on Groq (ADR-019): Google's terms allow only paid services in an app offered to users in the EEA, Switzerland and the UK.
+  - Google's free models are sometimes overloaded (HTTP 503). In three live runs on 2026-12-29 a retry solved it each time, but one short request took 63 seconds. An overload does not start a fallback: that still needs a quota or rate limit (ADR-010).
+  - Model ids and limits change. `scripts/provider_smoke.py --live` asks every default model one short question.
+
+## ADR-047 A listed fallback also answers during an outage (changes one rule of ADR-046)
+
+- **Context.** Until now a fallback answered only after a quota or rate-limit error. Google's free models are sometimes overloaded: they answer HTTP 503, or not at all. When the retries did not help, the step failed, although a working provider was listed.
+- **Decision.**
+  - A provider in `CF_FALLBACK_PROVIDERS` also answers when the first one is unavailable or times out after all its retries. The other rules stay: only listed providers, and every artifact records who answered (ADR-010).
+  - If the first provider is down and the backup is at a limit, the run pauses with the backup's limit as the reason. An outage alone still fails the step.
+  - A refused key or a rejected request starts no fallback, because it needs a correction by a person.
+- **Consequences.**
+  - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
+  - Without a listed fallback nothing changes.

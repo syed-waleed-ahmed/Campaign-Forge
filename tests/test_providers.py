@@ -156,7 +156,17 @@ def test_model_for_uses_aliases_then_default() -> None:
     assert GROQ.model_for(ModelClass.SMALL) == "qwen/qwen3.8-27b"
     assert GROQ.model_for(ModelClass.STRONG) == "openai/gpt-oss-120b"
     assert GROQ.model_for(None) == GROQ.default_model
-    assert BUILTIN_PROFILES["gemini"].model_for(ModelClass.SMALL) is None
+    assert BUILTIN_PROFILES["mistral"].model_for(ModelClass.SMALL) is None
+
+
+def test_gemini_thinks_little_and_no_model_reviews_its_own_text() -> None:
+    gemini = BUILTIN_PROFILES["gemini"]
+    writer = gemini.model_for(ModelClass.STANDARD)
+    assert writer == gemini.default_model != gemini.model_for(ModelClass.SMALL)
+    # Thinking counts as output, so an agent with 700 tokens would run out of room.
+    assert gemini.params_for("gemini-3.8-flash") == {"reasoning_effort": "low"}
+    assert gemini.params_for("gemini-3.6-flash") == {"reasoning_effort": "minimal"}
+    assert gemini.params_for("gemini-3.5-flash-lite") == {}  # minimal is its default
 
 
 def test_resolve_base_url_fills_account_id() -> None:
@@ -172,6 +182,7 @@ def test_resolve_base_url_fills_account_id() -> None:
     [
         ("Rate limit reached on tokens per day (TPD): Limit 500000", True),
         ("Quota exceeded for metric GenerateRequestsPerDayPerProjectPerModel-FreeTier", True),
+        ("quotaId: GenerateRequestsPerMinutePerProjectPerModel-FreeTier. Retry in 35s", False),
         ("Monthly token cap reached", True),
         ("Rate limit reached on tokens per minute (TPM). Please try again in 5s", False),
     ],
