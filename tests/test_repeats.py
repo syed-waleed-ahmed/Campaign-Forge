@@ -231,10 +231,16 @@ def test_a_writer_gives_every_email_a_point_of_its_own_when_it_is_asked() -> Non
     task = requests[0].messages[1].content
     assert "Each email makes one point of its own" in task
     assert "No body repeats another one or the core copy." in task
+    # With few facts, the day of the reader gives an email something to say.
+    assert "a body of 40 to 90 words" in task
+    assert "Start each body with the reader: a moment or a problem" in task
 
 
-def test_after_a_repair_that_failed_the_text_is_kept_and_the_run_says_so() -> None:
-    output, requests = _write(EmailMarketingAgent, [EMAILS, EMAILS])
+@pytest.mark.parametrize("second", [EMAILS, {"name": "no emails", "emails": []}])
+def test_after_a_repair_that_failed_the_text_is_kept_and_the_run_says_so(
+    second: dict[str, Any],
+) -> None:
+    output, requests = _write(EmailMarketingAgent, [EMAILS, second])
     assert len(requests) == 2 and len(output.artifact.data["emails"]) == 3
     assert "email 2 says the same as email 1" in output.notes
     assert "email 3 says the same as email 1" in output.notes
@@ -360,8 +366,12 @@ def test_a_change_of_the_whole_text_is_held_to_it() -> None:
     assert len(requests) == 2
 
 
-def _options(draft: dict[str, Any], part: str, *answers: list[Any]) -> tuple[TextOptions, Any]:
-    request = OptionRequest(item_id="itm-1", version=1, part=part, kind=EMAIL_KIND, data=draft)
+def _options(
+    draft: dict[str, Any], part: str, *answers: list[Any], wish: str = ""
+) -> tuple[TextOptions, Any]:
+    request = OptionRequest(
+        item_id="itm-1", version=1, part=part, instruction=wish, kind=EMAIL_KIND, data=draft
+    )
     left = iter(answers)
     context, fake = run_context(lambda _: json.dumps({"options": next(left)}))
     inputs = {
@@ -386,6 +396,23 @@ def test_an_option_that_says_the_same_in_other_words_is_no_option() -> None:
     assert "option 1 says the same as another one or as the text now" in (
         requests[1].messages[-1].content
     )
+
+
+def test_an_option_may_say_the_same_if_the_person_said_how_it_should_be() -> None:
+    """ "More formal" is a wish for the same in other words, but not for the same twice."""
+    formal = IN_OTHER_WORDS[0]
+    result, _ = _options(EMAILS, "emails.2.body", [formal, BODY, formal], wish="More formal")
+    assert (result.options, result.dropped.same) == ([formal], 2)
+
+
+@pytest.mark.parametrize(
+    ("part", "told"),
+    [("emails.2.body", True), ("emails.2", True), ("emails.2.subject", False), ("name", False)],
+)
+def test_options_for_a_body_start_with_the_reader_too(part: str, told: bool) -> None:
+    new = {"body": POINTS[2]} if part == "emails.2" else POINTS[2][:60]
+    _, requests = _options(EMAILS, part, [new])
+    assert ("Start each option with the reader" in requests[0].messages[1].content) is told
 
 
 def test_an_option_that_makes_an_email_repeat_another_one_is_no_option() -> None:

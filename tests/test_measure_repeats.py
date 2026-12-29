@@ -52,35 +52,43 @@ def _plain(prompt: str) -> str:
     return " ".join(word for word in prompt.split() if not word.endswith("]>>>"))
 
 
-def test_the_two_ways_differ_only_in_the_sentences(scripts: Any) -> None:
+@pytest.mark.parametrize(
+    ("what", "way", "sentences"),
+    [
+        ("emails", "before", 4),
+        ("options", "before", 6),
+        ("emails", "after", 2),
+        ("options", "after", 3),
+    ],
+)
+def test_the_ways_differ_only_in_their_sentences(
+    scripts: Any, what: str, way: str, sentences: int
+) -> None:
     script = scripts("measure_repeats")
     router, fake = _router(script)
-    for what, sentences in (("emails", 2), ("options", 3)):
+    asked = {}
+    for name in ("reader", way):
         fake.requests.clear()
-        for way in ("after", "before"):
-            script.write(_given(script), what, way, 1, router)
-        after, before = (
-            next(r for r in fake.requests if (new in r.messages[1].content) is told)
-            for told in (True, False)
-            for new in [own_point("email")]
-        )
-        text = after.messages[1].content
-        assert sum(sentence in text for sentence in script.SENTENCES) == sentences
-        for sentence, old in script.SENTENCES.items():
-            assert sentence not in before.messages[1].content
-            text = text.replace(sentence, old)
-        assert _plain(text) == _plain(before.messages[1].content)
-        assert after.messages[0] == before.messages[0]
-        assert "use its preferred terms where they fit" in before.messages[1].content
-        # What the writer read in the campaign where it happened.
-        assert "Hand wash only." in text and "Cold for 24 hours" in text
+        script.write(_given(script), what, name, 1, router)
+        asked[name] = fake.requests[0].messages
+    assert asked["reader"][0] == asked[way][0]
+    now, before = asked["reader"][1].content, asked[way][1].content
+    taken = script.WAYS[way]
+    assert sum(sentence in now for sentence in taken) == sentences
+    for sentence, old in taken.items():
+        assert sentence not in before
+        now = now.replace(sentence, old)
+    assert _plain(now) == _plain(before)
+    assert ("use its preferred terms where they fit" in before) is (way == "before")
+    # What the writer read in the campaign where it happened.
+    assert "Hand wash only." in before and "Cold for 24 hours" in before
 
 
 def test_the_first_answer_and_what_is_left_are_counted(scripts: Any) -> None:
     script = scripts("measure_repeats")
     router, fake = _router(script)
     given = _given(script)
-    runs, problems = script.measure(given, router, 1)
+    runs, problems = script.measure(given, router, 1, ("before", "after"))
     assert problems == [] and len(fake.requests) == 5  # one repair, of the emails before
     assert [(r.what, r.way, r.repairs) for r in runs] == [
         ("emails", "before", 1),
@@ -91,11 +99,15 @@ def test_the_first_answer_and_what_is_left_are_counted(scripts: Any) -> None:
     assert len(set(runs[0].first)) == 1 and len(set(runs[0].kept)) == 3
     assert (len(runs[2].first), len(runs[2].kept)) == (3, 2)  # code dropped the old text
     lines = [line.split() for line in script.summary(given, runs).splitlines()]
-    #                   texts same copy facts "every day" repairs texts same
-    assert ["emails", "before", "3", "2", "3", "5.0", "3", "1", "3", "0"] in lines
-    assert ["emails", "after", "3", "0", "0", "1.3", "0", "0", "3", "0"] in lines
-    assert ["options", "before", "3", "1", "1", "2.3", "1", "0", "2", "0"] in lines
-    assert ["options", "after", "3", "0", "0", "1.3", "0", "0", "3", "0"] in lines
+    #                   texts same copy words facts "every day" repairs texts same
+    assert ["emails", "before", "3", "2", "3", "35", "5.0", "3", "1", "3", "0"] in lines
+    assert ["emails", "after", "3", "0", "0", "22", "1.3", "0", "0", "3", "0"] in lines
+    assert ["options", "before", "3", "1", "1", "23", "2.3", "1", "0", "2", "0"] in lines
+    assert ["options", "after", "3", "0", "0", "19", "1.3", "0", "0", "3", "0"] in lines
+    assert "options, after, it is light: 0 of 3" in script.summary(given, runs)
+    light = script.Run("emails", "reader", 1, "m", (), ("The steel bottle adds no weight.",), 0)
+    assert """emails, reader, it is light: 1 of 1
+    "...The steel bottle adds no weight....\"""" in script.summary(given, [light])
 
 
 def test_an_answer_without_texts_counts_none(scripts: Any) -> None:
@@ -118,16 +130,16 @@ def test_a_failure_and_the_limit_are_reported(scripts: Any) -> None:
     fake = FakeProvider(respond, name="gemini")
     settings = Settings(_env_file=None, provider="gemini", gemini_api_key="k" * 24)  # type: ignore[call-arg]
     router = ProviderRouter(settings, providers={"gemini": fake})
-    runs, problems = script.measure(_given(script), router, 3)
-    assert runs == [] and problems[0].startswith("no emails, before, round 1: ")
-    assert problems[1:] == ["stopped at emails, after, round 1: 24 requests are used"]
+    runs, problems = script.measure(_given(script), router, 3, ("after", "reader"))
+    assert runs == [] and problems[0].startswith("no emails, after, round 1: ")
+    assert problems[1:] == ["stopped at emails, reader, round 1: 24 requests are used"]
 
 
 def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert scripts("measure_repeats").main([]) == 0
     out = capsys.readouterr().out
-    assert "12 calls and the repairs at gemini" in out and "at most 24 requests" in out
-    assert "Nothing was sent" in out
+    assert "after and reader: 12 calls and the repairs at gemini" in out
+    assert "at most 24 requests" in out and "Nothing was sent" in out
 
 
 def test_a_live_run_writes_every_text_and_can_be_read_again(

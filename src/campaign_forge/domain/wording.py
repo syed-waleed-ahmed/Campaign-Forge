@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import re
+import string
 from collections.abc import Iterable
 
 _EDGES = " \t.,;:!?"
 _APOSTROPHES = "['\u2019]"
-#: "29.90" and "it's" are one word.
-_WORD = re.compile(r"\w+(?:[.,'\u2019]\w+)*")
+#: What is around a word and does not belong to it. A word is what stands between two spaces:
+#: a pattern of letters would cut words of Hindi or Tamil at their vowel signs.
+_AROUND = (
+    string.punctuation
+    + "\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb\u2026\u2013\u2014\u00a1\u00bf\u0964"
+)
 #: Two texts with this share of common words say the same, in the same or in other words.
 #: Measured on 2026-12-29 (docs/BENCHMARKS.md).
 SAME_SHARE = 0.7
@@ -58,4 +63,4 @@ def says_the_same(one: str, other: str, may_repeat: Iterable[str] = ()) -> bool:
 
 
 def _words(text: str) -> list[str]:
-    return _WORD.findall(text.casefold())
+    return [word for part in text.casefold().split() if (word := part.strip(_AROUND))]

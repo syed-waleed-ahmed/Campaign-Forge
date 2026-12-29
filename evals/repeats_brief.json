@@ -167,5 +167,54 @@
     "steel": [
       "steel"
     ]
-  }
+  },
+  "not_given": [
+    {
+      "claim": "it is light",
+      "words": [
+        "light",
+        "weigh",
+        "gram",
+        "heavy",
+        "burden"
+      ]
+    },
+    {
+      "claim": "it fits in the bag",
+      "words": [
+        "in your bag",
+        "into your bag",
+        "laptop bag",
+        "alongside",
+        "next to",
+        "slip",
+        "slide",
+        "compact",
+        "bulk"
+      ]
+    },
+    {
+      "claim": "it saves money or waste",
+      "words": [
+        "sav",
+        "plastic",
+        "waste",
+        "single-use",
+        "throw",
+        "buying"
+      ]
+    },
+    {
+      "claim": "it is strong or tight",
+      "words": [
+        "leak",
+        "spill",
+        "durable",
+        "sturdy",
+        "tough",
+        "built",
+        "lasts"
+      ]
+    }
+  ]
 }

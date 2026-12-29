@@ -141,10 +141,10 @@ For busy people who value reliability, EcoSip Reusable Bottle is the everyday es
 | tiktok | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
 | google ads | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
 | email | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
-| instagram | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
-| tiktok | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
-| google ads | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
-| email | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is built for every day. Try it now. | Made to last. | Shop now | - |
+| instagram | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
+| tiktok | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
+| google ads | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
+| email | Meet EcoSip Reusable Bottle | EcoSip Reusable Bottle is made to last. See it in the shop. | Made to last. | Shop now | - |
 
 ## Social calendar
 
@@ -177,7 +177,7 @@ Here is why EcoSip Reusable Bottle is worth a look.
 
 **Preview text:** A quick note from the team.
 
-Here is why EcoSip Reusable Bottle is worth a look.
+Three ways to use EcoSip Reusable Bottle on an ordinary day.
 
 **Call to action:** Learn more
 
@@ -185,7 +185,7 @@ Here is why EcoSip Reusable Bottle is worth a look.
 
 **Preview text:** A quick note from the team.
 
-Here is why EcoSip Reusable Bottle is worth a look.
+This is a good week to try EcoSip Reusable Bottle.
 
 **Call to action:** Learn more
 

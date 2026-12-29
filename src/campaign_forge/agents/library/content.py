@@ -53,6 +53,15 @@ def own_point(item: str) -> str:
     )
 
 
+def from_the_reader(item: str) -> str:
+    """What an email is made of when the product has few facts: the day of its reader."""
+    return (
+        f"Start each {item} with the reader: a moment or a problem that the brief or the audience "
+        "research names and that a given fact answers. Then give that fact, and say what it "
+        "means in this moment. Do not invent numbers or results of readers."
+    )
+
+
 def _limits_text(channels: list[str]) -> str:
     lines = []
     for channel in channels:
@@ -231,8 +240,9 @@ class EmailMarketingAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'audience')}\n\n"
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "
-            "under 90 characters, a body under 90 words, and a call to action. "
+            "under 90 characters, a body of 40 to 90 words, and a call to action. "
             f"{own_point('email')} No body repeats another one or the core copy. "
+            f"{from_the_reader('body')} "
             f"{product_rule('the brief and the core copy')}"
         )
 

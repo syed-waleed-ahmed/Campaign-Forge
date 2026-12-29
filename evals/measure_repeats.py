@@ -2,16 +2,23 @@
 
 On 2026-12-29 a small model wrote one body into all three emails of a campaign with a brand, and
 three options for a body that said the same in other words. ``repeats_brief.json`` has what the
-writer read there. The emails and the options for the last body are written from it again, with
-the sentences against it ("before": as in that campaign) and with them ("after"). Code looks at
-the first answer of the model, and at what a person gets after the repair that the contract asks
-for in both ways.
+writer read there. The emails and the options for the last body are written from it again, in two
+of three ways:
+
+* ``before``: the prompts of that campaign,
+* ``after``: with the sentences against repeats,
+* ``reader``: also with the ones that start a body with its reader.
+
+Code looks at the first answer of the model, and at what a person gets after the repair that the
+contract asks for in every way. It also shows each place with a word for something that the brief
+does not say about the bottle. A word is no claim yet, so read the places.
 
     python evals/measure_repeats.py                                           # no call
     python evals/measure_repeats.py --live --provider gemini --report r.json  # 12 to 24 calls
+    python evals/measure_repeats.py --live --ways before after                # the first question
     python evals/measure_repeats.py --read r.json                             # no call
 
-A run stops after 24 requests, repairs and retries included. The two ways come right after each
+A run stops after 24 requests, repairs and retries included. The ways come right after each
 other, so what is there by then can still be compared.
 """
 
@@ -27,10 +34,11 @@ from pathlib import Path
 from typing import Any
 
 from live import PER_MINUTE, Gate, RequestLimitReached, live_router
+from measure_writers import place
 
 from campaign_forge.agents.library import EmailMarketingAgent, OptionWriterAgent
 from campaign_forge.agents.library.common import may_repeat
-from campaign_forge.agents.library.content import own_point
+from campaign_forge.agents.library.content import from_the_reader, own_point
 from campaign_forge.agents.schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
@@ -54,11 +62,16 @@ BRIEF = Path(__file__).with_name("repeats_brief.json")
 MAX_REQUESTS = 24
 ROUNDS = 3
 WHAT = ("emails", "options")
-WAYS = ("before", "after")
 #: The part that options are asked for, and how many.
 PART, ASKED = "emails.2.body", 3
+#: The sentences about the reader, and what stood in their place before.
+_READER = {
+    " a body of 40 to 90 words,": " a body under 90 words,",
+    f"{from_the_reader('body')} ": "",
+    f"{from_the_reader('option')} ": "",
+}
 #: The sentences against repeats, and what stood in their place before.
-SENTENCES: Mapping[str, str] = {
+_REPEATS = {
     f"{own_point('email')} No body repeats another one or the core copy. ": "",
     f"{own_point('option')} ": "",
     " and never use its banned terms. A preferred term takes the place of another word for the "
@@ -66,13 +79,20 @@ SENTENCES: Mapping[str, str] = {
         " use its preferred terms where they fit, and never use its banned terms."
     ),
 }
+#: What each way takes out of the prompts.
+WAYS: Mapping[str, Mapping[str, str]] = {
+    "before": {**_READER, **_REPEATS},
+    "after": _READER,
+    "reader": {},
+}
 
 
-class Before:
-    """The router, with the prompts as they were before the sentences."""
+class Without:
+    """The router, with the prompts as they were before some ``sentences``."""
 
-    def __init__(self, router: ProviderRouter) -> None:
+    def __init__(self, router: ProviderRouter, sentences: Mapping[str, str]) -> None:
         self._router = router
+        self._sentences = sentences
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
@@ -83,7 +103,7 @@ class Before:
         messages = []
         for message in request.messages:
             text = message.content
-            for sentence, before in SENTENCES.items():
+            for sentence, before in self._sentences.items():
                 text = text.replace(sentence, before)
             messages.append(message.model_copy(update={"content": text}))
         return self._router.complete(
@@ -159,7 +179,7 @@ def _read(answer: str) -> tuple[str, ...]:
 
 
 def write(given: Mapping[str, Any], what: str, way: str, number: int, router: Any) -> Run:
-    recorder = Recorder(Before(router) if way == "before" else router)
+    recorder = Recorder(Without(router, WAYS[way]))
     agent: Any = EmailMarketingAgent() if what == "emails" else OptionWriterAgent()
     inputs = _inputs(given)
     if what == "emails":
@@ -171,12 +191,12 @@ def write(given: Mapping[str, Any], what: str, way: str, number: int, router: An
 
 
 def measure(
-    given: Mapping[str, Any], router: ProviderRouter, rounds: int
+    given: Mapping[str, Any], router: ProviderRouter, rounds: int, ways: Sequence[str]
 ) -> tuple[list[Run], list[str]]:
     """Every text, and what went wrong."""
     runs: list[Run] = []
     problems: list[str] = []
-    for number, what, way in every(range(1, rounds + 1), WHAT, WAYS):
+    for number, what, way in every(range(1, rounds + 1), WHAT, ways):
         try:
             runs.append(write(given, what, way, number, router))
         except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
@@ -201,11 +221,11 @@ def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
     copy = [given["copy"]["primary_message"], given["copy"]["body_copy"]]
     term = given["brand"]["preferred_terms"][0]
     lines = [
-        f"{'':18}{'first answer':46}after the repair",
-        f"{'what':10}{'way':8}{'texts':7}{'same':6}{'as the copy':13}{'facts':7}"
+        f"{'':18}{'first answer':53}after the repair",
+        f"{'what':10}{'way':8}{'texts':7}{'same':6}{'as the copy':13}{'words':7}{'facts':7}"
         f"{chr(34) + term + chr(34):13}{'repairs':9}{'texts':7}same",
     ]
-    for what, way in every(WHAT, WAYS):
+    for what, way in every(WHAT, dict.fromkeys(run.way for run in runs)):
         mine = [run for run in runs if (run.what, run.way) == (what, way)]
         known = old if what == "options" else []
         texts = [text for run in mine for text in run.first]
@@ -218,13 +238,21 @@ def summary(given: Mapping[str, Any], runs: Sequence[Run]) -> str:
             f"{what:10}{way:8}{len(texts):<7}"
             f"{sum(repeated(run.first, known, allowed) for run in mine):<6}"
             f"{sum(repeated([text], copy, allowed) for text in texts):<13}"
-            f"{facts / len(texts) if texts else 0:<7.1f}"
+            f"{sum(len(text.split()) for text in texts) / (len(texts) or 1):<7.0f}"
+            f"{facts / (len(texts) or 1):<7.1f}"
             f"{sum(find_phrase(text, term) is not None for text in texts):<13}"
             f"{sum(run.repairs for run in mine):<9}"
             f"{sum(len(run.kept) for run in mine):<7}"
             f"{sum(repeated(run.kept, known, allowed) for run in mine)}"
         )
     lines.append(f"\nfacts: how many of the {len(given['facts'])} facts of the brief a text names")
+    lines += ["", "What a person would get, at each word for something that nobody gave:"]
+    for what, way in every(WHAT, dict.fromkeys(run.way for run in runs)):
+        kept = [text for r in runs if (r.what, r.way) == (what, way) for text in r.kept]
+        for item in given["not_given"]:
+            places = [at for text in kept if (at := place(text, item["words"]))]
+            lines.append(f"{what}, {way}, {item['claim']}: {len(places)} of {len(kept)}")
+            lines += [f'    "...{at}..."' for at in places]
     for run in runs:
         lines.append(f"\n{run.what}, {run.way}, round {run.round}, repairs: {run.repairs}")
         lines += [f"  {number}. {text}" for number, text in enumerate(run.first, 1)]
@@ -238,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--live", action="store_true", help="Send the requests.")
     parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
+    parser.add_argument("--ways", nargs="+", choices=tuple(WAYS), default=("after", "reader"))
     parser.add_argument("--report", type=Path, help="Write every text to this JSON file.")
     parser.add_argument("--read", type=Path, help="Count again in such a file. No call.")
     args = parser.parse_args(argv)
@@ -247,18 +276,18 @@ def main(argv: list[str] | None = None) -> int:
         rows = json.loads(args.read.read_text(encoding="utf-8"))
         print(summary(given, [Run(**row) for row in rows]))
         return 0
-    planned = args.rounds * len(WHAT) * len(WAYS)
+    planned = args.rounds * len(WHAT) * len(args.ways)
     print(
-        f"{args.rounds} rounds, emails and options, {len(WAYS)} ways: {planned} calls and the "
-        f"repairs at {args.provider}, about {planned / PER_MINUTE[args.provider]:.0f} minutes, "
-        f"at most {MAX_REQUESTS} requests."
+        f"{args.rounds} rounds, emails and options, {' and '.join(args.ways)}: {planned} calls "
+        f"and the repairs at {args.provider}, about {planned / PER_MINUTE[args.provider]:.0f} "
+        f"minutes, at most {MAX_REQUESTS} requests."
     )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
         return 0
     gate = Gate(PER_MINUTE[args.provider], MAX_REQUESTS)
     router = live_router(Settings(), args.provider, gate)
-    runs, problems = measure(given, router, args.rounds)
+    runs, problems = measure(given, router, args.rounds, args.ways)
     print(summary(given, runs))
     print(f"\n{gate.sent} requests sent")
     for problem in problems:

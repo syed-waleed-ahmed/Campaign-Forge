@@ -556,7 +556,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
 - **Campaign app.** It does not use your own sources yet. Results come only from CSV files that you import. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
-- **The simulated responder is generic.** Demo-mode text repeats itself on purpose: it exercises the contracts, not creativity.
+- **The simulated responder is generic.** Demo-mode text says little on purpose: it exercises the contracts, not creativity.
 
 ## Possible next steps
 
