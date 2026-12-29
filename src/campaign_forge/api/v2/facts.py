@@ -243,9 +243,8 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> CampaignDetail:
         """Put the value of a fact in place of its older ones in the brief.
 
-        Texts that were written from the brief before are then `outdated`, until you approve
-        them again. If the fact or the campaign changed since you read it, nothing is saved
-        (409).
+        Texts that depend on the changed field are then `outdated`, until you approve them
+        again. If the fact or the campaign changed since you read it, nothing is saved (409).
         """
         facts.replace_in_brief(
             scope,

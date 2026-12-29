@@ -21,17 +21,15 @@ class Review:
     sheet: FactSheet = field(default_factory=FactSheet)
     approvals: Mapping[tuple[str, int], Approval] = field(default_factory=dict)
     accepted: tuple[AcceptedNote, ...] = ()
-    #: The brief that a text has to be right for.
-    brief_digest: str = ""
 
     def approval(self, version: ContentVersion) -> Approval | None:
         return self.approvals.get((version.item_id, version.number))
 
-    def outdated(self, version: ContentVersion) -> bool:
-        """Whether the brief changed since the text was written, and since it was approved."""
+    def right_for(self, version: ContentVersion) -> tuple[str, ...]:
+        """The digests of the briefs that a text is right for: the one it was written from,
+        and the one it was approved for."""
         approval = self.approval(version)
-        digests = {version.brief_digest, approval.brief_digest if approval else None}
-        return self.brief_digest not in digests
+        return (version.brief_digest, *([approval.brief_digest] if approval else []))
 
     def accepted_in(self, item: ContentItem) -> tuple[AcceptedNote, ...]:
         """What is marked as right in one text, or in all of them."""
@@ -52,7 +50,6 @@ class ReviewService:
             FactSheet(self.facts.all(scope, campaign.id), campaign.brief, campaign.dates),
             self.reviews.approvals(scope, campaign.id),
             tuple(self.reviews.accepted(scope, campaign.id)),
-            campaign.brief.digest(),
         )
 
     def activity(

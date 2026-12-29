@@ -112,11 +112,16 @@ def _log(activity: ActivityStore, campaign: Campaign) -> list[Activity]:
 # --------------------------------------------------------------------------- #
 # Migration
 # --------------------------------------------------------------------------- #
-def test_a_database_of_the_first_format_is_upgraded_with_its_campaigns(tmp_path: Path) -> None:
+@pytest.mark.parametrize("numbers", [(1,), (1, 3)])
+def test_an_older_database_is_upgraded_with_its_campaigns(
+    tmp_path: Path, numbers: tuple[int, ...]
+) -> None:
+    """Number 3 comes from another branch, so a file can have it without number 2."""
     path = tmp_path / "campaign_forge.db"
+    earlier = tuple(m for m in MIGRATIONS if m.number in numbers)
     moment = datetime(2026, 12, 1, tzinfo=timezone.utc).isoformat()
     text = _text("one").model_dump_json()
-    with contextlib.closing(Database(path, migrations=MIGRATIONS[:1])) as old, old.write() as conn:
+    with contextlib.closing(Database(path, migrations=earlier)) as old, old.write() as conn:
         mine = (ME.org_id, ME.user_id)
         conn.execute(
             "INSERT INTO campaigns VALUES ('cmp-1', ?, ?, 'Summer', 'email-sequence', 'planned', "
@@ -133,22 +138,37 @@ def test_a_database_of_the_first_format_is_upgraded_with_its_campaigns(tmp_path:
             "NULL, 0, NULL, '', ?)",
             (*mine, text, BRIEF.digest(), moment),
         )
+        if 3 in numbers:
+            conn.execute(
+                "INSERT INTO campaign_runs VALUES "
+                "('run-1', ?, ?, 'cmp-1', ?, 'completed', 1, ?, ?)",
+                (*mine, BRIEF.digest(), moment, BRIEF.model_dump_json()),
+            )
+            conn.execute(
+                "INSERT INTO custom_workflows VALUES (?, ?, 'mine', '{}', ?)", (*mine, moment)
+            )
     with contextlib.closing(Database(path)) as database:
+        with database.read() as conn:
+            applied = conn.execute("SELECT number FROM storage_migrations").fetchall()
+            workflows = conn.execute("SELECT id FROM custom_workflows").fetchall()
+        assert sorted(n for (n,) in applied) == [m.number for m in MIGRATIONS]
+        assert [w for (w,) in workflows] == (["mine"] if 3 in numbers else [])
         campaigns, facts = CampaignStore(database), FactStore(database)
         campaign = campaigns.get(ME, "cmp-1")
+        assert campaigns.briefs(ME, "cmp-1") == ({BRIEF.digest(): BRIEF} if 3 in numbers else {})
         assert (campaign.status, campaign.revision) == (CampaignStatus.PLANNED, 3)
         assert campaign.dates == CampaignDates()
         ((item, version),) = campaigns.items(ME, "cmp-1")
         assert version.artifact.data == {"body": "one"}
         # What happened before the log existed is not invented.
         assert ActivityStore(database).page(ME, "cmp-1", limit=10) == ([], None)
-        ReviewStore(database).approve(ME, "cmp-1", item.id, version=1, brief_digest=BRIEF.digest())
+        ReviewStore(database).approve(ME, "cmp-1", item.id, version=1, brief=BRIEF)
         fact = facts.add(ME, "cmp-1", PRICE)
     with contextlib.closing(Database(path)) as again:
         assert FactStore(again).all(ME, "cmp-1") == [fact]
         assert len(ReviewStore(again).approvals(ME, "cmp-1")) == 1
     (backup,) = tmp_path.glob("*.bak")
-    assert backup.name.startswith("campaign_forge.db.v1-")
+    assert backup.name.startswith(f"campaign_forge.db.v{numbers[-1]}-")
     with contextlib.closing(sqlite3.connect(backup)) as copy:
         assert copy.execute("SELECT name FROM campaigns").fetchall() == [("Summer",)]
 
@@ -268,9 +288,8 @@ def test_an_approval_belongs_to_one_version(
 ) -> None:
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
-    digest = campaign.brief.digest()
     for _ in range(2):  # the second time changes nothing
-        reviews.approve(ME, campaign.id, item.id, version=1, brief_digest=digest)
+        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
     assert list(reviews.approvals(ME, campaign.id)) == [(item.id, 1)]
     source = campaigns.version(ME, item)
     campaigns.add_version(
@@ -278,8 +297,8 @@ def test_an_approval_belongs_to_one_version(
     )
     assert (item.id, 2) not in reviews.approvals(ME, campaign.id)
     with pytest.raises(ConflictError, match="Read it before you approve it"):
-        reviews.approve(ME, campaign.id, item.id, version=1, brief_digest="other")
-    reviews.approve(ME, campaign.id, item.id, version=2, brief_digest=digest)
+        reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
+    reviews.approve(ME, campaign.id, item.id, version=2, brief=BRIEF)
     for _ in range(2):
         reviews.withdraw(ME, campaign.id, item.id, version=2)
     assert list(reviews.approvals(ME, campaign.id)) == [(item.id, 1)]
@@ -292,16 +311,49 @@ def test_an_approval_belongs_to_one_version(
     ]
 
 
-def test_a_text_that_was_approved_for_the_new_brief_is_not_outdated(
+def test_the_table_knows_the_brief_that_a_text_was_approved_for(
     campaigns: CampaignStore, reviews: ReviewStore
 ) -> None:
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief_digest=campaign.brief.digest())
-    changed = _update(campaigns, campaign, brief=BRIEF.model_copy(update={"tone": "Dry"}))
-    assert campaigns.page(ME, limit=1).rows[0].outdated == 1
-    reviews.approve(ME, campaign.id, item.id, version=1, brief_digest=changed.brief.digest())
-    assert campaigns.page(ME, limit=1).rows[0].outdated == 0
+    dry = BRIEF.model_copy(update={"tone": "Dry"})
+    _update(campaigns, campaign, brief=dry)
+    first, second = BRIEF.digest(), dry.digest()
+    assert campaigns.page(ME, limit=1).rows[0].items == (("email", (first,)),)
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=dry)
+    (row,) = campaigns.page(ME, limit=1).rows
+    assert row.items == (("email", (first, second)),)
+    # No run has this brief. It is kept with the approval, to see later what has changed.
+    assert row.briefs == campaigns.briefs(ME, campaign.id) == {first: BRIEF, second: dry}
+    assert campaigns.briefs(OTHER, campaign.id) == {}
+    source = campaigns.version(ME, item)
+    campaigns.add_version(
+        ME, item, _text("two"), base=1, origin=VersionOrigin.EDITED, source=source
+    )
+    assert campaigns.page(ME, limit=1).rows[0].items == (("email", (first,)),)
+
+
+def test_a_text_that_a_run_brings_back_is_not_logged_as_a_persons_work(
+    campaigns: CampaignStore, activity: ActivityStore
+) -> None:
+    campaign = _campaign(campaigns)
+    item = _generated(campaigns, campaign)
+    source = campaigns.version(ME, item)
+    for run_id in (None, "run-2"):
+        campaigns.add_version(
+            ME,
+            item,
+            source.artifact,
+            base=campaigns.version(ME, item).number,
+            origin=VersionOrigin.RESTORED,
+            source=source,
+            run_id=run_id,
+        )
+    told = [(e.kind.value, e.by, e.run_id, e.version) for e in _log(activity, campaign)[-2:]]
+    assert told == [
+        ("text_restored", "person", None, 2),
+        ("text_restored", "program", "run-2", 3),
+    ]
 
 
 def test_a_note_is_accepted_once_and_can_be_taken_back(
@@ -441,7 +493,7 @@ def test_another_tenant_reaches_none_of_it(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     fact = facts.add(ME, campaign.id, PRICE)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief_digest="x")
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
     reviews.accept(ME, campaign.id, item.id, key="k", quote="q")
     (accepted,) = reviews.accepted(ME, campaign.id)
     before = _log(activity, campaign)
@@ -452,7 +504,7 @@ def test_another_tenant_reaches_none_of_it(
         lambda: facts.update(OTHER, campaign.id, fact.id, PRICE, revision=1),
         lambda: facts.remove(OTHER, campaign.id, fact.id, revision=1),
         lambda: reviews.approvals(OTHER, campaign.id),
-        lambda: reviews.approve(OTHER, campaign.id, item.id, version=1, brief_digest="y"),
+        lambda: reviews.approve(OTHER, campaign.id, item.id, version=1, brief=BRIEF),
         lambda: reviews.withdraw(OTHER, campaign.id, item.id, version=1),
         lambda: reviews.accepted(OTHER, campaign.id),
         lambda: reviews.accept(OTHER, campaign.id, item.id, key="z", quote="z"),
@@ -481,7 +533,7 @@ def test_a_fact_is_only_found_in_its_own_campaign(
     with pytest.raises(NotFoundError):
         facts.get(ME, other.id, fact.id)
     with pytest.raises(NotFoundError):
-        reviews.approve(ME, other.id, item.id, version=1, brief_digest="x")
+        reviews.approve(ME, other.id, item.id, version=1, brief=BRIEF)
 
 
 def test_deleting_a_tenant_removes_every_table_of_a_campaign(
@@ -490,7 +542,7 @@ def test_deleting_a_tenant_removes_every_table_of_a_campaign(
     campaign = _campaign(campaigns)
     item = _generated(campaigns, campaign)
     facts.add(ME, campaign.id, PRICE)
-    reviews.approve(ME, campaign.id, item.id, version=1, brief_digest="x")
+    reviews.approve(ME, campaign.id, item.id, version=1, brief=BRIEF)
     reviews.accept(ME, campaign.id, item.id, key="k", quote="q")
     theirs = _campaign(campaigns, OTHER)
     facts.add(OTHER, theirs.id, PRICE)

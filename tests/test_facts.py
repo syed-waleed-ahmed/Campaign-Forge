@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
+import re
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +22,9 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOrigin
 from campaign_forge.domain.facts import Fact, FactDraft, FactKind
+from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import ConflictError, InvalidEditError
+from campaign_forge.providers import FakeProvider
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.campaigns import Content
 from campaign_forge.services.facts import OldBrief, OldText
@@ -341,6 +346,97 @@ def test_a_value_that_does_not_fit_the_brief_changes_nothing(
     (problem,) = refused.value.fields
     assert (problem.path, "at most 500" in problem.message) == ("target_audience", True)
     assert platform.campaigns.view(ME, campaign_id).campaign.brief == full
+
+
+# --------------------------------------------------------------------------- #
+# Facts and the next run
+# --------------------------------------------------------------------------- #
+def _watch(platform: Platform) -> list[str]:
+    """The prompts from now on. The core copy says the price that it reads in its prompt."""
+    prompts: list[str] = []
+
+    def respond(request: Any) -> str:
+        prompt = "\n".join(message.content for message in request.messages)
+        prompts.append(prompt)
+        text = offline_responder(request)
+        if request.metadata["agent"] != "copywriter":
+            return text
+        price = re.search(r"\d+ EUR", prompt)
+        return json.dumps({**json.loads(text), "tagline": f"Yours for {price and price[0]}."})
+
+    platform.engine.router.add_provider("fake", FakeProvider(respond))
+    return prompts
+
+
+def _run(platform: Platform, campaign_id: str, **options: Any) -> set[str]:
+    """Generate, and return the steps that ran and were not taken over."""
+    revision = platform.campaigns.view(ME, campaign_id).campaign.revision
+    platform.campaigns.generate(ME, campaign_id, revision=revision, **options)
+    run = platform.campaigns.view(ME, campaign_id).run
+    assert run is not None and run.record is not None
+    return {step.step_id for step in run.record.steps.values() if step.attempts}
+
+
+def test_a_run_learns_a_new_price_from_the_brief_and_writes_what_depends_on_it(
+    platform: Platform, campaign_id: str
+) -> None:
+    prompts = _watch(platform)
+    everything = _run(platform, campaign_id, fresh=True)
+    fact = _price(platform, campaign_id)
+    # No agent reads the fact sheet, so a changed fact alone gives a run nothing new to write.
+    # The old text is not passed off as current: it is listed, noted and open before a launch.
+    assert platform.campaigns.plan(ME, campaign_id).up_to_date
+    (old,) = _old(platform, campaign_id)
+    copy = _text(platform, campaign_id, "copy")
+    assert old.item_id == copy.item.id
+    assert _noted(copy, "old_value") == [("old_value", "29 EUR")]
+    check = platform.launch.view(ME, campaign_id).check
+    assert check is not None
+    (prices,) = (rule for rule in check.rules if rule.id == "prices")
+    assert [(f.text_id, f.quote) for f in prices.findings] == [(copy.item.id, "29 EUR")]
+    # The brief is what a run reads. Its description is behind every step of this campaign.
+    before = _old_brief(platform, campaign_id)
+    assert before is not None
+    platform.facts.replace_in_brief(
+        ME, campaign_id, fact.id, revision=2, campaign_revision=before.revision
+    )
+    prompts.clear()
+    assert _run(platform, campaign_id) == everything
+    assert prompts and not any("29 EUR" in prompt for prompt in prompts)
+    copy = _text(platform, campaign_id, "copy")
+    assert copy.version.artifact.data["tagline"] == "Yours for 35 EUR."
+    assert not copy.outdated and _old(platform, campaign_id) == ()
+    assert platform.campaigns.plan(ME, campaign_id).up_to_date
+
+
+def test_a_text_that_was_corrected_is_what_the_next_run_reads(
+    platform: Platform, campaign_id: str
+) -> None:
+    prompts = _watch(platform)
+    _run(platform, campaign_id, fresh=True)
+    fact = _price(platform, campaign_id)
+    (old,) = _old(platform, campaign_id)
+    platform.facts.replace(
+        ME, campaign_id, fact.id, revision=2, item_id=old.item_id, base=old.version
+    )
+    prompts.clear()
+    # The copy is taken over as it was corrected, and the steps that read it run again.
+    assert _run(platform, campaign_id) == {"ads", "social", "email", "visuals", "report"}
+    assert any("Yours for 35 EUR." in prompt for prompt in prompts)
+    assert not any("Yours for 29 EUR." in prompt for prompt in prompts)
+
+
+def test_facts_and_dates_are_not_sent_to_a_model(platform: Platform, campaign_id: str) -> None:
+    """An agent that reads them would have to declare them, or a run would keep old texts."""
+    revision = platform.campaigns.view(ME, campaign_id).campaign.revision
+    dates = CampaignDates(start=date(2031, 3, 1), end=date(2031, 3, 14))
+    platform.campaigns.update(ME, campaign_id, revision=revision, dates=dates)
+    warranty = FactDraft(label="Warranty", kind=FactKind.CLAIM, value="Repaired for 77 years")
+    platform.facts.add(ME, campaign_id, warranty)
+    assert platform.campaigns.plan(ME, campaign_id).up_to_date
+    prompts = _watch(platform)
+    _run(platform, campaign_id, fresh=True)
+    assert prompts and not any("2031" in p or "77 years" in p for p in prompts)
 
 
 # --------------------------------------------------------------------------- #

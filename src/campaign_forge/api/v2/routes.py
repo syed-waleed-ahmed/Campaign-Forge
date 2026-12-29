@@ -19,7 +19,7 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import facts, launch
+from . import facts, launch, progress
 from .models import (
     CampaignCreate,
     CampaignDetail,
@@ -179,7 +179,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     def update_campaign(
         campaign_id: str, body: CampaignUpdate, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
-        """Change a campaign. Content that answers another brief is then `outdated`."""
+        """Change a campaign. Content that depends on a changed field is then `outdated`."""
         campaigns.update(
             scope,
             campaign_id,
@@ -193,10 +193,20 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         return detail(scope, campaign_id)
 
     @router.get("/campaigns/{campaign_id}/plan", response_model=PlanInfo, tags=["campaigns"])
-    def get_plan(campaign_id: str, scope: Scope = Depends(caller)) -> PlanInfo:
-        """What generating would do and use. Needs a complete brief; costs no model call."""
+    def get_plan(
+        campaign_id: str,
+        fresh: bool = Query(default=False, description="Take nothing over from earlier runs."),
+        only: str | None = Query(
+            default=None, max_length=100, description="The name of the one text to write again."
+        ),
+        scope: Scope = Depends(caller),
+    ) -> PlanInfo:
+        """What generating would do and use. Needs a complete brief; costs no model call.
+
+        Steps of earlier runs that still hold are `taken_over` and cost nothing.
+        """
         revision = campaigns.view(scope, campaign_id).campaign.revision
-        plan = campaigns.plan(scope, campaign_id)
+        plan = campaigns.plan(scope, campaign_id, fresh=fresh, only=only)
         state = platform.status()
         used = next((p for p in platform.providers() if p.name == state.provider), None)
         return plan_info(
@@ -217,7 +227,14 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         campaign_id: str, body: GenerateRequest, scope: Scope = Depends(run_starter)
     ) -> CampaignDetail:
         """Approve the plan and start the run. Poll the campaign: texts appear as they finish."""
-        campaigns.generate(scope, campaign_id, revision=body.revision)
+        campaigns.generate(
+            scope,
+            campaign_id,
+            revision=body.revision,
+            fresh=body.fresh,
+            only=body.only,
+            expected_calls=body.expected_calls,
+        )
         return detail(scope, campaign_id)
 
     @router.post(
@@ -349,6 +366,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
+    progress.add_routes(router, platform, caller)
     return router
 
 

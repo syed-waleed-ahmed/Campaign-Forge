@@ -50,8 +50,22 @@ from ..schemas import (
     rule_flags,
 )
 
-BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
-OPTIONAL_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, required=False)
+_WHAT_AND_WHY = ("product_name", "product_description", "target_audience", "goal")
+
+
+def _brief(*more: str, required: bool = True) -> InputSpec:
+    return InputSpec(
+        name="brief", kind=BRIEF_KIND, required=required, fields=(*_WHAT_AND_WHY, *more)
+    )
+
+
+# How much of the brief an agent reads (ADR-051). When only the channels change, the work of
+# an agent that does not read them still holds, so choose the smallest one that is enough.
+BRIEF = _brief("tone", "channels")
+BRIEF_WITH_TONE = _brief("tone")
+BRIEF_WITH_CHANNELS = _brief("channels")
+BRIEF_WITHOUT_STYLE = _brief()
+OPTIONAL_BRIEF = _brief("tone", "channels", required=False)
 AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND)
 OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
 POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
@@ -109,7 +123,8 @@ def make_spec(
 
 
 def brief_of(inputs: Mapping[str, Artifact]) -> CampaignBrief:
-    return inputs["brief"].as_model(CampaignBrief)
+    """The brief with the fields that the agent declares. Reading another one raises."""
+    return CampaignBrief.part(inputs["brief"].data)
 
 
 def framed_brief(inputs: Mapping[str, Artifact]) -> str:
@@ -356,7 +371,7 @@ class StructuredAgent(ABC):
         all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json")))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
-        return agent_output(
+        output = agent_output(
             self.spec,
             value,
             result.responses,
@@ -364,3 +379,4 @@ class StructuredAgent(ABC):
             claims=claims,
             evidence=tuple(e for e in evidence if e.id in cited),
         )
+        return output.model_copy(update={"complete": not left_out})

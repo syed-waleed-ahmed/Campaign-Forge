@@ -8,7 +8,7 @@ A list has five or six questions, so that two other "no" are enough as well, and
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 from ..agents.schemas import (
@@ -30,6 +30,8 @@ from ..domain.brand import BRAND_KIND
 class Question:
     text: str
     must: bool = False
+    #: The field of the brief that it is about, if it is about one that not every writer gets.
+    about: str | None = None
 
     @property
     def short(self) -> str:
@@ -50,7 +52,8 @@ _AUDIENCE = Question(
 )
 _TONE = Question(
     "Is every sentence in the tone that the brief asks for? Answer no only if you can quote a "
-    "sentence that breaks it."
+    "sentence that breaks it.",
+    about="tone",
 )
 _PUBLISHABLE = Question(
     "Can every piece be published on its platform as it is? A search ad, for example, has no "
@@ -189,6 +192,13 @@ CHECKLISTS: Mapping[str, tuple[Question, ...]] = {
 }
 
 
-def checklist_for(kind: str) -> tuple[Question, ...]:
-    """The questions for a kind of text, or the general ones for a kind without its own."""
-    return CHECKLISTS.get(kind, DEFAULT_CHECKLIST)
+def checklist_for(kind: str, brief: Collection[str] | None = None) -> tuple[Question, ...]:
+    """The questions for a kind of text, or the general ones for a kind without its own.
+
+    ``brief``: the fields of the brief that the writer had. A question about another one is
+    left out, because nobody can answer it.
+    """
+    questions = CHECKLISTS.get(kind, DEFAULT_CHECKLIST)
+    if brief is None:
+        return questions
+    return tuple(q for q in questions if q.about is None or q.about in brief)

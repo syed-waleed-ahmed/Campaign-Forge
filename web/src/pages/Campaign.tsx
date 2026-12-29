@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
+import { useRunProgress } from "../api/progress";
 import { useCampaign } from "../api/queries";
 import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
@@ -13,6 +14,8 @@ export function CampaignFrame() {
   const isNew = id === NEW;
   const query = useCampaign(id, !isNew);
   const campaign = query.data ?? null;
+  const progress = useRunProgress(campaign);
+  const outOfDate = query.error ?? (campaign?.run?.running ? progress.error : null);
 
   if (!isNew && !campaign) {
     if (query.isPending) return <Loading what="the campaign" />;
@@ -48,9 +51,9 @@ export function CampaignFrame() {
           <NavLink to={`/campaigns/${id}/content`}>Content</NavLink>
         )}
       </nav>
-      {query.error && campaign && (
+      {outOfDate && campaign && (
         <Notice kind="warning" title="This page may be out of date">
-          {query.error.message}
+          {outOfDate.message}
         </Notice>
       )}
       <Outlet context={campaign} />

@@ -24,7 +24,8 @@ from ..schemas import (
 )
 from .common import (
     AUDIENCE,
-    BRIEF,
+    BRIEF_WITH_CHANNELS,
+    BRIEF_WITHOUT_STYLE,
     OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
     OPTIONAL_POSITIONING,
@@ -48,11 +49,12 @@ class PositioningAgent(StructuredAgent):
         "Positioning",
         "Positioning statement, value propositions, messaging pillars and benefit ladder.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, AUDIENCE, _MARKET),
+        inputs=(BRIEF_WITHOUT_STYLE, AUDIENCE, _MARKET),
         output_kind=POSITIONING_KIND,
         capabilities=("positioning", "messaging", "value_proposition"),
         rubric=("distinctiveness", "on_brief", "clarity"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[Positioning]] = Positioning
     role = (
@@ -84,11 +86,12 @@ class MarketingStrategistAgent(StructuredAgent):
         "Marketing strategist",
         "Objectives, KPIs, channel mix and phases; effort shares are computed by code.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, POSITIONING, OPTIONAL_AUDIENCE),
+        inputs=(BRIEF_WITH_CHANNELS, POSITIONING, OPTIONAL_AUDIENCE),
         output_kind=PLAN_KIND,
         capabilities=("strategy", "channel_mix", "kpis", "timeline"),
         rubric=("feasibility", "on_brief", "measurability"),
         max_tokens=1000,
+        prompt_version="2",
     )
     output_model: ClassVar[type[MarketingPlan]] = MarketingPlan
     role = (
@@ -123,7 +126,7 @@ class FunnelStrategistAgent(StructuredAgent):
         "Funnel strategist",
         "Funnel stages with content, conversion points and metrics, plus lead-magnet concepts.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(BRIEF_WITH_CHANNELS, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=FUNNEL_KIND,
         capabilities=("funnel_design", "lead_magnets", "conversion_paths"),
         rubric=("on_brief", "completeness", "actionability"),
@@ -162,7 +165,7 @@ class GrowthStrategistAgent(StructuredAgent):
         "A backlog of growth experiments; the model rates impact, confidence and ease, and "
         "code computes ICE scores and the ranking.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, _PLAN, _PERFORMANCE),
+        inputs=(BRIEF_WITH_CHANNELS, _PLAN, _PERFORMANCE),
         output_kind=GROWTH_KIND,
         capabilities=("growth_strategy", "experiment_backlog", "ice_scoring"),
         rubric=("on_brief", "actionability", "variety"),

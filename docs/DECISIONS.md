@@ -60,6 +60,9 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 048 | A fact sheet for each campaign, compared with its texts by code | Accepted | 2026-12-29 |
 | 049 | Approved versions, campaign dates, a launch check and an activity log | Accepted | 2026-12-29 |
 | 050 | One form for every text, with its limits and notes from the server | Accepted | 2026-12-29 |
+| 051 | A new run of a campaign takes over the steps that still hold | Accepted | 2026-12-29 |
+| 052 | A run is followed with a light request, and a file lock says who executes it | Accepted | 2026-12-29 |
+| 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
 
@@ -616,8 +619,9 @@ This file is an append-only log of the significant decisions behind Campaign For
   - It compares **values, not meaning**. With "20%" on the sheet, every "20%" is backed, also a wrong one.
   - A person can mark a figure as right in one text. The mark is kept and can be taken back.
   - **A changed fact keeps its former values.** Texts that still have one are listed, and "replace" writes the new value in the notation of the text, as a new version (`corrected`). It changes one text at a time from the version that was read, so a text that somebody edited meanwhile gives a conflict of its own. The result is read again. If it does not say the new value, nothing is replaced and the place is left to the person.
-  - **The brief is corrected in the same way.** A new run reads the brief, not the fact sheet, and would bring the old price back into every text. So the brief is listed with the texts, and "replace" changes it like any other change of a brief: with its revision, its limits and its entry in the log. Only the fields whose figures count are looked at, so a goal stays as it is.
-  - **After that, the texts answer an older brief, also those that have the new value.** Code can tell that no older value is left in a text. It cannot tell that the text fits the changed brief. Approving it again says so, and a text that was corrected needs a new approval anyway. A second rule for "outdated" would have to be explained and would be wrong at times.
+  - **No agent reads the fact sheet or the campaign dates.** They check texts, they do not write them. A run knows a price only from the brief, so the rules of ADR-051 hold without an exception: a changed fact alone makes no step run again, and the texts that still have the old value are listed.
+  - **The brief is corrected in the same way as a text.** A new run would bring the old price back from there into every text. So the brief is listed with the texts, and "replace" changes it like any other change of a brief: with its revision, its limits and its entry in the log. Only the fields whose figures count are looked at, so a goal stays as it is.
+  - **After that, the texts that depend on the changed field answer an older brief, also those that have the new value.** Code can tell that no older value is left in a text. It cannot tell that the text fits the changed brief. Approving it again says so, and a text that was corrected needs a new approval anyway. A second rule for "outdated" would have to be explained and would be wrong at times.
   - The check was **measured before it was shown**, and a test holds the result ([BENCHMARKS.md](BENCHMARKS.md#checks-by-code)).
 - **Consequences.**
   - Everything here is advice. No note blocks a save, an approval or a launch.
@@ -657,6 +661,56 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The limits of the platforms are the commonly documented ones (ADR-027). Where a feed folds a caption is taken from the same table as the text of an ad. The real place depends on the device.
   - A new kind of text needs its fields in `forms.ts`. Until then it can be read, compared and restored.
   - A draft that is edited for long costs about one small request per pause. They count for the limit of requests per minute. If it is reached, the app says that the notes are not up to date, and saving still works.
+
+## ADR-051 A new run of a campaign takes over the steps that still hold
+
+- **Context.** Every run of a campaign started from nothing. A full campaign is 14 model calls, and a free Groq project has 100 a day per model. A new email, a new tone and another channel all cost the same 14 calls, although most of the work before them did not depend on the change. The engine could already tell for a resume whether a finished step still holds, but by the ids of its inputs, which are new in every run, and with the whole brief as input of every agent.
+- **Decision.**
+  - **A fingerprint is about content.** It covers the agent and its critic (id, version and prompt version), the review settings, and what the inputs say: their data, claims and evidence. Ids, times and token counts are not in it.
+  - **An agent declares which fields of the brief it reads** (`InputSpec.fields`), and the engine passes it no others. A field that is read without being declared raises an error and fails the step, so a wrong declaration cannot show an old text as current. An agent that declares nothing gets the whole brief, and every change of the brief then counts; this is so for plugins and for the 1.x agents. A test lists, for every agent, the fields it leaves out on purpose, so a new field of the brief needs a decision for each agent.
+  - A critic that declares its fields sees of them only those that the writer had. Otherwise another channel would make the critic, and with it the text, run again, and a writer would be judged on something it was never told. The critic's question about the tone is left out when the writer had no tone.
+  - **A new run needs more than a resume.** It also compares provider, model, temperature, answer length and research tools (`reuse_key`), for the agent and its critic: a person who changes the model wants to see what the new one writes. The critic counts with the model that really judges, which is not the writer's where the provider has another (ADR-059). So nothing simulated is taken into a real run. A resume does not compare them: after an exhausted quota, another provider is the usual way to go on, and finished steps must not be paid for twice.
+  - **What is taken over is decided before the first step**, and a step after one that runs always runs. If its new input came out the same by chance, that call is wasted. In return the plan and the run make the same decision, and the number of calls that a person approves is the number that is used.
+  - **How the critic asks is in the key, how the provider checks the form is not.** `CF_CRITIC` chooses between two critics with different versions, and one can send back what the other lets pass. `CF_STRICT_SCHEMA` (ADR-060) changes how an answer gets its form, not what it must meet: the same contract checks it either way, and again when it is taken over. A provider can also refuse a schema in one call and not in the next, so the key could not say what really happened.
+  - A result is not taken over if parts of it had to be left out (ADR-039), unless a person has edited it since; if a fallback answered it with simulated text; or if it no longer meets the contract of its kind. A review score below the threshold does not count against it: the step was accepted, and "write again" is one click.
+  - The record of the new run holds the results it took over, each with the run that made it. It stands alone when the earlier run is deleted. Calls and tokens count only what this run used.
+  - **Later steps read a text as people left it.** Somebody who corrects a price in the core copy does not want the old price in the next ads. The consequence is honest and visible: after an edit, the plan shows that the texts made from it would be written again.
+  - Going back to an earlier brief brings back its texts, with the edits people made of them, as new versions and without a model call. For this a campaign looks at its last 10 runs.
+  - One text can be written again. Then only its step runs, and before it only what no longer holds. The others are taken over or left out, so a new email costs one call.
+  - A text is marked as outdated only if the brief changed in a field that it depends on, through all steps before it. Before, any change of the brief marked every text, also those that the plan would keep.
+  - **Runs saved before this change keep the old fingerprint for their whole life** (`fingerprint_format` 1), and resume with it. A record written by the code before this change is a test case. Their steps are not taken into new runs, because nothing says with which model they were made.
+- **Consequences.**
+  - Measured with the offline demo on a full campaign of 14 calls: another tone 8, other channels 6, one email 1, nothing changed 0. Product, audience or goal: all 14, because the research depends on them.
+  - In every interface, the research, positioning and SEO agents no longer see the tone and the channels, the strategists and the experiment designer no longer see the tone, and the writers no longer see the channels, except those of ads, social posts and visuals. Their prompts are shorter by those lines, so their `prompt_version` is raised. It is also part of the old fingerprint, and a paused run would have paid again for research that is as good as before. A list (`SAME_WORK_AS`) names the eight prompts that lost only these lines, so such a run keeps their results. An entry is of no use once its prompt changes again, and a test asks for its removal then.
+  - Raising `prompt_version` when a prompt changes is now more than a note in the artifact: without it, a campaign keeps the text of the old prompt until somebody asks for everything again.
+  - `/api/v1`, the command line and the Streamlit app start every run from nothing, as before.
+
+## ADR-052 A run is followed with a light request, and a file lock says who executes it
+
+- **Context.** While a run executes, the campaign app read the whole campaign every 1.5 seconds: the brief and every text, to learn that nothing had changed. The plan was to replace this with server-sent events (SSE). A second problem came up on the way: another process on the same data, such as a second server, saw a run that was going on as "interrupted" and offered to resume it, which would have paid for its steps twice.
+- **Decision.**
+  - `GET /api/v2/campaigns/{id}/run` answers with the last run alone: its status, its steps, and the names of the finished texts. The app asks every 2 seconds, and only while a run executes and the page is visible. It reads the campaign again when one more text is finished or the run has stopped.
+  - **No event stream.** A stream would show a finished text about 1 second earlier, in a run whose steps take several seconds each. For that it would need a limit on open streams, a heartbeat, a bridge from the threads of the engine to the server, a way to send again what was missed, and this same endpoint: as the fallback, after a restart, and for a run of another process, whose events do not arrive here. The answer of the endpoint is always the whole state from the store, so none of these cases needs code of its own. A reason to look again would be texts that appear word by word.
+  - **The process that executes a run holds a lock on a file** (`<memory database>.running/<run id>.lock`). The operating system ends the lock with the process, however it ends. So a run whose record says "running" and whose lock is free was interrupted, and this is known at once: no heartbeat that has to be written, no waiting for a time limit. A resume takes the lock first, so two processes cannot execute the same run.
+- **Consequences.**
+  - Measured with a full campaign of 14 calls, 6 texts and 6 seconds per answer (a run of 54 seconds), with the old way of asking in brackets: 63 kB (95 kB), 229 SQL statements (424) and 38 requests (41) a minute. The answer is 1.5 kB instead of 3.2 kB. The limit is 120 requests a minute for each key.
+  - A finished text appears after 1 second on average and 2 at most, plus one request. Before, it was 0.75 and 1.5.
+  - With very fast answers most requests find a new text, and the two ways cost about the same.
+  - Only the process that executes a run can cancel it. The others answer 409 and say so.
+  - The folder of the locks is empty while nothing runs. After a crash, one empty file stays there until its run is resumed. It must not be on a file system without locks, but SQLite has the same condition.
+  - `/api/v1` uses the same locks. The Streamlit app does not, because each of its sessions has its own runs.
+
+## ADR-053 Custom workflows are stored, and checked again when they are read
+
+- **Context.** Custom workflows lived in the memory of the process: a restart lost them (ADR-034). `/api/v2` has a database now.
+- **Decision.**
+  - They are in the table `custom_workflows` of the memory database, by tenant and id, as the JSON that was checked. Configured secrets are removed from it, as everywhere.
+  - **A definition is checked again each time it is read.** Whether it is valid depends on the agents that are installed and enabled today. One that is not valid is left out of the list, and `X-Invalid-Workflows` has its id, in the same way as damaged runs are reported. It stays stored, so it is back when the missing plugin is back.
+  - A built-in workflow of a later version can get an id that somebody uses. The built-in one then wins, and theirs is reported as not valid.
+  - `DELETE /api/v1/workflows/{id}` is new. Before, a restart was the only way to get below the limit of 50, and now nothing would be.
+- **Consequences.**
+  - `memory forget` deletes the workflows of the local user too, and says how many. A test looks into every table that has an owner, so a table that is added later cannot be forgotten.
+  - A run keeps its own copy of its definition, so it can go on after its workflow was changed or deleted.
 
 ## ADR-059 The critic is another model than the writer, and answers yes/no questions
 

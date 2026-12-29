@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import uuid
 
 from ..domain.activity import AcceptedNote, ActivityEntry, ActivityKind, Approval
+from ..domain.campaign import BriefDraft
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConflictError, NotFoundError
 from .activity import log
@@ -37,9 +39,10 @@ class ReviewStore:
         return {(row["item_id"], row["number"]): _approval(row) for row in rows}
 
     def approve(
-        self, scope: Scope, campaign_id: str, item_id: str, *, version: int, brief_digest: str
+        self, scope: Scope, campaign_id: str, item_id: str, *, version: int, brief: BriefDraft
     ) -> None:
-        """Approve the newest version. Approving it again for the same brief changes nothing.
+        """Approve the newest version. Approving it again for the same ``brief`` changes
+        nothing. The brief is kept with the approval, to see later what has changed since.
 
         Raises:
             ConflictError: if ``version`` is not the newest any more.
@@ -56,13 +59,21 @@ class ReviewStore:
                 "WHERE item_id = ? AND number = ? AND org_id = ? AND user_id = ?",
                 (item_id, version, *owner(scope)),
             ).fetchone()
-            if known is not None and known["brief_digest"] == brief_digest:
+            if known is not None and known["brief_digest"] == brief.digest():
                 return
             conn.execute(
                 "INSERT OR REPLACE INTO approvals "
-                "(item_id, number, org_id, user_id, campaign_id, brief_digest, approved_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (item_id, version, *owner(scope), campaign_id, brief_digest, now()),
+                "(item_id, number, org_id, user_id, campaign_id, brief_digest, brief_json, "
+                "approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    item_id,
+                    version,
+                    *owner(scope),
+                    campaign_id,
+                    brief.digest(),
+                    json.dumps(self._database.clean(brief.model_dump(mode="json"))),
+                    now(),
+                ),
             )
             self._log(conn, scope, campaign_id, ActivityKind.TEXT_APPROVED, item_id, version)
 

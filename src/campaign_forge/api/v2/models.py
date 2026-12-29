@@ -25,6 +25,7 @@ from ...services.campaigns import (
     CampaignView,
     Comparison,
     Content,
+    EarlierRun,
     RunState,
     TextCheck,
 )
@@ -76,6 +77,15 @@ class CampaignUpdate(_Request):
 
 class GenerateRequest(_Request):
     revision: int = Field(ge=1, description="The revision whose plan you approve.")
+    fresh: bool = Field(default=False, description="Take nothing over from earlier runs.")
+    only: str | None = Field(
+        default=None, max_length=100, description="The name of the one text to write again."
+    )
+    expected_calls: int | None = Field(
+        default=None,
+        ge=0,
+        description="What the plan said. If the run would now need another number: 409.",
+    )
 
 
 class EditRequest(_Request):
@@ -123,7 +133,7 @@ class CampaignSummary(BaseModel):
     status: CampaignStatus
     run_status: RunStatusName | None
     items: int
-    outdated: int = Field(description="Items written from another brief than the current one.")
+    outdated: int = Field(description="Items that depend on something the brief has changed.")
     created_at: datetime
     updated_at: datetime
 
@@ -133,12 +143,18 @@ class CampaignList(BaseModel):
     next: str | None = Field(description="Send it as `cursor` for the next page.")
 
 
+class RunReference(BaseModel):
+    id: str
+    started_at: datetime
+
+
 class RunStep(BaseModel):
     id: str
     name: str
     status: str
     detail: str | None
     error: str | None
+    taken_from: RunReference | None = Field(description="The earlier run that did this step.")
 
 
 class RunInfo(BaseModel):
@@ -155,6 +171,7 @@ class RunInfo(BaseModel):
     llm_calls: int
     total_tokens: int
     usage_complete: bool
+    texts: list[str] = Field(description="The names of the texts that are finished so far.")
     steps: list[RunStep]
 
 
@@ -196,14 +213,25 @@ class PlanStep(BaseModel):
     name: str
     description: str
     optional: bool
-    status: Literal["runs", "skipped", "not_needed"]
+    status: Literal["runs", "taken_over", "skipped", "not_needed", "left_out"]
+    taken_from: RunReference | None = Field(description="The earlier run that did this step.")
+    edited: bool = Field(description="A person edited the result. Later steps read their text.")
+
+
+class PlannedTextInfo(DeliverableInfo):
+    change: Literal["written", "kept", "returns"] = Field(
+        description="`returns`: an older version fits the brief again and becomes the newest."
+    )
+    edited: bool = Field(description="The newest version is a person's. It is never deleted.")
 
 
 class PlanInfo(BaseModel):
     revision: int
     steps: list[PlanStep]
-    deliverables: list[DeliverableInfo]
+    deliverables: list[PlannedTextInfo]
     expected_calls: int = Field(description="Model calls if no text needs a revision.")
+    all_calls: int = Field(description="The same if nothing is taken over from earlier runs.")
+    up_to_date: bool = Field(description="Every text fits the brief. Generating gets 409.")
     max_calls: int = Field(description="The run pauses here.")
     max_tokens: int
     provider: str
@@ -373,6 +401,7 @@ def run_info(state: RunState) -> RunInfo:
             "llm_calls": record.llm_calls if record else 0,
             "total_tokens": record.usage.total_tokens if record else 0,
             "usage_complete": record.usage.complete if record else True,
+            "texts": state.texts,
             "steps": [
                 {
                     "id": s.step_id,
@@ -380,11 +409,16 @@ def run_info(state: RunState) -> RunInfo:
                     "status": s.status.value,
                     "detail": s.detail,
                     "error": s.error,
+                    "taken_from": _reference(state.earlier.get(s.reused_from or "")),
                 }
                 for s in (record.steps.values() if record else ())
             ],
         }
     )
+
+
+def _reference(run: EarlierRun | None) -> RunReference | None:
+    return RunReference(id=run.id, started_at=run.started_at) if run else None
 
 
 def campaign_detail(view: CampaignView) -> CampaignDetail:
@@ -427,9 +461,11 @@ def plan_info(
         revision=revision,
         steps=[PlanStep.model_validate(step, from_attributes=True) for step in plan.steps],
         deliverables=[
-            DeliverableInfo.model_validate(d, from_attributes=True) for d in plan.deliverables
+            PlannedTextInfo.model_validate(d, from_attributes=True) for d in plan.deliverables
         ],
         expected_calls=plan.expected_calls,
+        all_calls=plan.all_calls,
+        up_to_date=plan.up_to_date,
         max_calls=plan.max_calls,
         max_tokens=plan.max_tokens,
         provider=provider,

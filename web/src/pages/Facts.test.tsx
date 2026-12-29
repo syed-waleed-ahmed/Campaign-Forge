@@ -161,7 +161,7 @@ it("replaces the older value in the brief too, and says what follows", async () 
     "/campaigns/cmp-1/brief",
   );
   expect(within(brief).getByText("Product description")).toBeTruthy();
-  expect(within(brief).getByText(/^The texts then answer an older brief\./)).toBeTruthy();
+  expect(within(brief).getByText(/^Texts that depend on it then answer an older brief\./)).toBeTruthy();
   const place = within(old).getByRole("link", { name: "Section 1, text" });
   expect(place.getAttribute("href")).toBe("/campaigns/cmp-1/content/itm-1#sections.0.body");
 

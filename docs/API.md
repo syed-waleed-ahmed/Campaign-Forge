@@ -36,6 +36,7 @@ All paths except `/health` require the `X-API-Key` header.
 | `GET /api/v1/campaigns/{campaign_id}` | The run, plus its brief and report Markdown | 200 |
 | `GET /api/v1/workflows` | The built-in templates, plus your own workflows | 200 |
 | `POST /api/v1/workflows` | Store a custom workflow definition (validated) | 201 |
+| `DELETE /api/v1/workflows/{id}` | Delete a custom workflow of yours. Its runs stay. | 204 |
 | `GET /api/v1/workflows/{workflow_id}` | A definition, as JSON | 200 |
 | `POST /api/v1/workflows/{workflow_id}/run` | Start any workflow you can see | 202 |
 | `GET /api/v1/executions` | Your runs, newest first. `limit` (1-500) and `offset` give pages; the header `X-Total-Count` has the number of all runs, and `X-Unreadable-Count` how many stored ones cannot be read | 200 |
@@ -78,9 +79,10 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
 | `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates or the skipped steps. Needs `revision`. | 200 |
-| `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. | 200 |
-| `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run | 202 |
+| `GET /campaigns/{id}/plan` | The steps, texts, model calls and limits of a run with this brief. Calls no model. `?fresh=true` for everything again, `?only=email` for one text again. | 200 |
+| `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run. Takes `fresh` and `only` like the plan, and its `expected_calls`. | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
+| `GET /campaigns/{id}/run` | The last run alone: its status, its steps, and the names of the texts that are finished | 200 |
 | `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
@@ -92,7 +94,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/facts` | Add a fact. `replaces` names an older value to look for. | 201 |
 | `PUT`, `DELETE /campaigns/{id}/facts/{fact}` | Change or remove a fact. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/facts/{fact}/replace` | Put the new value into one text, as a new version. Needs `revision`, `content_id` and `base_version`. | 201 |
-| `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts are then `outdated`, until you approve them again. | 200 |
+| `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts that depend on it are then `outdated`, until you approve them again. | 200 |
 | `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201 |
 | `POST /campaigns/{id}/content/{item}/approval` | Approve the newest version. Needs `version`. `DELETE .../approval?version=N` takes it back. | 200 |
 | `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
@@ -100,14 +102,16 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
-- **Generating again adds versions.** Edits stay in the list of versions. A text written from another brief than the current one has `"outdated": true`, until someone approves it for the current one.
+- **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If every text still fits the brief, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
+- **Send `expected_calls` of the plan you approve.** An edit or another model can change the plan without a new `revision`. If the number is different now, the answer is 409 and nothing starts.
+- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if the brief changed in a field that the text depends on, until someone approves it for the current brief.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`.
 - **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `figure`, `old_value` or `placeholder`. If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
 - **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
-- Poll `GET /campaigns/{id}` while `run.running` is true.
+- **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
 
 ### Browser sessions
 
@@ -165,6 +169,7 @@ Error messages are passed through the secret redactor before they leave the serv
 
 ## Notes
 
-- **Custom workflows** live in process memory, so post them again after a restart. Runs and campaign history persist in the configured run store and memory database.
+- **Custom workflows** are stored in the memory database, with the campaigns. `POST /api/v1/workflows` with an id that you have already used replaces that workflow, and `DELETE /api/v1/workflows/{id}` deletes it. They are checked again when they are read. One that is not valid any more, for example because a plugin is gone, is not in the list; the header `X-Invalid-Workflows` has its id, and `GET /api/v1/workflows/{id}` answers 422 with the problems ([ADR-053](DECISIONS.md)).
+- **Two servers on the same data.** Only the process that started a run can cancel it. The others show it as running, and refuse to resume or cancel it (409).
 - **Background runs.** A run executes in a thread inside the API process. If the process restarts mid-run, the run keeps its last checkpoint and can be resumed with `POST /executions/{id}/resume`.
 - **Example client:** [`examples/api_client.py`](../examples/api_client.py).

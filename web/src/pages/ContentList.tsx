@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
-import { count, moment, runLabel, runMark, stepState } from "../lib/text";
+import { blocksNewRun, count, moment, runLabel, runMark, stepState } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 const ORIGINS = {
@@ -18,6 +18,7 @@ export function ContentList() {
   const campaign = useCurrentCampaign();
   const { run, content } = campaign;
   const outdated = content.filter((item) => item.outdated).length;
+  const canWrite = campaign.missing.length === 0 && !blocksNewRun(run);
   return (
     <>
       {run && <RunPanel key={run.id} campaign={campaign} run={run} />}
@@ -27,7 +28,7 @@ export function ContentList() {
           title={`${count(outdated, "text answers", "texts answer")} an older brief`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Check them, or generate them again.
+          The brief has changed since. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -48,13 +49,20 @@ export function ContentList() {
                 <th scope="col">Text</th>
                 <th scope="col">Newest version</th>
                 <th scope="col">Written</th>
+                {canWrite && (
+                  <th scope="col">
+                    <span className="hidden">Write again</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {content.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <Link to={`/campaigns/${campaign.id}/content/${item.id}`}>{item.title}</Link>{" "}
+                    <Link id={item.id} to={`/campaigns/${campaign.id}/content/${item.id}`}>
+                      {item.title}
+                    </Link>{" "}
                     {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
                     {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
@@ -63,6 +71,16 @@ export function ContentList() {
                     {item.version} <span className="sub">{ORIGINS[item.origin]}</span>
                   </td>
                   <td>{moment(item.updated_at)}</td>
+                  {canWrite && (
+                    <td>
+                      <Link
+                        to={`/campaigns/${campaign.id}/plan?only=${encodeURIComponent(item.name)}`}
+                        aria-describedby={item.id}
+                      >
+                        Write again
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -93,7 +111,10 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const [asking, setAsking] = useState(false);
   const resume = useMutation({ mutationFn: () => api.resume(campaign.id), onSuccess: store });
   const cancel = useMutation({ mutationFn: () => api.cancel(campaign.id), onSuccess: store });
-  const done = run.steps.filter((step) => step.status !== "pending" && step.status !== "running");
+  // What was taken over is not work of this run.
+  const own = run.steps.filter((step) => !step.taken_from);
+  const taken = run.steps.length - own.length;
+  const done = own.filter((step) => step.status !== "pending" && step.status !== "running");
   const over = run.status === "completed" && !run.running;
   const usage = `${count(run.llm_calls, "model call")}, ${count(run.total_tokens, "token")}${
     run.usage_complete ? "" : " or more (the provider did not report all)"
@@ -105,19 +126,20 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
         <span role="status">
           <State mark={runMark(run.status)}>
             {over ? "Last run completed" : runLabel(run.status)}
-            {run.running && run.steps.length > 0 && `: ${done.length} of ${run.steps.length} steps`}
+            {run.running && run.steps.length > 0 && `: ${done.length} of ${own.length} steps`}
           </State>
         </span>
       </h2>
       <p className="hint">
         Started {moment(run.started_at)}. {usage}.
+        {taken > 0 && ` ${count(taken, "step was", "steps were")} taken over from earlier runs.`}
       </p>
       <Reason run={run} />
       <details open={!over}>
         <summary>Steps</summary>
         <ul className="steps">
           {run.steps.map((step) => {
-            const { label, mark } = stepState(step.status);
+            const { label, mark } = stepState(step.taken_from ? "taken_over" : step.status);
             return (
               <li key={step.id}>
                 <State mark={mark}>

@@ -116,6 +116,7 @@ MIGRATIONS: tuple[Migration, ...] = (
                 user_id TEXT NOT NULL,
                 campaign_id TEXT NOT NULL,
                 brief_digest TEXT NOT NULL,
+                brief_json TEXT NOT NULL,
                 approved_at TEXT NOT NULL,
                 PRIMARY KEY (item_id, number)
             )""",
@@ -146,6 +147,22 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX activity_by_campaign ON activity (org_id, user_id, campaign_id, id)",
             "CREATE TRIGGER activity_is_final BEFORE UPDATE ON activity "
             "BEGIN SELECT RAISE(ABORT, 'an activity entry cannot be changed'); END",
+        ),
+    ),
+    Migration(
+        3,
+        "the brief of every run, and custom workflows",
+        (
+            # NULL for runs from before this change.
+            "ALTER TABLE campaign_runs ADD COLUMN brief_json TEXT",
+            """CREATE TABLE custom_workflows (
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                id TEXT NOT NULL,
+                definition_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (org_id, user_id, id)
+            )""",
         ),
     ),
 )

@@ -200,7 +200,55 @@ def test_a_file_that_is_no_database_is_reported(tmp_path: Path) -> None:
 
 
 def test_migrations_are_numbered_in_order() -> None:
-    assert [m.number for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))
+    numbers = [m.number for m in MIGRATIONS]
+    assert numbers[0] == 1 and numbers == sorted(set(numbers))
+
+
+def test_a_migration_that_arrives_late_is_still_applied(tmp_path: Path) -> None:
+    """Two branches of the program can each add one, and a file may have met them in any order."""
+    path = tmp_path / "campaign_forge.db"
+    one, two, three = (
+        Migration(n, f"number {n}", (f"CREATE TABLE number_{n} (x)",)) for n in (1, 2, 3)
+    )
+    Database(path, migrations=(one, three)).close()
+    Database(path, migrations=(one, two, three)).close()
+    contents = _contents(path)
+    assert {"number_1", "number_2", "number_3"} <= set(contents)
+    assert [row[0] for row in contents["storage_migrations"]] == [1, 2, 3]
+    with pytest.raises(StorageError, match="Upgrade Campaign Forge"):
+        Database(path, migrations=(one, three))  # it does not know number 2
+
+
+def test_the_briefs_of_runs_and_workflows_arrive_in_a_file_with_campaigns(tmp_path: Path) -> None:
+    path = tmp_path / "campaign_forge.db"
+    earlier = tuple(m for m in MIGRATIONS if m.number < 3)
+    moment = "2026-01-29T10:00:00.000000+00:00"
+    with (
+        contextlib.closing(Database(path, migrations=earlier)) as database,
+        database.write() as conn,
+    ):
+        conn.execute(
+            "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+            "skip_steps_json, revision, created_at, updated_at) "
+            "VALUES ('cmp-1', 'local', 'local', 'Old', 'email-sequence', 'planned', ?, '[]', "
+            "1, ?, ?)",
+            (BRIEF.model_dump_json(), moment, moment),
+        )
+        conn.execute(
+            "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
+            "status, settled, started_at) "
+            "VALUES ('run-old', 'local', 'local', 'cmp-1', ?, 'completed', 1, ?)",
+            (BRIEF.digest(), moment),
+        )
+    with contextlib.closing(Database(path)) as database:
+        store = CampaignStore(database)
+        assert [run.run_id for run in store.runs(ME, "cmp-1")] == ["run-old"]
+        assert store.briefs(ME, "cmp-1") == {}  # not known, so its digest is compared
+        store.link_run(ME, "cmp-1", "run-new", revision=1, status="starting")
+        assert store.briefs(ME, "cmp-1") == {BRIEF.digest(): BRIEF}
+        assert store.briefs(OTHER, "cmp-1") == {} and store.runs(OTHER, "cmp-1") == []
+        assert [run.run_id for run in store.runs(ME, "cmp-1", limit=1)] == ["run-new"]
+    assert list(tmp_path.glob("*.bak"))
 
 
 # --------------------------------------------------------------------------- #
@@ -402,12 +450,14 @@ def test_the_database_itself_refuses_to_change_a_version(
     assert store.version(ME, item).artifact.data == {"body": "one"}
 
 
-def test_the_table_counts_items_and_outdated_ones(store: CampaignStore) -> None:
+def test_the_table_knows_the_brief_of_every_newest_text(store: CampaignStore) -> None:
     campaign = _campaign(store)
     item = _generated(store, campaign, _text("one"))
     (row,) = store.page(ME, limit=10).rows
     assert row.run is not None
-    assert (row.items, row.outdated, row.run.status) == (1, 0, "completed")
+    first = campaign.brief.digest()
+    assert (row.items, row.run.status) == ((("email", (first,)),), "completed")
+    assert row.briefs == {first: campaign.brief}
     changed = BriefDraft(product_name="EcoSip 2", channels=["email"])
     store.update(
         ME,
@@ -418,13 +468,15 @@ def test_the_table_counts_items_and_outdated_ones(store: CampaignStore) -> None:
         brief=changed,
         skip_steps=(),
     )
-    assert store.page(ME, limit=10).rows[0].outdated == 1
     # An edit of the old text still answers the old brief; what a new run writes does not.
     source = store.version(ME, item)
     store.add_version(ME, item, _text("2"), base=1, origin=VersionOrigin.EDITED, source=source)
-    assert store.page(ME, limit=10).rows[0].outdated == 1
+    assert store.page(ME, limit=10).rows[0].items == (("email", (first,)),)
     _generated(store, store.get(ME, campaign.id), _text("3"), "run-2")
-    assert store.page(ME, limit=10).rows[0].outdated == 0
+    (row,) = store.page(ME, limit=10).rows
+    second = changed.digest()
+    assert row.items == (("email", (second,)),)
+    assert row.briefs == {first: campaign.brief, second: changed}
 
 
 # --------------------------------------------------------------------------- #

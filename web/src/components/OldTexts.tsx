@@ -159,7 +159,8 @@ function FactTexts({
               {old.version !== null && <span className="sub">Version {old.version}</span>}
               {isBrief(old) && campaign.content.length > 0 && (
                 <p className="sub">
-                  The texts then answer an older brief. Approve them again if they still fit.
+                  Texts that depend on it then answer an older brief. Approve them again if they
+                  still fit.
                 </p>
               )}
               <ul>

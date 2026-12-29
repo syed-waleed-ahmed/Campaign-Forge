@@ -14,6 +14,7 @@ export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
 export type Plan = Schemas["PlanInfo"];
+export type PlanStep = Plan["steps"][number];
 export type Run = Schemas["RunInfo"];
 export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
@@ -21,6 +22,14 @@ export type Version = Schemas["VersionInfo"];
 
 export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief">;
 export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps" | "dates">>;
+
+/** What a run writes: by default only what no longer fits the brief. */
+export interface Extent {
+  /** Nothing is taken over from earlier runs. */
+  fresh: boolean;
+  /** The name of the one text that is written again. */
+  only: string | null;
+}
 
 /** An answer that is not a success, or no answer at all (status 0). */
 export class ApiError extends Error {
@@ -103,9 +112,13 @@ export const api = {
     request<Campaign>("POST", "/campaigns", { body, keepalive: true }),
   update: (id: string, body: CampaignChange) =>
     request<Campaign>("PATCH", `/campaigns/${id}`, { body, keepalive: true }),
-  plan: (id: string) => request<Plan>("GET", `/campaigns/${id}/plan`),
-  generate: (id: string, revision: number) =>
-    request<Campaign>("POST", `/campaigns/${id}/generate`, { body: { revision } }),
+  run: (id: string) => request<Run>("GET", `/campaigns/${id}/run`),
+  plan: (id: string, { fresh, only }: Extent) => {
+    const extent = only === null ? "" : `?only=${encodeURIComponent(only)}`;
+    return request<Plan>("GET", `/campaigns/${id}/plan${fresh ? "?fresh=true" : extent}`);
+  },
+  generate: (id: string, body: { revision: number; expected_calls: number } & Extent) =>
+    request<Campaign>("POST", `/campaigns/${id}/generate`, { body }),
   resume: (id: string) => request<Campaign>("POST", `/campaigns/${id}/resume`),
   cancel: (id: string) => request<Campaign>("POST", `/campaigns/${id}/cancel`),
   exportUrl: (id: string, format: "md" | "html" | "json") =>

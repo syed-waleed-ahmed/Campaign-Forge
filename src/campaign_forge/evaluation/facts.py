@@ -118,6 +118,12 @@ class FactSheet:
         self.given = _given(brief or BriefDraft(), dates or CampaignDates())
         self._claims = [_phrase(f.value) for f in self.facts if f.kind is FactKind.CLAIM]
 
+    def __eq__(self, other: object) -> bool:
+        """The same facts and the same figures. Everything else is read from these."""
+        return isinstance(other, FactSheet) and (
+            (self.facts, self.given) == (other.facts, other.given)
+        )
+
     @property
     def known(self) -> list[Known]:
         return [*self._sheet, *self.given]

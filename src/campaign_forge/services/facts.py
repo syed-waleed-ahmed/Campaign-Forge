@@ -171,9 +171,9 @@ class FactService:
     ) -> Campaign:
         """Put the value of a fact in place of its older ones in the brief.
 
-        This is a change of the brief like any other: it is in the log, and texts that were
-        written from the brief before are ``outdated`` until they are approved again. That no
-        older value is left in a text does not say that it fits the new brief.
+        This is a change of the brief like any other: it is in the log, and texts that depend
+        on the field are ``outdated`` until they are approved again. That no older value is
+        left in a text does not say that it fits the new brief.
 
         Raises:
             ConflictError: if the fact or the campaign changed, or nothing can be replaced.

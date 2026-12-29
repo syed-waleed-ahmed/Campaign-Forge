@@ -32,6 +32,7 @@ from campaign_forge.exceptions import ConflictError, InvalidEditError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.campaigns import Content
 from campaign_forge.services.limits import shown_lengths, text_limits
+from campaign_forge.services.reviews import published
 
 ME = Scope.local()
 NOW = datetime(2026, 12, 29, tzinfo=timezone.utc)
@@ -300,7 +301,9 @@ def campaign_id(platform: Platform) -> str:
 
 
 def _texts(platform: Platform, campaign_id: str) -> list[Content]:
-    return list(platform.campaigns.view(ME, campaign_id).content)
+    """The texts that people outside will read."""
+    view = platform.campaigns.view(ME, campaign_id)
+    return [content for content in view.content if published(content.item)]
 
 
 def _approve_all(platform: Platform, campaign_id: str) -> None:
@@ -347,10 +350,39 @@ def test_approving_again_settles_a_changed_brief(platform: Platform, campaign_id
     assert line.outdated == 0
 
 
+def test_an_approval_holds_until_something_changes_that_the_text_depends_on(
+    platform: Platform,
+) -> None:
+    """The brief of the approval is kept: no run ever had it, and it is compared by field."""
+    campaign = platform.campaigns.create(ME, name="All", workflow="full-campaign", brief=BRIEF)
+    platform.campaigns.generate(ME, campaign.id, revision=1)
+
+    def change(**fields: Any) -> set[str]:
+        """The texts that are behind the brief afterwards."""
+        now = platform.campaigns.view(ME, campaign.id).campaign
+        brief = now.brief.model_copy(update=fields)
+        platform.campaigns.update(ME, campaign.id, revision=now.revision, brief=brief)
+        behind = {t.item.name for t in _texts(platform, campaign.id) if t.outdated}
+        (line,), _ = platform.campaigns.page(ME, limit=5)
+        view = platform.campaigns.view(ME, campaign.id)
+        assert line.outdated == sum(content.outdated for content in view.content)
+        return behind
+
+    assert change(tone="dry") == {"copy", "ads", "social", "email"}
+    _approve_all(platform, campaign.id)
+    # The channels are not behind the core copy and the email.
+    assert change(channels=["linkedin", "email"]) == {"ads", "social"}
+    assert change(tone="warm") == {"copy", "ads", "social", "email"}
+    # Back to the brief of the approval, and to the one that the texts were written from.
+    assert change(tone="dry", channels=BRIEF.channels) == set()
+    assert change(tone=BRIEF.tone) == set()
+
+
 def test_a_plan_needs_no_approval(platform: Platform) -> None:
     campaign = platform.campaigns.create(ME, name="All", workflow="full-campaign", brief=BRIEF)
     platform.campaigns.generate(ME, campaign.id, revision=1)
-    plan = next(t for t in _texts(platform, campaign.id) if t.item.name == "plan")
+    view = platform.campaigns.view(ME, campaign.id)
+    plan = next(t for t in view.content if t.item.name == "plan")
     with pytest.raises(ConflictError, match="not published"):
         platform.launch.approve(ME, campaign.id, plan.item.id, version=1)
     check = platform.launch.view(ME, campaign.id).check

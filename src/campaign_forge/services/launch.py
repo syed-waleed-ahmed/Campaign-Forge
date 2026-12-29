@@ -61,12 +61,11 @@ class LaunchService:
         Raises:
             ConflictError: if there is a newer version, or nobody publishes this text.
         """
+        brief = self._store.get(scope, campaign_id).brief
         text = self._campaigns.content(scope, campaign_id, item_id)
         if not published(text.item):
             raise ConflictError(f"{text.title}: this is not published, so it needs no approval.")
-        self._reviews.reviews.approve(
-            scope, campaign_id, item_id, version=version, brief_digest=text.review.brief_digest
-        )
+        self._reviews.reviews.approve(scope, campaign_id, item_id, version=version, brief=brief)
         return self._campaigns.content(scope, campaign_id, item_id)
 
     def withdraw(self, scope: Scope, campaign_id: str, item_id: str, *, version: int) -> Content:
