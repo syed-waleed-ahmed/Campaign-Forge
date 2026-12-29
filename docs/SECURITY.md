@@ -130,7 +130,7 @@ A disk or its snapshots can keep old blocks of a file. Only an encrypted disk he
 
 ## Human approval
 
-A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. The web app and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
+A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. Both apps and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
 
 Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off.
 

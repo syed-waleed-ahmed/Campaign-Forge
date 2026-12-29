@@ -28,7 +28,7 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 - Everything runs on free tiers ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)), with a deterministic, clearly labeled demo mode when no provider is available.
 - Provenance is explicit. Every factual claim says whether it comes from the user, from evidence a tool retrieved, from stored memory, from the model's own knowledge, or from a calculation.
 - Every run is bounded: model calls, tokens, time, revisions and repairs have hard limits.
-- The core is a library with few dependencies. The web app and the API are optional extras.
+- The core is a library with few dependencies. The Streamlit app and the API, which also serves the campaign app, are optional extras.
 
 **Non-goals**
 

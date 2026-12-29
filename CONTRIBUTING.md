@@ -28,7 +28,7 @@ in an issue.
    ```
 
 3. Install the package with development dependencies (add `ui` and `api` to run
-   the web app, the HTTP API and their tests):
+   the Streamlit app, the campaign app, the HTTP API and their tests):
 
    ```bash
    pip install -e ".[dev,ui,api]"

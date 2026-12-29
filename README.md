@@ -1,6 +1,6 @@
 # Campaign Forge
 
-Campaign Forge turns a product brief into a reviewed marketing campaign: research, positioning, copy, ads, a social calendar, emails and image prompts. Specialised agents write it on free model tiers, a critic reviews it, and every claim says where it came from.
+Campaign Forge turns a product brief into a marketing campaign that you can work on: research, positioning, copy, ads, a social calendar, emails and image prompts. Specialised agents write it on free model tiers, a critic and code check it, and you edit, compare and approve every text before it goes live.
 
 [![CI](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-waleed-ahmed/Campaign-Forge/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge/graph/badge.svg)](https://codecov.io/gh/syed-waleed-ahmed/Campaign-Forge)
@@ -12,7 +12,7 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 
 [Live demo](https://campaign-forge.streamlit.app/) | [Documentation](#documentation) | [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
-![The Run Inspector: a full campaign's workflow graph and metrics](docs/images/run-inspector.jpg)
+![The campaign app: the social calendar of a campaign, a note that post 5 repeats post 3, and the assistant with a proposal to change it](docs/images/app-assistant.jpg)
 
 ## Contents
 
@@ -39,20 +39,21 @@ Campaign Forge turns a product brief into a reviewed marketing campaign: researc
 
 ## Overview
 
-Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four share one engine.
+Campaign Forge is a web app that runs on your computer or your server. The same engine also works as a CLI, an HTTP API and a Python package, and a smaller Streamlit app is the [public demo](#live-demo).
 
-**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and your own notes or files.
+**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and, on the command line, in the API and in the Streamlit app, your own notes or files.
 
 **How it works:**
-- A planner picks a workflow.
+- You pick the type of campaign, or a planner picks a workflow for the brief.
 - Specialised agents run as a dependency graph, in parallel where they can.
 - A critic reviews the key outputs and sends weak ones back for revision.
 - The engine checkpoints every step, so a run that hits a free-tier rate limit pauses and resumes instead of starting over.
 
 **What you get:**
-- typed, validated artifacts: research, positioning, a channel plan, copy, ads, a social calendar, emails, image prompts and a final campaign brief;
-- every claim labeled with where it came from;
-- downloads in Markdown, JSON and HTML.
+- research, positioning, a channel plan, copy, ads, a social calendar, emails, image prompts and a final campaign brief, each checked against a typed contract;
+- a form for every text, with its limits, its versions and what to check before you publish it;
+- every claim of the research labeled with where it came from;
+- downloads in Markdown, HTML and JSON, and files for ad, mail and calendar tools.
 
 **What it holds to:**
 - **Free to run.** Every default is a free tier (Groq, Wikipedia, Streamlit Community Cloud, GitHub Actions). `FREE_ONLY` mode refuses paid providers, and nothing switches to one silently ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)).
@@ -67,13 +68,18 @@ Campaign Forge is a Python package, a CLI, a web app and an HTTP API. All four s
 
 | Area | What is there |
 | --- | --- |
+| **Campaigns** | A brief that saves itself, brands and saved audiences, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
+| **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
+| **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
+| **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
+| **Results** | The posts and emails on a calendar, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
+| **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. |
 | **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the 1.x pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
 | **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
 | **Engine** | Parallel DAG execution, declarative conditions, bounded critic review and revision, human approval gates, budgets (calls, tokens, time), checkpoints, pause and resume on rate limits and quotas, cancellation |
 | **Planner** | Chooses a template and its optional steps for a brief (`campaign-forge plan`, `execute auto`), within validated options only |
 | **Providers** | Groq, Gemini, Mistral and Cloudflare Workers AI through one OpenAI-compatible client, plus a simulated provider. Per-agent routing, model classes, cap-aware routing for long answers, explicit fallback only. |
 | **Evidence** | Wikipedia search by default (Tavily optional), your own files and URLs, SSRF-safe fetching, citation validation, a fact checker |
-| **Campaigns** | A brief that saves itself, a plan to approve before anything is generated, new runs that repeat only what is out of date, and a form for every text with its limits and what to check at the field, its versions, a word-by-word comparison, restore and export. The posts and emails on a calendar, tagged links, and the results that you import, compared with your targets. Two windows cannot overwrite each other. Runs with `campaign-forge serve`. |
 | **Memory** | Brand profiles, campaign history and notes in SQLite with full-text search, scoped per tenant, with secrets redacted before storage |
 | **Streamlit app** | The public demo: plan preview and approval, a live Run Inspector, history, brand memory, a workflow builder, an Evaluation Lab, and live mode with caps |
 | **HTTP API** | FastAPI with API-key tenancy, closed by default. Rate limits, background runs, an OpenAPI schema, and a Docker image that also has the campaign app. |
@@ -351,9 +357,10 @@ The full rationale for each choice is in [`docs/TECH_STACK.md`](docs/TECH_STACK.
 
 You need **no paid account, and no card**.
 
-1. **Groq (live runs).** Create a free account at [console.groq.com](https://console.groq.com/) and an API key. On the free tier, the default model allows 1,000 output tokens per request and per minute, and 200,000 tokens per day, as measured on 2026-11-10. Since then Groq has lowered its request limit to 100 requests per day and model, as read on 2026-12-22 ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)). A recorded `full-campaign` run used 26,535-28,592 tokens.
-2. **Optional:** a free Tavily key for web search, and Gemini, Mistral or Cloudflare keys as extra providers or fallbacks. Mistral and Cloudflare need a model in `CF_PROVIDER_MODELS`.
-3. **No key at all?** Set `CF_PROVIDER=fake`, or use the web app's demo mode. Every agent is then answered by a deterministic offline responder, and the output is labeled SIMULATED.
+1. **Groq (the default).** Create a free account at [console.groq.com](https://console.groq.com/) and an API key. On the free tier, the default model allows 1,000 output tokens per request and per minute, and 200,000 tokens per day, as measured on 2026-11-10. Since then Groq has lowered its request limit to 100 requests per day and model, as read on 2026-12-22 ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)). A recorded `full-campaign` run used 26,535-28,592 tokens.
+2. **Or Gemini, for more campaigns a day.** Create a key in [Google AI Studio](https://aistudio.google.com/api-keys), and set `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. Its two default models had 500 free requests a day each on 2026-12-29, and a `full-campaign` run took 18 requests and 129 s. On the free tier Google may use your prompts to improve its products; read the terms in [`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md) first. With `CF_FALLBACK_PROVIDERS=groq`, Groq takes over when Gemini is overloaded or at its limit.
+3. **Optional:** a free Tavily key for web search, and Mistral or Cloudflare keys as extra providers or fallbacks. These two need a model in `CF_PROVIDER_MODELS`.
+4. **No key at all?** Set `CF_PROVIDER=fake`, or use the demo mode of the Streamlit app. Every agent is then answered by a deterministic offline responder, and the output is labeled SIMULATED.
 
 `CF_FREE_ONLY=true` is the default: a provider that is not free-tier eligible is refused, not silently used.
 
@@ -388,11 +395,11 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |
 | `CF_RUNS_DIR`, `CF_RUN_STORE` | `outputs/runs`, `json` | Where runs are checkpointed (`json` files or `sqlite`) |
 | `CF_MEMORY_DB` | `outputs/campaign_forge.db` | SQLite file for campaigns, brands, campaign history and notes |
-| `CF_UI_MODE` | `demo` | Web app: `demo` (simulated, nothing stored on the server) or `local` |
+| `CF_UI_MODE` | `demo` | Streamlit app: `demo` (simulated, nothing stored on the server) or `local` |
 | `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS` | `false`, `true` | Public live mode on the deployment's key, or on a visitor's key |
 | `CF_LIVE_*` caps | 3 per session, 4 per day, 2 at once; per run: 25 calls, 30,000 tokens, 1,200 s | Live-mode limits ([`docs/SECURITY.md`](docs/SECURITY.md#public-demo-and-live-mode)) |
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
-| `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs. The web app may send five times as many requests |
+| `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs. The campaign app may send five times as many requests |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
 | `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed ([`docs/WEBHOOK.md`](docs/WEBHOOK.md)) |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
@@ -472,6 +479,8 @@ The API of version 1 (`CampaignWorkflow().run(brief)` and `run_batch(...)`) stil
 
 ## Live demo
 
+The public demo is the Streamlit app. It shows the agents, the workflows and the checks; the campaign app needs a server that keeps your data, so it runs on [your own computer](#campaign-app).
+
 Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. It starts in demo mode, with no key and nothing stored on the server.
 
 1. **New Run.** The example brief is pre-filled; edit it or upload a JSON brief. Pick a workflow, or open a studio (Content, SEO, Analytics, ...) for its templates.
@@ -486,11 +495,19 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 
 ## Screenshots
 
+**The campaign app**, with a campaign that Gemini's free tier wrote:
+
 | | |
 | --- | --- |
-| ![Dashboard](docs/images/dashboard.jpg) **Dashboard** | ![Plan before approval](docs/images/new-run-plan.jpg) **New Run: the plan before approval** |
-| ![Run Inspector](docs/images/run-inspector.jpg) **Run Inspector** | ![Outputs](docs/images/run-report.jpg) **Outputs, one tab per artifact** |
-| ![Evaluation Lab](docs/images/evaluation-lab.jpg) **Evaluation Lab** | ![Live mode](docs/images/live-mode.jpg) **Live mode with your own key** |
+| ![The ads of a campaign in their form](docs/images/app-text.jpg) **A text: its limits, a preview and what to check** | ![Two versions of an email](docs/images/app-compare.jpg) **What an edit changed** |
+| ![The launch check](docs/images/app-launch.jpg) **The launch check** | ![The calendar](docs/images/app-calendar.jpg) **Posts and emails by day** |
+| ![The strategy](docs/images/app-strategy.jpg) **The research, with sources and assumptions** | ![The texts of a campaign](docs/images/app-campaign.jpg) **All texts and their downloads** |
+
+**The Streamlit demo:**
+
+| | |
+| --- | --- |
+| ![Run Inspector](docs/images/run-inspector.jpg) **Run Inspector** | ![Evaluation Lab](docs/images/evaluation-lab.jpg) **Evaluation Lab** |
 
 More, with captions: [`docs/EXAMPLES.md`](docs/EXAMPLES.md).
 
@@ -546,6 +563,8 @@ campaign-forge bench --dataset revision                          # live: one tex
 - **Free-tier speed.** Live runs take minutes: a `full-campaign` run took 234-622 s in the recorded runs, mostly waiting out Groq's 1,000-tokens-per-minute output limit. Runs pause on a quota and resume later.
 - **Model output still varies.**
   - A model can miss a hard limit, such as Google's 30 characters for a headline, even after one repair. The ads, posts and repurposed pieces that fit are kept; each one left out is listed under them, with the reason. If too few fit, the step fails, and an optional step can then be missing from a run.
+  - A small model can still give the product a quiet property that the brief does not have, such as "fits right into your work bag". The word rules find the loud ones, such as "leak-proof". Read every text before you approve it.
+  - The assistant can overlook a place when it lists where something is said. For prices and figures, use the fact sheet and the launch check, which are code.
   - Targets the model proposes in a narrative (a sales lift, a CTR) are suggestions, not measurements.
 - **Prompt injection is mitigated, not solved.** The design limits what a successful injection can do. No defence makes a model immune.
 - **Evaluation scale.** Live benchmarks are one case per workflow, because a free daily quota cannot fund statistically meaningful samples.
@@ -563,7 +582,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 Ideas, not commitments:
 - a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
-- the planner as an option in the web app's New Run;
+- the planner as an option for a new campaign;
 - more datasets, and repeated live benchmarks when a larger free quota allows.
 
 ## Documentation

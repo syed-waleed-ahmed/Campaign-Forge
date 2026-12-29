@@ -32,7 +32,7 @@ CF_PROVIDER=fake campaign-forge execute full-campaign --brief brief.json   # sim
 campaign-forge execute auto --brief brief.json                # the planner chooses the workflow
 ```
 
-The Run Inspector in the web app downloads any run as Markdown, JSON or HTML.
+The campaign app and the Run Inspector of the Streamlit app download any run as Markdown, JSON or HTML.
 
 ## The planner choosing a workflow (live)
 
@@ -47,39 +47,73 @@ The planner can only choose a registered template and switch off optional steps.
 
 ## Screenshots
 
-All screenshots are of the public demo (https://campaign-forge.streamlit.app/), in demo mode, taken 2026-12-22.
+### The campaign app
 
-### Dashboard
+Taken on 2026-12-29 with a campaign that `gemini-3.5-flash-lite` wrote on the free tier (18 model calls, 30,053 tokens, 129 s). The second email was edited by hand. Nothing else was changed.
+
+**The assistant.** Code noted that post 5 says nearly the same as post 3. The assistant proposes a change, and nothing happens until someone presses Apply.
+
+![The assistant](images/app-assistant.jpg)
+
+**A text.** Every ad has a form with the limits of its platform and a preview. On the right: where the key message stands, what to check, the approval and the versions.
+
+![A text](images/app-text.jpg)
+
+**A comparison.** The model had written that the bottle "fits right into your work bag", which the brief does not say.
+
+![A comparison](images/app-compare.jpg)
+
+**The launch check.** What code finds in the newest version of the texts.
+
+![The launch check](images/app-launch.jpg)
+
+**The calendar.** The campaign has a first day, so the days of the posts and emails are dates.
+
+![The calendar](images/app-calendar.jpg)
+
+**The strategy.** Each claim of the research has a source or is called an assumption.
+
+![The strategy](images/app-strategy.jpg)
+
+**The texts of the campaign**, with the last run, the brand check and the downloads.
+
+![The texts](images/app-campaign.jpg)
+
+### The Streamlit demo
+
+These are of the public demo (https://campaign-forge.streamlit.app/), in demo mode, taken 2026-12-22.
+
+#### Dashboard
 
 The workflows, this session's runs, and a link to live mode.
 
 ![Dashboard](images/dashboard.jpg)
 
-### New Run: the plan before approval
+#### New Run: the plan before approval
 
 The workflow graph, the steps (optional ones can be skipped), and the budget. Nothing runs until "Approve and run".
 
 ![New Run plan](images/new-run-plan.jpg)
 
-### Run Inspector
+#### Run Inspector
 
 The run's status, steps, calls and tokens, with the workflow graph drawn by step status. The SIMULATED notice appears because this run used the offline responder.
 
 ![Run Inspector](images/run-inspector.jpg)
 
-### Outputs
+#### Outputs
 
 Each artifact in its own tab: the report, plan, copy, ads, social calendar, emails and visuals. Provenance and downloads are below them.
 
 ![Run report](images/run-report.jpg)
 
-### Evaluation Lab
+#### Evaluation Lab
 
 The corpus run through `full-campaign` and scored with the critic's deterministic checks, then compared with the bundled baseline. This one is a simulated benchmark; measured live results are in [BENCHMARKS.md](BENCHMARKS.md).
 
 ![Evaluation Lab](images/evaluation-lab.jpg)
 
-### Live mode
+#### Live mode
 
 A visitor's own Groq key: masked, held in the session only, with the caps and the data-use notice shown.
 

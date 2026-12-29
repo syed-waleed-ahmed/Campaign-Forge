@@ -4,7 +4,7 @@ Campaign Forge runs in three places. Each runs on free tiers only.
 
 | Target | What runs | How it is checked |
 | --- | --- | --- |
-| **Streamlit Community Cloud** | The web app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
+| **Streamlit Community Cloud** | The Streamlit app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
 | **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.11-3.13, and the campaign app in a browser |
 | **Docker** | The campaign app and the HTTP API, with SQLite on a volume | CI builds the image, starts it, and calls the app and the API on every push |
 
