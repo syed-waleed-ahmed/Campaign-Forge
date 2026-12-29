@@ -21,6 +21,7 @@ from ...exceptions import AgentError, OutputParsingError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
 from ...security.untrusted import with_untrusted_policy
+from ..fields import BANNED_TERMS, banned_problem
 from ..schemas import (
     ARTICLE_KIND,
     LANDING_KIND,
@@ -50,6 +51,8 @@ from .common import (
     OPTIONAL_SOURCES,
     StructuredAgent,
     agent_output,
+    banned_terms,
+    brand_rule,
     brief_of,
     context,
     framed_brand,
@@ -206,7 +209,9 @@ class BlogWriterAgent:
         capabilities=("blog_posts", "long_form", "articles"),
         rubric=("on_brief", "clarity", "depth", "structure"),
         max_tokens=700,
-        max_calls=10,
+        # An outline and up to 6 sections, each with one rewrite.
+        max_calls=14,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
@@ -216,14 +221,17 @@ class BlogWriterAgent:
             f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
         )
-        outline = self._outline(ctx, brief_of(inputs), material, f"{topic}{focus}")
+        if rule := brand_rule(inputs):
+            focus = f"{focus}{rule}"
+        banned = banned_terms(inputs)
+        outline = self._outline(ctx, brief_of(inputs), material, f"{topic}{focus}", banned)
         plan = outline.value
         responses: list[CompletionResponse] = list(outline.responses)
         sections = []
         for section in plan.sections:
-            response = self._write_section(ctx, material, plan.title, section, focus)
-            responses.append(response)
-            sections.append(ArticleSection(heading=section.heading, body=response.text.strip()))
+            written = self._write_section(ctx, material, plan.title, section, focus, banned)
+            responses.extend(written)
+            sections.append(ArticleSection(heading=section.heading, body=written[-1].text.strip()))
         article = Article(
             title=plan.title,
             meta_description=plan.meta_description,
@@ -234,7 +242,12 @@ class BlogWriterAgent:
         return agent_output(self.spec, article, responses, notes=notes)
 
     def _outline(
-        self, ctx: RunContext, brief: CampaignBrief, material: str, focus: str
+        self,
+        ctx: RunContext,
+        brief: CampaignBrief,
+        material: str,
+        focus: str,
+        banned: list[str],
     ) -> StructuredResult[ArticleOutline]:
         system = with_untrusted_policy(
             "You are a senior content writer. You write useful, specific articles for real "
@@ -248,12 +261,22 @@ class BlogWriterAgent:
             '"meta_description": "...", "sections": [{"heading": "...", "points": ["..."]}]}'
         )
         return ctx.complete_structured(
-            self.spec, CompletionRequest.from_prompts(system, user), ArticleOutline
+            self.spec,
+            CompletionRequest.from_prompts(system, user),
+            ArticleOutline,
+            validation_context={BANNED_TERMS: banned},
         )
 
     def _write_section(
-        self, ctx: RunContext, material: str, title: str, section: OutlineSection, focus: str
-    ) -> CompletionResponse:
+        self,
+        ctx: RunContext,
+        material: str,
+        title: str,
+        section: OutlineSection,
+        focus: str,
+        banned: list[str],
+    ) -> list[CompletionResponse]:
+        """The model calls behind one section; the last one holds the text."""
         system = with_untrusted_policy(
             "You are a senior content writer. Write plain Markdown paragraphs (no headings, no "
             "JSON). Be specific and only claim what the brief and sources support."
@@ -264,12 +287,21 @@ class BlogWriterAgent:
             f"{'; '.join(section.points)}.{focus}\n\nWrite this section only, in {low}-{high} "
             "words."
         )
-        response = ctx.complete(self.spec, CompletionRequest.from_prompts(system, user))
-        if len(response.text.split()) < _MIN_SECTION_WORDS:
-            raise OutputParsingError(
-                self.spec.id, f"section {section.heading!r} came back too short"
-            )
-        return response
+        responses = [ctx.complete(self.spec, CompletionRequest.from_prompts(system, user))]
+        if problem := self._problem(responses[0].text, banned):
+            ctx.budget.charge_repair()
+            again = f"{user}\n\nYour previous answer {problem}. Write the section again."
+            responses.append(ctx.complete(self.spec, CompletionRequest.from_prompts(system, again)))
+            if problem := self._problem(responses[1].text, banned):
+                raise OutputParsingError(self.spec.id, f"section {section.heading!r} {problem}")
+        return responses
+
+    @staticmethod
+    def _problem(text: str, banned: list[str]) -> str:
+        words = len(text.split())
+        if words < _MIN_SECTION_WORDS:
+            return f"is too short ({words} words)"
+        return banned_problem(text, banned)
 
 
 def _assignment(inputs: Mapping[str, Artifact]) -> tuple[str | None, str]:

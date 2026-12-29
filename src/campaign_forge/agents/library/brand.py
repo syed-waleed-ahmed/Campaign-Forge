@@ -19,6 +19,7 @@ from ...domain.artifacts import Artifact
 from ...domain.brand import BRAND_KIND, BrandProfile, term_counts
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..fields import content_text
 from ..schemas import (
     ADS_KIND,
     BRAND_CHECK_KIND,
@@ -36,7 +37,6 @@ from .common import (
     StructuredAgent,
     agent_output,
     brief_of,
-    content_text,
     context,
     fit_texts,
     framed_brief,

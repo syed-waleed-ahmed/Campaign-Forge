@@ -119,8 +119,8 @@ See ADR-026 and ADR-027 for the reasons.
 
 - **Digests, not full JSON.** An agent receives a compact digest of each upstream artifact, so that a request stays inside a free tier's tokens per minute.
 - **Contracts are code.** An output contract carries its own rules. A violation, such as a Google headline over 30 characters or a post outside the calendar, becomes the exact text of the repair request.
-- **One bad item does not lose the others.** If a repair does not shorten an ad, a post or a repurposed piece that is over a hard limit, the ones that fit are kept and the rest are listed with the reason (ADR-039).
-- **Brand profile.** Every content template accepts a brand. The copywriter's contract then rejects banned terms, and the critic judges the copy against the brand's voice.
+- **One bad item does not lose the others.** If a repair does not correct an ad, a post or a repurposed piece that is over a hard limit or uses a banned term, the ones that fit are kept and the rest are listed with the reason (ADR-039).
+- **Brand profile.** Every content template accepts a brand and hands it to every agent that writes or draws. The writers use its voice, their contracts reject its banned terms, the art director follows its visual style, and the critic judges against it.
 
 The planner, scheduler and state machine are parts of the engine, not agents ([ARCHITECTURE.md](ARCHITECTURE.md)).
 

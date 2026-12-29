@@ -48,7 +48,7 @@ All paths except `/health` require the `X-API-Key` header.
 
 A run request carries:
 - the `brief` (required);
-- an optional `brand` profile, whose banned terms are enforced;
+- an optional `brand` profile. Every writer uses its voice, and its banned terms are refused in all content;
 - optional `sources`: your own documents, which research agents cite;
 - optional `skip_steps` (optional steps only);
 - optional `max_llm_calls`, `max_total_tokens` and `max_wall_seconds`. These can only *lower* the workflow's limits, never raise them.

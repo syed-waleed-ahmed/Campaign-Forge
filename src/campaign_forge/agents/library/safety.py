@@ -15,6 +15,7 @@ from ...domain.artifacts import Artifact
 from ...exceptions import AgentError
 from ...providers.base import CompletionRequest, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..fields import content_text
 from ..schemas import (
     ADS_KIND,
     ARTICLE_KIND,
@@ -31,7 +32,7 @@ from ..schemas import (
     quoted_in,
     rule_flags,
 )
-from .common import CUT_NOTICE, agent_output, content_text, fit_texts, make_spec
+from .common import CUT_NOTICE, agent_output, fit_texts, make_spec
 
 #: Deliverables the safety reviewer reads: (input name, kind).
 _REVIEWED: tuple[tuple[str, str], ...] = (

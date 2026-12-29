@@ -38,6 +38,7 @@ from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
+from ..fields import BANNED_TERMS, content_text
 from ..schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
@@ -67,10 +68,6 @@ _FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=Fal
 MAX_DRAFT_CHARS = 6000
 #: Characters of the user's own documents that go into one request.
 MAX_SOURCE_CHARS = 6000
-#: Data fields that hold values written by code (labels, numbers), not content.
-_WRITTEN_BY_CODE = frozenset(
-    {"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"}
-)
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
 
@@ -135,6 +132,21 @@ def framed_brand(inputs: Mapping[str, Artifact]) -> str:
     return f"Brand profile:\n{frame_untrusted(brand.digest(), label='brand profile')}\n\n"
 
 
+def brand_rule(inputs: Mapping[str, Artifact]) -> str:
+    """What a writer must do with the brand profile, or "" when there is none."""
+    if "brand" not in inputs:
+        return ""
+    return (
+        " Write in the brand profile's voice, use its preferred terms where they fit, and "
+        "never use its banned terms."
+    )
+
+
+def banned_terms(inputs: Mapping[str, Artifact]) -> list[str]:
+    brand = brand_of(inputs)
+    return list(brand.banned_terms) if brand is not None else []
+
+
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
     """The user's own documents, framed as data, or "" when there are none."""
     text = _source_text(inputs)
@@ -174,25 +186,6 @@ def rendered(artifact: Artifact) -> str | None:
     """The deliverable in Markdown (``None`` when its contract does not render one)."""
     to_markdown = getattr(content_of(artifact), "to_markdown", None)
     return str(to_markdown()) if callable(to_markdown) else None
-
-
-def content_text(data: Any) -> str:
-    """Every content string in an artifact's data, skipping fields written by code."""
-    parts: list[str] = []
-
-    def walk(value: Any) -> None:
-        if isinstance(value, str):
-            parts.append(value)
-        elif isinstance(value, Mapping):
-            for key, item in value.items():
-                if key not in _WRITTEN_BY_CODE:
-                    walk(item)
-        elif isinstance(value, (list, tuple)):
-            for item in value:
-                walk(item)
-
-    walk(data)
-    return "\n".join(parts)
 
 
 #: What a judge is told next to a text that :func:`fit_texts` had to shorten.
@@ -331,10 +324,20 @@ class StructuredAgent(ABC):
         validation_context: dict[str, Any] | None = None,
         notes: Sequence[str] = (),
     ) -> AgentOutput:
-        """One structured call, then an artifact that embeds only the evidence it cites."""
+        """One structured call, then an artifact that embeds only the evidence it cites.
+
+        With a brand, a writer is told to follow it, and a banned term is a contract
+        violation, so the repair loop asks for a rewrite.
+        """
+        rule = ""
+        if self.spec.output_kind in CONTENT_KINDS and (rule := brand_rule(inputs)):
+            validation_context = {
+                **(validation_context or {}),
+                BANNED_TERMS: banned_terms(inputs),
+            }
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
-            f"{self.task(inputs)}{extra}{feedback_section(inputs)}\n\n"
+            f"{self.task(inputs)}{rule}{extra}{feedback_section(inputs)}\n\n"
             f"Return ONLY a JSON object of this shape:\n{self.shape}"
         )
         result = ctx.complete_structured(

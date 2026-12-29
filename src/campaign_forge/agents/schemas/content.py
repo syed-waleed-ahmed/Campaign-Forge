@@ -14,15 +14,15 @@ from pydantic import (
     model_validator,
 )
 
-from ...domain.brand import term_counts
 from ..fields import (
     LeftOut,
     Long,
+    OnBrand,
     Short,
     Text,
+    banned_in,
     cell,
     clip,
-    context_of,
     left_out_markdown,
     may_leave_out,
     prose,
@@ -35,29 +35,12 @@ EMAIL_KIND = "content.email_sequence@1"
 _HASHTAG_RE = re.compile(r"[^\w]+", re.UNICODE)
 
 
-class CoreCopy(BaseModel):
+class CoreCopy(OnBrand):
     tagline: Short
     primary_message: Long
     headlines: list[Short] = Field(min_length=3, max_length=5)
     body_copy: Long
     call_to_action: Short
-
-    @model_validator(mode="after")
-    def _no_banned_terms(self, info: ValidationInfo) -> CoreCopy:
-        """With a brand in play (validation context ``banned_terms``), banned terms are errors."""
-        banned = context_of(info).get("banned_terms") or ()
-        used = sorted(term for term, n in term_counts(self.text(), banned).items() if n)
-        if used:
-            raise ValueError(
-                f"the copy uses the brand's banned term(s) {', '.join(map(repr, used))}; "
-                "rewrite it without them"
-            )
-        return self
-
-    def text(self) -> str:
-        """Every line of copy, for vocabulary checks."""
-        parts = [self.tagline, self.primary_message, *self.headlines, self.body_copy]
-        return "\n".join([*parts, self.call_to_action])
 
     def digest(self) -> str:
         return (
@@ -145,21 +128,23 @@ class AdPack(BaseModel):
 
     @model_validator(mode="after")
     def _check_limits(self, info: ValidationInfo) -> AdPack:
-        kept = [v for v in self.variants if not v.over("hard")]
+        found = [(v, [*v.over("hard"), *filter(None, [banned_in(v, info)])]) for v in self.variants]
+        kept = [v for v, problems in found if not problems]
         if len(kept) < len(self.variants):
             if not may_leave_out(info) or len(kept) < MIN_ADS:
+                too_long = any(v.over("hard") for v in self.variants)
                 raise ValueError(
-                    "shorten these fields: "
+                    ("shorten these fields: " if too_long else "rewrite these ads: ")
                     + "; ".join(
                         f"variant {number} ({v.platform}) {problem}"
-                        for number, v in enumerate(self.variants, 1)
-                        for problem in v.over("hard")
+                        for number, (v, problems) in enumerate(found, 1)
+                        for problem in problems
                     )
                 )
             self.left_out = [
                 f'{v.platform} ad "{clip(v.headline, 80)}": {"; ".join(problems)}'
-                for v in self.variants
-                if (problems := v.over("hard"))
+                for v, problems in found
+                if problems
             ]
             self.variants = kept
         for number, variant in enumerate(self.variants, 1):
@@ -215,20 +200,22 @@ class SocialCalendar(BaseModel):
     posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
     left_out: LeftOut = Field(default_factory=list)
 
-    def _problem(self, post: SocialPost) -> str:
+    def _problem(self, post: SocialPost, info: ValidationInfo) -> str:
         """Why this post cannot be published as planned ("" when it can)."""
         problems = []
         if post.day > self.weeks * 7:
             problems.append(f"is outside the {self.weeks}-week calendar")
         if platform_key(post.platform) == "x" and len(post.caption) > X_POST_LIMIT:
             problems.append(f"is {len(post.caption)} characters; the limit is {X_POST_LIMIT}")
+        if banned := banned_in(post, info):
+            problems.append(banned)
         return " and ".join(problems)
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:
-        refused = [(p, problem) for p in self.posts if (problem := self._problem(p))]
+        refused = [(p, problem) for p in self.posts if (problem := self._problem(p, info))]
         if refused:
-            kept = [p for p in self.posts if not self._problem(p)]
+            kept = [p for p in self.posts if not self._problem(p, info)]
             if not may_leave_out(info) or len(kept) < MIN_POSTS:
                 raise ValueError(
                     "; ".join(f"post on day {p.day} for {p.platform} {why}" for p, why in refused)
@@ -272,7 +259,7 @@ class Email(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-class EmailSequence(BaseModel):
+class EmailSequence(OnBrand):
     name: Short
     emails: list[Email] = Field(min_length=3, max_length=6)
 

@@ -11,22 +11,25 @@ import pytest
 from pydantic import ValidationError
 
 from campaign_forge import cli
+from campaign_forge.agents.fields import content_text
 from campaign_forge.agents.library import (
     BrandConsistencyAgent,
     BrandStrategistAgent,
     CopywriterAgent,
     CriticAgent,
 )
-from campaign_forge.agents.library.common import content_text
 from campaign_forge.agents.schemas import (
     ADS_KIND,
     BRAND_CHECK_KIND,
     BRIEF_KIND,
+    CONTENT_KINDS,
     CORE_COPY_KIND,
     POSITIONING_KIND,
+    AdPack,
     BrandCheck,
     CampaignReport,
     CoreCopy,
+    EmailSequence,
 )
 from campaign_forge.config import Settings
 from campaign_forge.core import RunContext
@@ -41,10 +44,11 @@ from campaign_forge.domain import (
     term_counts,
 )
 from campaign_forge.evaluation.offline import RESPONDERS, offline_responder
-from campaign_forge.exceptions import WorkflowValidationError
+from campaign_forge.exceptions import OutputParsingError, WorkflowValidationError
 from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import (
+    BUILTIN_TEMPLATES,
     RunStatus,
     SqliteRunStore,
     WorkflowEngine,
@@ -54,7 +58,10 @@ from campaign_forge.orchestration import (
 )
 from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.history import history_document, remember_run
+from campaign_forge.parsing import LEAVE_OUT
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
+
+from .agent_helpers import artifact, offline_answer, run_context
 
 BRIEF = CampaignBrief(
     product_name="EcoSip Bottle",
@@ -156,7 +163,7 @@ def test_brand_profile_rules_and_rendering() -> None:
 
 def test_core_copy_rejects_banned_terms_only_with_a_brand_in_play() -> None:
     bad = {**CLEAN_COPY, "body_copy": "A cheap bottle, and a game changing one."}
-    assert CoreCopy.model_validate(bad).text().count("\n") == 6
+    assert CoreCopy.model_validate(bad)
     with pytest.raises(ValidationError, match="'cheap', 'game changing'"):
         CoreCopy.model_validate(bad, context={"banned_terms": BRAND.banned_terms})
     CoreCopy.model_validate(CLEAN_COPY, context={"banned_terms": BRAND.banned_terms})
@@ -443,3 +450,92 @@ def test_history_can_be_turned_off_and_runs_can_live_in_sqlite(
 
     settings = Settings(_env_file=None, provider="fake", run_store="sqlite")  # type: ignore[call-arg]
     assert isinstance(build_engine(settings).store, SqliteRunStore)
+
+
+# --------------------------------------------------------------------------- #
+# The brand reaches every deliverable, not only the core copy
+# --------------------------------------------------------------------------- #
+_FIRST_TEXT = {
+    "ad_copy": ("variants", "primary_text"),
+    "social_media": ("posts", "caption"),
+    "email_marketing": ("emails", "body"),
+    "landing_page": ("faq", "answer"),
+    "product_description": (None, "long_description"),
+    "repurposer": ("pieces", "content"),
+}
+
+
+@pytest.mark.parametrize("agent", sorted(_FIRST_TEXT))
+def test_every_writer_gets_the_voice_and_repairs_banned_terms(agent: str) -> None:
+    clean = offline_answer(agent)
+    bad = json.loads(json.dumps(clean))
+    items, field = _FIRST_TEXT[agent]
+    (bad[items][0] if items else bad)[field] = "A cheap thrill."
+    answers = iter([json.dumps(bad), json.dumps(clean)])
+    ctx, fake = run_context(lambda _: next(answers))
+    writer = default_registry().create(agent)
+    inputs = {
+        "brief": artifact("input.brief@1", BRIEF),
+        "copy": artifact(CORE_COPY_KIND, CoreCopy.model_validate(CLEAN_COPY)),
+        "brand": artifact(BRAND_KIND, BRAND),
+    }
+    output = writer.run(inputs, ctx)
+    first, second = (r.messages for r in fake.requests)
+    assert BRAND.voice in first[1].content and "never use its banned terms" in first[1].content
+    assert "'cheap'" in second[-1].content
+    assert "cheap" not in json.dumps(output.artifact.data)
+
+
+def test_an_item_that_keeps_a_banned_term_is_left_out_and_named() -> None:
+    data = offline_answer("ad_copy")
+    data["variants"] = [{**data["variants"][0], "headline": f"Ad {n}"} for n in range(3)]
+    data["variants"][1]["primary_text"] = "So cheap."
+    context = {"banned_terms": ["cheap"], LEAVE_OUT: True}
+    pack = AdPack.model_validate(data, context=context)
+    assert [v.headline for v in pack.variants] == ["Ad 0", "Ad 2"]
+    assert len(pack.left_out) == 1 and "uses the banned term 'cheap'" in pack.left_out[0]
+    # A letter in the middle of a sequence cannot be left out, so the sequence is refused.
+    emails = offline_answer("email_marketing")
+    emails["emails"][0]["body"] = "So cheap."
+    with pytest.raises(ValidationError, match="banned term"):
+        EmailSequence.model_validate(emails, context=context)
+
+
+def test_an_article_section_is_rewritten_without_a_banned_term() -> None:
+    long_text = "useful words about bottles " * 20
+    sections = iter([f"{long_text} and cheap.", long_text, long_text, long_text, long_text])
+
+    def responder(request: CompletionRequest) -> str:
+        return offline_responder(request) if request.json_mode else next(sections)
+
+    ctx, fake = run_context(responder)
+    inputs = {
+        "brief": artifact("input.brief@1", BRIEF),
+        "brand": artifact(BRAND_KIND, BRAND),
+    }
+    output = default_registry().create("blog_writer").run(inputs, ctx)
+    assert "cheap" not in json.dumps(output.artifact.data)
+    assert "'cheap'" in fake.requests[2].messages[-1].content
+    assert ctx.budget.snapshot().repairs == 1
+
+    ctx, _ = run_context(
+        lambda r: offline_responder(r) if r.json_mode else f"{long_text} and cheap."
+    )
+    with pytest.raises(OutputParsingError, match="cheap"):
+        default_registry().create("blog_writer").run(inputs, ctx)
+
+
+def test_every_template_hands_the_brand_to_every_agent_that_takes_it() -> None:
+    registry = default_registry()
+    unbound = [
+        f"{template.id}:{step.id}"
+        for template in (info.build() for info in BUILTIN_TEMPLATES.values())
+        if "brand" in {**template.inputs, **template.optional_inputs}
+        for step in template.steps
+        if any(i.name == "brand" for i in registry.spec(step.agent).inputs)
+        and "brand" not in step.inputs
+    ]
+    assert unbound == []
+    writers = {s.id for s in registry.specs() if s.output_kind in CONTENT_KINDS}
+    voiceless = {s.id for s in registry.specs() if not any(i.name == "brand" for i in s.inputs)}
+    assert writers & voiceless == set()

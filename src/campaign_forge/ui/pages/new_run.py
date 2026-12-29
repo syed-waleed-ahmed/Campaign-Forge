@@ -88,7 +88,7 @@ def _brand_input(session: AppSession, prefix: str) -> BrandProfile | None:
         "Brand (optional)",
         [_NO_BRAND, *(b.name for b in brands)],
         key=f"{prefix}-brand",
-        help="The copywriter writes in the brand's voice and may not use its banned terms.",
+        help="Every text is written in the brand's voice, without its banned terms.",
     )
     return next((b for b in brands if b.name == choice), None)
 

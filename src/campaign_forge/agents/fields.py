@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, StringConstraints, ValidationInfo
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    StringConstraints,
+    ValidationInfo,
+    model_validator,
+)
 
+from ..domain.brand import term_counts
 from ..parsing import LEAVE_OUT
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -93,6 +100,60 @@ def context_of(info: ValidationInfo) -> dict[str, Any]:
 def may_leave_out(info: ValidationInfo) -> bool:
     """Whether a contract may drop items over a hard limit (no repair is left)."""
     return bool(context_of(info).get(LEAVE_OUT))
+
+
+#: Data fields that hold values written by code (labels, numbers), not content.
+_WRITTEN_BY_CODE = frozenset(
+    {"platform", "format", "warnings", "left_out", "weeks", "day", "send_day"}
+)
+
+
+def content_text(data: Any) -> str:
+    """Every content string in an artifact's data, skipping fields written by code."""
+    parts: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, Mapping):
+            for key, item in value.items():
+                if key not in _WRITTEN_BY_CODE:
+                    walk(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+
+    walk(data)
+    return "\n".join(parts)
+
+
+#: Validation-context key with the terms a brand never uses. Set when a brand is in play.
+BANNED_TERMS = "banned_terms"
+
+
+def banned_problem(text: str, banned: Iterable[str]) -> str:
+    """The banned terms ``text`` uses, as a problem to repair ("" when it uses none)."""
+    used = sorted(term for term, count in term_counts(text, banned).items() if count)
+    if not used:
+        return ""
+    return f"uses the banned term{'s' if len(used) > 1 else ''} {', '.join(map(repr, used))}"
+
+
+def banned_in(item: BaseModel, info: ValidationInfo) -> str:
+    """:func:`banned_problem` for one item of a deliverable, with the brand of the run."""
+    return banned_problem(
+        content_text(item.model_dump(mode="json")), context_of(info).get(BANNED_TERMS) or ()
+    )
+
+
+class OnBrand(BaseModel):
+    """A deliverable that is refused as a whole while it uses one of the brand's banned terms."""
+
+    @model_validator(mode="after")
+    def _no_banned_terms(self, info: ValidationInfo) -> OnBrand:
+        if problem := banned_in(self, info):
+            raise ValueError(f"the text {problem}; the brand never does, so rewrite it without")
+        return self
 
 
 def _written_by_code(value: Any, info: ValidationInfo) -> Any:

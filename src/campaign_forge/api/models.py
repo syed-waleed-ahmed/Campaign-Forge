@@ -30,7 +30,8 @@ class RunRequest(BaseModel):
 
     brief: CampaignBrief
     brand: BrandProfile | None = Field(
-        default=None, description="A brand profile the copy must follow (banned terms enforced)."
+        default=None,
+        description="A brand profile that all content must follow (banned terms are refused).",
     )
     sources: list[SourceDocument] = Field(
         default_factory=list,

@@ -339,8 +339,8 @@ def test_the_artifact_names_the_model_whose_answer_was_kept() -> None:
 
 
 def test_left_out_lines_are_not_brand_content() -> None:
+    from campaign_forge.agents.fields import content_text
     from campaign_forge.agents.library import AdCopyAgent
-    from campaign_forge.agents.library.brand import content_text
 
     ctx, _ = _ctx(_ads_with_headlines("Cold all day", "z" * 31))
     artifact = AdCopyAgent().run(_inputs_for(AdCopyAgent), ctx).artifact

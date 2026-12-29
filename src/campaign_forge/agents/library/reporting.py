@@ -26,7 +26,7 @@ from ...evaluation.checks import REPORT_SECTIONS, missing_sections
 from ...exceptions import OutputParsingError
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import with_untrusted_policy
-from ..fields import cell
+from ..fields import cell, content_text
 from ..schemas import (
     ADS_KIND,
     AUDIENCE_KIND,
@@ -49,7 +49,6 @@ from .common import (
     BRIEF,
     agent_output,
     brief_of,
-    content_text,
     context,
     framed_brief,
     make_spec,

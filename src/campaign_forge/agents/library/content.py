@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from ...core.agent import AgentCategory, AgentOutput
-from ...core.context import RunContext
+from ...core.agent import AgentCategory
 from ...domain.artifacts import Artifact
 from ..schemas import (
     ADS_KIND,
@@ -29,7 +28,6 @@ from .common import (
     OPTIONAL_POSITIONING,
     POSITIONING,
     StructuredAgent,
-    brand_of,
     brief_of,
     context,
     framed_brand,
@@ -78,28 +76,12 @@ class CopywriterAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
-        brand_rule = (
-            " Write in the brand profile's voice, use its preferred terms where they fit, and "
-            "never use its banned terms."
-            if "brand" in inputs
-            else ""
-        )
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{context(inputs, 'positioning', 'audience')}\n\n"
             f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
             f"action. Mention {brief.product_name} by name. Only claim what the brief supports."
-            f"{brand_rule}"
-        )
-
-    def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
-        brand = brand_of(inputs)
-        if brand is None or not brand.banned_terms:
-            return self.produce(inputs, ctx)
-        # A banned term is a contract violation, so the repair loop asks for a rewrite.
-        return self.produce(
-            inputs, ctx, validation_context={"banned_terms": list(brand.banned_terms)}
         )
 
 
@@ -109,7 +91,7 @@ class AdCopyAgent(StructuredAgent):
         "Ad copy",
         "Platform-specific ad variants; character limits are checked by code.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING),
+        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=ADS_KIND,
         capabilities=("advertising", "paid_social", "search_ads"),
         rubric=("on_brief", "platform_fit", "persuasiveness", "tone_match"),
@@ -130,11 +112,11 @@ class AdCopyAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         channels = ad_channels(brief_of(inputs).channels)
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{context(inputs, 'copy', 'positioning')}\n\n"
+            f"{_limits_text(channels)}\n\n"
             f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
-            "Keep the core message consistent but adapt the format to each platform.\n"
-            f"{_limits_text(channels)}"
+            "Keep the core message consistent but adapt the format to each platform."
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -148,7 +130,7 @@ class SocialMediaAgent(StructuredAgent):
         "Social media",
         "Platform-specific posts arranged as a content calendar (weeks computed by code).",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING),
+        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=SOCIAL_KIND,
         capabilities=("social_media", "content_calendar"),
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
@@ -169,7 +151,7 @@ class SocialMediaAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{context(inputs, 'copy', 'positioning')}\n\n"
             "Task: plan a 2-week social calendar with 5-8 posts across these channels where "
             f"they make sense: {', '.join(brief.channels)}. Use day numbers 1-14, vary the "
@@ -187,7 +169,7 @@ class EmailMarketingAgent(StructuredAgent):
         "Email marketing",
         "An email sequence with send-day offsets, subjects, preview text, body and CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_AUDIENCE),
+        inputs=(BRIEF, COPY, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=EMAIL_KIND,
         capabilities=("email", "lifecycle", "nurture"),
         rubric=("on_brief", "sequence_logic", "persuasiveness", "tone_match"),
@@ -207,7 +189,7 @@ class EmailMarketingAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{context(inputs, 'copy', 'audience')}\n\n"
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "

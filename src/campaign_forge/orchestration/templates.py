@@ -13,8 +13,8 @@ Templates:
 * ``performance-review``: measured results, experiments and growth ideas.
 
 Every content template accepts an optional ``brand`` input (``brand.profile@1``,
-e.g. ``execute --brand <name>``): the copywriter writes in its voice, banned terms
-become contract violations, and ``full-campaign`` adds a brand check.
+e.g. ``execute --brand <name>``): every writer uses its voice, banned terms are contract
+violations in all content, and ``full-campaign`` adds a brand check.
 
 docs/AGENT_CATALOG.md lists the steps of each.
 """
@@ -102,6 +102,19 @@ _BRAND = "input:brand"
 _OPTIONAL_SOURCES = {"sources": SOURCES_KIND}
 _OPTIONAL_INPUTS = {"sources": SOURCES_KIND, "brand": BRAND_KIND}
 _REVIEW = ReviewSpec(critic="critic", threshold=0.7, max_revisions=1)
+#: What the writers of channel content read. The brand is there only if the user gave one.
+_CHANNEL_INPUTS = {
+    "brief": _BRIEF,
+    "copy": "step:copy",
+    "positioning": "step:positioning",
+    "brand": _BRAND,
+}
+_EMAIL_INPUTS = {
+    "brief": _BRIEF,
+    "copy": "step:copy",
+    "audience": "step:audience",
+    "brand": _BRAND,
+}
 
 
 def _copy_steps(*, market: bool = False) -> tuple[StepDefinition, ...]:
@@ -131,7 +144,7 @@ def _copy_steps(*, market: bool = False) -> tuple[StepDefinition, ...]:
 
 def full_campaign() -> WorkflowDefinition:
     """Research, positioning, plan and copy, channel content, then the final report."""
-    content = {"brief": _BRIEF, "copy": "step:copy", "positioning": "step:positioning"}
+    content = _CHANNEL_INPUTS
     return WorkflowDefinition(
         id="full-campaign",
         name="Full campaign (agent library)",
@@ -185,7 +198,7 @@ def full_campaign() -> WorkflowDefinition:
             StepDefinition(
                 id="email",
                 agent="email_marketing",
-                inputs={"brief": _BRIEF, "copy": "step:copy", "audience": "step:audience"},
+                inputs=_EMAIL_INPUTS,
                 when=(Condition(source=_BRIEF, path="channels", op="contains", value="email"),),
                 optional=True,
             ),
@@ -264,7 +277,7 @@ def ad_pack() -> WorkflowDefinition:
         StepDefinition(
             id="ads",
             agent="ad_copy",
-            inputs={"brief": _BRIEF, "copy": "step:copy", "positioning": "step:positioning"},
+            inputs=_CHANNEL_INPUTS,
             review=_REVIEW,
         ),
         "ads",
@@ -279,7 +292,7 @@ def social_calendar() -> WorkflowDefinition:
         StepDefinition(
             id="social",
             agent="social_media",
-            inputs={"brief": _BRIEF, "copy": "step:copy", "positioning": "step:positioning"},
+            inputs=_CHANNEL_INPUTS,
             review=_REVIEW,
         ),
         "social",
@@ -294,7 +307,7 @@ def email_sequence() -> WorkflowDefinition:
         StepDefinition(
             id="email",
             agent="email_marketing",
-            inputs={"brief": _BRIEF, "copy": "step:copy", "audience": "step:audience"},
+            inputs=_EMAIL_INPUTS,
             review=_REVIEW,
         ),
         "email",
@@ -523,7 +536,7 @@ def product_launch() -> WorkflowDefinition:
             StepDefinition(
                 id="email",
                 agent="email_marketing",
-                inputs={"brief": _BRIEF, "copy": "step:copy", "audience": "step:audience"},
+                inputs=_EMAIL_INPUTS,
                 optional=True,
             ),
             _safety("copy", "landing", "email"),
@@ -592,7 +605,7 @@ def content_repurpose() -> WorkflowDefinition:
 
 
 def ecommerce_campaign() -> WorkflowDefinition:
-    content = {"brief": _BRIEF, "copy": "step:copy", "positioning": "step:positioning"}
+    content = _CHANNEL_INPUTS
     return _workflow(
         "ecommerce-campaign",
         "E-commerce campaign",
@@ -603,7 +616,7 @@ def ecommerce_campaign() -> WorkflowDefinition:
             StepDefinition(
                 id="product",
                 agent="product_description",
-                inputs={**content, "brand": _BRAND},
+                inputs=content,
                 review=_REVIEW,
             ),
             StepDefinition(id="ads", agent="ad_copy", inputs=content, optional=True),
@@ -611,7 +624,7 @@ def ecommerce_campaign() -> WorkflowDefinition:
             StepDefinition(
                 id="email",
                 agent="email_marketing",
-                inputs={"brief": _BRIEF, "copy": "step:copy", "audience": "step:audience"},
+                inputs=_EMAIL_INPUTS,
                 when=(Condition(source=_BRIEF, path="channels", op="contains", value="email"),),
                 optional=True,
             ),
@@ -655,7 +668,7 @@ def b2b_campaign() -> WorkflowDefinition:
             StepDefinition(
                 id="email",
                 agent="email_marketing",
-                inputs={"brief": _BRIEF, "copy": "step:copy", "audience": "step:audience"},
+                inputs=_EMAIL_INPUTS,
                 optional=True,
             ),
             StepDefinition(

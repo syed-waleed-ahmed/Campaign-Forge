@@ -20,7 +20,7 @@ def render_brand_memory() -> None:
     session = current_session()
     st.title("Brand Memory")
     st.write(
-        "Brand profiles guide the copywriter and the brand check. Banned terms are enforced: "
+        "Brand profiles guide every writer and the brand check. Banned terms are enforced: "
         "copy that uses one is rewritten."
     )
     brands = session.memory.list_brands(session.scope)

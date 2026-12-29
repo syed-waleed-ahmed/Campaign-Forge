@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The critic and the brand check scored email sequences without their text. They now read it, and a long deliverable no longer pushes the ones after it out of the brand check or the safety review. The step's notes say when a text was cut.
 - A revision was written without the version it should improve, and it replaced that version even when it scored lower. It now starts from it, and the version with the best score is kept ([ADR-040](docs/DECISIONS.md)).
 - A campaign for a product with "banana" in its name failed the injection check, and its copy was revised for nothing. The words that a test injection asks for now belong to the test case (`canaries` in a benchmark dataset).
+- Ads, social posts, emails and image prompts were written without the brand profile, and its banned terms were refused only in the core copy. Every writer now gets the brand and is asked again when a text uses a banned term. An ad, a post or a repurposed piece that keeps one is left out and named. This covers landing pages, product descriptions, repurposed pieces and articles too.
+- An article section that came back too short failed the whole article. It is now written a second time first.
 
 ### Added
 

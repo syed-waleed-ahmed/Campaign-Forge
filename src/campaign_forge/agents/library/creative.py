@@ -11,9 +11,11 @@ from ..schemas import VISUALS_KIND, VisualConcepts
 from .common import (
     BRIEF,
     COPY,
+    OPTIONAL_BRAND,
     OPTIONAL_POSITIONING,
     StructuredAgent,
     context,
+    framed_brand,
     framed_brief,
     make_spec,
 )
@@ -25,7 +27,7 @@ class ArtDirectionAgent(StructuredAgent):
         "Art director",
         "Three to five visual concepts, each with a specific single-line image prompt.",
         category=AgentCategory.CREATIVE,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING),
+        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=VISUALS_KIND,
         capabilities=("creative_direction", "image_prompts"),
         rubric=("on_brief", "specificity", "variety"),
@@ -45,10 +47,12 @@ class ArtDirectionAgent(StructuredAgent):
     )
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
+        style = " Follow the brand profile's visual style." if "brand" in inputs else ""
         return (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}"
             f"{context(inputs, 'copy', 'positioning')}\n\n"
             "Task: propose 3-4 distinct visual concepts. Each image prompt must be a single "
             "line of at least 8 words covering subject, setting, style, lighting, colours and "
             "composition. Choose an aspect ratio suited to the channels (1:1, 4:5, 9:16 or 16:9)."
+            f"{style}"
         )

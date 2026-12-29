@@ -2089,7 +2089,7 @@
                 "type": "null"
               }
             ],
-            "description": "A brand profile the copy must follow (banned terms enforced)."
+            "description": "A brand profile that all content must follow (banned terms are refused)."
           },
           "sources": {
             "items": {
@@ -2727,7 +2727,7 @@
                 "type": "null"
               }
             ],
-            "description": "A brand profile the copy must follow (banned terms enforced)."
+            "description": "A brand profile that all content must follow (banned terms are refused)."
           },
           "sources": {
             "items": {

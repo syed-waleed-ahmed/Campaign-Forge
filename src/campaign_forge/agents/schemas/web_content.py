@@ -13,11 +13,13 @@ from ..fields import (
     LeftOut,
     Long,
     MetaDescription,
+    OnBrand,
     PageTitle,
     ProductTitle,
     SearchTitle,
     Short,
     Text,
+    banned_in,
     left_out_markdown,
     may_leave_out,
     prose,
@@ -56,7 +58,7 @@ class FaqItem(BaseModel):
     answer: Text
 
 
-class LandingPage(BaseModel):
+class LandingPage(OnBrand):
     headline: PageTitle
     subheadline: Text
     benefits: list[Benefit] = Field(min_length=3, max_length=6)
@@ -82,7 +84,7 @@ class LandingPage(BaseModel):
         )
 
 
-class ProductDescriptions(BaseModel):
+class ProductDescriptions(OnBrand):
     title: ProductTitle
     short_description: MetaDescription
     long_description: Long
@@ -147,13 +149,19 @@ class RepurposedContent(BaseModel):
 
     @model_validator(mode="after")
     def _within_limits(self, info: ValidationInfo) -> RepurposedContent:
-        problems = [problem for p in self.pieces if (problem := p.problem())]
+        found = [(p, p.problem() or self._off_brand(p, info)) for p in self.pieces]
+        problems = [problem for _, problem in found if problem]
         if problems:
-            kept = [p for p in self.pieces if not p.problem()]
+            kept = [p for p, problem in found if not problem]
             if not may_leave_out(info) or len(kept) < MIN_PIECES:
                 raise ValueError("; ".join(problems))
             self.pieces, self.left_out = kept, problems
         return self
+
+    @staticmethod
+    def _off_brand(piece: RepurposedPiece, info: ValidationInfo) -> str:
+        problem = banned_in(piece, info)
+        return f"{piece.format} {problem}" if problem else ""
 
     @model_validator(mode="after")
     def _distinct_formats(self) -> RepurposedContent:
@@ -179,7 +187,7 @@ class OutlineSection(BaseModel):
     points: list[Short] = Field(min_length=1, max_length=5)
 
 
-class ArticleOutline(BaseModel):
+class ArticleOutline(OnBrand):
     title: PageTitle
     meta_description: MetaDescription
     sections: list[OutlineSection] = Field(min_length=3, max_length=6)
