@@ -19,16 +19,17 @@ from ..agents.schemas import (
     POSITIONING_KIND,
 )
 from ..domain.artifacts import Artifact
-from ..domain.campaign import Campaign, CampaignRun
+from ..domain.campaign import CampaignRun
 from ..domain.scope import Scope
 from ..exceptions import RunStoreError
 from ..exports import is_simulated
 from ..orchestration.state import RunRecord, RunStatus, StepStatus
 from ..orchestration.templates import get_template
 from ..storage import CampaignStore
-from .campaigns import CampaignService, Content
+from .brands import digests_of
+from .campaigns import CampaignService, CampaignView, Content
 from .findings import Findings, findings, title_of, verdicts
-from .reuse import fields_behind_steps, is_outdated
+from .reuse import outdated_by, what_is_behind_steps
 from .run_views import Origin
 from .runs import RunService
 
@@ -106,20 +107,22 @@ class StrategyService:
                     run_id=run.run_id,
                     started_at=run.started_at,
                     simulated=is_simulated(record),
-                    outdated=self._outdated(scope, view.campaign, run, parts),
+                    outdated=self._outdated(scope, view, run, parts),
                     newest=run is runs[0],
                 )
                 return Strategy(source, parts, lost, True, plan)
         return Strategy(None, (), lost, bool(runs), plan)
 
     def _outdated(
-        self, scope: Scope, campaign: Campaign, run: CampaignRun, parts: tuple[StrategyPart, ...]
+        self, scope: Scope, view: CampaignView, run: CampaignRun, parts: tuple[StrategyPart, ...]
     ) -> bool:
-        """Whether the brief has changed in a field that one of the parts depends on."""
+        """Whether something has changed that one of the parts depends on, as for a text."""
+        campaign, brands = view.campaign, digests_of(view.brand)
         briefs = self._store.briefs(scope, campaign.id)
-        fields = fields_behind_steps(get_template(campaign.workflow), self._runs.engine.registry)
+        registry = self._runs.engine.registry
+        behind = what_is_behind_steps(get_template(campaign.workflow), registry)
         return any(
-            is_outdated(campaign, run.brief_digest, fields.get(part.step_id), briefs)
+            outdated_by(campaign, (run.brief_digest,), brands, behind.get(part.step_id), briefs)
             for part in parts
         )
 

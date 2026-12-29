@@ -45,11 +45,19 @@ it("says that a newer version was saved instead of approving the wrong one", asy
   await screen.findByText("Version 3 was saved after you read this.");
 });
 
-it("lets a text be approved again after the brief changed", async () => {
-  serve({ [LOAD]: [200, { ...APPROVED, outdated: true }] });
+it.each([
+  [["brief"], "an older brief", "The brief"],
+  [["brief", "brand"], "an older brief and brand", "The brief and the brand"],
+])("lets a text be approved again after %j changed", async (outdated_by, older, names) => {
+  serve({ [LOAD]: [200, { ...APPROVED, outdated: true, outdated_by }] });
   open("content/itm-1");
   const panel = await review();
-  expect(within(panel).getByText("Version 2 is approved, for an older brief")).toBeTruthy();
+  expect(within(panel).getByText(`Version 2 is approved, for ${older}`)).toBeTruthy();
+  expect(
+    within(panel).getByText(
+      `${names} changed after this text was written. Approve it if it is still right.`,
+    ),
+  ).toBeTruthy();
   expect(within(panel).getByRole("button", { name: "Approve version 2" })).toBeTruthy();
 });
 

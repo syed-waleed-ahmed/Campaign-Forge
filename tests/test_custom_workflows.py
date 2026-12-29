@@ -18,13 +18,14 @@ from fastapi.testclient import TestClient
 
 from campaign_forge.cli import main as cli_main
 from campaign_forge.domain import Scope
+from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
-from campaign_forge.storage import LearningStore, WorkflowStore
-from campaign_forge.storage.ownership import CAMPAIGN_TABLES
+from campaign_forge.storage import BrandCheckStore, LearningStore, WorkflowStore
+from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
 
 from .test_api import _custom
 from .test_api_v2 import BRIEF, A, B, _client, _error, _settings
@@ -172,6 +173,10 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         text = platform.campaigns.view(scope, campaign.id).content[0]
         platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
         platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
+        platform.audiences.create(scope, AudienceText(name="Commuters", description="By train"))
+        BrandCheckStore(platform._database).add(
+            scope, campaign.id, f"run-{scope.user_id}", after=None
+        )
         part = platform.refine.about(scope, campaign.id, text.item.id).parts[0]
         platform.refine.offer(scope, campaign.id, text.item.id, base=text.newest, part=part)
         platform.assistant.ask(scope, campaign.id, "Change the tone to calm")
@@ -183,7 +188,8 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         LearningStore(platform._database).answer(scope, "ecosip", ["groundbreaking"])
     platform.close()
     assert _rows(tmp_path, mine) == _rows(tmp_path, theirs)
-    assert {*CAMPAIGN_TABLES, "campaigns"} <= set(_rows(tmp_path, mine)), "fill the new table"
+    everything = {*CAMPAIGN_TABLES, *TENANT_TABLES}
+    assert everything <= set(_rows(tmp_path, mine)), "fill the new table"
 
     monkeypatch.setenv("CF_MEMORY_DB", str(tmp_path / "memory.db"))
     monkeypatch.setenv("CF_PROVIDER", "fake")

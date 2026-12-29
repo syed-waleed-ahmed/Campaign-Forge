@@ -26,6 +26,7 @@ from ..fields import (
     banned_in,
     cell,
     clip,
+    context_of,
     item_places,
     left_out_markdown,
     may_leave_out,
@@ -216,10 +217,21 @@ class SocialPost(BaseModel):
 
 #: A calendar with fewer posts than this is refused, also when others were left out.
 MIN_POSTS = 3
+#: Without a duration in the brief, a calendar has this many weeks.
+CALENDAR_WEEKS = 2
+MAX_CALENDAR_WEEKS = 4
+
+
+def calendar_weeks(duration_weeks: int | None) -> int:
+    """The weeks of the social calendar for a campaign of this length: its first ones.
+
+    Chosen by code so the prompt and the output contract can never disagree.
+    """
+    return min(duration_weeks or CALENDAR_WEEKS, MAX_CALENDAR_WEEKS)
 
 
 class SocialCalendar(BaseModel):
-    weeks: int = Field(ge=1, le=4)
+    weeks: int = Field(ge=1, le=MAX_CALENDAR_WEEKS)
     posts: list[SocialPost] = Field(min_length=MIN_POSTS, max_length=20)
     left_out: LeftOut = Field(default_factory=list)
 
@@ -238,6 +250,8 @@ class SocialCalendar(BaseModel):
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> SocialCalendar:
+        if duration := context_of(info).get("duration_weeks"):
+            self.weeks = calendar_weeks(duration)
         refused = [(p, problem) for p in self.posts if (problem := self._problem(p, info))]
         if refused:
             kept = [p for p in self.posts if not self._problem(p, info)]
@@ -282,10 +296,16 @@ class SocialCalendar(BaseModel):
 
 #: Mail programs cut a longer subject or preview text off.
 EMAIL_RECOMMENDED = {"subject": 60, "preview_text": 90}
+MAX_SEND_DAY = 60
+
+
+def last_send_day(duration_weeks: int) -> int:
+    """The last day on which a campaign of this length sends an email (0 is the first day)."""
+    return min(duration_weeks * 7 - 1, MAX_SEND_DAY)
 
 
 class Email(BaseModel):
-    send_day: int = Field(ge=0, le=60)
+    send_day: int = Field(ge=0, le=MAX_SEND_DAY)
     purpose: Text
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     preview_text: str = Field(default="", max_length=200)
@@ -299,8 +319,15 @@ class EmailSequence(OnBrand):
     emails: list[Email] = Field(min_length=3, max_length=6)
 
     @model_validator(mode="after")
-    def _derive(self) -> EmailSequence:
+    def _derive(self, info: ValidationInfo) -> EmailSequence:
         self.emails.sort(key=lambda e: e.send_day)
+        if duration := context_of(info).get("duration_weeks"):
+            last = last_send_day(duration)
+            if late := [str(e.send_day) for e in self.emails if e.send_day > last]:
+                raise ValueError(
+                    f"the campaign ends on day {last}, but emails are sent on day "
+                    f"{', '.join(late)}; choose earlier days"
+                )
         for email in self.emails:
             email.warnings = []
             for field, recommended in EMAIL_RECOMMENDED.items():

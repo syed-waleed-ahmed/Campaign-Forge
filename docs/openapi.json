@@ -2389,7 +2389,7 @@
           "campaigns"
         ],
         "summary": "List Campaigns",
-        "description": "Your campaigns, last changed first.",
+        "description": "Your campaigns, page by page.\n\nA page also has the campaigns that changed since the page before and that would\notherwise be missed. So a campaign can come twice, and the later one is right.",
         "operationId": "list_campaigns_api_v2_campaigns_get",
         "security": [
           {
@@ -2400,6 +2400,82 @@
           }
         ],
         "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Words that are in the name or the product.",
+              "default": "",
+              "title": "Search"
+            },
+            "description": "Words that are in the name or the product."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CampaignStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A type from /campaign-types.",
+              "title": "Workflow"
+            },
+            "description": "A type from /campaign-types."
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The archived ones instead.",
+              "default": false,
+              "title": "Archived"
+            },
+            "description": "The archived ones instead."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updated",
+                "name",
+                "created"
+              ],
+              "type": "string",
+              "description": "The last change, the name, or the start of work.",
+              "default": "updated",
+              "title": "Sort"
+            },
+            "description": "The last change, the name, or the start of work."
+          },
           {
             "name": "limit",
             "in": "query",
@@ -2420,7 +2496,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 200
+                  "maxLength": 8000
                 },
                 {
                   "type": "null"
@@ -2799,7 +2875,7 @@
           "campaigns"
         ],
         "summary": "Update Campaign",
-        "description": "Change a campaign. Content that depends on a changed field is then `outdated`.",
+        "description": "Change a campaign. Content that depends on what has changed is then `outdated`.",
         "operationId": "update_campaign_api_v2_campaigns__campaign_id__patch",
         "security": [
           {
@@ -2840,6 +2916,128 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Delete",
+        "description": "Delete the campaign for good: its brief, its texts with every version, and the\nrecords of its runs. Not possible while a run is active (409).",
+        "operationId": "delete_api_v2_campaigns__campaign_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "400": {
             "description": "Bad request",
@@ -4558,6 +4756,126 @@
             }
           }
         }
+      }
+    },
+    "/api/v2/brief-options": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Brief Options",
+        "description": "The objectives, currencies and languages that a brief can name.",
+        "operationId": "brief_options_api_v2_brief_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
       }
     },
     "/api/v2/campaigns/{campaign_id}/facts": {
@@ -8660,6 +8978,2602 @@
         }
       }
     },
+    "/api/v2/attention": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Attention",
+        "description": "Campaigns that wait for you, the most urgent first. Archived ones are left out.",
+        "operationId": "get_attention_api_v2_attention_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttentionInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Get Attention Api V2 Attention Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/duplicate": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Duplicate",
+        "description": "A new draft with the same settings. It shares nothing with the original.",
+        "operationId": "duplicate_api_v2_campaigns__campaign_id__duplicate_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/archive": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Archive",
+        "description": "Hide the campaign from the table. It keeps working, and nothing is deleted.",
+        "operationId": "archive_api_v2_campaigns__campaign_id__archive_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/unarchive": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Unarchive",
+        "description": "Show an archived campaign in the table again.",
+        "operationId": "unarchive_api_v2_campaigns__campaign_id__unarchive_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/extent": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Extent",
+        "description": "What deleting the campaign would remove.",
+        "operationId": "get_extent_api_v2_campaigns__campaign_id__extent_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignExtentInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/audiences": {
+      "get": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "List Audiences",
+        "description": "Your saved audiences, by name.",
+        "operationId": "list_audiences_api_v2_audiences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AudienceInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Audiences Api V2 Audiences Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "Create Audience",
+        "description": "Save a new audience. If there is one with this name, nothing is saved (409).",
+        "operationId": "create_audience_api_v2_audiences_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/audiences/{audience_id}": {
+      "get": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "Get Audience",
+        "operationId": "get_audience_api_v2_audiences__audience_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "audience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Audience Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "Update Audience",
+        "description": "Replace an audience. No campaign changes: each one keeps the text it took over.",
+        "operationId": "update_audience_api_v2_audiences__audience_id__put",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "audience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Audience Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "Delete Audience",
+        "description": "Delete an audience. The campaigns that started from it keep their text.",
+        "operationId": "delete_audience_api_v2_audiences__audience_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "audience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Audience Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/audience-draft": {
+      "get": {
+        "tags": [
+          "audiences"
+        ],
+        "summary": "Get Audience Draft",
+        "description": "An audience from the brief and the personas of the last run. It is not saved.",
+        "operationId": "get_audience_draft_api_v2_campaigns__campaign_id__audience_draft_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/brands": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "List Brands",
+        "description": "Your brand profiles, by name. The command line and the Streamlit app use the same.",
+        "operationId": "list_brands_api_v2_brands_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrandInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Brands Api V2 Brands Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Create Brand",
+        "description": "Save a new brand. If there is one with this name, nothing is saved (409).",
+        "operationId": "create_brand_api_v2_brands_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/brands/{brand_id}": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Get Brand",
+        "operationId": "get_brand_api_v2_brands__brand_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Update Brand",
+        "description": "Replace a brand. Texts that follow the older one are then `outdated`.",
+        "operationId": "update_brand_api_v2_brands__brand_id__put",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Delete Brand",
+        "description": "Delete a brand. A campaign that uses it needs another choice before it generates.",
+        "operationId": "delete_brand_api_v2_brands__brand_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/brands/drafts": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Draft Brand",
+        "description": "Read one page and let a model suggest a profile from it. It saves no brand.\n\nThe page has to be public and allowed by its robots.txt (400 if not). One model call.",
+        "operationId": "draft_brand_api_v2_brands_drafts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandDraftInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/brands/drafts/{draft_id}": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Get Draft",
+        "description": "The suggestion, as soon as `running` is false.",
+        "operationId": "get_draft_api_v2_brands_drafts__draft_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandDraftInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/brand-check": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Get Brand Check",
+        "description": "Each rule of the brand, and whether the newest texts keep it.",
+        "operationId": "get_brand_check_api_v2_campaigns__campaign_id__brand_check_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandCheckInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Start Brand Check",
+        "description": "Let a model judge the voice and the guidelines again. Poll until `running` is false.",
+        "operationId": "start_brand_check_api_v2_campaigns__campaign_id__brand_check_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandCheckInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/campaigns/{campaign_id}/results": {
       "get": {
         "tags": [
@@ -12626,6 +15540,17 @@
             "title": "Note",
             "default": ""
           },
+          "copy_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Of"
+          },
           "open_points": {
             "anyOf": [
               {
@@ -12715,6 +15640,8 @@
           "fact_changed",
           "fact_removed",
           "status_changed",
+          "archived",
+          "unarchived",
           "results_imported",
           "import_deleted",
           "text_delivered",
@@ -13065,6 +15992,260 @@
         "title": "AssistantInfo",
         "description": "The conversation about a campaign, oldest message first."
       },
+      "AttentionInfo": {
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "title": "Campaign Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "paused",
+              "failed",
+              "interrupted",
+              "outdated"
+            ],
+            "title": "Reason",
+            "description": "`outdated`: texts were written with an older brief or brand."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "What the run says about it."
+          },
+          "outdated": {
+            "type": "integer",
+            "title": "Outdated",
+            "description": "How many texts were written with older settings."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_id",
+          "name",
+          "reason",
+          "detail",
+          "outdated",
+          "since"
+        ],
+        "title": "AttentionInfo",
+        "description": "A campaign that waits for you, and the most urgent reason."
+      },
+      "AudienceCreate": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/AudienceText"
+          },
+          "from_campaign": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Campaign",
+            "description": "The campaign whose `audience-draft` you used. A persona that you did not change keeps its author."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "AudienceCreate"
+      },
+      "AudienceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Send it back with a change."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AudienceProfile"
+          },
+          "brief_text": {
+            "type": "string",
+            "title": "Brief Text",
+            "description": "The audience as the brief of a campaign takes it over."
+          },
+          "campaigns": {
+            "type": "integer",
+            "title": "Campaigns",
+            "description": "How many campaigns started from it."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "profile",
+          "brief_text",
+          "campaigns",
+          "updated_at"
+        ],
+        "title": "AudienceInfo"
+      },
+      "AudienceProfile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "criteria": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Criteria",
+            "default": []
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/Persona"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Personas",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "AudienceProfile",
+        "description": "An audience as it is kept, with the authors of its personas."
+      },
+      "AudienceText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "criteria": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Criteria",
+            "default": []
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/PersonaText"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Personas",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "AudienceText",
+        "description": "What a person writes about an audience."
+      },
+      "AudienceUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision",
+            "description": "The revision you edited. An older one gets 409."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AudienceText",
+            "description": "The whole audience, as changed by you."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "profile"
+        ],
+        "title": "AudienceUpdate"
+      },
+      "AudienceUse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "revision"
+        ],
+        "title": "AudienceUse",
+        "description": "The saved audience whose text a campaign took over, as it was then (ADR-055)."
+      },
       "Basis": {
         "type": "string",
         "enum": [
@@ -13076,6 +16257,180 @@
         ],
         "title": "Basis",
         "description": "The basis on which a claim is made."
+      },
+      "BrandCheckInfo": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBrand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/BrandRuleInfo"
+            },
+            "type": "array",
+            "title": "Rules",
+            "description": "What code decides, for the newest texts. It is computed for every request and costs no model call."
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a model said last."
+          },
+          "can_check": {
+            "type": "boolean",
+            "title": "Can Check",
+            "description": "Whether there is a text to check."
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running",
+            "description": "A check that you started is executing."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why the last check you started has no result."
+          },
+          "expected_calls": {
+            "type": "integer",
+            "title": "Expected Calls",
+            "description": "Model calls of a new check."
+          }
+        },
+        "type": "object",
+        "required": [
+          "brand",
+          "rules",
+          "verdict",
+          "can_check",
+          "running",
+          "problem",
+          "expected_calls"
+        ],
+        "title": "BrandCheckInfo"
+      },
+      "BrandDraftInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The page that was read, after its redirects."
+          },
+          "cut": {
+            "type": "string",
+            "title": "Cut",
+            "description": "How much of a long page was used."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "The offline demo wrote it and read no page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "running",
+          "profile",
+          "source",
+          "cut",
+          "problem",
+          "simulated"
+        ],
+        "title": "BrandDraftInfo",
+        "description": "A suggested profile. It is not stored as a brand: send it to `POST /brands` for that."
+      },
+      "BrandInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stays the same when the brand is renamed."
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Send it as `base` with a change. Any change replaces it."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrandProfile"
+          },
+          "campaigns": {
+            "type": "integer",
+            "title": "Campaigns",
+            "description": "How many campaigns use it."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "profile",
+          "campaigns",
+          "updated_at"
+        ],
+        "title": "BrandInfo"
       },
       "BrandProfile": {
         "properties": {
@@ -13162,6 +16517,14 @@
             "maxLength": 600,
             "title": "Visual Style",
             "default": ""
+          },
+          "disclaimers": {
+            "items": {
+              "$ref": "#/components/schemas/Disclaimer"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Disclaimers"
           }
         },
         "additionalProperties": false,
@@ -13172,6 +16535,151 @@
         ],
         "title": "BrandProfile",
         "description": "A practical brand voice guide: what writers follow, and what code checks."
+      },
+      "BrandRuleInfo": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "banned_term",
+              "disclaimer",
+              "preferred_term"
+            ],
+            "title": "Kind"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "description": "The word or the sentence, as the brand has it."
+          },
+          "where": {
+            "type": "string",
+            "title": "Where",
+            "description": "Which texts need a sentence, in words."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "kept",
+              "broken",
+              "unused",
+              "not_checked"
+            ],
+            "title": "Status",
+            "description": "`unused`: a word to use that is in no text, which is no fault. `not_checked`: there is no text that the rule is about."
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/RulePlaceInfo"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "Where it is broken."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "rule",
+          "where",
+          "status",
+          "places"
+        ],
+        "title": "BrandRuleInfo"
+      },
+      "BrandUpdate": {
+        "properties": {
+          "base": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Base",
+            "description": "The `version` you edited. An older one gets 409."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrandProfile",
+            "description": "The whole profile, as changed by you."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base",
+          "profile"
+        ],
+        "title": "BrandUpdate"
+      },
+      "BrandVerdict": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedRuleInfo"
+            },
+            "type": "array",
+            "title": "Rules",
+            "description": "The guidelines that the brand has now."
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice",
+            "description": "1 (another brand) to 5 (unmistakably this one). Empty if not judged."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Texts",
+            "description": "The titles of the texts it is about."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "The offline demo made it, and does not judge."
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed",
+            "description": "Texts that are new or have changed since."
+          },
+          "brand_changed": {
+            "type": "boolean",
+            "title": "Brand Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules",
+          "voice",
+          "notes",
+          "texts",
+          "checked_at",
+          "simulated",
+          "changed",
+          "brand_changed"
+        ],
+        "title": "BrandVerdict"
       },
       "BriefDraft": {
         "properties": {
@@ -13189,7 +16697,7 @@
           },
           "target_audience": {
             "type": "string",
-            "maxLength": 500,
+            "maxLength": 2000,
             "title": "Target Audience",
             "default": ""
           },
@@ -13214,12 +16722,109 @@
             "type": "array",
             "maxItems": 25,
             "title": "Channels"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 52.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Weeks"
+          },
+          "key_messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Key Messages"
+          },
+          "exclusions": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclusions"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "BriefDraft",
         "description": "A :class:`CampaignBrief` that may still have gaps, so it can be saved while typing."
+      },
+      "BriefOptions": {
+        "properties": {
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveInfo"
+            },
+            "type": "array",
+            "title": "Objectives"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageInfo"
+            },
+            "type": "array",
+            "title": "Languages",
+            "description": "By name. A brief also takes one of these with another region, e.g. `es-AR`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "objectives",
+          "currencies",
+          "languages"
+        ],
+        "title": "BriefOptions"
       },
       "BriefProposal": {
         "properties": {
@@ -13244,6 +16849,68 @@
         ],
         "title": "BriefProposal",
         "description": "Other words in the brief."
+      },
+      "Budget": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "AED",
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EGP",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NGN",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PKR",
+              "PLN",
+              "RON",
+              "RSD",
+              "SAR",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "TWD",
+              "UAH",
+              "USD",
+              "VND",
+              "ZAR"
+            ],
+            "title": "Currency"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "Budget",
+        "description": "What the whole campaign may cost, in whole units of the currency."
       },
       "BudgetLimits": {
         "properties": {
@@ -13485,6 +17152,32 @@
         ],
         "title": "CallLimits"
       },
+      "CampaignBrand": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Empty if the brand was deleted. Then choose another."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CampaignBrand"
+      },
       "CampaignBrief": {
         "properties": {
           "product_name": {
@@ -13501,7 +17194,7 @@
           },
           "target_audience": {
             "type": "string",
-            "maxLength": 500,
+            "maxLength": 2000,
             "minLength": 1,
             "title": "Target Audience"
           },
@@ -13527,6 +17220,70 @@
             "maxItems": 25,
             "minItems": 1,
             "title": "Channels"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 52.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Weeks"
+          },
+          "key_messages": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Key Messages"
+          },
+          "exclusions": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclusions"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "additionalProperties": false,
@@ -13565,8 +17322,33 @@
               "target_audience": "",
               "goal": "",
               "tone": "",
-              "channels": []
+              "channels": [],
+              "key_messages": [],
+              "exclusions": []
             }
+          },
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Id",
+            "description": "The brand that the texts follow."
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceUse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved audience whose `brief_text` you put into the brief."
           }
         },
         "additionalProperties": false,
@@ -13647,8 +17429,41 @@
             "type": "array",
             "title": "Skip Steps"
           },
+          "brand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBrand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceUse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved audience that the brief started from, and in which revision."
+          },
           "dates": {
             "$ref": "#/components/schemas/CampaignDates"
+          },
+          "duration_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Problem",
+            "description": "Why the dates and `duration_weeks` of the brief differ by a week or more. It is advice: nothing is changed or refused."
           },
           "run": {
             "anyOf": [
@@ -13676,6 +17491,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
           }
         },
         "type": "object",
@@ -13688,13 +17515,53 @@
           "brief",
           "missing",
           "skip_steps",
+          "brand",
+          "audience",
           "dates",
+          "duration_problem",
           "run",
           "content",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "archived_at"
         ],
         "title": "CampaignDetail"
+      },
+      "CampaignExtentInfo": {
+        "properties": {
+          "texts": {
+            "type": "integer",
+            "title": "Texts"
+          },
+          "versions": {
+            "type": "integer",
+            "title": "Versions"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "imports": {
+            "type": "integer",
+            "title": "Imports",
+            "description": "Imported files with results."
+          },
+          "messages": {
+            "type": "integer",
+            "title": "Messages",
+            "description": "Messages to the assistant."
+          }
+        },
+        "type": "object",
+        "required": [
+          "texts",
+          "versions",
+          "runs",
+          "imports",
+          "messages"
+        ],
+        "title": "CampaignExtentInfo",
+        "description": "What belongs to a campaign, and goes with it when it is deleted."
       },
       "CampaignList": {
         "properties": {
@@ -13851,6 +17718,11 @@
             "type": "string",
             "title": "Name"
           },
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "From the brief. Empty until it is filled in."
+          },
           "workflow": {
             "type": "string",
             "title": "Workflow"
@@ -13888,7 +17760,7 @@
           "outdated": {
             "type": "integer",
             "title": "Outdated",
-            "description": "Items that depend on something the brief has changed."
+            "description": "Items that depend on something that has changed in the brief or the brand."
           },
           "created_at": {
             "type": "string",
@@ -13899,19 +17771,33 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
+          "product",
           "workflow",
           "status",
           "run_status",
           "items",
           "outdated",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "archived_at"
         ],
         "title": "CampaignSummary"
       },
@@ -13935,6 +17821,19 @@
             },
             "type": "array",
             "title": "Deliverables"
+          },
+          "takes_brand": {
+            "type": "boolean",
+            "title": "Takes Brand",
+            "description": "Whether its texts can follow a brand."
+          },
+          "brief_options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Brief Options",
+            "description": "The optional fields of the brief that this type uses. Others change nothing."
           }
         },
         "type": "object",
@@ -13942,7 +17841,9 @@
           "id",
           "name",
           "description",
-          "deliverables"
+          "deliverables",
+          "takes_brand",
+          "brief_options"
         ],
         "title": "CampaignTypeInfo"
       },
@@ -14003,6 +17904,29 @@
             ],
             "title": "Skip Steps",
             "description": "Optional steps that the run leaves out."
+          },
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Id",
+            "description": "`null` takes the brand away."
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceUse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` takes it away."
           },
           "dates": {
             "anyOf": [
@@ -14335,6 +18259,13 @@
             "type": "array",
             "title": "Notes"
           },
+          "key_messages": {
+            "items": {
+              "$ref": "#/components/schemas/KeyMessageInfo"
+            },
+            "type": "array",
+            "title": "Key Messages"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ProblemInfo"
@@ -14347,6 +18278,7 @@
         "type": "object",
         "required": [
           "notes",
+          "key_messages",
           "problems"
         ],
         "title": "CheckInfo",
@@ -14562,6 +18494,18 @@
             "type": "boolean",
             "title": "Outdated"
           },
+          "outdated_by": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "brief",
+                "brand"
+              ]
+            },
+            "type": "array",
+            "title": "Outdated By",
+            "description": "What has changed. Empty: not outdated."
+          },
           "review": {
             "anyOf": [
               {
@@ -14609,6 +18553,28 @@
             "title": "Notes",
             "description": "What to check before publishing. Advice from code; it blocks nothing."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language that the brief asked for. Empty when it named none."
+          },
+          "word_rules": {
+            "$ref": "#/components/schemas/WordRulesInfo"
+          },
+          "key_messages": {
+            "items": {
+              "$ref": "#/components/schemas/KeyMessageInfo"
+            },
+            "type": "array",
+            "title": "Key Messages"
+          },
           "accepted": {
             "items": {
               "$ref": "#/components/schemas/AcceptedInfo"
@@ -14625,6 +18591,7 @@
           "kind",
           "newest_version",
           "outdated",
+          "outdated_by",
           "review",
           "approved_at",
           "version",
@@ -14632,6 +18599,9 @@
           "html",
           "limits",
           "notes",
+          "language",
+          "word_rules",
+          "key_messages",
           "accepted"
         ],
         "title": "ContentDetail"
@@ -14664,7 +18634,19 @@
           "outdated": {
             "type": "boolean",
             "title": "Outdated",
-            "description": "The brief changed since it was written, and since it was approved."
+            "description": "What it was written from has changed since, and since it was approved."
+          },
+          "outdated_by": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "brief",
+                "brand"
+              ]
+            },
+            "type": "array",
+            "title": "Outdated By",
+            "description": "What has changed. Empty: not outdated."
           },
           "review": {
             "anyOf": [
@@ -14696,6 +18678,7 @@
           "version",
           "origin",
           "outdated",
+          "outdated_by",
           "review",
           "simulated",
           "updated_at"
@@ -15090,6 +19073,57 @@
         ],
         "title": "DeliveryStatus"
       },
+      "Disclaimer": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "required_in": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "ads",
+                "social",
+                "email",
+                "landing",
+                "product",
+                "article",
+                "repurposed"
+              ]
+            },
+            "type": "array",
+            "maxItems": 7,
+            "title": "Required In"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Disclaimer",
+        "description": "A sentence that must be in the brand's texts, word for word (checked by code)."
+      },
+      "DraftRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "description": "A public page of the brand."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "DraftRequest"
+      },
       "Dropped": {
         "properties": {
           "same": {
@@ -15110,7 +19144,34 @@
         },
         "type": "object",
         "title": "Dropped",
-        "description": "How many options code took out, by reason."
+        "description": "How many of the options that a model wrote were left out by code, by reason."
+      },
+      "DuplicateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Default: the name and `(copy)`."
+          },
+          "texts": {
+            "type": "boolean",
+            "title": "Texts",
+            "description": "Take the newest version of every text along.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DuplicateRequest"
       },
       "EarlierRunInfo": {
         "properties": {
@@ -15129,7 +19190,7 @@
               }
             ],
             "title": "Started At",
-            "description": "Empty if its campaign was deleted."
+            "description": "Empty if the campaign was forgotten."
           }
         },
         "type": "object",
@@ -15708,10 +19769,29 @@
                 "type": "string"
               },
               {
+                "type": "integer"
+              },
+              {
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Old"
@@ -15722,20 +19802,53 @@
                 "type": "string"
               },
               {
+                "type": "integer"
+              },
+              {
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "New"
+          },
+          "old_text": {
+            "type": "string",
+            "title": "Old Text",
+            "description": "`old` in words, such as `6 weeks` or `Italian`.",
+            "readOnly": true
+          },
+          "new_text": {
+            "type": "string",
+            "title": "New Text",
+            "description": "`new` in words. Empty: the field would be empty.",
+            "readOnly": true
           }
         },
         "type": "object",
         "required": [
           "field",
           "old",
-          "new"
+          "new",
+          "old_text",
+          "new_text"
         ],
         "title": "FieldChange",
         "description": "One field of the brief, as it is and as it would be."
@@ -16004,6 +20117,46 @@
         ],
         "title": "Health"
       },
+      "JudgedRuleInfo": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "always",
+              "never"
+            ],
+            "title": "Kind"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept",
+            "description": "Empty if no model has judged it."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "rule",
+          "kept",
+          "reason"
+        ],
+        "title": "JudgedRuleInfo"
+      },
       "KeyInfo": {
         "properties": {
           "setting": {
@@ -16029,6 +20182,28 @@
         ],
         "title": "KeyInfo"
       },
+      "KeyMessageInfo": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "The fields in `data` that have it word for word. Empty: not found like this."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "places"
+        ],
+        "title": "KeyMessageInfo"
+      },
       "LandingPageRequest": {
         "properties": {
           "url": {
@@ -16044,6 +20219,36 @@
           "url"
         ],
         "title": "LandingPageRequest"
+      },
+      "LanguageInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "For the brief, e.g. `it` or `pt-BR`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "word_rules": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "none"
+            ],
+            "title": "Word Rules",
+            "description": "Whether code looks for risky claims in this language. `off`: the rules are written, but nobody who speaks it has read them yet. `none`: only a person can check."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "name",
+          "word_rules"
+        ],
+        "title": "LanguageInfo"
       },
       "LaunchFindingInfo": {
         "properties": {
@@ -16170,7 +20375,8 @@
               "prices",
               "properties",
               "links",
-              "dates"
+              "dates",
+              "brand"
             ],
             "title": "Id"
           },
@@ -16560,13 +20766,16 @@
             "type": "string",
             "enum": [
               "claim",
+              "exclusion",
+              "language",
               "figure",
               "old_value",
               "property",
-              "placeholder"
+              "placeholder",
+              "brand"
             ],
             "title": "Source",
-            "description": "Which check wrote it. `claim`: a risky phrase. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as \"leak-proof\", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in."
+            "description": "Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the brief excludes. `language`: a field in another language than the brief asked for. `figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. `property`: an absolute property, such as \"leak-proof\", that neither the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. `brand`: a banned term."
           },
           "path": {
             "type": "string",
@@ -16597,6 +20806,41 @@
           "can_accept"
         ],
         "title": "NoteInfo"
+      },
+      "Objective": {
+        "type": "string",
+        "enum": [
+          "awareness",
+          "traffic",
+          "leads",
+          "sales",
+          "loyalty"
+        ],
+        "title": "Objective",
+        "description": "The one thing a campaign is measured by. The brief's goal says it in words."
+      },
+      "ObjectiveInfo": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "What a campaign with this objective achieves."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "result"
+        ],
+        "title": "ObjectiveInfo"
       },
       "OldBriefInfo": {
         "properties": {
@@ -16749,9 +20993,26 @@
             "title": "Options",
             "description": "Values for the part. For a whole text, all its data."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language tag of `options`. Null: the brief named none."
+          },
+          "asked": {
+            "type": "integer",
+            "title": "Asked",
+            "description": "How many options the user asked for."
+          },
           "dropped": {
             "$ref": "#/components/schemas/Dropped",
-            "description": "How many options code left out, by reason."
+            "description": "How many options code left out, by reason. The model may write more than `asked`, so there can be enough `options` all the same."
           },
           "now": {
             "title": "Now",
@@ -16795,6 +21056,8 @@
           "part",
           "instruction",
           "options",
+          "language",
+          "asked",
           "dropped",
           "now",
           "changed",
@@ -16907,6 +21170,63 @@
         "title": "PerformanceImport",
         "description": "One imported file. Its rows cannot be changed; the import can only be deleted."
       },
+      "Persona": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "person",
+              "model",
+              "demo"
+            ],
+            "title": "By",
+            "default": "person"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "Persona",
+        "description": "A typical person of the audience, and who wrote the lines about them.\n\nOnly personas have an author: nothing else of an audience is ever suggested."
+      },
+      "PersonaText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "PersonaText"
+      },
       "PickRequest": {
         "properties": {
           "base_version": {
@@ -16963,7 +21283,7 @@
           "up_to_date": {
             "type": "boolean",
             "title": "Up To Date",
-            "description": "Every text fits the brief. Generating gets 409."
+            "description": "There is nothing to write. Generating gets 409."
           },
           "max_calls": {
             "type": "integer",
@@ -17090,7 +21410,7 @@
               "returns"
             ],
             "title": "Change",
-            "description": "`returns`: an older version fits the brief again and becomes the newest."
+            "description": "`returns`: an older version is right again and becomes the newest."
           },
           "edited": {
             "type": "boolean",
@@ -17835,6 +22155,36 @@
         ],
         "title": "ReviewStatus",
         "description": "Whether the newest version of a text may be published."
+      },
+      "RulePlaceInfo": {
+        "properties": {
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "The field or the part. Empty: the whole text."
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "description": "The banned words, as they are written there."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content_id",
+          "title",
+          "path",
+          "quote"
+        ],
+        "title": "RulePlaceInfo"
       },
       "RunBudgetInfo": {
         "properties": {
@@ -18613,6 +22963,18 @@
             "title": "Html",
             "description": "The result for reading. Markup in it was written by the server."
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language that the brief asked for, of a text that people will read."
+          },
           "review_html": {
             "anyOf": [
               {
@@ -18656,6 +23018,7 @@
           "step",
           "data",
           "html",
+          "language",
           "review_html",
           "limits",
           "calls"
@@ -20353,6 +24716,7 @@
           "generated",
           "edited",
           "restored",
+          "copied",
           "corrected",
           "refined",
           "variation"
@@ -20399,6 +24763,43 @@
           "on_approval"
         ],
         "title": "WebhookInfo"
+      },
+      "WordRulesInfo": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "A language tag, e.g. `it`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "none"
+            ],
+            "title": "State",
+            "description": "`on`: they ran. `off`: they are written, but nobody who speaks the language has read them yet. `none`: there are none for this language."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What the notes do not say. Empty when they are complete."
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "name",
+          "state",
+          "message"
+        ],
+        "title": "WordRulesInfo",
+        "description": "The word rules that read this text for risky phrases."
       },
       "WorkflowDefinition": {
         "properties": {

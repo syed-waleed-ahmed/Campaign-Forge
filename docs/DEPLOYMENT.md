@@ -214,10 +214,11 @@ The server can hand approved texts to another program, such as a CMS or n8n. It 
 Logs go to stderr, and secrets are redacted in all of them, also in tracebacks and in the error log of uvicorn. `CF_LOG_FORMAT=json` writes one JSON object per line for a log collector, and adds two things that would be noise for a person: a line for each request below `/api/` and one for each event of a run.
 
 ```json
-{"timestamp": "2026-12-29T10:15:02.114+00:00", "level": "INFO", "logger": "campaign_forge.run", "message": "run-5d1e0c9a7b42: copywriter: groq/openai/gpt-oss-120b in 2.9 s", "run_id": "run-5d1e0c9a7b42", "step_id": "copy", "event": "llm_call_finished", "gen_ai.operation.name": "chat", "gen_ai.provider.name": "groq", "gen_ai.response.model": "openai/gpt-oss-120b", "gen_ai.agent.id": "copywriter", "gen_ai.usage.input_tokens": 1412, "gen_ai.usage.output_tokens": 388, "duration_s": 2.9, "retries": 0}
+{"timestamp": "2026-12-29T10:15:02.114+00:00", "level": "INFO", "logger": "campaign_forge.run", "message": "run-5d1e0c9a7b42: copywriter: groq/openai/gpt-oss-120b in 2.9 s", "request_id": "9f1c2b7e4a5d4c0e8b3a6d2f1e7c5a90", "run_id": "run-5d1e0c9a7b42", "step_id": "copy", "event": "llm_call_finished", "gen_ai.operation.name": "chat", "gen_ai.provider.name": "groq", "gen_ai.response.model": "openai/gpt-oss-120b", "gen_ai.agent.id": "copywriter", "gen_ai.usage.input_tokens": 1412, "gen_ai.usage.output_tokens": 388, "duration_s": 2.9, "retries": 0}
 ```
 
-- `request_id` is the `X-Request-ID` of the answer. The line `run_started` has it together with `run_id`, so a run leads back to the request that started it.
+- `request_id` is the `X-Request-ID` of the answer. Every line of a run has the id of the request that started the run, also after that request was answered. A run that goes on after an approval or a resume has the id of that request from then on.
+- The webhook sends from a thread that belongs to no request. Its lines name the delivery by the id that the API gives it.
 - A failed step, a fallback to another provider and other problems of a run have the level `WARNING`.
 - `duration_s` of a model call includes its retries. A value that the provider did not report is left out.
 - Prompts, answers and briefs are in no line. The message of an error can quote what a provider answered.
@@ -225,19 +226,14 @@ Logs go to stderr, and secrets are redacted in all of them, also in tracebacks a
 
 ## Load
 
-One process with SQLite is meant for a person or a small team. `scripts/load_test.py` measures what that means on your machine: it fills an account with 1,000 campaigns (the limit) of 9 texts each, and reads with 8 clients while runs write, people save, and a second process writes into the same database.
+One process with SQLite is meant for a person or a small team. On a desktop computer that was also busy with other work:
 
-Measured on 2026-12-29 on a desktop computer with Windows that was also busy with other work. The test ran three times, and each number is the worst of the three. No request failed.
+- 8 people who read, 2 who write and generate, and a second program that writes into the same database get at least 102 answers per second, from an account with 1,000 campaigns (the limit). Half of the lists of 50 campaigns come within 18 ms, and 95% within 74 ms.
+- Reading does not wait for a write. A save that gets no turn within about 10 seconds fails with a message that says so.
+- Two servers can share one database file on the same computer. Each has its own limits for requests and runs.
+- The page of the results gets slower with the rows that were imported: about 0.7 seconds for 90,000 rows. For a year of five channels and ten texts (18,250 rows) it is about an eighth of a second.
 
-| Request | Quiet, median / 95% | Under load, median / 95% / slowest |
-|---|---|---|
-| List of 50 campaigns out of 1,000 | 8 / 10 ms | 16 / 66 / 184 ms |
-| One campaign with its texts | 3 / 4 ms | 8 / 54 / 236 ms |
-| One text | 4 / 5 ms | 7 / 53 / 161 ms |
-| Save a text | | 26 / 181 / 569 ms |
-| Start a run | | 86 / 337 / 717 ms |
-
-Under load the server answered at least 109 requests per second. Reading does not wait for a write: while another program held the database for one second again and again, the slowest list took 36 ms, but one save waited for 9 seconds. A save that gets no turn within about 10 seconds fails with a message that says so.
+[BENCHMARKS.md](BENCHMARKS.md#speed-of-the-server) has all numbers. `scripts/load_test.py` and `scripts/load_pages.py` measure the same on your machine.
 
 ## Secrets checklist
 

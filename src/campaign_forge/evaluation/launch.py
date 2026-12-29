@@ -15,18 +15,30 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from typing import Any, Literal
 
+from ..agents.brand_rules import CheckedText, RuleResult, check_rules
 from ..agents.schemas import EMAIL_KIND, SOCIAL_KIND
-from ..domain.campaign import CampaignDates
+from ..domain.brand import BrandProfile
+from ..domain.campaign import CampaignDates, Setting
 from ..domain.facts import FactKind
 from .facts import FactSheet, property_note, published_fields
 from .figures import Day, Figure, written
 from .placeholders import placeholder_note, placeholders_in
 
 RuleId = Literal[
-    "approved", "current", "complete", "limits", "figures", "prices", "properties", "links", "dates"
+    "approved",
+    "current",
+    "complete",
+    "limits",
+    "figures",
+    "prices",
+    "properties",
+    "links",
+    "dates",
+    "brand",
 ]
 #: The words are a list, and it is English: the name says so, because "passed" would not.
 _PROPERTIES = 'English words such as "leak-proof" or "certified" have a source'
+_NO_ENGLISH = "None of the texts is in English."
 _URL = re.compile(
     r"(?i)\bhttps?://|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|eu|it|de|fr|es|io|co|shop)/"
 )
@@ -41,7 +53,8 @@ class LaunchText:
     kind: str
     data: Mapping[str, Any]
     approved: bool
-    outdated: bool
+    outdated_by: tuple[Setting, ...]
+    english: bool = True
     #: The figures, properties and fields that a person marked as right in it.
     accepted: frozenset[str] = frozenset()
     #: How much people see of a field that can be cut off, by its place.
@@ -97,7 +110,7 @@ def check_launch(
     properties: list[LaunchFinding] = []
     for text in texts:
         for path, value in published_fields(text.data):
-            for item in sheet.properties(value, text.accepted):
+            for item in sheet.properties(value, text.accepted, english=text.english):
                 message = property_note(path, item).message
                 properties.append(_finding(text, path, item.quote, message))
             for finding in sheet.check(value, text.accepted):
@@ -115,12 +128,8 @@ def check_launch(
             ),
             LaunchRule(
                 "current",
-                "Every text is for the current brief",
-                tuple(
-                    _finding(t, "", "", "The brief changed after this text was written.")
-                    for t in texts
-                    if t.outdated
-                ),
+                "No text is out of date",
+                tuple(_finding(t, "", "", _changed(t.outdated_by)) for t in texts if t.outdated_by),
             ),
             LaunchRule("complete", "Nothing is left to fill in", tuple(_gaps(texts))),
             LaunchRule(
@@ -130,11 +139,46 @@ def check_launch(
             ),
             LaunchRule("prices", "One price everywhere", tuple(prices)),
             LaunchRule("figures", "Every other figure has a source", tuple(figures)),
-            LaunchRule("properties", _PROPERTIES, tuple(properties)),
+            LaunchRule(
+                "properties",
+                _PROPERTIES,
+                tuple(properties),
+                unchecked=None if any(text.english for text in texts) else _NO_ENGLISH,
+            ),
             _links(texts),
             _dates(texts, sheet, dates),
         )
     )
+
+
+def check_brand(texts: Sequence[LaunchText], brand: BrandProfile | None) -> LaunchRule:
+    """Whether the texts keep the words and the required sentences of the campaign's brand.
+    ``None``: it was deleted."""
+    name = "The words and sentences of the brand are kept"
+    if brand is None:
+        return LaunchRule("brand", name, unchecked="The brand of this campaign was deleted.")
+    by_id = {text.id: text for text in texts}
+    results = check_rules(brand, [CheckedText(t.id, t.kind, t.data) for t in texts])
+    return LaunchRule(
+        "brand",
+        name,
+        tuple(
+            _finding(by_id[place.text], place.path, place.quote, _broken(result, brand))
+            for result in results
+            if result.status == "broken"
+            for place in result.places
+        ),
+    )
+
+
+def _broken(result: RuleResult, brand: BrandProfile) -> str:
+    if result.kind == "banned_term":
+        return f'{brand.name} never uses "{result.rule}".'
+    return f'This sentence is missing: "{result.rule}"'
+
+
+def _changed(settings: tuple[Setting, ...]) -> str:
+    return f"The {' and the '.join(settings)} changed after this text was written."
 
 
 def _finding(text: LaunchText, path: str, quote: str, message: str) -> LaunchFinding:

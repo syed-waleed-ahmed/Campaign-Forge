@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 class Approval(BaseModel):
     """A person has read one version of a text and wants to publish it.
 
-    It belongs to that version, so a new version is not approved. ``brief_digest`` is the
-    brief at that moment: a text for an older brief that was approved since then is fine.
+    It belongs to that version, so a new version is not approved. ``brief_digest`` stands for
+    the brief and the brand at that moment (:meth:`Campaign.settings_digest`): a text for an
+    older brief that was approved since then is fine.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -59,6 +60,9 @@ class ActivityKind(str, Enum):
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
     STATUS_CHANGED = "status_changed"
+    ARCHIVED = "archived"
+    #: Back in the table of campaigns.
+    UNARCHIVED = "unarchived"
     RESULTS_IMPORTED = "results_imported"
     IMPORT_DELETED = "import_deleted"
     #: The webhook took a text, or it was given up. ``note`` says why.
@@ -82,6 +86,8 @@ class ActivityEntry(BaseModel):
     #: What the person wrote about it: the note of an edit, the reason of a launch. For an
     #: import it is the name of the file.
     note: str = ""
+    #: The name of the campaign that a new one is a copy of.
+    copy_of: str | None = None
     #: How many points of the launch check were open when the campaign went live.
     open_points: int | None = None
     #: The fields of the campaign that changed.

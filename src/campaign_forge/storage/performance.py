@@ -302,6 +302,19 @@ class PerformanceStore:
         return Measurement(landing_url=row["landing_url"], targets=json.loads(row["targets_json"]))
 
 
+def copy_landing_page(
+    conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_id: str
+) -> None:
+    """Give the copy of a campaign the same landing page. Its targets are for another time, so
+    they stay behind like the results."""
+    conn.execute(
+        "INSERT INTO campaign_measurement (campaign_id, org_id, user_id, landing_url, "
+        "targets_json) SELECT ?, org_id, user_id, landing_url, '{}' FROM campaign_measurement "
+        f"WHERE landing_url != '' AND {_OWNED}",
+        (copy_id, *_owner(scope, campaign_id)),
+    )
+
+
 def _owner(scope: Scope, campaign_id: str) -> tuple[str, str, str]:
     return scope.org_id, scope.user_id, campaign_id
 

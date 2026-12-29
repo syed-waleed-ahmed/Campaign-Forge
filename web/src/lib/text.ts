@@ -1,4 +1,4 @@
-import type { BriefDraft, CampaignSummary, Run, RunStatus, Version } from "../api/client";
+import type { BriefDraft, Run, RunStatus, Setting, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat("en");
@@ -42,6 +42,12 @@ export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
   goal: "Goal",
   tone: "Tone",
   channels: "Channels",
+  objective: "Main objective",
+  budget: "Budget",
+  duration_weeks: "Duration in weeks",
+  key_messages: "Key messages",
+  exclusions: "Must not be said",
+  language: "Language of the texts",
 };
 
 /** How a state is drawn: see `.mark` in styles.css. */
@@ -84,31 +90,21 @@ export function stepState(status: string): { label: string; mark: Mark } {
   return { label, mark };
 }
 
-/** The states of a run that is over. After it, the status of the campaign counts. */
-const OVER: ReadonlySet<RunStatus | null> = new Set([null, "completed", "failed", "cancelled"]);
-
-/** What the campaign table says about a campaign: how far its last run is, or that it is live. */
-export function campaignState(campaign: Pick<CampaignSummary, "status" | "run_status">): {
-  label: string;
-  mark: Mark;
-} {
-  const run = campaign.run_status;
-  if (OVER.has(run)) {
-    if (campaign.status === "active") return { label: "Active", mark: "active" };
-    if (campaign.status === "completed") return { label: "Completed", mark: "done" };
-  }
-  if (!run) return { label: capital(campaign.status), mark: "open" };
-  const result: Partial<Record<RunStatus, string>> = {
-    completed: "Generated",
-    failed: "Run failed",
-    cancelled: "Run cancelled",
-  };
-  return { label: result[run] ?? runLabel(run), mark: runMark(run) };
-}
-
 /** Whether the run has to end before another one can start. A failed one need not. */
 export function blocksNewRun(run: Run | null): boolean {
   return run !== null && (run.running || (run.can_cancel && run.status !== "failed"));
+}
+
+const SETTINGS: Setting[] = ["brief", "brand"];
+
+/** What has changed since any of these texts was written, each once. */
+export function changedSettings(texts: { outdated_by: Setting[] }[]): Setting[] {
+  return SETTINGS.filter((setting) => texts.some((text) => text.outdated_by.includes(setting)));
+}
+
+/** "The brief", or "The brief and the brand" */
+export function settingNames(settings: Setting[]): string {
+  return capital(list(settings.map((setting) => `the ${setting}`)));
 }
 
 export function originLabel(version: Version): string {
@@ -121,6 +117,8 @@ export function originLabel(version: Version): string {
       return "Edited";
     case "restored":
       return `Restored from version ${version.restored_from ?? "?"}`;
+    case "copied":
+      return "Copied from another campaign";
     case "refined":
       return version.simulated
         ? "Changed on request by the offline demo"

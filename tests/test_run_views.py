@@ -22,6 +22,7 @@ from campaign_forge.core import InputSpec, RunContext
 from campaign_forge.core.events import Event, EventType
 from campaign_forge.domain import Artifact, Scope
 from campaign_forge.exceptions import QuotaExhaustedError, RunNotFoundError, RunStateError
+from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import RunRecord, RunStatus, StepStatus, WorkflowEngine
 from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.state import MAX_EVENTS
@@ -358,6 +359,26 @@ def test_a_person_edits_and_approves_a_waiting_step(client: TestClient, platform
     assert ads["step"]["detail"] == "Shorter" and not ads["can_decide"]
     again = client.post(f"{url}/steps/ads/approve", json={}, headers=A)
     _error(again, 409, "conflict")
+
+
+def test_a_waiting_result_has_its_language_and_the_limits_of_its_budget(
+    client: TestClient, platform: Platform
+) -> None:
+    definition = get_template("full-campaign")
+    steps = [s.model_copy(update={"approval": s.id == "strategy"}) for s in definition.steps]
+    gated = definition.model_copy(update={"steps": tuple(steps)})
+    options = {"language": "it", "budget": {"amount": 5000, "currency": "EUR"}}
+    brief = CampaignBrief.model_validate({**EXAMPLE_BRIEF.model_dump(mode="json"), **options})
+    platform.engine.start(gated, {"brief": brief}, scope=MINE, run_id="run-1")
+    url = f"{RUNS}/run-1/steps"
+    plan = _get(client, f"{url}/strategy")
+    assert plan["can_decide"] and plan["data"]["budget"] == options["budget"]
+    assert "channels[].budget_weight" in plan["limits"]["fields"]
+    assert plan["language"] is None  # it is for the team, in English
+    answer = client.post(f"{url}/strategy/approve", json={"data": plan["data"]}, headers=A)
+    assert answer.status_code == 202, answer.text
+    assert platform.runs.wait(30)
+    assert _get(client, f"{url}/email")["language"] == "it"
 
 
 def test_a_rejection_ends_the_run_and_keeps_its_results(

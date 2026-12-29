@@ -37,7 +37,7 @@ from ..logging_config import get_logger
 from ..memory.base import MemoryStore
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.engine import RunResult, WorkflowEngine, new_run_id
-from ..orchestration.history import remember_run
+from ..orchestration.history import HISTORY_KIND, remember_run
 from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
@@ -299,6 +299,20 @@ class RunService:
             record = self.record(run_id, scope=scope)
         return record
 
+    def delete(self, run_id: str, *, scope: Scope) -> None:
+        """Delete the record of a run and its entry in the history, if they are there.
+
+        Raises:
+            RunStateError: if the run is executing, here or in another process.
+        """
+        with self._claim(run_id):  # so it cannot be resumed meanwhile
+            if self.is_running(run_id, scope=scope):
+                raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")
+            with self._locked(run_id):  # nor by another process
+                with contextlib.suppress(RunNotFoundError):
+                    self.engine.store.delete(run_id, scope)
+                self.memory.delete_reference(scope, HISTORY_KIND, run_id)
+
     # ------------------------------------------------------------------ #
     # Queries
     # ------------------------------------------------------------------ #
@@ -321,6 +335,14 @@ class RunService:
         if scope is not None and owner != scope:
             return False
         return thread is not None and thread.is_alive()
+
+    def is_still(self, run_id: str, *, scope: Scope) -> bool:
+        """Whether nothing works on the run. One that is just ending gets a moment for it."""
+        with self._lock:
+            thread = self._threads.get(run_id) if self._owners.get(run_id) == scope else None
+        if thread is not None:
+            thread.join(_HANDOVER_SECONDS)
+        return not self.is_running(run_id, scope=scope) and not self.runs_elsewhere(run_id)
 
     def runs_elsewhere(self, run_id: str) -> bool:
         """Whether another process on the same data is executing the run now."""
@@ -360,6 +382,18 @@ class RunService:
             with self._released:
                 self._claims.remove(run_id)
                 self._released.notify_all()
+
+    @contextlib.contextmanager
+    def _locked(self, run_id: str) -> Iterator[None]:
+        """Keep other processes from executing the run. The file of a dead one goes too."""
+        lock = self._locks.acquire(run_id) if self._locks is not None else None
+        if self._locks is not None and lock is None:
+            raise RunStateError(_ELSEWHERE.format(run_id))
+        try:
+            yield
+        finally:
+            if lock is not None:
+                lock.release()
 
     def _dispatch(
         self,

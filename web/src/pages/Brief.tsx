@@ -10,9 +10,13 @@ import {
 } from "../api/client";
 import { BRIEF_LIMITS, CHANNELS_LIMIT, CHANNEL_LIMIT, NAME_LIMIT } from "../api/limits";
 import { useCampaignTypes, useStoreCampaign } from "../api/queries";
-import { LeaveGuard } from "../components/LeaveGuard";
+import { BriefOptions } from "../components/BriefOptions";
+import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
+import { AudienceChoice } from "../components/audiences/AudienceChoice";
+import { BrandChoice } from "../components/brands/BrandChoice";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
+import { optionsFit } from "../lib/brief";
 import { lengthOf } from "../lib/limits";
 import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
@@ -33,7 +37,23 @@ const EMPTY: BriefDraft = {
   goal: "",
   tone: "",
   channels: [],
+  objective: null,
+  budget: null,
+  duration_weeks: null,
+  key_messages: [],
+  exclusions: [],
+  language: null,
 };
+/** The fields that a plan needs. */
+const NEEDED = [
+  "product_name",
+  "product_description",
+  "target_audience",
+  "goal",
+  "tone",
+  "channels",
+] as const;
+type Needed = (typeof NEEDED)[number];
 const UNNAMED = "Untitled campaign";
 export const SAVE = ["save-brief"];
 
@@ -77,6 +97,8 @@ function BriefForm({
     name: saved?.name ?? "",
     workflow: saved?.workflow ?? types[0]?.id ?? "",
     brief: saved?.brief ?? EMPTY,
+    brand_id: saved?.brand?.id ?? null,
+    audience: saved?.audience ?? null,
   });
   const [checked, setChecked] = useState(false);
   const [attempts, setAttempts] = useState(0);
@@ -91,7 +113,9 @@ function BriefForm({
     mutationKey: SAVE,
     mutationFn: async (value: NewCampaign) => {
       const name = value.name.trim() || value.brief.product_name.trim() || UNNAMED;
-      const body = { ...value, name };
+      // The choice stays in the form, for the way back to a type that takes a brand.
+      const takesBrand = types.find((option) => option.id === value.workflow)?.takes_brand;
+      const body = { ...value, name, brand_id: (takesBrand && value.brand_id) || null };
       const first = base.current === null;
       const result = base.current
         ? await api.update(base.current.id, { ...body, revision: base.current.revision })
@@ -100,7 +124,7 @@ function BriefForm({
       store(result);
       // Only if the form is still open: the first save may finish after the page was left.
       if (first && window.location.pathname.endsWith("/new/brief")) {
-        await navigate(`/campaigns/${result.id}/brief`, { replace: true });
+        await navigate(`/campaigns/${result.id}/brief`, { replace: true, state: SAME_PAGE });
       }
     },
   });
@@ -120,11 +144,11 @@ function BriefForm({
   const updateBrief = (part: Partial<BriefDraft>) =>
     update({ brief: { ...form.brief, ...part } });
 
-  const missing = (Object.keys(LABELS) as (keyof BriefDraft)[]).filter((name) => {
+  const missing = NEEDED.filter((name) => {
     const value = form.brief[name];
     return typeof value === "string" ? !value.trim() : value.length === 0;
   });
-  const missingError = (name: keyof BriefDraft) =>
+  const missingError = (name: Needed) =>
     checked && missing.includes(name) ? "Needed for the plan" : undefined;
 
   const review = async (event: SubmitEvent) => {
@@ -158,8 +182,8 @@ function BriefForm({
     <form ref={element} className="brief" onSubmit={(event) => void review(event)} noValidate>
       <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
       <SaveLine
-        empty={saved === null && state.status === "saved"}
-        state={fits(form) ? state : { status: "failed", message: TOO_LONG }}
+        empty={saved === null && state.status === "saved" && fits(form)}
+        state={fits(form) ? state : { status: "failed", message: REFUSED }}
       />
       {state.status === "conflict" && (
         <Notice
@@ -181,8 +205,8 @@ function BriefForm({
       )}
       {(saved?.content.length ?? 0) > 0 && (
         <p className="hint">
-          Texts keep the version they have. If you change the brief, they are marked until you
-          generate again.
+          Texts keep the version they have. If you change the brief or the brand, they are marked
+          until you generate again.
         </p>
       )}
       <Field
@@ -212,6 +236,13 @@ function BriefForm({
           </p>
         )}
       </div>
+      {type?.takes_brand && (
+        <BrandChoice
+          value={form.brand_id ?? null}
+          saved={saved?.brand ?? null}
+          onChange={(brand_id) => update({ brand_id })}
+        />
+      )}
       <h2>Brief</h2>
       <Field
         label={LABELS.product_name}
@@ -234,11 +265,20 @@ function BriefForm({
       <Field
         label={LABELS.target_audience}
         hint="Who should buy or use it."
+        rows={3}
         value={form.brief.target_audience}
         onText={(target_audience) => updateBrief({ target_audience })}
         max={BRIEF_LIMITS.target_audience}
         error={missingError("target_audience")}
         required
+      />
+      <AudienceChoice
+        campaign={saved?.id ?? null}
+        use={form.audience ?? null}
+        text={form.brief.target_audience}
+        onChange={(audience, target_audience) =>
+          update({ audience, brief: { ...form.brief, target_audience } })
+        }
       />
       <Field
         label={LABELS.goal}
@@ -263,6 +303,17 @@ function BriefForm({
         onChange={(channels) => updateBrief({ channels })}
         error={missingError("channels")}
       />
+      <BriefOptions
+        value={form.brief}
+        used={type?.brief_options ?? []}
+        // What the server said is about the duration that it has.
+        clash={
+          saved && form.brief.duration_weeks === saved.brief.duration_weeks
+            ? saved.duration_problem
+            : null
+        }
+        onChange={updateBrief}
+      />
       {checked && missing.length > 0 && (
         <Notice kind="error" title="The plan needs a complete brief">
           Missing: {list(missing.map((name) => LABELS[name].toLowerCase()))}.
@@ -278,9 +329,9 @@ function BriefForm({
   );
 }
 
-const TOO_LONG = "A field is over its limit. Shorten it to save.";
+const REFUSED = "A field needs a change first. It is marked.";
 
-/** Whether the server would take it. A longer text stays on the page until it is shortened. */
+/** Whether the server would take it. If not, it stays on the page until it is changed. */
 function fits({ name, brief }: NewCampaign): boolean {
   return (
     lengthOf(name) <= NAME_LIMIT &&
@@ -288,7 +339,8 @@ function fits({ name, brief }: NewCampaign): boolean {
     brief.channels.every((channel) => lengthOf(channel) <= CHANNEL_LIMIT) &&
     (Object.keys(BRIEF_LIMITS) as (keyof typeof BRIEF_LIMITS)[]).every(
       (field) => lengthOf(brief[field]) <= BRIEF_LIMITS[field],
-    )
+    ) &&
+    optionsFit(brief)
   );
 }
 

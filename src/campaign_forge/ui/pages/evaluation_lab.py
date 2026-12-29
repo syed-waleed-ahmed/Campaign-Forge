@@ -16,6 +16,7 @@ from ...services.lab import (
     run_benchmark,
 )
 from ..views import template_label
+from .claim_rules import render_claim_rules
 from .common import choose, current_session, downloads
 
 LAB_REPORT = "campaign_forge_lab_report"
@@ -74,6 +75,7 @@ def render_evaluation_lab() -> None:
     raw = st.session_state.get(LAB_REPORT)
     if isinstance(raw, str):
         _render_benchmark(BenchmarkReport.model_validate_json(raw))
+    render_claim_rules()
 
 
 def _render_benchmark(report: BenchmarkReport) -> None:

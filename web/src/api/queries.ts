@@ -3,7 +3,6 @@ import {
   QueryCache,
   QueryClient,
   keepPreviousData,
-  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -73,19 +72,9 @@ export function useCampaignTypes() {
   return useQuery({ queryKey: ["types"], queryFn: api.types, staleTime: Infinity });
 }
 
-export function useCampaigns() {
-  return useInfiniteQuery({
-    queryKey: keys.campaigns,
-    queryFn: ({ pageParam }) => api.campaigns(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.next,
-    refetchInterval: (query) =>
-      query.state.data?.pages.some((page) =>
-        page.campaigns.some((c) => c.run_status === "running" || c.run_status === "starting"),
-      )
-        ? POLL_MS
-        : false,
-  });
+/** What the optional fields of a brief can be. */
+export function useBriefOptions() {
+  return useQuery({ queryKey: ["brief-options"], queryFn: api.briefOptions, staleTime: Infinity });
 }
 
 export function useCampaign(id: string, enabled = true) {
@@ -96,8 +85,15 @@ export function useCampaign(id: string, enabled = true) {
 export function useStoreCampaign() {
   const client = useQueryClient();
   return (campaign: Campaign) => {
+    // The notes on a text depend on the brand of its campaign.
+    const before = client.getQueryData<Campaign>(keys.campaign(campaign.id));
+    if (before && before.brand?.id !== campaign.brand?.id) {
+      void client.invalidateQueries({ queryKey: ["content", campaign.id] });
+    }
     client.setQueryData(keys.campaign(campaign.id), campaign);
     void client.invalidateQueries({ queryKey: keys.campaigns });
+    // The notes on a text name what the brief excludes, so they are asked for again.
+    void client.invalidateQueries({ queryKey: ["content", campaign.id] });
   };
 }
 

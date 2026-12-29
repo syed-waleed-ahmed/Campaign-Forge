@@ -54,6 +54,7 @@ webhook-signature: v1,...
     "kind": "content.email_sequence@1",
     "title": "Email sequence",
     "version": 3,
+    "language": "it",
     "simulated": false,
     "content": {"name": "...", "emails": ["..."]},
     "markdown": "..."
@@ -62,6 +63,7 @@ webhook-signature: v1,...
 ```
 
 - `content` has the fields of the text, as `data` in the [HTTP API](API.md). `markdown` is the same text for reading.
+- `language` is the one that the brief asks for, such as `it` or `pt-BR`, and `null` if it names none.
 - `timestamp` in the body is the time of the approval. The header has the time of the attempt.
 - **`simulated: true`** means that the offline demo wrote the text. Never publish one.
 
@@ -96,10 +98,11 @@ n8n answers before the check runs. "Delivered" therefore means that n8n has the 
 | Any other answer | The delivery has failed, because the same request would fail again |
 | A redirect | It is not followed, and the delivery has failed |
 | The host has a private address and is not allowed | Nothing is sent, and the delivery has failed |
-| The approval was taken back, or the brief has changed since it was given | Nothing is sent, because the text can still have an old price. If it is right, choose **Approve version N** on its page: that approves it for the new brief, and it can be sent. |
+| The approval was taken back, or the brief or the brand has changed since it was given | Nothing is sent, because the text can still have an old price. If it is right, choose **Approve version N** on its page: that approves it as it is, and it can be sent. |
 | The server was stopped | It goes on after the next start. What waited for more than a day is not sent. |
 
 - **Send again** on the page **Webhook**, or `POST /api/v2/webhook/deliveries/{id}/repeat`, starts anew. A failed delivery keeps its `webhook-id`. One that was delivered gets a new one, so that the receiver does not take it for a repeat.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), the server sends what was waiting in it, with the same ids, if that is less than a day old. On a second computer, leave `CF_WEBHOOK_URL` unset if you do not want this.
+- The archive only hides a campaign. Its approved texts can still be sent, and what waits is sent. Deleting a campaign deletes what waits too.
 - Every version is sent as it was approved. A newer version has to be approved and sent on its own.
 - The log has the last 1,000 deliveries of each API key. It shows the host of the address only, because the path often holds a token, and never the secret.

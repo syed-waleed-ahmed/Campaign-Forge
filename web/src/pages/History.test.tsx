@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import type { Activity } from "../api/activity";
 import type { Campaign } from "../api/client";
 import { moment } from "../lib/text";
+import { NO_OPTIONS } from "../test-content";
 import { openPage, refusal } from "./open-page";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -13,6 +14,7 @@ const CAMPAIGN: Campaign = {
   status: "active",
   revision: 2,
   dates: { start: null, end: null },
+  duration_problem: null,
   brief: {
     product_name: "Bottle",
     product_description: "Steel",
@@ -20,9 +22,12 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
+  brand: null,
+  audience: null,
   run: null,
   content: [
     {
@@ -33,6 +38,7 @@ const CAMPAIGN: Campaign = {
       version: 3,
       origin: "edited",
       outdated: false,
+      outdated_by: [],
       review: "draft",
       simulated: false,
       updated_at: NOW,
@@ -40,6 +46,7 @@ const CAMPAIGN: Campaign = {
   ],
   created_at: NOW,
   updated_at: NOW,
+  archived_at: null,
 };
 
 let id = 0;
@@ -55,6 +62,7 @@ function entry(kind: Activity["kind"], fields: Partial<Activity> = {}): Activity
     run_id: null,
     status: null,
     note: "",
+    copy_of: null,
     open_points: null,
     fields: [],
     fact: null,
@@ -85,6 +93,7 @@ it("says what happened in one line for each entry", async () => {
     await told(
       entry("created"),
       entry("brief_changed", { fields: ["target_audience", "skip_steps", "dates"] }),
+      entry("brief_changed", { fields: ["exclusions", "language"] }),
       entry("run_started", { run_id: "run-1" }),
       entry("run_stopped", { by: "program", run_id: "run-1", status: "failed" }),
       entry("text_edited", { item_id: "itm-1", version: 2 }),
@@ -98,6 +107,7 @@ it("says what happened in one line for each entry", async () => {
   ).toEqual([
     "Campaign created",
     "Changed: audience, skipped steps and dates",
+    "Changed: what must not be said and language of the texts",
     "Run started",
     "Run failed",
     "Edited: Ads, version 2",
@@ -107,6 +117,22 @@ it("says what happened in one line for each entry", async () => {
     "Edited: a text, version 1",
     "Delivered to the webhook: Ads, version 3",
     "Not delivered to the webhook: Ads, version 3HTTP 404.",
+  ]);
+});
+
+it("says where a copy is from, and what the archive did", async () => {
+  expect(
+    await told(
+      entry("created", { copy_of: "Summer 2025" }),
+      entry("brief_changed", { fields: ["brand"] }),
+      entry("archived"),
+      entry("unarchived"),
+    ),
+  ).toEqual([
+    'Created as a copy of "Summer 2025"',
+    "Changed: brand",
+    "Moved to the archive",
+    "Brought back from the archive",
   ]);
 });
 

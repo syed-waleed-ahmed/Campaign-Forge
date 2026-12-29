@@ -16,6 +16,7 @@ from pydantic import (
 from pydantic.json_schema import SkipJsonSchema
 
 from ..domain.brand import term_counts
+from ..domain.wording import find_phrase
 from ..parsing import LEAVE_OUT
 
 ItemT = TypeVar("ItemT", bound=BaseModel)
@@ -133,7 +134,9 @@ class FieldProblems(ValueError):
 
 
 #: Values that code computes from the others. Nobody edits them, and a comparison skips them.
-COMPUTED_FIELDS = frozenset({"warnings", "left_out", "week", "share_percent", "word_count"})
+COMPUTED_FIELDS = frozenset(
+    {"warnings", "left_out", "week", "share_percent", "word_count", "budget", "budget_amount"}
+)
 
 
 #: Data fields that hold values written by code (labels, numbers), not content.
@@ -163,6 +166,19 @@ def is_content(path: str) -> bool:
     return WRITTEN_BY_CODE.isdisjoint(path.split("."))
 
 
+#: Fields of a text that only the team reads: what an email is for, the idea for a picture,
+#: the name of a sequence, what a piece was made from. They are in English, as the plan is, and
+#: a key message there tells readers nothing. The forms of the web app mark the same ones.
+FOR_THE_TEAM = ("name", "purpose", "source", "visual_idea")
+
+
+def fields_for_readers(data: Any) -> Iterator[tuple[str, str]]:
+    """Those of :func:`content_fields` of a text that its readers see."""
+    for path, text in content_fields(data):
+        if path.rpartition(".")[2] not in FOR_THE_TEAM:
+            yield path, text
+
+
 def content_text(data: Any) -> str:
     """Every content string in an artifact's data, skipping fields written by code."""
     return "\n".join(text for _, text in content_fields(data))
@@ -180,20 +196,32 @@ def banned_problem(text: str, banned: Iterable[str]) -> str:
     return f"uses the banned term{'s' if len(used) > 1 else ''} {', '.join(map(repr, used))}"
 
 
-def banned_in(item: BaseModel, info: ValidationInfo) -> str:
-    """:func:`banned_problem` for one item of a deliverable, with the brand of the run."""
-    return banned_problem(
-        content_text(item.model_dump(mode="json")), context_of(info).get(BANNED_TERMS) or ()
+#: Validation-context key with what the brief rules out (its field of the same name).
+EXCLUSIONS = "exclusions"
+
+
+def refused_words(text: str, context: Mapping[str, Any]) -> str:
+    """The words of ``text`` that the brand or the brief rules out, as a problem to repair."""
+    excluded = [quote for e in context.get(EXCLUSIONS) or () if (quote := find_phrase(text, e))]
+    problems = (
+        banned_problem(text, context.get(BANNED_TERMS) or ()),
+        f"uses {', '.join(map(repr, excluded))}, which the brief rules out" if excluded else "",
     )
+    return " and ".join(filter(None, problems))
+
+
+def banned_in(item: BaseModel, info: ValidationInfo) -> str:
+    """:func:`refused_words` for one item of a deliverable, with the brand and brief of the run."""
+    return refused_words(content_text(item.model_dump(mode="json")), context_of(info))
 
 
 def banned_places(item: BaseModel, info: ValidationInfo, path: str = "") -> list[tuple[str, str]]:
-    """The fields of ``item`` that use a banned term, for :class:`FieldProblems`."""
-    banned = context_of(info).get(BANNED_TERMS) or ()
+    """The fields of ``item`` with words that are ruled out, for :class:`FieldProblems`."""
+    context = context_of(info)
     return [
         (place, problem)
         for place, text in content_fields(item.model_dump(mode="json"), path)
-        if (problem := banned_problem(text, banned))
+        if (problem := refused_words(text, context))
     ]
 
 
@@ -204,7 +232,7 @@ def item_places(
     broken: Callable[[ItemT], Mapping[str, str]],
 ) -> list[tuple[str, str]]:
     """Where the items of the list ``name`` break a rule: what ``broken`` says of the fields of
-    one item, and the banned terms in it."""
+    one item, and the words in it that are ruled out."""
     places = []
     for index, item in enumerate(items):
         place = f"{name}.{index}"
@@ -214,14 +242,14 @@ def item_places(
 
 
 class OnBrand(BaseModel):
-    """A deliverable that is refused as a whole while it uses one of the brand's banned terms."""
+    """A deliverable that is refused as a whole while it uses words that are ruled out."""
 
     @model_validator(mode="after")
     def _no_banned_terms(self, info: ValidationInfo) -> OnBrand:
         if problem := banned_in(self, info):
+            reason = "" if context_of(info).get(EXCLUSIONS) else "the brand never does, so "
             raise FieldProblems(
-                f"the text {problem}; the brand never does, so rewrite it without",
-                banned_places(self, info),
+                f"the text {problem}; {reason}rewrite it without", banned_places(self, info)
             )
         return self
 
@@ -229,6 +257,11 @@ class OnBrand(BaseModel):
 def _written_by_code(value: Any, info: ValidationInfo) -> Any:
     """Ignore what a model puts in this field; keep what a stored artifact holds."""
     return [] if from_model(info) else value
+
+
+def unless_from_model(value: Any, info: ValidationInfo) -> Any:
+    """The same for a single value: ``None`` in the answer of a model."""
+    return None if from_model(info) else value
 
 
 #: One line per item a contract left out, with the reason. Filled by code only.

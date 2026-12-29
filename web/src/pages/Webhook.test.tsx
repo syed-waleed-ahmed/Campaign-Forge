@@ -74,7 +74,7 @@ const panel = (approved: boolean) => (
     item="itm-1"
     version={2}
     approved={approved}
-    outdated={false}
+    outdated_by={[]}
     newest
   />
 );
@@ -162,17 +162,17 @@ it("shows at once that an approval has sent the text", async () => {
   screen.getByRole("button", { name: "Send version 2 again" });
 });
 
-it("does not send a text that was approved for an older brief, and says why", async () => {
+it("does not send a text that was approved for an older brief or brand, and says why", async () => {
   const text = "/campaigns/cmp-1/content/itm-1";
   const approved = { ...TEXT, review: "approved", approved_at: "2026-07-02T10:00:00Z" };
   const server = serve({
     "GET /webhook": [200, WEBHOOK],
     "GET /webhook/deliveries?campaign_id=cmp-1&content_id=itm-1": [200, { items: [], next_before: null }],
-    [`GET ${text}?version=2`]: [200, { ...approved, outdated: true }],
+    [`GET ${text}?version=2`]: [200, { ...approved, outdated: true, outdated_by: ["brief", "brand"] }],
     [`POST ${text}/approval`]: [200, approved],
   });
   const user = open("content/itm-1");
-  await screen.findByText(/^Version 2 cannot be sent now. It was approved before the brief changed/);
+  await screen.findByText(/^Version 2 cannot be sent now. It was approved before the brief and the brand changed/);
   expect(screen.queryByRole("button", { name: "Send version 2" })).toBeNull();
   // One click, as the page says.
   server.answers[`GET ${text}?version=2`] = [200, approved];

@@ -78,7 +78,15 @@ def test_a_change_of_the_brief_over_http(
     (proposal,) = turn["proposals"]
     assert proposal["change"] == {
         "kind": "change_brief",
-        "changes": [{"field": "tone", "old": BRIEF["tone"], "new": "calm"}],
+        "changes": [
+            {
+                "field": "tone",
+                "old": BRIEF["tone"],
+                "new": "calm",
+                "old_text": BRIEF["tone"],
+                "new_text": "calm",
+            }
+        ],
     }
     assert (proposal["state"], proposal["outdated"], proposal["expected_calls"]) == (
         "open",

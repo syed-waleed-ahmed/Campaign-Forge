@@ -59,7 +59,7 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
   const text = <Text entry={entry} campaign={campaign} />;
   switch (entry.kind) {
     case "created":
-      return "Campaign created";
+      return entry.copy_of === null ? "Campaign created" : `Created as a copy of "${entry.copy_of}"`;
     case "brief_changed":
       return `Changed: ${list(entry.fields.map(fieldName))}`;
     case "run_started": {
@@ -103,6 +103,10 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return <>Fact removed: {fact(entry)}</>;
     case "status_changed":
       return `Status set to ${statusName(entry.status)}${openPoints(entry.open_points)}`;
+    case "archived":
+      return "Moved to the archive";
+    case "unarchived":
+      return "Brought back from the archive";
     case "results_imported":
       return `Results imported: ${entry.note}`;
     case "import_deleted":
@@ -125,6 +129,7 @@ function Note({ entry: { kind, note } }: { entry: Activity }) {
 /** The names of what can change in a campaign besides its brief. */
 const FIELDS: Record<string, string> = {
   ...BRIEF_LABELS,
+  exclusions: "What must not be said",
   workflow: "Campaign type",
   skip_steps: "Skipped steps",
 };

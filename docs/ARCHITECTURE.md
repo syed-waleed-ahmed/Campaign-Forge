@@ -94,6 +94,8 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 
 **Brief.** `CampaignBrief` is the input every workflow starts from. It is frozen, forbids unknown fields and bounds the length of each field, so an extreme brief cannot inflate a prompt. A brand profile and the user's own sources are separate, optional inputs.
 
+Six more fields are optional (ADR-058): objective, budget, duration, key messages, exclusions and the language of the texts. Every agent declares the ones it reads, like the other fields, in `InputSpec.fields`; `agents/brief_rules.py` turns them into rules, and `domain/brief.py` holds their meaning. A field that is not set leaves no trace in a prompt. An artifact in another language carries its tag in `language`.
+
 **Artifact.** Artifacts are the only thing agents exchange (ADR-004):
 
 | Field | Meaning |
@@ -131,7 +133,7 @@ Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in 
 
 `after` only orders steps: a step waits until the named steps finish, whatever their outcome. An input binding is a data dependency: if a required input's source did not succeed, the step is skipped; an optional input is left out. Built-in templates are written in Python, and user workflows are JSON (ADR-015).
 
-**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited, restored, changed on request or picked from options. Versions are only ever added. A version keeps a digest of the brief it was written from, so the app can mark a text that answers an older brief.
+**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited, restored, copied from another campaign, changed on request or picked from options. Versions are only ever added. A version keeps a digest of the brief and the brand it was written from, so the app can mark a text as outdated when something that it depends on has changed (ADR-055).
 
 **A change on request.** The agent that wrote a text can change it, or one part of it, as a person asks (ADR-061). That is a run of one step with the text and the instruction as inputs. For one part, the model returns only that part and code puts it in its place. The next generation reads the changed text, as it reads one that was edited by hand, and takes no step over from the run that changed it.
 
@@ -155,13 +157,13 @@ flowchart LR
 | `evaluation/rewrite.py` | Writes a new value in the notation of the text |
 | `evaluation/placeholders.py` | Finds gaps such as `[City]`, `{first_name}` or "TBD" |
 | `evaluation/properties.py` | Finds absolute properties such as "leak-proof", from a list of English words (ADR-059) |
-| `evaluation/launch.py` | The launch check: nine rules over all texts of a campaign |
+| `evaluation/launch.py` | The launch check: nine rules over all texts of a campaign, and one more for its brand |
 
 Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures, properties and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
 **Results.** A campaign can have imported performance files (ADR-056). Their rows are stored as they were read, one for each day, channel and text. Everything else is computed when it is asked for: which import counts for a day and channel, sums, rates, targets and comparisons. A missing number stays missing. Links, the calendar and the files for other tools are made from the newest versions in the same way and are not stored (ADR-057).
 
-**Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, `services/phrases.py` finds words that a person keeps removing, and `services/brand_link.py` is the only place that knows how brands are stored. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
+**Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, and `services/phrases.py` finds words that a person keeps removing from the texts of a brand. `BrandService.ban_term` is the only way from there into a brand. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
 
 ## Orchestration engine
 
@@ -304,7 +306,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 | --- | --- | --- |
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
-| `CampaignStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
+| `CampaignStore`, `AudienceStore`, `BrandCheckStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, saved audiences, which runs were brand checks, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
 | `FactStore`, `ReviewStore`, `ActivityStore` | Facts, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 | `PerformanceStore` | Imported results, targets and the landing page of a campaign, in the same file | SQLite |
 
@@ -323,10 +325,10 @@ The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md)
 
 ## Interfaces
 
-- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
+- **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench` and `claims`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the calendar, the imported results, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail and takes the decision about a step that waits, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar, the imported results, the brands, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail and takes the decision about a step that waits, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
 ## The 1.x pipeline

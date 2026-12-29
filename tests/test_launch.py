@@ -52,7 +52,7 @@ BRIEF = BriefDraft(
 # --------------------------------------------------------------------------- #
 def _launch_text(kind: str, data: dict[str, Any], **values: Any) -> LaunchText:
     return LaunchText(
-        **{"id": "itm", "title": "Text", "approved": True, "outdated": False, **values},
+        **{"id": "itm", "title": "Text", "approved": True, "outdated_by": (), **values},
         kind=kind,
         data=data,
     )
@@ -127,7 +127,9 @@ def test_the_texts_of_the_plan_are_caught() -> None:
             }
         ]
     }
-    text = _launch_text(ADS_KIND, ads, id="itm-ads", title="Ads", approved=False, outdated=True)
+    text = _launch_text(
+        ADS_KIND, ads, id="itm-ads", title="Ads", approved=False, outdated_by=("brief",)
+    )
     check = check_launch([text], FactSheet((), BRIEF, DATES), DATES)
     assert _places(_rule(check, "approved")) == _places(_rule(check, "current")) == [("", "")]
     assert _places(_rule(check, "complete")) == [
@@ -234,6 +236,23 @@ def test_a_property_without_a_source_is_open_until_a_person_marks_it() -> None:
     assert rule.name.startswith("English words")  # "passed" says nothing about other languages
     assert check().open_points == 2
     assert check("property:leakproof", "property:certified").open_points == 0
+
+
+def test_the_words_for_properties_are_not_checked_when_no_text_is_in_english() -> None:
+    def check(*texts: tuple[str, bool]) -> LaunchRule:
+        found = [
+            _launch_text(CORE_COPY_KIND, {"tagline": tagline}, english=english)
+            for tagline, english in texts
+        ]
+        return _rule(check_launch(found, FactSheet(), DATES), "properties")
+
+    italian = check(("Non perde una goccia", False))
+    assert (italian.status, italian.unchecked) == (
+        "not_checked",
+        "None of the texts is in English.",
+    )
+    assert check(("Non perde una goccia", False), ("Cold all day", True)).status == "passed"
+    assert _places(check(("100% acciaio, BPA-free", False))) == [("tagline", "BPA-free")]
 
 
 def test_links_are_compared_between_the_emails() -> None:

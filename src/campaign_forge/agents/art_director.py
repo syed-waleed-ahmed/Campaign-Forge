@@ -45,7 +45,7 @@ class ArtDirectorAgent(BaseAgent):
         messaging = f"- Tagline: {copy.tagline}\n- Primary message: {copy.primary_message}"
         user_prompt = (
             "Campaign brief:\n"
-            f"{self._data(brief.as_prompt_context(), 'campaign brief')}\n\n"
+            f"{self._data(brief.as_prompt_context(()), 'campaign brief')}\n\n"
             "Key messaging:\n"
             f"{self._data(messaging, 'key messaging')}\n\n"
             "Research summary:\n"

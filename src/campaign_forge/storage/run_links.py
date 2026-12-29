@@ -33,17 +33,20 @@ class RunLinks:
         self._database = database
 
     def campaigns(self, scope: Scope, run_ids: Collection[str]) -> dict[str, CampaignLink]:
-        """The campaign of each run that has one."""
+        """The campaign of each run that generated for one, or that checked its brand."""
         if not run_ids:
             return {}
         marks = ", ".join("?" * len(run_ids))
         with self._database.read() as conn:
             rows = conn.execute(
-                "SELECT r.run_id, c.id, c.name FROM campaign_runs AS r "
-                "JOIN campaigns AS c ON c.id = r.campaign_id "
-                "WHERE r.org_id = ? AND r.user_id = ? AND c.org_id = ? AND c.user_id = ? "
-                f"AND r.run_id IN ({marks})",
-                (scope.org_id, scope.user_id, scope.org_id, scope.user_id, *run_ids),
+                " UNION ".join(
+                    f"SELECT r.run_id, c.id, c.name FROM {table} AS r "
+                    "JOIN campaigns AS c ON c.id = r.campaign_id "
+                    "WHERE r.org_id = ? AND r.user_id = ? AND c.org_id = ? AND c.user_id = ? "
+                    f"AND r.run_id IN ({marks})"
+                    for table in ("campaign_runs", "brand_checks")
+                ),
+                (scope.org_id, scope.user_id, scope.org_id, scope.user_id, *run_ids) * 2,
             ).fetchall()
         return {row["run_id"]: CampaignLink(row["id"], row["name"]) for row in rows}
 

@@ -14,13 +14,22 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from .fields import COMPUTED_FIELDS, WRITTEN_BY_CODE, banned_problem, content_text
+from .fields import (
+    BANNED_TERMS,
+    COMPUTED_FIELDS,
+    EXCLUSIONS,
+    WRITTEN_BY_CODE,
+    content_text,
+    refused_words,
+)
 from .schemas import (
     ADS_KIND,
+    EMAIL_KIND,
     LANDING_KIND,
     MODELS_BY_KIND,
     REPURPOSED_KIND,
     SOCIAL_KIND,
+    VISUALS_KIND,
 )
 
 #: What decides which rules an item is held to. A model that rewrites the item cannot change
@@ -31,12 +40,22 @@ _FIXED: dict[str, frozenset[str]] = {
     REPURPOSED_KIND: frozenset({"format"}),
     LANDING_KIND: frozenset({"kind"}),
 }
+#: Two emails with one subject look like a mistake, but one offer has one call to action and
+#: one line such as "Free returns" under all its ads, and a purpose or a mood only sorts items.
+_MAY_REPEAT: dict[str, frozenset[str]] = {
+    ADS_KIND: frozenset({"call_to_action", "description"}),
+    EMAIL_KIND: frozenset({"call_to_action", "purpose"}),
+    VISUALS_KIND: frozenset({"mood"}),
+}
+#: What an item says, by the first of these fields that it has. Two items with the same one
+#: are one item twice, whatever their headlines are.
+_MAIN_TEXTS = ("primary_text", "caption", "body", "content", "question", "text", "description")
 #: Settings that are no text of their own. They change with the item they belong to.
 _SETTINGS = WRITTEN_BY_CODE | COMPUTED_FIELDS | {"aspect_ratio"}
 
 
 class BannedTermError(ValueError):
-    """A part uses a term that the brand never uses."""
+    """A part uses words that the brand never uses or that the brief rules out."""
 
 
 def parts_of(kind: str, data: Mapping[str, Any]) -> Iterator[str]:
@@ -85,6 +104,13 @@ def without_computed(value: Any) -> Any:
     return value
 
 
+def main_text(value: Any) -> Any:
+    """The text that a part stands for: its own, or of an item the field that says the most."""
+    if not isinstance(value, Mapping):
+        return value
+    return next((value[name] for name in _MAIN_TEXTS if name in value), value)
+
+
 @dataclass(frozen=True)
 class PartEdit:
     """The one place in a text that a new value may go to."""
@@ -93,11 +119,28 @@ class PartEdit:
     data: Mapping[str, Any]
     part: str
     banned: tuple[str, ...] = ()
+    #: What the brief rules out.
+    excluded: tuple[str, ...] = ()
 
     @property
     def old(self) -> Any:
         """The part as it is, without what code works out."""
         return without_computed(part_at(self.data, self.part))
+
+    def elsewhere(self) -> list[Any]:
+        """What a new version of this part must not repeat. For a line: every other line of the
+        items, because the preview text of one email is no new subject for another. For a whole
+        item: the main texts of the others. None where a text may repeat."""
+        name, _, place = self.part.partition(".")
+        number, _, field = place.partition(".")
+        if not number or field in _MAY_REPEAT.get(self.kind, ()):
+            return []
+        if isinstance(self.old, Mapping):
+            texts = [main_text(item) for n, item in enumerate(self.data[name]) if n != int(number)]
+        else:
+            places = [p for p in parts_of(self.kind, self.data) if "." in p and p != self.part]
+            texts = [part_at(self.data, p) for p in places]
+        return [text for text in texts if text and isinstance(text, str)]
 
     def shape(self) -> Any:
         """What a model has to return for this part: its fields, with the text left out."""
@@ -136,13 +179,16 @@ class PartEdit:
         """The whole text with ``new`` in the place of the part, held to the text's contract.
 
         Raises:
-            BannedTermError: if ``new`` uses a term that the brand never uses.
+            BannedTermError: if ``new`` uses a term that the brand never uses, or words that
+                the brief rules out.
             ValueError: if the text would break its contract.
         """
         value = self.merged(new)
         # Only the part is checked: a person may have used the term somewhere else.
-        if problem := banned_problem(content_text({"part": value}), self.banned):
-            raise BannedTermError(f"the text {problem}; the brand never does, so rewrite it")
+        ruled_out = {BANNED_TERMS: self.banned, EXCLUSIONS: self.excluded}
+        if problem := refused_words(content_text({"part": value}), ruled_out):
+            reason = "" if self.excluded else "the brand never does, so "
+            raise BannedTermError(f"the text {problem}; {reason}rewrite it")
         try:
             return MODELS_BY_KIND[self.kind].model_validate(self._with(value))
         except ValidationError as exc:

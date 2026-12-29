@@ -4,6 +4,11 @@ import { Link, Navigate, type RouteObject, RouterProvider, createBrowserRouter }
 import { createQueryClient } from "./api/queries";
 import { Shell } from "./components/Shell";
 import { Notice, PageTitle } from "./components/ui";
+import { AudiencePage, NewAudience } from "./pages/Audience";
+import { Audiences } from "./pages/Audiences";
+import { BrandPage, NewBrand } from "./pages/Brand";
+import { BrandCheckPage } from "./pages/BrandCheck";
+import { Brands } from "./pages/Brands";
 import { Brief } from "./pages/Brief";
 import { Calendar } from "./pages/Calendar";
 import { CampaignFrame } from "./pages/Campaign";
@@ -29,6 +34,12 @@ export const routes: RouteObject[] = [
     element: <Shell />,
     children: [
       { path: "/", element: <Campaigns /> },
+      { path: "/audiences", element: <Audiences /> },
+      { path: "/audiences/new", element: <NewAudience /> },
+      { path: "/audiences/:audienceId", element: <AudiencePage /> },
+      { path: "/brands", element: <Brands /> },
+      { path: "/brands/new", element: <NewBrand /> },
+      { path: "/brands/:brandId", element: <BrandPage /> },
       {
         path: "/campaigns/:id",
         element: <CampaignFrame />,
@@ -42,6 +53,7 @@ export const routes: RouteObject[] = [
           { path: "launch", element: <Launch /> },
           { path: "history", element: <History /> },
           { path: "content", element: <ContentList /> },
+          { path: "content/brand-check", element: <BrandCheckPage /> },
           { path: "content/:itemId", element: <ContentPage /> },
           { path: "calendar", element: <Calendar /> },
           { path: "results", element: <Results /> },

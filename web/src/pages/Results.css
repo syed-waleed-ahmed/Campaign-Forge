@@ -58,7 +58,7 @@
 
 /* Imports */
 .import,
-.check {
+.import .check {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
@@ -66,11 +66,11 @@
 .import input[type="file"] {
   max-width: 28rem;
 }
-.check {
+.import .check {
   padding: 1rem;
   border: 1px solid var(--ink);
 }
-.check summary {
+.import .check summary {
   width: max-content;
   max-width: 100%;
   cursor: pointer;

@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response, Security, stat
 from fastapi.security import APIKeyCookie, APIKeyHeader
 
 from ... import __version__
+from ...domain.campaign import KEEP, CampaignStatus
+from ...domain.listing import CampaignQuery, CampaignSort
 from ...domain.scope import Scope
 from ...security.limits import SlidingWindowLimiter
 from ...services import Platform
@@ -16,7 +18,19 @@ from ...services.sessions import SESSION_LIFETIME
 from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
-from . import facts, launch, learning, progress, publishing, results
+from . import (
+    audiences,
+    brand_check,
+    brands,
+    brief,
+    facts,
+    launch,
+    learning,
+    manage,
+    progress,
+    publishing,
+    results,
+)
 from .assistant import add_assistant_routes
 from .models import (
     CampaignCreate,
@@ -43,7 +57,6 @@ from .models import (
     type_info,
     version_info,
 )
-from .paging import cursor_of, position_of
 from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
@@ -149,15 +162,30 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     @router.get("/campaigns", response_model=CampaignList, tags=["campaigns"])
     def list_campaigns(
+        search: str = Query(
+            default="", max_length=200, description="Words that are in the name or the product."
+        ),
+        campaign_status: CampaignStatus | None = Query(default=None, alias="status"),
+        workflow: str | None = Query(default=None, description="A type from /campaign-types."),
+        archived: bool = Query(default=False, description="The archived ones instead."),
+        sort: CampaignSort = Query(
+            default="updated", description="The last change, the name, or the start of work."
+        ),
         limit: int = Query(default=50, ge=1, le=100),
-        cursor: str | None = Query(default=None, max_length=200, description="From `next`."),
+        cursor: str | None = Query(default=None, max_length=8000, description="From `next`."),
         scope: Scope = Depends(caller),
     ) -> CampaignList:
-        """Your campaigns, last changed first."""
-        lines, after = campaigns.page(scope, limit=limit, after=position_of(cursor))
+        """Your campaigns, page by page.
+
+        A page also has the campaigns that changed since the page before and that would
+        otherwise be missed. So a campaign can come twice, and the later one is right.
+        """
+        query = CampaignQuery(search, campaign_status, workflow, archived, sort)
+        after = manage.decode_position(sort, cursor)
+        lines, end = campaigns.page(scope, query, limit=limit, after=after)
         return CampaignList(
             campaigns=[campaign_summary(line) for line in lines],
-            next=cursor_of(after) if after else None,
+            next=manage.encode_position(sort, end) if end else None,
         )
 
     @router.post(
@@ -170,7 +198,14 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         body: CampaignCreate, response: Response, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
         """Save a draft. Nothing is generated yet."""
-        campaign = campaigns.create(scope, name=body.name, workflow=body.workflow, brief=body.brief)
+        campaign = campaigns.create(
+            scope,
+            name=body.name,
+            workflow=body.workflow,
+            brief=body.brief,
+            brand_id=body.brand_id,
+            audience=body.audience,
+        )
         response.headers["Location"] = f"{_PREFIX}/campaigns/{campaign.id}"
         return detail(scope, campaign.id)
 
@@ -183,7 +218,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     def update_campaign(
         campaign_id: str, body: CampaignUpdate, scope: Scope = Depends(caller)
     ) -> CampaignDetail:
-        """Change a campaign. Content that depends on a changed field is then `outdated`."""
+        """Change a campaign. Content that depends on what has changed is then `outdated`."""
         campaigns.update(
             scope,
             campaign_id,
@@ -192,6 +227,8 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             workflow=body.workflow,
             brief=body.brief,
             skip_steps=None if body.skip_steps is None else tuple(dict.fromkeys(body.skip_steps)),
+            brand_id=body.brand_id if "brand_id" in body.model_fields_set else KEEP,
+            audience=body.audience if "audience" in body.model_fields_set else KEEP,
             dates=body.dates,
         )
         return detail(scope, campaign_id)
@@ -368,6 +405,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    brief.add_routes(router, caller)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
     learning.add_routes(router, platform, caller)
@@ -378,6 +416,10 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         router, platform.assistant, caller=caller, run_starter=run_starter, detail=detail
     )
     progress.add_routes(router, platform, caller)
+    manage.add_routes(router, platform, caller)
+    audiences.add_routes(router, platform, caller)
+    brands.add_routes(router, platform, caller, run_starter)
+    brand_check.add_routes(router, platform, caller, run_starter)
     results.add_routes(router, platform, caller)
     publishing.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)

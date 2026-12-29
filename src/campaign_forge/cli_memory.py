@@ -258,8 +258,8 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             )
             return 1
         removed = memory.delete_scope(_SCOPE)
-        removed_campaigns = campaigns.delete_scope(_SCOPE)
-        removed_workflows = workflows.delete_scope(_SCOPE)
+        removed_campaigns = campaigns.delete_scope(_SCOPE)  # and all else in this database
+        removed_workflows = counts["custom workflows"]
         database.compact()
     if engine is not None:
         for run_id in runs:

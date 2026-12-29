@@ -1,8 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
+import { manageApi } from "../api/manage";
 import { useRunProgress } from "../api/progress";
-import { useCampaign } from "../api/queries";
+import { useCampaign, useStoreCampaign } from "../api/queries";
 import { Assistant } from "../components/assistant/Assistant";
 import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
@@ -78,6 +80,7 @@ export function CampaignFrame() {
           {outOfDate.message}
         </Notice>
       )}
+      {campaign?.archived_at && <Archived campaign={campaign} />}
       <Outlet context={campaign} />
       {campaign && asking && (
         <Assistant
@@ -91,6 +94,26 @@ export function CampaignFrame() {
         />
       )}
     </>
+  );
+}
+
+function Archived({ campaign }: { campaign: Campaign }) {
+  const store = useStoreCampaign();
+  const back = useMutation({
+    mutationFn: () => manageApi.unarchive(campaign.id),
+    onSuccess: store,
+  });
+  return (
+    <Notice
+      actions={
+        <button type="button" disabled={back.isPending} onClick={() => back.mutate()}>
+          Bring it back
+        </button>
+      }
+    >
+      This campaign is in the archive, so the table of campaigns does not show it.{" "}
+      {back.error?.message}
+    </Notice>
   );
 }
 

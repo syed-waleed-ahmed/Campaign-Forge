@@ -1,0 +1,31 @@
+.brief-options {
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--rule);
+}
+.brief-options > summary {
+  width: max-content;
+  max-width: 100%;
+  font-weight: 600;
+  cursor: pointer;
+}
+.brief-options > * + * {
+  margin-top: 1rem;
+}
+.brief-options .short {
+  width: 6rem;
+}
+.brief-options .pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+.brief-options .pair > :first-child {
+  flex: 0 1 20rem;
+}
+.brief-options :is(select, .field) + .hint {
+  margin-top: 0.25rem;
+}
+.brief-options :is(select, .field) + .hint:empty {
+  margin: 0;
+}

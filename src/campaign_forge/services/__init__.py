@@ -3,7 +3,8 @@
 * :class:`RunService` starts, tracks and controls runs (background threads, run
   history, a cap on active runs). :class:`RunSlots` caps runs across services.
 * :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
-  :class:`SessionService` signs a browser in (ADR-042).
+  :class:`SessionService` signs a browser in (ADR-042). :class:`CampaignManager` copies,
+  archives and deletes them, and finds what needs a person (ADR-054).
 * :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
   :class:`LaunchService` approves texts and takes a campaign live (ADR-049).
 * :class:`ResultsService` keeps imported results (ADR-056), and :class:`PublishingService`
@@ -23,6 +24,7 @@ from .facts import FactService
 from .launch import LaunchService
 from .learning import LearningService
 from .live import LiveLimits, LiveQuota
+from .manage import CampaignManager
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
 from .publishing import PublishingService
@@ -33,6 +35,7 @@ from .sessions import LoginLinks, SessionService
 
 __all__ = [
     "MAX_CUSTOM_WORKFLOWS",
+    "CampaignManager",
     "CampaignService",
     "CatalogEntry",
     "Execution",

@@ -266,6 +266,8 @@ def _email_html(email: Email, link: str, version: ContentVersion) -> str:
     origin = f'<meta name="written-by" content="{html.escape(written_by(version))}">\n'
     if term := source_type(version):
         origin += f'<meta name="digital-source-type" content="{term}">\n'
+    language = version.artifact.language
+    lang = f' lang="{html.escape(language)}"' if language else ""
     action = html.escape(email.call_to_action)
     if link:
         action = f'<a href="{html.escape(link)}">{action}</a>'
@@ -275,7 +277,7 @@ def _email_html(email: Email, link: str, version: ContentVersion) -> str:
         else ""
     )
     return (
-        '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n'
+        f'<!doctype html>\n<html{lang}>\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"{origin}<title>{html.escape(email.subject)}</title>\n</head>\n"
         '<body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;'

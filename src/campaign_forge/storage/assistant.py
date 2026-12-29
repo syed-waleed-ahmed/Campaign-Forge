@@ -14,6 +14,7 @@ from ..domain.refine import ProposalState
 from ..domain.scope import Scope
 from ..exceptions import ConflictError, NotFoundError
 from .database import Database, now
+from .scoped import check_campaign
 
 _PROPOSAL: TypeAdapter[Proposal] = TypeAdapter(Proposal)
 
@@ -44,9 +45,11 @@ class AssistantStore:
         """Add a question that is being answered by ``run_id``.
 
         Raises:
+            NotFoundError: if the campaign was deleted meanwhile.
             ConflictError: if another question of this campaign is being answered.
         """
         with self._database.write() as conn:
+            check_campaign(conn, scope, campaign_id)
             self._check_free(conn, scope, campaign_id)
             (number,) = conn.execute(
                 "SELECT coalesce(max(number), 0) + 1 FROM assistant_turns WHERE campaign_id = ? "

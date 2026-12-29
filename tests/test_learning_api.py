@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,13 +13,11 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from campaign_forge.api import create_app
-from campaign_forge.domain import Scope
 from campaign_forge.domain.brand import MAX_TERMS, BrandProfile
 from campaign_forge.domain.campaign import Campaign
 from campaign_forge.services import LoginLinks, Platform
-from campaign_forge.services.brand_link import StoredBrands
 
-from .test_campaigns import ME, _generate, _new, _platform
+from .test_campaigns import BRIEF, ME, _generate, _platform
 
 SUGGESTIONS = "/api/v2/brands/ecosip/suggestions"
 #: A word that the demo writes in every email.
@@ -50,9 +48,13 @@ def _json(answer: Any, status: int = 200) -> dict[str, Any]:
     return dict(answer.json())
 
 
-def _approve_without(platform: Platform, word: str | None) -> Campaign:
+def _approve_without(
+    platform: Platform, word: str | None, brand: str | None = "ecosip"
+) -> Campaign:
     """A new campaign, with its emails approved after a person took ``word`` out of them."""
-    campaign_id = _new(platform)
+    campaign_id = platform.campaigns.create(
+        ME, name="Summer", workflow="email-sequence", brief=BRIEF, brand_id=brand
+    ).id
     view = _generate(platform, campaign_id)
     email = next(c for c in view.content if c.item.name == "email")
     version = 1
@@ -72,7 +74,7 @@ def test_the_counts_come_without_a_share_while_there_are_few(
     platform: Platform, client: TestClient
 ) -> None:
     assert _json(client.get("/api/v2/learning")) == {"needed": 10, "writing": [], "critic": []}
-    _approve_without(platform, None)
+    _approve_without(platform, None, brand=None)
     report = _json(client.get("/api/v2/learning"))
     (row,) = report["writing"]
     assert (row["agent"], row["approved"], row["unchanged"]) == ("Email marketing", 1, 1)
@@ -85,18 +87,11 @@ def test_the_counts_come_without_a_share_while_there_are_few(
     assert _json(client.get("/api/v2/learning", headers=THEM))["writing"] == []
 
 
-def test_a_word_is_suggested_banned_and_gone(
-    platform: Platform, client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_word_is_suggested_banned_and_gone(platform: Platform, client: TestClient) -> None:
     _json(client.get(SUGGESTIONS), 404)
     platform.memory.save_brand(ME, BrandProfile(name="EcoSip", voice="plain"))
     assert _json(client.get(SUGGESTIONS)) == {"edited": 0, "needed": 4, "suggestions": []}
     used_by = [_approve_without(platform, WORD) for _ in range(4)]
-
-    def campaigns(self: StoredBrands, scope: Scope, brand_id: str) -> Mapping[str, Campaign]:
-        return {campaign.id: campaign for campaign in used_by}
-
-    monkeypatch.setattr(StoredBrands, "campaigns", campaigns)
     view = _json(client.get(SUGGESTIONS))
     (found,) = view["suggestions"]
     assert view["edited"] == 4
@@ -111,17 +106,26 @@ def test_a_word_is_suggested_banned_and_gone(
 
     _json(client.post(SUGGESTIONS, json={"term": "bottle", "decision": "accept"}), 409)
     _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "maybe"}), 422)
+    assert _outdated(platform, used_by[0]) == set()
     answered = _json(client.post(SUGGESTIONS, json=accept))
     assert answered["suggestions"] == []
     assert platform.memory.get_brand(ME, "EcoSip").banned_terms == [WORD]
+    # The page says so before: every text that follows the brand, also the approved one.
+    assert _outdated(platform, used_by[0]) == {("copy", False), ("email", True)}
+
+
+def _outdated(platform: Platform, campaign: Campaign) -> set[tuple[str, bool]]:
+    """The outdated texts of a campaign, and whether a person has approved them."""
+    content = platform.campaigns.view(ME, campaign.id).content
+    return {(c.item.name, c.approval is not None) for c in content if c.outdated}
 
 
 def test_a_brand_without_room_refuses_with_the_reason(
-    platform: Platform, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    platform: Platform, client: TestClient
 ) -> None:
     full = [f"term {number}" for number in range(MAX_TERMS)]
     platform.memory.save_brand(ME, BrandProfile(name="EcoSip", voice="plain", banned_terms=full))
-    used_by = {c.id: c for c in (_approve_without(platform, WORD) for _ in range(4))}
-    monkeypatch.setattr(StoredBrands, "campaigns", lambda *_: used_by)
+    for _ in range(4):
+        _approve_without(platform, WORD)
     refused = _json(client.post(SUGGESTIONS, json={"term": WORD, "decision": "accept"}), 422)
     assert "which is the limit" in refused["error"]["details"][0]

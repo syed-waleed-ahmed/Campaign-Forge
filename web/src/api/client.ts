@@ -2,6 +2,7 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 export type BriefDraft = Required<Schemas["BriefDraft"]>;
+export type BriefOptions = Schemas["BriefOptions"];
 export type Campaign = Omit<Schemas["CampaignDetail"], "brief"> & { brief: BriefDraft };
 export type CampaignList = Schemas["CampaignList"];
 export type CampaignSummary = Schemas["CampaignSummary"];
@@ -13,6 +14,7 @@ export type ContentSummary = Schemas["ContentSummary"];
 export type FieldChange = Schemas["FieldChangeInfo"];
 export type Limits = Content["limits"];
 export type Note = Schemas["NoteInfo"];
+export type KeyMessage = Schemas["KeyMessageInfo"];
 export type Assistant = Schemas["AssistantInfo"];
 export type OptionsOffer = Schemas["OptionsInfo"];
 export type Plan = Schemas["PlanInfo"];
@@ -25,10 +27,17 @@ export type RunStatus = Run["status"];
 export type Session = Schemas["SessionInfo"];
 export type Version = Schemas["VersionInfo"];
 
-export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief">;
-export type CampaignChange = { revision: number } & Partial<NewCampaign & Pick<Campaign, "skip_steps" | "dates">>;
+export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief"> & {
+  brand_id?: string | null;
+  audience?: Campaign["audience"];
+};
+/** What a text can be older than. */
+export type Setting = Content["outdated_by"][number];
+export type CampaignChange = { revision: number } & Partial<
+  NewCampaign & Pick<Campaign, "skip_steps" | "dates">
+>;
 
-/** What a run writes: by default only what no longer fits the brief. */
+/** What a run writes: by default only what is out of date. */
 export interface Extent {
   /** Nothing is taken over from earlier runs. */
   fresh: boolean;
@@ -116,8 +125,7 @@ export const api = {
     }),
   signOut: () => request<undefined>("DELETE", "/session"),
   types: () => request<CampaignType[]>("GET", "/campaign-types"),
-  campaigns: (cursor: string | null) =>
-    request<CampaignList>("GET", `/campaigns${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  briefOptions: () => request<BriefOptions>("GET", "/brief-options"),
   campaign: (id: string) => request<Campaign>("GET", `/campaigns/${id}`),
   create: (body: NewCampaign) =>
     request<Campaign>("POST", "/campaigns", { body, keepalive: true }),

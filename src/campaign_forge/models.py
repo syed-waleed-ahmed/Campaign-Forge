@@ -9,12 +9,23 @@ strongly-typed, already-validated data.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from .domain.brief import (
+    OPTION_LABELS,
+    Budget,
+    DurationWeeks,
+    Exclusions,
+    KeyMessages,
+    Objective,
+    option_text,
+)
+from .domain.language import LanguageTag
 
 # A string that is trimmed of surrounding whitespace and must not be empty.
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -24,6 +35,8 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 # every prompt, blowing past the model context window, and running up API cost.
 MAX_NAME_LEN = 200
 MAX_LINE_LEN = 500
+#: Room for an audience with its criteria and its personas (ADR-055).
+MAX_AUDIENCE_LEN = 2000
 MAX_DESCRIPTION_LEN = 4000
 MAX_CHANNELS = 25
 MAX_CHANNEL_LEN = 60
@@ -69,10 +82,17 @@ class CampaignBrief(BaseModel):
 
     product_name: NonEmptyStr = Field(max_length=MAX_NAME_LEN)
     product_description: NonEmptyStr = Field(max_length=MAX_DESCRIPTION_LEN)
-    target_audience: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
+    target_audience: NonEmptyStr = Field(max_length=MAX_AUDIENCE_LEN)
     goal: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     tone: NonEmptyStr = Field(max_length=MAX_LINE_LEN)
     channels: list[ChannelStr] = Field(min_length=1, max_length=MAX_CHANNELS)
+    # Optional (ADR-058). A field that is not set leaves no trace in any prompt.
+    objective: Objective | None = None
+    budget: Budget | None = None
+    duration_weeks: DurationWeeks | None = None
+    key_messages: KeyMessages = Field(default_factory=list)
+    exclusions: Exclusions = Field(default_factory=list)
+    language: LanguageTag = None
 
     @field_validator("channels", mode="before")
     @classmethod
@@ -83,15 +103,28 @@ class CampaignBrief(BaseModel):
             raise ValueError("At least one non-empty channel is required.")
         return cleaned
 
-    def as_prompt_context(self) -> str:
-        """Render the brief as a bullet list for inclusion in an LLM prompt."""
+    def as_prompt_context(self, options: Collection[str] = tuple(OPTION_LABELS)) -> str:
+        """Render the brief as a bullet list for inclusion in an LLM prompt.
+
+        ``options`` names the optional fields to show, as far as they are set.
+        """
         lines = []
         for name in CampaignBrief.model_fields:
-            if name in self.__dict__:  # a part of a brief has only some of them
-                value = getattr(self, name)
+            if name not in self.__dict__:  # a part of a brief has only some of them
+                continue
+            value = getattr(self, name)
+            if name not in OPTION_LABELS:
                 text = ", ".join(value) if isinstance(value, list) else value
                 lines.append(f"- {name.replace('_', ' ').capitalize()}: {text}")
+            elif name in options and (said := option_text(name, value)):
+                text = f" {said}" if isinstance(said, str) else "\n  - " + "\n  - ".join(said)
+                lines.append(f"- {OPTION_LABELS[name]}:{text}")
         return "\n".join(lines)
+
+    def given(self, names: Collection[str] = tuple(OPTION_LABELS)) -> dict[str, Any]:
+        """The optional fields in ``names`` that are set. A part of a brief gives only those
+        that it has."""
+        return {n: value for n in OPTION_LABELS if n in names and (value := self.__dict__.get(n))}
 
     @classmethod
     def part(cls, values: Mapping[str, Any]) -> CampaignBrief:

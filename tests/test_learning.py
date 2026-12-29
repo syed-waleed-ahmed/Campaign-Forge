@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +22,10 @@ from campaign_forge.domain.campaign import (
     VersionOrigin,
 )
 from campaign_forge.exceptions import ConflictError, InvalidEditError, NotFoundError
+from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration import default_registry
 from campaign_forge.services import LearningService
-from campaign_forge.services.brand_link import with_banned
+from campaign_forge.services.brands import BrandService
 from campaign_forge.services.kept import Kept, compare_words, corrections, words_of
 from campaign_forge.services.learning import MIN_SAMPLE, CriticRow, LearningReport, WritingRow
 from campaign_forge.services.phrases import MAX_SUGGESTIONS, MIN_TEXTS
@@ -41,6 +42,8 @@ from campaign_forge.storage import (
 from .test_campaigns import ME, OTHER, _generate, _new, _platform
 
 BRIEF = BriefDraft(product_name="EcoSip", product_description="A bottle.", channels=["email"])
+#: Every campaign here is written for it, unless a test says otherwise.
+BRAND = BrandProfile(name="EcoSip", voice="plain", preferred_terms=["cold brew"])
 CRITIC = f"critic@{default_registry().spec('critic').prompt_version}"
 
 
@@ -141,20 +144,35 @@ class Desk:
         self.database = database
         self.store = CampaignStore(database)
         self.reviews = ReviewStore(database)
-        self.brands = Brands(self.store)
+        self.memory = SqliteMemoryStore()
+        self.memory.save_brand(ME, BRAND)
+        self.brands = BrandService(self.memory, self.store)
         self.learning = LearningService(
             LearningStore(database),
             default_registry(),
             self.brands,
+            self.store,
             simulated=lambda: simulated,
         )
         self._numbers = itertools.count(1)
 
-    def campaign(self, scope: Scope = ME, brief: BriefDraft = BRIEF) -> Campaign:
+    def close(self) -> None:
+        self.memory.close()
+
+    def brand(self) -> BrandProfile:
+        return self.memory.stored_brand(ME, "ecosip").profile
+
+    def rewrite_brand(self, **values: Any) -> None:
+        profile = self.brand().model_copy(update=values)
+        self.brands.change(ME, "ecosip", profile, base=self.brand().fingerprint())
+
+    def campaign(
+        self, scope: Scope = ME, brief: BriefDraft = BRIEF, brand: str | None = "ecosip"
+    ) -> Campaign:
         name = f"Campaign {next(self._numbers)}"
-        campaign = self.store.create(scope, name=name, workflow="email-sequence", brief=brief)
-        self.brands.used_by.append(campaign)
-        return campaign
+        return self.store.create(
+            scope, name=name, workflow="email-sequence", brief=brief, brand_id=brand
+        )
 
     def write(
         self,
@@ -222,7 +240,9 @@ class Desk:
 
     def approve(self, item: ContentItem, scope: Scope = ME) -> None:
         newest = self.store.version(scope, item).number
-        self.reviews.approve(scope, item.campaign_id, item.id, version=newest, brief=BRIEF)
+        self.reviews.approve(
+            scope, item.campaign_id, item.id, version=newest, brief=BRIEF, settings=BRIEF.digest()
+        )
 
     def report(self, scope: Scope = ME) -> LearningReport:
         return self.learning.report(scope)
@@ -236,26 +256,6 @@ class Desk:
         return row
 
 
-class Brands:
-    """One brand, which every campaign of the caller is written for."""
-
-    def __init__(self, store: CampaignStore) -> None:
-        self._store = store
-        self.used_by: list[Campaign] = []
-        self.brand = BrandProfile(name="EcoSip", voice="plain", preferred_terms=["cold brew"])
-
-    def profile(self, scope: Scope, brand_id: str) -> BrandProfile:
-        if (scope, brand_id) != (ME, "ecosip"):
-            raise NotFoundError(f"Brand {brand_id!r} not found.")
-        return self.brand
-
-    def campaigns(self, scope: Scope, brand_id: str) -> Mapping[str, Campaign]:
-        return {campaign.id: campaign for campaign in self.used_by}
-
-    def ban(self, scope: Scope, brand_id: str, term: str) -> None:
-        self.brand = with_banned(self.brand, term)
-
-
 @pytest.fixture
 def database() -> Iterator[Database]:
     with contextlib.closing(Database()) as opened:
@@ -263,8 +263,9 @@ def database() -> Iterator[Database]:
 
 
 @pytest.fixture
-def desk(database: Database) -> Desk:
-    return Desk(database)
+def desk(database: Database) -> Iterator[Desk]:
+    with contextlib.closing(Desk(database)) as opened:
+        yield opened
 
 
 # --------------------------------------------------------------------------- #
@@ -384,12 +385,12 @@ def test_a_text_that_was_written_again_is_counted_apart(desk: Desk) -> None:
     assert (row.approved, row.again) == (1, 0)
 
 
-def test_texts_of_the_demo_count_only_in_the_demo(database: Database) -> None:
-    desk, demo = Desk(database), Desk(database, simulated=True)
+def test_texts_of_the_demo_count_only_in_the_demo(database: Database, desk: Desk) -> None:
     desk.approve(desk.write("one two", provider="fake"))
     desk.approve(desk.write("one two three"))
     assert desk.writing().words == 3
-    assert demo.writing().words == 2
+    with contextlib.closing(Desk(database, simulated=True)) as demo:
+        assert demo.writing().words == 2
 
 
 def test_another_tenant_sees_nothing(desk: Desk) -> None:
@@ -493,7 +494,7 @@ def test_a_word_that_is_always_taken_out_is_suggested(desk: Desk) -> None:
     assert (newest.campaign_id, newest.item_id) == (items[-1].campaign_id, items[-1].id)
     assert (newest.campaign, newest.title) == ("Campaign 7", "Email sequence")
     assert (newest.generated, newest.approved) == (1, 2)
-    assert desk.brands.brand.banned_terms == []
+    assert desk.brand().banned_terms == []
 
 
 def test_a_phrase_is_suggested_as_a_whole(desk: Desk) -> None:
@@ -596,15 +597,15 @@ def test_a_rejected_suggestion_does_not_come_back(desk: Desk) -> None:
     assert _terms(desk) == []
     _edit_out(desk, "offer", 1)
     assert _terms(desk) == ["offer"]
-    assert desk.brands.brand.banned_terms == []
+    assert desk.brand().banned_terms == []
 
 
 def test_an_accepted_suggestion_becomes_a_banned_term(desk: Desk) -> None:
     _edit_out(desk, "groundbreaking")
     assert desk.learning.answer(ME, "ecosip", "groundbreaking", accept=True).suggestions == ()
-    assert desk.brands.brand.banned_terms == ["groundbreaking"]
+    assert desk.brand().banned_terms == ["groundbreaking"]
     # Who takes it out of the brand again has decided too.
-    desk.brands.brand = desk.brands.brand.model_copy(update={"banned_terms": []})
+    desk.rewrite_brand(banned_terms=[])
     assert _terms(desk) == []
 
 
@@ -622,10 +623,49 @@ def test_only_what_is_suggested_can_be_answered(desk: Desk) -> None:
 def test_a_brand_with_too_many_banned_words_says_so(desk: Desk) -> None:
     _edit_out(desk, "groundbreaking")
     full = [f"term {number}" for number in range(MAX_TERMS)]
-    desk.brands.brand = desk.brands.brand.model_copy(update={"banned_terms": full})
+    desk.rewrite_brand(banned_terms=full)
     with pytest.raises(InvalidEditError, match="which is the limit"):
         desk.learning.answer(ME, "ecosip", "groundbreaking", accept=True)
     assert _terms(desk) == ["groundbreaking"]
+
+
+def test_only_the_texts_of_the_brand_count(desk: Desk) -> None:
+    for brand in (None, "another"):
+        for _ in range(MIN_TEXTS):
+            item = desk.write(BODY.format(word="clever"), campaign=desk.campaign(brand=brand))
+            desk.change(item, BODY.replace("{word} ", ""))
+            desk.approve(item)
+    assert desk.learning.suggestions(ME, "ecosip").edited == 0
+    _edit_out(desk, "groundbreaking")
+    assert _terms(desk) == ["groundbreaking"]
+    # The campaigns know the brand by its key, which a new name does not change.
+    desk.rewrite_brand(name="Cold and Co")
+    assert _terms(desk) == ["groundbreaking"]
+
+
+@pytest.mark.parametrize("by_name", [True, False], ids=["by its name", "by its key"])
+def test_a_deleted_brand_takes_its_answers_with_it(tmp_path: Path, by_name: bool) -> None:
+    """The next brand with this name gets the same key, and has nothing to do with them."""
+    path = tmp_path / "campaign_forge.db"
+    with (
+        contextlib.closing(Database(path)) as database,
+        contextlib.closing(SqliteMemoryStore(path)) as memory,
+    ):
+        store = LearningStore(database)
+        brands = [(ME, "ecosip"), (ME, "teapot"), (OTHER, "ecosip")]
+        for scope, brand_id in brands:
+            name = {"ecosip": "EcoSip", "teapot": "Teapot"}[brand_id]
+            assert (
+                memory.create_brand(scope, BRAND.model_copy(update={"name": name})).id == brand_id
+            )
+            store.answer(scope, brand_id, ["clever"])
+        if by_name:  # the command line and the Streamlit app
+            memory.delete_brand(ME, "EcoSip")
+        else:
+            memory.remove_brand(ME, "ecosip")
+        assert [len(store.answered(*brand)) for brand in brands] == [0, 1, 1]
+        assert memory.create_brand(ME, BRAND).id == "ecosip"
+        assert store.answered(ME, "ecosip") == frozenset()
 
 
 def test_a_few_suggestions_at_a_time(desk: Desk) -> None:
@@ -672,6 +712,38 @@ def test_a_run_leaves_what_the_comparison_needs(tmp_path: Path) -> None:
     assert 0 < rows["email_marketing"].kept < rows["email_marketing"].words
     judged = {row.title: row for row in report.critic}
     assert (judged["Core copy"].texts, judged["Core copy"].disagreements) == (2, 1)
+
+
+def test_an_approved_copy_of_a_text_is_no_decision(tmp_path: Path) -> None:
+    platform = _platform(tmp_path)
+    try:
+        campaign_id = _new(platform)
+        for _ in range(2):  # written again for the same input
+            view = _generate(platform, campaign_id, only="email")
+        (email,) = [c for c in view.content if c.item.name == "email"]
+        platform.launch.approve(ME, campaign_id, email.item.id, version=2)
+        before = platform.learning.report(ME)
+        copy = platform.manager.duplicate(ME, campaign_id, texts=True)
+        texts = platform.campaigns._store.items(ME, copy.id)
+        ((item, version),) = [text for text in texts if text[0].name == "email"]
+        assert version.origin is VersionOrigin.COPIED
+        with platform._database.read() as conn:
+            (row,) = conn.execute(
+                "SELECT critic, critic_passed, request_key FROM content_versions WHERE item_id = ?",
+                (item.id,),
+            ).fetchall()
+        assert tuple(row) == (None, None, None)
+        platform.launch.approve(ME, copy.id, item.id, version=1)
+        assert platform.learning.report(ME) == before
+        # What an agent writes in the copy counts as always.
+        _generate(platform, copy.id, only="email")
+        platform.launch.approve(ME, copy.id, item.id, version=2)
+        after = platform.learning.report(ME)
+    finally:
+        platform.close()
+    assert [(row.approved, row.again) for row in before.writing] == [(1, 1)]
+    assert [(row.approved, row.again) for row in after.writing] == [(2, 1)]
+    assert [row.texts for row in (*before.critic, *after.critic)] == [2, 3]
 
 
 def test_a_database_from_before_is_upgraded_with_its_texts(tmp_path: Path) -> None:
@@ -734,8 +806,11 @@ def test_a_database_from_before_is_upgraded_with_its_texts(tmp_path: Path) -> No
             approved_at=when["created_at"],
             **mine,
         )
-    with contextlib.closing(Database(path)) as database:
-        report = Desk(database).report()
+    with (
+        contextlib.closing(Database(path)) as database,
+        contextlib.closing(Desk(database)) as desk,
+    ):
+        report = desk.report()
         ((_, newest),) = CampaignStore(database).items(ME, "cmp-1")
     assert newest.artifact.data == {"body": "one two"}
     # The approved text counts. Nobody knows what the critic said, or whether number 2 was

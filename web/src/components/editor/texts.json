@@ -1227,7 +1227,31 @@
      "kpis": [
       "clicks"
      ],
-     "share_percent": 100
+     "share_percent": 34,
+     "budget_weight": 6,
+     "budget_amount": 3333
+    },
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 33,
+     "budget_weight": 3,
+     "budget_amount": 1667
+    },
+    {
+     "channel": "referrals",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 33,
+     "budget_weight": 0,
+     "budget_amount": 0
     }
    ],
    "phases": [
@@ -1247,7 +1271,11 @@
       "Retarget"
      ]
     }
-   ]
+   ],
+   "budget": {
+    "amount": 5000,
+    "currency": "EUR"
+   }
   },
   "limits": {
    "fields": {
@@ -1341,6 +1369,15 @@
      "choices": [],
      "pattern": null
     },
+    "channels[].budget_weight": {
+     "type": "number",
+     "required": false,
+     "min": 0,
+     "max": 10,
+     "recommended": null,
+     "choices": [],
+     "pattern": null
+    },
     "phases": {
      "type": "list",
      "required": false,
@@ -1363,7 +1400,7 @@
      "type": "number",
      "required": false,
      "min": 1,
-     "max": 12,
+     "max": 52,
      "recommended": null,
      "choices": [],
      "pattern": null

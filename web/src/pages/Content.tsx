@@ -10,12 +10,14 @@ import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
 import { Refine } from "../components/refine/Refine";
 import { SendToWebhook } from "../components/SendToWebhook";
+import { TextCheck } from "../components/TextCheck";
 import { TextReview } from "../components/TextReview";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
 import { Versions } from "../components/Versions";
 import { useCheck } from "../lib/check";
 import { FORMS, placeLabel } from "../lib/forms";
 import { useNews } from "../lib/news";
+import { list } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 export function ContentPage() {
@@ -124,6 +126,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         {/* The server renders Markdown and lets no markup of the text through. */}
         <article
           className="reading"
+          lang={content.data.language ?? undefined}
           aria-busy={content.isPlaceholderData}
           dangerouslySetInnerHTML={{ __html: content.data.html }}
         />
@@ -135,7 +138,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
     <>
       <div className="heading">
         <h2 ref={heading} tabIndex={-1}>
-          {item.title} {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+          {item.title} {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
           {item.simulated && <Tag>Simulated</Tag>}
         </h2>
         <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
@@ -154,6 +157,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               store={store}
               tell={tell}
               label={label}
+              lang={content.data.language ?? undefined}
             />
           )}
           {compared === null ? (
@@ -172,6 +176,9 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
           )}
         </div>
         <div className="aside">
+          {compared === null && content.data && (
+            <TextCheck rules={content.data.word_rules} messages={check.messages} label={label} />
+          )}
           {compared === null &&
             content.data &&
             (form ? (
@@ -196,7 +203,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               item={item.id}
               version={content.data.version.number}
               approved={content.data.review === "approved"}
-              outdated={content.data.outdated}
+              outdated_by={content.data.outdated_by}
               newest={content.data.version.number === newest}
             />
           )}
@@ -258,6 +265,7 @@ function useStoreContent(campaign: string) {
                   origin,
                   simulated,
                   outdated: content.outdated,
+                  outdated_by: content.outdated_by,
                   review: content.review,
                   updated_at: created_at,
                 }

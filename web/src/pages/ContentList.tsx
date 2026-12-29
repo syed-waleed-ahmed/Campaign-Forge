@@ -3,15 +3,28 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { type Campaign, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
+import { BrandLine } from "../components/brands/BrandLine";
 import { Exports } from "../components/Exports";
 import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
-import { blocksNewRun, count, duration, moment, runLabel, runMark, stepState } from "../lib/text";
+import {
+  blocksNewRun,
+  changedSettings,
+  count,
+  duration,
+  list,
+  moment,
+  runLabel,
+  runMark,
+  settingNames,
+  stepState,
+} from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 const ORIGINS = {
   generated: "Generated",
   edited: "Edited",
   restored: "Restored",
+  copied: "Copied",
   refined: "Changed on request",
   variation: "Picked from options",
   corrected: "Corrected",
@@ -21,6 +34,7 @@ export function ContentList() {
   const campaign = useCurrentCampaign();
   const { run, content } = campaign;
   const outdated = content.filter((item) => item.outdated).length;
+  const changed = changedSettings(content);
   const canWrite = campaign.missing.length === 0 && !blocksNewRun(run);
   return (
     <>
@@ -28,10 +42,10 @@ export function ContentList() {
       {outdated > 0 && !run?.running && (
         <Notice
           kind="warning"
-          title={`${count(outdated, "text answers", "texts answer")} an older brief`}
+          title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
           actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
         >
-          The brief has changed since. Approve what still fits, or generate them again.
+          {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
         </Notice>
       )}
       {content.length === 0 && !run?.running && (
@@ -66,7 +80,7 @@ export function ContentList() {
                     <Link id={item.id} to={`/campaigns/${campaign.id}/content/${item.id}`}>
                       {item.title}
                     </Link>{" "}
-                    {item.outdated && <Tag kind="warning">Older brief</Tag>}{" "}
+                    {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
                     {item.review === "approved" && <Tag>Approved</Tag>}{" "}
                     {item.simulated && <Tag>Simulated</Tag>}
                   </td>
@@ -88,6 +102,7 @@ export function ContentList() {
               ))}
             </tbody>
           </table>
+          {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
           <Exports campaign={campaign} />
         </>
       )}

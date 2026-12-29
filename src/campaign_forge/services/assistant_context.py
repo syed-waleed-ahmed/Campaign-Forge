@@ -8,6 +8,7 @@ question about one email does not send the landing page.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
@@ -155,10 +156,16 @@ def _digits(number: str) -> str:
 # The blocks
 # ---------------------------------------------------------------------- #
 def _brief(view: CampaignView) -> str:
+    """Every field with the name and the value that a proposal can have for it."""
     lines = []
     for name, value in view.campaign.brief.model_dump(mode="json").items():
-        text = ", ".join(value) if isinstance(value, list) else value
-        lines.append(f"{name}: {_shorten(str(text), _LONGEST_FIELD) if text else '(empty)'}")
+        if name == "channels":
+            text = ", ".join(value)
+        else:  # a key message can have a comma of its own
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        lines.append(f"{name}: {_shorten(text, _LONGEST_FIELD) if value else '(empty)'}")
+    if tokens("\n".join(lines)) > _BRIEF_TOKENS:
+        lines.sort(key=len)  # the end of the longest field is cut then, and no short one is lost
     return "\n".join(lines)
 
 
@@ -176,6 +183,8 @@ def _overview(
     days = {"First day": campaign.dates.start, "Last day": campaign.dates.end}
     if dates := [f"{name}: {day}." for name, day in days.items() if day]:
         lines.append(" ".join(dates))
+    if view.brand is not None:
+        lines.append(f"Brand: {_one_line(view.brand.profile.name)}.")
     if view.run is not None:
         reason = view.run.record.status_reason if view.run.record else view.run.error
         lines.append(f"Last run: {view.run.status}{f', {_one_line(reason)}' if reason else ''}.")
@@ -187,7 +196,7 @@ def _overview(
         if published(content.item):
             facts.append("approved" if content.approval else "not approved")
         if content.outdated:
-            facts.append("written from an older brief")
+            facts.append(f"written from an older {' and '.join(content.outdated_by)}")
         if notes := len(content.notes()):
             facts.append(f"{notes} notes to check")
         if f"{TEXT_LABEL}{content.item.name}" not in shown:

@@ -34,6 +34,17 @@ export function Plan() {
       </div>
     );
   }
+  if (campaign.brand?.name === null) {
+    return (
+      <div className="empty">
+        <h2>The brand of this campaign was deleted</h2>
+        <p>Choose another one, or none. Then the plan is made again.</p>
+        <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
+          Open the brief
+        </Link>
+      </div>
+    );
+  }
   return (
     <>
       {campaign.run && (
@@ -50,7 +61,7 @@ export function Plan() {
   );
 }
 
-/** What the next run is for. Without a choice, only what no longer fits. */
+/** What the next run is for. Without a choice, only what is out of date. */
 function Choice({
   campaign,
   extent,
@@ -74,7 +85,7 @@ function Choice({
           })
         }
       >
-        <option value="">Only what no longer fits the brief</option>
+        <option value="">Only what is out of date</option>
         {campaign.content.map((text) => (
           <option key={text.name} value={`only:${text.name}`}>
             {text.title} again
@@ -218,7 +229,7 @@ function Part({ step, dated }: { step: PlanStep; dated: boolean }) {
         </p>
       );
     case "not_needed":
-      return "Not needed for this brief";
+      return "Not needed for this campaign";
     case "left_out":
       return "Not part of this run";
     case "skipped":
@@ -235,21 +246,20 @@ function Outcome({ plan }: { plan: PlanData }) {
   if (plan.up_to_date) {
     return (
       <Notice title="Nothing to write">
-        Every text fits the brief and the steps you chose. You can still have one text or
-        everything written again.
+        Every text is up to date. You can still have one text or everything written again.
       </Notice>
     );
   }
   if (plan.deliverables.every((text) => text.change === "kept")) {
     return (
       <p className="lead">
-        Every text fits the brief. This run only brings the checks and the report up to date.
+        Every text is up to date. This run only renews the checks and the report.
       </p>
     );
   }
   const rows: [string, string, ReactNode][] = [
     ["Writes", titles("written"), null],
-    ["Brings back", titles("returns"), ". An earlier version fits the brief again."],
+    ["Brings back", titles("returns"), ". An earlier version is right again."],
     ["Keeps", titles("kept"), null],
   ];
   return (
@@ -291,6 +301,12 @@ function Approval({
     <section className="signoff" aria-labelledby="approve">
       <h2 id="approve">Approve</h2>
       <dl>
+        {campaign.brand && (
+          <>
+            <dt>Brand</dt>
+            <dd>{campaign.brand.name}</dd>
+          </>
+        )}
         <dt>Model calls</dt>
         <dd>
           {expected_calls === 0 ? (

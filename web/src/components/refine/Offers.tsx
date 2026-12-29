@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
 import { type Content, type ContentSummary, type OptionsOffer, api, isConflict } from "../../api/client";
 import { keys } from "../../api/queries";
-import { capital, count, list, words } from "../../lib/text";
+import { capital, list, words } from "../../lib/text";
 import { Change } from "../CompareView";
 import { Problem, Tag } from "../ui";
 
@@ -12,6 +12,7 @@ export function Offer({
   item,
   offer,
   label,
+  lang,
   blocked,
   store,
   tell,
@@ -20,6 +21,8 @@ export function Offer({
   item: ContentSummary;
   offer: OptionsOffer;
   label: (place: string) => string;
+  /** The language of the text as it is now. */
+  lang: string | undefined;
   /** The text has changes that are not saved. */
   blocked: boolean;
   store: (content: Content) => void;
@@ -49,6 +52,7 @@ export function Offer({
   const gone = offer.now === null;
   const late = offer.origin === "refined";
   const part = offer.part ? label(offer.part) : "The whole text";
+  const readers = !FOR_THE_TEAM.includes(offer.part.split(".").at(-1) ?? "");
 
   return (
     <section className="offer" aria-labelledby={heading}>
@@ -85,19 +89,19 @@ export function Offer({
           <ol className="options">
             <li>
               <span className="sub">{offer.changed ? "Now, after your edit" : "Now"}</span>
-              <Value value={offer.now} />
+              <Value value={offer.now} lang={readers ? lang : undefined} />
             </li>
             {offer.options.map((option, index) => (
               <li key={index}>
                 <span className="sub">Option {index + 1}</span>
-                <Value value={option} />
+                <Value value={option} lang={(readers && offer.language) || undefined} />
                 <button type="button" disabled={busy || blocked} onClick={() => pick.mutate(index)}>
                   Use option {index + 1}
                 </button>
               </li>
             ))}
           </ol>
-          <Dropped dropped={offer.dropped} />
+          {offer.options.length < offer.asked && <TooFew offer={offer} />}
         </>
       )}
       {blocked && !gone && <p className="hint">Save or drop your changes to the text first.</p>}
@@ -122,17 +126,24 @@ export function Offer({
   );
 }
 
+/** The fields that only the team reads. They are in English in every text. */
+const FOR_THE_TEAM = ["name", "purpose", "source", "visual_idea"];
+
 /** A text, or an item with its fields. The model wrote it, so it is only ever shown as text. */
-function Value({ value }: { value: unknown }): ReactNode {
+function Value({ value, lang }: { value: unknown; lang: string | undefined }): ReactNode {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return <p className="value">{plain(value)}</p>;
+    return (
+      <p className="value" lang={lang}>
+        {plain(value)}
+      </p>
+    );
   }
   return (
     <dl className="value">
       {Object.entries(value).map(([name, field]) => (
         <div key={name}>
           <dt>{capital(words(name))}</dt>
-          <dd>{plain(field)}</dd>
+          <dd lang={FOR_THE_TEAM.includes(name) ? undefined : lang}>{plain(field)}</dd>
         </div>
       ))}
     </dl>
@@ -148,18 +159,21 @@ function plain(value: unknown): string {
     : JSON.stringify(value);
 }
 
-function Dropped({ dropped }: { dropped: OptionsOffer["dropped"] }) {
-  const { same, limit, banned } = dropped;
+/** Why there are fewer options than asked for. With enough of them, what was left out is no news. */
+function TooFew({ offer }: { offer: OptionsOffer }) {
+  const { same, limit, banned } = offer.dropped;
   const all = same + limit + banned;
-  if (all === 0) return null;
   const reasons = [
-    same > 0 && `${same} ${same === 1 ? "was" : "were"} the same as another text here`,
+    same > 0 && `${same} ${same === 1 ? "was" : "were"} already in the text or the same as another option`,
     limit > 0 && `${limit} broke a limit or a rule of this text`,
-    banned > 0 && `${banned} used a term that the brand never uses`,
+    banned > 0 && `${banned} used words that the brand or the brief rules out`,
   ].filter((reason) => typeof reason === "string");
   return (
     <p className="hint">
-      {count(all, "more option was", "more options were")} left out: {list(reasons)}.
+      You asked for {offer.asked} options and got {offer.options.length}. The model wrote{" "}
+      {all === 0
+        ? "no more."
+        : `${all} more, which ${all === 1 ? "was" : "were"} left out: ${list(reasons)}.`}
     </p>
   );
 }

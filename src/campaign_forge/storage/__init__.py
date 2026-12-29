@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from .activity import ActivityStore
 from .assistant import Answer, AssistantStore
-from .campaigns import CampaignPage, CampaignRow, CampaignStore, Output
+from .audiences import AudienceStore
+from .brand_checks import BrandCheckStore
+from .campaigns import CampaignExtent, CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
 from .deliveries import DeliveryStore
 from .facts import FactStore
@@ -25,6 +27,9 @@ __all__ = [
     "ActivityStore",
     "Answer",
     "AssistantStore",
+    "AudienceStore",
+    "BrandCheckStore",
+    "CampaignExtent",
     "CampaignPage",
     "CampaignRow",
     "CampaignStore",

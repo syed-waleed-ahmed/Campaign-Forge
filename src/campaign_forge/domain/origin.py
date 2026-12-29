@@ -47,7 +47,8 @@ def changed_from(artifact: Artifact, version: ContentVersion) -> Artifact:
 
 def _edited(version: ContentVersion) -> bool:
     """Whether a person changed the words: in this version, at an approval, or in a version
-    that this one was made from. To ask a model for a change is not to edit the text."""
+    that this one was made from. To copy a text, or to ask a model for a change, is not to
+    edit it."""
     by = version.artifact.produced_by
     if by.agent_id == A_PERSON or by.edited_before:
         return True

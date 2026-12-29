@@ -21,6 +21,7 @@ import pytest
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.domain.activity import ActivityKind
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.delivery import Delivery, DeliveryStatus
 from campaign_forge.exceptions import (
@@ -101,7 +102,14 @@ def receiver() -> Iterator[Receiver]:
 class World:
     """A platform with one generated campaign, its approvals, and a clock."""
 
-    def __init__(self, folder: Path, receiver: Receiver, scope: Scope = ME, **values: Any) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        receiver: Receiver,
+        scope: Scope = ME,
+        language: str | None = None,
+        **values: Any,
+    ) -> None:
         self.scope = scope
         self.settings = Settings(  # type: ignore[call-arg]
             _env_file=None,
@@ -128,6 +136,7 @@ class World:
                 goal="Orders",
                 tone="Plain",
                 channels=["email"],
+                language=language,
             ),
         )
         self.platform.campaigns.generate(scope, campaign.id, revision=1)
@@ -219,6 +228,14 @@ def test_the_signature_is_that_of_the_specification() -> None:
     assert signature == "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
 
 
+def test_the_receiver_learns_the_language_of_the_text(tmp_path: Path, receiver: Receiver) -> None:
+    world = World(tmp_path, receiver, language="pt-BR")
+    world.send()
+    world.service.send_next()
+    world.platform.close()
+    assert json.loads(receiver.got[0][1])["data"]["language"] == "pt-BR"
+
+
 def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None:
     delivery = world.send()
     assert (delivery.status, delivery.title) == (WAITING, "Email sequence")
@@ -244,6 +261,7 @@ def test_an_approved_text_is_sent_once(world: World, receiver: Receiver) -> None
         1,
     )
     assert data["simulated"] is True
+    assert data["language"] is None
     assert data["content"]["emails"][0]["subject"] in data["markdown"]
 
     (logged,) = world.log()
@@ -281,12 +299,48 @@ def test_an_approval_for_an_older_brief_sends_nothing(world: World, receiver: Re
     world.now += RETRY_AFTER[0]
     assert world.service.send_next() and len(receiver.got) == 1
     assert (world.log()[0].status, world.log()[0].error[:9]) == (FAILED, "Not sent:")
-    with pytest.raises(ConflictError, match="not approved for the current brief"):
+    with pytest.raises(ConflictError, match="not approved for the campaign as it is now"):
         world.send()
     world.approve()  # it is still right
     receiver.status = 200
     world.service.repeat(ME, world.log()[0].id)
     assert world.service.send_next() and len(receiver.got) == 2
+
+
+def test_an_approval_for_an_older_brand_sends_nothing(world: World, receiver: Receiver) -> None:
+    brand = world.platform.brands.create(ME, BrandProfile(name="EcoSip", voice="Plain")).brand
+    revision = world.platform.campaigns.view(ME, world.ids[0]).campaign.revision
+    world.send()
+    world.platform.campaigns.update(ME, world.ids[0], revision=revision, brand_id=brand.id)
+    assert world.service.send_next() and receiver.got == []
+    assert world.log()[0].error.startswith("Not sent:")
+    world.approve()
+    world.send()
+    assert world.service.send_next() and len(receiver.got) == 1
+    world.platform.brands.ban_term(ME, brand.id, "cheap")
+    with pytest.raises(ConflictError, match="not approved for the campaign as it is now"):
+        world.send()
+
+
+def test_the_archive_stops_no_delivery(world: World, receiver: Receiver) -> None:
+    """It only hides the campaign. To stop a delivery, a person takes the approval back."""
+    world.send()
+    world.platform.manager.set_archived(ME, world.ids[0], True)
+    assert world.service.send_next() and world.service.repeat(ME, world.log()[0].id)
+    assert world.service.send_next() and len(receiver.got) == 2
+
+
+def test_the_copy_of_a_campaign_has_no_deliveries(world: World, receiver: Receiver) -> None:
+    world.send()
+    copy = world.platform.manager.duplicate(ME, world.ids[0], texts=True)
+    assert world.service.page(ME, limit=5, campaign_id=copy.id) == ([], None)
+    assert len(world.log()) == 1
+
+
+def test_a_deleted_campaign_takes_its_deliveries_along(world: World, receiver: Receiver) -> None:
+    world.send()
+    world.platform.manager.delete(ME, world.ids[0])
+    assert world.log() == [] and not world.service.send_next() and receiver.got == []
 
 
 # --------------------------------------------------------------------------- #
@@ -456,7 +510,7 @@ def test_sending_at_approval_is_off_unless_it_is_turned_on(
 
     world.take_back()
     monkeypatch.setattr(DeliveryStore, "add", full)
-    assert world.approve() > world.approved_at
+    assert world.approve() >= world.approved_at  # the clock of Windows moves in steps of 16 ms
     assert "could not be queued" in caplog.text
 
 

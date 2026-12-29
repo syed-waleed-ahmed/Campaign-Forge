@@ -97,6 +97,17 @@ def test_the_check_is_advice_and_knows_the_documents() -> None:
     assert "properties_given" not in {r.name for r in check_artifact(_emails())}
 
 
+def test_the_check_does_not_pass_a_text_in_another_language() -> None:
+    def given(body: str) -> list[bool]:
+        data = json.loads(json.dumps(offline_answer("email_marketing")))
+        data["emails"][0]["body"] = body
+        emails = artifact(EMAIL_KIND, data).model_copy(update={"language": "it"})
+        return [r.passed for r in check_artifact(emails, BRIEF) if r.name == "properties_given"]
+
+    assert given("La borraccia \u00e8 100% acciaio.") == []
+    assert given("La borraccia \u00e8 BPA-free.") == [False]
+
+
 @pytest.mark.parametrize("document", ["", "The lid is leak-proof."])
 def test_the_critic_is_told_what_was_found(document: str) -> None:
     ctx, fake = run_context(offline_responder)

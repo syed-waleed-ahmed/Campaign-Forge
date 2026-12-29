@@ -43,7 +43,7 @@ class FactStore:
     ) -> Fact:
         """Add a fact. ``replaces`` is a value that the texts may still have."""
         draft = self._clean(draft)
-        fact_id = f"fct-{uuid.uuid4().hex[:12]}"
+        fact_id = _new_id()
         moment = now()
         former = [] if replaces in (None, draft.value) else [self._database.clean(replaces)]
         with self._database.write() as conn:
@@ -204,3 +204,29 @@ def _fact(row: sqlite3.Row) -> Fact:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )
+
+
+def copy_facts(conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_id: str) -> None:
+    """Give the copy of a campaign the same facts, each as a new one."""
+    moment = now()
+    for row in conn.execute(
+        "SELECT * FROM facts WHERE campaign_id = ? AND org_id = ? AND user_id = ? "
+        "ORDER BY created_at, rowid",
+        (campaign_id, *owner(scope)),
+    ).fetchall():
+        fresh = {
+            "id": _new_id(),
+            "campaign_id": copy_id,
+            "revision": 1,
+            "created_at": moment,
+            "updated_at": moment,
+        }
+        values = {**dict(row), **fresh}
+        conn.execute(
+            f"INSERT INTO facts ({', '.join(values)}) VALUES ({', '.join('?' for _ in values)})",
+            tuple(values.values()),
+        )
+
+
+def _new_id() -> str:
+    return f"fct-{uuid.uuid4().hex[:12]}"

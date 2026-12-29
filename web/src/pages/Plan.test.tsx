@@ -7,6 +7,7 @@ import type { Campaign, ContentSummary, Plan, PlanStep, Run } from "../api/clien
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
 import { moment } from "../lib/text";
+import { NO_OPTIONS } from "../test-content";
 
 const NOW = "2026-07-01T10:00:00Z";
 const FIRST_RUN = { id: "run-1", started_at: "2026-06-30T08:00:00Z" };
@@ -28,6 +29,7 @@ const text = (name: string, title: string): ContentSummary => ({
   version: 1,
   origin: "generated",
   outdated: false,
+  outdated_by: [],
   review: null,
   simulated: false,
   updated_at: NOW,
@@ -63,14 +65,19 @@ const CAMPAIGN: Campaign = {
     goal: "Orders",
     tone: "Plain",
     channels: ["email"],
+    ...NO_OPTIONS,
   },
   missing: [],
   skip_steps: [],
+  brand: null,
+  audience: null,
   dates: { start: null, end: null },
+  duration_problem: null,
   run: RUN,
   content: [text("copy", "Core copy"), text("email", "Email sequence")],
   created_at: NOW,
   updated_at: NOW,
+  archived_at: null,
 };
 const planned = (name: string, title: string, change: "written" | "kept" | "returns") => ({
   name,
@@ -202,7 +209,7 @@ it("has nothing to approve when every text fits, until another choice is made", 
   expect(screen.getByText(/^14 if no text needs/)).toBeTruthy();
   await user.selectOptions(choice, "Email sequence again");
   await screen.findByRole("button", { name: "Approve and generate (1 call)" });
-  await user.selectOptions(choice, "Only what no longer fits the brief");
+  await user.selectOptions(choice, "Only what is out of date");
   await screen.findByText("Nothing to write");
 });
 
@@ -214,7 +221,7 @@ it("brings back texts of an earlier brief without a model call", async () => {
   open("plan");
   await screen.findByRole("button", { name: "Approve and bring back" });
   expect(screen.getByText("Brings back").nextSibling?.textContent).toBe(
-    "Core copy. An earlier version fits the brief again.",
+    "Core copy. An earlier version is right again.",
   );
 });
 
@@ -222,7 +229,7 @@ it("says so when only the report is behind", async () => {
   const deliverables = [planned("copy", "Core copy", "kept")];
   answers["GET /campaigns/cmp-1/plan"] = [200, { ...PLAN, expected_calls: 1, deliverables }];
   open("plan");
-  await screen.findByText(/^Every text fits the brief. This run only brings/);
+  await screen.findByText(/^Every text is up to date. This run only renews/);
   expect(screen.getByRole("button", { name: "Approve and generate (1 call)" })).toBeTruthy();
 });
 

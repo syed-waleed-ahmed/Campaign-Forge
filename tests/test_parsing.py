@@ -34,6 +34,11 @@ def test_non_object_json_rejected() -> None:
         parse_json_object("[1, 2, 3]")
 
 
+def test_half_of_an_emoji_does_not_stop_the_answer() -> None:
+    raw = r'{"a": "sun \ud83d", "b\ude00": ["\ud83d\ude00"]}'
+    assert parse_json_object(raw) == {"a": "sun ?", "b?": ["\U0001f600"]}
+
+
 def test_no_json_rejected() -> None:
     with pytest.raises(ValueError):
         parse_json_object("no json here at all")

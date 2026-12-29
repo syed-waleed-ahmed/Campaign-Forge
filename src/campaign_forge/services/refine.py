@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from ..agents.library.options import WRITERS, OptionWriterAgent
 from ..agents.library.refine import as_json
 from ..agents.parts import PartEdit, part_at, parts_of, without_computed
-from ..agents.schemas import BRIEF_KIND, CORE_COPY_KIND
+from ..agents.schemas import BRAND_KIND, BRIEF_KIND, CORE_COPY_KIND
 from ..core.agent import AgentSpec
 from ..core.budget import BudgetLimits
 from ..domain.artifacts import Artifact, ProducedBy
@@ -47,6 +47,7 @@ from ..orchestration.definition import StepDefinition, WorkflowDefinition
 from ..orchestration.edits import edited_artifact
 from ..orchestration.state import RunRecord, RunStatus
 from ..storage import CampaignStore, OptionStore
+from .brands import check_brand, digests_of
 from .campaigns import CampaignService, CampaignView, Content
 from .compare import Difference, compare, pairs
 from .runs import RunService
@@ -68,6 +69,10 @@ _STEPWISE = (
 _NO_RECORD = (
     "The run that wrote this text cannot be read any more, so its writer does not know what "
     "the text is based on. Edit the text, or generate it again."
+)
+_COPIED = (
+    "This text is a copy from another campaign, so its writer does not know what the text is "
+    "based on. Edit the text, or generate it again."
 )
 _TOO_LONG = "The whole text is too long for one answer. Choose one part of it."
 
@@ -320,22 +325,26 @@ class RefineService:
             view.campaign,
             definition,
             inputs,
+            brands=digests_of(view.brand),
             after=view.run,
             change_of=item_id,
         )
 
     def _writer(self, scope: Scope, view: CampaignView, content: Content) -> _Writer:
-        """Who wrote the text and from what, with the brief and the core copy as they are now.
+        """Who wrote the text and from what, with the brief, the brand and the core copy as they
+        are now.
 
         Raises:
-            ConflictError: if the text cannot be changed by a request.
+            ConflictError: if the text cannot be changed by a request, or the brand of the
+                campaign was deleted.
             IncompleteBriefError: if the brief has gaps.
         """
         if content.item.kind not in WRITERS:
             raise ConflictError(_STEPWISE)
         found = self._written_from(scope, content)
         if found is None:
-            raise ConflictError(_NO_RECORD)
+            written_here = any(v.run_id for v in self._store.versions(scope, content.item))
+            raise ConflictError(_NO_RECORD if written_here else _COPIED)
         agent, inputs = found
         registry = self._runs.engine.registry
         if agent not in registry:
@@ -346,12 +355,12 @@ class RefineService:
             raise ConflictError(_STEPWISE)
         if missing := view.campaign.brief.missing():
             raise IncompleteBriefError(missing)
-        kept = {
-            name: value
-            for name, value in inputs.items()
-            if name in known - {REVIEW_FEEDBACK_INPUT, PREVIOUS_DRAFT_INPUT, CHANGE_INPUT}
-        }
+        check_brand(view.campaign, view.brand)
+        old = {REVIEW_FEEDBACK_INPUT, PREVIOUS_DRAFT_INPUT, CHANGE_INPUT, "brand"}
+        kept = {name: value for name, value in inputs.items() if name in known - old}
         kept["brief"] = _from_user(BRIEF_KIND, view.campaign.brief.brief())
+        if view.brand is not None and "brand" in known:
+            kept["brand"] = _from_user(BRAND_KIND, view.brand.profile)
         if "copy" in kept:
             for other in view.content:
                 if other.item.kind == CORE_COPY_KIND:
@@ -552,7 +561,10 @@ def _with_option(
         changed = edited_artifact(newest.artifact, value.model_dump(mode="json"))
     if changed is newest.artifact:
         return changed
-    return changed.model_copy(update={"produced_by": offer.artifact.produced_by})
+    language = changed.language if offer.part else offer.artifact.language
+    return changed.model_copy(
+        update={"produced_by": offer.artifact.produced_by, "language": language}
+    )
 
 
 def _content(view: CampaignView, item_id: str) -> Content:

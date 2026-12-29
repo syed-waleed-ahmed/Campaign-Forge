@@ -13,10 +13,13 @@ from ..agents.schemas import BRIEF_KIND
 from ..domain.refine import asked_change
 from ..memory.base import MAX_DOCUMENT_CHARS, MemoryDocument, MemoryKind, MemoryStore
 from ..models import CampaignBrief
+from .brand_tasks import BRAND_CHECK_ID, BRAND_DRAFT_ID
 from .state import RunRecord, RunStatus
 
 HISTORY_KIND: MemoryKind = "campaign"
 _MAX_OUTPUT_CHARS = 1500
+#: Work on a brand or on finished texts. It makes no campaign, so the history leaves it out.
+_NO_CAMPAIGN = frozenset({BRAND_CHECK_ID, BRAND_DRAFT_ID})
 
 
 def history_document(record: RunRecord) -> tuple[str, str, dict[str, str | int | None]]:
@@ -48,7 +51,7 @@ def remember_run(memory: MemoryStore, record: RunRecord) -> MemoryDocument | Non
     neither is a run that only worked on one text of a campaign (ADR-061)."""
     if record.status is not RunStatus.COMPLETED:
         return None
-    if asked_change(record.inputs):
+    if record.definition.id in _NO_CAMPAIGN or asked_change(record.inputs):
         return None
     title, text, metadata = history_document(record)
     return memory.add_document(

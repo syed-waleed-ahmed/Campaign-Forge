@@ -7,11 +7,13 @@
    of ``subprocess``, ``pickle`` or ``marshal`` (docs/SECURITY.md, T10).
 3. Python files are ASCII only (CONTRIBUTING.md), so an invisible or look-alike
    character cannot hide in them.
+4. Every decision in docs/DECISIONS.md is in the index at its top, and the other way round.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -222,3 +224,11 @@ def test_the_api_holds_no_business_logic() -> None:
             if not allowed:
                 problems.append(f"{importer} imports {target}")
     assert problems == []
+
+
+def test_every_decision_is_in_the_index() -> None:
+    """A merge of two branches that each add a decision can lose a row without a conflict."""
+    text = (REPO_ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
+    index = re.findall(r"^\| (\d{3}) \|", text, re.MULTILINE)
+    decisions = re.findall(r"^## ADR-(\d{3}) ", text, re.MULTILINE)
+    assert index == decisions == sorted(set(decisions))

@@ -7,16 +7,19 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...domain.brief import duration_problem
 from ...domain.campaign import (
+    AudienceUse,
     BriefDraft,
     CampaignDates,
     CampaignName,
     CampaignStatus,
     ContentVersion,
     ReviewStatus,
+    Setting,
     VersionOrigin,
 )
-from ...domain.notes import NoteSource
+from ...domain.notes import NoteSource, RuleState
 from ...domain.refine import OptionRequest, TextChange
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
 from ...services.campaigns import (
@@ -31,7 +34,7 @@ from ...services.campaigns import (
     TextCheck,
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
-from ...services.limits import text_limits
+from ...services.limits import limits_of
 
 RunStatusName = Literal[
     "starting",
@@ -58,6 +61,11 @@ class CampaignCreate(_Request):
     name: CampaignName
     workflow: str = Field(default=DEFAULT_CAMPAIGN, description="A type from /campaign-types.")
     brief: BriefDraft = Field(default=BriefDraft(), description="May have gaps until you generate.")
+    brand_id: str | None = Field(default=None, description="The brand that the texts follow.")
+    audience: AudienceUse | None = Field(
+        default=None,
+        description="The saved audience whose `brief_text` you put into the brief.",
+    )
 
 
 class CampaignUpdate(_Request):
@@ -70,6 +78,8 @@ class CampaignUpdate(_Request):
     skip_steps: list[str] | None = Field(
         default=None, max_length=50, description="Optional steps that the run leaves out."
     )
+    brand_id: str | None = Field(default=None, description="`null` takes the brand away.")
+    audience: AudienceUse | None = Field(default=None, description="`null` takes it away.")
     dates: CampaignDates | None = Field(
         default=None, description="Both days. One that is left out is cleared."
     )
@@ -124,18 +134,26 @@ class CampaignTypeInfo(BaseModel):
     name: str
     description: str
     deliverables: list[DeliverableInfo]
+    takes_brand: bool = Field(description="Whether its texts can follow a brand.")
+    brief_options: list[str] = Field(
+        description="The optional fields of the brief that this type uses. Others change nothing."
+    )
 
 
 class CampaignSummary(BaseModel):
     id: str
     name: str
+    product: str = Field(description="From the brief. Empty until it is filled in.")
     workflow: str
     status: CampaignStatus
     run_status: RunStatusName | None
     items: int
-    outdated: int = Field(description="Items that depend on something the brief has changed.")
+    outdated: int = Field(
+        description="Items that depend on something that has changed in the brief or the brand."
+    )
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None
 
 
 class CampaignList(BaseModel):
@@ -193,13 +211,19 @@ class ContentSummary(BaseModel):
     version: int
     origin: VersionOrigin
     outdated: bool = Field(
-        description="The brief changed since it was written, and since it was approved."
+        description="What it was written from has changed since, and since it was approved."
     )
+    outdated_by: list[Setting] = Field(description="What has changed. Empty: not outdated.")
     review: ReviewStatus | None = Field(
         description="Of the newest version. Empty: nobody publishes this, so it needs no approval."
     )
     simulated: bool
     updated_at: datetime
+
+
+class CampaignBrand(BaseModel):
+    id: str
+    name: str | None = Field(description="Empty if the brand was deleted. Then choose another.")
 
 
 class CampaignDetail(BaseModel):
@@ -211,11 +235,20 @@ class CampaignDetail(BaseModel):
     brief: BriefDraft
     missing: list[str] = Field(description="Fields the brief needs before you can generate.")
     skip_steps: list[str]
+    brand: CampaignBrand | None
+    audience: AudienceUse | None = Field(
+        description="The saved audience that the brief started from, and in which revision."
+    )
     dates: CampaignDates
+    duration_problem: str | None = Field(
+        description="Why the dates and `duration_weeks` of the brief differ by a week or more. "
+        "It is advice: nothing is changed or refused."
+    )
     run: RunInfo | None
     content: list[ContentSummary]
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None
 
 
 class PlanStep(BaseModel):
@@ -230,7 +263,7 @@ class PlanStep(BaseModel):
 
 class PlannedTextInfo(DeliverableInfo):
     change: Literal["written", "kept", "returns"] = Field(
-        description="`returns`: an older version fits the brief again and becomes the newest."
+        description="`returns`: an older version is right again and becomes the newest."
     )
     edited: bool = Field(description="The newest version is a person's. It is never deleted.")
 
@@ -241,7 +274,7 @@ class PlanInfo(BaseModel):
     deliverables: list[PlannedTextInfo]
     expected_calls: int = Field(description="Model calls if no text needs a revision.")
     all_calls: int = Field(description="The same if nothing is taken over from earlier runs.")
-    up_to_date: bool = Field(description="Every text fits the brief. Generating gets 409.")
+    up_to_date: bool = Field(description="There is nothing to write. Generating gets 409.")
     max_calls: int = Field(description="The run pauses here.")
     max_tokens: int
     provider: str
@@ -311,10 +344,12 @@ class ProblemInfo(BaseModel):
 
 class NoteInfo(BaseModel):
     source: NoteSource = Field(
-        description="Which check wrote it. `claim`: a risky phrase. `figure`: a figure that "
-        "neither the brief nor the fact sheet has. `old_value`: a fact has a newer value. "
-        '`property`: an absolute property, such as "leak-proof", that neither the brief nor '
-        "the fact sheet has. `placeholder`: a gap that nobody filled in."
+        description="Which check wrote it. `claim`: a risky phrase. `exclusion`: words that the "
+        "brief excludes. `language`: a field in another language than the brief asked for. "
+        "`figure`: a figure that neither the brief nor the fact sheet has. `old_value`: a fact "
+        'has a newer value. `property`: an absolute property, such as "leak-proof", that neither '
+        "the brief nor the fact sheet has. `placeholder`: a gap that nobody filled in. "
+        "`brand`: a banned term."
     )
     path: str = Field(description="The field in `data`, e.g. `emails.1.body`.")
     quote: str = Field(description="The words it is about, as they are in the field.")
@@ -330,6 +365,25 @@ class AcceptedInfo(BaseModel):
     everywhere: bool = Field(description="In every text of the campaign: a merge field.")
 
 
+class WordRulesInfo(BaseModel):
+    """The word rules that read this text for risky phrases."""
+
+    language: str = Field(description="A language tag, e.g. `it`.")
+    name: str
+    state: RuleState = Field(
+        description="`on`: they ran. `off`: they are written, but nobody who speaks the language "
+        "has read them yet. `none`: there are none for this language."
+    )
+    message: str = Field(description="What the notes do not say. Empty when they are complete.")
+
+
+class KeyMessageInfo(BaseModel):
+    text: str
+    places: list[str] = Field(
+        description="The fields in `data` that have it word for word. Empty: not found like this."
+    )
+
+
 class ContentDetail(BaseModel):
     id: str
     name: str
@@ -337,6 +391,7 @@ class ContentDetail(BaseModel):
     kind: str
     newest_version: int
     outdated: bool
+    outdated_by: list[Setting] = Field(description="What has changed. Empty: not outdated.")
     review: ReviewStatus | None = Field(description="Of this version. Empty: needs no approval.")
     approved_at: datetime | None
     version: VersionInfo
@@ -346,6 +401,11 @@ class ContentDetail(BaseModel):
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
+    language: str | None = Field(
+        description="The language that the brief asked for. Empty when it named none."
+    )
+    word_rules: WordRulesInfo
+    key_messages: list[KeyMessageInfo]
     accepted: list[AcceptedInfo]
 
 
@@ -353,6 +413,7 @@ class CheckInfo(BaseModel):
     """What code says about a text that is not saved."""
 
     notes: list[NoteInfo]
+    key_messages: list[KeyMessageInfo]
     problems: list[ProblemInfo] = Field(description="Why it could not be saved. Empty: it could.")
 
 
@@ -385,9 +446,8 @@ def campaign_summary(line: CampaignLine) -> CampaignSummary:
     campaign = line.campaign
     return CampaignSummary.model_validate(
         {
-            **campaign.model_dump(
-                include={"id", "name", "workflow", "status", "created_at", "updated_at"}
-            ),
+            **campaign.model_dump(exclude={"brief", "brand_id", "audience"}),
+            "product": campaign.brief.product_name,
             "run_status": line.run_status,
             "items": line.items,
             "outdated": line.outdated,
@@ -455,7 +515,16 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         brief=campaign.brief,
         missing=campaign.brief.missing(),
         skip_steps=list(campaign.skip_steps),
+        brand=CampaignBrand(
+            id=campaign.brand_id, name=view.brand.profile.name if view.brand else None
+        )
+        if campaign.brand_id
+        else None,
+        audience=campaign.audience,
         dates=campaign.dates,
+        duration_problem=duration_problem(
+            campaign.brief.duration_weeks, campaign.dates.start, campaign.dates.end
+        ),
         run=run_info(view.run) if view.run else None,
         content=[
             ContentSummary(
@@ -466,6 +535,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 version=c.version.number,
                 origin=c.version.origin,
                 outdated=c.outdated,
+                outdated_by=list(c.outdated_by),
                 review=c.review_status,
                 simulated=c.version.simulated,
                 updated_at=c.version.created_at,
@@ -474,6 +544,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
         ],
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
+        archived_at=campaign.archived_at,
     )
 
 
@@ -518,13 +589,20 @@ def content_detail(content: Content) -> ContentDetail:
         kind=content.item.kind,
         newest_version=content.newest,
         outdated=content.outdated,
+        outdated_by=list(content.outdated_by),
         review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),
-        limits=LimitsInfo.model_validate(text_limits(content.item.kind), from_attributes=True),
+        limits=LimitsInfo.model_validate(limits_of(artifact), from_attributes=True),
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
+        language=artifact.language,
+        word_rules=WordRulesInfo.model_validate(content.word_rules(), from_attributes=True),
+        key_messages=[
+            KeyMessageInfo.model_validate(message, from_attributes=True)
+            for message in content.key_messages()
+        ],
         accepted=[
             AcceptedInfo(id=note.id, quote=note.quote, everywhere=note.item_id is None)
             for note in content.review.accepted_in(content.item)

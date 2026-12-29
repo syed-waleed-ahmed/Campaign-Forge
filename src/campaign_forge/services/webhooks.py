@@ -54,7 +54,7 @@ class ApprovedText:
 
 
 #: Finds a version of a text by the ids of its campaign and itself. ``None``: not approved, or
-#: the brief has changed since.
+#: the brief or the brand has changed since.
 #: It raises ``NotFoundError`` if the caller has no such text.
 FindApproved = Callable[[Scope, str, str, int], ApprovedText | None]
 
@@ -121,7 +121,8 @@ class WebhookService:
             raise ConflictError(self._problem or "No webhook is set up on this server.")
         if text is None:
             raise ConflictError(
-                f"Version {version} is not approved for the current brief. Approve it first."
+                f"Version {version} is not approved for the campaign as it is now. "
+                "Approve it first."
             )
         delivery = self._store.add(
             scope,
@@ -250,7 +251,7 @@ class WebhookService:
             logger.exception("Webhook delivery %s could not be read.", delivery.id)
             return Answer(error="The text could not be read.", temporary=True)
         if text is None:
-            return Answer(error="Not sent: it is no longer approved for the current brief.")
+            return Answer(error="Not sent: it is no longer approved for the campaign as it is.")
         return webhook.send(delivery.id, int(now.timestamp()), _message(text))
 
 
@@ -267,6 +268,7 @@ def _message(text: ApprovedText) -> bytes:
             "kind": item.kind,
             "title": text.content.title,
             "version": version.number,
+            "language": version.artifact.language,
             "simulated": version.simulated,  # the offline demo wrote it: never publish it
             "content": version.artifact.data,
             "markdown": artifact_markdown(version.artifact),

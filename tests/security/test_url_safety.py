@@ -12,6 +12,7 @@ import pytest
 
 from campaign_forge.exceptions import ToolError
 from campaign_forge.security.url_safety import UnsafeURLError, check_url
+from campaign_forge.tools import fetch
 from campaign_forge.tools.fetch import SafeFetcher
 from campaign_forge.tools.html_text import html_to_text
 from campaign_forge.tools.pinned import PinnedTransport
@@ -195,6 +196,39 @@ def test_html_to_text_handles_structure() -> None:
     assert title == "T"
     assert text.splitlines() == ["one", "", "two"] or ("one" in text and "two" in text)
     assert ".a{}" not in text and "f" not in text.split()
+
+
+def test_a_body_that_never_ends_is_given_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    def drip(request: httpx.Request) -> httpx.Response:
+        return _html("a\n" * 10)
+
+    monkeypatch.setattr(fetch, "MAX_BODY_SECONDS", 0.0)
+    with pytest.raises(ToolError, match="takes too long"):
+        _fetcher(drip, respect_robots=False).get("https://site.test/")
+    with pytest.raises(ToolError, match="robots.txt disallows"):  # unreadable rules: no fetching
+        _fetcher(drip).get("https://site.test/")
+
+
+def test_only_the_start_of_a_huge_robots_txt_is_read() -> None:
+    sent = 0
+
+    def endless() -> Iterator[bytes]:
+        nonlocal sent
+        yield b"User-agent: *\nDisallow: /private\n"
+        while True:
+            sent += 1
+            yield b"# more\n" * 10_000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, content=endless())
+        return _html("<p>open</p>")
+
+    fetcher = _fetcher(handler)
+    assert fetcher.get("https://site.test/open")[2] == "<p>open</p>"
+    assert sent < 10
+    with pytest.raises(ToolError, match="robots.txt disallows"):
+        fetcher.get("https://site.test/private")
 
 
 # --------------------------------------------------------------------------- #

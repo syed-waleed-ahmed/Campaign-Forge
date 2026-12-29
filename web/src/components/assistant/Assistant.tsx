@@ -36,8 +36,9 @@ export function Assistant({
   onQuestion: (question: string) => void;
   onClose: () => void;
 }) {
-  // The text on the page, so that "this text" means something.
-  const itemId = useMatch("/campaigns/:id/content/:itemId")?.params.itemId ?? null;
+  // The text on the page, so that "this text" means something. The brand check is no text.
+  const open = useMatch("/campaigns/:id/content/:page")?.params.page;
+  const itemId = campaign.content.find((item) => item.id === open)?.id ?? null;
   const client = useQueryClient();
   const talk = useAssistant(campaign.id);
   const [clearing, setClearing] = useState(false);

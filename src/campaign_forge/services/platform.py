@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from ..config import Settings
 from ..core.agent import AgentSpec
 from ..domain.scope import Scope
+from ..evaluation.offline import OfflinePages
 from ..exceptions import (
     CampaignForgeError,
     ConfigurationError,
@@ -33,6 +34,8 @@ from ..orchestration.templates import BUILTIN_TEMPLATES
 from ..providers.profiles import BUILTIN_PROFILES
 from ..storage import (
     AssistantStore,
+    AudienceStore,
+    BrandCheckStore,
     CampaignStore,
     Database,
     DeliveryStore,
@@ -43,8 +46,12 @@ from ..storage import (
     WorkflowStore,
 )
 from ..storage.run_links import RunLinks
+from ..tools.fetch import PageReader, SafeFetcher
 from .assistant import AssistantService
-from .brand_link import StoredBrands
+from .audiences import AudienceService
+from .brand_check import BrandChecker
+from .brand_draft import BrandDrafter
+from .brands import BrandService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
 from .facts import FactService
@@ -52,6 +59,7 @@ from .installation import Installation
 from .launch import LaunchService
 from .learning import LearningService
 from .locks import RunLocks
+from .manage import CampaignManager
 from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
@@ -118,6 +126,7 @@ class Platform:
         engine: WorkflowEngine | None = None,
         memory: MemoryStore | None = None,
         background: bool = True,
+        pages: PageReader | None = None,
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -141,19 +150,24 @@ class Platform:
             locks=locks,
         )
         self.workflows = WorkflowCatalog(self.engine.registry, WorkflowStore(self._database))
-        campaigns = self._campaign_store = CampaignStore(self._database)
+        store = self._campaign_store = CampaignStore(self._database)
         self.reviews = ReviewService(self._database)
-        self.campaigns = CampaignService(campaigns, self.runs, self.reviews)
+        self.campaigns = CampaignService(store, self.runs, self.reviews)
         self.facts = FactService(self.campaigns, self.reviews)
         self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
         self.launch = LaunchService(
-            self.campaigns, campaigns, self.reviews, on_approval=self.webhooks.approved
+            self.campaigns, store, self.reviews, on_approval=self.webhooks.approved
         )
-        self.results = ResultsService(PerformanceStore(self._database), campaigns)
+        self.results = ResultsService(PerformanceStore(self._database), store)
         self.publishing = PublishingService(self.campaigns, self.results)
-        self.refine = RefineService(
-            self.campaigns, campaigns, OptionStore(self._database), self.runs
-        )
+        self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
+        self.brands = BrandService(memory, store)
+        # The offline demo reads no page: it needs no network, and nothing leaves the server.
+        pages = pages or (OfflinePages() if self.simulated else SafeFetcher())
+        self.brand_drafts = BrandDrafter(self.runs, pages)
+        self.brand_checks = BrandChecker(BrandCheckStore(self._database), self.campaigns, self.runs)
+        self.manager = CampaignManager(store, self.campaigns, self.runs)
+        self.refine = RefineService(self.campaigns, store, OptionStore(self._database), self.runs)
         self.assistant = AssistantService(
             self.campaigns,
             self.facts,
@@ -174,13 +188,14 @@ class Platform:
         self.learning = LearningService(
             LearningStore(self._database),
             self.engine.registry,
-            StoredBrands(memory),
+            self.brands,
+            store,
             simulated=lambda: self.simulated,
         )
         self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
-        self.strategy = StrategyService(self.campaigns, self.runs, campaigns)
+        self.strategy = StrategyService(self.campaigns, self.runs, store)
         self.installation = Installation(
             settings, self.engine.router, self.engine.registry, self.assistant.runs.engine.registry
         )
@@ -192,7 +207,8 @@ class Platform:
     def _approved_text(
         self, scope: Scope, campaign_id: str, item_id: str, version: int
     ) -> ApprovedText | None:
-        """A version that a person approved for the brief as it is now, for the webhook."""
+        """A version that a person approved for the brief and the brand as they are now, for the
+        webhook."""
         text = self.campaigns.content(scope, campaign_id, item_id, version)
         if text.approval is None or text.outdated:
             return None

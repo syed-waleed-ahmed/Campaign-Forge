@@ -24,6 +24,7 @@ from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOri
 from campaign_forge.domain.facts import Fact, FactDraft, FactKind
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import ConflictError, InvalidEditError
+from campaign_forge.models import MAX_AUDIENCE_LEN
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.campaigns import Content
@@ -337,7 +338,7 @@ def test_a_value_that_does_not_fit_the_brief_changes_nothing(
 ) -> None:
     fact = _price(platform, campaign_id, value="1,350.50 EUR")
     revision = platform.campaigns.view(ME, campaign_id).campaign.revision
-    audience = ("People with 29 EUR " + "x" * 600)[:500]
+    audience = ("People with 29 EUR " + "x" * MAX_AUDIENCE_LEN)[:MAX_AUDIENCE_LEN]
     full = BRIEF.model_copy(update={"target_audience": audience})
     platform.campaigns.update(ME, campaign_id, revision=revision, brief=full)
     with pytest.raises(InvalidEditError) as refused:
@@ -345,7 +346,7 @@ def test_a_value_that_does_not_fit_the_brief_changes_nothing(
             ME, campaign_id, fact.id, revision=2, campaign_revision=revision + 1
         )
     (problem,) = refused.value.fields
-    assert (problem.path, "at most 500" in problem.message) == ("target_audience", True)
+    assert (problem.path, "at most 2000" in problem.message) == ("target_audience", True)
     assert platform.campaigns.view(ME, campaign_id).campaign.brief == full
 
 
@@ -621,10 +622,12 @@ def test_a_draft_is_compared_with_the_fact_sheet_and_the_marks(
         notes = _json(client.post(f"{url}/check", json={"data": data}))["notes"]
         return [(n["source"], n["quote"]) for n in notes if n["path"] == "emails.0.body"]
 
-    assert noted() == [("placeholder", "{name}"), ("old_value", "29 EUR"), ("figure", "40%")]
+    # The price reduction is one question, and where the figure comes from is another.
+    off = [("claim", "40% off"), ("figure", "40%")]
+    assert noted() == [("placeholder", "{name}"), ("old_value", "29 EUR"), *off]
     for quote in ("{name}", "29 EUR"):  # also words that no saved version has
         _json(client.post(f"{url}/accepted", json={"quote": quote}), 201)
-    assert noted() == [("figure", "40%")]
+    assert noted() == off
 
 
 def test_marks_over_http(client: TestClient, platform: Platform, campaign_id: str) -> None:

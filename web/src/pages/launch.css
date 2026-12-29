@@ -17,6 +17,9 @@ main > :is(.dates, .check, .signoff) {
 .dates > button {
   justify-self: start;
 }
+.dates > .hint:empty {
+  margin-top: -0.5rem;
+}
 .rules,
 .rules ul {
   padding: 0;

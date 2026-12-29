@@ -14,6 +14,7 @@ from campaign_forge.agents.library.options import WRITERS
 from campaign_forge.agents.parts import parts_of, without_computed
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft, VersionOrigin
 from campaign_forge.domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from campaign_forge.domain.refine import ProposalState
@@ -81,9 +82,14 @@ def _answer(
 
 
 def _generated(
-    platform: Platform, workflow: str = "email-sequence", brief: BriefDraft = BRIEF
+    platform: Platform,
+    workflow: str = "email-sequence",
+    brief: BriefDraft = BRIEF,
+    brand_id: str | None = None,
 ) -> CampaignView:
-    campaign = platform.campaigns.create(ME, name="Summer", workflow=workflow, brief=brief)
+    campaign = platform.campaigns.create(
+        ME, name="Summer", workflow=workflow, brief=brief, brand_id=brand_id
+    )
     platform.campaigns.generate(ME, campaign.id, revision=1)
     assert platform.runs.wait(30)
     return platform.campaigns.view(ME, campaign.id)
@@ -272,39 +278,57 @@ def test_a_text_whose_run_is_gone_says_so(platform: Platform, tmp_path: Path) ->
         _refine(platform, text)
 
 
-def test_a_banned_term_is_kept_out_by_the_brand_of_the_run(platform: Platform) -> None:
-    """The writer runs with the inputs of the run that wrote the text, the brand among them."""
-    from campaign_forge.domain import BRAND_KIND, Artifact, BrandProfile, ProducedBy
-
-    view = _generated(platform)
+@pytest.mark.parametrize("asked", ["a part", "the whole text", "options"])
+def test_a_change_follows_the_brand_as_it_is_now(platform: Platform, asked: str) -> None:
+    """Not the brand of the run that wrote the text: that one can be old, or gone."""
+    old = BrandProfile(name="Eco", voice="Loud and quick")
+    brand = platform.brands.create(ME, old).brand
+    view = _generated(platform, brand_id=brand.id)
+    calm = BrandProfile(name="Eco", voice="Calm and dry", banned_terms=("cheap",))
+    platform.brands.change(ME, brand.id, calm, base=old.fingerprint())
     text = _text(platform, view)
-    record = platform.runs.record(str(text.version.run_id), scope=ME)
-    assert record is not None
-    brand = Artifact.from_model(
-        BRAND_KIND,
-        BrandProfile(name="Eco", voice="Calm", banned_terms=("cheap",)),
-        produced_by=ProducedBy(agent_id="user"),
-    )
-    record.inputs["brand"] = brand
-    step = record.definition.step("email")
-    definition = record.definition.model_copy(
-        update={
-            "optional_inputs": {**record.definition.optional_inputs, "brand": BRAND_KIND},
-            "steps": tuple(
-                s.model_copy(update={"inputs": {**s.inputs, "brand": "input:brand"}})
-                if s.id == step.id
-                else s
-                for s in record.definition.steps
-            ),
-        }
-    )
-    record.definition = definition
-    platform.engine.store.save(record)
+    data = without_computed(text.version.artifact.data)
     replies = iter(["A cheap subject", "A fair subject"])
-    provider = _answer(platform, lambda _: json.dumps({"item": next(replies)}))
-    _refine(platform, text, "emails.0.subject")
-    assert "never use its banned terms" in provider.requests[0].messages[1].content
-    assert _text(platform, view).version.artifact.data["emails"][0]["subject"] == "A fair subject"
+
+    def answer(_: CompletionRequest) -> str:
+        subject = next(replies)
+        if asked == "options":
+            return json.dumps({"options": [subject]})
+        if asked == "a part":
+            return json.dumps({"item": subject})
+        data["emails"][0]["subject"] = subject
+        return json.dumps(data)
+
+    provider = _answer(platform, answer)
+    if asked == "options":
+        _offer(platform, text, "emails.0.subject", count=2)
+        ((offer,), now) = (_about(platform, text).offers, _text(platform, view))
+        assert offer.options.options.options == ["A fair subject"] and now.newest == 1
+    else:
+        _refine(platform, text, "emails.0.subject" if asked == "a part" else "")
+        now = _text(platform, view)
+        assert now.version.artifact.data["emails"][0]["subject"] == "A fair subject"
+        # One changed email does not make the others follow the new brand.
+        assert now.outdated_by == ("brand",)
+    sent = provider.requests[0].messages[1].content
+    assert "Calm and dry" in sent and "Loud and quick" not in sent
+    assert len(provider.requests) == 2, "the banned term was sent back once"
+
+
+def test_a_change_follows_no_brand_that_the_campaign_gave_up(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BrandProfile(name="Eco", voice="Loud and quick")).brand
+    view = _generated(platform, brand_id=brand.id)
+    platform.brands.delete(ME, brand.id)
+    text = _text(platform, view)
+    provider = _answer(platform)
+    assert "brand of this campaign was deleted" in _about(platform, text).refused
+    with pytest.raises(ConflictError, match="brand of this campaign was deleted"):
+        _refine(platform, text)
+    assert provider.requests == []
+    revision = platform.campaigns.view(ME, view.campaign.id).campaign.revision
+    platform.campaigns.update(ME, view.campaign.id, revision=revision, brand_id=None)
+    _refine(platform, _text(platform, view), "emails.0.subject")
+    assert "Loud and quick" not in provider.requests[0].messages[1].content
 
 
 # --------------------------------------------------------------------------- #

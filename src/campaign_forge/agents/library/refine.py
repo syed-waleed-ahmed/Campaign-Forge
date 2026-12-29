@@ -15,10 +15,11 @@ from typing import Any
 from pydantic import BaseModel, ValidationInfo, model_validator
 
 from ...domain.artifacts import Artifact
+from ...domain.language import language_name
 from ...domain.refine import CHANGE_INPUT, TextChange
 from ...domain.review import PREVIOUS_DRAFT_INPUT
 from ...security.untrusted import frame_untrusted, neutralise_markers
-from ..fields import context_of
+from ..fields import EXCLUSIONS, context_of
 from ..parts import PartEdit, without_computed
 
 #: Added to the prompt version of the writer. Raise it with every change of the words below.
@@ -70,10 +71,28 @@ def change_request(
         return None
     change = inputs[CHANGE_INPUT].as_model(TextChange)
     draft = inputs[PREVIOUS_DRAFT_INPUT]
+    rules = f"{FACTS_RULE}{same_language(inputs)}"
     if not change.part:
-        return ChangeRequest(_whole_text(draft.data, change.instruction), None)
-    edit = PartEdit(kind, draft.data, change.part, tuple(banned))
-    return ChangeRequest(_one_part(edit, change.instruction), edit)
+        return ChangeRequest(f"{_whole_text(draft.data, change.instruction)}{rules}", None)
+    edit = PartEdit(kind, draft.data, change.part, tuple(banned), excluded(inputs))
+    return ChangeRequest(f"{_one_part(edit, change.instruction)}{rules}", edit)
+
+
+def excluded(inputs: Mapping[str, Artifact]) -> tuple[str, ...]:
+    """What the brief rules out. A whole text is held to it by its contract, a part is not."""
+    return tuple(_of_brief(inputs, EXCLUSIONS) or ())
+
+
+def same_language(inputs: Mapping[str, Artifact]) -> str:
+    """The language of the brief once more, for a request that is in another one."""
+    language = _of_brief(inputs, "language")
+    if not language:
+        return ""
+    return f" Write in {language_name(language)}, also if the user writes in another language."
+
+
+def _of_brief(inputs: Mapping[str, Artifact], field: str) -> Any:
+    return inputs["brief"].data.get(field) if "brief" in inputs else None
 
 
 def as_json(value: Any) -> str:
@@ -95,7 +114,6 @@ def _whole_text(data: Mapping[str, Any], instruction: str) -> str:
         f"{frame_untrusted(as_json(data), label=WHOLE_LABEL)}\n\n"
         f"The user asks for this change:\n{neutralise_markers(instruction)}\n\n"
         "Make this change and no other. Copy everything that it does not touch word for word. "
-        f"{FACTS_RULE}"
     )
 
 
@@ -108,7 +126,7 @@ def _one_part(edit: PartEdit, instruction: str) -> str:
         f"{frame_untrusted(as_json(edit.old), label=PART_LABEL)}\n\n"
         f"The user asks for this change to it:\n{neutralise_markers(instruction)}\n\n"
         "Make this change to this part and no other. Copy what it does not touch word for word, "
-        f"and keep the length limits of the task. {FACTS_RULE}"
+        "and keep the length limits of the task. "
     )
 
 

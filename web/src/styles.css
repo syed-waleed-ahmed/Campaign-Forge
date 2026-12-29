@@ -276,6 +276,9 @@ legend {
   max-width: 100%;
   margin-top: 0.25rem;
 }
+.field > select ~ button {
+  margin-top: 0.5rem;
+}
 textarea {
   min-height: 6rem;
   line-height: 1.55;
@@ -336,6 +339,9 @@ dialog {
   border-radius: var(--radius);
 }
 dialog > * + * {
+  margin-top: 0.75rem;
+}
+dialog form > * + * {
   margin-top: 0.75rem;
 }
 dialog::backdrop {
@@ -412,6 +418,16 @@ h2 .tag {
 .loading {
   color: var(--ink-soft);
 }
+/* In index.html: what to do when the app has not started after 5 seconds. */
+.late {
+  visibility: hidden;
+  animation: late 0s 5s forwards;
+}
+@keyframes late {
+  to {
+    visibility: visible;
+  }
+}
 .empty {
   display: grid;
   justify-items: start;
@@ -457,7 +473,6 @@ td a {
 .campaigns .sub {
   display: block;
 }
-.campaigns td:first-child,
 .texts td:first-child {
   width: 50%;
 }
@@ -693,7 +708,7 @@ ins {
   main {
     padding-inline: 1rem;
   }
-  .campaigns :is(th, td):nth-child(n + 3),
+  .campaigns :is(th, td):nth-child(3),
   .texts :is(th, td):nth-child(3),
   .plan :is(th, td):nth-child(2) {
     display: none;

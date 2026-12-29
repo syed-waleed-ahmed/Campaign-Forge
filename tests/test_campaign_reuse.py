@@ -10,7 +10,9 @@ from typing import Any
 import pytest
 
 from campaign_forge.config import AgentRoute, Settings
-from campaign_forge.domain.campaign import BriefDraft, VersionOrigin
+from campaign_forge.domain.brand import BrandProfile, Disclaimer
+from campaign_forge.domain.brief import Budget, Objective
+from campaign_forge.domain.campaign import BriefDraft, Setting, VersionOrigin
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
     ConfigurationError,
@@ -19,6 +21,7 @@ from campaign_forge.exceptions import (
     RateLimitedError,
 )
 from campaign_forge.orchestration import RunRecord
+from campaign_forge.orchestration.templates import get_template
 from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
 from campaign_forge.services.campaigns import CampaignPlan, CampaignView, Content
@@ -29,6 +32,8 @@ from .test_reuse import AFTER_CHANNELS, OLD_RUN
 
 CALM = BRIEF.model_copy(update={"tone": "calm"})
 OTHER_CHANNELS = BRIEF.model_copy(update={"channels": ["linkedin", "email"]})
+BRAND = BrandProfile(name="EcoSip", voice="Plain, warm and practical.", guidelines=["Be brief"])
+LOUD = BRAND.model_copy(update={"voice": "Loud."})
 
 
 @pytest.fixture
@@ -100,6 +105,12 @@ CHANGES: dict[str, Any] = {
     "goal": "get newsletter sign-ups",
     "tone": "calm",
     "channels": ["linkedin", "email"],
+    "objective": Objective.LEADS,
+    "budget": Budget(amount=5000, currency="EUR"),
+    "duration_weeks": 3,
+    "key_messages": ["Made in Turin"],
+    "exclusions": ["cheap"],
+    "language": "it",
 }
 
 
@@ -385,6 +396,121 @@ def test_a_simulated_record_without_calls_is_still_simulated(platform: Platform,
     _change(platform, full, BRIEF)
     record = _record(_generate(platform, full))
     assert record.llm_calls == 0 and is_simulated(record)
+
+
+# --------------------------------------------------------------------------- #
+# The brand
+# --------------------------------------------------------------------------- #
+def _follow(platform: Platform, campaign_id: str, brand: BrandProfile | None) -> None:
+    """Give the campaign this brand: the one it has gets the new content."""
+    campaigns, brands = platform.campaigns, platform.brands
+    now = campaigns.view(ME, campaign_id)
+    if brand is None or now.brand is None:
+        brand_id = None if brand is None else brands.create(ME, brand).brand.id
+        revision = now.campaign.revision
+        campaigns.update(ME, campaign_id, revision=revision, brand_id=brand_id)
+    else:
+        base = now.brand.profile.fingerprint()
+        brands.change(ME, now.brand.id, brand, base=base)
+
+
+def _behind(view: CampaignView) -> dict[str, tuple[Setting, ...]]:
+    return {c.item.name: c.outdated_by for c in view.content if c.outdated}
+
+
+@pytest.mark.parametrize(
+    "tone, brand, by",
+    [
+        (False, False, ()),
+        (True, False, ("brief",)),
+        (False, True, ("brand",)),
+        (True, True, ("brief", "brand")),
+    ],
+)
+def test_a_text_is_behind_when_a_new_run_writes_it_again(
+    platform: Platform, tone: bool, brand: bool, by: tuple[Setting, ...]
+) -> None:
+    campaign_id = _new(platform, workflow="full-campaign")
+    _follow(platform, campaign_id, BRAND)
+    _generate(platform, campaign_id)
+    if tone:
+        _change(platform, campaign_id, CALM)
+    if brand:
+        _follow(platform, campaign_id, LOUD)
+    # The marketing plan reads neither of the two.
+    written = {"copy", "ads", "social", "email", "visuals"} if by else set()
+    plan = platform.campaigns.plan(ME, campaign_id)
+    view = platform.campaigns.view(ME, campaign_id)
+    assert {n for n, change in _texts(plan).items() if change == "written"} == written
+    assert _behind(view) == dict.fromkeys(written, by)
+    ((line,), _) = platform.campaigns.page(ME, limit=5)
+    assert line.outdated == len(written)
+    waiting = [(entry.reason, entry.outdated) for entry in platform.manager.attention(ME)]
+    assert waiting == ([("outdated", 5)] if by else [])
+    assert plan.up_to_date is not bool(by)
+    if by:
+        view = _generate(platform, campaign_id, expected_calls=plan.expected_calls)
+        assert _calls(view) == plan.expected_calls
+        assert _behind(view) == {} and platform.campaigns.plan(ME, campaign_id).up_to_date
+
+
+def test_a_changed_brand_repeats_the_steps_that_read_it_and_what_follows(
+    platform: Platform,
+) -> None:
+    for kind in platform.campaigns.types():
+        if not kind.takes_brand:
+            continue
+        definition = get_template(kind.id)
+        readers = {s.id for s in definition.steps if "input:brand" in s.inputs.values()}
+        campaign_id = _new(platform, workflow=kind.id)
+        _follow(platform, campaign_id, BRAND.model_copy(update={"name": kind.name}))
+        _generate(platform, campaign_id)
+        for brand in (LOUD.model_copy(update={"name": kind.name}), None):
+            _follow(platform, campaign_id, brand)
+            plan = platform.campaigns.plan(ME, campaign_id)
+            again = readers | definition.descendants(readers)
+            if brand is None:
+                again -= {"brand_check"}  # it is there for a brand only
+            assert _steps(plan) == again, (kind.id, brand)
+            changed = {n for n, change in _texts(plan).items() if change == "written"}
+            assert _behind(platform.campaigns.view(ME, campaign_id)).keys() == changed
+            _generate(platform, campaign_id, expected_calls=plan.expected_calls)
+
+
+def test_going_back_to_an_earlier_brand_brings_its_texts_back(platform: Platform) -> None:
+    campaign_id = _new(platform, workflow="full-campaign")
+    _follow(platform, campaign_id, BRAND)
+    first = _versions(_generate(platform, campaign_id))
+    _follow(platform, campaign_id, LOUD)
+    _generate(platform, campaign_id)
+    _follow(platform, campaign_id, BRAND)
+    plan = platform.campaigns.plan(ME, campaign_id)
+    assert (plan.expected_calls, plan.up_to_date) == (0, False)
+    assert {n for n, change in _texts(plan).items() if change == "returns"} == set(first) - {"plan"}
+    view = _generate(platform, campaign_id)
+    assert _calls(view) == 0 and _behind(view) == {}
+
+
+def test_the_plan_counts_without_the_words_of_the_brand_but_the_run_has_them(
+    platform: Platform,
+) -> None:
+    """The demo does not know the words. A repair of its text would be counted in the plan."""
+    campaign_id = _new(platform)
+    _follow(platform, campaign_id, BRAND)
+    before = platform.campaigns.plan(ME, campaign_id)
+    strict = BRAND.model_copy(
+        update={
+            "banned_terms": ["EcoSip"],
+            "disclaimers": [Disclaimer(text="Keep it out of the dishwasher.")],
+        }
+    )
+    _follow(platform, campaign_id, strict)
+    plan = platform.campaigns.plan(ME, campaign_id)
+    assert (plan.expected_calls, plan.all_calls) == (before.expected_calls, before.all_calls)
+    assert all(step.status == "runs" for step in plan.steps)
+    view = _generate(platform, campaign_id, expected_calls=plan.expected_calls)
+    record = view.run.record if view.run else None
+    assert record is not None and record.inputs["brand"].as_model(BrandProfile) == strict
 
 
 # --------------------------------------------------------------------------- #

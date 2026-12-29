@@ -26,8 +26,8 @@ class Review:
         return self.approvals.get((version.item_id, version.number))
 
     def right_for(self, version: ContentVersion) -> tuple[str, ...]:
-        """The digests of the briefs that a text is right for: the one it was written from,
-        and the one it was approved for."""
+        """What a text is right for, as digests: the settings it was written from, and the
+        ones it was approved for."""
         approval = self.approval(version)
         return (version.brief_digest, *([approval.brief_digest] if approval else []))
 

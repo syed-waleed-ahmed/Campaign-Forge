@@ -1,8 +1,8 @@
 """The next run of a campaign: what it takes over from the earlier ones (ADR-051).
 
 The engine decides which finished steps still hold. This module gives it what a campaign
-knows: its last runs, the texts as people left them, and which fields of the brief each
-text depends on.
+knows: its brief and its brand, its last runs, and the texts as people left them. It also
+says which texts are behind, by the same measure: what the steps before a text read.
 """
 
 from __future__ import annotations
@@ -19,7 +19,9 @@ from ..domain.campaign import (
     Campaign,
     ContentItem,
     ContentVersion,
+    Setting,
     VersionOrigin,
+    changed_settings,
 )
 from ..domain.scope import Scope
 from ..exceptions import ConfigurationError, ConflictError, NotFoundError, RunStoreError
@@ -28,6 +30,7 @@ from ..orchestration.definition import WorkflowDefinition, parse_ref
 from ..orchestration.reuse import Reuse, comparable
 from ..orchestration.state import RunRecord
 from ..storage import CampaignStore
+from .brands import brand_of, check_brand, digests_of
 from .runs import RunService
 
 #: Every run holds what it took over, so the last one is enough for most changes. The ones
@@ -39,7 +42,7 @@ _log = get_logger("campaigns")
 
 @dataclass(frozen=True)
 class Return:
-    """An older version of a text that is right again, because the brief went back to it."""
+    """An older version of a text that is right again: the brief or the brand is as it was."""
 
     item: ContentItem
     version: ContentVersion
@@ -52,8 +55,11 @@ class Draft:
     """A run as it would start now. Nothing has run and nothing is saved."""
 
     record: RunRecord
-    #: What the run is started with. The only place that says which inputs a campaign has.
+    #: What the run is started with. Only :meth:`EarlierRuns.draft` says which inputs a
+    #: campaign has.
     inputs: Mapping[str, BaseModel | Artifact]
+    #: The digest of the brand among them by its key, if there is one.
+    brands: Mapping[str, str]
     reuse: Reuse | None
     returns: tuple[Return, ...]
     #: The names of the texts whose newest version is a person's.
@@ -82,12 +88,18 @@ class EarlierRuns:
 
         Raises:
             NotFoundError: if the workflow has no text of that name.
-            ConflictError: if the brief or the skipped steps leave that text out.
+            ConflictError: if the brief or the skipped steps leave that text out, or the
+                brand of the campaign was deleted.
             ConfigurationError: if both are asked for.
         """
         if fresh and only is not None:
             raise ConfigurationError("Choose everything again or one text again, not both.")
         inputs: dict[str, BaseModel | Artifact] = {"brief": campaign.brief.brief()}
+        brand = brand_of(self._runs.memory, scope, campaign)
+        check_brand(campaign, brand)
+        if brand is not None:
+            inputs["brand"] = brand.profile
+        brands = digests_of(brand)
         engine = self._runs.engine
         step = None if only is None else _step_of(definition, only)
         history = [
@@ -97,7 +109,7 @@ class EarlierRuns:
         edited = frozenset(item.name for item, versions in history if _is_edited(versions))
         if fresh:
             record = engine.prepare(definition, inputs, scope=scope)
-            return Draft(record, inputs, None, (), edited)
+            return Draft(record, inputs, brands, None, (), edited)
         texts = _as_people_left_them(versions for _, versions in history)
         reuse = Reuse.of(self._records(scope, campaign.id), edits=texts, only=step)
         record = engine.prepare(definition, inputs, scope=scope, reuse=reuse)
@@ -109,7 +121,8 @@ class EarlierRuns:
                     "the steps you skip."
                 )
             used = definition.ancestors({step})
-        return Draft(record, inputs, reuse, tuple(_returns(record, history, used)), edited)
+        returns = tuple(_returns(record, history, used))
+        return Draft(record, inputs, brands, reuse, returns, edited)
 
     def bring_back(self, scope: Scope, returns: Iterable[Return], run_id: str) -> None:
         """Make each text the newest version again, on behalf of the run that needs it."""
@@ -170,9 +183,9 @@ def _as_people_left_them(histories: Iterable[Sequence[ContentVersion]]) -> dict[
 
 
 def _is_edited(versions: Sequence[ContentVersion]) -> bool:
-    """Whether the newest version is not, word for word, what a run wrote."""
-    generated = {v.artifact.id for v in versions if v.origin is VersionOrigin.GENERATED}
-    return versions[0].artifact.id not in generated
+    """Whether the newest version is not, word for word, what a run wrote or a copy brought."""
+    given = (VersionOrigin.GENERATED, VersionOrigin.COPIED)
+    return versions[0].artifact.id not in {v.artifact.id for v in versions if v.origin in given}
 
 
 def _returns(
@@ -198,54 +211,82 @@ def _returns(
 
 
 # --------------------------------------------------------------------------- #
-# Which texts are behind the brief
+# Which texts are behind the settings of the campaign
 # --------------------------------------------------------------------------- #
-def fields_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> dict[str, set[str]]:
-    """For each output, the fields of the brief that it depends on, through every step."""
-    fields = fields_behind_steps(definition, registry)
+@dataclass(frozen=True)
+class Behind:
+    """What a text depends on, through every step before it."""
+
+    #: The fields of the brief.
+    brief: frozenset[str] = frozenset()
+    brand: bool = False
+
+
+def what_is_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> dict[str, Behind]:
+    """For each output of a workflow, what it depends on."""
+    steps = what_is_behind_steps(definition, registry)
     return {
-        name: fields[source]
+        name: steps[source]
         for name, (kind, source) in ((n, parse_ref(r)) for n, r in definition.outputs.items())
         if kind == "step"
     }
 
 
-def fields_behind_steps(
+def what_is_behind_steps(
     definition: WorkflowDefinition, registry: AgentRegistry
-) -> dict[str, set[str]]:
+) -> dict[str, Behind]:
     """The same for each step."""
-    fields: dict[str, set[str]] = {}
+    found: dict[str, Behind] = {}
     for step_id in definition.topological_order():
         step = definition.step(step_id)
         declared = {item.name: item.fields for item in registry.spec(step.agent).inputs}
-        fields[step_id] = set()
+        fields: set[str] = set()
+        brand = False
         for name, ref in step.inputs.items():
             kind, source = parse_ref(ref)
             if kind == "step":
-                fields[step_id] |= fields[source]
+                fields |= found[source].brief
+                brand = brand or found[source].brand
             elif source == "brief":
                 read = declared.get(name)
-                fields[step_id] |= set(BriefDraft.model_fields if read is None else read)
-    return fields
+                fields |= set(BriefDraft.model_fields if read is None else read)
+            elif source == "brand":
+                brand = True
+        found[step_id] = Behind(frozenset(fields), brand)
+    return found
 
 
-def is_outdated(
+def outdated_by(
     campaign: Campaign,
-    written_from: str,
-    fields: set[str] | None,
+    right_for: Sequence[str],
+    brands: Mapping[str, str],
+    behind: Behind | None,
     briefs: Mapping[str, BriefDraft],
-) -> bool:
-    """Whether the brief has changed in a field that a text depends on.
+) -> tuple[Setting, ...]:
+    """What has changed since a text was written, and makes a new run write it again.
 
-    ``written_from`` is the digest of the brief the text answers. Without that brief, or
-    without ``fields``, any change counts.
+    ``right_for`` has the settings digest of the run that wrote the text and, if a person
+    approved it later, the one of that moment (ADR-049). One that still holds is enough.
+    ``briefs`` has the briefs by those digests. The brief counts field by field, the brand as
+    a whole, and neither where nothing before the text reads it. Without the old brief, or
+    without ``behind``, every change counts.
     """
-    if written_from == campaign.brief.digest():
-        return False
-    old = briefs.get(written_from)
-    if old is None or fields is None:
-        return True
-    return any(
-        comparable(name, getattr(old, name)) != comparable(name, getattr(campaign.brief, name))
+    changed: tuple[Setting, ...] = ()
+    for settings in right_for:
+        changed = changed_settings(settings, campaign.settings_digest(brands))
+        if behind is not None:
+            counts: dict[Setting, bool] = {
+                "brief": _differ(briefs.get(settings), campaign.brief, behind.brief),
+                "brand": behind.brand,
+            }
+            changed = tuple(setting for setting in changed if counts[setting])
+        if not changed:
+            break
+    return changed
+
+
+def _differ(old: BriefDraft | None, new: BriefDraft, fields: Iterable[str]) -> bool:
+    return old is None or any(
+        comparable(name, getattr(old, name)) != comparable(name, getattr(new, name))
         for name in fields
     )

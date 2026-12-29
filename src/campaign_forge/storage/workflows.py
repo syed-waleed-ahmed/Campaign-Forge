@@ -62,11 +62,6 @@ class WorkflowStore:
     def count(self, scope: Scope) -> int:
         return len(self.all(scope))
 
-    def delete_scope(self, scope: Scope) -> int:
-        """Delete every definition of ``scope``. Returns how many there were."""
-        with self._database.write(deletes=True) as conn:
-            return int(conn.execute(f"DELETE {_OWNED}", _owner(scope)).rowcount)
-
 
 def _owner(scope: Scope) -> tuple[str, str]:
     return scope.org_id, scope.user_id

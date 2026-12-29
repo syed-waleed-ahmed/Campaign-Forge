@@ -8,7 +8,7 @@ finished texts while the rest of the run goes on.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from ..agents.schemas import (
     ADS_KIND,
     ARTICLE_KIND,
+    BRIEF_KIND,
     CONTENT_KINDS,
     CORE_COPY_KIND,
     EMAIL_KIND,
@@ -30,7 +31,11 @@ from ..agents.schemas import (
 )
 from ..domain.activity import Approval
 from ..domain.artifacts import Artifact
+from ..domain.brand import BrandProfile
+from ..domain.brief import OPTION_LABELS
 from ..domain.campaign import (
+    KEEP,
+    AudienceUse,
     BriefDraft,
     Campaign,
     CampaignDates,
@@ -38,9 +43,12 @@ from ..domain.campaign import (
     CampaignStatus,
     ContentItem,
     ContentVersion,
+    Keep,
     ReviewStatus,
+    Setting,
     VersionOrigin,
 )
+from ..domain.listing import CampaignQuery, Position
 from ..domain.notes import TextNote
 from ..domain.refine import OptionRequest, TextChange, asked_change
 from ..domain.scope import Scope
@@ -54,6 +62,7 @@ from ..exceptions import (
     RunStoreError,
 )
 from ..exports import CampaignExport, ExportedText
+from ..memory.base import StoredBrand
 from ..models import slugify
 from ..orchestration.definition import WorkflowDefinition
 from ..orchestration.edits import edited_artifact
@@ -62,14 +71,16 @@ from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
-from ..storage import CampaignStore, CriticVerdict, Output
+from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output
 from ..storage.campaigns import stale_version
+from .brands import brand_digests, brand_of, digests_of
 from .compare import Difference, compare
 from .notes import notes_for
 from .plans import customize
-from .reuse import Draft, EarlierRuns, fields_behind, is_outdated
+from .reuse import Behind, Draft, EarlierRuns, outdated_by, what_is_behind
 from .reviews import Review, ReviewService, published
 from .runs import RunService
+from .text_check import KeyMessage, WordRules, key_messages, word_rules
 
 #: The outputs a campaign keeps: what people publish, the plan and the visual concepts.
 #: Reports and checks stay with the run.
@@ -119,6 +130,10 @@ class CampaignType:
     name: str
     description: str
     deliverables: tuple[Deliverable, ...]
+    #: Whether its texts can follow a brand profile.
+    takes_brand: bool
+    #: The optional fields of the brief that at least one of its agents reads.
+    brief_options: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,7 +164,7 @@ class PlannedStep:
 
 @dataclass(frozen=True)
 class PlannedText(Deliverable):
-    """``returns``: an older version fits the brief again and becomes the newest one."""
+    """``returns``: an older version is right again and becomes the newest one."""
 
     change: Literal["written", "kept", "returns"] = "written"
     #: The newest version is a person's. A new text is written on top and does not delete it.
@@ -228,10 +243,17 @@ class Content:
     item: ContentItem
     version: ContentVersion
     newest: int
-    #: The brief has changed in something that the text depends on, since this version was
-    #: written and since it was approved.
-    outdated: bool
+    #: What has changed since this version was written, and since it was approved.
+    outdated_by: tuple[Setting, ...]
+    #: The brand of the campaign as it is now.
+    brand: BrandProfile | None = None
+    #: The campaign's brief as it is now, for a text that is published.
+    brief: BriefDraft | None = None
     review: Review = Review()
+
+    @property
+    def outdated(self) -> bool:
+        return bool(self.outdated_by)
 
     @property
     def title(self) -> str:
@@ -252,11 +274,26 @@ class Content:
     def notes(self) -> list[TextNote]:
         """What to check in this text before it is published. The one place that asks for
         notes: a saved version and a text that is still being written both come here."""
-        data = self.version.artifact.data
+        artifact = self.version.artifact
         if not published(self.item):
-            return notes_for(data)
+            return notes_for(artifact.data, language=artifact.language, brand=self.brand)
         accepted = {note.key for note in self.review.accepted_in(self.item)}
-        return notes_for(data, self.review.sheet, accepted)
+        return notes_for(
+            artifact.data,
+            self.review.sheet,
+            accepted,
+            language=artifact.language,
+            brief=self.brief,
+            brand=self.brand,
+        )
+
+    def word_rules(self) -> WordRules:
+        """Which word rules read this version for claims."""
+        return word_rules(self.version.artifact)
+
+    def key_messages(self) -> tuple[KeyMessage, ...]:
+        """Where the key messages of the brief stand in this version."""
+        return key_messages(self.version.artifact.data, self.brief) if self.brief else ()
 
     def with_data(self, data: Mapping[str, Any]) -> Content:
         """The same text with other data, which is not saved and may break the contract."""
@@ -269,6 +306,7 @@ class TextCheck:
     """What code says about a text that is not saved."""
 
     notes: tuple[TextNote, ...]
+    key_messages: tuple[KeyMessage, ...]
     #: Why it could not be saved like this. Empty: it could.
     problems: tuple[EditProblem, ...]
 
@@ -278,6 +316,8 @@ class CampaignView:
     campaign: Campaign
     run: RunState | None
     content: tuple[Content, ...]
+    #: Missing also when the brand of the campaign was deleted.
+    brand: StoredBrand | None = None
     review: Review = Review()
 
 
@@ -316,7 +356,7 @@ class CampaignService:
         self._takers: dict[str, Taker] = {}
         self._reviews = reviews
         self._earlier = EarlierRuns(store, runs)
-        self._fields: dict[str, dict[str, set[str]]] = {}
+        self._what_is_behind: dict[str, dict[str, Behind]] = {}
         runs.when_executed(self._adopt)
 
     def take_over_with(self, workflow_id: str, taker: Taker) -> None:
@@ -337,14 +377,41 @@ class CampaignService:
             if set(definition.inputs) == {"brief"} and deliverables:
                 types.append(
                     CampaignType(
-                        definition.id, definition.name, definition.description, deliverables
+                        definition.id,
+                        definition.name,
+                        definition.description,
+                        deliverables,
+                        takes_brand="brand" in definition.optional_inputs,
+                        brief_options=self._brief_options(definition),
                     )
                 )
         return types
 
-    def create(self, scope: Scope, *, name: str, workflow: str, brief: BriefDraft) -> Campaign:
+    def _brief_options(self, definition: WorkflowDefinition) -> tuple[str, ...]:
+        """The optional fields of the brief that at least one step of this type reads."""
+        read: set[str] = set()
+        for step in definition.steps:
+            for item in self._runs.engine.registry.spec(step.agent).inputs:
+                if item.kind == BRIEF_KIND:
+                    read.update(OPTION_LABELS if item.fields is None else item.fields)
+        return tuple(name for name in OPTION_LABELS if name in read)
+
+    def create(
+        self,
+        scope: Scope,
+        *,
+        name: str,
+        workflow: str,
+        brief: BriefDraft,
+        brand_id: str | None = None,
+        audience: AudienceUse | None = None,
+    ) -> Campaign:
         self._check_type(workflow)
-        return self._store.create(scope, name=name, workflow=workflow, brief=brief)
+        if brand_id is not None:
+            self._check_brand(scope, workflow, brand_id, known=False)
+        return self._store.create(
+            scope, name=name, workflow=workflow, brief=brief, brand_id=brand_id, audience=audience
+        )
 
     def update(
         self,
@@ -356,6 +423,8 @@ class CampaignService:
         workflow: str | None = None,
         brief: BriefDraft | None = None,
         skip_steps: tuple[str, ...] | None = None,
+        brand_id: str | None | Keep = KEEP,
+        audience: AudienceUse | None | Keep = KEEP,
         dates: CampaignDates | None = None,
     ) -> Campaign:
         """Change what is given and keep the rest.
@@ -369,9 +438,14 @@ class CampaignService:
         elif workflow != campaign.workflow:
             self._check_type(workflow)
             skip_steps = skip_steps or ()  # the old steps belong to the old workflow
+            if brand_id is KEEP and not self._takes_brand(workflow):
+                brand_id = None
         if skip_steps is None:
             skip_steps = campaign.skip_steps
         customize(get_template(workflow), skip=skip_steps)
+        if isinstance(brand_id, str):
+            # A brand that was deleted since must not stop the other changes.
+            self._check_brand(scope, workflow, brand_id, known=brand_id == campaign.brand_id)
         return self._store.update(
             scope,
             campaign_id,
@@ -380,6 +454,8 @@ class CampaignService:
             workflow=workflow,
             brief=campaign.brief if brief is None else brief,
             skip_steps=skip_steps,
+            brand_id=brand_id,
+            audience=audience,
             dates=dates,
         )
 
@@ -394,6 +470,7 @@ class CampaignService:
         Raises:
             IncompleteBriefError: which steps are needed depends on the brief.
             NotFoundError: if the campaign's workflow has no text ``only``.
+            ConflictError: if the brand of the campaign was deleted.
         """
         campaign = self._store.get(scope, campaign_id)
         definition = self._definition(campaign)
@@ -406,7 +483,8 @@ class CampaignService:
         up_to_date = draft.changes_nothing
         # No model, no network and a few milliseconds: the conditions of the workflow are
         # decided by the engine itself and not by a second copy of its rules.
-        record = simulated_engine().execute(draft.record).record
+        trial = _for_the_demo(draft)
+        record = simulated_engine().execute(trial.record).record
         runs = self._runs_taken_from(scope, campaign.id, record)
         steps = []
         for step in definition.steps:
@@ -436,7 +514,7 @@ class CampaignService:
             texts.append(PlannedText(text.name, text.kind, text.title, change, edited))
         all_calls = record.llm_calls
         if any(step.status in ("taken_over", "left_out") for step in steps):
-            all_calls = simulated_engine().start(definition, draft.inputs).record.llm_calls
+            all_calls = simulated_engine().start(definition, trial.inputs).record.llm_calls
         return CampaignPlan(
             steps=tuple(steps),
             deliverables=tuple(texts),
@@ -462,6 +540,22 @@ class CampaignService:
         if missing := campaign.brief.missing():
             raise IncompleteBriefError(missing)
         return customize(get_template(campaign.workflow), skip=campaign.skip_steps)
+
+    def settings(self, scope: Scope, campaign: Campaign) -> str:
+        """The digest of what the texts of ``campaign`` are written from now."""
+        return campaign.settings_digest(digests_of(self._brand(scope, campaign)))
+
+    def _brand(self, scope: Scope, campaign: Campaign) -> StoredBrand | None:
+        return brand_of(self._runs.memory, scope, campaign)
+
+    def _takes_brand(self, workflow: str) -> bool:
+        return any(t.takes_brand for t in self.types() if t.id == workflow)
+
+    def _check_brand(self, scope: Scope, workflow: str, brand_id: str, *, known: bool) -> None:
+        if not self._takes_brand(workflow):
+            raise ConfigurationError("The texts of this campaign type do not follow a brand.")
+        if not known and brand_id not in brand_digests(self._runs.memory, scope):
+            raise ConfigurationError(f"Unknown brand {brand_id!r}.")
 
     def _check_type(self, workflow: str) -> None:
         known = [t.id for t in self.types()]
@@ -500,8 +594,8 @@ class CampaignService:
         campaign's revision.
 
         Raises:
-            ConflictError: if the plan changed since, a run is not over, or the run would
-                write nothing.
+            ConflictError: if the plan changed since, a run is not over, the brand was deleted,
+                or the run would write nothing.
             IncompleteBriefError: if the brief has gaps.
             CapacityError: if too many runs are executing. The campaign stays as it was.
         """
@@ -519,7 +613,7 @@ class CampaignService:
         draft = self._earlier.draft(scope, campaign, definition, fresh=fresh, only=only)
         if draft.changes_nothing:
             raise ConflictError(
-                "Every text already fits the brief, so there is nothing to write. "
+                "Every text is up to date, so there is nothing to write. "
                 "You can still generate everything again."
             )
         if expected_calls is not None:
@@ -530,7 +624,13 @@ class CampaignService:
                     f"Model calls now: {calls}, before: {expected_calls}. Check the plan again."
                 )
         run_id = self.start_run(
-            scope, campaign, definition, draft.inputs, after=state, reuse=draft.reuse
+            scope,
+            campaign,
+            definition,
+            draft.inputs,
+            brands=draft.brands,
+            after=state,
+            reuse=draft.reuse,
         )
         self._earlier.bring_back(scope, draft.returns, run_id)
         if campaign.status is CampaignStatus.DRAFT:
@@ -543,11 +643,13 @@ class CampaignService:
         definition: WorkflowDefinition,
         inputs: Mapping[str, BaseModel | Artifact],
         *,
+        brands: Mapping[str, str],
         after: RunState | None,
         reuse: Reuse | None = None,
         change_of: str | None = None,
     ) -> str:
-        """Start a run for the campaign. ``after`` is the last run, which is over or given up.
+        """Start a run for the campaign. ``brands``: the digest of the brand among the inputs
+        by its key, if there is one. ``after`` is the last run, which is over or given up.
         ``reuse``: what it may take over from earlier runs. ``change_of``: it changes this
         text on request, and does not generate.
 
@@ -565,6 +667,7 @@ class CampaignService:
             run_id,
             revision=campaign.revision,
             status=STARTING,
+            brands=brands,
             change_of=change_of,
         )
         try:
@@ -657,26 +760,34 @@ class CampaignService:
     # ------------------------------------------------------------------ #
     # Reading
     # ------------------------------------------------------------------ #
+    def state(self, scope: Scope, campaign_id: str) -> RunState | None:
+        """The last run as it is now. Its finished texts are in the campaign after this."""
+        self._store.get(scope, campaign_id)
+        return self._run_state(scope, campaign_id)
+
     def page(
-        self, scope: Scope, *, limit: int, after: tuple[str, str] | None = None
-    ) -> tuple[list[CampaignLine], tuple[str, str] | None]:
-        """Campaigns, last changed first, and where the next page starts."""
-        page = self._store.page(scope, limit=limit, after=after)
+        self,
+        scope: Scope,
+        query: CampaignQuery = CampaignQuery(),
+        *,
+        limit: int,
+        after: Position | None = None,
+    ) -> tuple[list[CampaignLine], Position | None]:
+        """A page of the campaign table, and where the next one starts."""
+        brands = brand_digests(self._runs.memory, scope)
+        page = self._store.page(scope, query, limit=limit, after=after)
         open_runs = {
             row.campaign.id: self._run_state(scope, row.campaign.id)
             for row in page.rows
             if row.run is not None and not row.run.settled
         }
         if open_runs:  # their finished texts may just have been taken over: count again
-            page = self._store.page(scope, limit=limit, after=after)
+            page = self._store.page(scope, query, limit=limit, after=after)
         lines = []
         for row in page.rows:
             state = open_runs.get(row.campaign.id)
             status = state.status if state else row.run.status if row.run else None
-            outdated = sum(
-                self._outdated(row.campaign, name, right_for, row.briefs)
-                for name, right_for in row.items
-            )
+            outdated = self.outdated(row, brands)
             lines.append(CampaignLine(row.campaign, status, len(row.items), outdated))
         return lines, page.next
 
@@ -685,13 +796,14 @@ class CampaignService:
         self._store.get(scope, campaign_id)
         run = self._run_state(scope, campaign_id)
         campaign = self._store.get(scope, campaign_id)
+        brand = self._brand(scope, campaign)
         review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
         content = [
-            self._content(campaign, item, version, version.number, review, briefs)
+            self._content(campaign, brand, item, version, version.number, review, briefs)
             for item, version in self._store.items(scope, campaign_id)
         ]
-        return CampaignView(campaign, run, tuple(content), review)
+        return CampaignView(campaign, run, tuple(content), brand, review)
 
     def content(
         self, scope: Scope, campaign_id: str, item_id: str, number: int | None = None
@@ -701,9 +813,10 @@ class CampaignService:
         item = self._store.item(scope, campaign_id, item_id)
         newest = self._store.version(scope, item)
         version = newest if number is None else self._store.version(scope, item, number)
+        brand = self._brand(scope, campaign)
         review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
-        return self._content(campaign, item, version, newest.number, review, briefs)
+        return self._content(campaign, brand, item, version, newest.number, review, briefs)
 
     def versions(self, scope: Scope, campaign_id: str, item_id: str) -> list[ContentVersion]:
         """Every version of a text, newest first."""
@@ -720,32 +833,51 @@ class CampaignService:
     def _content(
         self,
         campaign: Campaign,
+        brand: StoredBrand | None,
         item: ContentItem,
         version: ContentVersion,
         newest: int,
         review: Review,
         briefs: Mapping[str, BriefDraft],
     ) -> Content:
-        outdated = self._outdated(campaign, item.name, review.right_for(version), briefs)
-        return Content(item, version, newest, outdated, review)
+        changed = self._outdated_by(
+            campaign, item.name, review.right_for(version), digests_of(brand), briefs
+        )
+        return Content(
+            item,
+            version,
+            newest,
+            changed,
+            brand=brand.profile if brand else None,
+            brief=campaign.brief if published(item) else None,
+            review=review,
+        )
 
-    def _outdated(
+    def outdated(self, row: CampaignRow, brands: Mapping[str, str]) -> int:
+        """How many texts of a campaign are behind. ``brands``: the digests of the brands."""
+        return sum(
+            bool(self._outdated_by(row.campaign, name, right_for, brands, row.briefs))
+            for name, right_for in row.items
+        )
+
+    def _outdated_by(
         self,
         campaign: Campaign,
         name: str,
-        right_for: Iterable[str],
+        right_for: Sequence[str],
+        brands: Mapping[str, str],
         briefs: Mapping[str, BriefDraft],
-    ) -> bool:
-        """Whether a text that is right for these briefs is behind the brief of today."""
-        fields = self._fields_behind(campaign.workflow).get(name)
-        return all(is_outdated(campaign, digest, fields, briefs) for digest in right_for)
+    ) -> tuple[Setting, ...]:
+        behind = self._behind(campaign.workflow).get(name)
+        return outdated_by(campaign, right_for, brands, behind, briefs)
 
-    def _fields_behind(self, workflow: str) -> dict[str, set[str]]:
-        """For each text of a workflow, the fields of the brief it depends on."""
-        if workflow not in self._fields:
+    def _behind(self, workflow: str) -> dict[str, Behind]:
+        """For each text of a workflow, what it depends on."""
+        if workflow not in self._what_is_behind:
             definition = get_template(workflow)
-            self._fields[workflow] = fields_behind(definition, self._runs.engine.registry)
-        return self._fields[workflow]
+            registry = self._runs.engine.registry
+            self._what_is_behind[workflow] = what_is_behind(definition, registry)
+        return self._what_is_behind[workflow]
 
     # ------------------------------------------------------------------ #
     # Writing
@@ -794,7 +926,8 @@ class CampaignService:
             edited_artifact(content.version.artifact, data)
         except InvalidEditError as exc:
             problems = exc.fields
-        return TextCheck(tuple(content.with_data(data).notes()), problems)
+        draft = content.with_data(data)
+        return TextCheck(tuple(draft.notes()), draft.key_messages(), problems)
 
     def restore(
         self, scope: Scope, campaign_id: str, item_id: str, *, number: int, base: int
@@ -843,6 +976,21 @@ class CampaignService:
             "json": ("application/json", document.json),
         }[form]
         return Export(f"{slugify(view.campaign.name)}.{form}", media_type, text())
+
+
+def _for_the_demo(draft: Draft) -> Draft:
+    """The draft without the words that the brand rules out or requires.
+
+    The offline demo does not know them. A text of it that breaks one would be repaired, and
+    the repair would be counted.
+    """
+    brand = draft.inputs.get("brand")
+    if not isinstance(brand, BrandProfile):
+        return draft
+    plain = brand.without_text_rules()
+    given = draft.record.inputs["brand"].model_copy(update={"data": plain.model_dump(mode="json")})
+    record = draft.record.model_copy(update={"inputs": {**draft.record.inputs, "brand": given}})
+    return replace(draft, record=record, inputs={**draft.inputs, "brand": plain})
 
 
 def planned_status(state: StepState) -> PlannedStatus:

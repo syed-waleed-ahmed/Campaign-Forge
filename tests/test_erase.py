@@ -11,14 +11,18 @@ from pathlib import Path
 
 import pytest
 
+from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
+from campaign_forge.domain.audience import AudienceProfile
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.performance import PerformanceRow
 from campaign_forge.memory import SqliteMemoryStore
 from campaign_forge.orchestration.store import SqliteRunStore
+from campaign_forge.services import Platform
 from campaign_forge.storage import (
     AssistantStore,
+    AudienceStore,
     CampaignStore,
     Database,
     PerformanceStore,
@@ -42,7 +46,7 @@ def path(tmp_path: Path) -> Iterator[Path]:
 
 def found_in(path: Path) -> list[str]:
     """The files of the database that have the word."""
-    files = sorted(path.parent.glob(path.name + "*"))
+    files = sorted(file for file in path.parent.glob(path.name + "*") if file.is_file())
     return [file.name for file in files if b"zyxwquux" in file.read_bytes().lower()]
 
 
@@ -92,10 +96,48 @@ def test_a_brand_a_workflow_and_a_tenant_are_gone(path: Path) -> None:
             campaigns.create(ME, name="Mine", workflow="ad-pack", brief=brief)
             workflows.save(ME, "mine", {"description": SECRET}, limit=5)
             memory.add_document(ME, kind="note", title="Goes", text=SECRET)
-            assert campaigns.delete_scope(ME) == workflows.delete_scope(ME) == 1
+            assert campaigns.delete_scope(ME) == 1  # and all else in this database
+            assert workflows.all(ME) == {}
             assert memory.delete_scope(ME) == 1
             assert found_in(path) == []
         assert campaigns.get(OTHER, kept.id) == kept
+
+
+def test_a_campaign_is_gone_with_its_texts_and_runs(path: Path) -> None:
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None, provider="fake", memory_db=path, run_store="sqlite"
+    )
+    platform = Platform(settings, background=False)
+    with closing(platform):
+        brief = BriefDraft(
+            product_name="Bottle",
+            product_description=SECRET[:1500],
+            target_audience="Commuters",
+            goal="Orders",
+            tone="Plain",
+            channels=["email"],
+        )
+        campaign = platform.campaigns.create(
+            ME, name="Mine", workflow="email-sequence", brief=brief
+        )
+        platform.campaigns.generate(ME, campaign.id, revision=1)
+        platform.assistant.ask(ME, campaign.id, SECRET[:1500])
+        assert found_in(path)
+        platform.manager.delete(ME, campaign.id)
+        assert found_in(path) == []
+
+
+def test_an_audience_and_a_brand_by_its_key_are_gone(path: Path) -> None:
+    with closing(SqliteMemoryStore(path)) as memory, closing(Database(path)) as database:
+        audiences = AudienceStore(database)
+        audience = audiences.create(ME, AudienceProfile(name="Commuters", description=SECRET[:400]))
+        assert found_in(path)
+        audiences.delete(ME, audience.id)
+        assert found_in(path) == []
+        brand = memory.create_brand(ME, BRAND)
+        assert found_in(path)
+        memory.remove_brand(ME, brand.id)
+        assert found_in(path) == []
 
 
 def test_an_import_of_results_is_gone(path: Path) -> None:

@@ -16,6 +16,7 @@ from ..domain.artifacts import Artifact
 from ..domain.campaign import VersionOrigin
 from ..domain.scope import Scope
 from ..exceptions import ConflictError
+from ..storage import CampaignStore
 from ..storage.learning import (
     CriticVerdict,
     LearningStore,
@@ -23,7 +24,7 @@ from ..storage.learning import (
     VersionNote,
     phrase_hash,
 )
-from .brand_link import BrandLink
+from .brands import BrandService
 from .campaigns import TITLES
 from .kept import Kept, compare_words, corrections
 from .phrases import MIN_TEXTS, Edited, Suggestion, phrase_of, suggestions
@@ -173,13 +174,15 @@ class LearningService:
         self,
         store: LearningStore,
         registry: AgentRegistry,
-        brands: BrandLink,
+        brands: BrandService,
+        campaigns: CampaignStore,
         *,
         simulated: Callable[[], bool],
     ) -> None:
         self._store = store
         self._registry = registry
         self._brands = brands
+        self._campaigns = campaigns
         self._simulated = simulated
 
     def report(self, scope: Scope) -> LearningReport:
@@ -220,8 +223,8 @@ class LearningService:
         Raises:
             NotFoundError: if the caller has no such brand.
         """
-        profile = self._brands.profile(scope, brand_id)
-        campaigns = self._brands.campaigns(scope, brand_id)
+        profile = self._brands.get(scope, brand_id).brand.profile
+        campaigns = self._campaigns.of_brand(scope, brand_id)
         texts, titles = [], {}
         for outcome, artifacts in self._decided(scope, campaigns=campaigns):
             kept = _kept(outcome, artifacts)
@@ -259,6 +262,7 @@ class LearningService:
 
         Raises:
             ConflictError: if this is not suggested (any more).
+            NotFoundError: if the caller has no such brand.
             InvalidEditError: if the brand has no room for another banned word.
         """
         phrase = phrase_of(term)
@@ -266,7 +270,7 @@ class LearningService:
         if phrase not in now:
             raise ConflictError(f"{term!r} is not suggested any more. Load the page again.")
         if accept:
-            self._brands.ban(scope, brand_id, now[phrase])
+            self._brands.ban_term(scope, brand_id, now[phrase])
         self._store.answer(scope, brand_id, phrase)
         return self.suggestions(scope, brand_id)
 

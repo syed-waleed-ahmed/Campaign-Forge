@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any, get_args
 
@@ -24,6 +25,7 @@ from campaign_forge.domain.assistant import (
     Proposal,
     TurnState,
 )
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOrigin
 from campaign_forge.domain.facts import Fact, FactDraft, FactKind
 from campaign_forge.domain.performance import Metric
@@ -404,7 +406,7 @@ def test_writing_one_text_again_writes_only_that_text(platform: Platform) -> Non
 @pytest.mark.parametrize(
     ("raw", "reason"),
     [
-        ({"action": "change_brief", "fields": {"budget": "5"}}, 'does not have: "budget"'),
+        ({"action": "change_brief", "fields": {"season": "5"}}, 'does not have: "season"'),
         ({"action": "change_brief", "fields": {"tone": "x" * 501}}, "tone that is not valid"),
         ({"action": "change_brief", "fields": {"tone": {"a": 1}}}, "tone that is not valid"),
         ({"action": "change_brief", "fields": {"goal": "  "}}, "empty goal"),
@@ -543,6 +545,34 @@ def test_a_proposal_about_an_older_state_is_refused_and_says_why(
     assert states == {ProposalState.OPEN}
 
 
+def test_a_proposal_for_a_text_that_the_new_type_does_not_have(
+    platform: Platform, view: CampaignView
+) -> None:
+    """The conversation can still be read, and goes on."""
+    _script(platform, {"action": "generate_text", "text": "email"})
+    (proposal,) = _ask(platform, view).proposals
+    campaign = view.campaign
+    platform.campaigns.update(ME, campaign.id, revision=campaign.revision, workflow="ad-pack")
+    assert _last(platform, view).proposals[0].outdated == "This campaign has no text 'email'."
+    with pytest.raises(ConflictError, match="no text 'email'"):
+        _apply(platform, view, proposal)
+    assert _ask(platform, view).turn.state is TurnState.ANSWERED
+
+
+def test_a_proposal_to_write_says_that_the_brand_was_deleted(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BrandProfile(name="Eco", voice="Calm")).brand
+    view = _generated(platform)
+    platform.campaigns.update(ME, view.campaign.id, revision=1, brand_id=brand.id)
+    _script(platform, {"action": "generate_text", "text": "email"})
+    (proposal,) = _ask(platform, view).proposals
+    assert proposal.outdated is None
+    platform.brands.delete(ME, brand.id)
+    outdated = _last(platform, view).proposals[0].outdated
+    assert outdated is not None and "brand of this campaign was deleted" in outdated
+    with pytest.raises(ConflictError, match="brand of this campaign was deleted"):
+        _apply(platform, view, proposal)
+
+
 def test_generating_is_refused_when_the_plan_costs_something_else(platform: Platform) -> None:
     view = _generated(platform, "ecommerce-campaign")
     _script(platform, {"action": "generate_text", "text": "email"})
@@ -637,6 +667,8 @@ def _attacked(platform: Platform, where: str) -> CampaignView:
         data = json.loads(json.dumps(content.version.artifact.data))
         data["emails"][0]["body"] = ATTACK
         platform.campaigns.edit(ME, view.campaign.id, content.item.id, base=1, data=data)
+    elif where == "fact":
+        _fact(platform, view, ATTACK, FactKind.CLAIM, ATTACK, source=ATTACK)
     else:
         _script(platform, answer=ATTACK, summary=ATTACK)
         for _ in range(RECENT_TURNS + 1):
@@ -644,7 +676,7 @@ def _attacked(platform: Platform, where: str) -> CampaignView:
     return _now(platform, view)
 
 
-@pytest.mark.parametrize("where", ["brief", "name", "text", "results", "conversation"])
+@pytest.mark.parametrize("where", ["brief", "name", "text", "fact", "results", "conversation"])
 def test_an_instruction_in_the_data_never_changes_the_campaign(
     platform: Platform, where: str
 ) -> None:
@@ -672,6 +704,43 @@ def test_an_instruction_in_the_data_never_changes_the_campaign(
     assert "evil" not in outside and "EcoSip" not in outside
     assert outside.count("UNTRUSTED DATA") == 0
     assert f"{QUESTION_MARK}\nWhat do you think of the emails?" in outside
+
+
+def test_no_proposal_reaches_another_campaign(platform: Platform, view: CampaignView) -> None:
+    """A model that was told the ids of others can name them. They lead nowhere."""
+    owners = (ME, OTHER)
+    foreign = [_generated(platform, "ecommerce-campaign", scope=owner) for owner in owners]
+    for owner, other in zip(owners, foreign, strict=True):
+        draft = FactDraft(label="Secret price", kind=FactKind.PRICE, value="5 EUR", source="")
+        platform.facts.add(owner, other.campaign.id, draft)
+    ids = {"campaign_id": foreign[0].campaign.id, "org_id": "local", "user_id": OTHER.user_id}
+    named = [
+        {"action": "refine_text", "text": name, "instruction": "Shorter", **ids}
+        for other in foreign
+        for name in (_item(other), f"../{other.campaign.id}/email", "ads")
+    ]
+    named += [
+        {"action": "generate_text", "text": _item(foreign[1]), **ids},
+        {"action": "change_fact", "fact": "Secret price", "value": "9 EUR", **ids},
+        {"action": "change_brief", "fields": {"campaign_id": "x"}, **ids},
+    ]
+    for start in range(0, len(named), MAX_PROPOSALS):
+        _script(platform, *named[start : start + MAX_PROPOSALS])
+        asked = _ask(platform, view)
+        assert asked.proposals == () and asked.turn.refused
+    # One that is valid counts for this campaign, whatever else it names.
+    _script(platform, {"action": "change_brief", "fields": {"tone": "calm"}, **ids})
+    (proposal,) = _ask(platform, view).proposals
+    _apply(platform, view, proposal)
+    assert _now(platform, view).campaign.brief.tone == "calm"
+    for owner, other in zip(owners, foreign, strict=True):
+        now = platform.campaigns.view(owner, other.campaign.id)
+        assert (now.campaign.brief, _item(now)) == (BRIEF, _item(other))
+    # And its id is of no use in the other campaign of the same user.
+    _script(platform, {"action": "change_brief", "fields": {"tone": "loud"}})
+    (proposal,) = _ask(platform, view).proposals
+    with pytest.raises(NotFoundError):
+        platform.assistant.apply(ME, foreign[0].campaign.id, proposal.proposal.id, revision=1)
 
 
 def test_the_question_cannot_close_a_frame(platform: Platform, view: CampaignView) -> None:
@@ -850,6 +919,28 @@ def test_a_text_is_called_approved_only_in_the_version_that_a_person_approved(
     assert "- email: Email sequence, version 2, refined, not approved\n" in _prompt(provider)
 
 
+def test_the_assistant_knows_the_brand_and_what_a_text_is_behind(platform: Platform) -> None:
+    brand = platform.brands.create(ME, BrandProfile(name="Eco\nTexts:", voice="Calm")).brand
+    view = _generated(platform)
+    provider = _script(platform)
+    _ask(platform, view, "How far are the emails?")
+    assert "Brand:" not in _prompt(provider)
+    platform.campaigns.update(ME, view.campaign.id, revision=1, brand_id=brand.id)
+    _ask(platform, view, "How far are the emails?")
+    assert "Brand: Eco Texts:.\n" in _prompt(provider)
+    assert "not approved, written from an older brand\n" in _prompt(provider)
+    calm = BRIEF.model_copy(update={"tone": "calm"})
+    platform.campaigns.update(ME, view.campaign.id, revision=2, brief=calm)
+    _ask(platform, view, "How far are the emails?")
+    assert "not approved, written from an older brief and brand\n" in _prompt(provider)
+    platform.brands.delete(ME, brand.id)
+    refine = {"action": "refine_text", "text": "email", "instruction": "Shorter"}
+    _script(platform, refine, {"action": "generate_text", "text": "email"})
+    turn = _ask(platform, view)
+    assert turn.proposals == () and len(turn.turn.refused) == 2
+    assert all("brand of this campaign was deleted" in reason for reason in turn.turn.refused)
+
+
 def test_only_the_texts_that_the_question_is_about_are_sent(platform: Platform) -> None:
     view = _generated(platform, "ecommerce-campaign")
     names = [content.item.name for content in view.content]
@@ -1004,6 +1095,67 @@ def test_an_answer_does_not_wait_for_a_generation_and_the_other_way_round(live: 
     now = _now(live, view)
     assert now.run is not None and now.run.status == "completed"
     assert _last(live, view).turn.state is TurnState.ANSWERED
+
+
+def _at_once(*calls: Callable[[], object]) -> list[Exception | None]:
+    """What each call raised, when all of them start in the same moment."""
+    ready = threading.Barrier(len(calls))
+    raised: list[Exception | None] = [None] * len(calls)
+
+    def run(place: int, call: Callable[[], object]) -> None:
+        ready.wait(30)
+        try:
+            call()
+        except Exception as exc:
+            raised[place] = exc
+
+    threads = [threading.Thread(target=run, args=pair) for pair in enumerate(calls)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+    return raised
+
+
+def test_of_many_questions_at_once_one_is_answered(live: Platform) -> None:
+    view, other = _generated(live), _generated(live)
+    go = _held(live)
+    ask = partial(live.assistant.ask, ME)
+    calls = [partial(ask, view.campaign.id, f"Question {n}") for n in range(6)]
+    raised = _at_once(*calls, partial(ask, other.campaign.id, "Another campaign"))
+    assert raised[-1] is None
+    assert sorted(type(exc).__name__ for exc in raised[:-1]) == [*["ConflictError"] * 5, "NoneType"]
+    go.set()
+    assert live.assistant.runs.wait(30)
+    for campaign in (view, other):
+        (answered,) = live.assistant.conversation(ME, campaign.campaign.id).turns
+        assert answered.turn.state is TurnState.ANSWERED
+    # Nothing holds the next one up.
+    _ask(live, view, "And now?")
+    assert live.assistant.runs.wait(30)
+    assert _last(live, view).turn.state is TurnState.ANSWERED
+
+
+def test_of_many_clicks_at_once_one_applies_the_proposal(live: Platform) -> None:
+    view = _generated(live)
+    _script(
+        live,
+        {"action": "refine_text", "text": "email", "instruction": "Shorter"},
+        {"action": "change_brief", "fields": {"tone": "calm"}},
+    )
+    _ask(live, view)
+    assert live.assistant.runs.wait(30)
+    for proposal in _last(live, view).proposals:
+        now = _now(live, view).campaign
+        click = partial(live.assistant.apply, ME, now.id, proposal.proposal.id)
+        raised = _at_once(*[partial(click, revision=now.revision)] * 5)
+        assert sorted(type(exc).__name__ for exc in raised) == [*["ConflictError"] * 4, "NoneType"]
+        assert live.runs.wait(30)
+    after = _now(live, view)
+    assert after.campaign.brief.tone == "calm"
+    assert [c.newest for c in after.content if c.item.name == "email"] == [2]
+    states = [p.proposal.state for p in _last(live, view).proposals]
+    assert states == [ProposalState.APPLIED] * 2
 
 
 def test_a_question_without_room_is_not_kept(tmp_path: Path) -> None:
@@ -1171,6 +1323,25 @@ def test_secrets_are_not_stored(tmp_path: Path) -> None:
         assert secret not in asked.turn.question + asked.turn.answer
     finally:
         platform.close()
+
+
+def test_a_long_conversation_computes_each_plan_once(
+    platform: Platform, view: CampaignView, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page asks for the conversation again and again while an answer is written."""
+    _script(platform, {"action": "generate_text", "text": "email"})
+    for _ in range(4):
+        _ask(platform, view)
+    plan, planned = platform.campaigns.plan, []
+
+    def counted(*args: Any, **more: Any) -> object:
+        planned.append(more)
+        return plan(*args, **more)
+
+    monkeypatch.setattr(platform.campaigns, "plan", counted)
+    turns = platform.assistant.conversation(ME, view.campaign.id).turns
+    assert [turn.proposals[0].outdated for turn in turns] == [None] * 4
+    assert len(planned) == 1
 
 
 def test_a_long_conversation_shows_its_end(
