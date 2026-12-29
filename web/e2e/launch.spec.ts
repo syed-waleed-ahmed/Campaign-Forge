@@ -124,6 +124,20 @@ test("a new price is put everywhere, and the open points are known before the la
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
   await checkOnPhone(page);
 
+  // All of it is in the history, with the reason, and each text can be opened as it was then.
+  await page.getByRole("link", { name: "History" }).click();
+  const log = page.getByRole("list", { name: "History, newest first" }).getByRole("listitem");
+  await expect(log.first()).toContainText(/Status set to Active with \d+ open points?/);
+  await expect(log.first()).toContainText("The ad tool puts the city in.");
+  await expect(log.last()).toContainText("Campaign created");
+  await expect(log.filter({ hasText: "Fact added: Price, from 29 EUR to 35 EUR" })).toHaveCount(1);
+  await expect(log.filter({ hasText: "Corrected from the fact sheet" })).toHaveCount(2);
+  await checkOnPhone(page);
+  await page.getByRole("link", { name: "Email sequence, version 2" }).click();
+  await expect(page.getByText("You are reading version 2 of 3")).toBeVisible();
+  await page.goBack();
+  await page.goBack();
+
   // The link of an open point opens the text at the field.
   await gap.getByRole("link").click();
   const headline = page.getByRole("group", { name: "Ad 1", exact: true }).getByLabel("Headline");

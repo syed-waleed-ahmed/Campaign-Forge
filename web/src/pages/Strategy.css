@@ -1,0 +1,14 @@
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.finding {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ink);
+}
+.finding > .reading > :first-child {
+  margin-top: 0;
+}

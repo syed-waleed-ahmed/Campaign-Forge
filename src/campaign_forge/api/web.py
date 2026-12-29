@@ -11,7 +11,7 @@ from starlette.staticfiles import StaticFiles
 #: Where ``npm run build`` puts the app. The folder is not in the repository.
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web_dist"
 #: The addresses of the app. Every other unknown path keeps the API's 404.
-_PAGES = ("/", "/login", "/campaigns/{rest:path}")
+_PAGES = ("/", "/login", "/campaigns/{rest:path}", "/runs", "/runs/{rest:path}", "/settings")
 _HEADERS = {
     # The app needs nothing from elsewhere, and no page may put it in a frame.
     "Content-Security-Policy": (

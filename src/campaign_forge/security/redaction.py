@@ -8,9 +8,9 @@ Two complementary mechanisms:
   is not configured locally, e.g. a key echoed back inside a provider's error
   message.
 
-Limitation: tracebacks rendered by a logging handler are formatted after
-filtering and are not redacted. The package never logs locals in tracebacks, and
-keys are held in ``SecretStr`` fields so they do not appear in object reprs.
+A traceback that holds a secret is logged as redacted text. The package never logs
+locals in tracebacks, and keys are held in ``SecretStr`` fields so they do not appear
+in object reprs.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import traceback
 from collections.abc import Iterable
 
 REDACTED = "[REDACTED]"
@@ -43,7 +44,7 @@ def redact(text: str, secrets: Iterable[str] = ()) -> str:
 
 
 class RedactingFilter(logging.Filter):
-    """A logging filter that redacts secrets from each record's rendered message."""
+    """A logging filter that redacts secrets from each record's message and traceback."""
 
     def __init__(self, secrets: Iterable[str] = ()) -> None:
         super().__init__()
@@ -57,9 +58,18 @@ class RedactingFilter(logging.Filter):
         with self._lock:
             self._secrets = self._secrets | new
 
+    def redact(self, text: str) -> str:
+        """``text`` without the registered secrets and without key-shaped strings."""
+        return redact(text, self._secrets)
+
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        redacted = redact(message, self._secrets)
+        redacted = self.redact(message)
+        if record.exc_info and record.exc_info[0] is not None:
+            trace = "".join(traceback.format_exception(*record.exc_info)).rstrip()
+            if self.redact(trace) != trace:  # a handler would render the original
+                redacted = f"{redacted}\n{self.redact(trace)}"
+                record.exc_info = record.exc_text = None
         if redacted != message:
             record.msg = redacted
             record.args = None

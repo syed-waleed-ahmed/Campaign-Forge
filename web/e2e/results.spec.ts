@@ -114,6 +114,13 @@ test("results are imported after a look at them, counted, and deleted", async ({
   await page.getByRole("button", { name: "Delete the import" }).click();
   await expect(page.getByText("week.csv was deleted.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No results yet" })).toBeVisible();
+
+  // The numbers are gone, and the history says that they were there.
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  const log = page.getByRole("list", { name: "History, newest first" }).getByRole("listitem");
+  await expect(log.nth(0)).toContainText("Import deleted: week.csv");
+  await expect(log.nth(1)).toContainText("Results imported: week.csv");
+  await check(page);
 });
 
 test("a file that cannot be read is refused with the reason", async ({ page }) => {

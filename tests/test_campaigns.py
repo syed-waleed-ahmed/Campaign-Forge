@@ -594,7 +594,7 @@ def test_an_export_has_the_brief_and_the_newest_texts(
     assert markdown.text.startswith("> SIMULATED")
     assert "# Summer" in markdown.text and "- **Channels:** instagram, email" in markdown.text
     assert "### Email 1: A subject of my own" in markdown.text
-    assert "UTC, written by the offline demo, edited by a person_" in markdown.text
+    assert "UTC, written by the offline demo, edited by a person. Not approved._" in markdown.text
     page = campaigns.export(ME, campaign_id, "html").text
     assert "<h1>Summer</h1>" in page and "A subject of my own" in page
     assert '<p class="notice">SIMULATED' in page and page.count("SIMULATED") == 1
