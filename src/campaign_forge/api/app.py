@@ -55,8 +55,10 @@ from ..security.limits import SlidingWindowLimiter
 from ..security.redaction import redact
 from ..services import LoginLinks, Platform
 from .browser import BrowserAccess
+from .docs import add_docs
 from .errors import ApiError, enforce
 from .gate import API_KEY_HEADER, RequestGate, check_keys, scope_for
+from .headers import DEFAULT_HEADERS, SecurityHeaders
 from .models import (
     API_PREFIX,
     AgentDetail,
@@ -164,6 +166,7 @@ def create_app(
             "and also accepts the session cookie of the web app."
         ),
         lifespan=lifespan,
+        docs_url=None,  # add_docs
         redoc_url=None,
     )
     app.state.platform = platform
@@ -188,6 +191,7 @@ def create_app(
         render=render,
         browser=BrowserAccess(platform.sessions, tenants=scopes.values(), links=links),
     )
+    app.add_middleware(SecurityHeaders)  # the last one added is the outermost
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
@@ -219,7 +223,9 @@ def create_app(
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
         _log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
-        return render(ApiError(500, "internal_error", "Internal server error."))
+        failure = ApiError(500, "internal_error", "Internal server error.")
+        failure.headers.update(DEFAULT_HEADERS)  # this answer passes no middleware
+        return render(failure)
 
     api_key = APIKeyHeader(name=API_KEY_HEADER, auto_error=False)
 
@@ -394,5 +400,6 @@ def create_app(
 
     app.include_router(v1)
     app.include_router(create_router(platform, run_starts))
+    add_docs(app)
     add_web_app(app, web_root)
     return app

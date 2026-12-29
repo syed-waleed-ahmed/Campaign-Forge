@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { test as base } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 
 const SOURCE = resolve(import.meta.dirname, "../../src");
 /** The same key as in server.py. */
@@ -74,7 +74,19 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{ server: Server }>({
+export const test = base.extend<{ server: Server; blocked: string[] }>({
+  /** What the Content-Security-Policy stopped. The app itself must never run into it. */
+  blocked: [
+    async ({ context }, provide) => {
+      const blocked: string[] = [];
+      context.on("console", (message) => {
+        if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+      });
+      await provide(blocked);
+      expect(blocked).toEqual([]);
+    },
+    { auto: true },
+  ],
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the names of the fixtures
   server: async ({}, provide) => {
     const server = new Server(await freePort());

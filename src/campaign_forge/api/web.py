@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
 
 #: Where ``npm run build`` puts the app. The folder is not in the repository.
@@ -16,14 +17,21 @@ _HEADERS = {
     # The app needs nothing from elsewhere, and no page may put it in a frame.
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
+        "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
         "frame-ancestors 'none'"
     ),
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
     # The page names the files of one build, so an old copy would ask for files that are gone.
     "Cache-Control": "no-cache",
 }
+
+
+class _Assets(StaticFiles):
+    """Files with a hash of their content in the name: a browser never has to ask again."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 def web_app_is_built(root: Path = WEB_ROOT) -> bool:
@@ -39,4 +47,4 @@ def add_web_app(app: FastAPI, root: Path) -> None:
 
     for path in _PAGES:
         app.add_api_route(path, page, include_in_schema=False)
-    app.mount("/assets", StaticFiles(directory=root / "assets"))
+    app.mount("/assets", _Assets(directory=root / "assets"))

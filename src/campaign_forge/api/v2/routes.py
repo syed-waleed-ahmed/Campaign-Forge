@@ -16,7 +16,7 @@ from ...security.limits import SlidingWindowLimiter
 from ...services import Platform
 from ...services.campaigns import ExportFormat
 from ...services.sessions import SESSION_LIFETIME
-from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
+from ..browser import SESSION_COOKIE, V2_PREFIX, came_over_https, session_token
 from ..errors import ApiError, enforce
 from ..models import ErrorResponse
 from .models import (
@@ -114,7 +114,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
             token,
             max_age=int(SESSION_LIFETIME.total_seconds()),
             path=_PREFIX,
-            secure=request.url.scheme == "https",
+            secure=came_over_https(request),
             httponly=True,
             samesite="strict",
         )
