@@ -76,6 +76,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 064 | A signed webhook for approved texts, sent when a person asks | Accepted | 2026-12-29 |
 | 065 | Python 3.11, one image with the app, and backups in one file | Accepted | 2026-12-29 |
 | 066 | Deleted text is written over at once | Accepted | 2026-12-29 |
+| 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 
 ---
 
@@ -980,8 +981,9 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **The same way as by hand.** A proposal is applied through the services that a click uses, so their rules, versions and limits hold. It is `open`, `applied` or `dismissed`, and of two clicks only the first counts.
   - **A new fact changes no text.** The proposal names a fact that is on the sheet, with its old and its new value. It cannot add or remove one. The texts keep the old value until the user replaces it on the page of the facts, one text at a time as in ADR-048.
   - **What it reads.** Code builds the prompt within 4,000 tokens, counted on the safe side: the brief, an overview with the dates and what is approved, the fact sheet with the texts that still have an older value, the imported results, the texts that the question names or that is open, the last three questions with their answers, and a summary of the ones before. The summary comes with the answer, so it costs no call. All of it is framed as untrusted, earlier messages too. Only the new question is not.
-  - **Results are told, not explained.** Code gives it the sums of ADR-056 as the page Results shows them: the total, each channel, the state of each target, and by name what is unknown. Without an import it hears that there are no results. The numbers do not show why something went well, so the prompt forbids a cause as well as an estimate and a forecast. Numbers of single days and texts are not told: two texts can only be compared with the test on that page.
+  - **Results are told, not explained.** Code gives it the sums of ADR-056 as the page Results shows them: the total, each channel, the state of each target, and by name what is unknown. Without an import it hears that there are no results. These sentences are not about "the user", because a model copied that into its answer to them. The numbers do not show why something went well, so the prompt forbids a cause as well as an estimate and a forecast. Numbers of single days and texts are not told: two texts can only be compared with the test on that page.
   - **No invented numbers.** The prompt forbids results that are not in the data. Code also lists every number of the answer that the campaign does not have, and the app shows them under the answer.
+  - **The language of the last message.** An answer is in the language of the question, not in that of the brief or of the conversation. The prompt says this after the question, and the model names the language of the message in its JSON before it answers. Nothing reads that name. The rule alone did not hold, neither among the others nor after the question: with it, the three English questions after a German one were answered in German. Code does not name the language to the model. `guess_language` needs eight words, which many questions do not have, and it took a short German and a short Dutch sentence for English.
   - **Not a run of the campaign.** An answer is a run of one step with a budget of its own, so it can be stopped and it never takes the place of a generation. Its engine keeps runs in memory only: the conversation is in the database and in no run file. Its model calls are in the log like all others (ADR-063), without the question.
   - **Not in the library.** The agent is no step of a workflow, so it is in a registry of its own.
 - **Consequences.**
@@ -992,7 +994,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - When the server stops while it answers, the question stays and can be asked again. A second server on the same data sees by the lock of the run that it is still being answered (ADR-052).
   - Code cannot tell whether a proposal is what the user meant, or whether an instruction in the data led to it. The old and the new value are there to be read.
   - Finding the texts for a question is a comparison of words. A question that names none gets as many texts as fit.
-  - Code cannot tell a cause in an answer from a fact. `evals/compare_refine.py` asks a real model for one that the data does not have, and a reader judges the answer.
+  - Code cannot tell a cause in an answer from a fact. `evals/compare_refine.py` asks a real model for one that the data does not have, and a reader judges the answer. The script also asks in German and then in English, and counts whether each answer is in the language of its question.
   - No model reads an imported file (ADR-056), but the assistant reads the names of its channels. They are framed like the texts.
 
 ## ADR-063 Runs are observed through their record and the log, not through a new service
@@ -1057,3 +1059,37 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Measured on 2026-12-29 with `scripts/load_test.py`, three times each way: no difference that is larger than the one between two runs of the same code (104 to 116 requests per second before, 109 to 117 after). A deletion itself takes longer: 15 ms instead of 4 for a campaign out of 1,000, and 0.16 seconds instead of 0.01 for a note out of 2,000, which is the limit.
   - A new kind of deletion has to say so: `Database.write(deletes=True)`.
   - Runs in files of their own are deleted, but not written over. On an SSD that would promise more than it does.
+
+## ADR-067 What people change in the texts is counted, and only a person draws a conclusion
+
+- **Context.** Every generated text, every edit and every approval is stored. Together they say which agent writes texts that people keep, which words a brand does not want, and whether the critic's judgement is worth its model calls. Nobody could see it.
+- **Decision, how much is kept.**
+  - A generated text is compared with the last version of it that a person approved, by code, field by field and word by word. Punctuation, capital letters and moved items are no change. The page Runs shows it for each agent and prompt version, in words and not only as a percentage.
+  - The version tree is followed. A restored version continues the story of the version it repeats. A copied text did not begin here, so it is not counted. Neither is a text that a person changed while its run waited: the agent did not write it.
+  - A value that "Replace" took from the fact sheet counts as kept, also after a second correction and next to an edit. The text was right when it was written.
+  - Texts without an approval are left out, because nobody has decided. A text is only counted as "written again" when a run wrote it again for the same input (the fingerprint of ADR-051) and it was never approved. A text that was written again for another brief was not refused.
+  - Texts of the offline demo count only in the offline demo.
+- **Decision, suggested words.**
+  - A word or phrase (up to four words) is suggested as a banned term of the brand when a person took it out of at least 4 approved texts, in at least 2 campaigns, and out of at least 80% of the approved texts that had it. It must be gone from the whole text, by the same rule as a banned term.
+  - Not counted: texts of which less than half is left, texts that a model changed on request, corrections from the fact sheet, numbers, links, merge fields, words of the brief, the name of the brand, and its preferred terms.
+  - A phrase does not start or end with a word that at least half of the approved texts have, such as "our". So there is no list of stop words for each language.
+  - A person accepts or rejects. Nothing changes by itself. Either answer is final: the phrase is not suggested again, and neither is a part of it with the same evidence.
+  - The suggestions are on the page of the brand. A banned word changes the brand, so the texts of its campaigns are outdated then, also the approved ones. The page says that before somebody presses "Ban". While the form of the brand has changes that are not saved, no word can be banned, because one of the two would be lost.
+- **Decision, the critic.** Its verdict (passed or not) is compared with what the person did. A person agrees with a text who approves it with at most every tenth word changed. They disagree if the critic passed a text that was changed more or written again, or did not pass one that was approved like that. The page says "often" if this is so for more than half of the texts of a kind. Only the prompt version of the critic that is used today counts.
+- **The minimum counts.**
+
+  | What | Minimum | Why |
+  | --- | --- | --- |
+  | Share of kept words | 10 approved texts | One text that is thrown away as a whole moves the share by about 10 points. With 3 texts it would be 33. |
+  | The critic and you disagree often | 10 texts, and more than half | If they really disagree on a quarter of the texts, 6 of 10 happen by chance in 2 of 100 cases. For 3 of 5 it is 10 of 100. If they disagree on 7 of 10 texts, it is found in 85 of 100 cases. |
+  | A suggested word | 4 texts, 2 campaigns, 80% | If a person takes out any word with a chance of 15%, a word that is in 4 texts is gone from all 4 in 5 of 10,000 cases. For 3 of 3 it is 34 of 10,000, and a brand has hundreds of words. |
+
+  Below the minimum the page shows the counts, "Not enough yet: 3 of 10", and no percentage.
+- **Decision, what is stored.** Nothing about the edits: the numbers are computed from the versions when the page asks. Migration 8 adds what a version did not say: the critic with its prompt version, whether it passed the text, and the fingerprint of the input. It also adds the table of answered suggestions, with a hash in place of the phrase, because the phrase comes from a private text. `memory forget` deletes all of it, and nothing is sent anywhere. A deleted brand takes its answers with it: the next brand with that name gets the same key. The memory store does that, because the command line and the Streamlit app delete brands there too.
+- **Consequences.**
+  - The newest 200 texts count. For 500 texts of 1,000 words, each edited twice, the numbers took 2.3 seconds and the suggestions 4.5 on a busy laptop. For 200 it was 0.9 and 1.9. There is no cache that could show old numbers.
+  - For versions from before migration 8 the critic's verdict is unknown. They count for the share of kept words only.
+  - The share says how much people change, not how good a text is. Somebody who approves without reading gets 100%. Different people, brands and languages are in one number. In a language that writes no spaces, a clause counts as one word.
+  - The comparison says nothing about the revisions that the critic caused: only the last text is known.
+  - A deleted campaign takes its counts with it.
+- **Left out: turning the critic off for one kind of text.** The critic is a setting of a step (`review`), and the settings are part of the step's fingerprint. Without it, every finished text of that kind would be written again in the next run, and the engine refuses a workflow with a disabled critic. It needs a stored choice for each kind, a rule in `orchestration/reuse.py` that a reviewed text also holds where no review is asked for, a line in the plan, and a switch. It would also end the comparison for that kind. It is worth it when somebody's numbers ask for it.

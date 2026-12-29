@@ -229,15 +229,16 @@ def _facts(question: str, lines: Sequence[FactLine]) -> str:
 
 def _results(question: str, results: Results) -> str:
     """What was measured, against the targets. What is missing is named, or the model would
-    fill the gap. The channels that the question names come first, because a long list is cut."""
+    fill the gap. The channels that the question names come first, because a long list is cut.
+    No sentence is about "the user": a model copies it into its answer to them."""
     targets = [f"- {_target(target)}" for target in results.targets]
     targets = ["Targets:", *targets] if targets else ["No targets are set."]
     if results.total is None:
-        there_is_none = "There are no results: the user has not imported any on the page Results."
+        there_is_none = "There are no results yet: nothing has been imported on the page Results."
         return "\n".join([there_is_none, *targets])
     days = sorted(day.metrics.name for day in results.days)
     lines = [
-        f"From files that the user imported, {days[0]} to {days[-1]}. Money is in the currency "
+        f"From the imported files, {days[0]} to {days[-1]}. Money is in the currency "
         "of the files. Numbers of single days and texts are on the page Results, not here."
     ]
     if skipped := sum(file.skipped for file in results.imports):

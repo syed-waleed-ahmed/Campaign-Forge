@@ -473,8 +473,10 @@ _FIRST_TEXT = {
 @pytest.mark.parametrize("agent", sorted(_FIRST_TEXT))
 def test_every_writer_gets_the_voice_and_repairs_banned_terms(agent: str) -> None:
     clean = offline_answer(agent)
-    bad = json.loads(json.dumps(clean))
     items, field = _FIRST_TEXT[agent]
+    for item in clean[items] if agent in ("ad_copy", "social_media") else ():
+        item["platform"] = "instagram"  # a channel of the brief
+    bad = json.loads(json.dumps(clean))
     (bad[items][0] if items else bad)[field] = "A cheap thrill."
     answers = iter([json.dumps(bad), json.dumps(clean)])
     ctx, fake = run_context(lambda _: next(answers))

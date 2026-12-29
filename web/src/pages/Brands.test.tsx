@@ -158,3 +158,50 @@ it("says who uses a brand before it deletes it", async () => {
   await user.click(dialog.getByRole("button", { name: "Delete for good" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/brands"));
 });
+
+const SUGGESTED = {
+  edited: 4,
+  needed: 4,
+  suggestions: [{ term: "clever", texts: 4, seen_in: 4, campaigns: 2, examples: [] }],
+};
+const WORDS = "/brands/ecosip/suggestions";
+
+it("shows a word that was banned beside the form in the form", async () => {
+  const server = serve({
+    "GET /brands/ecosip": [200, BRAND],
+    [`GET ${WORDS}`]: [200, SUGGESTED],
+    [`POST ${WORDS}`]: [200, { ...SUGGESTED, suggestions: [] }],
+    "PUT /brands/ecosip": [200, { ...BRAND, version: "v3" }],
+  });
+  const { user } = open("/brands/ecosip");
+  const ban = await screen.findByRole("button", { name: 'Ban "clever"' });
+  const profile = { ...BRAND.profile, banned_terms: ["cheap", "best", "clever"] };
+  server.answers["GET /brands/ecosip"] = [200, { ...BRAND, version: "v2", profile }];
+  server.answers[`GET ${WORDS}`] = [200, { ...SUGGESTED, suggestions: [] }];
+  await user.click(ban);
+  const words = screen.getByLabelText<HTMLTextAreaElement>("Banned words");
+  await waitFor(() => expect(words.value).toBe("cheap\nbest\nclever"));
+  // Saving the form is no conflict then, and does not take the word out again.
+  await user.type(screen.getByLabelText("Voice"), " Short.");
+  await user.click(screen.getByRole("button", { name: "Save the brand" }));
+  expect(await screen.findByText("Saved.")).toBeTruthy();
+  expect(server.sent("PUT /brands/ecosip")).toMatchObject({
+    base: "v2",
+    profile: { banned_terms: ["cheap", "best", "clever"] },
+  });
+});
+
+it("bans no word while the form has changes that are not saved", async () => {
+  serve({ "GET /brands/ecosip": [200, BRAND], [`GET ${WORDS}`]: [200, SUGGESTED] });
+  const { user } = open("/brands/ecosip");
+  const ban = await screen.findByRole<HTMLButtonElement>("button", { name: 'Ban "clever"' });
+  expect(ban.disabled).toBe(false);
+  await user.type(screen.getByLabelText("Voice"), "!");
+  expect(ban.disabled).toBe(true);
+  expect(screen.getByText("Save your changes to the brand before you ban a word.")).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: 'Reject "clever"' }).disabled,
+  ).toBe(false);
+  await user.type(screen.getByLabelText("Voice"), "{Backspace}");
+  expect(ban.disabled).toBe(false);
+});

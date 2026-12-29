@@ -71,7 +71,7 @@ from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
-from ..storage import CampaignRow, CampaignStore, Output
+from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output
 from ..storage.campaigns import stale_version
 from .brands import brand_digests, brand_of, digests_of
 from .channel_plan import channel_note, platforms_for
@@ -1019,10 +1019,26 @@ def planned_status(state: StepState) -> PlannedStatus:
 def _texts_of(record: RunRecord) -> list[Output]:
     """The finished outputs of a run that a campaign keeps."""
     return [
-        Output(name, artifact)
+        Output(name, artifact, *_circumstances(record, name))
         for name, artifact in record.outputs().items()
         if artifact.kind in ADOPTED_KINDS
     ]
+
+
+def _circumstances(record: RunRecord, output: str) -> tuple[CriticVerdict | None, str | None]:
+    """What the critic said of a text, and the key of the input it was written for."""
+    step = record.output_step(output)
+    if step is None:
+        return None, None
+    review = record.definition.step(step.step_id).review
+    judged = record.artifacts.get(step.review_artifact_id or "")
+    verdict = None
+    if review is not None and judged is not None and step.review_score is not None:
+        by = judged.produced_by
+        verdict = CriticVerdict(
+            f"{by.agent_id}@{by.prompt_version}", step.review_score >= review.threshold
+        )
+    return verdict, step.input_fingerprint
 
 
 def _is_edited(record: RunRecord, output: str) -> bool:

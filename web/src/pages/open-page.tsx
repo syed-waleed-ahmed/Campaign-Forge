@@ -2,7 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { RouterProvider, createMemoryRouter } from "react-router";
+import { type RouteObject, RouterProvider, createMemoryRouter } from "react-router";
 import { vi } from "vitest";
 import type { Session } from "../api/client";
 import { createQueryClient } from "../api/queries";
@@ -22,8 +22,11 @@ export function refusal(type: string, message: string, details: string[] = []) {
   return { error: { type, message, details } };
 }
 
-/** `sent` has every request that changed something, with its body. */
-export function openPage(path: string, answers: Answers) {
+/**
+ * `sent` has every request that changed something, with its body. `pages` can be a component of
+ * its own that no page has yet.
+ */
+export function openPage(path: string, answers: Answers, pages: RouteObject[] = routes) {
   const sent: [request: string, body: unknown][] = [];
   const all: Answers = { "GET /session": [200, SESSION], ...answers };
   vi.stubGlobal(
@@ -40,7 +43,7 @@ export function openPage(path: string, answers: Answers) {
       );
     }),
   );
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(pages, { initialEntries: [path] });
   const { unmount } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
