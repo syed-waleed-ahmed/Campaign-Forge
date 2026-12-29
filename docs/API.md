@@ -258,7 +258,7 @@ Every error has the same shape:
 
 Error messages are passed through the secret redactor before they leave the server.
 
-Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
+Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request and of a run that it starts carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
 
 ## Notes
 

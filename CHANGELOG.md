@@ -92,7 +92,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `/api/v2/campaigns/{id}/strategy`: what the runs of a campaign found out about audience, market and positioning, with the basis and the sources of each claim, and the marketing plan.
 - `/api/v2/settings`: provider, models, fallbacks, limits and which keys are set, for reading. `/api/v2/sessions` lists the open sessions and ends all of them at once.
 - A run can be paused: the steps that are running finish, and it can be resumed later. In the API it is `POST /api/v2/runs/{id}/pause`, in Python `WorkflowEngine.pause`.
-- Every answer of the API has an `X-Request-ID`, and an error has the same id in its body. The log lines of the request carry it too.
+- Every answer of the API has an `X-Request-ID`, and an error has the same id in its body. The log lines of the request carry it too, and so do those of a run that it starts.
 - `CF_LOG_FORMAT=json` writes one JSON object per line, with a line for each API request and each model call: time, tokens and retries, named after the OpenTelemetry GenAI conventions ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#logs), [ADR-063](docs/DECISIONS.md)). Off by default, and nothing is sent anywhere.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
