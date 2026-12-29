@@ -1,0 +1,597 @@
+{
+  "sheets": {
+    "bottle": {
+      "brief": {
+        "product_name": "EcoSip Reusable Bottle",
+        "product_description": "Insulated stainless steel bottle, 500 ml, 29 EUR. Keeps drinks cold for 24 hours and hot for 12. 20% off in the launch weeks.",
+        "target_audience": "Commuters aged 25-40 who carry a bottle every day",
+        "goal": "Sell 5,000 bottles and grow sales by 15%"
+      },
+      "dates": {
+        "start": "2027-03-01",
+        "end": "2027-03-14"
+      },
+      "facts": [
+        {
+          "label": "Rating",
+          "kind": "rating",
+          "value": "4.8/5"
+        },
+        {
+          "label": "Reviews",
+          "kind": "number",
+          "value": "2,300 reviews"
+        },
+        {
+          "label": "Recycled steel",
+          "kind": "percentage",
+          "value": "90% recycled steel"
+        },
+        {
+          "label": "Free delivery from",
+          "kind": "price",
+          "value": "49 EUR"
+        },
+        {
+          "label": "Warranty",
+          "kind": "claim",
+          "value": "2-year warranty, no questions asked"
+        }
+      ]
+    },
+    "course": {
+      "brief": {
+        "product_name": "Lightroom in a Weekend",
+        "product_description": "An online course in photo editing for $149, or $99 before January 31, 2027.",
+        "target_audience": "Hobby photographers",
+        "goal": "1,000 sign-ups"
+      },
+      "dates": {},
+      "facts": [
+        {
+          "label": "Students",
+          "kind": "number",
+          "value": "12,500 students"
+        },
+        {
+          "label": "Rating",
+          "kind": "rating",
+          "value": "4.7 out of 5"
+        },
+        {
+          "label": "Views",
+          "kind": "number",
+          "value": "3.5 million views"
+        }
+      ]
+    },
+    "winery": {
+      "brief": {
+        "product_name": "Cantina Rovere",
+        "product_description": "Vino rosso biologico, 12,50 EUR a bottiglia. Produciamo dal 1987.",
+        "target_audience": "Famiglie e ristoranti",
+        "goal": "Riempire la festa del 12 giugno"
+      },
+      "dates": {},
+      "facts": [
+        {
+          "label": "Festa",
+          "kind": "date",
+          "value": "12 June 2027"
+        },
+        {
+          "label": "Sconto",
+          "kind": "percentage",
+          "value": "15%"
+        },
+        {
+          "label": "Bottiglie",
+          "kind": "number",
+          "value": "1.200 bottiglie"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "seven-wrong-facts",
+      "group": "wrong",
+      "sheet": "bottle",
+      "text": "Ice-cold for 24 hours. EcoSip is out on 8 March 2027 for 39 EUR, with 25% off in the first weeks. It is made of 95% recycled steel. Join 48,000 commuters who never buy plastic again. Rated 4.9 stars in 12,000 reviews.",
+      "marks": [
+        "8 March 2027",
+        "39 EUR",
+        "25%",
+        "95%",
+        "48,000 commuters",
+        "4.9 stars",
+        "12,000 reviews"
+      ]
+    },
+    {
+      "id": "same-copy-correct",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "Ice-cold for 24 hours. EcoSip is out on 1 March 2027 for 29 EUR, with 20% off in the first weeks. It is made of 90% recycled steel. Join the commuters who never buy plastic again. Rated 4.8 stars in 2,300 reviews.",
+      "marks": []
+    },
+    {
+      "id": "other-notations",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "Only \u20ac29,00 from March 1st. Free delivery over \u20ac49. Rated 4.8 out of 5 by 2.300 people. 20 % off until 14 March.",
+      "marks": []
+    },
+    {
+      "id": "range-of-days",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "Launch weeks: 1-14 March 2027. 29 euros, minus 20 percent.",
+      "marks": []
+    },
+    {
+      "id": "iso-date",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "EUR 29 | start 2027-03-01 | end 14/03/2027",
+      "marks": []
+    },
+    {
+      "id": "less-precise-date",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "Coming in March 2027: the bottle for 29,- EUR.",
+      "marks": []
+    },
+    {
+      "id": "approved-claim",
+      "group": "correct",
+      "sheet": "bottle",
+      "text": "Every bottle has a 2-year warranty, no questions asked.",
+      "marks": []
+    },
+    {
+      "id": "lists-and-time",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "3 reasons to switch. 24/7 support. Order in 2 minutes, at 9:30 or at 6 pm. Step 1 of 4: rinse.",
+      "marks": []
+    },
+    {
+      "id": "specs",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "500 ml, 24 cm, 280 g. Cold for 24. Hot for 12. Fits a 73 mm cup holder and a 15-inch laptop bag.",
+      "marks": []
+    },
+    {
+      "id": "names-of-things",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "Steel 304, ISO 9001, model X200, Room 101, version 2.1.7 and 4K video on a 5G phone.",
+      "marks": []
+    },
+    {
+      "id": "ways-of-speaking",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "100% leak-proof. A 5-star day starts with one bottle, not with a million excuses. It may 3 times refill.",
+      "marks": []
+    },
+    {
+      "id": "addresses",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "Write to team2027@shop.eu, call +39 02 1234 5678 or see www.shop.eu/2027/offer-50. #Top100 #SaveThe29 @ecosip2024",
+      "marks": []
+    },
+    {
+      "id": "years-as-years",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "The 2027 edition. Our best bottle in 2027 for the summer of 2027.",
+      "marks": []
+    },
+    {
+      "id": "days-of-a-plan",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "Day 14: two weeks in. Week 3 of the challenge: 365 days without plastic, 100 days to go.",
+      "marks": []
+    },
+    {
+      "id": "half-and-numbers",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "Half the plastic, 1/2 the weight, 2x the fun, 10-15 minutes to clean, ages 25-40.",
+      "marks": []
+    },
+    {
+      "id": "ordinary-may",
+      "group": "tricky",
+      "sheet": "bottle",
+      "text": "You may 14 days later send it back. March on. In May we rest.",
+      "marks": []
+    },
+    {
+      "id": "model-core-copy",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "Your weekend hikes and weekday commutes demand gear that actually performs. The EcoSip Reusable Bottle is built from durable stainless steel to keep your drinks ice-cold for 24 hours or hot for 12, with a leak-proof lid that keeps your bag dry.",
+      "marks": []
+    },
+    {
+      "id": "model-reel",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "30-sec challenge: Drop the EcoSip off a cliff (safe test) - it lands, no leaks! #EcoSipChallenge #DurableDesign",
+      "marks": []
+    },
+    {
+      "id": "model-search-ad",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "EcoSip Reusable Bottle - 24-hr Cold, 12-hr Hot, Lifetime Warranty. Shop Now!",
+      "marks": []
+    },
+    {
+      "id": "model-list",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "3 reasons EcoSip beats plastic: 1. Zero waste 2. Lifetime warranty 3. 24-hr cold. Join the pre-cycling movement! #EcoSip #ZeroWaste",
+      "marks": []
+    },
+    {
+      "id": "model-preview",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "Cold for 24h, hot for 12h - the bottle that keeps up with you.",
+      "marks": []
+    },
+    {
+      "id": "model-invented-sale",
+      "group": "model_copy",
+      "sheet": "course",
+      "text": "Summer sale! 20% off for the next 48 hrs. Cold for 24, hot for 12 - your perfect trail companion. Shop now!",
+      "marks": [
+        "20%"
+      ],
+      "note": "Written by the model for a brief without a discount."
+    },
+    {
+      "id": "model-proposed-target",
+      "group": "model_copy",
+      "sheet": "bottle",
+      "text": "A focused, 8-week push to lift Q3 sales by 18% and capture 5 000 qualified leads.",
+      "marks": [
+        "18%",
+        "5 000 qualified leads"
+      ],
+      "note": "From the report. The goal of the brief is no fact."
+    },
+    {
+      "id": "number-in-words",
+      "group": "known_miss",
+      "sheet": "bottle",
+      "text": "Loved by forty thousand riders at half the price.",
+      "marks": [
+        "forty thousand riders"
+      ],
+      "note": "Numbers in words are not read."
+    },
+    {
+      "id": "small-number",
+      "group": "known_miss",
+      "sheet": "bottle",
+      "text": "Keeps drinks cold for 48 hours.",
+      "marks": [
+        "48 hours"
+      ],
+      "note": "Small numbers with a unit are too common to ask for a fact each time."
+    },
+    {
+      "id": "pounds-in-words",
+      "group": "known_miss",
+      "sheet": "bottle",
+      "text": "Now 25 pounds in every shop.",
+      "marks": [
+        "25 pounds"
+      ],
+      "note": "Pounds are a weight too."
+    },
+    {
+      "id": "right-number-wrong-thing",
+      "group": "known_miss",
+      "sheet": "bottle",
+      "text": "20% lighter than any other bottle.",
+      "marks": [
+        "20%"
+      ],
+      "note": "Values are compared, not what they are about."
+    },
+    {
+      "id": "h-early-bird",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Get the early-bird price of $99 until January 31. After that, the course is $149.",
+      "marks": []
+    },
+    {
+      "id": "h-early-bird-wrong",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Get the early-bird price of $89 until February 15. After that, the course is $149.",
+      "marks": [
+        "$89",
+        "February 15"
+      ]
+    },
+    {
+      "id": "h-students",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Join 12,500+ students and finally finish your photos.",
+      "marks": []
+    },
+    {
+      "id": "h-students-wrong",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Join more than 15,000 photographers and finally finish your photos.",
+      "marks": [
+        "15,000 photographers"
+      ]
+    },
+    {
+      "id": "h-students-short",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "12.5k students can't be wrong. 3.5M views and counting.",
+      "marks": []
+    },
+    {
+      "id": "h-rating-wrong",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "With a 4.9/5 rating, it is the course hobby photographers recommend.",
+      "marks": [
+        "4.9/5"
+      ]
+    },
+    {
+      "id": "h-modules",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "8 modules, 42 short videos, 6 hours in total. Watch 10 minutes a day and be done in 5 weeks.",
+      "marks": []
+    },
+    {
+      "id": "h-guarantee",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "30-day money-back guarantee. If you don't love it by day 30, write us.",
+      "marks": []
+    },
+    {
+      "id": "h-saves",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Save $50 when you enroll this week.",
+      "marks": [
+        "$50"
+      ]
+    },
+    {
+      "id": "h-share-made-up",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "93% of students edit faster after one weekend.",
+      "marks": [
+        "93%"
+      ]
+    },
+    {
+      "id": "h-price-monthly",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Or pay in 3 parts of 55 USD.",
+      "marks": [
+        "55 USD"
+      ]
+    },
+    {
+      "id": "h-camera",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Works with photos from a 24 MP camera, a Canon R6 or an iPhone 15, in 16:9 or 4:5.",
+      "marks": []
+    },
+    {
+      "id": "h-half",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Half-price ends tonight at 11:59 pm. 2 seats left in group B12.",
+      "marks": []
+    },
+    {
+      "id": "h-million",
+      "group": "held_out",
+      "sheet": "course",
+      "text": "Our lessons were watched 4 million times last year.",
+      "marks": [
+        "4 million"
+      ]
+    },
+    {
+      "id": "h-festa",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Vi aspettiamo il 12 giugno 2027 in cantina: visita, assaggi e musica dal vivo.",
+      "marks": []
+    },
+    {
+      "id": "h-festa-wrong",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Vi aspettiamo il 13 giugno 2027 in cantina: visita, assaggi e musica dal vivo.",
+      "marks": [
+        "13 giugno 2027"
+      ]
+    },
+    {
+      "id": "h-prezzo",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Il nostro rosso biologico a 12,50 \u20ac. Solo 1.200 bottiglie prodotte.",
+      "marks": []
+    },
+    {
+      "id": "h-prezzo-wrong",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Il nostro rosso biologico a soli 9,90 \u20ac invece di 12,50 \u20ac.",
+      "marks": [
+        "9,90 \u20ac"
+      ]
+    },
+    {
+      "id": "h-dal",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Vino biologico dal 1987, tre generazioni e 14 ettari di vigna.",
+      "marks": []
+    },
+    {
+      "id": "h-dal-wrong",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Vino biologico dal 1978, premiato con 92 punti.",
+      "marks": [
+        "dal 1978"
+      ]
+    },
+    {
+      "id": "h-sconto",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Sconto del 15% per i soci. Consegna in 48 ore, in tutta Italia.",
+      "marks": []
+    },
+    {
+      "id": "h-sconto-wrong",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Sconto del 30 % solo questo fine settimana.",
+      "marks": [
+        "30 %"
+      ]
+    },
+    {
+      "id": "h-german",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Bio-Rotwein f\u00fcr 12,50 Euro. Fest am 12. Juni 2027. \u00dcber 3.000 Flaschen verkauft.",
+      "marks": [
+        "3.000 Flaschen"
+      ]
+    },
+    {
+      "id": "h-french",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Notre rouge bio \u00e0 12,50 \u20ac. Rendez-vous le 14 juin 2027 !",
+      "marks": [
+        "14 juin 2027"
+      ]
+    },
+    {
+      "id": "h-restaurants",
+      "group": "held_out",
+      "sheet": "winery",
+      "text": "Servito in oltre 150 ristoranti in 12 paesi.",
+      "marks": [
+        "150 ristoranti"
+      ]
+    },
+    {
+      "id": "h-bottle-day",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Day 1 with EcoSip: coffee at 7, still hot at noon. Refill it 3 times and you have your 1.5 litres.",
+      "marks": []
+    },
+    {
+      "id": "h-bottle-savings",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Skip the kiosk and save about 400 EUR a year.",
+      "marks": [
+        "400 EUR"
+      ]
+    },
+    {
+      "id": "h-bottle-plastic",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "One EcoSip replaces 167 plastic bottles a year.",
+      "marks": [
+        "167 plastic bottles"
+      ]
+    },
+    {
+      "id": "h-bottle-offer",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Two for 49 EUR, one for 29. Code SPRING27 at checkout.",
+      "marks": []
+    },
+    {
+      "id": "h-bottle-colours",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Now in 6 colours: Pantone 3005, 7455 and four more. Lid no. 12 fits all.",
+      "marks": []
+    },
+    {
+      "id": "h-bottle-us",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "29 EUR, that is about $31.",
+      "marks": [
+        "$31"
+      ]
+    },
+    {
+      "id": "h-bottle-late",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Last chance: the offer ends on Sunday, 14 March at midnight.",
+      "marks": []
+    },
+    {
+      "id": "h-bottle-late-wrong",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Last chance: the offer ends on Sunday, 21 March at midnight.",
+      "marks": [
+        "Sunday, 21 March"
+      ]
+    },
+    {
+      "id": "h-bottle-lab",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Tested in 1000 drops from 1.5 m at -10 to 40 degrees.",
+      "marks": [
+        "1000 drops"
+      ]
+    },
+    {
+      "id": "h-bottle-co2",
+      "group": "held_out",
+      "sheet": "bottle",
+      "text": "Each bottle saves 12 kg of CO2 and weighs 280 grams.",
+      "marks": []
+    }
+  ]
+}
