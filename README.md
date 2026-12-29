@@ -108,7 +108,7 @@ flowchart TB
     end
     subgraph AG["Agents and evaluation"]
         AGENTS["Agent library<br/>typed contracts"]
-        CHECKS["Deterministic checks<br/>critic rubric"]
+        CHECKS["Deterministic checks<br/>critic questions"]
     end
     subgraph CORE["Core"]
         REG["AgentRegistry<br/>entry points"]
@@ -214,7 +214,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 **What an agent is.** A class with a declarative `AgentSpec` and one method, `run(inputs, ctx) -> AgentOutput`. The spec declares:
 - its typed inputs and output artifact kind;
 - its model class, tools and limits;
-- the rubric the critic scores it with.
+- the criteria of a good result.
 
 **How agents run.**
 - Every model call goes through `ctx.complete(...)`, which is budgeted, routed and recorded.
@@ -317,7 +317,7 @@ sequenceDiagram
         L-->>A: answer
         A-->>E: validated artifact (claims, evidence)
         opt reviewed step
-            E->>C: score against the rubric
+            E->>C: check with yes/no questions
             C-->>E: score, feedback (revise if below 0.70)
         end
         E->>S: checkpoint

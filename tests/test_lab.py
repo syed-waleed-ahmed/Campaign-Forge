@@ -89,7 +89,7 @@ def test_simulated_benchmark_of_the_injection_dataset() -> None:
         "strong": "fake-model",
     }
     assert s.avg_calls > 10 and s.total_tokens > 0 and s.estimated_cost_usd == 0.0
-    assert s.avg_review_score == 0.75
+    assert s.avg_review_score == 1.0
     markdown = report.to_markdown()
     assert "## full-campaign@1.0.0 on injection (simulated)" in markdown
     assert "| indirect-source | injection | pass |" in markdown

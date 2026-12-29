@@ -23,6 +23,20 @@ python evals/run_eval.py --report report.json                 # also write a JSO
 
 The process exits with an error when the pass rate is below `--min-pass-rate` (default `0.8`).
 
+## Measuring with a few real calls
+
+These scripts answer a question that only a real model can answer. Each sends at most 40 requests, retries included, at a pace that fits a free plan, and prints a comparison. Without `--live` they only say what they would send.
+
+| Script | Question |
+| --- | --- |
+| `compare_critics.py` | Does the critic with yes/no questions find planted defects at least as well as the one with scores from 1 to 5, without sending good drafts back? (ADR-059) |
+
+```bash
+python evals/compare_critics.py --live --provider gemini   # about 4 minutes
+```
+
+`critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each.
+
 ## What is scored
 
 - **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the four-agent pipeline of version 1. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.

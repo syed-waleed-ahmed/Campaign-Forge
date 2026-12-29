@@ -119,7 +119,7 @@ Inside `agents`, `library` holds one module per subject (research, strategy, con
 | `allowed_tools` | Tool allowlist; the run context refuses any other tool |
 | `model_class`, `provider` | `small`, `standard` or `strong`, and an optional preferred provider |
 | `limits` | `max_tokens`, `max_calls`, `timeout_s`, `max_repairs` |
-| `rubric` | The criteria the critic scores it with |
+| `rubric` | The criteria of a good result (scored only with `CF_CRITIC=scores`, ADR-059) |
 
 Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in the run. New agents register with the `AgentRegistry`, directly or through the `campaign_forge.agents` entry-point group, so another package can add agents without touching the engine.
 
@@ -155,7 +155,7 @@ flowchart TB
     O -- "no, repairs left" --> X
     O -- no --> SF["Step fails, dependants skipped,<br/>other branches continue"]
     O -- yes --> RV{"Review block?"}
-    RV -- yes --> C["Critic scores against the rubric"]
+    RV -- yes --> C["Critic answers yes/no questions,<br/>code computes the score"]
     C --> T{"Score high enough,<br/>or revisions used up?"}
     T -- no --> X
     T -- yes --> AP

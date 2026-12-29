@@ -32,7 +32,7 @@ allowed_tools      tool allowlist (default: none)
 model_class        small | standard | strong
 provider           optional preferred provider
 limits             max_tokens, max_calls, timeout_s, max_repairs
-rubric             criteria the critic scores the output with
+rubric             criteria of a good result (scored by the critic with CF_CRITIC=scores)
 ```
 
 The library registers its agents in `campaign_forge/agents/library/__init__.py`. Other packages use the `campaign_forge.agents` entry-point group. The engine does not change when an agent is added.
@@ -98,7 +98,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. It uses another model than the writer if the provider has one (ADR-059). |
+| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. `CF_CRITIC=scores` selects the older way, a rubric scored from 1 to 5. The critic uses another model than the writer if the provider has one (ADR-059). |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable. Flags are not legal advice. |

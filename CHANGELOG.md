@@ -31,6 +31,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The critic no longer judges a text with the model that wrote it, if the provider has another default model. At Groq, `openai/gpt-oss-120b` now judges the core copy that `qwen/qwen3.8-27b` writes, also after a fallback in the middle of a run. If only one model is set up, the review and the notes of the step say so ([ADR-059](docs/DECISIONS.md)).
+- The critic answers yes/no questions about each kind of text instead of giving scores from 1 to 5, for example whether every price and number is in the brief, and whether there is one clear call to action. Each answer has a quote or a reason, and code computes the score from the answers. An invented fact or an unclear call to action is enough for a revision. `CF_CRITIC=scores` brings the old way back; saved reviews still open. In offline runs the review score is now 1.00 instead of 0.75, because the simulated critic answers every question with yes ([ADR-059](docs/DECISIONS.md)).
+- The critic also reads your source documents, so it no longer takes their facts for invented ones.
 - The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
