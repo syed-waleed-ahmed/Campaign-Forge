@@ -30,6 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The template "Full campaign (agent library)" is now called "Full campaign". Its id, `full-campaign`, is the same.
 - The first start with an existing memory database adds the tables for campaigns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v0-20261229T101500.bak`. Version 2.1 can still open the file afterwards ([ADR-042](docs/DECISIONS.md)).
 - `memory forget` deletes the campaigns too, and its `--json` output has their number in `campaigns`.
 

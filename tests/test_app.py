@@ -155,7 +155,7 @@ def test_every_studio_opens_its_own_templates(app: AppTest) -> None:
     _ok(app.switch_page("views/studio_research.py").run())
     assert app.selectbox(key="research-template").options == [
         "Competitor report (competitor-report)",
-        "Full campaign (agent library) (full-campaign)",
+        "Full campaign (full-campaign)",
     ]
 
 

@@ -147,7 +147,7 @@ def full_campaign() -> WorkflowDefinition:
     content = _CHANNEL_INPUTS
     return WorkflowDefinition(
         id="full-campaign",
-        name="Full campaign (agent library)",
+        name="Full campaign",
         version="1.0.0",
         description=(
             "Audience and market research, positioning, a channel plan, reviewed core copy and "

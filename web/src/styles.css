@@ -383,6 +383,9 @@ dialog::backdrop {
   border: 1px solid var(--edge);
   border-radius: var(--radius);
 }
+h2 .tag {
+  margin-inline-start: 0.25rem;
+}
 .tag-warning {
   color: var(--amber);
   border-color: currentcolor;

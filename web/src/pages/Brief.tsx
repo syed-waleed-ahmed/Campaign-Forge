@@ -158,7 +158,10 @@ function BriefForm({
   return (
     <form ref={element} className="brief" onSubmit={(event) => void review(event)} noValidate>
       <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
-      <SaveLine state={fits(form) ? state : { status: "failed", message: TOO_LONG }} />
+      <SaveLine
+        empty={saved === null && state.status === "saved"}
+        state={fits(form) ? state : { status: "failed", message: TOO_LONG }}
+      />
       {state.status === "conflict" && (
         <Notice
           kind="error"
@@ -290,7 +293,7 @@ function fits({ name, brief }: NewCampaign): boolean {
   );
 }
 
-function SaveLine({ state }: { state: SaveState }) {
+function SaveLine({ state, empty }: { state: SaveState; empty: boolean }) {
   const text = {
     saved: "All changes are saved.",
     waiting: "Saving...",
@@ -300,7 +303,7 @@ function SaveLine({ state }: { state: SaveState }) {
   }[state.status];
   return (
     <p className={state.status === "failed" ? "saveline error" : "saveline"} role="status">
-      {text}
+      {empty ? "This is saved as a draft while you write." : text}
     </p>
   );
 }
@@ -346,6 +349,11 @@ function Channels({
           </label>
         ))}
       </div>
+      {error && (
+        <p className="error" id="channels-error">
+          {error}
+        </p>
+      )}
       <Field
         label="Other channels"
         hint="Separate them with commas."
@@ -358,11 +366,6 @@ function Channels({
           onChange([...value.filter(known), ...typed(text).filter((channel) => !known(channel))]);
         }}
       />
-      {error && (
-        <p className="error" id="channels-error">
-          {error}
-        </p>
-      )}
     </fieldset>
   );
 }
