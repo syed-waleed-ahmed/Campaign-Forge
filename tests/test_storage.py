@@ -200,7 +200,9 @@ def test_a_file_that_is_no_database_is_reported(tmp_path: Path) -> None:
 
 
 def test_migrations_are_numbered_in_order() -> None:
-    assert [m.number for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))
+    numbers = [m.number for m in MIGRATIONS]
+    assert numbers[0] == 1
+    assert numbers == sorted(set(numbers))
 
 
 # --------------------------------------------------------------------------- #

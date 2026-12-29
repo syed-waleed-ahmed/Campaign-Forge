@@ -131,7 +131,9 @@ Agents are stateless: `run(inputs, ctx) -> AgentOutput`, and all state lives in 
 
 `after` only orders steps: a step waits until the named steps finish, whatever their outcome. An input binding is a data dependency: if a required input's source did not succeed, the step is skipped; an optional input is left out. Built-in templates are written in Python, and user workflows are JSON (ADR-015).
 
-**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited or restored. Versions are only ever added. A version keeps a digest of the brief it was written from, so the app can mark a text that answers an older brief.
+**Campaign.** A campaign lasts longer than a run (ADR-041). It has a name, a type (a built-in template), a brief that may still have gaps, and a revision that every change raises. Its runs are ordinary runs. Each deliverable of a run becomes a content item, and every text of an item is a version: generated, edited, restored, changed on request or picked from options. Versions are only ever added. A version keeps a digest of the brief it was written from, so the app can mark a text that answers an older brief.
+
+**A change on request.** The agent that wrote a text can change it, or one part of it, as a person asks (ADR-061). That is a run of one step with the text and the instruction as inputs. For one part, the model returns only that part and code puts it in its place.
 
 ```mermaid
 flowchart LR

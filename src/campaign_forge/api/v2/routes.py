@@ -41,6 +41,7 @@ from .models import (
     type_info,
     version_info,
 )
+from .refine import add_refine_routes
 
 _PREFIX = V2_PREFIX.rstrip("/")
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -332,6 +333,9 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
         """What changed between two versions, field by field and word by word."""
         return comparison_info(campaigns.compare(scope, campaign_id, content_id, old=old, new=new))
 
+    add_refine_routes(
+        router, platform.refine, caller=caller, run_starter=run_starter, detail=detail
+    )
     return router
 
 

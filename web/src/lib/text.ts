@@ -96,6 +96,12 @@ export function originLabel(version: Version): string {
       return "Edited";
     case "restored":
       return `Restored from version ${version.restored_from ?? "?"}`;
+    case "refined":
+      return version.simulated
+        ? "Changed on request by the offline demo"
+        : `Changed on request by ${version.model ?? "a model"}`;
+    case "variation":
+      return "Picked from options";
   }
 }
 

@@ -225,7 +225,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
 | Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
-| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer` |
+| Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
 | Analytics | `performance_analyst`, `experiment_designer`, `cro_advisor` |

@@ -42,8 +42,7 @@ class Output:
 
     @property
     def simulated(self) -> bool:
-        """Whether the offline demo wrote it and not a model."""
-        return self.artifact.produced_by.provider == "fake"
+        return is_simulated(self.artifact)
 
 
 @dataclass(frozen=True)
@@ -364,16 +363,28 @@ class CampaignStore:
         origin: VersionOrigin,
         source: ContentVersion,
         note: str = "",
+        run_id: str | None = None,
+        output: Artifact | None = None,
     ) -> ContentVersion:
         """Append a version that a person made from ``source`` when ``base`` was the newest.
 
         It keeps what holds for the source: the brief it answers, and whether it is simulated.
+        ``output`` is what a run wrote for it. It becomes a version only once, so repeating
+        the call returns that version.
 
         Raises:
             ConflictError: if ``base`` is not the newest version any more.
         """
         with self._database.write() as conn:
             self._item_row(conn, scope, item.campaign_id, item.id)
+            if output is not None:
+                known = conn.execute(
+                    "SELECT * FROM content_versions "
+                    "WHERE item_id = ? AND output_id = ? AND org_id = ? AND user_id = ?",
+                    (item.id, output.id, *_owner(scope)),
+                ).fetchone()
+                if known is not None:
+                    return _version(known)
             newest = self._newest(conn, scope, item.id).number
             if newest != base:
                 raise stale_version(newest, base)
@@ -384,7 +395,9 @@ class CampaignStore:
                 artifact,
                 origin=origin,
                 brief_digest=source.brief_digest,
-                simulated=source.simulated,
+                simulated=source.simulated or (output is not None and is_simulated(output)),
+                run_id=run_id,
+                output_id=output.id if output is not None else None,
                 restored_from=source.number if origin is VersionOrigin.RESTORED else None,
                 note=note,
             )
@@ -477,7 +490,13 @@ class CampaignStore:
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything in ``scope``, sessions too. Returns how many campaigns it had."""
         with self._database.write() as conn:
-            for table in ("content_versions", "content_items", "campaign_runs", "browser_sessions"):
+            for table in (
+                "text_options",
+                "content_versions",
+                "content_items",
+                "campaign_runs",
+                "browser_sessions",
+            ):
                 conn.execute(f"DELETE FROM {table} WHERE org_id = ? AND user_id = ?", _owner(scope))
             deleted = conn.execute(
                 "DELETE FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
@@ -519,6 +538,11 @@ class CampaignStore:
                 "A field with a key or password in it is too long. Remove the key."
             ) from None
         return json.dumps(clean)
+
+
+def is_simulated(artifact: Artifact) -> bool:
+    """Whether the offline demo wrote it and not a model."""
+    return artifact.produced_by.provider == "fake"
 
 
 def _owner(scope: Scope) -> tuple[str, str]:

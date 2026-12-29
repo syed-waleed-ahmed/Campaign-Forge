@@ -44,6 +44,10 @@ class VersionOrigin(str, Enum):
     GENERATED = "generated"
     EDITED = "edited"
     RESTORED = "restored"
+    #: The model changed the text as a person asked.
+    REFINED = "refined"
+    #: A person picked one of several options that the model wrote.
+    VARIATION = "variation"
 
 
 class BriefDraft(BaseModel):

@@ -88,4 +88,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        6,
+        "options for a part of a text, and the assistant's conversation",
+        (
+            """CREATE TABLE text_options (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                run_id TEXT NOT NULL UNIQUE,
+                origin TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                part TEXT NOT NULL,
+                instruction TEXT NOT NULL,
+                artifact_json TEXT NOT NULL,
+                state TEXT NOT NULL,
+                applied_version INTEGER,
+                created_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX text_options_by_item ON text_options (org_id, user_id, item_id, state)",
+        ),
+    ),
 )

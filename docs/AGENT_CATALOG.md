@@ -71,6 +71,9 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | `product_description` | `content.product_descriptions@1` | Title, short and long descriptions, bullets, SEO title and meta description within marketplace limits |
 | `repurposer` | `content.repurposed@1` | The core copy, or the user's own text, in other formats within each platform's limits |
 | `blog_writer` | `content.article@1` | A long article: one call for the outline, then one per section, so each call fits a free tier's output cap |
+| `option_writer` | `content.options@1` | 2 to 5 versions of one part of a text, such as a subject line or an ad, to choose from. Code drops the ones that are equal, over a limit or off brand (ADR-061). |
+
+A person can ask every agent of this table except `blog_writer` and `option_writer`, and the art director, to change its text or one part of it (ADR-061).
 
 ### SEO
 

@@ -276,11 +276,18 @@ def _operations(client: TestClient) -> list[tuple[str, str]]:
     ]
 
 
+class _Ids(dict[str, str]):
+    """Values for the places in a path. One that has no value here gets a number."""
+
+    def __missing__(self, name: str) -> str:
+        return "1"
+
+
 def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
-        url = path.format(campaign_id="c", content_id="i", number=1)
+        url = path.format_map(_Ids(campaign_id="c", content_id="i"))
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 
 
@@ -297,12 +304,24 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/refine": {
+            "base_version": 1,
+            "instruction": "Shorter",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options": {
+            "base_version": 1,
+            "part": "name",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/options/{options_id}/pick": {
+            "base_version": 1,
+            "option": 0,
+        },
     }
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
             continue
-        url = path.format(campaign_id=campaign["id"], content_id=email, number=1)
+        url = path.format_map(_Ids(campaign_id=campaign["id"], content_id=email))
         params = {"old": 1, "new": 1} if path.endswith("/compare") else {}
         body = bodies.get(f"{method} {path}")
         answer = client.request(method, url, params=params, json=body, headers=B)

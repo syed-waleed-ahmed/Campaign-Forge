@@ -7,7 +7,13 @@ import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
 import { count, moment, runLabel, runMark, stepState } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
-const ORIGINS = { generated: "Generated", edited: "Edited", restored: "Restored" };
+const ORIGINS = {
+  generated: "Generated",
+  edited: "Edited",
+  restored: "Restored",
+  refined: "Changed on request",
+  variation: "Picked from options",
+};
 
 export function ContentList() {
   const campaign = useCurrentCampaign();
@@ -89,6 +95,7 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const cancel = useMutation({ mutationFn: () => api.cancel(campaign.id), onSuccess: store });
   const done = run.steps.filter((step) => step.status !== "pending" && step.status !== "running");
   const over = run.status === "completed" && !run.running;
+  const only = campaign.content.find((item) => item.id === run.change?.content_id);
   const usage = `${count(run.llm_calls, "model call")}, ${count(run.total_tokens, "token")}${
     run.usage_complete ? "" : " or more (the provider did not report all)"
   }`;
@@ -104,7 +111,7 @@ function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
         </span>
       </h2>
       <p className="hint">
-        Started {moment(run.started_at)}. {usage}.
+        Started {moment(run.started_at)}{only && `, only for: ${only.title}`}. {usage}.
       </p>
       <Reason run={run} />
       <details open={!over}>

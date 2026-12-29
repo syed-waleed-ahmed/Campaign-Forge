@@ -600,3 +600,19 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-061 One text changes on request, and code keeps the rest of it
+
+- **Context.** A user who wanted "shorter, and mention the warranty" could edit the text or generate the whole campaign again. A model that is asked for one change rewrites more than that, and it cannot be trusted to say so. Several options in one answer differ more from each other than answers to the same request.
+- **Decision.**
+  - **A change.** The agent that wrote the text runs again as a run of one step. It gets what it knew then, with the brief and the core copy as they are now, the text as `previous_draft` (ADR-040) and the instruction as a new input, `change`. Its contract, limits, banned terms and budget are the same.
+  - **One part.** For `emails.1`, or `emails.1.subject`, the model returns only that part. Code puts it into the old text and checks the whole. So the other emails cannot change, whatever the model answers. Fields that decide which limits hold, such as the platform of an ad, cannot be changed this way.
+  - **Options.** A new agent, `option_writer`, writes 2 to 5 versions of one part in one call, in the role and with the task of the agent that wrote the text. Code drops an option that is equal to another, breaks a limit or uses a banned term, and says how many. It asks again only when none is left. Nothing changes until a person picks one.
+  - **Versions.** Both make a new version, with the origin `refined` or `variation` and the instruction as its note. The version keeps the brief digest of the text it came from: one new email does not make the others follow a new brief.
+  - **Edited meanwhile.** If there is a newer version when the change is finished, it is not added. It waits next to the options, with what it would change, and a person adds or drops it.
+  - A request is a run of the campaign. So there is one run at a time, and it can be cancelled, paused and resumed. A failed or paused generation has to be resumed or cancelled first, because a new run takes its place. It is not added to the campaign history in the memory.
+- **Consequences.**
+  - A request needs one model call when nothing has to be repaired, and at most four.
+  - The marketing plan and the article are written in other ways and cannot be changed by a request. Neither can a text whose run file is gone.
+  - A whole text that is too long for one answer can only be changed in parts.
+  - Code cannot check whether the change is what the user meant. The comparison of the two versions shows it.
