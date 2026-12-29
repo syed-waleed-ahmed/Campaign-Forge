@@ -266,7 +266,8 @@ def test_a_failed_attempt_is_made_again_after_growing_pauses(
     assert len({headers["webhook-timestamp"] for headers, _ in receiver.got}) == len(receiver.got)
 
     receiver.status = 200
-    assert world.service.repeat(ME, delivery.id).status is WAITING
+    repeated = world.service.repeat(ME, delivery.id)
+    assert (repeated.status, repeated.error, repeated.http_status) == (WAITING, "", None)
     assert world.service.repeat(ME, delivery.id).id == delivery.id  # asked for twice
     assert world.service.send_next()
     assert [(d.id, d.status) for d in world.log()] == [(delivery.id, DELIVERED)]
@@ -317,9 +318,15 @@ def test_a_restart_goes_on_where_the_last_server_stopped(world: World, receiver:
     assert world.log()[0].status is DELIVERED and len(set(receiver.ids)) == 1
 
     # A server that dies in the middle of an attempt: the next one makes it again.
+    receiver.status = 500
     world.send()
+    assert world.service.send_next() and world.log()[0].error
+    receiver.status = 200
+    world.now += RETRY_AFTER[0]
     store = DeliveryStore(world.platform._database)
     assert store.claim(at=world.now, until=world.now + timedelta(minutes=2)) is not None
+    logged = world.log()[0]  # on its way, and no longer waiting because of an error
+    assert (logged.status, logged.error, logged.http_status) == (WAITING, "", None)
     assert not world.restarted().send_next()  # it may still be running
     world.now += timedelta(minutes=2)
     assert world.restarted().send_next()

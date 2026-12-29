@@ -38,7 +38,9 @@ class DeliveryInfo(BaseModel):
     status: DeliveryStatus
     attempts: int
     http_status: int | None = Field(description="What the receiver answered last.")
-    error: str = Field(description="Why the last attempt failed.")
+    error: str = Field(
+        description="Why the last attempt failed. Empty while the text is being sent."
+    )
     created_at: datetime
     last_attempt_at: datetime | None
     next_attempt_at: datetime | None = Field(description="Only while it is waiting.")

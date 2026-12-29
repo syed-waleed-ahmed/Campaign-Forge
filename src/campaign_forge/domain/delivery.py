@@ -33,7 +33,7 @@ class Delivery(BaseModel):
     attempts: int
     #: What the receiver answered last.
     http_status: int | None
-    #: Why the last attempt failed.
+    #: Why the last attempt failed. Empty while it is being sent.
     error: str
     created_at: datetime
     #: When a person asked for it the last time.

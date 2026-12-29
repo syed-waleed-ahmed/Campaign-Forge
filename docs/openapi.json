@@ -6242,7 +6242,7 @@
           "error": {
             "type": "string",
             "title": "Error",
-            "description": "Why the last attempt failed."
+            "description": "Why the last attempt failed. Empty while the text is being sent."
           },
           "created_at": {
             "type": "string",

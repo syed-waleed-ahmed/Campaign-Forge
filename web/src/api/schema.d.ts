@@ -1227,7 +1227,7 @@ export interface components {
             http_status: number | null;
             /**
              * Error
-             * @description Why the last attempt failed.
+             * @description Why the last attempt failed. Empty while the text is being sent.
              */
             error: string;
             /**

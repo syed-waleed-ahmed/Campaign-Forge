@@ -113,7 +113,8 @@ class DeliveryStore:
         with self._database.write() as conn:
             conn.execute(
                 "UPDATE webhook_deliveries SET status = ?, attempts = 0, queued_at = ?, "
-                "next_attempt_at = ? WHERE id = ? AND status = ? AND org_id = ? AND user_id = ?",
+                "next_attempt_at = ?, http_status = NULL, error = '' "
+                "WHERE id = ? AND status = ? AND org_id = ? AND user_id = ?",
                 (
                     DeliveryStatus.WAITING.value,
                     _text(at),
@@ -133,12 +134,13 @@ class DeliveryStore:
         """Take the delivery that has been due for longest, and count the attempt.
 
         Nobody else gets it before ``until``. If this process dies meanwhile, it is due again
-        after that.
+        after that. The last error goes, so a waiting delivery without one is being sent.
         """
         with self._database.write() as conn:
             rows = conn.execute(
                 "UPDATE webhook_deliveries SET attempts = attempts + 1, next_attempt_at = ?, "
-                "last_attempt_at = ? WHERE id = (SELECT id FROM webhook_deliveries "
+                "last_attempt_at = ?, http_status = NULL, error = '' "
+                "WHERE id = (SELECT id FROM webhook_deliveries "
                 "WHERE status = ? AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT 1) "
                 "RETURNING *",
                 (_text(until), _text(at), DeliveryStatus.WAITING.value, _text(at)),
