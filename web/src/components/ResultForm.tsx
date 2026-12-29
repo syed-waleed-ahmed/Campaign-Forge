@@ -1,4 +1,4 @@
-import type { Problems } from "../lib/emails";
+import type { Problems } from "../lib/limits";
 import { type Fields, type Json, isFields, isLines, lineProblems, writable } from "../lib/result";
 import { capital, fieldLabel, words } from "../lib/text";
 import { Field } from "./ui";

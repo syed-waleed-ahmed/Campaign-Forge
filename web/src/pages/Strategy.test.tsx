@@ -16,6 +16,7 @@ const RUN: Run = {
   can_cancel: false,
   simulated: false,
   steps: [],
+  texts: [],
   llm_calls: 3,
   total_tokens: 900,
   usage_complete: true,

@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from "react";
 import { ApiError } from "../api/client";
-import { type Mark, count } from "../lib/text";
+import { type Room, measured, overLimit } from "../lib/limits";
+import type { Mark } from "../lib/text";
 
 /** A small drawn state with its name. The drawing is never the only sign. */
 export function State({ mark, children }: { mark: Mark; children: ReactNode }) {
@@ -89,6 +90,80 @@ export function PageTitle({ children }: { children: string }) {
   return <h1>{children}</h1>;
 }
 
+interface FrameProps {
+  id: string;
+  label: ReactNode;
+  /** The label is for people who do not see that the field belongs to a list. */
+  labelHidden?: boolean | undefined;
+  hint?: ReactNode;
+  error?: string | undefined;
+  /** How long the text is and may be. */
+  count?: ReactNode;
+  /** What to check in it. */
+  notes?: ReactNode;
+  className?: string | undefined;
+  /** The control. It gets what connects it with the texts around it. */
+  children: (shared: {
+    id: string;
+    "aria-describedby": string | undefined;
+    "aria-invalid": true | undefined;
+  }) => ReactNode;
+}
+
+/** A control with its label above it, and what is to say about it below. */
+export function FieldFrame({
+  id,
+  label,
+  labelHidden,
+  hint,
+  error,
+  count,
+  notes,
+  className,
+  children,
+}: FrameProps) {
+  const described = [
+    hint && `${id}-hint`,
+    error && `${id}-error`,
+    notes && `${id}-notes`,
+    count && `${id}-count`,
+  ];
+  return (
+    <div className={className ? `field ${className}` : "field"}>
+      <label htmlFor={id} className={labelHidden ? "hidden" : undefined}>
+        {label}
+      </label>
+      {hint && (
+        <p className="hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
+      {children({
+        id,
+        "aria-describedby": described.filter(Boolean).join(" ") || undefined,
+        "aria-invalid": error ? true : undefined,
+      })}
+      <div className="under">
+        {(error || notes) && (
+          <div>
+            {error && (
+              <p className="error" id={`${id}-error`}>
+                {error}
+              </p>
+            )}
+            {notes && <div id={`${id}-notes`}>{notes}</div>}
+          </div>
+        )}
+        {count && (
+          <p className="count" id={`${id}-count`}>
+            {count}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type FieldProps = {
   label: string;
   hint?: ReactNode;
@@ -96,70 +171,42 @@ type FieldProps = {
   value: string;
   onText: (value: string) => void;
   /** The server refuses a longer text. */
-  max?: number | undefined;
-  /** Longer texts are allowed, but cut off where people read them. */
-  recommended?: number | null | undefined;
+  max?: number;
   rows?: number;
 } & Omit<ComponentProps<"input">, "value" | "onChange" | "max" | "ref">;
 
 /** A labelled text field that says what is wrong with it and how much room is left. */
-export function Field({
-  label,
-  hint,
-  error,
-  value,
-  onText,
-  max,
-  recommended,
-  rows,
-  ...input
-}: FieldProps) {
+export function Field({ label, hint, error, value, onText, max, rows, ...input }: FieldProps) {
   const id = useId();
-  const problem = error ?? overLimit(value, max);
-  // A limit is worth reading when it is near, a recommended length always.
-  const counted = max && (recommended != null || value.length > max * 0.8) ? max : undefined;
-  const described = [hint && `${id}-hint`, counted && `${id}-count`, problem && `${id}-error`]
-    .filter(Boolean)
-    .join(" ");
-  const shared = {
-    id,
-    value,
-    "aria-describedby": described || undefined,
-    "aria-invalid": problem ? true : undefined,
-  };
+  const room = { max: max ?? null, recommended: null, per: "text", depends: false } as const;
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {hint && (
-        <p className="hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      )}
-      {rows ? (
-        <textarea
-          {...shared}
-          rows={rows}
-          required={input.required}
-          onChange={(event) => onText(event.target.value)}
-        />
-      ) : (
-        <input type="text" {...input} {...shared} onChange={(event) => onText(event.target.value)} />
-      )}
-      {(problem ?? counted) && (
-        <div className="under">
-          {problem && (
-            <p className="error" id={`${id}-error`}>
-              {problem}
-            </p>
-          )}
-          {counted && (
-            <p className="count" id={`${id}-count`}>
-              {counter(value.length, counted, recommended ?? null)}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+    <FieldFrame
+      id={id}
+      label={label}
+      hint={hint}
+      error={error ?? overLimit(value, room)}
+      count={counter(value, room)}
+    >
+      {(shared) =>
+        rows ? (
+          <textarea
+            {...shared}
+            value={value}
+            rows={rows}
+            required={input.required}
+            onChange={(event) => onText(event.target.value)}
+          />
+        ) : (
+          <input
+            type="text"
+            {...input}
+            {...shared}
+            value={value}
+            onChange={(event) => onText(event.target.value)}
+          />
+        )
+      }
+    </FieldFrame>
   );
 }
 
@@ -170,21 +217,34 @@ export function focusProblem(form: HTMLElement | null): void {
   (problem?.querySelector("input") ?? problem)?.focus();
 }
 
-export function overLimit(value: string, max: number | undefined): string | undefined {
-  return max && value.length > max
-    ? `${count(value.length - max, "character")} over the limit of ${max}`
-    : undefined;
-}
-
-function counter(length: number, max: number, recommended: number | null): ReactNode {
-  if (recommended === null || length > max) return `${length} of ${max}`;
-  return length > recommended ? (
-    <span className="caution">
-      {length}, longer than the {recommended} recommended
-    </span>
-  ) : (
-    `${length} of ${recommended} recommended`
-  );
+/**
+ * How long a text is and how much fits. Nothing while the limit is far away, unless the length
+ * decides how the text looks where it is read.
+ */
+export function counter(
+  text: string,
+  room: Room,
+  { always = false, folds = false } = {},
+): ReactNode {
+  const { max, recommended } = room;
+  const length = measured(text, room);
+  if (max !== null && length > max) return null; // the error says it
+  if (recommended !== null) {
+    if (folds) {
+      return length > recommended
+        ? `${length}, and the first ${recommended} show before "more"`
+        : `${length} of the ${recommended} that show before "more"`;
+    }
+    return length > recommended ? (
+      <span className="caution">
+        {length}, longer than the {recommended} recommended
+      </span>
+    ) : (
+      `${length} of ${recommended} recommended`
+    );
+  }
+  if (max === null || !(always || room.depends || length > max * 0.8)) return null;
+  return `${room.per === "paragraph" ? "Longest post: " : ""}${length} of ${max}`;
 }
 
 /** Asks before something is lost. Escape is the same as "stay". */

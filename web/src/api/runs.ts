@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type RunStatus, request } from "./client";
+import { FOLLOW_MS } from "./progress";
 import { POLL_MS, keys } from "./queries";
 import type { components } from "./schema";
 
@@ -39,8 +40,8 @@ export const runs = {
 
 const runKeys = {
   list: ["runs"],
-  run: (id: string) => ["run", id],
-  step: (id: string, name: string) => ["run", id, "step", name],
+  run: (id: string) => ["run-details", id],
+  step: (id: string, name: string) => ["run-details", id, "step", name],
 };
 
 export function useRuns(status: RunStatus | null) {
@@ -51,7 +52,7 @@ export function useRuns(status: RunStatus | null) {
     getNextPageParam: (page) => page.next,
     refetchInterval: (query) =>
       query.state.data?.pages.some((page) => page.runs.some((run) => run.status === "running"))
-        ? POLL_MS * 2
+        ? POLL_MS
         : false,
   });
 }
@@ -60,7 +61,7 @@ export function useRun(id: string) {
   return useQuery({
     queryKey: runKeys.run(id),
     queryFn: () => runs.run(id),
-    refetchInterval: (query) => (query.state.data?.running ? POLL_MS : false),
+    refetchInterval: (query) => (query.state.data?.running ? FOLLOW_MS : false),
   });
 }
 
@@ -71,7 +72,7 @@ export function useRunStep(id: string, name: string) {
     // A step that waits can be decided once the steps beside it have finished.
     refetchInterval: ({ state: { data } }) =>
       data?.run_status === "running" && data.step.status === "waiting_for_approval"
-        ? POLL_MS
+        ? FOLLOW_MS
         : false,
   });
 }

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from ...domain.tables import decimal_mark, parse_whole_number, read_table
 from ..fields import (
+    ByCode,
     ChecklistItem,
     Keyword,
     PageTitle,
@@ -33,13 +34,13 @@ class KeywordCluster(BaseModel):
     intent: Intent
     keywords: list[Keyword] = Field(min_length=2, max_length=10)
     #: Monthly volumes, filled by code from the user's CSV only.
-    volumes: dict[str, int] = Field(default_factory=dict)
+    volumes: ByCode[dict[str, int]] = Field(default_factory=dict)
 
 
 class KeywordPlan(BaseModel):
     seed_keywords: list[Keyword] = Field(min_length=1, max_length=8)
     clusters: list[KeywordCluster] = Field(min_length=2, max_length=8)
-    volume_source: str = "none: no keyword data was supplied"
+    volume_source: ByCode[str] = "none: no keyword data was supplied"
 
     @model_validator(mode="after")
     def _volumes_from_user_data_only(self, info: ValidationInfo) -> KeywordPlan:
@@ -117,7 +118,7 @@ class ContentPiece(BaseModel):
     outline: list[Short] = Field(min_length=3, max_length=8)
     internal_links: list[Short] = Field(default_factory=list, max_length=5)
     #: Computed by code: one piece a week, in the given order.
-    week: int = 0
+    week: ByCode[int] = 0
 
 
 class SeoContentPlan(BaseModel):

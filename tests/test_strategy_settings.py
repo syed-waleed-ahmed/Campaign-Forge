@@ -75,7 +75,8 @@ def _campaign(client: TestClient, workflow: str = "full-campaign") -> str:
 def _generate(client: TestClient, platform: Platform, campaign_id: str) -> str:
     url = f"/api/v2/campaigns/{campaign_id}"
     revision = client.get(url, headers=A).json()["revision"]
-    answer = client.post(f"{url}/generate", json={"revision": revision}, headers=A)
+    body = {"revision": revision, "fresh": True}  # a run of its own, nothing taken over
+    answer = client.post(f"{url}/generate", json=body, headers=A)
     assert answer.status_code == 202, answer.text
     assert platform.runs.wait(30)
     return str(client.get(url, headers=A).json()["run"]["id"])

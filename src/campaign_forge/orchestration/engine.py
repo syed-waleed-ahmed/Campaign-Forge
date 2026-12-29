@@ -18,9 +18,11 @@ Rules (docs/ARCHITECTURE.md, "Orchestration engine"):
   - The affected step goes back to pending, and every finished step stays done.
 * **Approval gates.** A step marked ``approval`` waits for a human. Its
   dependants are blocked, while other branches carry on.
-* **Idempotent resume.** Each step's result is keyed by a fingerprint of its
-  definition, the agent version and the ids of its input artifacts. Resuming
-  reuses matching results and re-runs only what changed, failed or was never run.
+* **Idempotent resume.** Each step's result is keyed by a fingerprint of the agent,
+  its critic and what its inputs say. Resuming reuses matching results and re-runs
+  only what changed, failed or was never run.
+* **Reuse.** A new run can take over finished steps of earlier runs (``reuse``). What
+  it takes over is decided before its first step, by :meth:`WorkflowEngine.prepare`.
 
 The main loop is the only code that mutates the run record. Worker threads run
 agents and return results. A step that exceeds its timeout is abandoned: its
@@ -29,8 +31,6 @@ cancel token is set, and its thread ends at its next model call.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import threading
 import time
 import uuid
@@ -74,6 +74,7 @@ from ..security.redaction import redact
 from ..tools.base import ToolBox
 from .definition import StepDefinition, WorkflowDefinition, parse_ref, validate_definition
 from .edits import edited_artifact
+from .reuse import Reuse, fingerprint, fingerprint_by_id, reuse_key, visible
 from .state import RunRecord, RunStatus, SkipReason, StepState, StepStatus
 from .store import InMemoryRunStore, RunPage, RunStore
 
@@ -136,6 +137,7 @@ class _StepOutcome:
     score: float | None
     revisions: int
     notes: tuple[str, ...]
+    complete: bool
 
 
 @dataclass(frozen=True)
@@ -152,17 +154,6 @@ class _Attempt:
     future: Future[_StepOutcome]
     token: CancellationToken
     deadline: float
-
-
-def fingerprint(step: StepDefinition, spec: AgentSpec, inputs: Mapping[str, Artifact]) -> str:
-    """A stable key for "this step, this agent version, these exact inputs"."""
-    payload = {
-        "step": step.model_dump(mode="json"),
-        "agent": [spec.id, spec.version, spec.prompt_version],
-        "inputs": {name: inputs[name].id for name in sorted(inputs)},
-    }
-    raw = json.dumps(payload, sort_keys=True).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()[:16]
 
 
 class WorkflowEngine:
@@ -221,15 +212,46 @@ class WorkflowEngine:
         limits: BudgetLimits | None = None,
         overrides: Mapping[str, AgentRoute] | None = None,
         cancel_token: CancellationToken | None = None,
+        reuse: Reuse | None = None,
     ) -> RunResult:
         """Validate and run a workflow to completion, a pause, or an approval gate.
 
         ``cancel_token`` lets the caller cancel the run before it has a checkpoint, which
-        :meth:`cancel` needs.
+        :meth:`cancel` needs. ``reuse`` is what the run may take over from earlier ones;
+        without it every step runs.
 
         Raises:
             WorkflowValidationError: if the definition or inputs are invalid. No run
                 is created in that case.
+        """
+        record = self.prepare(
+            definition,
+            inputs,
+            scope=scope,
+            run_id=run_id,
+            limits=limits,
+            overrides=overrides,
+            reuse=reuse,
+        )
+        return self.execute(record, cancel_token)
+
+    def prepare(
+        self,
+        definition: WorkflowDefinition,
+        inputs: Mapping[str, BaseModel | Artifact],
+        *,
+        scope: Scope | None = None,
+        run_id: str | None = None,
+        limits: BudgetLimits | None = None,
+        overrides: Mapping[str, AgentRoute] | None = None,
+        reuse: Reuse | None = None,
+    ) -> RunRecord:
+        """The record of a new run before its first step, with what it takes over.
+
+        Nothing runs and nothing is saved, so this also tells what a run would do.
+
+        Raises:
+            WorkflowValidationError: if the definition or inputs are invalid.
         """
         self.validate(definition)
         record = RunRecord.new(
@@ -240,6 +262,14 @@ class WorkflowEngine:
             limits=limits or definition.limits,
             overrides=dict(overrides or {}),
         )
+        if reuse is not None:
+            self._take_over(record, reuse)
+        return record
+
+    def execute(
+        self, record: RunRecord, cancel_token: CancellationToken | None = None
+    ) -> RunResult:
+        """Run a record from :meth:`prepare`."""
         with self._claim(record.run_id, record.scope, cancel_token) as cancel_token:
             record.set_status(RunStatus.PLANNING, "definition validated")
             record.set_status(RunStatus.RUNNING)
@@ -408,6 +438,7 @@ class WorkflowEngine:
         if edited is not None:
             record.artifacts[edited.id] = edited
             state.artifact_id = edited.id
+            state.incomplete = False
             state.notes = (*state.notes, "edited by reviewer")
         state.status = StepStatus.SUCCEEDED
         state.detail = comment
@@ -708,7 +739,7 @@ class WorkflowEngine:
         state.attempts += 1
         state.started_at = _now()
         state.finished_at = None
-        state.input_fingerprint = fingerprint(step, spec, inputs)
+        state.input_fingerprint, state.reuse_key = self._keys(record, step, spec, inputs)
         step_ctx = ctx.for_step(step_id)
         timeout = step.timeout_s or spec.limits.timeout_s
         emit(EventType.STEP_STARTED, f"{step_id}: {spec.name}", step_id, attempt=state.attempts)
@@ -771,6 +802,7 @@ class WorkflowEngine:
         state.review_score = outcome.score
         state.revisions = outcome.revisions
         state.notes = outcome.notes
+        state.incomplete = not outcome.complete
         state.error = state.error_type = None
         if step.approval:
             state.status = StepStatus.WAITING_FOR_APPROVAL
@@ -819,15 +851,16 @@ class WorkflowEngine:
     ) -> _StepOutcome:
         """Run one step (agent plus optional bounded review). Executes in a worker thread."""
         agent = self._registry.create(step.agent)
-        output = self._invoke(agent, inputs, ctx)
+        own_inputs = visible(agent.spec, inputs)
+        output = self._invoke(agent, own_inputs, ctx)
         if step.review is None:
-            return _StepOutcome(output.artifact, None, None, 0, tuple(output.notes))
+            return _StepOutcome(
+                output.artifact, None, None, 0, tuple(output.notes), output.complete
+            )
 
         critic = self._registry.create(step.review.critic)
         # The critic also receives any of the step's inputs it declares (e.g. the brief).
-        critic_context = {
-            item.name: inputs[item.name] for item in critic.spec.inputs if item.name in inputs
-        }
+        critic_context = visible(critic.spec, inputs, within=agent.spec)
 
         def review(candidate: AgentOutput) -> _Reviewed:
             subject = {**critic_context, REVIEW_SUBJECT_INPUT: candidate.artifact}
@@ -842,7 +875,7 @@ class WorkflowEngine:
         while best.score < step.review.threshold and revisions < step.review.max_revisions:
             ctx.budget.charge_revision()
             revisions += 1
-            revision = {**inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
+            revision = {**own_inputs, REVIEW_FEEDBACK_INPUT: best.verdict.artifact}
             if takes_draft:
                 revision[PREVIOUS_DRAFT_INPUT] = best.output.artifact
             candidate = review(self._invoke(agent, revision, ctx))
@@ -864,6 +897,7 @@ class WorkflowEngine:
             best.score,
             revisions,
             (*best.output.notes, *(f"review: {note}" for note in best.verdict.notes), *notes),
+            best.output.complete,
         )
 
     @staticmethod
@@ -923,6 +957,60 @@ class WorkflowEngine:
             if artifact is not None:
                 inputs[name] = artifact
         return inputs
+
+    def _keys(
+        self,
+        record: RunRecord,
+        step: StepDefinition,
+        spec: AgentSpec,
+        inputs: Mapping[str, Artifact],
+    ) -> tuple[str, str | None]:
+        """What a resume and what a later run compare a result of this step with."""
+        critic = self._registry.spec(step.review.critic) if step.review is not None else None
+        result = fingerprint(step, spec, inputs, critic)
+        key = reuse_key(result, spec, critic, self._router, record.overrides, self._tools)
+        if record.fingerprint_format == 1:
+            result = fingerprint_by_id(step, spec, inputs)
+        return result, key
+
+    def _take_over(self, record: RunRecord, reuse: Reuse) -> None:
+        """Finish the steps whose results still hold, and leave out what nobody asked for.
+
+        The conditions of the workflow are decided as in a run. A step after one that runs
+        is never taken over, so what this decides is what the run does, and can be counted.
+        """
+        definition = record.definition
+        wanted = set(definition.step_ids())
+        if reuse.only is not None:
+            wanted = {reuse.only} | definition.ancestors({reuse.only})
+        to_run: set[str] = set()
+        while ready := self._schedule(record, running=to_run):
+            for step_id in ready:
+                step = definition.step(step_id)
+                spec = self._registry.spec(step.agent)
+                _, key = self._keys(record, step, spec, self._step_inputs(record, step))
+                found = reuse.take_over(step_id, key)
+                if found is None:
+                    to_run.add(step_id)
+                    continue
+                state, artifacts = found
+                state.finished_at = _now()
+                record.steps[step_id] = state
+                record.artifacts.update({artifact.id: artifact for artifact in artifacts})
+                # Not published: this may be a plan, and then there is no such run.
+                record.add_event(
+                    Event(
+                        type=EventType.STEP_FINISHED,
+                        run_id=record.run_id,
+                        step_id=step_id,
+                        message=f"{step_id} {state.detail}",
+                        data={"status": "succeeded", "reused_from": state.reused_from},
+                    )
+                )
+        for step_id in set(definition.step_ids()) - wanted:
+            state = record.steps[step_id]
+            if not state.terminal or state.skip_reason is SkipReason.DEPENDENCY:
+                self._skip(state, SkipReason.NOT_REQUESTED, "not part of this run")
 
     @staticmethod
     def _skip(state: StepState, reason: SkipReason, detail: str) -> None:
@@ -991,7 +1079,7 @@ class WorkflowEngine:
             if state.status is StepStatus.SUCCEEDED:
                 step = definition.step(step_id)
                 spec = self._registry.spec(step.agent)
-                current = fingerprint(step, spec, self._step_inputs(record, step))
+                current, _ = self._keys(record, step, spec, self._step_inputs(record, step))
                 if current != state.input_fingerprint:
                     dirty.add(step_id)
             elif state.status is StepStatus.WAITING_FOR_APPROVAL:

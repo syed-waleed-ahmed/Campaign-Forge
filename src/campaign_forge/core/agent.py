@@ -52,13 +52,19 @@ class AgentLimits(BaseModel):
 
 
 class InputSpec(BaseModel):
-    """One named input an agent consumes."""
+    """One named input an agent consumes.
+
+    ``fields`` names the top-level fields of the input that the agent reads. The engine
+    passes no others on, and a result stays valid while the declared ones are the same
+    (ADR-051). ``None``: all of them, which is always right and never saves a call.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     name: _Identifier
     kind: _ArtifactKind
     required: bool = True
+    fields: tuple[str, ...] | None = None
 
 
 class AgentSpec(BaseModel):
@@ -99,12 +105,16 @@ class AgentOutput(BaseModel):
 
     ``notes`` summarise decisions ("2 claims downgraded to assumptions"). They are
     not private reasoning and must never contain chain-of-thought.
+
+    ``complete`` is false when parts of the answer had to be left out. The result is used,
+    but the next run of the campaign asks for it again.
     """
 
     model_config = ConfigDict(frozen=True)
 
     artifact: Artifact
     notes: tuple[str, ...] = ()
+    complete: bool = True
 
 
 @runtime_checkable
