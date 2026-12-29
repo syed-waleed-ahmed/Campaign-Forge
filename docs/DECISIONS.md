@@ -600,3 +600,15 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-059 The critic is another model than the writer
+
+- **Context.** A model rates its own text too high. ADR-046 gave Gemini a model of its own for the critic. At Groq the core copy was still written and judged by `qwen/qwen3.8-27b`; only long texts, which `openai/gpt-oss-120b` writes, had another judge. After a fallback in the middle of a run the same could happen to a Gemini user.
+- **Decision.**
+  - The critic tells the router which model wrote the text (`produced_by.model` of that version). If the router would choose the same one, it takes the next model of the same provider that can write an answer of that length. This also holds for a fallback provider, and for each revision.
+  - A model that you chose yourself (`CF_MODEL`, `CF_PROVIDER_MODELS`, an override for the critic) stays, as in ADR-035. The critic never goes to another provider for this: a fallback is for limits and outages only (ADR-010).
+  - When the writer had to judge its own text, the review says so (`same_model`), and so do the notes of the step.
+- **Consequences.**
+  - A campaign at Groq spreads its calls over two daily quotas. If the critic's model is at its limit, the run pauses, as for every other step.
+  - Mistral and Cloudflare have no default models, so one model does everything there, and every review says it.
+  - The brand check, the safety review and the fact check do not use this rule: they read texts of several writers at once.

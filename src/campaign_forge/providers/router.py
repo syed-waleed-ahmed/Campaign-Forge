@@ -19,6 +19,9 @@ Policy:
   in ``CF_FALLBACK_PROVIDERS``, only when the first provider is at a limit or gives
   no answer after its retries, and the response records ``fallback_from`` so the
   substitution is visible downstream.
+* **A judge does not judge its own model's text.** A caller can name the model that
+  wrote a text (``avoid_model``). While the model comes from the profile's defaults, another
+  one of the same provider answers then, if there is one (ADR-059).
 """
 
 from __future__ import annotations
@@ -51,6 +54,13 @@ _OUTAGE_ERRORS = (ProviderUnavailableError, ProviderTimeoutError)
 
 #: Agent ids under this prefix also match the v1 override keys without it.
 LEGACY_PREFIX = "legacy."
+
+
+def same_model(first: str | None, second: str | None) -> bool:
+    """Whether two ids name the same model, also at two providers (``openai/gpt-oss-120b``)."""
+    if not first or not second:
+        return False
+    return first.rsplit("/", 1)[-1].casefold() == second.rsplit("/", 1)[-1].casefold()
 
 
 @dataclass(frozen=True)
@@ -159,13 +169,16 @@ class ProviderRouter:
         provider_preference: str | None = None,
         override: AgentRoute | None = None,
         output_tokens: int | None = None,
+        avoid_model: str | None = None,
     ) -> ResolvedRoute:
         """Resolve the route for an agent and enforce the FREE_ONLY policy.
 
         ``output_tokens`` is how long the answer may be. When the model would come
         from the profile's defaults and its per-request output cap is lower, the
         profile's strong model is used instead (same provider and tier), rather
-        than truncating the answer (ADR-035). Explicitly configured models never change.
+        than truncating the answer (ADR-035). ``avoid_model`` works in the same way: the
+        profile's next model answers instead of that one, if the profile has another (ADR-059).
+        Explicitly configured models never change.
 
         Raises:
             ProviderNotAllowedError: if policy refuses the provider.
@@ -203,7 +216,10 @@ class ProviderRouter:
         if model is None:
             model = self._default_model(profile, model_class)
             if model == profile.model_for(model_class) and not self._model_pinned(profile):
-                model = self._fit_output(profile, model, output_tokens or max_tokens, agent_id)
+                tokens = output_tokens or max_tokens
+                model = self._fit_output(profile, model, tokens, agent_id)
+                if same_model(model, avoid_model):
+                    model = self._other_model(profile, model, tokens)
         return ResolvedRoute(
             provider=profile.name, model=model, temperature=temperature, max_tokens=max_tokens
         )
@@ -236,6 +252,15 @@ class ProviderRouter:
             strong,
         )
         return strong
+
+    @staticmethod
+    def _other_model(profile: ProviderProfile, model: str, output_tokens: int) -> str:
+        """The profile's next model that can answer in full, or ``model`` if it has no other."""
+        for other in profile.model_aliases.values():
+            cap = profile.output_cap_for(other)
+            if not same_model(other, model) and (cap is None or output_tokens <= cap):
+                return other
+        return model
 
     def configured_max_tokens(
         self, agent_id: str | None, override: AgentRoute | None = None
@@ -293,6 +318,7 @@ class ProviderRouter:
         model_class: ModelClass | None = None,
         provider_preference: str | None = None,
         override: AgentRoute | None = None,
+        avoid_model: str | None = None,
     ) -> CompletionResponse:
         """Route and perform one completion, falling back only where configured."""
         route = self.resolve(
@@ -301,6 +327,7 @@ class ProviderRouter:
             provider_preference=provider_preference,
             override=override,
             output_tokens=request.max_tokens,
+            avoid_model=avoid_model,
         )
         try:
             return self._call(route, request, agent_id)
@@ -315,6 +342,7 @@ class ProviderRouter:
                         model_class=model_class,
                         override=AgentRoute(provider=name),
                         output_tokens=request.max_tokens,
+                        avoid_model=avoid_model,
                     )
                     self.provider(name, fallback_route)  # refuses a missing key
                 except ConfigurationError as exc:

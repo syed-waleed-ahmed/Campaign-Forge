@@ -247,6 +247,7 @@ flowchart LR
   - `TruncatedResponseError`, `EmptyResponseError` and `ContentFilteredError` fail the step with a message that says what to change. A cut-off answer is never saved as if it were complete.
 - **Structured output.** The router asks for JSON, validates it against the contract, and sends a bounded number of repair requests that name every problem.
 - **Cap-aware routing.** An answer longer than a model's output cap goes to the strong model of the same provider (ADR-035).
+- **An independent critic.** The critic never uses the model that wrote the text while the provider has another default model. If there is none, the review says so (ADR-059).
 - **No silent substitution.** The artifact records the provider and model that really answered, and the interfaces show it.
 
 ## Evidence-backed research

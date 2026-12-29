@@ -28,6 +28,8 @@ class ReviewResult(BaseModel):
     summary: str = Field(min_length=1, max_length=2000)
     issues: tuple[str, ...] = ()
     instructions: str = Field(default="", max_length=4000)
+    #: The model that wrote the text also judged it: no other one was set up (ADR-059).
+    same_model: bool = False
 
     def to_markdown(self) -> str:
         lines = [f"**Score:** {self.score:.2f}", self.summary]
@@ -35,4 +37,6 @@ class ReviewResult(BaseModel):
             lines.append("**Issues:**\n" + "\n".join(f"- {issue}" for issue in self.issues))
         if self.instructions:
             lines.append(f"**Instructions:** {self.instructions}")
+        if self.same_model:
+            lines.append("_The model that wrote this text also judged it._")
         return "\n\n".join(lines)

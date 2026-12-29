@@ -26,7 +26,9 @@ from ...domain.provenance import Basis, Evidence
 from ...domain.review import REVIEW_KIND, REVIEW_SUBJECT_INPUT, ReviewResult
 from ...evaluation.checks import check_artifact, critical_failures, rubric_for
 from ...models import CampaignBrief
-from ...providers.base import CompletionRequest, ModelClass
+from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
+from ...providers.profiles import FAKE
+from ...providers.router import same_model
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ..schemas import (
     COMPETITORS_KIND,
@@ -78,6 +80,20 @@ def rubric_score(scores: Mapping[str, int], criteria: tuple[str, ...]) -> float:
     return round((sum(values) / len(values) - 1) / 4, 3)
 
 
+def judged_own_text(subject: Artifact, answer: CompletionResponse) -> bool:
+    """Whether the model that wrote ``subject`` also judged it (a simulated answer never did)."""
+    written_by = subject.produced_by.model
+    return answer.provider != FAKE.name and same_model(written_by, answer.model)
+
+
+def own_text_note(subject: Artifact) -> str:
+    """The step note for a review by the model that wrote the text."""
+    return (
+        f"judged by the model that wrote the text ({subject.produced_by.model}): "
+        "no other model is set up for the critic"
+    )
+
+
 class CriticAgent:
     spec = make_spec(
         "critic",
@@ -123,19 +139,26 @@ class CriticAgent:
         )
         system = with_untrusted_policy(f"{self.role} Respond with a single valid JSON object.")
         result = ctx.complete_structured(
-            self.spec, CompletionRequest.from_prompts(system, user), JudgeVerdict
+            self.spec,
+            CompletionRequest.from_prompts(system, user),
+            JudgeVerdict,
+            avoid_model=subject.produced_by.model,
         )
         verdict = result.value
         judged = rubric_score(verdict.scores, criteria)
         score = min(judged, CRITICAL_FAILURE_CAP) if failures else judged
         issues = [f"{c.name}: {c.detail}" for c in failures] + list(verdict.issues)
+        own_text = judged_own_text(subject, result.responses[-1])
         review = ReviewResult(
             score=score,
             summary=verdict.summary or f"Rubric score {judged:.2f}.",
             issues=tuple(issues[:10]),
             instructions=verdict.instructions,
+            same_model=own_text,
         )
         notes = [f"rubric {judged:.2f}; {len(failures)} critical check failure(s)", *cuts]
+        if own_text:
+            notes.append(own_text_note(subject))
         return agent_output(self.spec, review, result.responses, notes=notes)
 
 
