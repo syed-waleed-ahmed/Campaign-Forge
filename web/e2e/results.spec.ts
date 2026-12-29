@@ -1,0 +1,144 @@
+import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { type Page, expect } from "@playwright/test";
+import { KEY, test } from "./server";
+
+/** What an export of an ad tool can look like: a sum row, a cell with a tag, a gap. */
+const WEEK = [
+  "Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend",
+  "2026-12-31,Facebook,ads-1-v1,1000,20,2,10.00",
+  "2027-01-01,Facebook,ads-1-v1,1000,30,3,15.00",
+  "2027-01-01,<b>Newsletter</b>,,500,40,,",
+  "Total,,,2500,90,5,25.00",
+].join("\n");
+
+const csv = (name: string, text: string) => ({
+  name,
+  mimeType: "text/csv",
+  buffer: Buffer.from(text),
+});
+
+/** WCAG 2.2 AA as far as a program can tell, also on a phone, and no page wider than its window. */
+async function check(page: Page) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+      .analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join("\n")}`)).toEqual([]);
+  }
+  const size = page.viewportSize();
+  for (const width of [size?.width ?? 1280, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    const tooWide = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(tooWide).toBeLessThanOrEqual(0);
+  }
+  if (size) await page.setViewportSize(size);
+}
+
+/** A full campaign with its ads, posts and emails written by the offline demo. */
+async function generated(page: Page) {
+  await page.goto("/");
+  await page.getByLabel("API key").fill(KEY);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
+  await page.goto("/campaigns/new/brief");
+  await page.getByLabel("Campaign name").fill("Summer launch");
+  await page.getByLabel("Type").selectOption({ label: "Full campaign" });
+  await page.getByLabel("Product name", { exact: true }).fill("EcoSip bottle");
+  await page.getByLabel("Product description", { exact: true }).fill("A steel bottle for water.");
+  await page.getByLabel("Audience", { exact: true }).fill("Commuters");
+  await page.getByLabel("Goal", { exact: true }).fill("Orders in the first month");
+  await page.getByLabel("Tone", { exact: true }).fill("Plain");
+  await page.getByLabel("Facebook", { exact: true }).check();
+  await page.getByLabel("Email", { exact: true }).check();
+  await page.getByRole("button", { name: "Review the plan" }).click();
+  await page.getByRole("button", { name: /^Approve and generate/ }).click();
+  await expect(page.getByText("Last run completed")).toBeVisible({ timeout: 60_000 });
+}
+
+test("results are imported after a look at them, counted, and deleted", async ({ page }) => {
+  await generated(page);
+  await page.getByRole("link", { name: "Results", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No results yet" })).toBeVisible();
+  await check(page);
+
+  // The links that make a report able to name a text.
+  await page.getByLabel("Landing page").fill("https://example.com/bottle?size=1");
+  await page.getByRole("button", { name: "Make the links" }).click();
+  await page.getByText(/links for the newest texts$/).click();
+  await expect(page.getByText(/^https:\/\/example\.com\/bottle\?size=1&utm_source=.*utm_content=ads-1-v1$/)).toBeVisible();
+
+  // Nothing is saved before the user has seen what was understood.
+  const file = page.getByLabel("CSV file");
+  await file.setInputFiles(csv("week.csv", WEEK));
+  await expect(page.getByRole("heading", { name: "Check week.csv" })).toBeFocused();
+  await expect(page.getByText("3 rows, 31 Dec 2026 to 1 Jan 2027.")).toBeVisible();
+  await expect(page.getByText("1 row is left out")).toBeVisible();
+  await expect(page.getByText("<b>Newsletter</b>")).toBeVisible();
+  await check(page);
+  await page.getByRole("button", { name: "Do not save" }).click();
+  await expect(page.getByRole("heading", { name: "No results yet" })).toBeVisible();
+
+  await file.setInputFiles(csv("week.csv", WEEK));
+  await page.getByRole("button", { name: "Save 3 rows" }).click();
+  await expect(page.getByText("3 rows of week.csv saved.")).toBeVisible();
+  const channels = page.getByRole("region", { name: "Results by channel" });
+  // 50 clicks on 2,000 impressions, 25.00 for 50 clicks and for 5 conversions.
+  const facebook = channels.getByRole("row", { name: /^Facebook/ });
+  await expect(facebook).toContainText("2,000");
+  await expect(facebook).toContainText("2.5%");
+  await expect(facebook).toContainText("0.50");
+  await expect(facebook).toContainText("5.00");
+  await page.getByLabel("Number", { exact: true }).selectOption({ label: "Conversions" });
+  await page.getByLabel("At least").fill("10");
+  await page.getByRole("button", { name: "Set the target" }).click();
+  // The newsletter has no number of conversions, so the campaign has none either.
+  await expect(page.getByRole("row", { name: /^Conversions at least 10/ })).toContainText("No data");
+  await check(page);
+
+  await file.setInputFiles(csv("the same again.csv", WEEK));
+  await expect(page.getByText("These numbers are here already")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Delete week.csv" }).click();
+  await check(page);
+  await page.getByRole("button", { name: "Delete the import" }).click();
+  await expect(page.getByText("week.csv was deleted.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No results yet" })).toBeVisible();
+});
+
+test("a file that cannot be read is refused with the reason", async ({ page }) => {
+  await generated(page);
+  await page.getByRole("link", { name: "Results", exact: true }).click();
+  const file = page.getByLabel("CSV file");
+  await file.setInputFiles(csv("list.csv", "Name,City\nAnna,Rome"));
+  await expect(page.getByText("This file cannot be imported")).toBeVisible();
+  await check(page);
+  await file.setInputFiles(csv("huge.csv", `${WEEK}\n${"x".repeat(3_000_000)}`));
+  await expect(page.getByText(/over the limit/)).toBeVisible();
+  await file.setInputFiles(csv("us.csv", "Day,Channel,Clicks\n03/04/2026,Facebook,3"));
+  await page.getByRole("button", { name: "4 Mar 2026" }).click();
+  await expect(page.getByText("1 row, 4 Mar 2026.")).toBeVisible();
+});
+
+test("the calendar lists every post and email, and the files can be downloaded", async ({
+  page,
+}) => {
+  await generated(page);
+  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Day 1", exact: true })).toBeVisible();
+  await check(page);
+  await page.getByRole("listitem").filter({ hasText: "Email 1" }).getByRole("link").last().click();
+  await expect(page.getByRole("heading", { name: "Email 1" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Content", exact: true }).click();
+  await check(page);
+  const starting = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Social calendar (CSV)" }).click();
+  const download = await starting;
+  expect(download.suggestedFilename()).toMatch(/^summer-launch-social-calendar\.csv$/);
+  expect(await readFile(await download.path(), "utf8")).toContain("Written by");
+});
