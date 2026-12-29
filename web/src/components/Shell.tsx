@@ -29,7 +29,13 @@ export function Shell() {
     },
   });
 
-  if (session.isPending) return <Loading what="Campaign Forge" />;
+  if (session.isPending) {
+    return (
+      <main>
+        <Loading what="Campaign Forge" />
+      </main>
+    );
+  }
   const signedOut = isSignedOut(session.error);
   if (!session.data) {
     if (signedOut) return <Navigate to="/login" replace state={{ from: location.pathname }} />;

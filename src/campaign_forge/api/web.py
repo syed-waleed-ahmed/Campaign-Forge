@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
 
@@ -70,4 +71,7 @@ def add_web_app(app: FastAPI, root: Path) -> None:
 
     for path in _PAGES:
         app.add_api_route(path, page, include_in_schema=False)
-    app.mount("/assets", _Assets(directory=root / "assets"))
+    # A third of the size on the way. Only these files are compressed: they are public, while
+    # the size of a compressed answer with data can give away what is in it.
+    assets = GZipMiddleware(_Assets(directory=root / "assets"), minimum_size=1000, compresslevel=6)
+    app.mount("/assets", assets)

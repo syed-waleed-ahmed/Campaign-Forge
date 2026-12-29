@@ -96,6 +96,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 - `campaign-forge bench --dataset revision` checks how a model revises a text: eight cases with an earlier version and an instruction, three of them with an injected instruction in the brief, a source or the earlier version. It needs no workflow, and costs about eight model calls.
+- The files of the campaign app are sent compressed, which is about a third of their size. If one of them is missing, for example because the server was updated in that moment, the page says so and is not empty.
 
 ## [2.1.7] - 2026-12-25
 

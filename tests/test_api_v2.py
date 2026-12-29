@@ -533,6 +533,26 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         assert "/login" not in client.get("/openapi.json").json()["paths"]
 
 
+def test_the_files_of_the_app_are_compressed_and_the_data_is_not(
+    platform: Platform, built: Path
+) -> None:
+    (built / "assets" / "index-1.js").write_text("let a = 1;\n" * 5000, encoding="utf-8")
+    with _client(platform, web_root=built) as client:
+        script = client.get("/assets/index-1.js")
+        assert script.headers["content-encoding"] == "gzip"
+        assert script.num_bytes_downloaded < 5000
+        assert script.headers["vary"] == "Accept-Encoding"
+        assert "immutable" in script.headers["cache-control"]
+        assert script.text.count("let a") == 5000
+        plain = client.get("/assets/index-1.js", headers={"Accept-Encoding": "identity"})
+        assert "content-encoding" not in plain.headers and plain.text == script.text
+        # A file of an older build is gone, and the page does not come in its place.
+        gone = client.get("/assets/index-0.js")
+        assert gone.status_code == 404 and gone.headers["cache-control"] == "no-store"
+        for path in ("/openapi.json", "/api/v2/campaign-types"):
+            assert "content-encoding" not in client.get(path, headers=A).headers
+
+
 def test_without_a_build_the_api_is_as_before(
     platform: Platform, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
