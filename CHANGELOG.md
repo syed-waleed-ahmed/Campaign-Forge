@@ -27,6 +27,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
+- The API server did not use `CF_LOG_LEVEL` or the redaction for its log when uvicorn started it, and tracebacks were never redacted. Now both are, and an error that stops a run in the background is in the log too.
 
 ### Changed
 
@@ -44,6 +45,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
 - A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
+- Every answer of the API has an `X-Request-ID`, and an error has the same id in its body. The log lines of the request carry it too.
+- `CF_LOG_FORMAT=json` writes one JSON object per line, with a line for each API request and each model call: time, tokens and retries, named after the OpenTelemetry GenAI conventions ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#logs), [ADR-063](docs/DECISIONS.md)). Off by default, and nothing is sent anywhere.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 

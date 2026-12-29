@@ -125,7 +125,7 @@ Limits live in process memory. They reset on restart and apply per process; the 
 Every error has the same shape:
 
 ```json
-{"error": {"type": "not_found", "message": "Run 'run-x' not found.", "details": []}}
+{"error": {"type": "not_found", "message": "Run 'run-x' not found.", "details": [], "request_id": "5f0c..."}}
 ```
 
 | Status | `type` | Typical cause |
@@ -147,6 +147,8 @@ Every error has the same shape:
 | 500 | `internal_error` | An unexpected error; no internals are returned |
 
 Error messages are passed through the secret redactor before they leave the server.
+
+Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
 
 ## Notes
 

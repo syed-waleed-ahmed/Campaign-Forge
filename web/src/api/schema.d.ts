@@ -1142,6 +1142,8 @@ export interface components {
             message: string;
             /** Details */
             details?: string[];
+            /** Request Id */
+            request_id?: string | null;
         };
         /** ErrorResponse */
         ErrorResponse: {

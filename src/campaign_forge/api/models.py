@@ -88,6 +88,8 @@ class ErrorDetail(BaseModel):
     type: str
     message: str
     details: list[str] = Field(default_factory=list)
+    #: The same as the ``X-Request-ID`` header. The server's log lines have it too.
+    request_id: str | None = None
 
 
 class ErrorResponse(BaseModel):

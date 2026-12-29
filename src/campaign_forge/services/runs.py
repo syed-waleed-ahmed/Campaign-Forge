@@ -14,6 +14,7 @@ browser session its own service, and one shared pool of slots (ADR-037).
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -367,12 +368,15 @@ class RunService:
                     # says so; nothing went wrong with it.
                     _log.info("%s", exc)
                     return
+                message = redact(str(exc), self._secrets)
                 with self._lock:
-                    self._errors[run_id] = redact(str(exc), self._secrets)
+                    self._errors[run_id] = message
+                _log.warning("run %s stopped: %s", run_id, message)
             except Exception as exc:  # a worker thread must report, not die silently
                 message = redact(f"Unexpected {type(exc).__name__}: {exc}", self._secrets)
                 with self._lock:
                     self._errors[run_id] = message
+                _log.error("run %s stopped: %s", run_id, message, exc_info=True)
             finally:
                 if self.slots is not None:
                     self.slots.release()
@@ -381,7 +385,13 @@ class RunService:
             previous = self._threads.get(run_id)
         if previous is not None:
             previous.join(_HANDOVER_SECONDS)
-        thread = threading.Thread(target=target, name=f"campaign-forge-{run_id}", daemon=True)
+        # In a copy of the context, so the log of the run names the request that started it.
+        thread = threading.Thread(
+            target=contextvars.copy_context().run,
+            args=(target,),
+            name=f"campaign-forge-{run_id}",
+            daemon=True,
+        )
         with self._claim(run_id):  # of two requests at once, the second sees the first
             if self.is_running(run_id):
                 raise RunStateError(f"Run {run_id} is executing; wait or cancel it.")

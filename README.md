@@ -395,6 +395,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
 | `CF_LOG_LEVEL` | `INFO` | Log level. Logs are redacted. |
+| `CF_LOG_FORMAT` | `text` | `json` writes one JSON object per line, also for each API request and model call ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#logs)) |
 
 ## Usage
 

@@ -67,6 +67,9 @@ export function Problem({
           ))}
         </ul>
       )}
+      {error instanceof ApiError && error.status >= 500 && error.requestId && (
+        <p className="sub">Request {error.requestId}: the log of the server says more.</p>
+      )}
     </Notice>
   );
 }

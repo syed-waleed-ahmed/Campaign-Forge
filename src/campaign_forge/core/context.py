@@ -31,7 +31,7 @@ from ..exceptions import (
     TruncatedResponseError,
     UnusableResponseError,
 )
-from ..logging_config import get_logger
+from ..logging_config import get_logger, log_context
 from ..providers.base import (
     ChatMessage,
     CompletionRequest,
@@ -175,13 +175,14 @@ class RunContext:
 
         def call(prepared: CompletionRequest) -> CompletionResponse:
             try:
-                return self.router.complete(
-                    spec.id,
-                    prepared,
-                    model_class=spec.model_class,
-                    provider_preference=spec.provider,
-                    override=override,
-                )
+                with log_context(run_id=self.run_id, step_id=step_id or ""):
+                    return self.router.complete(
+                        spec.id,
+                        prepared,
+                        model_class=spec.model_class,
+                        provider_preference=spec.provider,
+                        override=override,
+                    )
             except UnusableResponseError as exc:
                 # The answer is lost, its tokens are not: they count for the budget too.
                 self.budget.record_usage(exc.usage or TokenUsage.unreported())

@@ -57,6 +57,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 044 | A React app for campaigns, next to the Streamlit app | Accepted | 2026-12-29 |
 | 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 | 047 | A listed fallback also answers during an outage (changes one rule of ADR-046) | Accepted | 2026-12-29 |
+| 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
 
 ---
 
@@ -600,3 +601,16 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Consequences.**
   - Every call tries the first provider again, so a long outage makes a run slow. Measured on 2026-12-29 with a local server that always answers HTTP 503 and Groq as the backup: 19 seconds per call with the default 4 retries, 73 seconds with 6. Calls that time out take longer: by calculation about 5 minutes with the defaults. Fewer retries or a shorter `CF_REQUEST_TIMEOUT` reach the backup sooner.
   - Without a listed fallback nothing changes.
+
+## ADR-063 Runs are observed through their record and the log, not through a new service
+
+- **Context.** To find out why a run was slow, expensive or broken, one had to open the Streamlit app or read a JSON file. The log of the API had no level, no redaction and nothing that joins a line to a request. OpenTelemetry has names for model calls, but on 2026-12-29 all of its GenAI conventions are still in development, and they moved to a repository of their own in the summer.
+- **Decision.**
+  - The events that a run record keeps are the only source. The log lines and the pages of a run both read them, so they cannot disagree, and there is no second store and no exporter.
+  - `CF_LOG_FORMAT=json` turns each event and each API request into one JSON object per line. The default stays text for people, without these extra lines.
+  - A model call uses the names of the conventions where one fits (`gen_ai.provider.name`, `gen_ai.response.model`, `gen_ai.usage.input_tokens` and others). What they have no name for, such as `retries`, has a plain name of ours. The keys in stored records stay as they are, so old records need no change.
+  - The server makes an id for each request. It is in the answer and in every log line of the request, also of the run that the request starts. An id from a client is ignored: a stranger's text does not belong in a log.
+- **Consequences.**
+  - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
+  - A record keeps its last 500 events. The log has all of them.
+  - There are no traces across services. The program is one process, so the run id and the request id say the same.

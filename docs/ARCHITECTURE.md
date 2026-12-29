@@ -322,8 +322,8 @@ Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no ea
 
 - **Events.** `RunStarted`, `StepStarted`, `StepFinished`, `LlmCallFinished`, `ToolCallFinished`, `ProviderFallback`, `ApprovalRequested` and others feed the CLI's progress display, the Run Inspector, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
 - **Usage.** Provider, model, tokens, latency and retries are recorded per call.
-- **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger.
-- OpenTelemetry export is not implemented; the events are designed to map onto spans (ADR-037).
+- **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger. With `CF_LOG_FORMAT=json` each line is a JSON object and every run event becomes one (`orchestration/run_log.py`), with the names of the OpenTelemetry GenAI conventions where they fit. The API gives each request an id that is in its answer and in its log lines (`api/request_log.py`, ADR-063).
+- OpenTelemetry export is not implemented. Nothing is sent anywhere; whoever wants the data collects the log lines.
 
 ## Testing and evaluation
 
