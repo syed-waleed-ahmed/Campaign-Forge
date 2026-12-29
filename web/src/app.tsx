@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, type RouteObject, RouterProvider, createBrowserRouter } from "react-router";
+import { type DataRouter, Link, Navigate, type RouteObject, RouterProvider } from "react-router";
 import { createQueryClient } from "./api/queries";
 import { Shell } from "./components/Shell";
 import { Notice, PageTitle } from "./components/ui";
@@ -51,9 +51,7 @@ export const routes: RouteObject[] = [
   },
 ];
 
-const router = createBrowserRouter(routes);
-
-export function App() {
+export function App({ router }: { router: DataRouter }) {
   const [client] = useState(createQueryClient);
   return (
     <QueryClientProvider client={client}>

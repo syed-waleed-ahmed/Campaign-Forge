@@ -54,7 +54,7 @@ export function isSignedOut(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
-interface Options {
+export interface Options {
   body?: unknown;
   headers?: Record<string, string>;
   /** Finish the request even if the page is closed meanwhile. */
@@ -63,7 +63,20 @@ interface Options {
   signal?: AbortSignal;
 }
 
-export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+/** What answers the requests of the app. The public preview has no server and brings its own. */
+export interface Backend {
+  send: (method: string, path: string, options: Options) => Promise<{ status: number; data: unknown }>;
+  /** Where a download is. */
+  fileUrl: (path: string) => string;
+}
+
+let backend: Backend = { send: askServer, fileUrl: (path) => `/api/v2${path}` };
+
+export function answerWith(other: Backend): void {
+  backend = other;
+}
+
+async function askServer(method: string, path: string, options: Options) {
   let response: Response;
   try {
     response = await fetch(`/api/v2${path}`, {
@@ -82,14 +95,19 @@ export async function request<T>(method: string, path: string, options: Options 
   } catch {
     throw new ApiError(0, "offline", "The server does not answer. Check that it is running.");
   }
-  if (response.status === 204) return undefined as T;
-  const data: unknown = await response.json().catch(() => null);
-  if (response.ok) return data as T;
+  const { status } = response;
+  const data: unknown = status === 204 ? undefined : await response.json().catch(() => null);
+  return { status, data };
+}
+
+export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+  const { status, data } = await backend.send(method, path, options);
+  if (status >= 200 && status < 300) return data as T;
   const error = (data as Schemas["ErrorResponse"] | null)?.error;
   throw new ApiError(
-    response.status,
+    status,
     error?.type ?? "http_error",
-    error?.message ?? `The server answered with status ${response.status}.`,
+    error?.message ?? `The server answered with status ${status}.`,
     error?.details ?? [],
     error?.request_id ?? null,
   );
@@ -125,7 +143,7 @@ export const api = {
   resume: (id: string) => request<Campaign>("POST", `/campaigns/${id}/resume`),
   cancel: (id: string) => request<Campaign>("POST", `/campaigns/${id}/cancel`),
   exportUrl: (id: string, format: "md" | "html" | "json") =>
-    `/api/v2/campaigns/${id}/export?format=${format}`,
+    backend.fileUrl(`/campaigns/${id}/export?format=${format}`),
   content: (campaign: string, item: string, version: number) =>
     request<Content>("GET", `${content(campaign, item)}?version=${version}`),
   versions: (campaign: string, item: string) =>

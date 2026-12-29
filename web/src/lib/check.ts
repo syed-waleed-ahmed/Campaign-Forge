@@ -103,7 +103,7 @@ export function useCheck(
 }
 
 /** A note is about words. As long as they are in the field, it is true. */
-function holds(note: Note, data: Data): boolean {
+export function holds(note: Note, data: Data): boolean {
   const text = at(data, note.path);
   return typeof text === "string" && text.includes(note.quote);
 }
