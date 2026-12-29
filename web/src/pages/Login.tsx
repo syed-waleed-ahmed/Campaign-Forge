@@ -1,9 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { type Session, api } from "../api/client";
+import { type Session, api, isSignedOut } from "../api/client";
 import { keys } from "../api/queries";
 import { Field, Loading, PageTitle, Problem } from "../components/ui";
+
+/** A link works once, but whoever opens it again is often signed in already. */
+async function openLink(link: string): Promise<Session> {
+  try {
+    return await api.signIn({ link });
+  } catch (error) {
+    if (!isSignedOut(error)) throw error;
+    return api.session().catch(() => {
+      throw error;
+    });
+  }
+}
 
 export function Login() {
   const navigate = useNavigate();
@@ -13,7 +25,8 @@ export function Login() {
   const link = useRef(new URLSearchParams(location.hash.slice(1)).get("token"));
 
   const signIn = useMutation({
-    mutationFn: api.signIn,
+    mutationFn: (credential: { key: string } | { link: string }) =>
+      "link" in credential ? openLink(credential.link) : api.signIn(credential),
     onSuccess: async (session: Session) => {
       client.setQueryData(keys.session, session);
       const from = (location.state as { from?: string } | null)?.from;

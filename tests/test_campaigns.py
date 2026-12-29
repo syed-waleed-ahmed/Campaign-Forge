@@ -370,6 +370,36 @@ def test_a_server_at_capacity_leaves_the_campaign_as_it_was(live: Platform) -> N
     assert (after.run, after.campaign.status) == (None, before.campaign.status)
 
 
+def test_a_refused_new_run_leaves_the_failed_one_as_it_was(
+    platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The failed run can still go on, and its texts are found also after a crash."""
+    campaign_id = _new(platform)
+    _fail(platform, ProviderAuthError("bad key", provider="fake"))
+    failed = _generate(platform, campaign_id).run
+
+    def full(*_: Any, **__: Any) -> str:
+        raise CapacityError("Too many runs.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(platform.runs, "start", full)
+        with pytest.raises(CapacityError):
+            _generate(platform, campaign_id)
+    assert platform.campaigns.view(ME, campaign_id).run == failed
+    platform.runs._listeners.clear()  # as if the process died before the texts were taken over
+    platform.campaigns.resume(ME, campaign_id)
+    assert _versions(platform.campaigns.view(ME, campaign_id)) == {"email": 1, "copy": 1}
+
+
+def test_the_list_counts_the_texts_that_it_takes_over(platform: Platform) -> None:
+    """After a crash the list may be the first page that is opened."""
+    platform.runs._listeners.clear()
+    campaign_id = _new(platform)
+    platform.campaigns.generate(ME, campaign_id, revision=1)
+    ((line,), _) = platform.campaigns.page(ME, limit=5)
+    assert (line.run_status, line.items) == ("completed", 2)
+
+
 def test_a_damaged_run_record_does_not_hide_the_texts(tmp_path: Path) -> None:
     platform = _platform(tmp_path)
     try:

@@ -338,12 +338,13 @@ class CampaignService:
             )
         definition = self._definition(campaign)
         state = self._run_state(scope, campaign_id)
+        last: CampaignRun | None = None
         if state is not None:
             if state.blocks_new_run:
                 raise ConflictError(
                     f"The last run is {state.status}. Finish or cancel it before you start another."
                 )
-            self._store.adopt(scope, state.run, (), status=state.status, settled=True)
+            last = self._store.adopt(scope, state.run, (), status=state.status, settled=True)
         run_id = new_run_id()
         self._store.link_run(scope, campaign_id, run_id, revision=revision, status=STARTING)
         try:
@@ -352,6 +353,10 @@ class CampaignService:
             )
         except Exception:
             self._store.unlink_run(scope, run_id)
+            if state is not None and last is not None:  # a failed run can go on after all
+                self._store.adopt(
+                    scope, last, (), status=state.run.status, settled=state.run.settled
+                )
             raise
         if campaign.status is CampaignStatus.DRAFT:
             self._store.set_status(scope, campaign_id, CampaignStatus.PLANNED)
@@ -433,12 +438,17 @@ class CampaignService:
     ) -> tuple[list[CampaignLine], tuple[str, str] | None]:
         """Campaigns, last changed first, and where the next page starts."""
         page = self._store.page(scope, limit=limit, after=after)
+        open_runs = {
+            row.campaign.id: self._run_state(scope, row.campaign.id)
+            for row in page.rows
+            if row.run is not None and not row.run.settled
+        }
+        if open_runs:  # their finished texts may just have been taken over: count again
+            page = self._store.page(scope, limit=limit, after=after)
         lines = []
         for row in page.rows:
-            status = row.run.status if row.run else None
-            if row.run is not None and not row.run.settled:
-                state = self._run_state(scope, row.campaign.id)
-                status = state.status if state else None
+            state = open_runs.get(row.campaign.id)
+            status = state.status if state else row.run.status if row.run else None
             lines.append(CampaignLine(row.campaign, status, row.items, row.outdated))
         return lines, page.next
 
