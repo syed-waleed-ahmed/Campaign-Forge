@@ -333,6 +333,20 @@ RULES: tuple[PhraseRule, ...] = (
     ),
     PhraseRule(
         "superlative",
+        "fears no comparison, has no rivals, without equal, incomparable",
+        r"(?:non (?:teme|temono|conosce|conoscono|ha|hanno) (?:(?:i|la|il) )?"
+        r"(?:confront[oi]|paragon[ei]|rivali|eguali|uguali|pari|concorrenti|concorrenza)|"
+        r"senza (?:confronti|paragone|uguali|pari|concorrenti|concorrenza)|"
+        r"(?:impareggiabil|incomparabil|ineguagliabil)[ei])",
+        "non teme confronti; non temono rivali; non teme la concorrenza; non ha eguali; "
+        "non hanno paragoni; non conosce rivali; senza confronti; senza pari; impareggiabile",
+        "Una borraccia che non teme confronti.",
+        "A bottle that fears no comparison.",
+        "Il tessuto non teme la pioggia.",
+        "The fabric can stand the rain.",
+    ),
+    PhraseRule(
+        "superlative",
         "guaranteed",
         r"garantit[oaie]",
         "garantito; garantita; garantiti; garantite",

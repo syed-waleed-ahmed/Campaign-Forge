@@ -32,9 +32,13 @@ The rules are lists of phrases by language, in `src/campaign_forge/agents/claims
 | --- | --- | --- | --- | --- | --- | --- |
 | English, the rules of 2.1.7 | 134 | 28 | 21% | 106 | 9 | 76% |
 | English | 134 | 125 | 93% | 106 | 0 | 100% |
-| Italian (switched off) | 136 | 126 | 93% | 109 | 0 | 100% |
+| Italian (switched off) | 143 | 133 | 93% | 112 | 0 | 100% |
 
-**These numbers are too good.** The sentences and the rules have the same author, and the rules were extended until they fitted. Sentences written after the rules show better what to expect of new texts: at the first try the rules found 9 of 36 and then 13 of 24 in English, and 16 of 35 and then 8 of 24 in Italian. There were four false alarms in 88 ordinary and 119 risky sentences: three phrases noted under another kind, and a harmless "Number one:". So a text without notes still needs a reader, and the notes are a help and not a check that a text passes.
+**These numbers are too good.** The sentences and the rules have the same author, and the rules were extended until they fitted. Sentences written after the rules show better what to expect of new texts: at the first try the rules found 9 of 36 and then 13 of 24 in English, and 16 of 35 and then 8 of 24 in Italian. There were four false alarms in 88 ordinary and 119 risky sentences: three phrases noted under another kind, and a harmless "Number one:".
+
+Texts of a model are the better test. In six Italian emails and two core copies from [a live comparison](BENCHMARKS.md#the-language-of-the-brief) the Italian rules found two phrases, both "sostenibile", and missed "non teme confronti" ("fears no comparison"), which a reader saw. The phrase and its close variants are in the list and in the table above now, so they no longer show what the rules miss.
+
+So a text without notes still needs a reader, and the notes are a help and not a check that a text passes.
 
 ## Changing the rules
 

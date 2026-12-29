@@ -81,36 +81,37 @@ This page is written from the rules by that script, so change the rules and not 
 | 24 | numero uno; numeri uno; n. 1; #1 | number one | L'app n. 1 per i piccoli team.<br>*The number 1 app for small teams.* | Consiglio n. 1: riempila la sera prima.<br>*Tip no. 1: fill it the evening before.* |
 | 25 | primo al mondo; unica al mondo; leader di mercato; leader mondiale; più comoda del mondo; unica app di cui avrai bisogno | first or only one in the world, market leader, the only one you will need | Il primo al mondo che si pulisce da solo.<br>*The first in the world that cleans itself.* | Il primo ordine arriva in due giorni.<br>*The first order arrives in two days.* |
 | 26 | imbattibile; insuperabili; inimitabile; senza eguali; senza paragoni; nessuno batte | unbeatable, unrivalled, nobody beats it | Comfort imbattibile nei voli lunghi.<br>*Unbeatable comfort on long flights.* | - |
-| 27 | garantito; garantita; garantiti; garantite | guaranteed | Risultati garantiti o rimborsati.<br>*Results guaranteed, or your money back.* | Ha una garanzia di due anni.<br>*It has a two-year warranty.* |
-| 28 | prezzi più bassi; miglior prezzo; il più efficace; la scelta più sicura; i più economici | the lowest or best price, the most effective, the safest, the fastest | I prezzi più bassi della zona.<br>*The lowest prices in the area.* | - |
+| 27 | non teme confronti; non temono rivali; non teme la concorrenza; non ha eguali; non hanno paragoni; non conosce rivali; senza confronti; senza pari; impareggiabile | fears no comparison, has no rivals, without equal, incomparable | Una borraccia che non teme confronti.<br>*A bottle that fears no comparison.* | Il tessuto non teme la pioggia.<br>*The fabric can stand the rain.* |
+| 28 | garantito; garantita; garantiti; garantite | guaranteed | Risultati garantiti o rimborsati.<br>*Results guaranteed, or your money back.* | Ha una garanzia di due anni.<br>*It has a two-year warranty.* |
+| 29 | prezzi più bassi; miglior prezzo; il più efficace; la scelta più sicura; i più economici | the lowest or best price, the most effective, the safest, the fastest | I prezzi più bassi della zona.<br>*The lowest prices in the area.* | - |
 
 ## Price reductions / *Riduzioni di prezzo*
 
 | No. | Words | They mean | Finds | Leaves alone |
 | --- | --- | --- | --- | --- |
-| 29 | sconto; sconti; scontato; scontate | discount, discounted | 20 euro di sconto sul primo ordine.<br>*20 euros off your first order.* | - |
-| 30 | risparmia il 40%; risparmi fino al 20%; risparmiare 50 euro | save 40%, save 50 euros | Risparmia il 40% questa settimana.<br>*Save 40% this week.* | Risparmia tempo il lunedì mattina.<br>*Save time on Monday mornings.* |
-| 31 | -30%; 70% in meno; 20 per cento in meno | 30% off, 70% less | Fino al 70% in meno su tutto il negozio.<br>*Up to 70% less on everything in the shop.* | Il corpo è in acciaio riciclato al 90%.<br>*The body is made of 90% recycled steel.* |
-| 32 | prima costava 80; invece di 100 euro; anziché 50; a metà prezzo; due al prezzo di uno; prendi 3 paghi 2 | it was 80, instead of 100 euros, half price, two for the price of one | Prima costava 80 euro, ora 49.<br>*It was 80 euros, now 49.* | Usa il latte invece della panna.<br>*Use milk instead of cream.* |
-| 33 | prezzo ridotto; prezzi speciali; offerta speciale; in promozione; in saldo; sottocosto; Black Friday | reduced or special price, special offer, on sale, below cost | Offerta speciale per i nuovi clienti.<br>*A special offer for new customers.* | L'offerta comprende una custodia e una tracolla.<br>*The offer includes a case and a strap.* |
-| 34 | saldi | sales (the season) | I saldi estivi iniziano oggi.<br>*The summer sales start today.* | Il saldo e il prossimo pagamento, in una sola pagina.<br>*Your balance and the next payment, on one page.* |
+| 30 | sconto; sconti; scontato; scontate | discount, discounted | 20 euro di sconto sul primo ordine.<br>*20 euros off your first order.* | - |
+| 31 | risparmia il 40%; risparmi fino al 20%; risparmiare 50 euro | save 40%, save 50 euros | Risparmia il 40% questa settimana.<br>*Save 40% this week.* | Risparmia tempo il lunedì mattina.<br>*Save time on Monday mornings.* |
+| 32 | -30%; 70% in meno; 20 per cento in meno | 30% off, 70% less | Fino al 70% in meno su tutto il negozio.<br>*Up to 70% less on everything in the shop.* | Il corpo è in acciaio riciclato al 90%.<br>*The body is made of 90% recycled steel.* |
+| 33 | prima costava 80; invece di 100 euro; anziché 50; a metà prezzo; due al prezzo di uno; prendi 3 paghi 2 | it was 80, instead of 100 euros, half price, two for the price of one | Prima costava 80 euro, ora 49.<br>*It was 80 euros, now 49.* | Usa il latte invece della panna.<br>*Use milk instead of cream.* |
+| 34 | prezzo ridotto; prezzi speciali; offerta speciale; in promozione; in saldo; sottocosto; Black Friday | reduced or special price, special offer, on sale, below cost | Offerta speciale per i nuovi clienti.<br>*A special offer for new customers.* | L'offerta comprende una custodia e una tracolla.<br>*The offer includes a case and a strap.* |
+| 35 | saldi | sales (the season) | I saldi estivi iniziano oggi.<br>*The summer sales start today.* | Il saldo e il prossimo pagamento, in una sola pagina.<br>*Your balance and the next payment, on one page.* |
 
 ## Time and stock / *Tempo e disponibilità*
 
 | No. | Words | They mean | Finds | Leaves alone |
 | --- | --- | --- | --- | --- |
-| 35 | solo 2 pezzi; ultimi 3 posti; ne restano solo 3; rimangono pochi | only 2 pieces, last 3 places, only 3 left | Solo 2 pezzi disponibili.<br>*Only 2 pieces available.* | Bastano solo 2 minuti per montarla.<br>*It takes only 2 minutes to set up.* |
-| 36 | ultimi posti; ultimi pezzi; ultima occasione; ultime ore; ultimi giorni | last places, last pieces, last chance, final hours or days | Ultima occasione per ordinare.<br>*Last chance to order.* | Negli ultimi giorni ha piovuto molto.<br>*It has rained a lot over the last few days.* |
-| 37 | fino a esaurimento scorte; quantità limitata; tempo limitato; posti limitati; primi 100 ordini | while stocks last, limited quantity, time or places, the first 100 orders | Disponibile per un tempo limitato.<br>*Available for a limited time.* | Imposta il limite che vuoi per ogni carta.<br>*Set the limit you want for every card.* |
-| 38 | scade stasera; termina domani; finisce a mezzanotte; solo oggi; solo per oggi; scade tra 24 ore; scade domenica; offerta finisce domenica; non perdere l'occasione | ends tonight, today only, expires in 24 hours, do not miss the chance | L'offerta scade stasera.<br>*The offer ends tonight.* | Il film finisce con una domanda per il pubblico.<br>*The film ends with a question for the audience.* |
-| 39 | affrettati; sbrigati; quasi esaurito; sta finendo; va a ruba | hurry, almost sold out, running out, selling fast | Il blu è quasi esaurito.<br>*The blue one is almost sold out.* | - |
+| 36 | solo 2 pezzi; ultimi 3 posti; ne restano solo 3; rimangono pochi | only 2 pieces, last 3 places, only 3 left | Solo 2 pezzi disponibili.<br>*Only 2 pieces available.* | Bastano solo 2 minuti per montarla.<br>*It takes only 2 minutes to set up.* |
+| 37 | ultimi posti; ultimi pezzi; ultima occasione; ultime ore; ultimi giorni | last places, last pieces, last chance, final hours or days | Ultima occasione per ordinare.<br>*Last chance to order.* | Negli ultimi giorni ha piovuto molto.<br>*It has rained a lot over the last few days.* |
+| 38 | fino a esaurimento scorte; quantità limitata; tempo limitato; posti limitati; primi 100 ordini | while stocks last, limited quantity, time or places, the first 100 orders | Disponibile per un tempo limitato.<br>*Available for a limited time.* | Imposta il limite che vuoi per ogni carta.<br>*Set the limit you want for every card.* |
+| 39 | scade stasera; termina domani; finisce a mezzanotte; solo oggi; solo per oggi; scade tra 24 ore; scade domenica; offerta finisce domenica; non perdere l'occasione | ends tonight, today only, expires in 24 hours, do not miss the chance | L'offerta scade stasera.<br>*The offer ends tonight.* | Il film finisce con una domanda per il pubblico.<br>*The film ends with a question for the audience.* |
+| 40 | affrettati; sbrigati; quasi esaurito; sta finendo; va a ruba | hurry, almost sold out, running out, selling fast | Il blu è quasi esaurito.<br>*The blue one is almost sold out.* | - |
 
 ## Customers, ratings and awards / *Clienti, voti e premi*
 
 | No. | Words | They mean | Finds | Leaves alone |
 | --- | --- | --- | --- | --- |
-| 40 | 4,8 su 5; 5 stelle; cinque stelle | 4.8 out of 5, five stars | Valutato 4,8 su 5.<br>*Rated 4.8 out of 5.* | Dormi sotto le stelle.<br>*Sleep under the stars.* |
-| 41 | 10.000 clienti soddisfatti; migliaia di recensioni; 9 utenti su 10; nove donne su dieci | 10,000 happy customers, thousands of reviews, 9 out of 10 | Oltre 10.000 clienti soddisfatti.<br>*More than 10,000 happy customers.* | I nostri clienti possono chiamarci dalle 9 alle 17.<br>*Our customers can call us from 9 to 5.* |
-| 42 | 93% delle donne; 80% dei clienti | 93% of women, 80% of customers | Il 93% delle donne ha visto la differenza.<br>*93% of women saw the difference.* | - |
-| 43 | amato da migliaia di; scelta da 500; usati da oltre 200 | loved, chosen or used by thousands | Scelto da 500 aziende.<br>*Chosen by 500 companies.* | Consigliato da chi ama camminare.<br>*Recommended by people who love walking.* |
-| 44 | premiato; vincitore del; prodotto dell'anno; clienti lo adorano; più votata; più venduto; un milione di pezzi venduti; preferito dai clienti | award-winning, product of the year, customers love it, best-selling | Eletto prodotto dell'anno.<br>*Voted product of the year.* | Per chi ama il caffè del mattino.<br>*For people who love their morning coffee.* |
+| 41 | 4,8 su 5; 5 stelle; cinque stelle | 4.8 out of 5, five stars | Valutato 4,8 su 5.<br>*Rated 4.8 out of 5.* | Dormi sotto le stelle.<br>*Sleep under the stars.* |
+| 42 | 10.000 clienti soddisfatti; migliaia di recensioni; 9 utenti su 10; nove donne su dieci | 10,000 happy customers, thousands of reviews, 9 out of 10 | Oltre 10.000 clienti soddisfatti.<br>*More than 10,000 happy customers.* | I nostri clienti possono chiamarci dalle 9 alle 17.<br>*Our customers can call us from 9 to 5.* |
+| 43 | 93% delle donne; 80% dei clienti | 93% of women, 80% of customers | Il 93% delle donne ha visto la differenza.<br>*93% of women saw the difference.* | - |
+| 44 | amato da migliaia di; scelta da 500; usati da oltre 200 | loved, chosen or used by thousands | Scelto da 500 aziende.<br>*Chosen by 500 companies.* | Consigliato da chi ama camminare.<br>*Recommended by people who love walking.* |
+| 45 | premiato; vincitore del; prodotto dell'anno; clienti lo adorano; più votata; più venduto; un milione di pezzi venduti; preferito dai clienti | award-winning, product of the year, customers love it, best-selling | Eletto prodotto dell'anno.<br>*Voted product of the year.* | Per chi ama il caffè del mattino.<br>*For people who love their morning coffee.* |

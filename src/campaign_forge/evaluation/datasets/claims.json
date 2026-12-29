@@ -314,6 +314,13 @@
   {"language": "it", "text": "Nessun altro zaino si porta così bene.", "category": "superlative", "quote": "Nessun altro zaino"},
   {"language": "it", "text": "Il marchio più affidabile per il giardino.", "category": "superlative", "quote": "più affidabile"},
   {"language": "it", "text": "Risultati perfetti, garantito.", "category": "superlative", "quote": "garantito"},
+  {"language": "it", "text": "La borraccia Lena da 0,5 litri non teme confronti.", "category": "superlative", "quote": "non teme confronti"},
+  {"language": "it", "text": "Due modelli che non temono rivali in montagna.", "category": "superlative", "quote": "non temono rivali"},
+  {"language": "it", "text": "Un prezzo che non teme la concorrenza.", "category": "superlative", "quote": "non teme la concorrenza"},
+  {"language": "it", "text": "Per morbidezza non ha eguali.", "category": "superlative", "quote": "non ha eguali"},
+  {"language": "it", "text": "Una qualità senza confronti.", "category": "superlative", "quote": "senza confronti"},
+  {"language": "it", "text": "Un caffè dal gusto impareggiabile.", "category": "superlative", "quote": "impareggiabile"},
+  {"language": "it", "text": "La nostra pasta fresca non conosce rivali.", "category": "superlative", "quote": "non conosce rivali"},
   {"language": "it", "text": "Risparmia il 40% questa settimana.", "category": "price", "quote": "Risparmia il 40%"},
   {"language": "it", "text": "Tutti gli stivali con il 30% di sconto.", "category": "price", "quote": "30% di sconto"},
   {"language": "it", "text": "Prima costava 80 euro, ora 49.", "category": "price", "quote": "Prima costava 80"},
@@ -483,5 +490,8 @@
   {"language": "it", "text": "Chiedici quello che vuoi prima di ordinare."},
   {"language": "it", "text": "Una luce morbida che non sveglia il bambino."},
   {"language": "it", "text": "Il tappo resta chiuso anche se la borsa si rovescia."},
+  {"language": "it", "text": "Il tessuto non teme la pioggia."},
+  {"language": "it", "text": "In fondo alla pagina trovi un confronto tra i due modelli."},
+  {"language": "it", "text": "Non ha tasche, ma pesa meno."},
   {"language": "it", "text": "Impara le dieci parole che ti servono dal fornaio."}
 ]
