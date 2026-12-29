@@ -1,5 +1,6 @@
 import type { BriefDraft } from "../api/client";
 import { OPTION_LIMITS } from "../api/limits";
+import { lengthOf } from "./limits";
 import { count } from "./text";
 
 /** The entries of a list that is written with one per line. */
@@ -22,8 +23,7 @@ export function wholeNumber(text: string): number | null {
 
 export function listProblem(items: string[], most: number): string | undefined {
   if (items.length > most) return `${count(items.length, "entry", "entries")}, ${most} fit`;
-  // The server counts an emoji as one character.
-  const lengths = items.map((item) => Array.from(item).length);
+  const lengths = items.map(lengthOf);
   const long = lengths.findIndex((length) => length > OPTION_LIMITS.entry);
   const length = lengths[long] ?? 0;
   return long < 0

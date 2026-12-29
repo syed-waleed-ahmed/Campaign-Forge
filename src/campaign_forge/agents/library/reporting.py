@@ -138,7 +138,7 @@ class CampaignReporterAgent:
                 self.spec.id, "report narrative unusable: " + "; ".join(problems)
             )
 
-        report = self._assemble(brief.product_name, narrative, inputs, brief.language)
+        report = self._assemble(brief.product_name, narrative, inputs)
         notes = [f"{len(report.assumptions)} labeled assumption(s) listed"]
         if report.missing_inputs:
             notes.append("not produced in this run: " + ", ".join(report.missing_inputs))
@@ -156,10 +156,10 @@ class CampaignReporterAgent:
         return problems
 
     @staticmethod
-    def _assemble(
-        product: str, narrative: str, inputs: Mapping[str, Artifact], language: str | None
-    ) -> CampaignReport:
+    def _assemble(product: str, narrative: str, inputs: Mapping[str, Artifact]) -> CampaignReport:
         parts = [f"# Campaign Brief - {product}", narrative, REPORT_DIVIDER]
+        # The texts know it. The narrative must not read it, or it may be written in it as well.
+        language = inputs["copy"].language
         if language is not None:
             parts.append(
                 f"_The copy, ads, posts and emails are in {language_name(language)}. The rest of "

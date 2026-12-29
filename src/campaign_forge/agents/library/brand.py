@@ -33,7 +33,7 @@ from ..schemas import (
     ToneVerdict,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITH_TONE,
     CUT_NOTICE,
     OPTIONAL_AUDIENCE,
     StructuredAgent,
@@ -44,6 +44,7 @@ from .common import (
     framed_brief,
     make_spec,
     rendered,
+    with_options,
 )
 
 _BRAND = InputSpec(name="brand", kind=BRAND_KIND)
@@ -65,7 +66,7 @@ class BrandStrategistAgent(StructuredAgent):
         "A brand profile: voice, tone words, values, always/never guidelines, preferred and "
         "banned terms, and visual style.",
         category=AgentCategory.STRATEGY,
-        inputs=(BRIEF, OPTIONAL_AUDIENCE),
+        inputs=(with_options(BRIEF_WITH_TONE, "language"), OPTIONAL_AUDIENCE),
         output_kind=BRAND_KIND,
         capabilities=("branding", "brand_voice", "style_guide"),
         rubric=("on_brief", "distinctiveness", "usability", "consistency"),
@@ -74,7 +75,6 @@ class BrandStrategistAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[BrandProfile]] = BrandProfile
-    brief_options = ("language",)
     role = (
         "You are a brand strategist. You turn a product brief into a practical voice guide "
         "that any writer can follow, with concrete words to use and words to avoid."
@@ -88,7 +88,7 @@ class BrandStrategistAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, 'audience')}\n\n"
             f"Task: write a brand profile for {brief.product_name}, named after the brand or "
             f"product. Describe the voice in 2-3 sentences that fit this tone: {brief.tone}. "

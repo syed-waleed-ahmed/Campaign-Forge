@@ -1,16 +1,18 @@
-import type { Content } from "../api/client";
-import { fieldLabel, list } from "../lib/text";
+import type { Content, KeyMessage } from "../api/client";
+import { list } from "../lib/text";
 import "./text-check.css";
 
 /** What code can say about a text beside its notes: what it did not check, and which key
  * messages of the brief it found. */
 export function TextCheck({
-  content: { word_rules: rules, key_messages: messages },
-  label = fieldLabel,
+  rules,
+  messages,
+  label,
 }: {
-  content: Content;
+  rules: Content["word_rules"];
+  messages: KeyMessage[];
   /** The name of a place in the text. */
-  label?: (place: string) => string;
+  label: (place: string) => string;
 }) {
   return (
     <>

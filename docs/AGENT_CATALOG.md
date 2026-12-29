@@ -23,16 +23,16 @@ Every agent of the library: what it returns, what it reads, and the rules it kee
 id                 snake_case, unique, stable          e.g. "ad_copy"
 name, description  catalog metadata
 version            semantic version of the agent
-prompt_version     raised when the same input gives another prompt
+prompt_version     raised on every prompt change; a test compares the prompts
 category           research | strategy | content | seo | creative | analytics | quality | synthesis
 capabilities       tags shown in the catalog
-inputs             named artifact kinds, required or optional
+inputs             named artifact kinds, required or optional, with the fields that are read
 output_kind        artifact kind; its Pydantic model is in campaign_forge.agents.schemas
 allowed_tools      tool allowlist (default: none)
 model_class        small | standard | strong
 provider           optional preferred provider
 limits             max_tokens, max_calls, timeout_s, max_repairs
-rubric             criteria the critic scores the output with
+rubric             criteria of a good result (scored by the critic with CF_CRITIC=scores)
 ```
 
 The library registers its agents in `campaign_forge/agents/library/__init__.py`. Other packages use the `campaign_forge.agents` entry-point group. The engine does not change when an agent is added.
@@ -67,7 +67,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 | `ad_copy` | `content.ads@1` | Ad variants per platform, for at most six channels. Code checks each platform's character limits (ADR-027). |
 | `social_media` | `content.social@1` | Posts per platform in a calendar. Code computes the weeks and the order. |
 | `email_marketing` | `content.email_sequence@1` | Subject, preview text, body, call to action and send day of each email |
-| `landing_page` | `content.landing_page@1` | Hero, benefits, proof, FAQ, call to action. Testimonials and statistics must be bracketed placeholders. |
+| `landing_page` | `content.landing_page@1` | Hero, benefits, proof, FAQ, call to action. The agent may write testimonials and statistics only as bracketed placeholders; a person puts the real ones there. |
 | `product_description` | `content.product_descriptions@1` | Title, short and long descriptions, bullets, SEO title and meta description within marketplace limits |
 | `repurposer` | `content.repurposed@1` | The core copy, or the user's own text, in other formats within each platform's limits |
 | `blog_writer` | `content.article@1` | A long article: one call for the outline, then one per section, so each call fits a free tier's output cap |
@@ -98,7 +98,7 @@ These agents search Wikipedia (or Tavily, if configured) and read the user's own
 
 | Agent | Output | What it does |
 | --- | --- | --- |
-| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then scores the rubric from 1 to 5, and code maps that to 0-1. |
+| `critic` | `quality.review@1` | Reads the full text of the deliverable. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. `CF_CRITIC=scores` selects the older way, a rubric scored from 1 to 5. The critic uses another model than the writer if the provider has one (ADR-059). |
 | `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field; one model call scores the tone. The check passes with no banned term and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |

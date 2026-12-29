@@ -68,6 +68,24 @@ settings refuse one that is not.
 workflow's calls or tokens, rerun the benchmark with `--save-baseline` and say why
 in the pull request.
 
+**Prompts.** `tests/data/prompts/` has one file for each prompt, with its `prompt_version` and
+digests of the text that a model gets. If you change a prompt, or a text that several prompts
+share, a test fails and names every prompt that changed. Raise the `prompt_version` of each one,
+then run:
+
+```bash
+python -m tests.prompt_digests                  # write the digests of what changed
+python -m tests.prompt_digests --show ad_copy   # read the prompts of one agent
+python -m tests.prompt_digests --unreleased     # accept a version that was raised since the last release
+```
+
+The first command refuses a changed prompt that still has its old version. After a merge, run it
+with `--unreleased`: it writes a file with a merge conflict again, so do not solve the conflict by
+hand. A new field of the brief or the brand needs a value in `tests/data/prompt_samples.json`.
+An optional field of the brief is only in the scenario `options`. If that is the only digest that
+is new or changed, every other brief still gives the same prompt: keep the version, and run the
+command with `--unreleased`.
+
 **The campaign app** is in `web/` (Node.js 22.22 or newer). It has checks of its own, and CI
 runs them too:
 
@@ -129,9 +147,10 @@ prompts, parsing or a workflow.
 3. Put its output contract in `src/campaign_forge/agents/schemas/` and add the class to
    `LIBRARY_AGENTS`, or ship it from another package through the
    `campaign_forge.agents` entry-point group.
-4. Use it in a `WorkflowDefinition` (a built-in template, or a JSON file
+4. Run `python -m tests.prompt_digests`, which records its prompts.
+5. Use it in a `WorkflowDefinition` (a built-in template, or a JSON file
    checked with `campaign-forge workflows validate`).
-5. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
+6. Meet the definition of done in [`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md#principles),
    and test it with `FakeProvider` (see `tests/agent_helpers.py`).
 
 The four agents of version 1 (`BaseAgent` and its subclasses) are kept for the

@@ -15,6 +15,7 @@ import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { optionsFit } from "../lib/brief";
+import { lengthOf } from "../lib/limits";
 import { count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
@@ -299,11 +300,11 @@ const REFUSED = "A field needs a change first. It is marked.";
 /** Whether the server would take it. If not, it stays on the page until it is changed. */
 function fits({ name, brief }: NewCampaign): boolean {
   return (
-    name.length <= NAME_LIMIT &&
+    lengthOf(name) <= NAME_LIMIT &&
     brief.channels.length <= CHANNELS_LIMIT &&
-    brief.channels.every((channel) => channel.length <= CHANNEL_LIMIT) &&
+    brief.channels.every((channel) => lengthOf(channel) <= CHANNEL_LIMIT) &&
     (Object.keys(BRIEF_LIMITS) as (keyof typeof BRIEF_LIMITS)[]).every(
-      (field) => brief[field].length <= BRIEF_LIMITS[field],
+      (field) => lengthOf(brief[field]) <= BRIEF_LIMITS[field],
     ) &&
     optionsFit(brief)
   );

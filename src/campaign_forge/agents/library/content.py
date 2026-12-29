@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
+from pydantic import BaseModel
+
 from ...core.agent import AgentCategory
 from ...domain.artifacts import Artifact
 from ...models import CampaignBrief
@@ -26,6 +28,7 @@ from ..schemas import (
 )
 from .common import (
     BRIEF,
+    BRIEF_WITH_TONE,
     COPY,
     OPTIONAL_AUDIENCE,
     OPTIONAL_BRAND,
@@ -37,6 +40,7 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    with_options,
 )
 
 
@@ -60,7 +64,12 @@ class CopywriterAgent(StructuredAgent):
         "Copywriter",
         "Campaign core copy: tagline, primary message, headlines, body copy and CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *SELLING),
+            POSITIONING,
+            OPTIONAL_AUDIENCE,
+            OPTIONAL_BRAND,
+        ),
         output_kind=CORE_COPY_KIND,
         capabilities=("copywriting", "tagline", "headlines"),
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match", "memorability"),
@@ -69,7 +78,6 @@ class CopywriterAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[CoreCopy]] = CoreCopy
-    brief_options = SELLING
     role = (
         "You are an award-winning copywriter. You write concise, specific, persuasive copy "
         "that sounds human and matches the requested tone."
@@ -82,7 +90,7 @@ class CopywriterAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'positioning', 'audience')}\n\n"
             f"Task: write the campaign's core copy in a {brief.tone} tone: a tagline, a 2-3 "
             "sentence primary message, 3-5 headlines, a body-copy paragraph, and a call to "
@@ -96,7 +104,7 @@ class AdCopyAgent(StructuredAgent):
         "Ad copy",
         "Platform-specific ad variants; character limits are checked by code.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
+        inputs=(with_options(BRIEF, *SELLING), COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=ADS_KIND,
         capabilities=("advertising", "paid_social", "search_ads"),
         rubric=("on_brief", "platform_fit", "persuasiveness", "tone_match"),
@@ -105,7 +113,6 @@ class AdCopyAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[AdPack]] = AdPack
-    brief_options = SELLING
     role = (
         "You are a performance-marketing copywriter. You write ads that fit each platform's "
         "format and limits exactly."
@@ -118,7 +125,7 @@ class AdCopyAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         channels = ad_channels(brief_of(inputs).channels)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"{_limits_text(channels)}\n\n"
             f"Task: write 2 ad variants for each of these channels: {', '.join(channels)}. "
@@ -136,7 +143,7 @@ class SocialMediaAgent(StructuredAgent):
         "Social media",
         "Platform-specific posts arranged as a content calendar (weeks computed by code).",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
+        inputs=(with_options(BRIEF, *SCHEDULED), COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
         output_kind=SOCIAL_KIND,
         capabilities=("social_media", "content_calendar"),
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
@@ -145,7 +152,6 @@ class SocialMediaAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[SocialCalendar]] = SocialCalendar
-    brief_options = SCHEDULED
     role = (
         "You are a social media manager. You plan varied, platform-native posts that build "
         "toward the campaign goal."
@@ -159,7 +165,7 @@ class SocialMediaAgent(StructuredAgent):
         brief = brief_of(inputs)
         weeks = calendar_weeks(brief.duration_weeks)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             f"Task: plan a {weeks}-week social calendar with 5-8 posts across these channels "
             f"where they make sense: {', '.join(brief.channels)}. Use day numbers 1-{weeks * 7}, "
@@ -167,9 +173,9 @@ class SocialMediaAgent(StructuredAgent):
             "characters and X posts under 280, and use at most 4 hashtags per post."
         )
 
-    def answer_shape(self, brief: CampaignBrief | None) -> str:
-        weeks = calendar_weeks(brief.duration_weeks if brief else None)
-        return self.shape.replace('"weeks": 2', f'"weeks": {weeks}')
+    def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
+        weeks = calendar_weeks(given.get("duration_weeks"))
+        return self.output_model, self.shape.replace('"weeks": 2', f'"weeks": {weeks}')
 
     def notes(self, value: Any) -> tuple[str, ...]:
         return (value.digest(),)
@@ -181,7 +187,7 @@ class EmailMarketingAgent(StructuredAgent):
         "Email marketing",
         "An email sequence with send-day offsets, subjects, preview text, body and CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(with_options(BRIEF_WITH_TONE, *SCHEDULED), COPY, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
         output_kind=EMAIL_KIND,
         capabilities=("email", "lifecycle", "nurture"),
         rubric=("on_brief", "sequence_logic", "persuasiveness", "tone_match"),
@@ -190,7 +196,6 @@ class EmailMarketingAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[EmailSequence]] = EmailSequence
-    brief_options = SCHEDULED
     role = (
         "You are a lifecycle email marketer. Each email in your sequences has one job and "
         "earns the next open."
@@ -208,7 +213,7 @@ class EmailMarketingAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'audience')}\n\n"
             "Task: write a 3-4 email sequence for this campaign. Give each email a send day "
             "(0 = launch), a single purpose, a subject under 60 characters, preview text "

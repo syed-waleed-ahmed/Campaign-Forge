@@ -34,7 +34,7 @@ from ..schemas import (
     seo_checks,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITHOUT_STYLE,
     KEYWORDS,
     OPTIONAL_KEYWORDS,
     OPTIONAL_SOURCES,
@@ -45,6 +45,7 @@ from .common import (
     framed_sources,
     make_spec,
     source_notes,
+    with_options,
 )
 
 _ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
@@ -57,14 +58,14 @@ class KeywordResearchAgent(StructuredAgent):
         "Seed keywords, search intent and topic clusters. Volumes only from your CSV, never "
         "invented.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF, OPTIONAL_SOURCES),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "language"), OPTIONAL_SOURCES),
         output_kind=KEYWORDS_KIND,
         capabilities=("keyword_research", "keyword_clustering", "search_intent"),
         rubric=("on_brief", "relevance", "coverage"),
         max_tokens=900,
+        prompt_version="2",
     )
     output_model: ClassVar[type[KeywordPlan]] = KeywordPlan
-    brief_options = ("language",)
     role = (
         "You are an SEO strategist. You group keywords by search intent. You never state "
         "search volumes: you do not have that data."
@@ -76,7 +77,7 @@ class KeywordResearchAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_sources(inputs, 3000)}"
             "Task: propose 2-5 seed keywords and 3-6 topic clusters of 3-8 related keywords "
             "each, with the search intent of each cluster (informational, commercial, "
@@ -119,14 +120,14 @@ class SeoContentPlannerAgent(StructuredAgent):
         "SEO content planner",
         "Content briefs with outlines and internal links, scheduled one per week by code.",
         category=AgentCategory.SEO,
-        inputs=(BRIEF, KEYWORDS),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "exclusions", "language"), KEYWORDS),
         output_kind=SEO_PLAN_KIND,
         capabilities=("seo_content_planning", "content_calendar"),
         rubric=("on_brief", "coverage", "actionability"),
         max_tokens=1200,
+        prompt_version="2",
     )
     output_model: ClassVar[type[SeoContentPlan]] = SeoContentPlan
-    brief_options = ("exclusions", "language")
     role = (
         "You are an SEO content lead. Each piece you plan targets one keyword and one intent, "
         "and links to related pieces."
@@ -138,7 +139,7 @@ class SeoContentPlannerAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{context(inputs, 'keywords')}\n\n"
             "Task: plan 4-6 content pieces from these keyword clusters, most important first. "
             "Give each a title (max 70 characters), its target keyword, the intent, a 3-6 point "

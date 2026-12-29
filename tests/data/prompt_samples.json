@@ -1,0 +1,1165 @@
+{
+ "about": "Fixed inputs and answers for tests/prompt_digests.py. A new field of the brief, or a new kind of artifact that an agent reads, needs a value here.",
+ "artifacts": {
+  "analytics.cro@1": {
+   "checks": [
+    {
+     "name": "headline_length",
+     "passed": true,
+     "detail": "30 characters (aim for 60 or fewer)"
+    },
+    {
+     "name": "specific_cta",
+     "passed": true,
+     "detail": "button 'Get yours now' (two or more words say what happens)"
+    },
+    {
+     "name": "benefits",
+     "passed": true,
+     "detail": "3 benefits (aim for 3 or more)"
+    },
+    {
+     "name": "proof_supplied",
+     "passed": false,
+     "detail": "1 proof placeholder(s) still to fill"
+    },
+    {
+     "name": "objections_answered",
+     "passed": true,
+     "detail": "3 FAQs (aim for 3 or more)"
+    },
+    {
+     "name": "subheadline_supports",
+     "passed": true,
+     "detail": "12 words (aim for 30 or fewer)"
+    }
+   ],
+   "score": 0.833,
+   "recommendations": [
+    {
+     "change": "Replace the proof placeholders with real customer quotes.",
+     "reason": "Specific proof reduces doubt at the decision point.",
+     "impact": "high"
+    },
+    {
+     "change": "Make the button say exactly what happens next.",
+     "reason": "A specific call to action sets expectations.",
+     "impact": "medium"
+    }
+   ]
+  },
+  "analytics.experiment_plan@1": {
+   "experiments": [
+    {
+     "name": "Benefit-led headline",
+     "hypothesis": "Leading with durability lifts Lumo Fold conversions.",
+     "control": "Current headline",
+     "variant": "Durability-first headline",
+     "primary_metric": "conversion rate",
+     "baseline_rate": 0.0615,
+     "minimum_detectable_effect": 0.2,
+     "sample_size_per_variant": 6544,
+     "baseline_measured": true
+    },
+    {
+     "name": "Lifestyle ad image",
+     "hypothesis": "Real-use imagery earns more clicks than studio shots.",
+     "control": "Studio product shot",
+     "variant": "Outdoor lifestyle shot",
+     "primary_metric": "click-through rate",
+     "baseline_rate": 0.0433,
+     "minimum_detectable_effect": 0.15,
+     "sample_size_per_variant": 16514,
+     "baseline_measured": true
+    }
+   ],
+   "baseline_source": "measured"
+  },
+  "analytics.performance@1": {
+   "source": "results.csv",
+   "rows": [
+    {
+     "name": "Instagram",
+     "impressions": 10000,
+     "clicks": 250,
+     "conversions": 10,
+     "spend": 120.5,
+     "revenue": 600.0,
+     "ctr": 0.025,
+     "cvr": 0.04,
+     "cpc": 0.482,
+     "cpa": 12.05,
+     "roas": 4.9793
+    },
+    {
+     "name": "Email",
+     "impressions": 5000,
+     "clicks": 400,
+     "conversions": 30,
+     "spend": 0.0,
+     "revenue": 1500.0,
+     "ctr": 0.08,
+     "cvr": 0.075,
+     "cpc": 0.0,
+     "cpa": 0.0,
+     "roas": null
+    }
+   ],
+   "total": {
+    "name": "Total",
+    "impressions": 15000,
+    "clicks": 650,
+    "conversions": 40,
+    "spend": 120.5,
+    "revenue": 2100.0,
+    "ctr": 0.0433,
+    "cvr": 0.0615,
+    "cpc": 0.1854,
+    "cpa": 3.0125,
+    "roas": 17.4274
+   },
+   "summary": "Spend is concentrated where conversion costs are highest; the table above shows where each dollar works hardest.",
+   "insights": [
+    "The channel with the highest CTR is not the one with the lowest CPA.",
+    "Revenue per dollar differs sharply between channels."
+   ],
+   "recommendations": [
+    "Shift budget toward the channel with the best ROAS in the table.",
+    "Test a new creative where CTR is lowest before cutting spend."
+   ]
+  },
+  "brand.profile@1": {
+   "name": "Lumo Fold",
+   "voice": "Lumo Fold speaks plainly and warmly, like a friend who knows the product.",
+   "tone_words": [
+    "warm",
+    "plain",
+    "confident"
+   ],
+   "audience": "People who want things that simply work.",
+   "values": [
+    "durability",
+    "honesty"
+   ],
+   "guidelines": [
+    "Lead with a concrete benefit",
+    "Use short sentences"
+   ],
+   "avoid": [
+    "Hype",
+    "Claims the brief cannot support"
+   ],
+   "preferred_terms": [
+    "every day",
+    "for years"
+   ],
+   "banned_terms": [
+    "revolutionary",
+    "game-changing",
+    "cheap"
+   ],
+   "visual_style": "Natural light, real people, uncluttered backgrounds."
+  },
+  "content.ads@1": {
+   "variants": [
+    {
+     "platform": "instagram",
+     "headline": "Meet Lumo Fold",
+     "primary_text": "Lumo Fold is built for every day. Try it now.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    },
+    {
+     "platform": "google ads",
+     "headline": "Meet Lumo Fold",
+     "primary_text": "Lumo Fold is built for every day. Try it now.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    },
+    {
+     "platform": "linkedin",
+     "headline": "Meet Lumo Fold",
+     "primary_text": "Lumo Fold is built for every day. Try it now.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    },
+    {
+     "platform": "x",
+     "headline": "Meet Lumo Fold",
+     "primary_text": "Lumo Fold is built for every day. Try it now.",
+     "description": "Made to last.",
+     "call_to_action": "Shop now",
+     "warnings": []
+    }
+   ],
+   "left_out": []
+  },
+  "content.article@1": {
+   "title": "How to choose gear like Lumo Fold",
+   "meta_description": "A practical guide to choosing everyday gear such as Lumo Fold: what matters, what to skip and how to decide.",
+   "target_keyword": "lumo fold buying guide",
+   "sections": [
+    {
+     "heading": "What matters most",
+     "body": "When it comes to what matters most, Lumo Fold is a useful example of what to look for. Think about how you will use it every day, how long it needs to last, and how easy it is to keep in good shape."
+    },
+    {
+     "heading": "What to skip",
+     "body": "When it comes to what to skip, Lumo Fold is a useful example of what to look for. Think about how you will use it every day, how long it needs to last, and how easy it is to keep in good shape."
+    },
+    {
+     "heading": "How to decide",
+     "body": "When it comes to how to decide, Lumo Fold is a useful example of what to look for. Think about how you will use it every day, how long it needs to last, and how easy it is to keep in good shape."
+    }
+   ],
+   "word_count": 654
+  },
+  "content.core_copy@1": {
+   "tagline": "Lumo Fold: made to last",
+   "primary_message": "Lumo Fold keeps up with your day, every day, for years.",
+   "headlines": [
+    "Meet Lumo Fold",
+    "Built for every day",
+    "Buy once, use for years"
+   ],
+   "body_copy": "Lumo Fold is designed for people who want things that simply work.",
+   "call_to_action": "Get Lumo Fold today"
+  },
+  "content.email_sequence@1": {
+   "name": "Lumo Fold launch sequence",
+   "emails": [
+    {
+     "send_day": 0,
+     "purpose": "Introduce",
+     "subject": "Meet Lumo Fold",
+     "preview_text": "A quick note from the team.",
+     "body": "Here is why Lumo Fold is worth a look.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    },
+    {
+     "send_day": 3,
+     "purpose": "Educate",
+     "subject": "How to use Lumo Fold",
+     "preview_text": "A quick note from the team.",
+     "body": "Here is why Lumo Fold is worth a look.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    },
+    {
+     "send_day": 7,
+     "purpose": "Convert",
+     "subject": "Time to try Lumo Fold",
+     "preview_text": "A quick note from the team.",
+     "body": "Here is why Lumo Fold is worth a look.",
+     "call_to_action": "Learn more",
+     "warnings": []
+    }
+   ]
+  },
+  "content.landing_page@1": {
+   "headline": "Lumo Fold: built for every day",
+   "subheadline": "Lumo Fold is made for people who want gear that simply works.",
+   "benefits": [
+    {
+     "title": "Lasts for years",
+     "text": "Built to be used daily without wearing out."
+    },
+    {
+     "title": "Easy to carry",
+     "text": "Fits your bag and your routine."
+    },
+    {
+     "title": "Simple to clean",
+     "text": "Takes seconds at the end of the day."
+    }
+   ],
+   "proof": [
+    {
+     "kind": "testimonial",
+     "text": "[Customer quote to be supplied]"
+    },
+    {
+     "kind": "feature",
+     "text": "Lumo Fold is designed for daily use."
+    }
+   ],
+   "faq": [
+    {
+     "question": "How do I clean it?",
+     "answer": "Rinse with warm water."
+    },
+    {
+     "question": "Does it come with a warranty?",
+     "answer": "See the product page."
+    },
+    {
+     "question": "How long is delivery?",
+     "answer": "See the shipping details."
+    }
+   ],
+   "cta_text": "Get Lumo Fold today.",
+   "cta_button": "Get yours now"
+  },
+  "content.product_descriptions@1": {
+   "title": "Lumo Fold - built for every day",
+   "short_description": "Lumo Fold: dependable, easy to carry, made to last.",
+   "long_description": "Lumo Fold is designed for people who want gear that simply works, day after day.",
+   "bullets": [
+    "Made to last for years",
+    "Easy to carry",
+    "Simple to clean"
+   ],
+   "seo_title": "Lumo Fold | Built to last",
+   "meta_description": "Discover Lumo Fold: dependable, easy to carry and made to last."
+  },
+  "content.repurposed@1": {
+   "source": "the campaign's core copy",
+   "pieces": [
+    {
+     "format": "x_thread",
+     "content": "Meet Lumo Fold.\n\nBuilt for every day, made to last for years.\n\nWhat would you take with you?"
+    },
+    {
+     "format": "linkedin_post",
+     "content": "We built Lumo Fold for people who want gear that simply works."
+    },
+    {
+     "format": "newsletter_blurb",
+     "content": "This week: why Lumo Fold keeps up with your day."
+    }
+   ],
+   "left_out": []
+  },
+  "content.social@1": {
+   "weeks": 2,
+   "posts": [
+    {
+     "platform": "instagram",
+     "day": 1,
+     "format": "post",
+     "caption": "Day 1: why Lumo Fold belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#LumoFold"
+     ],
+     "visual_idea": "Lumo Fold in everyday use",
+     "week": 1
+    },
+    {
+     "platform": "google ads",
+     "day": 4,
+     "format": "reel",
+     "caption": "Day 4: why Lumo Fold belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#LumoFold"
+     ],
+     "visual_idea": "Lumo Fold in everyday use",
+     "week": 1
+    },
+    {
+     "platform": "linkedin",
+     "day": 8,
+     "format": "story",
+     "caption": "Day 8: why Lumo Fold belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#LumoFold"
+     ],
+     "visual_idea": "Lumo Fold in everyday use",
+     "week": 2
+    },
+    {
+     "platform": "x",
+     "day": 11,
+     "format": "post",
+     "caption": "Day 11: why Lumo Fold belongs in your routine.",
+     "hashtags": [
+      "#launch",
+      "#LumoFold"
+     ],
+     "visual_idea": "Lumo Fold in everyday use",
+     "week": 2
+    }
+   ],
+   "left_out": []
+  },
+  "creative.visual_concepts@1": {
+   "concepts": [
+    {
+     "name": "Morning routine",
+     "description": "Lumo Fold shown on a kitchen counter at sunrise.",
+     "image_prompt": "Lumo Fold on a kitchen counter at sunrise, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "calm",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "4:5"
+    },
+    {
+     "name": "On the move",
+     "description": "Lumo Fold shown in a commuter's bag on a city street.",
+     "image_prompt": "Lumo Fold in a commuter's bag on a city street, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "energetic",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "9:16"
+    },
+    {
+     "name": "Detail",
+     "description": "Lumo Fold shown in a close-up studio shot.",
+     "image_prompt": "Lumo Fold in a close-up studio shot, natural light, clean composition, warm colours, editorial photography style",
+     "mood": "premium",
+     "palette": [
+      "warm white",
+      "sage green"
+     ],
+     "aspect_ratio": "1:1"
+    }
+   ]
+  },
+  "legacy.copy@1": {
+   "tagline": "Lumo Fold: made to last",
+   "primary_message": "Lumo Fold keeps up with your day, every day, for years.",
+   "headlines": [
+    "Meet Lumo Fold",
+    "Built for every day",
+    "Buy once, use for years"
+   ],
+   "body_copy": "Lumo Fold is designed for people who want things that simply work.",
+   "call_to_action": "Get Lumo Fold today"
+  },
+  "legacy.final_brief@1": {
+   "text": "# Campaign Brief - Lumo Fold\n\n## Overview\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels.\n\n## Target Audience & Insights\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels.\n\n## Positioning & Key Messages\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels.\n\n## Example Headlines & Copy\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels.\n\n## Visual Direction\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels.\n\n## Deliverables\n\nLumo Fold is introduced to its audience with a consistent message about reliability, supported by clear visuals and a measured rollout across the brief's channels."
+  },
+  "legacy.image_prompts@1": {
+   "prompts": [
+    "Lumo Fold on a kitchen counter at sunrise, natural light, clean composition, warm colours, editorial photography style",
+    "Lumo Fold in a commuter's bag on a city street, natural light, clean composition, warm colours, editorial photography style",
+    "Lumo Fold in a close-up studio shot, natural light, clean composition, warm colours, editorial photography style"
+   ]
+  },
+  "legacy.research_summary@1": {
+   "text": "## Audience\n- Buyers of Lumo Fold\n\n## Angles\n- Value"
+  },
+  "quality.brand_check@1": {
+   "brand": "Lumo Fold",
+   "checked": [
+    "copy"
+   ],
+   "banned_hits": [],
+   "preferred_used": [
+    "every day",
+    "for years"
+   ],
+   "preferred_missing": [],
+   "tone_score": 0.75,
+   "tone_notes": [
+    "Plain and warm, as the profile describes."
+   ],
+   "passed": true
+  },
+  "quality.review@1": {
+   "score": 0.5,
+   "summary": "4 of 6 questions answered with yes.",
+   "issues": [
+    "Does the text name a need of the audience? \"a desk lamp\" It names none."
+   ],
+   "instructions": "Start with the shared room, and remove the word perfect."
+  },
+  "research.audience@1": {
+   "summary": "Busy buyers who want Lumo Fold to make a daily routine simpler.",
+   "personas": [
+    {
+     "name": "Practical planner",
+     "description": "Researches before buying and expects Lumo Fold to last.",
+     "motivations": [
+      "save time",
+      "buy once, buy well"
+     ],
+     "pain_points": [
+      "unreliable products",
+      "too much choice"
+     ],
+     "objections": [
+      "price"
+     ],
+     "preferred_channels": [
+      "instagram",
+      "google ads"
+     ]
+    }
+   ],
+   "insights": [
+    {
+     "statement": "The brief positions Lumo Fold for this audience.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    },
+    {
+     "statement": "Buyers in this category value durability and convenience.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    },
+    {
+     "statement": "Buyers in this category respond to proof of durability.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    }
+   ]
+  },
+  "research.competitors@1": {
+   "competitors": [
+    {
+     "name": "RivalCo",
+     "summary": "RivalCo is an established alternative.",
+     "positioning": {
+      "statement": "RivalCo competes mainly on price.",
+      "basis": "model_assumption",
+      "evidence_ids": []
+     },
+     "strengths": [
+      {
+       "statement": "Well-known in the category.",
+       "basis": "model_assumption",
+       "evidence_ids": []
+      }
+     ],
+     "weaknesses": [
+      {
+       "statement": "Less focus on durability.",
+       "basis": "model_assumption",
+       "evidence_ids": []
+      }
+     ]
+    }
+   ],
+   "opportunities": [
+    {
+     "statement": "Lead on durability against Lumo Fold's rivals.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    }
+   ]
+  },
+  "research.market@1": {
+   "category_summary": "Lumo Fold competes in a crowded, quality-led category.",
+   "trends": [
+    {
+     "statement": "Shoppers in this category value durability and convenience.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    },
+    {
+     "statement": "Shoppers increasingly favour products that last longer.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    }
+   ],
+   "competitor_angles": [
+    {
+     "statement": "Competitors tend to lead with price promotions.",
+     "basis": "model_assumption",
+     "evidence_ids": []
+    }
+   ],
+   "positioning_angles": [
+    "durability",
+    "everyday convenience",
+    "honest value"
+   ]
+  },
+  "seo.content_plan@1": {
+   "pieces": [
+    {
+     "title": "Lumo Fold: Buying guide",
+     "target_keyword": "lumo fold buying guide",
+     "intent": "commercial",
+     "outline": [
+      "Introduction",
+      "Main points",
+      "Summary"
+     ],
+     "internal_links": [
+      "Care guide"
+     ],
+     "week": 1
+    },
+    {
+     "title": "Lumo Fold: Care guide",
+     "target_keyword": "lumo fold care guide",
+     "intent": "informational",
+     "outline": [
+      "Introduction",
+      "Main points",
+      "Summary"
+     ],
+     "internal_links": [
+      "Comparison"
+     ],
+     "week": 2
+    },
+    {
+     "title": "Lumo Fold: Comparison",
+     "target_keyword": "lumo fold comparison",
+     "intent": "informational",
+     "outline": [
+      "Introduction",
+      "Main points",
+      "Summary"
+     ],
+     "internal_links": [
+      "Everyday uses"
+     ],
+     "week": 3
+    },
+    {
+     "title": "Lumo Fold: Everyday uses",
+     "target_keyword": "lumo fold everyday uses",
+     "intent": "informational",
+     "outline": [
+      "Introduction",
+      "Main points",
+      "Summary"
+     ],
+     "internal_links": [
+      "Buying guide"
+     ],
+     "week": 4
+    }
+   ]
+  },
+  "seo.keywords@1": {
+   "seed_keywords": [
+    "lumo fold",
+    "best lumo fold"
+   ],
+   "clusters": [
+    {
+     "name": "Buying",
+     "intent": "commercial",
+     "keywords": [
+      "best lumo fold",
+      "lumo fold review",
+      "buy lumo fold"
+     ],
+     "volumes": {}
+    },
+    {
+     "name": "How-to",
+     "intent": "informational",
+     "keywords": [
+      "how to clean lumo fold",
+      "lumo fold care"
+     ],
+     "volumes": {}
+    }
+   ],
+   "volume_source": "none: no keyword data was supplied"
+  },
+  "strategy.funnel@1": {
+   "stages": [
+    {
+     "name": "Awareness",
+     "goal": "Reach people who have the problem",
+     "content": [
+      "Awareness post about Lumo Fold",
+      "Awareness short video"
+     ],
+     "conversion_point": "Awareness click-through",
+     "metric": "Reach"
+    },
+    {
+     "name": "Consideration",
+     "goal": "Show why Lumo Fold fits their routine",
+     "content": [
+      "Consideration post about Lumo Fold",
+      "Consideration short video"
+     ],
+     "conversion_point": "Consideration click-through",
+     "metric": "Engaged visitors"
+    },
+    {
+     "name": "Conversion",
+     "goal": "Turn interest into a first purchase",
+     "content": [
+      "Conversion post about Lumo Fold",
+      "Conversion short video"
+     ],
+     "conversion_point": "Conversion click-through",
+     "metric": "Conversion rate"
+    }
+   ],
+   "lead_magnets": [
+    {
+     "title": "The Lumo Fold care guide",
+     "format": "PDF checklist",
+     "promise": "Keep your gear in shape for years.",
+     "stage": "Consideration"
+    }
+   ]
+  },
+  "strategy.growth@1": {
+   "ideas": [
+    {
+     "name": "Bundle with a cleaning kit",
+     "hypothesis": "Bundle with a cleaning kit will grow Lumo Fold sales among the target audience.",
+     "channel": "website",
+     "impact": 6,
+     "confidence": 7,
+     "ease": 8,
+     "ice": 7.0
+    },
+    {
+     "name": "Referral credit",
+     "hypothesis": "Referral credit will grow Lumo Fold sales among the target audience.",
+     "channel": "email",
+     "impact": 7,
+     "confidence": 6,
+     "ease": 6,
+     "ice": 6.33
+    },
+    {
+     "name": "Retargeting with reviews",
+     "hypothesis": "Retargeting with reviews will grow Lumo Fold sales among the target audience.",
+     "channel": "meta",
+     "impact": 6,
+     "confidence": 6,
+     "ease": 7,
+     "ice": 6.33
+    },
+    {
+     "name": "Creator unboxing series",
+     "hypothesis": "Creator unboxing series will grow Lumo Fold sales among the target audience.",
+     "channel": "tiktok",
+     "impact": 8,
+     "confidence": 5,
+     "ease": 5,
+     "ice": 6.0
+    },
+    {
+     "name": "Trail-club partnership",
+     "hypothesis": "Trail-club partnership will grow Lumo Fold sales among the target audience.",
+     "channel": "partnerships",
+     "impact": 7,
+     "confidence": 4,
+     "ease": 5,
+     "ice": 5.33
+    }
+   ]
+  },
+  "strategy.plan@1": {
+   "objectives": [
+    "Grow awareness of Lumo Fold"
+   ],
+   "kpis": [
+    "reach",
+    "conversion rate"
+   ],
+   "channels": [
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15
+    },
+    {
+     "channel": "google ads",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15
+    },
+    {
+     "channel": "linkedin",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14
+    },
+    {
+     "channel": "x",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14
+    },
+    {
+     "channel": "tiktok",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14
+    },
+    {
+     "channel": "email",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14
+    },
+    {
+     "channel": "blog",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14
+    }
+   ],
+   "phases": [
+    {
+     "name": "Launch",
+     "weeks": 2,
+     "focus": "Awareness",
+     "activities": [
+      "Announce"
+     ]
+    },
+    {
+     "name": "Sustain",
+     "weeks": 2,
+     "focus": "Conversion",
+     "activities": [
+      "Retarget"
+     ]
+    }
+   ]
+  },
+  "strategy.positioning@1": {
+   "positioning_statement": "For busy people who value reliability, Lumo Fold is the everyday essential that just works, unlike disposable alternatives.",
+   "value_propositions": [
+    "Lasts for years",
+    "Simple to use every day"
+   ],
+   "messaging_pillars": [
+    {
+     "name": "Reliability",
+     "message": "Built to last.",
+     "proof_points_needed": []
+    },
+    {
+     "name": "Ease",
+     "message": "Fits any routine.",
+     "proof_points_needed": []
+    }
+   ],
+   "benefit_ladder": [
+    {
+     "feature": "Durable build",
+     "benefit": "Fewer replacements",
+     "emotional_payoff": "Peace of mind"
+    }
+   ],
+   "differentiators": [
+    "Designed for daily use"
+   ]
+  },
+  "input.brief@1": {
+   "product_name": "Lumo Fold",
+   "product_description": "A desk lamp that folds flat to the size of a book. It has three light colours, a dimmer and a USB-C port. It costs 39 euros. Unlike the lamp of RivalCo, it needs no tools to set up.",
+   "target_audience": "students who share a small room",
+   "goal": "pre-orders in the online shop before the term starts",
+   "tone": "calm and factual",
+   "channels": [
+    "instagram",
+    "google ads",
+    "linkedin",
+    "x",
+    "tiktok",
+    "email",
+    "blog"
+   ],
+   "objective": "sales",
+   "budget": {
+    "amount": 5000,
+    "currency": "EUR"
+   },
+   "duration_weeks": 4,
+   "key_messages": [
+    "Folds flat to the size of a book"
+   ],
+   "exclusions": [
+    "study smarter"
+   ],
+   "language": "it"
+  },
+  "input.sources@1": {
+   "documents": [
+    {
+     "name": "notes.md",
+     "content": "40 students in Turin tested Lumo Fold in May. Most of them used the lowest light at night."
+    },
+    {
+     "name": "results.csv",
+     "content": "channel,impressions,clicks,conversions,spend,revenue\nInstagram,10000,250,10,120.50,600\nEmail,5000,400,30,0,1500"
+    }
+   ]
+  }
+ },
+ "answers": {
+  "ArticleOutline": {
+   "title": "How to light a shared room",
+   "meta_description": "Three questions to ask before you buy a desk lamp for a shared room.",
+   "sections": [
+    {
+     "heading": "Light for one desk",
+     "points": [
+      "Look for a dimmer",
+      "Choose a warm colour"
+     ]
+    },
+    {
+     "heading": "Space on the desk",
+     "points": [
+      "Measure the shelf"
+     ]
+    },
+    {
+     "heading": "Before you buy",
+     "points": [
+      "Check the return period"
+     ]
+    }
+   ]
+  },
+  "BudgetedPlan": {
+   "objectives": [
+    "Grow awareness of Lumo Fold"
+   ],
+   "kpis": [
+    "reach",
+    "conversion rate"
+   ],
+   "channels": [
+    {
+     "channel": "instagram",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "google ads",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 15,
+     "budget_weight": 2
+    },
+    {
+     "channel": "linkedin",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "x",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "tiktok",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "email",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    },
+    {
+     "channel": "blog",
+     "role": "Drive awareness and action",
+     "weight": 5,
+     "kpis": [
+      "clicks"
+     ],
+     "share_percent": 14,
+     "budget_weight": 2
+    }
+   ],
+   "phases": [
+    {
+     "name": "Launch",
+     "weeks": 2,
+     "focus": "Awareness",
+     "activities": [
+      "Announce"
+     ]
+    },
+    {
+     "name": "Sustain",
+     "weeks": 2,
+     "focus": "Conversion",
+     "activities": [
+      "Retarget"
+     ]
+    }
+   ]
+  },
+  "ChecklistVerdict": {
+   "answers": [
+    {
+     "question": 1,
+     "answer": "yes"
+    },
+    {
+     "question": 2,
+     "answer": "yes"
+    },
+    {
+     "question": 3,
+     "answer": "yes"
+    },
+    {
+     "question": 4,
+     "answer": "yes"
+    },
+    {
+     "question": 5,
+     "answer": "yes"
+    },
+    {
+     "question": 6,
+     "answer": "yes"
+    },
+    {
+     "question": 7,
+     "answer": "yes"
+    },
+    {
+     "question": 8,
+     "answer": "yes"
+    }
+   ]
+  },
+  "CroRecommendations": {
+   "recommendations": [
+    {
+     "change": "Name the price near the button.",
+     "reason": "Readers look for it there.",
+     "impact": "medium"
+    },
+    {
+     "change": "Put the button higher.",
+     "reason": "It is below the fold.",
+     "impact": "high"
+    }
+   ]
+  },
+  "FactCheckVerdicts": {
+   "verdicts": [
+    {
+     "index": 0,
+     "verdict": "supported",
+     "note": "It says so."
+    }
+   ]
+  },
+  "JudgeVerdict": {
+   "scores": {
+    "on_brief": 4
+   }
+  },
+  "ModelSafetyFlags": {
+   "flags": []
+  },
+  "PerformanceNarrative": {
+   "summary": "Email converts best.",
+   "insights": [
+    "Email has the highest rate.",
+    "Instagram costs more."
+   ],
+   "recommendations": [
+    "Send one more email.",
+    "Test a new picture."
+   ]
+  },
+  "PlanProposal": {
+   "template": "sample",
+   "disabled_steps": [],
+   "rationale": "It fits."
+  },
+  "ResearchPlan": {
+   "queries": [
+    "desk lamp market",
+    "student rooms light"
+   ]
+  },
+  "SeoRecommendations": {
+   "recommendations": [
+    "Add the keyword to the first heading.",
+    "Write a shorter title."
+   ]
+  },
+  "ToneVerdict": {
+   "score": 4,
+   "notes": [
+    "Calm, as described."
+   ]
+  }
+ },
+ "texts": {
+  "json": {
+   "legacy.copywriter": {
+    "tagline": "Lumo Fold: made to last",
+    "primary_message": "Lumo Fold keeps up with your day, every day, for years.",
+    "headlines": [
+     "Meet Lumo Fold",
+     "Built for every day",
+     "Buy once, use for years"
+    ],
+    "body_copy": "Lumo Fold is designed for people who want things that simply work.",
+    "call_to_action": "Get Lumo Fold today"
+   }
+  },
+  "report": "## Overview\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Audience & Insights\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Positioning & Messaging\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Channel Plan\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Creative Direction\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Next Steps\n\nThe team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief. The team keeps every message calm and close to the facts of the brief.\n\n## Example Headlines & Copy\n\nA lamp for one desk.",
+  "other": "A lamp that dims low keeps one page bright and the rest of the room dark. A lamp that dims low keeps one page bright and the rest of the room dark. A lamp that dims low keeps one page bright and the rest of the room dark. A lamp that dims low keeps one page bright and the rest of the room dark. A lamp that dims low keeps one page bright and the rest of the room dark."
+ }
+}

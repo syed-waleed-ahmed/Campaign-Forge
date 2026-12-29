@@ -60,7 +60,7 @@ export function BriefOptions({
         label="Language of the texts"
         hint={hint(
           "language",
-          "Ads, posts, emails and pages are written in it. The plan and the notes stay in English.",
+          "Everything that you publish is written in it. The plan, the notes and what only your team reads, such as the purpose of an email, stay in English.",
         )}
         value={value.language ?? ""}
         choices={(options.data?.languages ?? []).map(({ tag, name }) => [tag, name])}

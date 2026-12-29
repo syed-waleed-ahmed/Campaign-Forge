@@ -1,7 +1,7 @@
 """Deterministic quality checks, shared by the critic agent and the eval harness.
 
 These checks cost no tokens and give the same answer every time, so they run
-before any model-based judgement and cap its score (see ``CriticAgent``).
+before any model-based judgement and cap its score (see ``agents.library.critic``).
 
 Checks are critical or advisory. A critical failure means the artifact must not
 ship as is.
@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..agents.claims import checked_as, rule_state
-from ..agents.fields import content_text
+from ..agents.fields import content_text, published_fields
 from ..agents.language_check import in_wrong_language
 from ..agents.schemas import (
     ADS_KIND,
@@ -300,22 +300,22 @@ def _option_checks(artifact: Artifact, brief: CampaignBrief) -> list[CheckResult
     the brief by its number and never repeat the user's words.
     """
     results = []
-    text = content_text(artifact.data)
-    if brief.language is not None:
-        found = in_wrong_language(artifact.data, brief.language)
+    given = brief.given()
+    if language := given.get("language"):
+        found = in_wrong_language(artifact.data, language)
         places = ", ".join(
-            f"{path or 'the text'} ({language_name(language)})" for path, language in found.items()
+            f"{path or 'the text'} ({language_name(other)})" for path, other in found.items()
         )
-        detail = f"must be in {language_name(brief.language)}: {places}" if found else ""
+        detail = f"must be in {language_name(language)}: {places}" if found else ""
         results.append(CheckResult("language", not found, True, detail))
-    if brief.exclusions:
-        used = [n for n, words in enumerate(brief.exclusions, 1) if find_phrase(text, words)]
+    if exclusions := given.get("exclusions"):
+        text = content_text(artifact.data)
+        used = [n for n, words in enumerate(exclusions, 1) if find_phrase(text, words)]
         detail = f"uses the words of entry {_numbers(used)} under 'Must not be said'"
         results.append(CheckResult("exclusions", not used, True, detail if used else ""))
-    if brief.key_messages:
-        absent = [
-            n for n, words in enumerate(brief.key_messages, 1) if not find_phrase(text, words)
-        ]
+    if messages := given.get("key_messages"):
+        text = "\n".join(text for _, text in published_fields(artifact.data))
+        absent = [n for n, words in enumerate(messages, 1) if not find_phrase(text, words)]
         detail = f"key message {_numbers(absent)} not found word for word; check the meaning"
         results.append(CheckResult("key_messages", not absent, False, detail if absent else ""))
     return results

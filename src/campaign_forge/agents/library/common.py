@@ -38,9 +38,9 @@ from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
-from ..brief_rules import options_for, writing_rules
+from ..brief_rules import writing_rules
 from ..claims import checked_as, why_unchecked
-from ..fields import BANNED_TERMS, content_text
+from ..fields import BANNED_TERMS, FOR_THE_TEAM, content_text
 from ..schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
@@ -53,8 +53,29 @@ from ..schemas import (
     rule_flags,
 )
 
-BRIEF = InputSpec(name="brief", kind=BRIEF_KIND)
-OPTIONAL_BRIEF = InputSpec(name="brief", kind=BRIEF_KIND, required=False)
+_WHAT_AND_WHY = ("product_name", "product_description", "target_audience", "goal")
+
+
+def _brief(*more: str, required: bool = True) -> InputSpec:
+    return InputSpec(
+        name="brief", kind=BRIEF_KIND, required=required, fields=(*_WHAT_AND_WHY, *more)
+    )
+
+
+# How much of the brief an agent reads (ADR-051). When only the channels change, the work of
+# an agent that does not read them still holds, so choose the smallest one that is enough.
+BRIEF = _brief("tone", "channels")
+BRIEF_WITH_TONE = _brief("tone")
+BRIEF_WITH_CHANNELS = _brief("channels")
+BRIEF_WITHOUT_STYLE = _brief()
+OPTIONAL_BRIEF = _brief("tone", "channels", required=False)
+
+
+def with_options(brief: InputSpec, *options: str) -> InputSpec:
+    """``brief`` with the optional fields that the agent reads as well (ADR-058)."""
+    return brief.model_copy(update={"fields": (*(brief.fields or ()), *options)})
+
+
 AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND)
 OPTIONAL_AUDIENCE = InputSpec(name="audience", kind=AUDIENCE_KIND, required=False)
 POSITIONING = InputSpec(name="positioning", kind=POSITIONING_KIND)
@@ -115,12 +136,12 @@ def make_spec(
 
 
 def brief_of(inputs: Mapping[str, Artifact]) -> CampaignBrief:
-    return inputs["brief"].as_model(CampaignBrief)
+    """The brief with the fields that the agent declares. Reading another one raises."""
+    return CampaignBrief.part(inputs["brief"].data)
 
 
-def framed_brief(inputs: Mapping[str, Artifact], *options: str) -> str:
-    """The brief as framed data. ``options``: the optional fields that this agent reads."""
-    return frame_untrusted(brief_of(inputs).as_prompt_context(options), label="campaign brief")
+def framed_brief(inputs: Mapping[str, Artifact]) -> str:
+    return frame_untrusted(brief_of(inputs).as_prompt_context(), label="campaign brief")
 
 
 def brand_of(inputs: Mapping[str, Artifact]) -> BrandProfile | None:
@@ -315,8 +336,6 @@ class StructuredAgent(ABC):
     role: ClassVar[str]
     #: The JSON shape the model must return (a compact example).
     shape: ClassVar[str]
-    #: The optional fields of the brief that it reads (ADR-058). No other enters its prompt.
-    brief_options: ClassVar[tuple[str, ...]] = ()
 
     @abstractmethod
     def task(self, inputs: Mapping[str, Artifact]) -> str:
@@ -324,11 +343,15 @@ class StructuredAgent(ABC):
 
     def rules(self, brief: CampaignBrief) -> str:
         """What the optional fields of the brief ask for, after the task ("" without them)."""
-        return writing_rules(brief, self.brief_options)
+        team: list[str] = []
+        if self.spec.output_kind in CONTENT_KINDS:
+            team = [name for name in FOR_THE_TEAM if f'"{name}"' in self.shape]
+        return writing_rules(brief, for_the_team=team)
 
-    def answer_shape(self, brief: CampaignBrief | None) -> str:
-        """:attr:`shape`, or another one when an optional field of the brief needs it."""
-        return self.shape
+    def contract(self, given: Mapping[str, Any]) -> tuple[type[BaseModel], str]:
+        """What the model must return, and the example of it in the prompt. ``given``: the
+        optional fields of the brief that are set, for a contract that depends on one."""
+        return self.output_model, self.shape
 
     def notes(self, value: Any) -> tuple[str, ...]:
         """Concise, user-facing status notes about the result (never private reasoning)."""
@@ -358,19 +381,21 @@ class StructuredAgent(ABC):
                 **(validation_context or {}),
                 BANNED_TERMS: banned_terms(inputs),
             }
-        brief = brief_of(inputs) if self.brief_options else None
-        if brief is not None and (options := options_for(brief, self.brief_options)):
-            validation_context = {**(validation_context or {}), **options}
+        brief = brief_of(inputs) if "brief" in inputs else None
+        given = brief.given() if brief is not None else {}
+        if brief is not None and given:
+            validation_context = {**(validation_context or {}), **given}
             rule += self.rules(brief)
+        contract, shape = self.contract(given)
         system = with_untrusted_policy(f"{self.role} {JSON_ONLY}")
         user = (
             f"{self.task(inputs)}{rule}{extra}{feedback_section(inputs)}\n\n"
-            f"Return ONLY a JSON object of this shape:\n{self.answer_shape(brief)}"
+            f"Return ONLY a JSON object of this shape:\n{shape}"
         )
         result = ctx.complete_structured(
             self.spec,
             CompletionRequest.from_prompts(system, user),
-            self.output_model,
+            contract,
             validation_context=validation_context,
         )
         value = result.value
@@ -380,11 +405,11 @@ class StructuredAgent(ABC):
         all_notes = [*notes, *self.notes(value)]
         if left_out := getattr(value, "left_out", []):
             all_notes.append(f"{len(left_out)} left out: still over a limit after the repair")
-        language = brief.language if brief and self.spec.output_kind in _IN_LANGUAGE else None
+        language = given.get("language") if self.spec.output_kind in _IN_LANGUAGE else None
         all_notes.extend(risk_notes(self.spec.output_kind, value.model_dump(mode="json"), language))
         if result.repairs:
             all_notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
-        return agent_output(
+        output = agent_output(
             self.spec,
             value,
             result.responses,
@@ -393,3 +418,4 @@ class StructuredAgent(ABC):
             evidence=tuple(e for e in evidence if e.id in cited),
             language=language,
         )
+        return output.model_copy(update={"complete": not left_out})

@@ -9,7 +9,7 @@ strongly-typed, already-validated data.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
@@ -102,18 +102,48 @@ class CampaignBrief(BaseModel):
 
         ``options`` names the optional fields to show, as far as they are set.
         """
-        extra = ""
-        for name, label in OPTION_LABELS.items():
-            if name in options and (text := option_text(name, getattr(self, name))):
-                lines = f" {text}" if isinstance(text, str) else "\n  - " + "\n  - ".join(text)
-                extra += f"\n- {label}:{lines}"
-        return (
-            f"- Product name: {self.product_name}\n"
-            f"- Product description: {self.product_description}\n"
-            f"- Target audience: {self.target_audience}\n"
-            f"- Goal: {self.goal}\n"
-            f"- Tone: {self.tone}\n"
-            f"- Channels: {', '.join(self.channels)}{extra}"
+        lines = []
+        for name in CampaignBrief.model_fields:
+            if name not in self.__dict__:  # a part of a brief has only some of them
+                continue
+            value = getattr(self, name)
+            if name not in OPTION_LABELS:
+                text = ", ".join(value) if isinstance(value, list) else value
+                lines.append(f"- {name.replace('_', ' ').capitalize()}: {text}")
+            elif name in options and (said := option_text(name, value)):
+                text = f" {said}" if isinstance(said, str) else "\n  - " + "\n  - ".join(said)
+                lines.append(f"- {OPTION_LABELS[name]}:{text}")
+        return "\n".join(lines)
+
+    def given(self, names: Collection[str] = tuple(OPTION_LABELS)) -> dict[str, Any]:
+        """The optional fields in ``names`` that are set. A part of a brief gives only those
+        that it has."""
+        return {n: value for n in OPTION_LABELS if n in names and (value := self.__dict__.get(n))}
+
+    @classmethod
+    def part(cls, values: Mapping[str, Any]) -> CampaignBrief:
+        """A brief with only the fields in ``values``. Reading another one raises.
+
+        Raises:
+            ValidationError: if a value is not valid for its field.
+        """
+        required = {name: "-" for name, field in cls.model_fields.items() if field.is_required()}
+        whole = cls.model_validate({**required, **values})
+        part = _BriefPart.model_construct()  # type: ignore[call-arg]  # filled below
+        # Exactly these: a default for another field would hide that it was not declared.
+        part.__dict__.clear()
+        part.__dict__.update({name: getattr(whole, name) for name in values})
+        return part
+
+
+class _BriefPart(CampaignBrief):
+    """What an agent sees of a brief: the fields that it declares (``InputSpec.fields``)."""
+
+    def __getattr__(self, name: str) -> Any:  # only called for what is not there
+        raise AttributeError(
+            f"The agent reads {name!r} of the brief without declaring it in InputSpec.fields."
+            if name in CampaignBrief.model_fields
+            else name
         )
 
 

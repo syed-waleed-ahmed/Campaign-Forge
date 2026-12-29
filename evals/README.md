@@ -23,14 +23,23 @@ python evals/run_eval.py --report report.json                 # also write a JSO
 
 The process exits with an error when the pass rate is below `--min-pass-rate` (default `0.8`).
 
-## Measuring the language of the texts
+## Measuring with a few real calls
 
-`compare_language.py` answers a question that only a real model can answer: does the language of a brief give Italian emails more reliably than "write in Italian" in the tone, and at what cost? It runs the template "Email sequence" once for each way, with at most 40 requests. Code says which language each field is in; the emails are printed for someone who reads Italian. Without `--live` it only says what it would send (ADR-058).
+These scripts answer a question that only a real model can answer. Each sends at most 40 requests, retries included, at a pace that fits a free plan, and prints a comparison. Without `--live` they only say what they would send.
+
+| Script | Question |
+| --- | --- |
+| `compare_critics.py` | Does the critic with yes/no questions find planted defects at least as well as the one with scores from 1 to 5, without sending good drafts back? (ADR-059) |
+| `compare_language.py` | Does the language of a brief give Italian emails more reliably than "write in Italian" in the tone, and at what cost? It counts and prints; whether the Italian is good is for a reader. (ADR-058) |
+| `measure_structured.py` | Does a JSON Schema that the provider enforces save repairs, and what does it cost in tokens? (ADR-060) |
 
 ```bash
-python evals/compare_language.py --live                      # the provider of your settings
-CF_PROVIDER=gemini python evals/compare_language.py --live
+python evals/compare_critics.py --live --provider gemini      # about 4 minutes
+python evals/compare_language.py --live --provider gemini     # about 2 minutes
+python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 ```
+
+`critic_drafts.json` has the drafts: three good ones, and six copies with one planted defect each.
 
 ## What is scored
 

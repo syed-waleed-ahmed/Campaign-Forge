@@ -288,9 +288,9 @@ def test_a_safety_review_from_before_still_opens() -> None:
 
 
 def test_the_report_says_when_no_rule_read_the_texts() -> None:
-    brief = BRIEF.model_copy(update={"language": "de"})
     copy = artifact(CORE_COPY_KIND, offline_answer("copywriter"))
-    inputs = {"brief": artifact(BRIEF_KIND, brief), "copy": copy}
+    copy = copy.model_copy(update={"language": "de"})
+    inputs = {"brief": artifact(BRIEF_KIND, BRIEF), "copy": copy}
     ctx, _ = run_context()
     report = CampaignReporterAgent().run(inputs, ctx).artifact.data["markdown"]
     section = report.split("## Claims to check before publishing")[1]

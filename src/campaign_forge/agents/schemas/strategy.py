@@ -9,6 +9,8 @@ from pydantic import BaseModel, BeforeValidator, Field, ValidationInfo, model_va
 from ...domain.brief import MAX_DURATION_WEEKS, Budget, money
 from ...models import MAX_CHANNELS
 from ..fields import (
+    ByCode,
+    FieldProblems,
     Long,
     Short,
     Text,
@@ -76,11 +78,12 @@ class ChannelPlan(BaseModel):
     role: Text
     weight: int = Field(ge=1, le=10)
     kpis: list[Text] = Field(min_length=1, max_length=4)
-    share_percent: int | None = Field(default=None, ge=0, le=100)
-    #: Money the channel needs compared with the others (0: none). Only with a budget.
-    budget_weight: int | None = Field(default=None, ge=0, le=10)
+    share_percent: ByCode[int | None] = Field(default=None, ge=0, le=100)
+    #: Money the channel needs compared with the others (0: none). Only with a budget, so only
+    #: :class:`BudgetedPlan` asks for it.
+    budget_weight: ByCode[int | None] = Field(default=None, ge=0, le=10)
     #: Computed by code from the weights and the budget of the brief.
-    budget_amount: int | None = None
+    budget_amount: ByCode[int | None] = None
 
 
 class Phase(BaseModel):
@@ -112,14 +115,21 @@ class MarketingPlan(BaseModel):
     channels: list[ChannelPlan] = Field(min_length=1, max_length=MAX_CHANNELS)
     phases: list[Phase] = Field(min_length=1, max_length=4)
     #: The budget of the brief, set by code. A model can neither set nor change it.
-    budget: Annotated[Budget | None, BeforeValidator(unless_from_model)] = None
+    budget: Annotated[ByCode[Budget | None], BeforeValidator(unless_from_model)] = None
 
     @model_validator(mode="after")
     def _derive(self, info: ValidationInfo) -> MarketingPlan:
         names = [c.channel.casefold() for c in self.channels]
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
-            raise ValueError(f"each channel must appear once; duplicated: {', '.join(duplicates)}")
+            raise FieldProblems(
+                f"each channel must appear once; duplicated: {', '.join(duplicates)}",
+                [
+                    (f"channels.{index}.channel", "each channel may appear only once")
+                    for index, name in enumerate(names)
+                    if name in names[:index]
+                ],
+            )
         for channel, share in zip(
             self.channels, allocate_shares([c.weight for c in self.channels]), strict=True
         ):
@@ -143,10 +153,12 @@ class MarketingPlan(BaseModel):
             return
         given = [w for w in weights if w is not None]
         if len(given) < len(weights) or not any(given):
-            raise ValueError(
+            problem = (
                 "give every channel a budget_weight from 0 (it costs nothing) to 10, and at "
                 "least one of them more than 0"
             )
+            wrong = [n for n, w in enumerate(weights) if w is None or not any(given)]
+            raise FieldProblems(problem, [(f"channels.{n}.budget_weight", problem) for n in wrong])
         for channel, amount in zip(
             self.channels, allocate_shares(given, self.budget.amount), strict=True
         ):
@@ -192,6 +204,17 @@ class MarketingPlan(BaseModel):
             f"KPIs |\n| --- | --- | --- | --- |{' --- |' if self.budget else ''}\n"
             f"{rows}\n\n**Phases:**\n\n{phases}"
         )
+
+
+class _BudgetedChannel(ChannelPlan):
+    budget_weight: int | None = Field(ge=0, le=10)
+
+
+class BudgetedPlan(MarketingPlan):
+    """The plan as a model is asked for it when the brief has a budget. Without one, the
+    question must not name the field (the example in the prompt does not either)."""
+
+    channels: list[_BudgetedChannel] = Field(min_length=1, max_length=MAX_CHANNELS)  # type: ignore[assignment]
 
 
 class FunnelStage(BaseModel):
@@ -252,7 +275,7 @@ class GrowthIdea(BaseModel):
     confidence: int = Field(ge=1, le=10)
     ease: int = Field(ge=1, le=10)
     #: Computed by code: the mean of impact, confidence and ease.
-    ice: float = 0.0
+    ice: ByCode[float] = 0.0
 
 
 class GrowthBacklog(BaseModel):

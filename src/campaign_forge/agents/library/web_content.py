@@ -21,7 +21,7 @@ from ...exceptions import AgentError, OutputParsingError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
 from ...security.untrusted import with_untrusted_policy
-from ..brief_rules import SELLING, WRITING, options_for, writing_rules
+from ..brief_rules import SELLING, WRITING, writing_rules
 from ..fields import BANNED_TERMS, refused_words
 from ..schemas import (
     ARTICLE_KIND,
@@ -41,7 +41,7 @@ from ..schemas import (
     SeoContentPlan,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITH_TONE,
     COPY,
     JSON_ONLY,
     OPTIONAL_AUDIENCE,
@@ -61,6 +61,7 @@ from .common import (
     framed_sources,
     make_spec,
     source_notes,
+    with_options,
 )
 
 _SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
@@ -77,7 +78,13 @@ class LandingPageAgent(StructuredAgent):
         "Landing page",
         "Landing-page copy: hero, benefits, proof (placeholders, never invented), FAQ, CTA.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, COPY, OPTIONAL_POSITIONING, OPTIONAL_AUDIENCE, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *SELLING),
+            COPY,
+            OPTIONAL_POSITIONING,
+            OPTIONAL_AUDIENCE,
+            OPTIONAL_BRAND,
+        ),
         output_kind=LANDING_KIND,
         capabilities=("landing_pages", "conversion_copy"),
         rubric=("on_brief", "clarity", "persuasiveness", "tone_match"),
@@ -86,7 +93,6 @@ class LandingPageAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[LandingPage]] = LandingPage
-    brief_options = SELLING
     role = (
         "You are a conversion copywriter. You write landing pages with one clear promise, "
         "concrete benefits and a single call to action, and you never invent proof."
@@ -100,7 +106,7 @@ class LandingPageAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         brief = brief_of(inputs)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning', 'audience')}\n\n"
             f"Task: write the landing page for {brief.product_name} in a {brief.tone} tone: a "
             "headline of at most 70 characters, a subheadline, 3-5 benefits, 1-3 proof points, "
@@ -121,7 +127,12 @@ class ProductDescriptionAgent(StructuredAgent):
         "Product title, short and long descriptions, bullets, SEO title and meta description "
         "within marketplace limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_COPY, OPTIONAL_POSITIONING, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_COPY,
+            OPTIONAL_POSITIONING,
+            OPTIONAL_BRAND,
+        ),
         output_kind=PRODUCT_COPY_KIND,
         capabilities=("product_descriptions", "ecommerce"),
         rubric=("on_brief", "clarity", "persuasiveness", "platform_fit"),
@@ -130,7 +141,6 @@ class ProductDescriptionAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[ProductDescriptions]] = ProductDescriptions
-    brief_options = WRITING
     role = (
         "You are an e-commerce copywriter. You describe products accurately and persuasively "
         "within marketplace limits, using only facts from the brief."
@@ -142,7 +152,7 @@ class ProductDescriptionAgent(StructuredAgent):
 
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             "Task: write product-page copy: a title (max 150 characters), a short description "
             "(max 160), a long description (one or two paragraphs), 3-6 bullets (max 200 each), "
@@ -161,7 +171,12 @@ class RepurposerAgent(StructuredAgent):
         "Turns the campaign's core copy or your own text into other formats within each "
         "platform's limits.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_COPY, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_COPY,
+            OPTIONAL_SOURCES,
+            OPTIONAL_BRAND,
+        ),
         output_kind=REPURPOSED_KIND,
         capabilities=("content_repurposing",),
         rubric=("on_brief", "platform_fit", "variety", "tone_match"),
@@ -170,7 +185,6 @@ class RepurposerAgent(StructuredAgent):
         prompt_version="2",
     )
     output_model: ClassVar[type[RepurposedContent]] = RepurposedContent
-    brief_options = WRITING
     role = (
         "You are a content strategist who adapts one piece of content to many channels "
         "without changing its facts."
@@ -183,7 +197,7 @@ class RepurposerAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         formats = ", ".join(REPURPOSE_LIMITS)
         return (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{context(inputs, 'copy')}\n\n{framed_sources(inputs)}"
             "Task: repurpose the source material above (your notes take priority over the core "
             f"copy) into 3-5 different formats from: {formats}. Keep every fact unchanged. In an "
@@ -208,7 +222,13 @@ class BlogWriterAgent:
         "Blog writer",
         "Long-form article written outline-first, then section by section.",
         category=AgentCategory.CONTENT,
-        inputs=(BRIEF, OPTIONAL_KEYWORDS, _SEO_PLAN, OPTIONAL_SOURCES, OPTIONAL_BRAND),
+        inputs=(
+            with_options(BRIEF_WITH_TONE, *WRITING),
+            OPTIONAL_KEYWORDS,
+            _SEO_PLAN,
+            OPTIONAL_SOURCES,
+            OPTIONAL_BRAND,
+        ),
         output_kind=ARTICLE_KIND,
         capabilities=("blog_posts", "long_form", "articles"),
         rubric=("on_brief", "clarity", "depth", "structure"),
@@ -217,19 +237,17 @@ class BlogWriterAgent:
         max_calls=14,
         prompt_version="2",
     )
-    #: The optional fields of the brief that it reads (ADR-058).
-    brief_options = WRITING
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         keyword, topic = _assignment(inputs)
         focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
         material = (
-            f"Campaign brief:\n{framed_brief(inputs, *self.brief_options)}\n\n"
+            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
             f"{framed_brand(inputs)}{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
         )
         brief = brief_of(inputs)
-        focus = f"{focus}{brand_rule(inputs)}{writing_rules(brief, self.brief_options)}"
-        refused = {BANNED_TERMS: banned_terms(inputs), **options_for(brief, self.brief_options)}
+        focus = f"{focus}{brand_rule(inputs)}{writing_rules(brief)}"
+        refused = {BANNED_TERMS: banned_terms(inputs), **brief.given()}
         outline = self._outline(ctx, brief, material, f"{topic}{focus}", refused)
         plan = outline.value
         responses: list[CompletionResponse] = list(outline.responses)

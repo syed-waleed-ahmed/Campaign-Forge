@@ -24,7 +24,7 @@ from ..schemas import (
     MarketResearch,
 )
 from .common import (
-    BRIEF,
+    BRIEF_WITHOUT_STYLE,
     OPTIONAL_SOURCES,
     brief_of,
     framed_brief,
@@ -45,14 +45,14 @@ class AudienceResearchAgent(EvidenceResearchAgent):
         "Audience research",
         "Segments, personas, pain points and objections; evidence-cited or labeled assumptions.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
         output_kind=AUDIENCE_KIND,
         capabilities=("audience", "personas", "insights"),
         rubric=("specificity", "on_brief", "labeled_claims"),
         max_tokens=1000,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[AudienceResearch]] = AudienceResearch
     role = (
@@ -84,14 +84,14 @@ class MarketResearchAgent(EvidenceResearchAgent):
         "Market research",
         "Category dynamics, trends and positioning angles; evidence-cited or labeled assumptions.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
         output_kind=MARKET_KIND,
         capabilities=("market", "trends", "angles"),
         rubric=("relevance", "on_brief", "labeled_claims"),
         max_tokens=900,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[MarketResearch]] = MarketResearch
     role = (
@@ -123,13 +123,14 @@ class CompetitorResearchAgent(EvidenceResearchAgent):
         "Competitor research",
         "Profiles of named competitors only (from the brief, sources or evidence), with gaps.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
         output_kind=COMPETITORS_KIND,
         capabilities=("competitors", "comparison", "opportunities"),
         rubric=("accuracy", "on_brief", "labeled_claims"),
         max_tokens=1200,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
+        prompt_version="2",
     )
     output_model: ClassVar[type[CompetitorResearch]] = CompetitorResearch
     role = (
@@ -156,7 +157,7 @@ class CompetitorResearchAgent(EvidenceResearchAgent):
         self, inputs: Mapping[str, Artifact], evidence: list[Evidence]
     ) -> dict[str, Any]:
         reference = " ".join(
-            [brief_of(inputs).as_prompt_context(()), *(f"{e.title} {e.excerpt}" for e in evidence)]
+            [brief_of(inputs).as_prompt_context(), *(f"{e.title} {e.excerpt}" for e in evidence)]
         )
         return {"reference_text": reference.casefold()}
 

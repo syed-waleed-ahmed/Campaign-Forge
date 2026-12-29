@@ -100,26 +100,28 @@ class Database:
     # Migrations
     # ------------------------------------------------------------------ #
     def _migrate(self, migrations: tuple[Migration, ...]) -> None:
-        latest = migrations[-1].number
-        if self._state() == latest:  # the usual case needs no write lock
+        known = {migration.number for migration in migrations}
+        if self._applied() == known:  # the usual case needs no write lock
             return
         backup: Path | None = None
         self._conn.execute("BEGIN IMMEDIATE")
         try:
-            state = self._state()  # another process may have migrated while this one waited
-            if state > latest:
+            applied = self._applied()  # another process may have migrated in the meantime
+            if applied - known:
                 raise StorageError(
-                    f"The campaign database {self.path} has format {state}; this version "
-                    f"supports {latest}. Upgrade Campaign Forge to open it."
+                    f"The campaign database {self.path} has format {max(applied)}; this version "
+                    f"supports {max(known)}. Upgrade Campaign Forge to open it."
                 )
-            if state < latest and self._holds_data():
-                backup = self._back_up(state)
+            if applied != known and self._holds_data():
+                backup = self._back_up(max(applied, default=0))
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS storage_migrations "
                 "(number INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
             )
+            # By number and not from the last one on: two changes that were made at the same
+            # time can reach a file in either order.
             for migration in migrations:
-                if migration.number <= state:
+                if migration.number in applied:
                     continue
                 for statement in migration.statements:
                     self._conn.execute(statement)
@@ -134,16 +136,13 @@ class Database:
                 backup.unlink(missing_ok=True)
             raise
         if backup is not None:
-            _log.info("Upgraded %s to format %d; backup: %s", self.path, latest, backup.name)
+            _log.info("Upgraded %s to format %d; backup: %s", self.path, max(known), backup.name)
 
-    def _state(self) -> int:
-        """The number of the last migration this file has (0: none)."""
+    def _applied(self) -> set[int]:
+        """The numbers of the migrations this file has."""
         if not self._has_table("storage_migrations"):
-            return 0
-        (number,) = self._conn.execute(
-            "SELECT coalesce(max(number), 0) FROM storage_migrations"
-        ).fetchone()
-        return int(number)
+            return set()
+        return {int(n) for (n,) in self._conn.execute("SELECT number FROM storage_migrations")}
 
     def _has_table(self, name: str) -> bool:
         found = self._conn.execute(

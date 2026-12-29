@@ -88,7 +88,7 @@ def test_full_campaign_outputs_provenance_and_usage() -> None:
     assert len(report.assumptions) == 5  # no research tools: assumptions mode
     audience = next(a for a in record.artifacts.values() if a.kind == AUDIENCE_KIND)
     assert {c.basis for c in audience.claims} <= {Basis.USER_PROVIDED, Basis.MODEL_ASSUMPTION}
-    assert record.steps["copy"].review_score == 0.75
+    assert record.steps["copy"].review_score == 1.0
     critic_requests = [r for r in fake.requests if r.metadata["agent"] == "critic"]
     assert len(critic_requests) == 2
     assert all("campaign brief" in r.messages[1].content for r in critic_requests)
@@ -124,13 +124,9 @@ def test_low_critic_score_triggers_one_revision_with_feedback() -> None:
         if request.metadata["agent"] == "critic":
             critic_calls["n"] += 1
             if critic_calls["n"] == 1:  # first review of the copy: poor
+                answers = [{"question": n, "answer": "no" if n < 4 else "yes"} for n in range(1, 7)]
                 return json.dumps(
-                    {
-                        "scores": {"on_brief": 2, "clarity": 2},
-                        "issues": ["headlines are generic"],
-                        "instructions": "Lead with the 24-hour cold claim.",
-                        "summary": "Needs work.",
-                    }
+                    {"answers": answers, "instructions": "Lead with the 24-hour cold claim."}
                 )
         return offline_responder(request)
 
@@ -138,7 +134,7 @@ def test_low_critic_score_triggers_one_revision_with_feedback() -> None:
     result = engine.start(get_template("ad-pack"), {"brief": BRIEF})
     assert result.ok
     state = result.record.steps["copy"]
-    assert state.revisions == 1 and state.review_score == 0.75
+    assert state.revisions == 1 and state.review_score == 1.0
     copy_requests = [r for r in fake.requests if r.metadata["agent"] == "copywriter"]
     assert len(copy_requests) == 2
     assert "Lead with the 24-hour cold claim." in copy_requests[1].messages[1].content

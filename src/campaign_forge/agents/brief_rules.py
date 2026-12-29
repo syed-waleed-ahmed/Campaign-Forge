@@ -1,17 +1,17 @@
 """What the optional fields of a brief ask of an agent (ADR-058).
 
-Every agent names the optional fields it reads (``brief_options``); the others never enter
-its prompt. The user's own words stay inside the framed brief. The sentences here stand
-outside the frame, so they contain only text of this file and names from fixed lists.
+Every agent declares the optional fields that it reads (``InputSpec.fields``), and the engine
+gives it no others. The user's own words stay inside the framed brief. The sentences here
+stand outside the frame, so they contain only text of this file and names from fixed lists.
 
 A field that is not set adds nothing: such a brief gives the prompts it always gave.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Collection, Sequence
 
-from ..domain.brief import OBJECTIVES
+from ..domain.brief import OBJECTIVES, OPTION_LABELS
 from ..domain.language import base_language, language_name
 from ..models import CampaignBrief
 
@@ -23,14 +23,17 @@ SELLING = ("objective", *WRITING)
 SCHEDULED = ("duration_weeks", *SELLING)
 
 
-def options_for(brief: CampaignBrief, names: tuple[str, ...]) -> dict[str, Any]:
-    """The optional fields in ``names`` that are set, for the contract that checks the answer."""
-    return {name: value for name in names if (value := getattr(brief, name))}
+def writing_rules(
+    brief: CampaignBrief,
+    names: Collection[str] = tuple(OPTION_LABELS),
+    *,
+    for_the_team: Sequence[str] = (),
+) -> str:
+    """What a writer must do with the optional fields in ``names`` ("" when none is set).
 
-
-def writing_rules(brief: CampaignBrief, names: tuple[str, ...]) -> str:
-    """What a writer must do with the optional fields in ``names`` ("" when none is set)."""
-    given = options_for(brief, names)
+    ``for_the_team``: the fields of its answer that are not published.
+    """
+    given = brief.given(names)
     rules = []
     if "objective" in given:
         action = OBJECTIVES[given["objective"]].action
@@ -46,11 +49,11 @@ def writing_rules(brief: CampaignBrief, names: tuple[str, ...]) -> str:
             "Never say what the brief lists under 'Must not be said', and do not use those words."
         )
     if "language" in given:
-        rules.append(language_rule(given["language"]))
+        rules.append(language_rule(given["language"], for_the_team))
     return "".join(f" {rule}" for rule in rules)
 
 
-def language_rule(tag: str) -> str:
+def language_rule(tag: str, for_the_team: Sequence[str] = ()) -> str:
     """The language of everything that is published. Keys and fixed values stay as they are."""
     name = language_name(tag)
     english = base_language(tag) == "en"
@@ -59,4 +62,10 @@ def language_rule(tag: str) -> str:
         "keys and fixed values such as platform, format and intent names as they are. Write "
         f"numbers, prices and dates in the usual form of {name}."
         + ("" if english else " The material above may be in English; your texts are not.")
+        + (_in_english(for_the_team) if for_the_team and not english else "")
     )
+
+
+def _in_english(names: Sequence[str]) -> str:
+    quoted = " and ".join(f"'{name}'" for name in names)
+    return f" Only the team reads the values of {quoted}: write those in English."

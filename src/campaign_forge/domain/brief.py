@@ -106,8 +106,11 @@ def money(amount: int, currency: str) -> str:
 def _one_line_each(value: object) -> object:
     """A list of short texts, each on one line, without blanks and repeats.
 
-    One text with a line per entry works too, so that a brief can be written by hand.
+    One text with a line per entry works too, so that a brief can be written by hand, and
+    ``None`` as for the other optional fields.
     """
+    if value is None:
+        return []
     if isinstance(value, str):
         value = value.splitlines()
     if not isinstance(value, (list, tuple)):

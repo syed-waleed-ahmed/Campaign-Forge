@@ -7,9 +7,13 @@ returns deterministic, agent-specific canned responses.
 
 from __future__ import annotations
 
+import importlib
 import json
 import sqlite3
+import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -161,3 +165,14 @@ def sample_result(sample_brief: CampaignBrief, sample_copy: CopyContent) -> Camp
         model="fake-model",
         duration_seconds=1.5,
     )
+
+
+@pytest.fixture
+def scripts(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], Any]]:
+    """Imports a script of ``evals/`` by name, as Python finds it when the script is started."""
+    folder = Path(__file__).resolve().parents[1] / "evals"
+    monkeypatch.syspath_prepend(str(folder))
+    before = set(sys.modules)
+    yield importlib.import_module
+    for name in {path.stem for path in folder.glob("*.py")} - before:
+        sys.modules.pop(name, None)

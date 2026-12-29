@@ -14,7 +14,8 @@ provider error is also an :class:`LLMError`, so v1 code that catches
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
     from .domain.usage import TokenUsage
@@ -183,16 +184,29 @@ class RunStateError(CampaignForgeError):
     """Raised for an illegal run-state transition or an operation the run's state forbids."""
 
 
+class EditProblem(NamedTuple):
+    """A rule that an edit breaks, and the field that breaks it."""
+
+    #: The place in the data, such as ``emails.0.subject``. Empty: the text as a whole.
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.path or 'the whole text'}: {self.message}"
+
+
 class InvalidEditError(CampaignForgeError):
     """Raised when a person's edit of a deliverable breaks its contract. Nothing changed.
 
     Attributes:
         problems: Every problem found, so all of them can be fixed in one pass.
+        fields: The same problems with their fields, for those that belong to one.
     """
 
-    def __init__(self, problems: list[str]) -> None:
-        self.problems = problems
-        super().__init__("The edit was not accepted:\n- " + "\n- ".join(problems))
+    def __init__(self, problems: Sequence[str | EditProblem]) -> None:
+        self.problems = [str(problem) for problem in problems]
+        self.fields = tuple(p for p in problems if isinstance(p, EditProblem))
+        super().__init__("The edit was not accepted:\n- " + "\n- ".join(self.problems))
 
 
 class NotFoundError(CampaignForgeError):

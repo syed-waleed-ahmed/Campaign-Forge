@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..domain.language import base_language
-from .fields import content_fields, content_text
+from .fields import published_fields
 
 #: A shorter text, such as a headline, says too little about its language.
 MIN_WORDS = 8
@@ -66,13 +66,13 @@ def guess_language(text: str) -> str | None:
 
 
 def in_wrong_language(data: Mapping[str, Any], tag: str) -> dict[str, str]:
-    """The fields of a deliverable that are clearly not in the language of ``tag``, each with
+    """The published fields of a text that are clearly not in the language of ``tag``, each with
     the language found. The key "" stands for the text as a whole, when no single field is
     long enough to tell."""
-    fields = [*content_fields(data)]
+    fields = [*published_fields(data)]
     found = {path: language for path, text in fields if (language := guess_language(text))}
     wrong = {path: name for path, name in found.items() if name != base_language(tag)}
-    whole = guess_language(content_text(data))
+    whole = guess_language("\n".join(text for _, text in fields))
     if not found and whole is not None and whole != base_language(tag):
         return {"": whole}
     return wrong

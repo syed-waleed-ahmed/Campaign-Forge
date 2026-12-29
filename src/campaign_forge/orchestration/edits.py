@@ -6,16 +6,19 @@ was used up. So it is checked before the run changes, and the run keeps waiting.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from pydantic import ValidationError
 
-from ..agents.fields import BANNED_TERMS
+from ..agents.fields import BANNED_TERMS, FieldProblems
 from ..agents.schemas import MODELS_BY_KIND
 from ..domain.artifacts import Artifact, ProducedBy
 from ..domain.provenance import Claim
-from ..exceptions import InvalidEditError
+from ..exceptions import EditProblem, InvalidEditError
+
+#: Values that code took from the brief. They stay as they were.
+_FROM_THE_BRIEF = ("budget",)
 
 
 def edited_artifact(
@@ -35,7 +38,7 @@ def edited_artifact(
     if model is None:
         _refuse_unknown(set(data), set(original.data))
         if missing := sorted(set(original.data) - set(data)):
-            raise InvalidEditError([f"{name}: missing" for name in missing])
+            raise InvalidEditError([EditProblem(name, "missing") for name in missing])
         checked = dict(data)
     else:
         context = {
@@ -43,15 +46,9 @@ def edited_artifact(
             BANNED_TERMS: list(banned_terms),
         }
         try:
-            value = model.model_validate(dict(data), context=context)
+            value = model.model_validate(_with_brief_of(original, data), context=context)
         except ValidationError as exc:
-            raise InvalidEditError(
-                [
-                    f"{'.'.join(map(str, e['loc'])) or 'the whole text'}: "
-                    f"{e['msg'].removeprefix('Value error, ')}"
-                    for e in exc.errors(include_url=False)
-                ]
-            ) from None
+            raise InvalidEditError(list(_problems(exc))) from None
         checked = value.model_dump(mode="json")
         _refuse_unknown(_field_paths(data), _field_paths(checked))
         read_claims = getattr(value, "claims", None)
@@ -69,10 +66,28 @@ def edited_artifact(
     )
 
 
+def _with_brief_of(original: Artifact, data: Mapping[str, Any]) -> dict[str, Any]:
+    written = {name: value for name, value in data.items() if name not in _FROM_THE_BRIEF}
+    kept = {name: original.data[name] for name in _FROM_THE_BRIEF if name in original.data}
+    return {**written, **kept}
+
+
+def _problems(exc: ValidationError) -> Iterator[EditProblem]:
+    """Every problem at its field, also when one rule of the contract looks at many fields."""
+    for error in exc.errors(include_url=False):
+        place = ".".join(map(str, error["loc"]))
+        cause = error.get("ctx", {}).get("error")
+        if isinstance(cause, FieldProblems):
+            for path, message in cause.places:
+                yield EditProblem(f"{place}.{path}" if place else path, message)
+        else:
+            yield EditProblem(place, error["msg"].removeprefix("Value error, "))
+
+
 def _refuse_unknown(given: set[str], known: set[str]) -> None:
     """A misspelled field would be dropped in silence, and the edit with it."""
     if unknown := sorted(given - known):
-        raise InvalidEditError([f"{name}: unknown field" for name in unknown])
+        raise InvalidEditError([EditProblem(name, "unknown field") for name in unknown])
 
 
 def _field_paths(value: Any, path: str = "") -> set[str]:

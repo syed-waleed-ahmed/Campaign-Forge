@@ -23,10 +23,12 @@ from ...services.campaigns import (
     CampaignView,
     Comparison,
     Content,
+    EarlierRun,
     RunState,
-    field_limits,
+    TextCheck,
 )
 from ...services.catalog import DEFAULT_CAMPAIGN
+from ...services.limits import limits_of
 
 RunStatusName = Literal[
     "starting",
@@ -69,12 +71,25 @@ class CampaignUpdate(_Request):
 
 class GenerateRequest(_Request):
     revision: int = Field(ge=1, description="The revision whose plan you approve.")
+    fresh: bool = Field(default=False, description="Take nothing over from earlier runs.")
+    only: str | None = Field(
+        default=None, max_length=100, description="The name of the one text to write again."
+    )
+    expected_calls: int | None = Field(
+        default=None,
+        ge=0,
+        description="What the plan said. If the run would now need another number: 409.",
+    )
 
 
 class EditRequest(_Request):
     base_version: int = Field(ge=1, description="The version you edited. An older one gets 409.")
     data: dict[str, Any] = Field(description="Every field of the text, as changed by you.")
     note: str = Field(default="", max_length=500)
+
+
+class CheckRequest(_Request):
+    data: dict[str, Any] = Field(description="Every field of the text, as it is right now.")
 
 
 class RestoreRequest(_Request):
@@ -115,7 +130,7 @@ class CampaignSummary(BaseModel):
     status: CampaignStatus
     run_status: RunStatusName | None
     items: int
-    outdated: int = Field(description="Items written from another brief than the current one.")
+    outdated: int = Field(description="Items that depend on something the brief has changed.")
     created_at: datetime
     updated_at: datetime
 
@@ -125,12 +140,18 @@ class CampaignList(BaseModel):
     next: str | None = Field(description="Send it as `cursor` for the next page.")
 
 
+class RunReference(BaseModel):
+    id: str
+    started_at: datetime
+
+
 class RunStep(BaseModel):
     id: str
     name: str
     status: str
     detail: str | None
     error: str | None
+    taken_from: RunReference | None = Field(description="The earlier run that did this step.")
 
 
 class RunInfo(BaseModel):
@@ -147,6 +168,7 @@ class RunInfo(BaseModel):
     llm_calls: int
     total_tokens: int
     usage_complete: bool
+    texts: list[str] = Field(description="The names of the texts that are finished so far.")
     steps: list[RunStep]
 
 
@@ -182,14 +204,25 @@ class PlanStep(BaseModel):
     name: str
     description: str
     optional: bool
-    status: Literal["runs", "skipped", "not_needed"]
+    status: Literal["runs", "taken_over", "skipped", "not_needed", "left_out"]
+    taken_from: RunReference | None = Field(description="The earlier run that did this step.")
+    edited: bool = Field(description="A person edited the result. Later steps read their text.")
+
+
+class PlannedTextInfo(DeliverableInfo):
+    change: Literal["written", "kept", "returns"] = Field(
+        description="`returns`: an older version fits the brief again and becomes the newest."
+    )
+    edited: bool = Field(description="The newest version is a person's. It is never deleted.")
 
 
 class PlanInfo(BaseModel):
     revision: int
     steps: list[PlanStep]
-    deliverables: list[DeliverableInfo]
+    deliverables: list[PlannedTextInfo]
     expected_calls: int = Field(description="Model calls if no text needs a revision.")
+    all_calls: int = Field(description="The same if nothing is taken over from earlier runs.")
+    up_to_date: bool = Field(description="Every text fits the brief. Generating gets 409.")
     max_calls: int = Field(description="The run pauses here.")
     max_tokens: int
     provider: str
@@ -197,9 +230,49 @@ class PlanInfo(BaseModel):
     data_use_notice: str | None
 
 
-class LimitInfo(BaseModel):
-    max: int
+class FieldRuleInfo(BaseModel):
+    """What one field accepts."""
+
+    type: Literal["text", "number", "list"]
+    required: bool = Field(description="A text that may not be blank.")
+    min: int | None = Field(description="The smallest number, or the fewest items of a list.")
+    max: int | None = Field(
+        description="The most characters of a text, the largest number, or the most items."
+    )
+    recommended: int | None = Field(
+        description="A longer text is allowed, but cut off where people read it."
+    )
+    choices: list[str] = Field(description="The only values, if there are any.")
+    pattern: str | None = Field(description="A regular expression that the text matches.")
+
+
+class CaseLimitInfo(BaseModel):
+    """A length that replaces the one of the field."""
+
+    max: int | None
     recommended: int | None
+    per: Literal["text", "paragraph"] = Field(
+        description="`paragraph`: for each part between blank lines, as in a thread of posts."
+    )
+
+
+class CaseInfo(BaseModel):
+    """Lengths that hold while another field of the same item has a certain value."""
+
+    field: str = Field(description="The field that decides, e.g. `variants[].platform`.")
+    names: list[str] = Field(description="How to name this value to people.")
+    equals: list[str] = Field(description="Lower-case values that are this case.")
+    contains: list[str] = Field(description="So is a value with one of these in it.")
+    limits: dict[str, CaseLimitInfo] = Field(description="By path, as in `fields`.")
+
+
+class LimitsInfo(BaseModel):
+    """What the server accepts, read from the contract of the text."""
+
+    fields: dict[str, FieldRuleInfo] = Field(
+        description="By path. `[]` is every item of a list: `emails[].subject`."
+    )
+    cases: list[CaseInfo] = Field(description="The first case that matches a value counts.")
 
 
 class VersionInfo(BaseModel):
@@ -210,6 +283,11 @@ class VersionInfo(BaseModel):
     simulated: bool
     model: str | None = Field(description="The model that wrote it. Empty for an edit.")
     created_at: datetime
+
+
+class ProblemInfo(BaseModel):
+    path: str = Field(description="The field in `data`. Empty: the text as a whole.")
+    message: str
 
 
 class NoteInfo(BaseModel):
@@ -251,9 +329,7 @@ class ContentDetail(BaseModel):
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
-    limits: dict[str, LimitInfo] = Field(
-        description="Lengths of the fields of one email. Empty for kinds without an editor."
-    )
+    limits: LimitsInfo
     notes: list[NoteInfo] = Field(
         description="What to check before publishing. Advice from code; it blocks nothing."
     )
@@ -262,6 +338,14 @@ class ContentDetail(BaseModel):
     )
     word_rules: WordRulesInfo
     key_messages: list[KeyMessageInfo]
+
+
+class CheckInfo(BaseModel):
+    """What code says about a text that is not saved."""
+
+    notes: list[NoteInfo]
+    key_messages: list[KeyMessageInfo]
+    problems: list[ProblemInfo] = Field(description="Why it could not be saved. Empty: it could.")
 
 
 class TextSegment(BaseModel):
@@ -320,6 +404,7 @@ def run_info(state: RunState) -> RunInfo:
             "llm_calls": record.llm_calls if record else 0,
             "total_tokens": record.usage.total_tokens if record else 0,
             "usage_complete": record.usage.complete if record else True,
+            "texts": state.texts,
             "steps": [
                 {
                     "id": s.step_id,
@@ -327,11 +412,16 @@ def run_info(state: RunState) -> RunInfo:
                     "status": s.status.value,
                     "detail": s.detail,
                     "error": s.error,
+                    "taken_from": _reference(state.earlier.get(s.reused_from or "")),
                 }
                 for s in (record.steps.values() if record else ())
             ],
         }
     )
+
+
+def _reference(run: EarlierRun | None) -> RunReference | None:
+    return RunReference(id=run.id, started_at=run.started_at) if run else None
 
 
 def campaign_detail(view: CampaignView) -> CampaignDetail:
@@ -372,9 +462,11 @@ def plan_info(
         revision=revision,
         steps=[PlanStep.model_validate(step, from_attributes=True) for step in plan.steps],
         deliverables=[
-            DeliverableInfo.model_validate(d, from_attributes=True) for d in plan.deliverables
+            PlannedTextInfo.model_validate(d, from_attributes=True) for d in plan.deliverables
         ],
         expected_calls=plan.expected_calls,
+        all_calls=plan.all_calls,
+        up_to_date=plan.up_to_date,
         max_calls=plan.max_calls,
         max_tokens=plan.max_tokens,
         provider=provider,
@@ -407,10 +499,7 @@ def content_detail(content: Content) -> ContentDetail:
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),
-        limits={
-            name: LimitInfo(max=limit.max, recommended=limit.recommended)
-            for name, limit in field_limits(content.item.kind).items()
-        },
+        limits=LimitsInfo.model_validate(limits_of(artifact), from_attributes=True),
         notes=[NoteInfo.model_validate(note, from_attributes=True) for note in content.notes()],
         language=artifact.language,
         word_rules=WordRulesInfo.model_validate(content.word_rules(), from_attributes=True),
@@ -419,6 +508,10 @@ def content_detail(content: Content) -> ContentDetail:
             for message in content.key_messages()
         ],
     )
+
+
+def check_info(check: TextCheck) -> CheckInfo:
+    return CheckInfo.model_validate(check, from_attributes=True)
 
 
 def comparison_info(comparison: Comparison) -> ComparisonInfo:
