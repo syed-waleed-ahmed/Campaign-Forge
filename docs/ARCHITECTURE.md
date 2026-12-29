@@ -314,7 +314,7 @@ Every method takes a `Scope(org_id, user_id)`. There is no unscoped query.
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory` and `bench`, plus the 1.x commands `run` and `batch`. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, and the launch check. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, and the launch check. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail and takes the decision about a step that waits, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 
 ## The 1.x pipeline
@@ -338,8 +338,8 @@ Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no ea
 
 - **Events.** `RunStarted`, `StepStarted`, `StepFinished`, `LlmCallFinished`, `ToolCallFinished`, `ProviderFallback`, `ApprovalRequested` and others feed the CLI's progress display, the Run Inspector, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
 - **Usage.** Provider, model, tokens, latency and retries are recorded per call.
-- **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger.
-- OpenTelemetry export is not implemented; the events are designed to map onto spans (ADR-037).
+- **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger. With `CF_LOG_FORMAT=json` each line is a JSON object and every run event becomes one (`orchestration/run_log.py`), with the names of the OpenTelemetry GenAI conventions where they fit. The API gives each request an id that is in its answer and in its log lines (`api/request_log.py`, ADR-063).
+- OpenTelemetry export is not implemented. Nothing is sent anywhere; whoever wants the data collects the log lines.
 
 ## Testing and evaluation
 

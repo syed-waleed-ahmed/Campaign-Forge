@@ -9,7 +9,8 @@ Each setting is resolved from the first source that defines it:
 
 The model is resolved the same way. After the overrides, it comes from
 ``CF_MODEL`` (when routing to the global provider), then ``CF_PROVIDER_MODELS``,
-then the profile's alias for the agent's model class, then the profile default.
+then the profile's alias for the agent's model class, then the profile default. A
+built-in provider without any of these is refused before a request goes out.
 
 Policy:
 
@@ -288,8 +289,8 @@ class ProviderRouter:
         model = settings.provider_models.get(profile.name) or profile.model_for(model_class)
         if model:
             return model
-        if is_global:
-            return settings.model  # v1 default for an unrecognised global endpoint
+        if profile.name == "custom":
+            return settings.model  # v1 default for an endpoint of the user's own
         raise ConfigurationError(
             f"No model configured for provider {profile.name!r}. Set CF_PROVIDER_MODELS "
             f'(e.g. {{"{profile.name}": "<model-id>"}}) or a per-agent override.'

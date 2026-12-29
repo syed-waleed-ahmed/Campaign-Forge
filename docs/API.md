@@ -83,6 +83,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/generate` | Approve the plan of `revision` and start the run. Takes `fresh` and `only` like the plan, and its `expected_calls`. | 202 |
 | `POST /campaigns/{id}/resume`, `/cancel` | Continue or cancel the last run | 202, 200 |
 | `GET /campaigns/{id}/run` | The last run alone: its status, its steps, and the names of the texts that are finished | 200 |
+| `GET /campaigns/{id}/strategy` | Audience, market, competitors and positioning from the newest run that has them, each claim with its basis and sources, and the marketing plan | 200 |
 | `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
 | `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
@@ -111,11 +112,39 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `figure`, `old_value`, `property` or `placeholder`. If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
 - **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
+- **The strategy has no store of its own.** It is read from the record of the run. `made_by` of a part is the run that found it out, which is an earlier one if `taken_over` is true. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since in a field that the research depends on.
 - **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
+
+### Runs
+
+Every run of yours, also those of `/api/v1`, and for the local user those of the command line and the Streamlit app. The paths are below `/api/v2`.
+
+| Method and path | What it does | Success |
+| --- | --- | --- |
+| `GET /runs` | Your runs, newest first, with their campaign. `status` filters, `next` is the `cursor` of the next page. `unreadable` names stored runs that cannot be read. | 200 |
+| `GET /runs/{id}` | The steps with time, models, calls, tokens, retries and errors, and what the run can do next | 200 |
+| `GET /runs/{id}/steps/{step}` | The result of a step as `data` and as HTML, its claims with their sources, its review and each model call | 200 |
+| `POST /runs/{id}/steps/{step}/approve` | Approve a waiting step. `data` is the whole result with your changes, as in [Approving a step](#approving-a-step). | 202 |
+| `POST /runs/{id}/steps/{step}/reject` | Reject a waiting step, which cancels the run | 200 |
+| `POST /runs/{id}/pause` | Stop after the steps that are running. The run can be resumed. | 202 |
+| `POST /runs/{id}/resume`, `/cancel` | Continue a run, or end it for good | 202, 200 |
+
+- **`interrupted`** means that the record says "running", but no server executes the run. Usually the process that did has stopped. The command line and the Streamlit app do not say that they work on a run: if one of them still does, do not resume it here, because both would write the same record.
+- **`elsewhere`** means that another server on the same data executes the run. Only that one can pause or cancel it ([ADR-052](DECISIONS.md)).
+- **A step with `taken_from`** was done by that earlier run, so it has no attempts, no time and no calls of its own ([ADR-051](DECISIONS.md)).
+- **`limits`** of a step that waits says what an edit may write, as for a text of a campaign.
+- A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
+- The numbers of a step come from the events in the record, which keeps the last 500. `events_cut` says when early ones are missing.
+
+### Settings
+
+`GET /api/v2/settings` says how the server is set: provider, fallbacks and models, which keys are set (never a part of one), the limits, and the data use notice of each provider. The folders of the data are in it for the local user only. Nothing can be changed here: edit `.env` and start the server again.
 
 ### Browser sessions
 
 `POST /api/v2/session` with an `X-API-Key` answers with a cookie that is valid for 7 days, `GET` says who is signed in, and `DELETE` ends the session. The cookie is `HttpOnly` and `SameSite=Strict`, and works only below `/api/v2`. Every request that uses it to change something also needs the header `X-CF-Client` (any value). A session ends early when its key is taken out of `CF_API_KEYS`. Programs should send a key instead.
+
+`GET /api/v2/sessions` lists your open sessions with their start and end, and `DELETE /api/v2/sessions` ends all of them.
 
 `campaign-forge serve` runs the API and the campaign app for you alone, on 127.0.0.1 and without a key. It prints a link that signs in one browser.
 
@@ -144,7 +173,7 @@ Limits live in process memory. They reset on restart and apply per process; the 
 Every error has the same shape:
 
 ```json
-{"error": {"type": "not_found", "message": "Run 'run-x' not found.", "details": []}}
+{"error": {"type": "not_found", "message": "Run 'run-x' not found.", "details": [], "request_id": "5f0c..."}}
 ```
 
 | Status | `type` | Typical cause |
@@ -166,6 +195,8 @@ Every error has the same shape:
 | 500 | `internal_error` | An unexpected error; no internals are returned |
 
 Error messages are passed through the secret redactor before they leave the server.
+
+Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
 
 ## Notes
 

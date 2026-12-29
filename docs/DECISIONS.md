@@ -65,6 +65,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 053 | Custom workflows are stored, and checked again when they are read | Accepted | 2026-12-29 |
 | 059 | The critic is another model than the writer, and answers yes/no questions | Accepted | 2026-12-29 |
 | 060 | The provider enforces the shape of an answer where it documents that it can | Accepted | 2026-12-29 |
+| 063 | Runs are observed through their record and the log, not through a new service | Accepted | 2026-12-29 |
 
 ---
 
@@ -801,3 +802,21 @@ This file is an append-only log of the significant decisions behind Campaign For
 
   All 13 schemas were enforced and none was refused. Two repairs are few: this shows that the schemas work, not how many repairs they save. The record does not say what the two repairs were about.
 - **Changed after the first reviews at Groq (2026-12-29).** `json_validate_failed` has two meanings there. If Groq adds that the maximum of completion tokens was reached, the answer was cut off: it is treated as `TruncatedResponseError`, and not asked for again in JSON mode with the same limit. Otherwise the model did not write valid JSON (`InvalidJsonError`): JSON mode comes next, and if that fails too, the one second try that a cut answer gets. Groq does not report the tokens of such an answer, so the total of the run says that it is incomplete.
+
+## ADR-063 Runs are observed through their record and the log, not through a new service
+
+- **Context.** To find out why a run was slow, expensive or broken, one had to open the Streamlit app or read a JSON file. The log of the API had no level, no redaction and nothing that joins a line to a request. OpenTelemetry has names for model calls, but on 2026-12-29 all of its GenAI conventions are still in development, and they moved to a repository of their own in the summer.
+- **Decision.**
+  - The events that a run record keeps are the only source. The log lines and the pages of a run both read them, so they cannot disagree, and there is no second store and no exporter.
+  - `CF_LOG_FORMAT=json` turns each event and each API request into one JSON object per line. The default stays text for people, without these extra lines.
+  - A model call uses the names of the conventions where one fits (`gen_ai.provider.name`, `gen_ai.response.model`, `gen_ai.usage.input_tokens` and others). What they have no name for, such as `retries`, has a plain name of ours. The keys in stored records stay as they are, so old records need no change.
+  - The page Strategy reads audience, market and positioning from the record too, from the newest run that has them. They get no versions and no editor: a person changes them at an approval, or with a new run. If a record was deleted, its research is gone, and the page says so.
+  - The page Settings only shows how the server is set. A key in `.env` stays where the operating system protects it, and a page that writes there would be a way to change it from a browser.
+  - A person can pause a run. The engine then starts no further step and keeps what is running, so nothing that was paid for is lost. It is a flag in the process that executes the run, like a cancel, and not a new state.
+  - A run of another server is shown as running, because its file lock says so (ADR-052), and only that server can pause or cancel it. The command line and the Streamlit app hold no lock. So a run without a campaign that no server executes is called "Interrupted, or runs elsewhere", and the app asks before it resumes one.
+  - A step that was taken over from an earlier run (ADR-051) names that run and is not counted as work of this one. The page Strategy names the run that found something out, not only the one that used it last.
+  - The server makes an id for each request. It is in the answer and in every log line of the request, also of the run that the request starts. An id from a client is ignored: a stranger's text does not belong in a log.
+- **Consequences.**
+  - A log collector can count, group and alert without code here. If the conventions change a name, one function changes (`orchestration/run_log.py`).
+  - A record keeps its last 500 events. The log has all of them.
+  - There are no traces across services. The program is one process, so the run id and the request id say the same.

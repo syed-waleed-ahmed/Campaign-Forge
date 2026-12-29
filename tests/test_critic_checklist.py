@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from campaign_forge.agents.library import CriticAgent
-from campaign_forge.agents.library.common import feedback_section, rendered
+from campaign_forge.agents.library.common import feedback_section
 from campaign_forge.agents.library.critic import (
     MUST_CAP,
     ChecklistVerdict,
@@ -30,6 +30,7 @@ from campaign_forge.evaluation.checklists import (
 from campaign_forge.orchestration import default_registry
 from campaign_forge.orchestration.templates import BUILTIN_TEMPLATES
 from campaign_forge.providers import FakeProvider
+from campaign_forge.services.findings import readable
 
 from .agent_helpers import BRIEF, artifact, offline_answer, run_context, sources_of
 
@@ -220,7 +221,7 @@ def test_nothing_is_to_be_changed_when_no_answer_counts_against_the_text() -> No
     review, output, _ = _review(_answers(q1=no_price))
     assert (review.score, review.issues, review.instructions) == (1.0, (), "")
     feedback = feedback_section({"feedback": output.artifact})
-    assert "Remove the price" not in feedback + (rendered(output.artifact) or "")
+    assert "Remove the price" not in feedback + readable(output.artifact)
     # An automated check that failed is a reason of its own.
     leak_proof = artifact(CORE_COPY_KIND, {**COPY, "tagline": "EcoSip is leak-proof"})
     review, _, _ = _review(_answers(q1=no_price), subject=leak_proof)

@@ -32,7 +32,7 @@ from ..exceptions import (
     TruncatedResponseError,
     UnusableResponseError,
 )
-from ..logging_config import get_logger
+from ..logging_config import get_logger, log_context
 from ..providers.base import (
     ChatMessage,
     CompletionRequest,
@@ -52,14 +52,25 @@ _log = get_logger("context")
 
 
 class CancellationToken:
-    """Cooperative cancellation. A child token is cancelled when it or any parent is."""
+    """Cooperative cancellation. A child token is cancelled when it or any parent is.
+
+    The token of a run can also ask it to pause: the engine then starts no further step.
+    """
 
     def __init__(self, parent: CancellationToken | None = None) -> None:
         self._event = threading.Event()
+        self._pause = threading.Event()
         self._parent = parent
 
     def cancel(self) -> None:
         self._event.set()
+
+    def pause(self) -> None:
+        self._pause.set()
+
+    @property
+    def pausing(self) -> bool:
+        return self._pause.is_set()
 
     @property
     def cancelled(self) -> bool:
@@ -185,14 +196,15 @@ class RunContext:
 
         def call(prepared: CompletionRequest) -> CompletionResponse:
             try:
-                return self.router.complete(
-                    spec.id,
-                    prepared,
-                    model_class=spec.model_class,
-                    provider_preference=spec.provider,
-                    override=override,
-                    avoid_model=avoid_model,
-                )
+                with log_context(run_id=self.run_id, step_id=step_id or ""):
+                    return self.router.complete(
+                        spec.id,
+                        prepared,
+                        model_class=spec.model_class,
+                        provider_preference=spec.provider,
+                        override=override,
+                        avoid_model=avoid_model,
+                    )
             except UnusableResponseError as exc:
                 # The answer is lost, its tokens are not: they count for the budget too.
                 self.budget.record_usage(exc.usage or TokenUsage.unreported())

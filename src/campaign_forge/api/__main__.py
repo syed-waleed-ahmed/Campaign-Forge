@@ -18,6 +18,7 @@ from ..exceptions import ConfigurationError
 from ..services import LoginLinks
 from .app import create_app
 from .gate import check_keys
+from .request_log import configure_server_logs
 
 LOCAL_HOST = "127.0.0.1"
 
@@ -56,6 +57,7 @@ def serve_local(settings: Settings, *, port: int, announce: Callable[[str], None
     app = create_app(settings, links=links)
     token = links.issue(Scope.local())
     config = uvicorn.Config(app, host=LOCAL_HOST, port=port, log_level="warning")
+    configure_server_logs(settings)
     _LocalServer(
         config, lambda bound: announce(f"http://{LOCAL_HOST}:{bound}/login#token={token}")
     ).run()
