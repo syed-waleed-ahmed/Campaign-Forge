@@ -55,7 +55,13 @@ MULTI_STEP = (
     "safety_reviewer",
     "cro_advisor",
 )
-NEEDS_DATA = ("performance_analyst", "seo_optimizer", "safety_reviewer", "cro_advisor")
+NEEDS_DATA = (
+    "performance_analyst",
+    "seo_optimizer",
+    "safety_reviewer",
+    "cro_advisor",
+    "option_writer",  # tests/test_refine_agents.py
+)
 
 
 def _ctx(
@@ -76,7 +82,7 @@ def _inputs_for(agent_cls: type) -> dict[str, Artifact]:
         "brief": Artifact.from_model(BRIEF_KIND, BRIEF, produced_by=ProducedBy(agent_id="user"))
     }
     # Agents whose offline responder returns their artifact payload directly.
-    custom = ("critic", "fact_checker", "brand_consistency", *MULTI_STEP)
+    custom = ("critic", "fact_checker", "brand_consistency", "option_writer", *MULTI_STEP)
     by_kind = {
         cls.spec.output_kind: cls.spec.id for cls in LIBRARY_AGENTS if cls.spec.id not in custom
     }
@@ -559,7 +565,7 @@ def test_every_library_agent_is_registered_once() -> None:
 
     registry = AgentRegistry()
     register_library_agents(registry)
-    assert len(registry) == 28
+    assert len(registry) == 29
     ids: Mapping[str, Any] = {s.id: s for s in registry.specs()}
     assert {"copywriter", "critic", "campaign_reporter"} <= set(ids)
     assert all(s.rubric for s in ids.values())

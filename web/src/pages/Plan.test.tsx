@@ -34,6 +34,7 @@ const text = (name: string, title: string): ContentSummary => ({
 });
 const RUN: Run = {
   id: "run-1",
+  change: null,
   status: "completed",
   running: false,
   reason: null,

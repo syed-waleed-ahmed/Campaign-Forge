@@ -172,6 +172,10 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         text = platform.campaigns.view(scope, campaign.id).content[0]
         platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
         platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
+        part = platform.refine.about(scope, campaign.id, text.item.id).parts[0]
+        platform.refine.offer(scope, campaign.id, text.item.id, base=text.newest, part=part)
+        platform.assistant.ask(scope, campaign.id, "Change the tone to calm")
+        assert platform.runs.wait(30) and platform.assistant.runs.wait(30)
         platform.webhooks.send(scope, campaign.id, text.item.id, text.newest)
         report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
         platform.results.add(scope, campaign.id, report, name="week.csv")

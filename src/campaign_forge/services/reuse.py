@@ -123,13 +123,16 @@ class EarlierRuns:
                     origin=VersionOrigin.RESTORED,
                     source=text.version,
                     run_id=run_id,
+                    by="program",
                 )
             except ConflictError:  # a person was faster, and their version stays the newest
                 _log.info("a newer version of %s was kept", text.item.name)
 
     def _records(self, scope: Scope, campaign_id: str) -> list[RunRecord]:
         records = []
-        for run in self._store.runs(scope, campaign_id, limit=EARLIER_RUNS):
+        # A run for one text holds no step of the workflow. Its result is a version of the
+        # text by now, and comes in with ``edits`` like one that a person wrote (ADR-061).
+        for run in self._store.runs(scope, campaign_id, limit=EARLIER_RUNS, one_text=False):
             try:
                 record = self._runs.record(run.run_id, scope=scope)
             except RunStoreError as exc:  # its steps run again; the plan says so

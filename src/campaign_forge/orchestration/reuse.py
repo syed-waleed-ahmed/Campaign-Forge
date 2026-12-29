@@ -23,7 +23,7 @@ from pydantic import ValidationError
 
 from ..agents.schemas import BRIEF_KIND, MODELS_BY_KIND
 from ..config import AgentRoute
-from ..core.agent import AgentSpec
+from ..core.agent import AgentSpec, visible
 from ..domain.artifacts import Artifact
 from ..exceptions import ConfigurationError
 from ..providers.profiles import FAKE
@@ -31,30 +31,6 @@ from ..providers.router import ProviderRouter
 from ..tools.base import ToolBox
 from .definition import StepDefinition
 from .state import RunRecord, StepState, StepStatus
-
-
-def visible(
-    spec: AgentSpec, inputs: Mapping[str, Artifact], *, within: AgentSpec | None = None
-) -> dict[str, Artifact]:
-    """Those of ``inputs`` that ``spec`` takes, each with only the fields it declares.
-
-    ``within`` is the agent whose work a critic judges. A critic that declares its fields
-    sees only those that this agent read too: a text cannot be measured against a part of
-    the brief that its writer never got.
-    """
-    limits = {item.name: item.fields for item in within.inputs} if within else {}
-    seen: dict[str, Artifact] = {}
-    for item in spec.inputs:
-        if item.name not in inputs:
-            continue
-        artifact = inputs[item.name]
-        if item.fields is not None:
-            limit = limits.get(item.name)
-            names = [name for name in item.fields if limit is None or name in limit]
-            data = {name: artifact.data[name] for name in names if name in artifact.data}
-            artifact = artifact.model_copy(update={"data": data})
-        seen[item.name] = artifact
-    return seen
 
 
 def fingerprint(

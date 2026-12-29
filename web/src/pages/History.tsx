@@ -62,8 +62,16 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return "Campaign created";
     case "brief_changed":
       return `Changed: ${list(entry.fields.map(fieldName))}`;
-    case "run_started":
-      return <Run entry={entry}>Run started</Run>;
+    case "run_started": {
+      // A change of one text or options for it, as a person asked.
+      const only = campaign.content.find((item) => item.id === entry.item_id);
+      return (
+        <>
+          <Run entry={entry}>Run started</Run>
+          {only && `, only for: ${only.title}`}
+        </>
+      );
+    }
     case "run_stopped":
       return <Run entry={entry}>{`Run ${words(entry.status ?? "stopped")}`}</Run>;
     case "text_edited":
@@ -79,6 +87,10 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       );
     case "text_corrected":
       return <>Corrected from the fact sheet: {text}</>;
+    case "text_refined":
+      return <>Changed on request: {text}</>;
+    case "text_picked":
+      return <>Picked from options: {text}</>;
     case "text_approved":
       return <>Approved: {text}</>;
     case "approval_withdrawn":

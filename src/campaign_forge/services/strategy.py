@@ -91,7 +91,8 @@ class StrategyService:
         """
         view = self._campaigns.view(scope, campaign_id)
         plan = next((c for c in view.content if c.item.kind == PLAN_KIND), None)
-        runs = self._store.runs(scope, campaign_id)
+        # A run for one text finds nothing out, and is no newer research (ADR-061).
+        runs = self._store.runs(scope, campaign_id, one_text=False)
         started = {run.run_id: run.started_at for run in runs}
         lost = 0
         for run in runs[:_MAX_RUNS]:

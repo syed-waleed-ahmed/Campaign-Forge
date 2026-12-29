@@ -145,6 +145,24 @@ def test_a_run_can_be_traced_from_the_request_to_its_model_calls(
     assert EXAMPLE_BRIEF.product_name not in json.dumps(lines)
 
 
+def test_a_call_of_the_assistant_is_logged_without_the_question(
+    client: TestClient, platform: Platform, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_server_logs(platform.settings)
+    brief = {"product_name": "Glowcap"}
+    body = {"name": "Summer", "workflow": "email-sequence", "brief": brief}
+    campaign = client.post("/api/v2/campaigns", json=body, headers=A).json()
+    url = f"/api/v2/campaigns/{campaign['id']}/assistant/messages"
+    asked = client.post(url, json={"question": "Is Glowcap ready?"}, headers=A)
+    assert asked.status_code == 202 and platform.assistant.runs.wait(30)
+    lines = _lines(capsys)
+    (begun,) = (line for line in lines if line.get("event") == "run_started")
+    assert begun["request_id"] == asked.headers["X-Request-ID"]
+    (call,) = (line for line in lines if line.get("event") == "llm_call_finished")
+    assert (call["gen_ai.agent.id"], call["run_id"]) == ("campaign_assistant", begun["run_id"])
+    assert "Glowcap" not in json.dumps(lines)
+
+
 # --------------------------------------------------------------------------- #
 # Formats
 # --------------------------------------------------------------------------- #

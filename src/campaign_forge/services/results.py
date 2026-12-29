@@ -1,7 +1,8 @@
 """Results of a campaign: only what the user imported, and what code computes from it (ADR-056).
 
-Nothing here is an estimate, a benchmark or a forecast, and no model reads the numbers or the
-names in a file. What was not measured is ``None``.
+Nothing here is an estimate, a benchmark or a forecast, and no model reads a file. Only the
+assistant is told the sums and the names of the channels, as data of a stranger (ADR-062).
+What was not measured is ``None``.
 """
 
 from __future__ import annotations
