@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -71,6 +72,11 @@ class RunLocks:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
 
+    @classmethod
+    def beside(cls, database: Path) -> RunLocks:
+        """The locks of everybody who works with this database."""
+        return cls(database.with_name(f"{database.name}.running"))
+
     def acquire(self, run_id: str) -> RunLock | None:
         """The lock of a run, or ``None`` if another process is executing it."""
         self._folder.mkdir(parents=True, exist_ok=True)
@@ -96,6 +102,13 @@ class RunLocks:
                 return True
             _unlock(file)
         return False
+
+    def any_held(self) -> bool:
+        return any(self.held(path.stem) for path in self._folder.glob("*.lock"))
+
+    def remove(self) -> None:
+        """Remove what crashed processes left. Only if nobody executes a run."""
+        shutil.rmtree(self._folder, ignore_errors=True)
 
 
 def _is_at(file: BinaryIO, path: Path) -> bool:

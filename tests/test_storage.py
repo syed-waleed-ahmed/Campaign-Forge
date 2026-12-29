@@ -6,6 +6,7 @@ import contextlib
 import shutil
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -190,6 +191,45 @@ def test_two_processes_that_start_together_migrate_once(old_file: Path) -> None:
     assert problems == []
     assert len(_contents(old_file)["storage_migrations"]) == len(MIGRATIONS)
     assert len(list(old_file.parent.glob("*.bak"))) == 1
+
+
+def test_reading_goes_on_while_a_write_waits_for_another_process(tmp_path: Path) -> None:
+    path = tmp_path / "shared.db"
+    database = Database(path)
+    store = CampaignStore(database)
+    first = store.create(ME, name="First", workflow="ad-pack", brief=BriefDraft())
+    other = sqlite3.connect(path, isolation_level=None)
+    second = threading.Thread(
+        target=store.create,
+        args=(ME,),
+        kwargs={"name": "Second", "workflow": "ad-pack", "brief": BriefDraft()},
+    )
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        second.start()
+        while not database._lock.locked():
+            time.sleep(0.01)
+        assert store.get(ME, first.id).name == "First"
+        assert second.is_alive()  # it still waits for the other process
+    finally:
+        other.execute("ROLLBACK")
+        second.join(20)
+        other.close()
+    assert store.count(ME) == 2
+    database.close()
+
+
+def test_the_queries_of_one_read_see_the_same_moment(tmp_path: Path) -> None:
+    database, other = Database(tmp_path / "shared.db"), Database(tmp_path / "shared.db")
+    store = CampaignStore(other)
+    count = "SELECT count(*) FROM campaigns"
+    with database.read() as conn:
+        assert conn.execute(count).fetchone()[0] == 0
+        store.create(ME, name="Meanwhile", workflow="ad-pack", brief=BriefDraft())
+        assert conn.execute(count).fetchone()[0] == 0
+    assert CampaignStore(database).count(ME) == 1
+    database.close()
+    other.close()
 
 
 def test_a_file_that_is_no_database_is_reported(tmp_path: Path) -> None:

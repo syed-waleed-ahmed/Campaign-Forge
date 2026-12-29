@@ -131,12 +131,12 @@ test("a text of a campaign with a brand is checked against its rules", async ({ 
   await expect(page.getByText("Last run completed")).toBeVisible();
   await expect(page.getByText(new RegExp(` ${planned} model calls,`))).toBeVisible();
 
-  // A banned word in an edit is noted at its words.
+  // A banned word in an edit is noted at its field, and listed with its place.
   await page.getByRole("link", { name: "Email sequence" }).click();
   await page.getByLabel("Body").first().fill("Not cheap, but it lasts. Hand wash only.");
   await page.getByRole("button", { name: "Save as version 2" }).click();
-  const notes = page.getByRole("region", { name: "To check" });
-  await expect(notes).toContainText('EcoSip never uses "cheap".');
+  await expect(page.getByRole("region", { name: "To check" })).toContainText("Email 1, body");
+  await expect(page.getByText('EcoSip never uses "cheap".')).toBeVisible();
   await check(page);
 
   await page.getByRole("link", { name: "All texts" }).click();

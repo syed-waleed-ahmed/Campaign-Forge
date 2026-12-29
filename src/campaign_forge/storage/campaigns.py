@@ -356,7 +356,7 @@ class CampaignStore:
         Raises:
             ConflictError: if another run has started since. Nothing is deleted then.
         """
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             self._campaign_row(conn, scope, campaign_id)
             if campaign_runs_of(conn, scope, campaign_id) - set(runs):
                 raise ConflictError("A run started meanwhile, so the campaign was not deleted.")
@@ -774,7 +774,7 @@ class CampaignStore:
     def delete_scope(self, scope: Scope) -> int:
         """Delete everything of ``scope`` in this database: campaigns, audiences, sessions and
         custom workflows. Returns how many campaigns it had."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             (count,) = conn.execute(
                 "SELECT count(*) FROM campaigns WHERE org_id = ? AND user_id = ?", _owner(scope)
             ).fetchone()

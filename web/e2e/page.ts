@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Page, expect } from "@playwright/test";
-import { KEY } from "./server";
+import { type APIResponse, type Page, expect } from "@playwright/test";
+import type { Campaign } from "../src/api/client";
+import { KEY, type Server } from "./server";
 
 export async function signIn(page: Page) {
   await page.goto("/");
@@ -22,4 +23,31 @@ export async function check(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(tooWide).toBeLessThanOrEqual(0);
+}
+
+export const HEADERS = { "X-API-Key": KEY };
+export const json = async <T>(answer: Promise<APIResponse>) => (await (await answer).json()) as T;
+
+/** The path of a generated text in a new campaign, made without the app. */
+export async function generatedText(page: Page, server: Server): Promise<string> {
+  const headers = HEADERS;
+  const brief = {
+    product_name: "EcoSip",
+    product_description: "A steel bottle",
+    target_audience: "Commuters",
+    goal: "Orders",
+    tone: "Plain",
+    channels: ["email"],
+  };
+  const url = `${server.url}/api/v2/campaigns`;
+  const data = { name: "Summer", workflow: "email-sequence", brief };
+  const { id } = await json<Campaign>(page.request.post(url, { headers, data }));
+  await page.request.post(`${url}/${id}/generate`, { headers, data: { revision: 1 } });
+  let copy = "";
+  await expect(async () => {
+    const { content, run } = await json<Campaign>(page.request.get(`${url}/${id}`, { headers }));
+    copy = content.find((item) => item.name === "copy")?.id ?? "";
+    expect(copy !== "" && run?.running === false).toBe(true);
+  }).toPass();
+  return `/campaigns/${id}/content/${copy}`;
 }

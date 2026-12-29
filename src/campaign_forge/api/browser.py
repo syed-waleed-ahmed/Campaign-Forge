@@ -13,13 +13,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import lru_cache
 from http.cookies import CookieError, SimpleCookie
 
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
+from starlette.requests import Request
 
 from ..domain.scope import Scope
 from ..exceptions import StorageError
+from ..logging_config import get_logger
 from ..services import LoginLinks, SessionService
 from .errors import ApiError
 
@@ -30,9 +33,37 @@ CLIENT_HEADER = "X-CF-Client"
 LOGIN_TOKEN_HEADER = "X-CF-Login-Token"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
+_log = get_logger("api")
+
 
 def signs_in(method: str, path: str) -> bool:
     return method == "POST" and path == SESSION_PATH
+
+
+def came_over_https(request: Request) -> bool:
+    """Whether the browser uses HTTPS, so that the cookie may never travel without it.
+
+    A proxy says so in a header. The server believes it only from an address in
+    ``FORWARDED_ALLOW_IPS``. Here any address is believed: whoever makes the header up only
+    gets a cookie that is no use over HTTP. But the limit on wrong keys cannot tell clients
+    apart then, so the log says it.
+    """
+    if request.url.scheme == "https":
+        return True
+    said = request.headers.get("x-forwarded-proto", "").split(",")[0]
+    if said.strip().lower() != "https":
+        return False
+    _warn_of_proxy(request.client.host if request.client else "unknown")
+    return True
+
+
+@lru_cache(maxsize=1)
+def _warn_of_proxy(address: str) -> None:
+    _log.warning(
+        "A proxy at %s is not in FORWARDED_ALLOW_IPS, so all of its clients share one limit on "
+        "wrong API keys (docs/DEPLOYMENT.md).",
+        address,
+    )
 
 
 def session_token(headers: Headers) -> str | None:

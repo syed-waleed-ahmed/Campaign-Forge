@@ -55,7 +55,7 @@ class WorkflowStore:
 
     def delete(self, scope: Scope, workflow_id: str) -> bool:
         """Whether there was one to delete."""
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             found = conn.execute(f"DELETE {_OWNED} AND id = ?", (*_owner(scope), workflow_id))
         return found.rowcount > 0
 

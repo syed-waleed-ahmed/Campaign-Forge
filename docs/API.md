@@ -1,6 +1,6 @@
 # HTTP API
 
-Campaign Forge's FastAPI service runs the same workflows as the CLI and the web apps. `/api/v1` starts and reads single runs. `/api/v2` is for campaigns that you keep working on ([below](#campaigns-apiv2)); the campaign app uses it. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`.
+Campaign Forge's FastAPI service runs the same workflows as the CLI and the web apps. `/api/v1` starts and reads single runs. `/api/v2` is for campaigns that you keep working on ([below](#campaigns-apiv2)); the campaign app uses it. Requests are authenticated with API keys and limited per key. Runs execute in the background: you start one, then poll it. The full schema is in [openapi.json](openapi.json). A running server also serves it at `/openapi.json` and as interactive docs at `/docs`, whose code the browser loads from jsDelivr in one checked version.
 
 ## Run it
 
@@ -11,7 +11,7 @@ export CF_PROVIDER=fake                        # optional: simulated, no provide
 python -m campaign_forge.api --port 8000       # or: uvicorn campaign_forge.api.app:create_app --factory
 ```
 
-With Docker, using SQLite on a named volume:
+With Docker, using SQLite on a named volume. The image also serves the campaign app at `/`:
 
 ```bash
 CF_API_KEYS=dev-key-0123456789 docker compose up --build
@@ -25,7 +25,7 @@ python scripts/api_smoke.py http://127.0.0.1:8000 dev-key-0123456789
 
 ## Endpoints
 
-All paths except `/health` require the `X-API-Key` header.
+All of these paths except `/health` require the `X-API-Key` header.
 
 | Method and path | What it does | Success |
 | --- | --- | --- |
@@ -124,6 +124,10 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/links` | The tagged link of every ad, post and email | 200 |
 | `GET /campaigns/{id}/calendar` | The posts and emails by day | 200 |
 | `GET /campaigns/{id}/exports/{file}` | `ads.csv`, `social-calendar.csv`, `emails.zip` or `calendar.ics` | 200 |
+| `POST /campaigns/{id}/content/{item}/deliveries` | Send an approved `version` to the [webhook](WEBHOOK.md) of the server | 202 |
+| `GET /webhook` | Where approved texts go, and whether it works | 200 |
+| `GET /webhook/deliveries` | What was sent and what waits, newest first. `next_before` is `before` for the next page. | 200 |
+| `POST /webhook/deliveries/{id}/repeat` | Send one again | 202 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If nothing has changed, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
@@ -208,7 +212,8 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 
 - **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint except `/health` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
-- **Behind a proxy.** The limit on wrong keys counts by client address. Set uvicorn's `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one.
+- **Behind a proxy.** The limit on wrong keys counts by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
+- **Headers.** Every answer, errors too, forbids caching (`no-store`), frames and use by other sites. There is no CORS: a browser app on another address cannot use the API.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
 
 ## Limits

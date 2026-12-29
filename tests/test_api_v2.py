@@ -315,6 +315,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "base_version": 1,
             "data": {},
         },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/deliveries": {"version": 1},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },
@@ -521,6 +522,7 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
             "/runs",
             "/runs/run-1/steps/plan",
             "/settings",
+            "/webhook",
         ):
             page = client.get(path)
             assert page.status_code == 200 and "<title>App</title>" in page.text
@@ -536,10 +538,21 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         assert "/login" not in client.get("/openapi.json").json()["paths"]
 
 
-def test_without_a_build_the_api_is_as_before(platform: Platform, tmp_path: Path) -> None:
+def test_without_a_build_the_api_is_as_before(
+    platform: Platform, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     with _client(platform, web_root=tmp_path / "missing") as client:
         for path in ("/", "/login", "/assets/app.js"):
             _error(client.get(path), 404, "not_found")
+    assert "Only the API is served." in caplog.text
+
+
+def test_what_is_missing_depends_on_how_it_was_installed(tmp_path: Path) -> None:
+    root = tmp_path / "src" / "campaign_forge" / "web_dist"
+    assert "This installation has no web app" in web_module.how_to_get_the_app(root)
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "package.json").touch()
+    assert "In the folder web/ run" in web_module.how_to_get_the_app(root)
 
 
 def test_serve_needs_a_build(

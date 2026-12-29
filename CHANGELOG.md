@@ -30,6 +30,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The API accepted keys of any length, and keys under 8 characters were not removed from the logs. It now refuses to start with such a key, and warns about one under 16 characters. **If you use a shorter key, replace it before you update.**
 - The edit of a waiting step was not checked, so a wrong one failed a later step, and its claims and evidence were lost. It must now meet the contract of the deliverable; if it does not, the run keeps waiting.
 - The Run Inspector asked for an approval without showing the text to approve.
+- A request with a false `Content-Length` next to a body in chunks could pass the limit on the size of a body. It is now counted.
+- A run that failed on a file, for example because the disk was full, gave the path of that file on the server to the client of the API. The path is now only in the log.
+- Deleted notes, brands, workflows and campaigns left their text in the free space of the database file, in its log and in the search index. It is now written over at once, and `memory forget` also removes what earlier versions left ([docs/SECURITY.md](docs/SECURITY.md#deleting-for-good)).
+- A save that had to wait for another process, such as the command line, stopped all reading in the server until then. In a test the list of campaigns took up to 4.9 seconds; it now stays under 0.02.
+- `/docs` loaded whatever version 5 of Swagger UI a CDN had that day, with access to the session of the campaign app. It now loads one exact version, and the browser checks its hash.
 - A person could not put a real testimonial or figure in the place of its placeholder on a landing page: the rule against invented proof refused it. It now holds for the answers of a model only.
 - An edit that broke a rule about several fields was refused without saying where. Every problem now names its field: an ad that is too long for its platform, a post after the end of the calendar, a channel or a format that is used twice, a banned term.
 - A comparison of two articles or marketing plans listed the word count and the shares, which follow from the text. It now shows only what was written.
@@ -41,6 +46,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Python 3.11 is the oldest supported version.** The current releases of FastAPI, Uvicorn and Streamlit no longer install on 3.10 ([ADR-065](docs/DECISIONS.md)).
+- The Docker image also serves the campaign app, at `/`, and keeps saved briefs on the volume.
 - An agent gets only the parts of the brief that it needs. The research, positioning and SEO agents no longer get the tone and the channels, the strategists and the experiment designer no longer get the tone, and the writers of copy, emails, landing pages, articles, product descriptions, repurposed pieces and brand guidelines no longer get the channels. This is so in every interface. Their `prompt_version` is one higher; a run that was paused before this change keeps their finished steps ([ADR-051](docs/DECISIONS.md)).
 - The critic no longer judges a text with the model that wrote it, if the provider has another default model. At Groq, `openai/gpt-oss-120b` now judges the core copy that `qwen/qwen3.8-27b` writes, also after a fallback in the middle of a run. If only one model is set up, the review and the notes of the step say so ([ADR-059](docs/DECISIONS.md)).
 - The critic answers yes/no questions about each kind of text instead of giving scores from 1 to 5, for example whether every price and number is in the brief, and whether there is one clear call to action. Each answer has a quote or a reason, and code computes the score from the answers. An invented fact or an unclear call to action is enough for a revision. In a small test with planted defects it sent back 12 of 12, the old way 6 of 12 ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). Saved reviews with scores still open. `JudgeVerdict`, `rubric_score` and `rubric_for` left the Python package. In offline runs the review score is now 1.00 instead of 0.75, because the simulated critic answers every question with yes ([ADR-059](docs/DECISIONS.md)).
@@ -51,6 +58,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `memory forget` deletes the campaigns, the saved audiences and the custom workflows too, and its `--json` output has the numbers of campaigns and workflows in `campaigns` and `workflows`.
 - The brand check of a workflow also fails when a required sentence is missing or the model judges a guideline as broken. It reads landing pages, product descriptions, articles and repurposed pieces too.
 - The audience of a brief can have 2,000 characters instead of 500.
+- Every answer of the API has security headers, and no browser or proxy may store one ([docs/SECURITY.md](docs/SECURITY.md#http-api)).
+- Behind a proxy with HTTPS the session cookie is always `Secure`, and the log says when the proxy is missing in `FORWARDED_ALLOW_IPS` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#behind-a-proxy)).
 - The Markdown export of a campaign says under each text who wrote it: AI with the name of the model, or AI and a person who edited it. The JSON export has it as `written_by` and `digital_source_type`, the HTML export in its `meta` elements ([ADR-057](docs/DECISIONS.md)).
 - A campaign or product called `con`, `nul` or another name that Windows reserves gets file names that Windows can save, such as `con-campaign.md`.
 
@@ -80,6 +89,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `/api/v2` with campaigns, plans, versions, comparison and export, and sessions for browsers ([docs/API.md](docs/API.md)). `/api/v1` did not change ([ADR-043](docs/DECISIONS.md)).
 - A person can edit a deliverable when approving it, in the Run Inspector and with `edited_data` in the API. Until now only Python code could, although the documents promised it. An execution lists what waits in `awaiting_approval`.
 - Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
+- **A webhook for approved texts.** Set `CF_WEBHOOK_URL`, and a person can send an approved text to a CMS, n8n or a script. Messages are signed as in Standard Webhooks, tried again after errors and restarts, and listed on the page Webhook and in the history of the campaign ([docs/WEBHOOK.md](docs/WEBHOOK.md), [ADR-064](docs/DECISIONS.md)). It is off by default.
+- `campaign-forge backup` puts campaigns, brands, notes, history, runs and saved briefs into one file, also while the server runs. `campaign-forge restore` checks such a file and brings it back. It never overwrites data: with `--replace`, what was there is renamed ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#back-up-and-restore)).
+- A package that is built after the campaign app contains it. A server without it says so when it starts, and how to get it.
 - A provider in `CF_FALLBACK_PROVIDERS` now also answers when the first one is overloaded or times out after all its retries. Before, the step failed ([ADR-047](docs/DECISIONS.md)). If the backup is at a limit at that moment, the run pauses.
 - `/api/v2/runs`: every run of yours with its campaign, and each step with time, models, calls, tokens, retries and errors, its result, claims and sources. A waiting step can be approved, edited or rejected there.
 - `/api/v2/campaigns/{id}/strategy`: what the runs of a campaign found out about audience, market and positioning, with the basis and the sources of each claim, and the marketing plan.

@@ -6,6 +6,7 @@ be edited, and then it is not approved any more.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..domain.activity import Activity, ActivityEntry, ActivityKind
@@ -46,11 +47,17 @@ class LaunchView:
 
 class LaunchService:
     def __init__(
-        self, campaigns: CampaignService, store: CampaignStore, reviews: ReviewService
+        self,
+        campaigns: CampaignService,
+        store: CampaignStore,
+        reviews: ReviewService,
+        *,
+        on_approval: Callable[[Scope, str, str, int], None],
     ) -> None:
         self._campaigns = campaigns
         self._store = store
         self._reviews = reviews
+        self._on_approval = on_approval
 
     # ------------------------------------------------------------------ #
     # Approvals
@@ -69,6 +76,7 @@ class LaunchService:
         self._reviews.reviews.approve(
             scope, campaign_id, item_id, version=version, brief=campaign.brief, settings=settings
         )
+        self._on_approval(scope, campaign_id, item_id, version)
         return self._campaigns.content(scope, campaign_id, item_id)
 
     def withdraw(self, scope: Scope, campaign_id: str, item_id: str, *, version: int) -> Content:

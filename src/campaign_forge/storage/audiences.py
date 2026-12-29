@@ -90,7 +90,7 @@ class AudienceStore:
             return _audience(_row(conn, scope, audience_id))
 
     def delete(self, scope: Scope, audience_id: str) -> None:
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             _row(conn, scope, audience_id)
             conn.execute(
                 "DELETE FROM audiences WHERE id = ? AND org_id = ? AND user_id = ?",

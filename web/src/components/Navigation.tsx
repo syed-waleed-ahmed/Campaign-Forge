@@ -1,13 +1,13 @@
 import { Link, useLocation } from "react-router";
 import "./Navigation.css";
 
-/** The main pages. An entry is here when its page exists. */
+/** The main pages, and where the pages that belong to them are. */
 const PAGES = [
   { to: "/", name: "Campaigns", below: "/campaigns/" },
   { to: "/audiences", name: "Audiences", below: "/audiences/" },
   { to: "/brands", name: "Brands", below: "/brands/" },
   { to: "/runs", name: "Runs", below: "/runs/" },
-  { to: "/settings", name: "Settings", below: "/settings/" },
+  { to: "/settings", name: "Settings", below: "/webhook" },
 ];
 
 export function Navigation() {

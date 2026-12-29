@@ -160,7 +160,7 @@ class PerformanceStore:
         return sum(count for day, channel, count in found if (day, channel) in new)
 
     def delete(self, scope: Scope, campaign_id: str, import_id: str) -> None:
-        with self._database.write() as conn:
+        with self._database.write(deletes=True) as conn:
             check_campaign(conn, scope, campaign_id)
             row = conn.execute(
                 f"SELECT name FROM performance_imports WHERE id = ? AND {_OWNED}",

@@ -11,6 +11,7 @@ from .audiences import AudienceStore
 from .brand_checks import BrandCheckStore
 from .campaigns import CampaignExtent, CampaignPage, CampaignRow, CampaignStore, Output
 from .database import Database
+from .deliveries import DeliveryStore
 from .facts import FactStore
 from .migrations import MIGRATIONS, Migration
 from .performance import PerformanceStore
@@ -28,6 +29,7 @@ __all__ = [
     "CampaignRow",
     "CampaignStore",
     "Database",
+    "DeliveryStore",
     "FactStore",
     "Migration",
     "Output",

@@ -99,14 +99,19 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return `Results imported: ${entry.note}`;
     case "import_deleted":
       return `Import deleted: ${entry.note}`;
+    case "text_delivered":
+      return <>Delivered to the webhook: {text}</>;
+    case "delivery_failed":
+      return <>Not delivered to the webhook: {text}</>;
   }
 }
 
-/** The words of a person, or what the program says about its correction. The note of an import is
- * the name of its file, which its line has already. */
+/** The words of a person, or what the program says about its correction or a delivery. The note
+ * of an import is the name of its file, which its line has already. */
 function Note({ entry: { kind, note } }: { entry: Activity }) {
   if (!note || kind === "results_imported" || kind === "import_deleted") return null;
-  return kind === "text_corrected" ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
+  const ours = kind === "text_corrected" || kind === "delivery_failed";
+  return ours ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
 }
 
 /** The names of what can change in a campaign besides its brief. */

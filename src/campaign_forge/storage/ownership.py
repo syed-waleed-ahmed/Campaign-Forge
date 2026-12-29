@@ -25,6 +25,7 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "performance_rows",
     "performance_imports",
     "campaign_measurement",
+    "webhook_deliveries",
 )
 #: What belongs to the tenant as a whole.
 TENANT_TABLES: tuple[str, ...] = (

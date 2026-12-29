@@ -60,6 +60,9 @@ class ActivityKind(str, Enum):
     UNARCHIVED = "unarchived"
     RESULTS_IMPORTED = "results_imported"
     IMPORT_DELETED = "import_deleted"
+    #: The webhook took a text, or it was given up. ``note`` says why.
+    TEXT_DELIVERED = "text_delivered"
+    DELIVERY_FAILED = "delivery_failed"
 
 
 class ActivityEntry(BaseModel):
