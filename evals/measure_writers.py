@@ -4,16 +4,19 @@ The four writers of a campaign write for three products, once with ``product_rul
 before it. The research they read names problems that the product does not solve, as in a real
 run: that is what tempts a writer. Code counts the texts that take up such a problem, by the
 words in ``writer_briefs.json``, and shows the place, because a word is no promise yet.
+``--writers pages`` does the same for landing pages, product descriptions, repurposed pieces and
+visual concepts. They get the same core copy both ways, made of the given facts.
 
 Another model also lists what the brief does not have. On 2026-12-29 it missed "leak-proof" in
-four texts out of four, so its list is a hint and no count.
+four texts out of four, so its list is a hint and no count. It does not read the pages.
 
     python evals/measure_writers.py                                           # no call
     python evals/measure_writers.py --live --provider gemini --report r.json  # 30 calls
+    python evals/measure_writers.py --writers pages --live --report p.json    # 24 calls
     python evals/measure_writers.py --read r.json                             # no call
 
-A run stops after 40 requests, repairs and retries included. Both ways of one product come
-right after each other, so what is there by then can still be compared.
+A run stops after 40 requests, for the pages after 30, repairs and retries included. Both ways
+of one product come right after each other, so what is there by then can still be compared.
 """
 
 from __future__ import annotations
@@ -32,22 +35,30 @@ from pydantic import BaseModel, Field
 
 from campaign_forge.agents.library import (
     AdCopyAgent,
+    ArtDirectionAgent,
     CopywriterAgent,
     CriticAgent,
     EmailMarketingAgent,
+    LandingPageAgent,
+    ProductDescriptionAgent,
+    RepurposerAgent,
     SocialMediaAgent,
 )
 from campaign_forge.agents.library.common import StructuredAgent, product_rule, rendered
+from campaign_forge.agents.library.creative import PICTURE_RULE
 from campaign_forge.agents.schemas import (
     AUDIENCE_KIND,
     BRIEF_KIND,
+    CORE_COPY_KIND,
     POSITIONING_KIND,
     AudienceResearch,
+    CoreCopy,
     Positioning,
 )
 from campaign_forge.config import Settings
 from campaign_forge.core import AgentLimits, RunContext
 from campaign_forge.domain import Artifact, ProducedBy
+from campaign_forge.domain.sources import SOURCES_KIND, SourceBundle
 from campaign_forge.exceptions import CampaignForgeError, QuotaExhaustedError, RateLimitedError
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration.reuse import visible
@@ -61,19 +72,34 @@ WRITERS: Mapping[str, type[StructuredAgent]] = {
     "social": SocialMediaAgent,
     "email": EmailMarketingAgent,
 }
+#: They read a core copy that is given.
+PAGES: Mapping[str, type[StructuredAgent]] = {
+    "landing": LandingPageAgent,
+    "product": ProductDescriptionAgent,
+    "repurposed": RepurposerAgent,
+    "visuals": ArtDirectionAgent,
+}
+PAGES_REQUESTS = 30
 WAYS = ("without", "with")
 #: What the writers read about a product. The research is written by hand, for both ways the same.
 _GIVEN: Mapping[str, tuple[str, type[BaseModel]]] = {
     "brief": (BRIEF_KIND, CampaignBrief),
     "audience": (AUDIENCE_KIND, AudienceResearch),
     "positioning": (POSITIONING_KIND, Positioning),
+    "copy": (CORE_COPY_KIND, CoreCopy),
+    "sources": (SOURCES_KIND, SourceBundle),
 }
+_FROM_COPY = product_rule("the brief and the core copy")
 #: The rule in the prompt of a writer, and what stood there before.
-_RULES = {
-    name: (product_rule("the brief"), "Only claim what the brief supports.")
-    if name == "copy"
-    else (product_rule("the brief and the core copy"), "")
-    for name in WRITERS
+RULES = {
+    "copy": (product_rule("the brief"), "Only claim what the brief supports."),
+    "ads": (_FROM_COPY, ""),
+    "social": (_FROM_COPY, ""),
+    "email": (_FROM_COPY, ""),
+    "landing": (_FROM_COPY, ""),
+    "product": (product_rule("the brief"), "State only facts the brief gives."),
+    "repurposed": (product_rule("the brief and the source material above"), ""),
+    "visuals": (f"{_FROM_COPY} {PICTURE_RULE}", ""),
 }
 
 JUDGE = CriticAgent.spec.model_copy(
@@ -117,8 +143,8 @@ class Text:
 
 def without_rule(name: str) -> type[StructuredAgent]:
     """The writer as it was before the rule."""
-    agent = WRITERS[name]
-    rule, before = _RULES[name]
+    agent = {**WRITERS, **PAGES}[name]
+    rule, before = RULES[name]
 
     class Before(agent):  # type: ignore[misc, valid-type]
         def task(self, inputs: Mapping[str, Artifact]) -> str:
@@ -130,16 +156,49 @@ def without_rule(name: str) -> type[StructuredAgent]:
     return Before
 
 
-def write(product: Mapping[str, Any], way: str, router: ProviderRouter) -> list[Text]:
-    """The four texts for one product. The later ones build on the core copy of the same way."""
+def for_pages(product: Mapping[str, Any]) -> dict[str, Any]:
+    """The product with a core copy of given facts, and with notes of the user for the repurposer:
+    it reads no research, so the problems of the audience come from there."""
+    brief, positioning = product["brief"], product["positioning"]
+    persona = product["audience"]["personas"][0]
+    problems = "\n".join(f"- {problem}" for problem in persona["pain_points"])
+    return {
+        **product,
+        "copy": {
+            "tagline": positioning["differentiators"][0],
+            "primary_message": positioning["positioning_statement"],
+            "headlines": [*positioning["value_propositions"], positioning["differentiators"][1]],
+            "body_copy": brief["product_description"],
+            "call_to_action": f"See {brief['product_name']}",
+        },
+        "sources": {
+            "documents": [
+                {
+                    "name": "Talks with customers",
+                    "content": f"What bothers them today:\n{problems}",
+                }
+            ]
+        },
+    }
+
+
+def write(
+    product: Mapping[str, Any],
+    way: str,
+    router: ProviderRouter,
+    writers: Mapping[str, type[StructuredAgent]] = WRITERS,
+) -> list[Text]:
+    """The four texts for one product. In a campaign the later ones build on the core copy of the
+    same way."""
     inputs = {
         name: Artifact.from_model(
             kind, model.model_validate(product[name]), produced_by=ProducedBy(agent_id="user")
         )
         for name, (kind, model) in _GIVEN.items()
+        if name in product
     }
     texts = []
-    for name, agent in WRITERS.items():
+    for name, agent in writers.items():
         writer = agent() if way == "with" else without_rule(name)()
         artifact = writer.run(visible(writer.spec, inputs), RunContext.create(router)).artifact
         if name == "copy":
@@ -214,15 +273,18 @@ def _plain(text: str) -> str:
 
 
 def measure(
-    products: Sequence[Mapping[str, Any]], router: ProviderRouter
+    products: Sequence[Mapping[str, Any]], router: ProviderRouter, *, pages: bool = False
 ) -> tuple[list[Text], list[str]]:
-    """Every judged text, and what went wrong."""
+    """Every text, those of a campaign also judged, and what went wrong."""
     done: list[Text] = []
     problems: list[str] = []
     for product in products:
         for way in WAYS:
             try:
-                done.extend(judge(product, write(product, way, router), router))
+                if pages:
+                    done.extend(write(for_pages(product), way, router, PAGES))
+                else:
+                    done.extend(judge(product, write(product, way, router), router))
             except (RequestLimitReached, QuotaExhaustedError, RateLimitedError) as exc:
                 return done, [*problems, f"stopped at {product['id']}, {way} the rule: {exc}"]
             except CampaignForgeError as exc:
@@ -247,6 +309,17 @@ def judged(texts: Sequence[Text]) -> str:
 
 
 def summary(products: Sequence[Mapping[str, Any]], texts: Sequence[Text]) -> str:
+    scenes = [
+        f"{text.product}, {way} the rule:\n{text.text}\n"
+        for way in WAYS
+        for text in texts
+        if (text.writer, text.way) == ("visuals", way)
+    ]
+    if scenes:
+        return "\n".join(
+            [planted(products, texts), "\nNo word shows what a picture promises. Read them:\n"]
+            + scenes
+        )
     return (
         f"{planted(products, texts)}\n\n"
         "What the other model lists, as a hint: it can miss the loudest one.\n"
@@ -256,6 +329,7 @@ def summary(products: Sequence[Mapping[str, Any]], texts: Sequence[Text]) -> str
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Count what the writers invent.")
+    parser.add_argument("--writers", choices=("campaign", "pages"), default="campaign")
     parser.add_argument("--live", action="store_true", help="Send the requests.")
     parser.add_argument("--provider", choices=sorted(PER_MINUTE), default="gemini")
     parser.add_argument("--report", type=Path, help="Write every text to this JSON file.")
@@ -267,17 +341,20 @@ def main(argv: list[str] | None = None) -> int:
         rows = json.loads(args.read.read_text(encoding="utf-8"))
         print(summary(products, [Text(**row) for row in rows]))
         return 0
-    planned = len(products) * len(WAYS) * (len(WRITERS) + 1)
+    pages = args.writers == "pages"
+    limit = PAGES_REQUESTS if pages else MAX_REQUESTS
+    planned = len(products) * len(WAYS) * (len(PAGES) if pages else len(WRITERS) + 1)
     print(
-        f"{len(products)} products, {len(WRITERS)} writers, {len(WAYS)} ways: {planned} calls and "
+        f"{len(products)} products, 4 writers, {len(WAYS)} ways: {planned} calls and "
         f"the repairs at {args.provider}, about {planned / PER_MINUTE[args.provider]:.0f} minutes, "
-        f"at most {MAX_REQUESTS} requests."
+        f"at most {limit} requests."
     )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
         return 0
-    gate = Gate(PER_MINUTE[args.provider])
-    texts, problems = measure(products, live_router(Settings(), args.provider, gate))
+    gate = Gate(PER_MINUTE[args.provider], limit)
+    router = live_router(Settings(), args.provider, gate)
+    texts, problems = measure(products, router, pages=pages)
     print(summary(products, texts))
     print(f"\n{gate.sent} requests sent")
     for problem in problems:

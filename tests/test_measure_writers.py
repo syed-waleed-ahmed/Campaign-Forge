@@ -58,6 +58,24 @@ def test_the_two_ways_differ_only_in_the_rule(scripts: Any) -> None:
         assert _plain(_plain(other).replace(rule, old if core else "")) == _plain(one)
 
 
+def test_for_the_pages_the_two_ways_differ_only_in_the_rule_too(scripts: Any) -> None:
+    script = scripts("measure_writers")
+    router, fake = _router()
+    texts, problems = script.measure(_products(script), router, pages=True)
+    assert problems == [] and len(texts) == len(fake.requests) == 24  # nobody judges
+    prompts = [request.messages[-1].content for request in fake.requests]
+    for name, one, other in zip(script.PAGES, prompts[:4], prompts[4:8], strict=True):
+        rule, before = script.RULES[name]
+        assert rule not in one and other.count(rule) == 1
+        assert _plain(_plain(other).replace(rule, before)) == _plain(one)
+        assert "24 hours cold" in one  # the core copy that is given
+    assert "leak on the laptop" in prompts[0] and "leak on the laptop" in prompts[2]
+    # Nobody counts what a picture promises, so every scene is shown.
+    out = script.summary(_products(script), texts)
+    assert "bottle    a leak in the bag               0 of 4      0 of 4" in out
+    assert out.count("the rule:\n") == 6 and "as a hint" not in out
+
+
 def _plain(prompt: str) -> str:
     """Without the random marks around the framed data, and with single spaces."""
     return " ".join(word for word in prompt.split() if not word.endswith("]>>>"))
@@ -133,6 +151,9 @@ def test_without_live_nothing_is_sent(scripts: Any, capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     assert "30 calls and the repairs at gemini" in out and "at most 40 requests" in out
     assert "Nothing was sent" in out
+    assert scripts("measure_writers").main(["--writers", "pages"]) == 0
+    out = capsys.readouterr().out
+    assert "24 calls and the repairs at gemini" in out and "at most 30 requests" in out
 
 
 def test_a_live_run_prints_the_result_and_writes_every_text(

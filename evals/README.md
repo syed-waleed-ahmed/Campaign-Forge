@@ -38,12 +38,13 @@ These scripts answer a question that only a real model can answer. Each sends at
 python evals/measure_critic.py --live --provider gemini --rounds 1   # about 2 minutes
 python evals/measure_critic.py --live --provider groq --drafts copy --rounds 1   # 7 reviews
 python evals/measure_writers.py --live --provider gemini --report writers.json   # about 2 minutes
+python evals/measure_writers.py --writers pages --live --provider gemini --report pages.json   # about 2 minutes
 python evals/measure_writers.py --read writers.json   # count again, no call
 python evals/measure_structured.py --live --provider gemini   # about 4 minutes
 python evals/compare_refine.py --live --provider gemini       # about 2 minutes
 ```
 
-`critic_drafts.json` has the drafts: good ones for two products, and copies of them with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. `writer_briefs.json` has three products with the problems of their audience, and for each problem the words that show that a text takes it up. Read the places that `measure_writers.py` prints: a word is no promise yet. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
+`critic_drafts.json` has the drafts: good ones for two products, and copies of them with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. `writer_briefs.json` has three products with the problems of their audience, and for each problem the words that show that a text takes it up. Read the places that `measure_writers.py` prints: a word is no promise yet. With `--writers pages` it measures landing pages, product descriptions, repurposed pieces and visual concepts, and prints every scene for you to read. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
 
 ## What is scored
 
