@@ -78,6 +78,9 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 | 2026-12-29 | The core copy again, with room for reasoning | Groq, `openai/gpt-oss-120b` | 4 drafts (3 with a planted defect), 1 round, 4 requests | Sent back: 3 of 3 defects, 0 of 1 good draft. No cut answer. 1,838 tokens for each review. [Report](benchmarks/2026-12-29-critic-groq-live.json) |
 | 2026-12-29 | Does the rule for the writers keep them from inventing properties? | Gemini, `gemini-3.5-flash-lite` | 3 products, 4 texts each way, 32 requests | Texts that promise to solve a problem that the brief does not solve, bottle and jacket: 8 of 8 without the rule, 0 of 8 with it. Invoice app: 2 of 4 and 0 of 4. [Every text](benchmarks/2026-12-29-writers-gemini-live.json) |
 | 2026-12-29 | The same for landing pages, product descriptions, repurposed pieces and visual concepts | Gemini, `gemini-3.5-flash-lite` | 20 of 24 texts, stopped at the limit of 30 requests | Repurposed pieces that make such a promise: 3 of 3 without the rule, 1 of 2 with it. The other three kinds: none, both ways. [Every text](benchmarks/2026-12-29-writers-pages-gemini-live.json) |
+| 2026-12-29 | Do sentences against repeats give every email and every option a point of its own? ([Details](#texts-that-say-the-same)) | Gemini, `gemini-3.5-flash-lite` | 1 brief with a brand, 3 email sequences and 3 requests for options each way, 24 requests | Texts that say the same in the first answer: emails 6 of 9 without the sentences, 1 of 9 with them; options 7 of 10 and 5 of 15. After the repair: emails 4 of 9 and 0 of 9. [Every text](benchmarks/2026-12-29-repeats-gemini-live.json) |
+| 2026-12-29 | The same, with a body that starts with its reader | Gemini, `gemini-3.5-flash-lite` | The same brief, 24 requests | Same text: emails 2 of 10 without, 0 of 9 with; options 10 of 15 and 0 of 10. Words in a body: 28 and 45. **All 19 texts began with "When".** [Every text](benchmarks/2026-12-29-repeats-reader-gemini-live.json) |
+| 2026-12-29 | The same, with the fact first and the moment of the reader after it | Gemini, `gemini-3.5-flash-lite` | The same brief, 24 requests, one sequence lost to a 503 | Same text: none, both ways. Begin with the same word: emails 6 of 6 before, 0 of 9 now; options 15 of 15 and 2 of 15. Words in a body: 48 and 38. Invented light weight: no clear change. [Every text](benchmarks/2026-12-29-repeats-fact-gemini-live.json) |
 | 2026-12-29 | Does a longer question help the critic to find invented properties? | Gemini, `gemini-3.1-flash-lite` | 13 drafts (8 with a planted defect), 1 round each way, 34 requests | No difference shown. Sent back: 5 of 8 defects and 0 of 5 good drafts, both ways. [Report](benchmarks/2026-12-29-critic-properties-gemini-live.json) |
 | 2026-12-29 | An earlier wording of that question at Groq | `openai/gpt-oss-120b` | 2 of 4 drafts, stopped at the daily quota after 3 requests | Both sent back: one defect, and one good draft. The wording was changed after this and not asked again. |
 | 2026-12-29 | Does a JSON Schema that the provider enforces save repairs? ([ADR-060](DECISIONS.md)) | Gemini | 8 agents, 1 brief, 13 results each way, 40 requests | Repairs: 0 with the schema, 2 without. Tokens: 13,064 and 16,604. No schema was refused. [Report](benchmarks/2026-12-29-structured-output-gemini-live.json) |
@@ -99,6 +102,26 @@ The author of the critic's questions also wrote the nine drafts, all for one pro
 **The run with the writers** is one run with one model. The other writers read the core copy, so the four texts of a product are not independent. The words that are counted were chosen after the run; `python evals/measure_writers.py --read docs/benchmarks/2026-12-29-writers-gemini-live.json` counts again and shows each place. With the rule, the texts still had smaller inventions: "in seconds", "before our current stock runs out". A model that listed inventions in these texts missed "leak-proof" in all four of the bottle, so its list is not used as a number.
 
 **The run with the pages** is smaller still. Only the repurposed pieces, five texts, show a difference, and in one of the two with the rule the bottle is still offered against leaks. For the other kinds it shows nothing, because no text without the rule made such a promise. The numbers in the table come from reading the texts. The script counts the words, also where a text only names a problem.
+
+### Texts that say the same
+
+The brief, the brand, the audience and the core copy are those of a campaign in which the model wrote one body into three emails. Code compares the words (ADR-059). The check of the contract was on in every way, so "first answer" shows what the prompt does, and "after the repair" what a person gets. `python evals/measure_repeats.py --read FILE` counts again.
+
+| Run | Way | Emails: same, first answer | after the repair | Options: same, first answer | Facts of 5 in an email | "every day" in an email |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | As in the campaign | 6 of 9 | 4 of 9 | 7 of 10 | 5.0 | 9 of 9 |
+| 1 | One point for each text | 1 of 9 | 0 of 9 | 5 of 15 | 3.4 | 6 of 9 |
+| 2 | One point for each text | 2 of 10 | 0 of 10 | 10 of 15 | 3.4 | 8 of 10 |
+| 2 | And the reader first | 0 of 9 | 0 of 9 | 0 of 10 | 2.7 | 3 of 9 |
+| 3 | And the reader first | 0 of 6 | 0 of 6 | 0 of 15 | 2.2 | 4 of 6 |
+| 3 | The fact first, then its moment (now) | 0 of 9 | 0 of 9 | 0 of 15 | 1.9 | 2 of 9 |
+
+- **"every day"** is the preferred term of the brand. The brand block had asked for it "where it fits", and the model wrote "it fits right into every day".
+- **One request for options of three gave nothing** with the prompts of the campaign: all five said the same as the text now, twice. With the sentences, each request gave at least one.
+- **The bodies are shorter than asked for**: 38 words on average, where the prompt says 40 to 90.
+- **Inventions about the weight stay.** The audience has heavy bags, and no fact is about weight. With the wording of now, 2 of 9 emails and 2 of 15 options still say that the bottle is light: "reduces extra weight on your shoulder", "adds minimal burden", "adds minimal weight", "without adding heavy bulk". Before it was 1 of 6 emails and 3 of 15 options, such as "a lightweight steel container". Six and nine emails are too few to see a change. The list of words now has a note for these four sentences. It was extended after this run, so it has not been measured on new texts.
+- **"Durable" and "gear that lasts"**, from a warranty of two years, are in 6 of 21 texts with the reader first and in none of 24 with the fact first. "Reliable" and "dependable" are still in 3 of 24.
+- One product, one brand, one model, in English. The texts were read by the author of the prompts.
 
 ### The language of the brief
 

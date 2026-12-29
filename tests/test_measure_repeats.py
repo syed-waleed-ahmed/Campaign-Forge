@@ -116,6 +116,41 @@ def test_the_first_answer_and_what_is_left_are_counted(scripts: Any) -> None:
     assert row[7:9] == ["2", "1"]
 
 
+#: docs/BENCHMARKS.md: what each saved run counts, by what was written and in which way.
+SAVED = {
+    "": {
+        "emails before": "9 6 9 32 5.0 9 0 9 3 9 4",
+        "emails after": "9 1 6 25 3.4 2 0 6 1 9 0",
+        "options before": "10 7 5 31 5.0 0 0 10 0 4 0",
+        "options after": "15 5 5 19 3.1 2 0 6 1 7 0",
+    },
+    "-reader": {
+        "emails after": "10 2 4 28 3.4 0 0 8 1 10 0",
+        "emails reader": "9 0 0 45 2.7 9 5 3 0 9 0",
+        "options after": "15 10 8 24 3.7 0 0 10 1 6 0",
+        "options reader": "10 0 0 42 2.2 10 6 2 1 9 0",
+    },
+    "-fact": {
+        "emails reader": "6 0 0 48 2.2 6 3 4 0 6 0",
+        "emails fact": "9 0 0 38 1.9 0 0 2 0 9 0",
+        "options reader": "15 0 0 35 2.1 15 0 8 0 9 0",
+        "options fact": "15 0 0 30 2.0 2 0 2 0 9 0",
+    },
+}
+
+
+@pytest.mark.parametrize("name", sorted(SAVED))
+def test_the_saved_runs_have_the_numbers_of_the_benchmarks(
+    scripts: Any, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    folder = Path(__file__).parents[1] / "docs/benchmarks"
+    report = folder / f"2026-12-29-repeats{name}-gemini-live.json"
+    assert scripts("measure_repeats").main(["--read", str(report)]) == 0
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    for row, numbers in SAVED[name].items():
+        assert [*row.split(), *numbers.split()] in lines
+
+
 def test_an_answer_without_texts_counts_none(scripts: Any) -> None:
     script = scripts("measure_repeats")
     assert script._read("no json") == () and script._read('{"emails": "none"}') == ()

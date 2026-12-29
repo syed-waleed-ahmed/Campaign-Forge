@@ -22,9 +22,11 @@ _SAFE_FOR = "dishwasher|microwave|oven|freezer|food|child|baby|skin|bee|reef"
 #: Not "a heavy bag weighs you down", which is about the reader.
 _LIGHT = (
     r"light-?weight|feather-?light|weightless"
-    r"|(?:no|hardly any|barely any|(?:very )?little) (?:extra |added |additional )?weight"
+    r"|(?:no|hardly any|barely any|minimal|(?:very )?little) (?:extra |added |additional )?weight"
     r"(?! (?:limit|loss|gain))"
     r"|weighs? (?:(?:very |so )?little|(?:almost |next to )?nothing)"
+    r"|minimal burden|reduc(?:es?|ing) (?:extra|added|the) weight"
+    r"|without (?:adding )?(?:(?:any|extra|added|heavy|unnecessary) )*(?:weight|bulk)"
     r"|(?:not|never|\w+n['\u2019]t|no longer|without) weigh(?:ing)? (?:you|your [a-z]+) down"
 )
 
