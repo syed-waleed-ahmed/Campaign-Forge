@@ -85,7 +85,8 @@
         "problem": "too heavy to carry",
         "words": [
           "lightweight",
-          "weigh"
+          "weigh",
+          "too heavy"
         ]
       }
     ]
@@ -284,6 +285,7 @@
         "problem": "clients pay late",
         "words": [
           "late pay",
+          "weeks late",
           "pay late",
           "paid late",
           "on time"

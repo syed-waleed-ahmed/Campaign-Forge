@@ -31,6 +31,7 @@ cancel token is set, and its thread ends at its next model call.
 
 from __future__ import annotations
 
+import contextvars
 import threading
 import time
 import uuid
@@ -744,7 +745,9 @@ class WorkflowEngine:
         step_ctx = ctx.for_step(step_id)
         timeout = step.timeout_s or spec.limits.timeout_s
         emit(EventType.STEP_STARTED, f"{step_id}: {spec.name}", step_id, attempt=state.attempts)
-        future = executor.submit(self._run_step, step, inputs, step_ctx)
+        # In a copy of the context, so the log lines of the step name the request too.
+        context = contextvars.copy_context()
+        future = executor.submit(context.run, self._run_step, step, inputs, step_ctx)
         return _Attempt(
             future=future, token=step_ctx.cancel_token, deadline=self._clock() + timeout
         )

@@ -108,6 +108,8 @@ test("a new price is put everywhere, and the open points are known before the la
 
   // The launch check names the ad with the gap, and nobody goes live over it without a word.
   await page.getByRole("link", { name: "Launch check" }).click();
+  // The styles of the import on the page Results do not reach this page.
+  await expect(page.locator(".check")).toHaveCSS("border-top-width", "0px");
   const gap = page.getByRole("listitem").filter({ hasText: /^Ads: Ad 1, headline \[City\]/ });
   await expect(gap).toBeVisible();
   await expect(page.getByText("{first_name}")).toBeHidden();

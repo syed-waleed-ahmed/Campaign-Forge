@@ -56,7 +56,11 @@ class OptionsInfo(BaseModel):
     language: str | None = Field(
         description="The language tag of `options`. Null: the brief named none."
     )
-    dropped: Dropped = Field(description="How many options code left out, by reason.")
+    asked: int = Field(description="How many options the user asked for.")
+    dropped: Dropped = Field(
+        description="How many options code left out, by reason. The model may write more than "
+        "`asked`, so there can be enough `options` all the same."
+    )
     now: Any = Field(description="The part in the newest version. Null: it is not there any more.")
     changed: bool = Field(description="The part was changed after `version`.")
     changes: list[FieldChangeInfo] | None = Field(
@@ -104,6 +108,7 @@ def _options_info(offer: OfferedOptions) -> OptionsInfo:
         instruction=options.instruction,
         options=options.options.options,
         language=options.artifact.language,
+        asked=options.options.asked,
         dropped=options.options.dropped,
         now=offer.now,
         changed=offer.changed,

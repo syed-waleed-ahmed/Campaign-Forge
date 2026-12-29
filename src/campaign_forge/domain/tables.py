@@ -44,10 +44,24 @@ _YEARS = range(2000, 2101)
 MAX_NOTATION_EXAMPLES = 400
 
 
-def read_table(text: str) -> tuple[str, list[list[str]]]:
+class TooManyRowsError(ValueError):
+    """A file has more rows than are read. ``rows`` is how many, without the header."""
+
+    def __init__(self, rows: int) -> None:
+        super().__init__(f"the file has {rows:,} rows")
+        self.rows = rows
+
+
+def read_table(text: str, max_rows: int | None = None) -> tuple[str, list[list[str]]]:
     """The separator of a CSV text, and its non-empty rows with trimmed cells.
 
+    Args:
+        text: the whole text.
+        max_rows: how many rows below the header it may have.
+
     Raises:
+        TooManyRowsError: if it has more. They are counted and not kept, so a file of a
+            million short rows takes no memory.
         ValueError: if the text is not readable as CSV (an unclosed quote, say).
     """
     text = text.lstrip("\ufeff").strip("\r\n")
@@ -61,10 +75,19 @@ def read_table(text: str) -> tuple[str, list[list[str]]]:
         reader = csv.reader(
             io.StringIO(text, newline=""), delimiter=separator, skipinitialspace=True
         )
-        rows = [[cell.strip() for cell in row] for row in reader]
+        rows: list[list[str]] = []
+        count = 0
+        for row in reader:
+            cells = [cell.strip() for cell in row]
+            if any(cells):
+                count += 1
+                if max_rows is None or count <= max_rows + 1:
+                    rows.append(cells)
     except csv.Error as exc:
         raise ValueError(f"not a readable CSV: {exc}") from exc
-    return separator, [row for row in rows if any(row)]
+    if len(rows) < count:
+        raise TooManyRowsError(count - 1)
+    return separator, rows
 
 
 def _cells(line: str, separator: str) -> list[str]:
@@ -140,7 +163,8 @@ def parse_number(cell: str, mark: str = ".") -> float:
     if mark == ",":
         text = text.translate(_SWAP)
     try:
-        value = float(text.replace(",", ""))
+        # Python would read 1_000 as a thousand. No export writes that.
+        value = math.nan if "_" in text else float(text.replace(",", ""))
     except ValueError:
         value = math.nan
     if not math.isfinite(value):
@@ -188,10 +212,11 @@ def day_comes_first(cells: Iterable[str]) -> bool:
         if match is None or match[2] == "." or len(match[1]) > 2:
             continue
         first, second = int(match[1]), int(match[3])
+        day = cell.strip()[: match.end(4)]  # anything can follow the time, at any length
         if first > 12 or second > 12:
-            seen.setdefault(first > 12, cell)
+            seen.setdefault(first > 12, day)
         elif first != second:
-            unclear = unclear or cell
+            unclear = unclear or day
     if len(seen) == 2:
         raise ValueError(f"dates are written in two ways ({seen[True]} and {seen[False]}); use one")
     if seen:

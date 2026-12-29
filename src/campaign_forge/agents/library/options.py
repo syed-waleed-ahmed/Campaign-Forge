@@ -30,7 +30,7 @@ from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, neutralise_markers, with_untrusted_policy
 from ..brief_rules import SCHEDULED
 from ..fields import context_of
-from ..parts import BannedTermError, PartEdit
+from ..parts import BannedTermError, PartEdit, main_text
 from .common import (
     BRIEF,
     JSON_ONLY,
@@ -68,6 +68,11 @@ WRITERS: dict[str, type[StructuredAgent]] = {
     )
 }
 _NOT_CONTEXT = {REVIEW_FEEDBACK_INPUT, PREVIOUS_DRAFT_INPUT, CHANGE_INPUT, BRIEF.name}
+#: Written on top of what the user asked for, so that one that code drops costs the user nothing.
+SPARE_OPTIONS = 2
+#: Only for a part of up to so many characters. Seven of them take half the room of one answer;
+#: with a long part, such as a whole email, the spare ones could cut the answer off.
+MAX_SPARE_CHARS = 500
 
 
 def _context_inputs() -> tuple[InputSpec, ...]:
@@ -82,8 +87,16 @@ def _context_inputs() -> tuple[InputSpec, ...]:
 
 
 def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropped, list[str]]:
-    """The answers that a person can pick, how many were dropped, and what was wrong."""
+    """The answers that a person can pick, how many were dropped, and what was wrong.
+
+    A model that is asked for another subject likes to return a line of another email. An item
+    is compared as a whole with the other options, so that a person can ask for an email that
+    only has a new subject, but by its main text with the other items of the text. If it said
+    the same as one of them before, that is not the fault of the option.
+    """
     seen = [_plain(edit.old)]
+    elsewhere = [_plain(text) for text in edit.elsewhere()]
+    elsewhere = [text for text in elsewhere if text != _plain(main_text(edit.old))]
     kept: list[Any] = []
     problems: list[str] = []
     same = limit = banned = 0
@@ -101,6 +114,9 @@ def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropp
             if _plain(value) in seen:
                 same += 1
                 problems.append(f"option {number} is the same as another one or as the text now")
+            elif _plain(main_text(value)) in elsewhere:
+                same += 1
+                problems.append(f"option {number} is already in another place of the text")
             else:
                 seen.append(_plain(value))
                 kept.append(value)
@@ -108,9 +124,10 @@ def usable_options(edit: PartEdit, answers: list[Any]) -> tuple[list[Any], Dropp
 
 
 def _plain(value: Any) -> Any:
-    """``value`` without what does not make a text different: capitals and spaces."""
+    """``value`` without what does not make a text different: capitals, spaces and a full stop
+    at the end."""
     if isinstance(value, str):
-        return " ".join(value.split()).casefold()
+        return " ".join(value.split()).casefold().rstrip(" .")
     if isinstance(value, Mapping):
         return {name: _plain(item) for name, item in value.items()}
     if isinstance(value, list):
@@ -138,7 +155,7 @@ class OptionWriterAgent:
         "option_writer",
         "Option writer",
         "Two to five versions of one part of a text, such as a headline or an email, to choose "
-        "from. Code drops the ones that are equal, over a limit or off brand.",
+        "from. Code drops the ones that repeat a text, are over a limit or off brand.",
         category=AgentCategory.CONTENT,
         inputs=(
             InputSpec(name=OPTION_REQUEST_INPUT, kind=OPTION_REQUEST_KIND),
@@ -149,6 +166,7 @@ class OptionWriterAgent:
         capabilities=("copywriting", "variations"),
         rubric=("on_brief", "variety", "tone_match"),
         max_tokens=2000,
+        prompt_version="2",
     )
     output_model: ClassVar[type[TextOptions]] = TextOptions
 
@@ -174,7 +192,7 @@ class OptionWriterAgent:
             validation_context={PART_EDIT: edit},
         )
         kept, dropped, _ = usable_options(edit, result.value.options)
-        options = TextOptions(options=kept[:MAX_OPTIONS], dropped=dropped)
+        options = TextOptions(options=kept[: request.count], asked=request.count, dropped=dropped)
         notes = [f"{len(options.options)} option(s)"]
         if result.repairs:
             notes.append(f"output repaired {result.repairs} time(s) to meet the contract")
@@ -188,15 +206,23 @@ def _ending(edit: PartEdit, request: OptionRequest, language_rule: str) -> str:
         if request.instruction
         else ""
     )
+    # Said only where code checks it: a call to action may be the same in all emails.
+    no_repeat = (
+        "A line that the text already has in another place is no option: write new ones. "
+        if edit.elsewhere()
+        else ""
+    )
     shape = as_json({"options": [edit.shape()] * 2})
+    old = as_json(edit.old)
+    count = request.count + (SPARE_OPTIONS if len(old) <= MAX_SPARE_CHARS else 0)
     return (
         "\n\nThat task is done. This is the text now, as JSON:\n"
         f"{shown_text(edit.data)}\n\n"
         "The user wants to choose another version of this part of it:\n"
-        f"{frame_untrusted(as_json(edit.old), label=PART_LABEL)}\n\n{wish}"
-        f"Write {request.count} options for this part. Make them clearly different from each "
-        "other and from the part now: another idea or angle, not other words for the same. Each "
-        f"one fits the rest of the text and the length limits of the task. {FACTS_RULE}"
-        f"{language_rule}\n\n"
-        f"Return ONLY a JSON object of this shape, with {request.count} options:\n{shape}"
+        f"{frame_untrusted(old, label=PART_LABEL)}\n\n{wish}"
+        f"Write {count} options for this part. Make them clearly different from each "
+        "other and from the part now: another idea or angle, not other words for the same. "
+        f"{no_repeat}Each one fits the rest of the text and the length limits of the task. "
+        f"{FACTS_RULE}{language_rule}\n\n"
+        f"Return ONLY a JSON object of this shape, with {count} options:\n{shape}"
     )

@@ -24,10 +24,12 @@ from .fields import (
 )
 from .schemas import (
     ADS_KIND,
+    EMAIL_KIND,
     LANDING_KIND,
     MODELS_BY_KIND,
     REPURPOSED_KIND,
     SOCIAL_KIND,
+    VISUALS_KIND,
 )
 
 #: What decides which rules an item is held to. A model that rewrites the item cannot change
@@ -38,6 +40,16 @@ _FIXED: dict[str, frozenset[str]] = {
     REPURPOSED_KIND: frozenset({"format"}),
     LANDING_KIND: frozenset({"kind"}),
 }
+#: Two emails with one subject look like a mistake, but one offer has one call to action and
+#: one line such as "Free returns" under all its ads, and a purpose or a mood only sorts items.
+_MAY_REPEAT: dict[str, frozenset[str]] = {
+    ADS_KIND: frozenset({"call_to_action", "description"}),
+    EMAIL_KIND: frozenset({"call_to_action", "purpose"}),
+    VISUALS_KIND: frozenset({"mood"}),
+}
+#: What an item says, by the first of these fields that it has. Two items with the same one
+#: are one item twice, whatever their headlines are.
+_MAIN_TEXTS = ("primary_text", "caption", "body", "content", "question", "text", "description")
 #: Settings that are no text of their own. They change with the item they belong to.
 _SETTINGS = WRITTEN_BY_CODE | COMPUTED_FIELDS | {"aspect_ratio"}
 
@@ -92,6 +104,13 @@ def without_computed(value: Any) -> Any:
     return value
 
 
+def main_text(value: Any) -> Any:
+    """The text that a part stands for: its own, or of an item the field that says the most."""
+    if not isinstance(value, Mapping):
+        return value
+    return next((value[name] for name in _MAIN_TEXTS if name in value), value)
+
+
 @dataclass(frozen=True)
 class PartEdit:
     """The one place in a text that a new value may go to."""
@@ -107,6 +126,21 @@ class PartEdit:
     def old(self) -> Any:
         """The part as it is, without what code works out."""
         return without_computed(part_at(self.data, self.part))
+
+    def elsewhere(self) -> list[Any]:
+        """What a new version of this part must not repeat. For a line: every other line of the
+        items, because the preview text of one email is no new subject for another. For a whole
+        item: the main texts of the others. None where a text may repeat."""
+        name, _, place = self.part.partition(".")
+        number, _, field = place.partition(".")
+        if not number or field in _MAY_REPEAT.get(self.kind, ()):
+            return []
+        if isinstance(self.old, Mapping):
+            texts = [main_text(item) for n, item in enumerate(self.data[name]) if n != int(number)]
+        else:
+            places = [p for p in parts_of(self.kind, self.data) if "." in p and p != self.part]
+            texts = [part_at(self.data, p) for p in places]
+        return [text for text in texts if text and isinstance(text, str)]
 
     def shape(self) -> Any:
         """What a model has to return for this part: its fields, with the text left out."""

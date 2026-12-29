@@ -166,11 +166,16 @@ class AssistantService:
         view = self._campaigns.view(scope, campaign_id)
         turns, older = self._turns(scope, campaign_id)
         proposals = self._store.proposals(scope, campaign_id)
+        checked: dict[GenerateProposal, str | None] = {}
         return Conversation(
             turns=tuple(
                 TurnView(
                     turn,
-                    tuple(self._shown(scope, view, p) for p in proposals if p.turn_id == turn.id),
+                    tuple(
+                        self._shown(scope, view, proposal, checked)
+                        for proposal in proposals
+                        if proposal.turn_id == turn.id
+                    ),
                 )
                 for turn in turns
             ),
@@ -197,16 +202,32 @@ class AssistantService:
             error = self.runs.error(run_id, scope=scope) or _SERVER_STOPPED
             self._store.give_up(scope, run_id, TurnState.FAILED, error)
 
-    def _shown(self, scope: Scope, view: CampaignView, stored: StoredProposal) -> ProposalView:
+    def _shown(
+        self,
+        scope: Scope,
+        view: CampaignView,
+        stored: StoredProposal,
+        checked: dict[GenerateProposal, str | None],
+    ) -> ProposalView:
+        """``checked``: a plan takes a while, and a long conversation proposes the same again."""
         change = stored.change
         content = _content(view, change.item_id) if change.kind == "refine_text" else None
         outdated = None
         if stored.state is ProposalState.OPEN:
-            try:
-                self._check(scope, view, change)
-            except (ConflictError, IncompleteBriefError) as exc:
-                outdated = str(exc)
+            if not isinstance(change, GenerateProposal):
+                outdated = self._outdated(scope, view, change)
+            elif change in checked:
+                outdated = checked[change]
+            else:
+                outdated = checked[change] = self._outdated(scope, view, change)
         return ProposalView(stored, outdated, content.title if content else None)
+
+    def _outdated(self, scope: Scope, view: CampaignView, change: Proposal) -> str | None:
+        try:
+            self._check(scope, view, change)
+        except (ConflictError, IncompleteBriefError) as exc:
+            return str(exc)
+        return None
 
     # ------------------------------------------------------------------ #
     # Asking
@@ -438,8 +459,15 @@ class AssistantService:
                     f"It was proposed for version {change.version} of the text. "
                     f"Version {content.newest} is the newest now."
                 )
-        elif self._planned(scope, view, change.name) != change:
-            raise ConflictError("The plan has changed since. Ask again to see what it writes now.")
+        else:
+            try:
+                planned = self._planned(scope, view, change.name)
+            except NotFoundError as exc:  # the campaign has another type by now
+                raise ConflictError(str(exc)) from None
+            if planned != change:
+                raise ConflictError(
+                    "The plan has changed since. Ask again to see what it writes now."
+                )
 
     def apply(self, scope: Scope, campaign_id: str, proposal_id: str, *, revision: int) -> None:
         """Carry out a proposal, as the user asks, in the way of a click by hand.

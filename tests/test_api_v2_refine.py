@@ -97,7 +97,7 @@ def test_options_over_http(client: TestClient, platform: Platform, email: str) -
         True,
     )
     assert len(offer["options"]) == 2 and offer["changes"] is None
-    assert offer["dropped"] == {"same": 0, "limit": 0, "banned": 0}
+    assert (offer["asked"], offer["dropped"]) == (2, {"same": 0, "limit": 0, "banned": 0})
 
     url = f"{email}/options/{offer['id']}"
     picked = _ask(client, f"{url}/pick", option=1)

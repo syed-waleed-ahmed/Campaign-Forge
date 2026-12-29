@@ -18,6 +18,13 @@ from .common import (
     framed_brand,
     framed_brief,
     make_spec,
+    product_rule,
+)
+
+#: The same for a picture, which can say it without a word.
+PICTURE_RULE = (
+    "A picture can promise too: no scene shows the product doing, withstanding or preventing "
+    "something that is not a given fact, such as a phone under water."
 )
 
 
@@ -54,5 +61,5 @@ class ArtDirectionAgent(StructuredAgent):
             "Task: propose 3-4 distinct visual concepts. Each image prompt must be a single "
             "line of at least 8 words covering subject, setting, style, lighting, colours and "
             "composition. Choose an aspect ratio suited to the channels (1:1, 4:5, 9:16 or 16:9)."
-            f"{style}"
+            f"{style} {product_rule('the brief and the core copy')} {PICTURE_RULE}"
         )

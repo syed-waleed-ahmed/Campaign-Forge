@@ -184,7 +184,7 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 ### Links, calendar and files
 
 - **`utm_content`** names the text and its version: `ads-2-v3` is the second ad in version 3. In an import, the same column connects a row with its text.
-- **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text.
+- **The CSV files** are UTF-8 with commas. A cell that a spreadsheet would run as a formula begins with `'`; take one away to get the text. A formula inside a cell, after a semicolon, a tab or a line break, has a `'` of its own.
 - **`emails.zip`** has an HTML and a text file for each email, and `emails.json` with subjects, days and links. The HTML names the language of the text if the brief does.
 - **`calendar.ics`** needs the first day of the campaign (`dates.start`). Without it the answer is 409.
 - Every file says who wrote the text: AI with the name of the model, or AI and a person who edited it. It also says whether the version is approved ([ADR-057](DECISIONS.md)).
@@ -241,7 +241,8 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4 | 503 with `Retry-After: 30` |
 | Custom workflows per key | (fixed) | 50 | 503 |
 | Imports per campaign | (fixed) | 50 | 503 |
-| Rows in one import | (fixed) | 20,000 | 422 |
+| Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
+| Different channels in one import | (fixed) | 1,000 | 422 |
 
 Limits live in process memory. They reset on restart and apply per process; the API is designed for a single node (ADR-009).
 
@@ -276,7 +277,7 @@ Every error has the same shape:
 
 Error messages are passed through the secret redactor before they leave the server.
 
-Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
+Every answer has an `X-Request-ID` header; an error has the same id in its body. The log lines of the request and of a run that it starts carry it too, so with the id you find what happened. The server makes the id and ignores one that a client sends.
 
 ## Notes
 

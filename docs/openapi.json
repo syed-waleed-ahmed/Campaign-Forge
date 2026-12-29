@@ -18687,7 +18687,7 @@
         },
         "type": "object",
         "title": "Dropped",
-        "description": "How many options code took out, by reason."
+        "description": "How many of the options that a model wrote were left out by code, by reason."
       },
       "DuplicateRequest": {
         "properties": {
@@ -20479,9 +20479,14 @@
             "title": "Language",
             "description": "The language tag of `options`. Null: the brief named none."
           },
+          "asked": {
+            "type": "integer",
+            "title": "Asked",
+            "description": "How many options the user asked for."
+          },
           "dropped": {
             "$ref": "#/components/schemas/Dropped",
-            "description": "How many options code left out, by reason."
+            "description": "How many options code left out, by reason. The model may write more than `asked`, so there can be enough `options` all the same."
           },
           "now": {
             "title": "Now",
@@ -20526,6 +20531,7 @@
           "instruction",
           "options",
           "language",
+          "asked",
           "dropped",
           "now",
           "changed",

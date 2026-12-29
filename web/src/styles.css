@@ -418,6 +418,16 @@ h2 .tag {
 .loading {
   color: var(--ink-soft);
 }
+/* In index.html: what to do when the app has not started after 5 seconds. */
+.late {
+  visibility: hidden;
+  animation: late 0s 5s forwards;
+}
+@keyframes late {
+  to {
+    visibility: visible;
+  }
+}
 .empty {
   display: grid;
   justify-items: start;

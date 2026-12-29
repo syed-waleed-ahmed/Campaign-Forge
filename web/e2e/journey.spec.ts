@@ -243,3 +243,23 @@ test("the whole path fits a phone and needs no mouse", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Summer launch" })).toBeVisible();
   await check(page);
 });
+
+test("a file that is missing after an update leads to a message and not to an empty page", async ({
+  page,
+  server,
+}) => {
+  // The page comes from before the update, so its script is not on the server any more.
+  await page.route("**/assets/*.js", (route) =>
+    route.continue({ url: `${server.url}/assets/index-old.js` }),
+  );
+  await page.goto("/login");
+  const message = page.getByRole("heading", { name: "The app has not started" });
+  await expect(page.getByText("Loading Campaign Forge...")).toBeVisible();
+  await expect(message).toBeHidden();
+  await expect(message).toBeVisible({ timeout: 10_000 });
+  await check(page);
+  await page.unroute("**/assets/*.js");
+  await page.reload();
+  await expect(page.getByLabel("API key")).toBeVisible();
+  await expect(message).toHaveCount(0);
+});

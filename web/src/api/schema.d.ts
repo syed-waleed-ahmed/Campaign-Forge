@@ -3387,7 +3387,7 @@ export interface components {
         };
         /**
          * Dropped
-         * @description How many options code took out, by reason.
+         * @description How many of the options that a model wrote were left out by code, by reason.
          */
         Dropped: {
             /**
@@ -4206,7 +4206,12 @@ export interface components {
              * @description The language tag of `options`. Null: the brief named none.
              */
             language: string | null;
-            /** @description How many options code left out, by reason. */
+            /**
+             * Asked
+             * @description How many options the user asked for.
+             */
+            asked: number;
+            /** @description How many options code left out, by reason. The model may write more than `asked`, so there can be enough `options` all the same. */
             dropped: components["schemas"]["Dropped"];
             /**
              * Now

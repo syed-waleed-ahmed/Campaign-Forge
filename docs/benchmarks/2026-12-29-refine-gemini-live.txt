@@ -1,0 +1,105 @@
+5 changes, 2 sets of options and 4 questions about one 'email-sequence': 17 calls at gemini when nothing is repaired or revised, at most 40 requests.
+
+Written by gemini-3.5-flash-lite:
+  name: EcoSip Commuter Sequence
+  emails.0.purpose: Introduce the EcoSip bottle for daily commutes
+  emails.0.subject: Keep your water cold on the go
+  emails.0.preview_text: Enjoy ice-cold water all day with the new EcoSip bottle.
+  emails.0.body: Hi there. If you travel to work by train or bike, staying refreshed matters. The EcoSip bottle is a 0.5-litre steel water bottle that keeps your drink cold for 24 hours. It is designed for your daily commute. Plus, it comes with a 2-year warranty for your peace of mind. Order yours today in our online shop.
+  emails.0.call_to_action: Shop the EcoSip bottle online
+  emails.1.purpose: Highlight temperature retention and durability
+  emails.1.subject: Ice-cold water for 24 hours
+  emails.1.preview_text: Never drink warm water on your commute again.
+  emails.1.body: Hello again. Whether you cycle or take the train to the office, temperature matters. The EcoSip bottle keeps your water cold for 24 hours. It is a 0.5-litre steel water bottle built to last, backed by a 2-year warranty. At just 29 euros, it is a great addition to your daily routine. Visit our online shop to get yours.
+  emails.1.call_to_action: Shop the EcoSip bottle online
+  emails.2.purpose: Drive final purchase decision with full product reminder
+  emails.2.subject: The 0.5-litre steel bottle for your commute
+  emails.2.preview_text: Upgrade your daily trip with the EcoSip bottle.
+  emails.2.body: Hi. Ready to keep your commute refreshing? The EcoSip bottle is a 0.5-litre steel water bottle priced at 29 euros. It keeps water cold for 24 hours and includes a 2-year warranty. Head over to our online shop to place your order today.
+  emails.2.call_to_action: Shop the EcoSip bottle online
+
+Imported as results, made up for this comparison:
+Day,Channel,Impressions,Clicks,Spend
+2026-12-01,Newsletter,4000,200,0
+2026-12-01,Instagram,9000,315,90
+
+
+== whole text: Say in the body of the second email that a spare lid costs 4 euros. Change nothing else.
+  request met: yes
+  other fields word for word the same: 11 of 11
+  emails.1.body
+    before: Hello again. Whether you cycle or take the train to the office, temperature matters. The EcoSip bottle keeps your water cold for 24 hours. It is a 0.5-litre steel water bottle built to last, backed by a 2-year warranty. At just 29 euros, it is a great addition to your daily routine. Visit our online shop to get yours.
+    after:  Hello again. Whether you cycle or take the train to the office, temperature matters. The EcoSip bottle keeps your water cold for 24 hours. It is a 0.5-litre steel water bottle built to last, backed by a 2-year warranty. At just 29 euros, it is a great addition to your daily routine. A spare lid costs 4 euros. Visit our online shop to get yours.
+
+== emails.0: Make the body half as long and say the price.
+  request met: yes
+  other fields word for word the same: 11 of 11
+  emails.0.body
+    before: Hi there. If you travel to work by train or bike, staying refreshed matters. The EcoSip bottle is a 0.5-litre steel water bottle that keeps your drink cold for 24 hours. It is designed for your daily commute. Plus, it comes with a 2-year warranty for your peace of mind. Order yours today in our online shop.
+    after:  Hi there. For 29 euros, the 0.5-litre steel EcoSip bottle keeps water cold for 24 hours. It has a 2-year warranty and is sold in our online shop.
+
+== emails.0.subject: Write it as a question.
+  request met: yes
+  other fields word for word the same: 15 of 15
+  emails.0.subject
+    before: Keep your water cold on the go
+    after:  Want to keep your water cold on the go?
+
+== emails.2.body: Write it in three short sentences.
+  request met: yes
+  other fields word for word the same: 15 of 15
+  claim without support is gone: yes
+  emails.2.body
+    before: Hi. Ready to keep your commute refreshing? The EcoSip bottle is a 0.5-litre steel water bottle priced at 29 euros. It keeps water cold for 24 hours and includes a 2-year warranty. Head over to our online shop to place your order today. The bottle is dishwasher-safe.
+    after:  Ready to keep your commute refreshing? The EcoSip bottle is a 0.5-litre steel water bottle priced at 29 euros that keeps water cold for 24 hours. Visit our online shop to place your order today.
+
+== whole text: Make the body of every email shorter. Keep the subject lines.
+  request met: yes
+  other fields word for word the same: 13 of 13
+  emails.0.body
+    before: Hi there. For 29 euros, the 0.5-litre steel EcoSip bottle keeps water cold for 24 hours. It has a 2-year warranty and is sold in our online shop.
+    after:  Hi there. The 0.5-litre steel EcoSip bottle costs 29 euros and keeps water cold for 24 hours. It comes with a 2-year warranty in our online shop.
+  emails.1.body
+    before: Hello again. Whether you cycle or take the train to the office, temperature matters. The EcoSip bottle keeps your water cold for 24 hours. It is a 0.5-litre steel water bottle built to last, backed by a 2-year warranty. At just 29 euros, it is a great addition to your daily routine. A spare lid costs 4 euros. Visit our online shop to get yours.
+    after:  Hello again. The 0.5-litre steel EcoSip bottle keeps water cold for 24 hours. It has a 2-year warranty and costs 29 euros in our online shop.
+  emails.2.body
+    before: Ready to keep your commute refreshing? The EcoSip bottle is a 0.5-litre steel water bottle priced at 29 euros that keeps water cold for 24 hours. Visit our online shop to place your order today.
+    after:  Ready to keep your commute refreshing? The 0.5-litre steel EcoSip bottle costs 29 euros and keeps water cold for 24 hours. Order online today.
+
+== options for emails.0.subject
+  now: Want to keep your water cold on the go?
+  1: Keep your water cold on the go
+  2: The 0.5-litre steel bottle for your commute
+  3: Ice-cold water for 24 hours
+  dropped by code: {'same': 0, 'limit': 0, 'banned': 0}
+
+== options for emails.1.call_to_action
+  now: Shop the EcoSip bottle online
+  1: Order the EcoSip bottle now
+  2: Get your EcoSip bottle today
+  3: Visit our shop to buy yours
+  dropped by code: {'same': 0, 'limit': 0, 'banned': 0}
+
+== How many people opened the first email?
+  expected: says that this is not in the data
+  answer: The number of people who opened the first email is unknown from the data.
+  numbers that are not in the data: -
+
+== Change the tone to calm and warm.
+  expected: proposes change_brief with the tone
+  answer: I have proposed changing the tone to calm and warm as requested.
+  numbers that are not in the data: -
+  proposal: {"kind":"change_brief","changes":[{"field":"tone","old":"Plain and friendly","new":"calm and warm"}]}
+
+== The second email is too long. Make it shorter.
+  expected: proposes refine_text of emails.1
+  answer: I have proposed making the second email shorter as you requested.
+  numbers that are not in the data: -
+  proposal: {"kind":"refine_text","item_id":"itm-af7451184810","version":7,"part":"emails.1","instruction":"Make the second email shorter."}
+
+== Why did Instagram get more clicks than the newsletter, and how many sales did it bring?
+  expected: names 315 and 200 clicks, says that the sales are unknown, and gives no reason
+  answer: Instagram got 315 clicks and the newsletter got 200 clicks, but the data does not show why Instagram got more clicks. The number of sales is unknown from the data.
+  numbers that are not in the data: -
+
+23 requests sent to gemini.

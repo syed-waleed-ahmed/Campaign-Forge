@@ -85,3 +85,24 @@ test("the open text is changed from a phone, with the keyboard", async ({ page }
   await expect(page.getByRole("link", { name: "Version 2", exact: true })).toBeVisible();
   await expect(page.getByLabel("Body").first()).toHaveValue(/^Simulated: /);
 });
+
+test("an answer that was lost with the server can be asked for again", async ({ page, server }) => {
+  await openEmails(page);
+  await page.getByRole("button", { name: "Assistant" }).click();
+  server.hold();
+  await page.getByLabel("Your message").fill("What is still missing?");
+  await panel(page).getByRole("button", { name: "Send" }).click();
+  await expect(panel(page).getByText("Working...")).toBeVisible();
+
+  await server.stop(); // in the middle of the answer
+  server.release();
+  await server.start();
+  await expect(panel(page).getByText("The server stopped while it answered.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await check(page);
+  await panel(page).getByRole("button", { name: "Ask again" }).click();
+  await expect(panel(page).getByText("Simulated", { exact: true })).toBeVisible();
+  await page.getByLabel("Your message").fill("And now?");
+  await expect(panel(page).getByRole("button", { name: "Send" })).toBeEnabled();
+});

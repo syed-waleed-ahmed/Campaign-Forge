@@ -60,6 +60,7 @@ from .common import (
     framed_brief,
     framed_sources,
     make_spec,
+    product_rule,
     source_notes,
     with_options,
 )
@@ -113,7 +114,8 @@ class LandingPageAgent(StructuredAgent):
             "3-5 FAQs, a CTA sentence and a button label of at most 30 characters. Proof of kind "
             "'testimonial' or 'statistic' must be a bracketed placeholder such as "
             "'[Customer quote to be supplied]'; use 'guarantee' or 'feature' only for facts the "
-            "brief states."
+            "brief states. "
+            f"{product_rule('the brief and the core copy')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -156,8 +158,8 @@ class ProductDescriptionAgent(StructuredAgent):
             f"{framed_brand(inputs)}{context(inputs, 'copy', 'positioning')}\n\n"
             "Task: write product-page copy: a title (max 150 characters), a short description "
             "(max 160), a long description (one or two paragraphs), 3-6 bullets (max 200 each), "
-            "an SEO title (max 60) and a meta description (max 160). State only facts the brief "
-            "gives."
+            "an SEO title (max 60) and a meta description (max 160). "
+            f"{product_rule('the brief')}"
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:
@@ -202,7 +204,8 @@ class RepurposerAgent(StructuredAgent):
             "Task: repurpose the source material above (your notes take priority over the core "
             f"copy) into 3-5 different formats from: {formats}. Keep every fact unchanged. In an "
             "x_thread, separate posts with a blank line and keep each under 280 characters. Set "
-            "'source' to a short description of what you repurposed."
+            "'source' to a short description of what you repurposed. "
+            f"{product_rule('the brief and the source material above')}"
         )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
