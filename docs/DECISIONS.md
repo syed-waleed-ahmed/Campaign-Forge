@@ -50,6 +50,8 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Accepted | 2026-11-11 |
 | 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Accepted | 2026-12-23 |
 | 039 | Items over a hard limit are left out when the repair fails (extends ADR-027) | Accepted | 2026-12-24 |
+| 040 | A revision starts from its draft, and the best version wins | Accepted | 2026-12-29 |
+| 046 | Gemini has default models: Flash-Lite, with another model as critic | Accepted | 2026-12-29 |
 
 ---
 
@@ -510,3 +512,16 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A revision costs more prompt tokens (at most 6,000 characters of draft).
   - The prompts changed, so `prompt_version` is 2 for these agents, and a run paused before the update runs their steps again.
   - Scores of email sequences from before this change are not comparable with later ones.
+
+## ADR-046 Gemini has default models: Flash-Lite, with another model as critic
+
+- **Context.** Groq's free limits fell to 100 requests per day and model, about four full campaigns. Gemini was supported, but the user had to name one model for every agent, and nothing accounted for its thinking tokens. On 2026-12-29 a new free project had 500 requests per day for each Flash-Lite model and 20 for each larger Flash model.
+- **Decision.**
+  - Writers and the report use `gemini-3.5-flash-lite`. The critic and the other checks use `gemini-3.1-flash-lite`, so no model reviews its own text and the load is spread over two daily quotas.
+  - The larger Flash models are not used by default: 20 requests a day are less than one campaign, and they were overloaded when tested. If a user pins one, the profile asks for its lowest thinking level.
+  - A fallback provider without a key is skipped with a warning. Before, its missing key replaced the rate-limit error, so the run failed instead of pausing.
+- **Consequences.**
+  - `CF_PROVIDER=gemini` needs only `GEMINI_API_KEY`. With `CF_FALLBACK_PROVIDERS=groq`, Groq takes over when a Gemini limit is reached.
+  - The public demo stays on Groq (ADR-019): Google's terms allow only paid services in an app offered to users in the EEA, Switzerland and the UK.
+  - Google's free models are sometimes overloaded (HTTP 503). In three live runs on 2026-12-29 a retry solved it each time, but one short request took 63 seconds. An overload does not start a fallback: that still needs a quota or rate limit (ADR-010).
+  - Model ids and limits change. `scripts/provider_smoke.py --live` asks every default model one short question.

@@ -306,6 +306,7 @@ class ProviderRouter:
                         override=AgentRoute(provider=name),
                         output_tokens=request.max_tokens,
                     )
+                    self.provider(name, fallback_route)  # refuses a missing key
                 except ConfigurationError as exc:
                     self._log.warning("Skipping fallback provider %r: %s", name, exc)
                     continue

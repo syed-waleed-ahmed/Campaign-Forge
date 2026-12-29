@@ -346,7 +346,7 @@ The full rationale for each choice is in [`docs/TECH_STACK.md`](docs/TECH_STACK.
 You need **no paid account, and no card**.
 
 1. **Groq (live runs).** Create a free account at [console.groq.com](https://console.groq.com/) and an API key. On the free tier, the default model allows 1,000 output tokens per request and per minute, and 200,000 tokens per day, as measured on 2026-11-10. Since then Groq has lowered its request limit to 100 requests per day and model, as read on 2026-12-22 ([`docs/FREE_TIER_POLICY.md`](docs/FREE_TIER_POLICY.md)). A recorded `full-campaign` run used 26,535-28,592 tokens.
-2. **Optional:** a free Tavily key for web search, and Gemini, Mistral or Cloudflare keys as extra providers or fallbacks, each with a model in `CF_PROVIDER_MODELS`.
+2. **Optional:** a free Tavily key for web search, and Gemini, Mistral or Cloudflare keys as extra providers or fallbacks. Mistral and Cloudflare need a model in `CF_PROVIDER_MODELS`.
 3. **No key at all?** Set `CF_PROVIDER=fake`, or use the web app's demo mode. Every agent is then answered by a deterministic offline responder, and the output is labeled SIMULATED.
 
 `CF_FREE_ONLY=true` is the default: a provider that is not free-tier eligible is refused, not silently used.
@@ -374,9 +374,9 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_PROVIDER` | inferred from `CF_BASE_URL` (Groq) | Global provider: `groq`, `gemini`, `mistral`, `cloudflare`, or `fake` (simulated) |
 | `CF_BASE_URL` | the provider's own address | Another OpenAI-compatible address, for example a proxy. An address of a different provider than `CF_PROVIDER` is refused, so a key never reaches another company. |
 | `CF_MODEL` | Groq's default per model class | Pin one model for every agent (turns off cap-aware routing) |
-| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"gemini": "<model-id>", "mistral": "<model-id>"}`. Only Groq and `fake` have a default model, so Gemini, Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. |
+| `CF_PROVIDER_MODELS` | `{}` | Model per provider (JSON), e.g. `{"mistral": "<model-id>"}`. Groq, Gemini and `fake` have default models, so only Mistral and Cloudflare need one here, as the global provider (or set `CF_MODEL`) or as a fallback. A model named here serves every agent of that provider. |
 | `CF_FREE_ONLY` | `true` | Refuse providers that are not free-tier eligible |
-| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try after a quota or rate-limit failure, in order |
+| `CF_FALLBACK_PROVIDERS` | (empty) | Providers to try after a quota or rate-limit failure, in order. One without a key is skipped. Gemini with Groq as backup: `CF_PROVIDER=gemini` and `CF_FALLBACK_PROVIDERS=groq` |
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
 | `CF_MAX_TOKENS`, `CF_TEMPERATURE` | `800`, `0.5` | Defaults for agents that do not set their own |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |

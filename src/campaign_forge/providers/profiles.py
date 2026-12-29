@@ -4,7 +4,7 @@ Free-tier facts change often, so they live here as data instead of being spread
 through the code. The values were verified on 2026-11-10; see
 ``docs/FREE_TIER_POLICY.md`` for the sources.
 
-Default model ids are set only where they are known to work (Groq).
+Default model ids are set only where they are known to work (Groq and Gemini).
 For the other vendors, configure a model with ``CF_PROVIDER_MODELS`` or a
 per-agent override. That is safer than shipping guessed model ids that may
 already be retired.
@@ -138,11 +138,28 @@ GEMINI = ProviderProfile(
     base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     api_key_field="gemini_api_key",
     api_key_env="GEMINI_API_KEY",
+    # Verified live on 2026-12-29: both answer in JSON, mostly within 2 seconds, with some
+    # HTTP 503 answers that a retry solved. The critic uses another model than the writers,
+    # so no model reviews its own text, and Google counts the free requests per model. The
+    # larger Flash models gave no answer that day, so nothing depends on them by default.
+    default_model="gemini-3.5-flash-lite",
+    model_aliases={
+        ModelClass.SMALL.value: "gemini-3.1-flash-lite",
+        ModelClass.STANDARD.value: "gemini-3.5-flash-lite",
+        ModelClass.STRONG.value: "gemini-3.5-flash-lite",
+    },
+    # Thinking cannot be switched off on Gemini 3, and Google counts it as output. The
+    # Flash-Lite models think least by default; 3.8 Flash refuses "minimal".
+    model_params={
+        "gemini-3.6-flash": {"reasoning_effort": "minimal"},
+        "gemini-3.8-flash": {"reasoning_effort": "low"},
+    },
     free_tier=True,
     data_use_notice=(
-        "On the free tier Google uses submitted content to improve its products, and "
-        "human reviewers may read it. Google offers only paid services to users in "
-        "the EEA, Switzerland and the UK."
+        "On the free tier Google uses submitted content to improve its products, and human "
+        "reviewers may read it. For users in the EEA, Switzerland and the UK the terms of "
+        "the paid services apply to their data instead, but an app offered to them may use "
+        "only paid services."
     ),
     docs_url="https://ai.google.dev/gemini-api/docs/pricing",
 )

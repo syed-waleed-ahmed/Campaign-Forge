@@ -2,7 +2,7 @@
 
 Campaign Forge must be fully usable without paid subscriptions, paid APIs or a credit card. This document has [the rules](#rules), which are stable, and the facts behind them, which change. Each fact carries its date and source.
 
-- **Last verified:** 2026-11-10; Groq's limits again on 2026-12-22.
+- **Last verified:** 2026-11-10; Groq's limits again on 2026-12-22; Gemini on 2026-12-29.
 - **Method:** official documentation, pricing and terms pages. Facts that could only be found in third-party sources, or that the official pages contradict, are marked **UNVERIFIED** and are never used as hard-coded limits.
 
 ## Rules
@@ -22,8 +22,9 @@ Campaign Forge must be fully usable without paid subscriptions, paid APIs or a c
 `FREE_ONLY=true` is the default. In this mode Campaign Forge:
 
 - only calls provider profiles marked `free_tier: true` in configuration;
-- only calls models on that profile's free-model allowlist;
-- refuses to start a run that would need a paid-only model, and explains why.
+- refuses any other provider before the first request, and explains why.
+
+It does not know which models of a free provider cost money. Without billing on the account, the provider refuses those itself.
 
 `FREE_ONLY` covers every entry point, including the 1.x commands `campaign-forge run` and `batch` (ADR-023). Only code that constructs the legacy `LLMClient` directly bypasses the router.
 
@@ -34,7 +35,7 @@ What it **cannot** do is see your provider account's billing status. If billing 
 | Provider | Free tier, no card | Free models | Free limits | Data use on the free tier | OpenAI-compatible endpoint |
 | --- | --- | --- | --- | --- | --- |
 | **Groq** | Yes (free plan) | **Verified live 2026-11-10:** `qwen/qwen3.8-27b` (default), `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `allam-2-7b`. `llama-3.1-8b-instant` is retired (HTTP 404). | **Verified live from response headers:** 8,000 tokens per minute and 1,000 requests per day, per model. **From a 429 message:** `qwen/qwen3.8-27b` also has 200,000 tokens per day. **Lowered since; read again 2026-12-22** in the console and Groq's rate-limit docs: 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day, per model. | **UNVERIFIED** | Yes, `https://api.groq.com/openai/v1`; JSON mode and `usage` verified live |
-| **Google Gemini** (AI Studio) | Yes; the free tier needs no linked billing account | "Limited access to certain models"; Flash-Lite models are listed as "Free of charge" | Per project, not per key; RPD resets at midnight Pacific time; Google says it does not guarantee its published limits. Forum reports of 20 RPD on some Flash models (**UNVERIFIED**). | Free-tier data **is used to improve Google products and may be read by human reviewers.** Only paid services may be offered to users in the **EEA, Switzerland and the UK**. | Yes, `https://generativelanguage.googleapis.com/v1beta/openai/`. `json_schema` behaviour reportedly varies by schema features and mode, so it must be tested per model. |
+| **Google Gemini** (AI Studio) | Yes; the free tier needs no linked billing account | **Verified live 2026-12-29:** `gemini-3.5-flash-lite` (default) and `gemini-3.1-flash-lite` (critic), with JSON mode. The pricing page also lists `gemini-3.8-flash` and `gemini-3.6-flash` as free of charge, but both were overloaded that day (HTTP 503 or no answer in 45 seconds). | **Read in the AI Studio console of a new free project, 2026-12-29**, per model: Flash-Lite 3.5 and 3.1 have 15 requests per minute, 250,000 input tokens per minute and 500 requests per day; Flash 3.8 and 3.6 have 5 requests per minute and 20 per day. Per project, not per key; the daily count resets at midnight Pacific time. | Free-tier data **is used to improve Google products and may be read by human reviewers.** For users in the EEA, Switzerland and the UK the data terms of the paid services apply instead, but an app offered to users there may use **only paid services**. | Yes, `https://generativelanguage.googleapis.com/v1beta/openai/`; `json_object` and `usage` verified live |
 | **Mistral** | Yes, the "Experiment" free plan. The pricing page separately mentions monthly free API credits (the two pages conflict). | Many API models; some (e.g. Devstral 2) have moved to paid | Per organisation: requests per second, tokens per minute and tokens per month; the free mode has the lowest limits | **Conflicting.** The help centre says data is used for training by default unless you opt out (Admin > Privacy). The API documentation says API data is not used for training. Treat it as "may be used" and opt out. | Yes (OpenAI-style chat completions) |
 | **Cloudflare Workers AI** | Yes, on the Workers Free plan | Many models; some are paid-only, and on the free plan those return HTTP 403 (internal error 5035) | **10,000 Neurons per day**, reset at 00:00 UTC. When exhausted: HTTP 429, "Account limited" (internal error 3036). | **UNVERIFIED** | Yes, `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` (`/chat/completions`, `/embeddings`) with a Cloudflare API token |
 
@@ -47,11 +48,12 @@ Sources:
 ### What follows for the design
 
 - **Groq is the default provider for the public live mode** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. Two of Google's own terms make Gemini unsuitable for an open public demo:
-  - visitor data could be used to improve Google products and read by human reviewers;
-  - free services may not be offered to users in the EEA, Switzerland or the UK.
+  - data of visitors outside the EEA, Switzerland and the UK could be used to improve Google products and read by human reviewers;
+  - an app offered to users in the EEA, Switzerland or the UK may use only paid services.
 
   Gemini stays a first-class, configurable provider for local use and for visitors' own keys.
-- **Model IDs are not hard-coded from this table.** Free model lists change often. Only Groq's profile has default models, checked against its live `/models` endpoint; for the other providers the user names a model in `CF_PROVIDER_MODELS`.
+- **Model IDs are not hard-coded from this table.** Free model lists change often. Only the profiles of Groq and Gemini have default models, checked with live requests; for the other providers the user names a model in `CF_PROVIDER_MODELS`.
+- **Gemini thinks before it answers.** Thinking cannot be switched off on Gemini 3 and counts as output, so a model that thinks a lot can use up an agent's 700 to 1,500 tokens before it writes. The defaults are the Flash-Lite models, which think least; for 3.8 and 3.6 Flash the profile asks for the lowest level each accepts (ADR-046).
 - **Groq output-token cap (verified live 2026-11-10).** `qwen/qwen3.8-27b` has an output-token limit of 1,000 per minute, enforced against each request's `max_tokens` before any output is produced. A larger request is rejected with "Request too large", so requests are clamped to 1,000 (ADR-030). In practice this allows about one call per minute, and a `full-campaign` run takes roughly 15 minutes on this tier. This limit does not appear in the `x-ratelimit-*` headers.
 - **Groq daily quota and the strong model (verified live 2026-11-10, ADR-032).**
   - **Daily quota.** `qwen/qwen3.8-27b` has a rolling 200,000-token daily quota. A day of development runs used it up, so a free-tier day supports only a handful of live full campaigns.

@@ -19,10 +19,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - One damaged run file hid the whole history: the app, the API and `runs list` stopped with an error. The list now leaves it out and names it, and `memory forget --runs` deletes it too.
 - A list of runs read every full record, which took about 3 seconds for 300 JSON files. It now reads small summaries: under 0.02 seconds after the first time. A SQLite run store gets the new column when it is opened.
 - A run was saved four times a second while it waited for a model. It is now saved only when something changed.
+- A fallback provider without a key turned a rate limit into a failed run. It is now skipped with a warning, and the run pauses.
 - A locked or damaged memory database could mark a finished run as failed. The run now stays completed, and the log says that it is not in the history.
 
 ### Added
 
+- Gemini works with only a key: `CF_PROVIDER=gemini` and `GEMINI_API_KEY`. The writers use `gemini-3.5-flash-lite` and the critic `gemini-3.1-flash-lite`, which had 500 free requests a day each on 2026-12-29 ([ADR-046](docs/DECISIONS.md)). Set `CF_FALLBACK_PROVIDERS=groq` to continue on Groq when a limit is reached.
 - `GET /api/v1/executions` takes `limit` and `offset`, and returns the number of runs in `X-Total-Count`.
 - Phrases that need proof before publishing, such as "guaranteed" or "eco-friendly", are named in the notes of every content step, in the critic's checks and in the campaign report. Until now only templates with a safety review had them. This costs no model call.
 

@@ -93,7 +93,7 @@ def test_precedence_override_then_agent_config_then_preference() -> None:
 def test_missing_model_for_non_global_provider_is_a_clear_error() -> None:
     router = ProviderRouter(_settings())
     with pytest.raises(ConfigurationError, match="CF_PROVIDER_MODELS"):
-        router.resolve("a", provider_preference="gemini")
+        router.resolve("a", provider_preference="cloudflare")
 
 
 def test_custom_global_endpoint_uses_cf_model() -> None:
@@ -163,8 +163,9 @@ def test_unresolvable_or_failing_fallbacks_reraise_original() -> None:
     failing_backup = FakeProvider(name="mistral", failures=[QuotaExhaustedError("also out")])
     settings = _settings(fallback_providers="gemini,mistral", provider_models={"mistral": "m"})
     router = ProviderRouter(settings, providers={"groq": primary, "mistral": failing_backup})
-    with pytest.raises(RateLimitedError):  # gemini has no model -> skipped; mistral fails
+    with pytest.raises(RateLimitedError):  # gemini has no key -> skipped; mistral fails
         router.complete("a", _request())
+    assert len(failing_backup.requests) == 1
 
 
 def test_auth_errors_do_not_trigger_fallback() -> None:

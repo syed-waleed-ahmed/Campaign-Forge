@@ -62,15 +62,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[{'ok' if health.ok else 'FAIL'}] {name} health: {health.detail}")
             if args.models and isinstance(provider, OpenAICompatibleProvider):
                 print(f"       models: {', '.join(provider.list_models()[:20])}")
-            response = provider.complete(
-                CompletionRequest.from_prompts(
-                    "Reply with exactly one word.", "Say OK.", model=route.model, max_tokens=5
+            # Every model that the profile would choose, as an agent asks: JSON, short limit.
+            models = {route.model: None}
+            if not settings.provider_models.get(name) and "model" not in settings.model_fields_set:
+                models |= dict.fromkeys(profile.model_aliases.values())
+            for model in models:
+                response = provider.complete(
+                    CompletionRequest.from_prompts(
+                        "Respond with a single valid JSON object and nothing else.",
+                        'Write a tagline for a steel water bottle: {"tagline": "..."}',
+                        model=model,
+                        max_tokens=300,
+                        json_mode=True,
+                    )
                 )
-            )
-            print(
-                f"[ok] {name}/{response.model}: {response.text!r} "
-                f"({response.usage.total_tokens} tokens, {response.latency_s:.2f}s)"
-            )
+                print(
+                    f"[ok] {name}/{response.model}: {response.text!r} "
+                    f"({response.usage.completion_tokens} output tokens of 300, "
+                    f"{response.usage.total_tokens} in all, {response.latency_s:.2f}s)"
+                )
         except CampaignForgeError as exc:
             failures += 1
             print(f"[FAIL] {name}: {type(exc).__name__}: {exc}")
