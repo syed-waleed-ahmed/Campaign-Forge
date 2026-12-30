@@ -40,6 +40,7 @@ from ..storage import (
     Database,
     DeliveryStore,
     LearningStore,
+    MemberStore,
     OptionStore,
     PerformanceStore,
     SessionStore,
@@ -60,6 +61,7 @@ from .launch import LaunchService
 from .learning import LearningService
 from .locks import RunLocks
 from .manage import CampaignManager
+from .members import MemberService
 from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
@@ -193,6 +195,7 @@ class Platform:
             simulated=lambda: self.simulated,
         )
         self.sessions = SessionService(SessionStore(self._database))
+        self.members = MemberService(MemberStore(self._database), self.sessions)
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
         self.strategy = StrategyService(self.campaigns, self.runs, store)

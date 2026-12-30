@@ -28,7 +28,9 @@ def log(
     campaign_id: str,
     entry: ActivityEntry,
 ) -> None:
-    """Add an entry in the caller's transaction."""
+    """Add an entry in the caller's transaction, with the name of the member who did it."""
+    if entry.by == "person":
+        entry = entry.model_copy(update={"person": scope.person})
     if entry.kind is ActivityKind.BRIEF_CHANGED:
         fields = tuple(f for f in entry.fields if f not in _just_changed(conn, scope, campaign_id))
         if not fields:
@@ -50,7 +52,8 @@ def log(
 
 
 def _just_changed(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> set[str]:
-    """The fields that the last entries, if they are recent, already name as changed."""
+    """The fields that the last entries of the same person, if they are recent, already name as
+    changed."""
     since = datetime.fromisoformat(now()) - SAME_CHANGE
     fields: set[str] = set()
     for row in conn.execute(
@@ -59,9 +62,13 @@ def _just_changed(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> s
         (*owner(scope), campaign_id),
     ):
         recent = datetime.fromisoformat(row["created_at"]) >= since
-        if row["kind"] != ActivityKind.BRIEF_CHANGED.value or not recent:
+        entry = json.loads(row["entry_json"])
+        same = row["kind"] == ActivityKind.BRIEF_CHANGED.value and (
+            entry.get("person") == scope.person
+        )
+        if not (same and recent):
             break
-        fields.update(json.loads(row["entry_json"]).get("fields", ()))
+        fields.update(entry.get("fields", ()))
     return fields
 
 

@@ -69,6 +69,7 @@ class TurnInfo(BaseModel):
 
     id: str
     question: str
+    asked_by: str | None = Field(description="The name of the member who asked, if it was one.")
     about: str | None = Field(description="The id of the content that was open.")
     state: TurnState
     answer: str

@@ -925,7 +925,7 @@ class CampaignService:
         item = self._store.item(scope, campaign_id, item_id)
         newest = self._store.version(scope, item)
         if newest.number != base:
-            raise stale_version(newest.number, base)
+            raise stale_version(newest, base)
         artifact = edited_artifact(newest.artifact, data)
         if artifact is not newest.artifact:
             self._store.add_version(
@@ -968,7 +968,7 @@ class CampaignService:
         newest = self._store.version(scope, item)
         source = self._store.version(scope, item, number)
         if newest.number != base:
-            raise stale_version(newest.number, base)
+            raise stale_version(newest, base)
         if source.artifact.data != newest.artifact.data:
             self._store.add_version(
                 scope,

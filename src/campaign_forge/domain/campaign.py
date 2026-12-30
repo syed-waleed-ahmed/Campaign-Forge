@@ -257,3 +257,6 @@ class ContentVersion(BaseModel):
     restored_from: int | None = None
     note: str = Field(default="", max_length=500)
     created_at: datetime
+    #: The name of the member who edited, restored or picked it. Empty if a run made it, and
+    #: for the user of the computer and an API key.
+    saved_by: str | None = None

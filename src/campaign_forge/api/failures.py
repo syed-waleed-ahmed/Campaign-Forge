@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 
 from fastapi import FastAPI, Request, status
@@ -21,9 +22,12 @@ from ..exceptions import (
     ProviderNotAllowedError,
     RunStateError,
     RunStoreError,
+    SignInError,
     StorageError,
+    TooManyAttemptsError,
     UnclearDatesFileError,
     UnreadableFileError,
+    WeakPasswordError,
     WorkflowValidationError,
 )
 from ..logging_config import get_logger
@@ -55,6 +59,12 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
     if isinstance(exc, InvalidAddressError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
+    if isinstance(exc, WeakPasswordError):
+        return status.HTTP_422_UNPROCESSABLE_CONTENT, "weak_password"
+    if isinstance(exc, SignInError):
+        return status.HTTP_403_FORBIDDEN, "wrong_password"
+    if isinstance(exc, TooManyAttemptsError):
+        return status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
@@ -104,6 +114,8 @@ def add_error_handlers(app: FastAPI, render: Render) -> None:
         if isinstance(exc, UnclearDatesFileError):
             details = [exc.example]
         headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
+        if isinstance(exc, TooManyAttemptsError):
+            headers = {"Retry-After": str(math.ceil(exc.retry_after))}
         return render(ApiError(code, kind, str(exc), details=details, headers=headers))
 
     @app.exception_handler(RequestValidationError)

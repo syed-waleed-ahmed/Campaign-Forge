@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api import web as web_module
 from campaign_forge.api.__main__ import serve_local
+from campaign_forge.api.permissions import ENDPOINTS, OPEN
 from campaign_forge.cli import main as cli_main
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
@@ -306,6 +307,8 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
+        if ENDPOINTS[f"{method} {path}"] is OPEN:
+            continue
         url = re.sub(r"\{\w+\}", "1", path)
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 

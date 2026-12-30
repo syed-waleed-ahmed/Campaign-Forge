@@ -14,14 +14,16 @@ from .migrations import MIGRATIONS
 
 #: Who is signed in is nothing to keep: a restored session could be one that was ended.
 _LEFT_OUT = ("browser_sessions",)
+#: Passwords and links stay on this computer. Members keep their role, and need a new link.
+_FORGET_PASSWORDS = "UPDATE members SET password_hash = NULL, link_hash = NULL"
 
 
 def snapshot(source: Path, target: Path, clean: Callable[[str], str]) -> None:
     """Copy the database as it is at one moment, while other programs go on using it.
 
     ``clean`` gets every stored text, and what it returns goes into the copy. The copy has no
-    browser sessions, and it is written without the space of deleted rows, which still has
-    their text.
+    browser sessions and no passwords, and it is written without the space of deleted rows,
+    which still has their text.
     """
     with (
         database_errors(),
@@ -34,6 +36,8 @@ def snapshot(source: Path, target: Path, clean: Callable[[str], str]) -> None:
         for table in _LEFT_OUT:
             if has_table(copy, table):
                 copy.execute(f"DELETE FROM {table}")
+        if has_table(copy, "members"):
+            copy.execute(_FORGET_PASSWORDS)
         _clean_texts(copy, clean)
         copy.execute("COMMIT")
         copy.execute("VACUUM")

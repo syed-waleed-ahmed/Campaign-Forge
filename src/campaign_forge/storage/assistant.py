@@ -59,7 +59,8 @@ class AssistantStore:
             conn.execute(
                 "INSERT INTO assistant_turns (id, org_id, user_id, campaign_id, number, run_id, "
                 "question, about, state, answer, refused_json, unknown_json, summary, simulated, "
-                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', '[]', '', 0, ?)",
+                "created_at, asked_by) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '[]', '[]', '', 0, ?, ?)",
                 (
                     f"trn-{uuid.uuid4().hex[:12]}",
                     *_owner(scope),
@@ -70,6 +71,7 @@ class AssistantStore:
                     about,
                     TurnState.WORKING.value,
                     now(),
+                    scope.person,
                 ),
             )
 
@@ -268,6 +270,7 @@ def _turn(row: sqlite3.Row) -> AssistantTurn:
         number=row["number"],
         run_id=row["run_id"],
         question=row["question"],
+        asked_by=row["asked_by"],
         about=row["about"],
         state=TurnState(row["state"]),
         answer=row["answer"],

@@ -704,9 +704,10 @@ class CampaignStore:
                 ).fetchone()
                 if known is not None:
                     return _version(known)
-            newest = self._newest(conn, scope, item.id).number
+            last = self._newest(conn, scope, item.id)
+            newest = last.number
             if newest != base:
-                raise stale_version(newest, base)
+                raise stale_version(last, base)
             self._insert_version(
                 conn,
                 scope,
@@ -719,6 +720,7 @@ class CampaignStore:
                 output_id=output.id if output is not None else None,
                 restored_from=source.number if origin is VersionOrigin.RESTORED else None,
                 note=note,
+                saved_by=scope.person if by == "person" else None,
             )
             conn.execute(
                 "UPDATE campaigns SET updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
@@ -770,6 +772,7 @@ class CampaignStore:
         note: str = "",
         verdict: CriticVerdict | None = None,
         request_key: str | None = None,
+        saved_by: str | None = None,
     ) -> None:
         (last,) = conn.execute(
             "SELECT coalesce(max(number), 0) FROM content_versions "
@@ -781,8 +784,8 @@ class CampaignStore:
         conn.execute(
             "INSERT INTO content_versions (item_id, number, org_id, user_id, artifact_json, "
             "origin, brief_digest, run_id, output_id, simulated, restored_from, note, created_at, "
-            "critic, critic_passed, request_key) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "critic, critic_passed, request_key, saved_by) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 item_id,
                 last + 1,
@@ -799,6 +802,7 @@ class CampaignStore:
                 verdict.critic if verdict else None,
                 int(verdict.passed) if verdict else None,
                 request_key,
+                saved_by,
             ),
         )
 
@@ -896,9 +900,11 @@ def _new_campaign_id() -> str:
     return f"cmp-{uuid.uuid4().hex[:12]}"
 
 
-def stale_version(newest: int, base: int) -> ConflictError:
+def stale_version(newest: ContentVersion, base: int) -> ConflictError:
+    by = f" by {newest.saved_by}" if newest.saved_by else ""
     return ConflictError(
-        f"Version {newest} was saved after you opened version {base}. Your text was not saved."
+        f"Version {newest.number} was saved{by} after you opened version {base}. "
+        "Your text was not saved."
     )
 
 
@@ -978,4 +984,5 @@ def _version(row: sqlite3.Row) -> ContentVersion:
         restored_from=row["restored_from"],
         note=row["note"],
         created_at=row["created_at"],
+        saved_by=row["saved_by"],
     )

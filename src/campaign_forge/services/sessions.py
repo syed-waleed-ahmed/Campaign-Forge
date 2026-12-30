@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from ..domain.members import Member
 from ..domain.scope import Scope
 from ..storage import SessionStore
 from ..storage.sessions import StoredSession
@@ -19,6 +20,8 @@ SESSION_LIFETIME = timedelta(days=7)
 class BrowserSession:
     scope: Scope
     expires_at: datetime
+    #: ``None`` for the user of the computer and for an API key.
+    member: Member | None = None
 
 
 def _utc_now() -> datetime:
@@ -40,6 +43,17 @@ class SessionService:
         self._store.add(token, scope, created_at=start, expires_at=session.expires_at)
         return token, session
 
+    def open_for(self, member: Member, password_hash: str) -> tuple[str, BrowserSession] | None:
+        """The same for a member whose password was just compared with ``password_hash``.
+        ``None``: the password was changed since, or the member was removed."""
+        token = secrets.token_urlsafe(32)
+        start = self._clock()
+        session = BrowserSession(member.scope, start + SESSION_LIFETIME, member)
+        opened = self._store.add_for_member(
+            token, member, password_hash, created_at=start, expires_at=session.expires_at
+        )
+        return (token, session) if opened else None
+
     def find(self, token: str) -> BrowserSession | None:
         found = self._store.find(token, at=self._clock())
         return None if found is None else BrowserSession(*found)
@@ -47,13 +61,18 @@ class SessionService:
     def close(self, token: str) -> None:
         self._store.delete(token)
 
-    def open_sessions(self, scope: Scope, token: str | None = None) -> list[StoredSession]:
-        """The open sessions of ``scope``, newest first; the one of ``token`` is ``current``."""
-        return self._store.open_sessions(scope, at=self._clock(), token=token)
+    def open_sessions(
+        self, scope: Scope, token: str | None = None, *, member: Member | None = None
+    ) -> list[StoredSession]:
+        """The open sessions of a member, or of the user or the key that ``scope`` belongs to.
+        Newest first; the one of ``token`` is ``current``."""
+        return self._store.open_sessions(
+            scope, at=self._clock(), token=token, member_id=member.id if member else None
+        )
 
-    def close_all(self, scope: Scope) -> int:
-        """Sign out every browser of ``scope``. Returns how many sessions there were."""
-        return self._store.delete_all(scope)
+    def close_all(self, scope: Scope, *, member: Member | None = None) -> int:
+        """Sign out the browsers of :meth:`open_sessions`. Returns how many there were."""
+        return self._store.delete_all(scope, member.id if member else None)
 
 
 class LoginLinks:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 ScopeId = Annotated[
     str,
@@ -17,12 +17,25 @@ class Scope(BaseModel):
 
     Repositories require a scope on every call, so there is no code path that
     can read across tenants by accident.
+
+    The data of one scope is a workspace, and several members can share it (ADR-073).
+    ``person`` is then the name of the one who acts, for the log. It says nothing about whose
+    data it is: two scopes that differ only in it are equal, and no stored run has it.
     """
 
     model_config = ConfigDict(frozen=True)
 
     org_id: ScopeId
     user_id: ScopeId
+    person: str | None = Field(default=None, exclude=True)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Scope):
+            return NotImplemented
+        return (self.org_id, self.user_id) == (other.org_id, other.user_id)
+
+    def __hash__(self) -> int:
+        return hash((self.org_id, self.user_id))
 
     @classmethod
     def local(cls) -> Scope:

@@ -355,4 +355,31 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        11,
+        "members of a workspace, and who did what",
+        (
+            # org_id and user_id say whose data the member works on. password_hash is NULL until
+            # the person has chosen one. Of a link there is only the hash of its token.
+            """CREATE TABLE members (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                role TEXT NOT NULL,
+                password_hash TEXT,
+                link_hash TEXT UNIQUE,
+                link_expires_at TEXT,
+                created_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX members_by_workspace ON members (org_id, user_id)",
+            # NULL for the user of the computer and for an API key.
+            "ALTER TABLE browser_sessions ADD COLUMN member_id TEXT",
+            # The name at that time. NULL if it was no member, and from before this change.
+            "ALTER TABLE approvals ADD COLUMN approved_by TEXT",
+            "ALTER TABLE content_versions ADD COLUMN saved_by TEXT",
+            "ALTER TABLE assistant_turns ADD COLUMN asked_by TEXT",
+        ),
+    ),
 )

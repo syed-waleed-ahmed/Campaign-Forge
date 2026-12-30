@@ -17,7 +17,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from campaign_forge.cli import main as cli_main
-from campaign_forge.domain import Scope
+from campaign_forge.domain import Role, Scope
 from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.facts import FactDraft, FactKind
@@ -164,6 +164,9 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
     for scope in (mine, theirs):
         platform.save_workflow(scope, WorkflowDefinition.model_validate(_custom()))
         platform.sessions.open(scope)
+        platform.members.invite(
+            scope, name="Ada", email=f"{scope.user_id}@example.com", role=Role.OWNER
+        )
         brief = BriefDraft.model_validate(BRIEF)
         campaign = platform.campaigns.create(scope, name="Summer", workflow="ad-pack", brief=brief)
         platform.campaigns.generate(scope, campaign.id, revision=1)

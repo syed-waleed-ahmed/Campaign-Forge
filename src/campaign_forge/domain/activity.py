@@ -23,6 +23,8 @@ class Approval(BaseModel):
     version: int = Field(ge=1)
     brief_digest: str
     approved_at: datetime
+    #: The name of the member. Empty for the user of the computer and for an API key.
+    approved_by: str | None = None
 
 
 class AcceptedNote(BaseModel):
@@ -78,6 +80,9 @@ class ActivityEntry(BaseModel):
     kind: ActivityKind
     #: ``program``: it happened by itself, such as the end of a run.
     by: Literal["person", "program"] = "person"
+    #: The name of the member who did it. Empty for the program, and where nobody has a name:
+    #: the user of the computer, and an API key.
+    person: str | None = None
     item_id: str | None = None
     version: int | None = None
     run_id: str | None = None

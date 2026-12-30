@@ -1917,6 +1917,7 @@
           "session"
         ],
         "summary": "Get Session",
+        "description": "Who you are here, and what you may do.",
         "operationId": "get_session_api_v2_session_get",
         "responses": {
           "200": {
@@ -1950,7 +1951,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2034,7 +2035,7 @@
           "session"
         ],
         "summary": "Sign In",
-        "description": "Open a browser session for the API key in `X-API-Key`.\n\nThe answer sets an HttpOnly cookie that works for `/api/v2` only. Requests that\nchange something also need the header `X-CF-Client` when they use the cookie.",
+        "description": "Open a browser session for the API key in `X-API-Key`.\n\nThe answer sets an HttpOnly cookie that works for `/api/v2` only. Requests that\nchange something also need the header `X-CF-Client` when they use the cookie.\nA member of a workspace signs in at `POST /sign-in` instead.",
         "operationId": "sign_in_api_v2_session_post",
         "responses": {
           "200": {
@@ -2068,7 +2069,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2179,7 +2180,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2259,6 +2260,1250 @@
         ]
       }
     },
+    "/api/v2/sign-in": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Get Sign In Options",
+        "description": "How somebody can sign in here. Needs no sign-in, like the other `/sign-in` paths.",
+        "operationId": "get_sign_in_options_api_v2_sign_in_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Sign In With Password",
+        "description": "Open a browser session for a member of a workspace. Needs the header `X-CF-Client`.\n\n403 `wrong_password` if the two do not belong together; it does not say if the address\nexists. 429 after 10 attempts for one address in 15 minutes.",
+        "operationId": "sign_in_with_password_api_v2_sign_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/sign-in/link": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Read Link",
+        "description": "Whom an invitation or a link for a new password is for. It does not use the link.",
+        "operationId": "read_link_api_v2_sign_in_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/campaign_forge__api__v2__members__LinkInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/sign-in/link/password": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Choose Password",
+        "description": "Choose a password with a link, and sign in. The link works once.\n\nEvery other session of this person ends.",
+        "operationId": "choose_password_api_v2_sign_in_link_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/session/password": {
+      "put": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Change Password",
+        "description": "Change your own password. Every session of yours ends, and this browser gets a new\none.",
+        "operationId": "change_password_api_v2_session_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/members": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "List Members",
+        "description": "The members of your workspace, the first one first. For owners.",
+        "operationId": "list_members_api_v2_members_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Members Api V2 Members Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Invite",
+        "description": "Add a member. The answer has a link that works once and for three days. The app sends\nno email: pass it on yourself.",
+        "operationId": "invite_api_v2_members_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberLinkInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/members/{member_id}": {
+      "patch": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Change Role",
+        "description": "Give a member another role. It counts at once, also in pages that are open. 409 for\nthe last owner who can sign in.",
+        "operationId": "change_role_api_v2_members__member_id__patch",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Remove",
+        "description": "Remove a member, who is signed out at once. The history keeps the name. 409 for the\nlast owner who can sign in.",
+        "operationId": "remove_api_v2_members__member_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/members/{member_id}/link": {
+      "post": {
+        "tags": [
+          "members"
+        ],
+        "summary": "Make Link",
+        "description": "A new link for a member: the invitation has expired, or the password was forgotten.\nThe link before stops working. The password works until the link is used.",
+        "operationId": "make_link_api_v2_members__member_id__link_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberLinkInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/campaign-types": {
       "get": {
         "tags": [
@@ -2303,7 +3548,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2540,7 +3785,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2668,7 +3913,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2799,7 +4044,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -2938,7 +4183,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3060,7 +4305,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3222,7 +4467,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3363,7 +4608,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3494,7 +4739,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3625,7 +4870,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3767,7 +5012,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -3925,7 +5170,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4069,7 +5314,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4217,7 +5462,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4367,7 +5612,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4526,7 +5771,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4686,7 +5931,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4798,7 +6043,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -4937,7 +6182,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5076,7 +6321,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5226,7 +6471,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5376,7 +6621,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5526,7 +6771,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5676,7 +6921,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5826,7 +7071,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -5975,7 +7220,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6125,7 +7370,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6273,7 +7518,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6404,7 +7649,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6545,7 +7790,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6707,7 +7952,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6819,7 +8064,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6958,7 +8203,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7097,7 +8342,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7237,7 +8482,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7385,7 +8630,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7535,7 +8780,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7694,7 +8939,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7836,7 +9081,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -7967,7 +9212,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8089,7 +9334,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8230,7 +9475,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8361,7 +9606,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8492,7 +9737,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8642,7 +9887,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8775,7 +10020,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -8906,7 +10151,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9022,7 +10267,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9171,7 +10416,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9302,7 +10547,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9433,7 +10678,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9564,7 +10809,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9680,7 +10925,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9808,7 +11053,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -9946,7 +11191,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10085,7 +11330,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10207,7 +11452,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10338,7 +11583,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10454,7 +11699,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10582,7 +11827,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10720,7 +11965,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10859,7 +12104,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -10981,7 +12226,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11103,7 +12348,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11242,7 +12487,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11373,7 +12618,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11502,7 +12747,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11633,7 +12878,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11795,7 +13040,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -11970,7 +13215,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12110,7 +13355,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12272,7 +13517,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12421,7 +13666,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12602,7 +13847,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12733,7 +13978,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -12874,7 +14119,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13005,7 +14250,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13147,7 +14392,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13327,7 +14572,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13458,7 +14703,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13598,7 +14843,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13748,7 +14993,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -13898,7 +15143,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14029,7 +15274,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14160,7 +15405,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14291,7 +15536,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14422,7 +15667,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14534,7 +15779,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14620,7 +15865,7 @@
           "session"
         ],
         "summary": "List Sessions",
-        "description": "The browsers that are signed in with your key, or on this computer. Newest first.",
+        "description": "The browsers that are signed in as you: with your password, with your key, or on this\ncomputer. Newest first.",
         "operationId": "list_sessions_api_v2_sessions_get",
         "responses": {
           "200": {
@@ -14658,7 +15903,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14769,7 +16014,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -14889,7 +16134,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -15047,7 +16292,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -15229,7 +16474,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -15360,7 +16605,7 @@
             }
           },
           "403": {
-            "description": "A change with the session cookie needs the X-CF-Client header",
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -15490,6 +16735,17 @@
             ],
             "title": "By",
             "default": "person"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
           },
           "item_id": {
             "anyOf": [
@@ -18529,6 +19785,18 @@
             ],
             "title": "Approved At"
           },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The name of the member, if it was one."
+          },
           "version": {
             "$ref": "#/components/schemas/VersionInfo"
           },
@@ -18602,6 +19870,7 @@
           "outdated_by",
           "review",
           "approved_at",
+          "approved_by",
           "version",
           "data",
           "html",
@@ -20126,6 +21395,33 @@
         ],
         "title": "Health"
       },
+      "InviteRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "description": "The history shows it."
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email",
+            "description": "To sign in with. Nothing is sent there."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "role"
+        ],
+        "title": "InviteRequest"
+      },
       "JudgedRuleInfo": {
         "properties": {
           "kind": {
@@ -20489,73 +21785,21 @@
         "title": "LimitsInfo",
         "description": "What the server accepts, read from the contract of the text."
       },
-      "LinkInfo": {
+      "LinkRequest": {
         "properties": {
-          "tag": {
+          "token": {
             "type": "string",
-            "title": "Tag",
-            "description": "`utm_content` of its link, such as `ads-2-v1`."
-          },
-          "content_id": {
-            "type": "string",
-            "title": "Content Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title",
-            "description": "The text it is in."
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "number": {
-            "type": "integer",
-            "title": "Number",
-            "description": "Its place in the text, from 1."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "ad",
-              "post",
-              "email"
-            ],
-            "title": "Kind"
-          },
-          "channel": {
-            "type": "string",
-            "title": "Channel"
-          },
-          "format": {
-            "type": "string",
-            "title": "Format",
-            "description": "What it is in its channel, such as a reel."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Its first words."
-          },
-          "url": {
-            "type": "string",
-            "title": "Url"
+            "maxLength": 200,
+            "title": "Token",
+            "description": "What stands behind `#token=` in the link."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "tag",
-          "content_id",
-          "title",
-          "version",
-          "number",
-          "kind",
-          "channel",
-          "format",
-          "label",
-          "url"
+          "token"
         ],
-        "title": "LinkInfo"
+        "title": "LinkRequest"
       },
       "LinksInfo": {
         "properties": {
@@ -20565,7 +21809,7 @@
           },
           "links": {
             "items": {
-              "$ref": "#/components/schemas/LinkInfo"
+              "$ref": "#/components/schemas/campaign_forge__api__v2__publishing__LinkInfo"
             },
             "type": "array",
             "title": "Links",
@@ -20601,6 +21845,82 @@
           "env_file"
         ],
         "title": "LocationInfo"
+      },
+      "MemberInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "joined": {
+            "type": "boolean",
+            "title": "Joined",
+            "description": "Has chosen a password, so can sign in."
+          },
+          "link_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Expires At",
+            "description": "Until when an unused link works."
+          },
+          "you": {
+            "type": "boolean",
+            "title": "You"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "joined",
+          "link_expires_at",
+          "you"
+        ],
+        "title": "MemberInfo"
+      },
+      "MemberLinkInfo": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberInfo"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Put it behind `/join#token=` at the address of this server, and give the link to this person only. It is not shown again."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "member",
+          "token",
+          "expires_at"
+        ],
+        "title": "MemberLinkInfo"
       },
       "MetricsInfo": {
         "properties": {
@@ -21117,6 +22437,50 @@
         ],
         "title": "OptionsRequest"
       },
+      "PasswordChange": {
+        "properties": {
+          "current": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Current"
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "New"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current",
+          "new"
+        ],
+        "title": "PasswordChange"
+      },
+      "PasswordRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Token",
+            "description": "What stands behind `#token=` in the link."
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Password",
+            "description": "The new one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "PasswordRequest"
+      },
       "PerformanceImport": {
         "properties": {
           "id": {
@@ -21179,6 +22543,19 @@
         ],
         "title": "PerformanceImport",
         "description": "One imported file. Its rows cannot be changed; the import can only be deleted."
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "read",
+          "edit",
+          "approve",
+          "send",
+          "delete",
+          "members"
+        ],
+        "title": "Permission",
+        "description": "What an endpoint can ask for."
       },
       "Persona": {
         "properties": {
@@ -22171,6 +23548,30 @@
         ],
         "title": "ReviewStatus",
         "description": "Whether the newest version of a text may be published."
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "viewer",
+          "editor",
+          "approver",
+          "owner"
+        ],
+        "title": "Role",
+        "description": "Each role can do what the one before it can."
+      },
+      "RoleRequest": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "RoleRequest"
       },
       "RulePlaceInfo": {
         "properties": {
@@ -23287,9 +24688,46 @@
             "type": "string",
             "enum": [
               "local",
-              "api_key"
+              "api_key",
+              "member"
             ],
             "title": "User"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of a member."
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a member."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What you may do. `approve`: also release a waiting step and set a campaign live. `delete`: a campaign for good. `members`: manage them."
+          },
+          "has_members": {
+            "type": "boolean",
+            "title": "Has Members",
+            "description": "The workspace has members, so names can be seen."
           },
           "expires_at": {
             "anyOf": [
@@ -23321,6 +24759,10 @@
         "type": "object",
         "required": [
           "user",
+          "name",
+          "role",
+          "permissions",
+          "has_members",
           "expires_at",
           "provider",
           "simulated",
@@ -23473,6 +24915,41 @@
           "share"
         ],
         "title": "SideInfo"
+      },
+      "SignInOptions": {
+        "properties": {
+          "password": {
+            "type": "boolean",
+            "title": "Password",
+            "description": "Somebody can sign in here with a password."
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "SignInOptions"
+      },
+      "SignInRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SignInRequest"
       },
       "SkippedInfo": {
         "properties": {
@@ -24526,6 +26003,18 @@
             "type": "string",
             "title": "Question"
           },
+          "asked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By",
+            "description": "The name of the member who asked, if it was one."
+          },
           "about": {
             "anyOf": [
               {
@@ -24617,6 +26106,7 @@
         "required": [
           "id",
           "question",
+          "asked_by",
           "about",
           "state",
           "answer",
@@ -24719,6 +26209,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By",
+            "description": "The name of the member who saved it. Empty if a run made it."
           }
         },
         "type": "object",
@@ -24729,7 +26231,8 @@
           "note",
           "simulated",
           "model",
-          "created_at"
+          "created_at",
+          "saved_by"
         ],
         "title": "VersionInfo"
       },
@@ -25139,6 +26642,112 @@
           "version"
         ],
         "title": "ApproveRequest"
+      },
+      "campaign_forge__api__v2__members__LinkInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "joined": {
+            "type": "boolean",
+            "title": "Joined",
+            "description": "True: the link is for a new password, not an invitation."
+          },
+          "min_password": {
+            "type": "integer",
+            "title": "Min Password"
+          },
+          "max_password": {
+            "type": "integer",
+            "title": "Max Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "role",
+          "joined",
+          "min_password",
+          "max_password"
+        ],
+        "title": "LinkInfo"
+      },
+      "campaign_forge__api__v2__publishing__LinkInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "`utm_content` of its link, such as `ads-2-v1`."
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The text it is in."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its place in the text, from 1."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "post",
+              "email"
+            ],
+            "title": "Kind"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "What it is in its channel, such as a reel."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Its first words."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "content_id",
+          "title",
+          "version",
+          "number",
+          "kind",
+          "channel",
+          "format",
+          "label",
+          "url"
+        ],
+        "title": "LinkInfo"
       },
       "campaign_forge__api__v2__runs__ApproveRequest": {
         "properties": {

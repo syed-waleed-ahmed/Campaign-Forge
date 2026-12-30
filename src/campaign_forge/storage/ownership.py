@@ -35,6 +35,7 @@ TENANT_TABLES: tuple[str, ...] = (
     "campaigns",
     "audiences",
     "browser_sessions",
+    "members",
     "custom_workflows",
     "answered_suggestions",
 )

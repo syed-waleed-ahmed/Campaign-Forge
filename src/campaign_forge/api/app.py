@@ -10,7 +10,9 @@ docs/openapi.json.
   The key is checked before the body is read, and a client that sends ten wrong keys in
   a minute has to wait (:mod:`~campaign_forge.api.gate`).
 * **Tenancy.** Each key is its own scope, so clients never see each other's runs
-  or workflows.
+  or workflows. The members of a workspace share one (ADR-073).
+* **Permissions.** What a request may do is decided in one table for all endpoints
+  (:mod:`~campaign_forge.api.permissions`).
 * **Limits.** The size of a body, requests per minute and run starts per minute per key,
   plus a cap on background runs executing at once. A limited request gets 429 (503 when the
   server is at capacity) with ``Retry-After``.
@@ -26,7 +28,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from .. import __version__
 from ..config import Settings
@@ -39,6 +41,7 @@ from .failures import add_error_handlers, renderer
 from .gate import RequestGate, check_keys, scope_for
 from .headers import SecurityHeaders
 from .models import Health
+from .permissions import check_permission
 from .request_log import RequestIds, configure_server_logs
 from .v1 import create_v1_router
 from .v2 import create_router
@@ -73,7 +76,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not scopes and links is None:
+        if not scopes and links is None and not platform.members.exist():
             _log.warning("CF_API_KEYS is not set: every /api/v1 endpoint will answer 401.")
         platform.webhooks.start()
         yield
@@ -89,6 +92,7 @@ def create_app(
             "and also accepts the session cookie of the web app."
         ),
         lifespan=lifespan,
+        dependencies=[Depends(check_permission)],  # of every route, whoever adds it
         docs_url=None,  # add_docs
         redoc_url=None,
     )
