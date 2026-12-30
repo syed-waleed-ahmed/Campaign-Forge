@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source. The page says beforehand how much of a long source is read. After a change, the plan repeats only the steps that depend on it ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
+- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source. The page says beforehand how much of a long source is read. After a change of a source, a new run repeats every step of today's campaign types, because each one reads the sources or is built on a step that does ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
 - The strategy in the API says in `outdated_by` what has changed since, for the findings and for the plan.
 
 ### Changed

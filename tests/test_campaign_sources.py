@@ -5,16 +5,23 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
+from campaign_forge.core import AgentRegistry, InputSpec
 from campaign_forge.domain import Basis
 from campaign_forge.domain.activity import ActivityKind
-from campaign_forge.domain.campaign import VersionOrigin, changed_settings
+from campaign_forge.domain.campaign import Campaign, VersionOrigin, changed_settings
 from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS, SourceDraft
-from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES, SourceBundle, shares
+from campaign_forge.domain.sources import (
+    MAX_SOURCE_CHARS,
+    MAX_SOURCES,
+    SOURCES_KIND,
+    SourceBundle,
+    shares,
+)
 from campaign_forge.exceptions import (
     CapacityError,
     ConflictError,
@@ -26,8 +33,16 @@ from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import Platform
 from campaign_forge.services.backup import create_backup, restore_backup
 from campaign_forge.services.campaigns import CampaignView
+from campaign_forge.services.reuse import (
+    Behind,
+    outdated_by,
+    what_is_behind,
+    what_is_behind_steps,
+)
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, SourceStore
 
+from .orchestration_helpers import TEXT_KIND, make_agent, workflow
+from .orchestration_helpers import step as a_step
 from .test_campaigns import BRIEF, ME, OTHER, _generate, _new, _platform, _versions
 
 INTERVIEW = SourceDraft(
@@ -294,6 +309,46 @@ def test_a_backup_brings_the_sources_back(platform: Platform, tmp_path: Path) ->
 )
 def test_each_setting_is_told_apart(before: str, now: str, changed: tuple[str, ...]) -> None:
     assert changed_settings(before, now) == changed
+
+
+def test_other_sources_leave_a_text_alone_that_no_reader_is_before() -> None:
+    """Every campaign type of today has a reader before each text, so only this shows it."""
+    now = datetime(2026, 5, 3, tzinfo=UTC)
+    campaign = Campaign(
+        id="c", name="Bottle", workflow="none", sources_digest="s", created_at=now, updated_at=now
+    )
+    written = campaign.brief.digest()
+    assert changed_settings(written, campaign.settings_digest({})) == ("sources",)
+    briefs = {written: campaign.brief}
+    assert outdated_by(campaign, [written], {}, Behind(sources=True), briefs) == ("sources",)
+    assert outdated_by(campaign, [written], {}, Behind(sources=False), briefs) == ()
+    assert outdated_by(campaign, [written], {}, None, briefs) == ("sources",)
+
+
+def test_only_a_reader_and_what_follows_it_depend_on_the_sources() -> None:
+    registry = AgentRegistry()
+    reads = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
+    registry.register(make_agent("reader", inputs=(reads,)))
+    registry.register(make_agent("writer", inputs=(InputSpec(name="research", kind=TEXT_KIND),)))
+    registry.register(make_agent("painter"))
+    definition = workflow(
+        a_step("research", "reader", inputs={"sources": "input:sources"}),
+        a_step("copy", "writer", inputs={"research": "step:research"}),
+        a_step("visuals", "painter"),
+        optional_inputs={"sources": SOURCES_KIND},
+        outputs={"copy": "step:copy", "visuals": "step:visuals"},
+    )
+    steps = what_is_behind_steps(definition, registry)
+    assert {name: behind.sources for name, behind in steps.items()} == {
+        "research": True,
+        "copy": True,
+        "visuals": False,
+    }
+    texts = what_is_behind(definition, registry)
+    assert {name: behind.sources for name, behind in texts.items()} == {
+        "copy": True,
+        "visuals": False,
+    }
 
 
 def test_a_source_reaches_the_steps_that_read_it_and_what_follows(platform: Platform) -> None:
