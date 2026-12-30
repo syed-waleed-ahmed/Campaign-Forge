@@ -406,6 +406,7 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
     _made(_send(client, "POST", f"{google}/imports", {**days, "fingerprint": seen}))
     results = _made(_send(client, "GET", f"{url}/results"))
     draft = _made(_send(client, "POST", "/brands/drafts", {"url": "https://nordlys.test"}))
+    suggestion = _made(_send(client, "POST", "/campaign-types/suggestions", {"brief": BRIEF}))
     assert platform.runs.wait(30)
     return {
         "campaign_id": campaign,
@@ -413,6 +414,7 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
         "brand_id": brand["id"],
         "audience_id": audience["id"],
         "draft_id": draft["id"],
+        "suggestion_id": suggestion["id"],
         "run_id": view["run"]["id"],
         "execution_id": view["run"]["id"],
         "step_id": view["run"]["steps"][0]["id"],
