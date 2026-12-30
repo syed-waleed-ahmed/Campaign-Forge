@@ -237,6 +237,22 @@ class ToolError(CampaignForgeError):
     """Raised when a research tool cannot return evidence (network, policy, limits)."""
 
 
+class ServiceError(CampaignForgeError):
+    """Raised when a service that gets a post or an email did not do what it was asked.
+
+    Attributes:
+        message: What happened, and what a person can do.
+        http_status: The status of its answer, if there was one.
+        said: The words of the service. They may quote what was sent, so no log gets them.
+    """
+
+    def __init__(self, message: str, *, http_status: int | None = None, said: str = "") -> None:
+        self.message = message
+        self.http_status = http_status
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
+
+
 class StorageError(CampaignForgeError):
     """Raised when the campaign database cannot be used (locked, full, damaged, or written
     by a newer version), or when upgrading it failed. A failed upgrade changes nothing."""

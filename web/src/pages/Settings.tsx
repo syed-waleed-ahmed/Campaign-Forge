@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { NAMES, useConnectors } from "../api/connectors";
 import { useSession } from "../api/queries";
 import { useSources } from "../api/resultSources";
 import {
@@ -11,6 +12,7 @@ import {
   useSettings,
 } from "../api/settings";
 import { useWebhook } from "../api/webhook";
+import { Outside } from "../components/sending/parts";
 import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { took } from "../lib/runs";
 import { count, moment, words } from "../lib/text";
@@ -46,6 +48,7 @@ export function SettingsPage() {
           )}
           {settings.data && <Values settings={settings.data} />}
           <Receiver />
+          <Services />
           <ResultServices />
           <Sessions />
           {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
@@ -63,11 +66,12 @@ const PARTS = {
   limits: "Limits",
   data: "Your data",
   webhook: "Webhook",
+  services: "Buffer and Brevo",
   results: "Results from services",
   sessions: "Signed in",
 };
 /** These have an answer of their own, and are there without the settings too. */
-const OWN = ["webhook", "results", "sessions"];
+const OWN = ["webhook", "services", "results", "sessions"];
 
 function Part({ id, children }: { id: keyof typeof PARTS; children: ReactNode }) {
   return (
@@ -317,7 +321,60 @@ function Receiver() {
           <Name>CF_WEBHOOK_URL</Name>
         </p>
       )}
-      <Link to="/webhook">Webhook and deliveries</Link>
+      <Link to="/deliveries">All deliveries</Link>
+    </Part>
+  );
+}
+
+/** What each of them takes, and where its key is made. */
+const SERVICES = [
+  {
+    id: "buffer",
+    takes: "Approved posts can go to your channels in Buffer, as drafts or for their day.",
+    setting: "CF_BUFFER_API_KEY",
+    keys: "https://publish.buffer.com/settings/api",
+    hint: "The page has the button New Key. A key works for at most a year.",
+  },
+  {
+    id: "brevo",
+    takes: "Approved emails can go to Brevo as drafts. You send them there.",
+    setting: "CF_BREVO_API_KEY",
+    keys: "https://app.brevo.com/settings/keys/api",
+    hint: "The page has the button Generate API key. A key ends after 90 days without use.",
+  },
+] as const;
+
+/** Whether posts and emails can go to other services, and how to connect one that is missing. */
+function Services() {
+  const { data } = useConnectors();
+  return (
+    <Part id="services">
+      {data && (
+        <dl className="values">
+          {SERVICES.map(({ id, takes, setting, keys, hint }) => {
+            const { connected, problem } = data[id];
+            return (
+              <Fragment key={id}>
+                <dt>
+                  {NAMES[id]} <Name>{setting}</Name>
+                </dt>
+                <dd>
+                  <State mark={connected ? "done" : problem ? "warning" : "open"}>
+                    {connected ? "Key is set" : problem ? "Off" : "Not connected"}
+                  </State>
+                  <p className="sub">{problem ?? takes}</p>
+                  {!connected && (
+                    <p className="sub">
+                      To connect it, <Outside to={keys}>make a key in {NAMES[id]}</Outside>, set it as{" "}
+                      <code>{setting}</code> and start the server again. {hint}
+                    </p>
+                  )}
+                </dd>
+              </Fragment>
+            );
+          })}
+        </dl>
+      )}
     </Part>
   );
 }

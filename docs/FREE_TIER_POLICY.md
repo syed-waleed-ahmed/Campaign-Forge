@@ -118,6 +118,19 @@ Sources:
 
 When no source is available, agents run in labeled **assumptions mode** ([ARCHITECTURE.md](ARCHITECTURE.md#evidence-backed-research)).
 
+## Where approved texts can go
+
+Both are optional ([CONNECTORS.md](CONNECTORS.md)). Read in the documents for developers on 2026-12-30.
+
+| Service | Free allowance | Role |
+| --- | --- | --- |
+| **Buffer** | 1 API key, 3 channels, 10 scheduled posts per channel; 150 requests in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 | Gets approved posts as drafts, or scheduled for their day |
+| **Brevo** | 100 requests per hour for campaigns and senders | Gets approved emails as drafts |
+
+A request over the limit gets HTTP 429 and is made again after the pause that the service names. The app never changes a plan and buys nothing.
+
+Sources: [Buffer](https://developers.buffer.com), [Brevo](https://developers.brevo.com)
+
 ## Google Analytics
 
 The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#google-analytics)). It is optional, and off until somebody sets it up. Read on 2026-12-30:

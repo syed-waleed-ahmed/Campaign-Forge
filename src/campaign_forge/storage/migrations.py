@@ -356,6 +356,28 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     Migration(
+        9,
+        "deliveries of single posts and emails to Buffer and Brevo",
+        (
+            # The name of the table is older than its other two destinations.
+            "ALTER TABLE webhook_deliveries ADD COLUMN destination TEXT NOT NULL DEFAULT 'webhook'",
+            # The post or the email in the text. NULL: the whole text.
+            "ALTER TABLE webhook_deliveries ADD COLUMN part INTEGER",
+            # The channel or the sender at the other service.
+            "ALTER TABLE webhook_deliveries ADD COLUMN target TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE webhook_deliveries ADD COLUMN target_name TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE webhook_deliveries ADD COLUMN mode TEXT",
+            "ALTER TABLE webhook_deliveries ADD COLUMN due_at TEXT",
+            # 1: a request that must not be repeated is on its way.
+            "ALTER TABLE webhook_deliveries ADD COLUMN sending INTEGER NOT NULL DEFAULT 0",
+            # What was made there.
+            "ALTER TABLE webhook_deliveries ADD COLUMN remote_id TEXT",
+            "ALTER TABLE webhook_deliveries ADD COLUMN remote_url TEXT",
+            # What stands for the words of the post or the email as they were sent off.
+            "ALTER TABLE webhook_deliveries ADD COLUMN digest TEXT",
+        ),
+    ),
+    Migration(
         10,
         "results that a service was asked for, and what web analytics counted",
         (

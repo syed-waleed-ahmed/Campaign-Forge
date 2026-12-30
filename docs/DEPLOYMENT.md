@@ -210,6 +210,10 @@ If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients co
 
 The server can hand approved texts to another program, such as a CMS or n8n. It is off until `CF_WEBHOOK_URL` and `CF_WEBHOOK_SECRET` are set: [WEBHOOK.md](WEBHOOK.md). Every tenant of the server uses the same one, so turn it on only if all of them may.
 
+## Buffer and Brevo
+
+With `CF_BUFFER_API_KEY` and `CF_BREVO_API_KEY`, people can hand approved posts to Buffer and approved emails to Brevo, as drafts or, for a post, scheduled for its day: [CONNECTORS.md](CONNECTORS.md). Every tenant of the server uses the same two accounts, so set a key only if all of them may. The server needs a way out to `api.buffer.com` and `api.brevo.com`, and it connects directly, not through a proxy. Brevo has to allow its address, and asks again when the address changes. Both keys end on a day that you choose when you make them.
+
 ## Google Analytics
 
 The server can read the visits of tagged links from one Google Analytics property. It is off until `CF_GA4_PROPERTY_ID` and `CF_GA4_KEY_FILE` are set: [RESULTS.md](RESULTS.md#google-analytics). Every tenant of the server uses the same property.
@@ -241,7 +245,7 @@ Logs go to stderr, and secrets are redacted in all of them, also in tracebacks a
 ```
 
 - `request_id` is the `X-Request-ID` of the answer. Every line of a run has the id of the request that started the run, also after that request was answered. A run that goes on after an approval or a resume has the id of that request from then on.
-- The webhook sends from a thread that belongs to no request. Its lines name the delivery by the id that the API gives it.
+- The webhook, and Buffer and Brevo, send from threads that belong to no request. Their lines name the delivery by the id that the API gives it. What Buffer or Brevo said is not in them, because it can quote a text.
 - A failed step, a fallback to another provider and other problems of a run have the level `WARNING`.
 - `duration_s` of a model call includes its retries. A value that the provider did not report is left out.
 - Prompts, answers and briefs are in no line. The message of an error can quote what a provider answered.

@@ -22,13 +22,15 @@ export class Server {
   constructor(
     private readonly port: number,
     private readonly webhook: string | null,
+    /** The port of the Buffer and the Brevo of this test. 0: it has none. */
+    readonly services = 0,
     private readonly visits: Visit[] | null = null,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
 
   async start(): Promise<void> {
-    const settings = [String(this.port), this.folder, ...(this.webhook ? [this.webhook] : [])];
+    const settings = [this.port, this.folder, this.webhook ?? "", this.services].map(String);
     const child = spawn(
       process.env["CF_PYTHON"] ?? "python",
       [join(import.meta.dirname, "server.py"), ...settings],
@@ -90,14 +92,19 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{
+interface Fixtures {
   server: Server;
   webhook: string | null;
+  services: boolean;
   visits: { all: Visit[] } | null;
   blocked: string[];
-}>({
+}
+
+export const test = base.extend<Fixtures>({
   /** Where the server sends approved texts. */
   webhook: [null, { option: true }],
+  /** Whether it has a Buffer and a Brevo, and a campaign for them. */
+  services: [false, { option: true }],
   /** What the stand-in for Google Analytics has counted. Without it, no such service is set up. */
   visits: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
@@ -112,8 +119,9 @@ export const test = base.extend<{
     },
     { auto: true },
   ],
-  server: async ({ webhook, visits }, provide) => {
-    const server = new Server(await freePort(), webhook, visits?.all);
+  server: async ({ webhook, services, visits }, provide) => {
+    const port = services ? await freePort() : 0;
+    const server = new Server(await freePort(), webhook, port, visits?.all);
     try {
       await server.start();
       await provide(server);

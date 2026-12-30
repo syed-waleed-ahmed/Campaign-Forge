@@ -326,6 +326,14 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "data": {},
         },
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/deliveries": {"version": 1},
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer": {
+            "version": 1,
+            "channel_id": "li",
+        },
+        "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo": {
+            "version": 1,
+            "sender_id": 7,
+        },
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/versions/{number}/restore": {
             "base_version": 1
         },

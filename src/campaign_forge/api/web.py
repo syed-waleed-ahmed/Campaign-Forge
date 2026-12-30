@@ -27,6 +27,7 @@ _PAGES = (
     "/runs",
     "/runs/{rest:path}",
     "/settings",
+    "/deliveries",
     "/webhook",
 )
 _HEADERS = {
