@@ -283,6 +283,19 @@ class PerformanceStore:
             check_campaign(conn, scope, campaign_id)
             return self._same(conn, scope, campaign_id, digest, limits, link_names)
 
+    def link_names(self, scope: Scope) -> dict[str, set[str]]:
+        """The names in links that services were asked for, by the campaign."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT campaign_id, names_json FROM performance_imports "
+                "WHERE org_id = ? AND user_id = ? AND source != 'file'",
+                (scope.org_id, scope.user_id),
+            ).fetchall()
+        names: dict[str, set[str]] = {}
+        for row in rows:
+            names.setdefault(row["campaign_id"], set()).update(json.loads(row["names_json"]))
+        return names
+
     def replaced(self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]) -> int:
         """How many rows that count now would not count beside these, but again without them. So
         the rows of an older copy are not among them: it would be gone."""

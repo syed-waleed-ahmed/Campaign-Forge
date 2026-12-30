@@ -7,11 +7,12 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from ...domain.performance import Limit, PerformanceImport, Source
 from ...domain.scope import Scope
 from ...services import Platform
+from ...services.links import typed_link_name
 from ...services.results_sources import Asked, SourcePreview
 from ..models import ErrorResponse
 from .results import (
@@ -29,7 +30,9 @@ _NO_ANSWER: dict[int | str, dict[str, Any]] = {
         "description": "`source_failed`: the service gave no answer, and why. Nothing was saved",
     }
 }
-LinkName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+LinkName = Annotated[
+    str, StringConstraints(min_length=1, max_length=200), AfterValidator(typed_link_name)
+]
 
 
 class ResultSourceInfo(BaseModel):
@@ -49,8 +52,9 @@ class SourceQuestion(BaseModel):
     link_names: list[LinkName] = Field(
         default=[],
         max_length=10,
-        description="`utm_campaign` in the links of this campaign. Empty: its name now, and what "
-        "the last import from this service asked for.",
+        description="`utm_campaign` in the links of this campaign. A name is asked for as links "
+        "have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and "
+        "what the last import from this service asked for.",
     )
 
     def asked(self) -> Asked:
@@ -92,6 +96,11 @@ class SourcePreviewInfo(BaseModel):
         description="Other campaigns of yours with the same name in their links. Their visits "
         "cannot be told apart from those of this one."
     )
+    shared: bool = Field(
+        description="If this server has API keys. Everyone who uses it reads the same property, "
+        "so visits through links of somebody else with the same campaign name are in the numbers "
+        "too, and cannot be told apart."
+    )
     fingerprint: str = Field(description="Send it back to save exactly these numbers.")
 
 
@@ -114,6 +123,7 @@ def _info(preview: SourcePreview) -> SourcePreviewInfo:
         replaced=preview.replaced,
         same_as=preview.same,
         namesakes=list(preview.namesakes),
+        shared=preview.shared,
         fingerprint=preview.fingerprint,
     )
 

@@ -174,7 +174,13 @@ class Platform:
             if google_analytics
             else GoogleAnalyticsSource.configured(settings, self.results)
         )
-        self.result_sources = ResultSources([ga4] if ga4 else [], performance, store, self.results)
+        self.result_sources = ResultSources(
+            [ga4] if ga4 else [],
+            performance,
+            store,
+            self.results,
+            shared=bool(settings.api_key_values),
+        )
         self.publishing = PublishingService(self.campaigns, self.results)
         self.connectors = ConnectorService(
             self._deliveries,

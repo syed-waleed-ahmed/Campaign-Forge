@@ -24,7 +24,7 @@ from ..domain.scope import Scope
 from ..exceptions import ConfigurationError, ConflictError, NotFoundError, ResultSourceError
 from ..storage import CampaignStore, PerformanceStore
 from ..storage.performance import visits_digest
-from .links import link_name
+from .links import link_name, typed_link_name
 from .results import CampaignMetrics, ResultsService, TextResult
 
 #: The most days in one question: two years, one of them a leap year.
@@ -120,6 +120,9 @@ class SourcePreview:
     same: PerformanceImport | None
     #: Other campaigns whose links have the same name. Nobody can tell the visits apart.
     namesakes: tuple[str, ...]
+    #: If this server has other tenants. The service has the links of all of them, so the same can
+    #: happen with a campaign that this tenant does not know.
+    shared: bool
     #: Stands for exactly these numbers. Saving needs it.
     fingerprint: str
 
@@ -155,12 +158,15 @@ class ResultSources:
         campaigns: CampaignStore,
         results: ResultsService,
         *,
+        shared: bool,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        """``shared``: if more people than the user of this computer can use the server."""
         self._sources: dict[str, ResultSource] = {source.id: source for source in sources}
         self._store = store
         self._campaigns = campaigns
         self._results = results
+        self._shared = shared
         self._clock = clock
         self._held = _Held(clock)
 
@@ -199,6 +205,7 @@ class ResultSources:
             replaced=self._store.replaced_visits(scope, campaign_id, asked.days),
             same=self._same(scope, campaign_id, fingerprint, found),
             namesakes=self._namesakes(scope, campaign_id, found.link_names),
+            shared=self._shared,
             fingerprint=fingerprint,
         )
 
@@ -254,9 +261,13 @@ class ResultSources:
 
     def _find(self, scope: Scope, campaign: Campaign, source: ResultSource, asked: Asked) -> Found:
         self._check_days(asked)
+        try:
+            typed = [typed_link_name(name) for name in asked.link_names]
+        except ValueError as exc:
+            raise ConfigurationError(str(exc)) from None
         # The campaign can have had another name when its links were made. What was asked for
         # last time is asked for again, or its visits would be gone without a word.
-        names = asked.link_names or (
+        names = typed or (
             link_name(campaign.name),
             *self._names_before(scope, campaign.id, source.id),
         )
@@ -284,9 +295,11 @@ class ResultSources:
     def _namesakes(
         self, scope: Scope, campaign_id: str, link_names: Sequence[str]
     ) -> tuple[str, ...]:
-        looked_for = {name.casefold() for name in link_names}
+        """The other campaigns that have, or once had, links with one of these names."""
+        before = self._store.link_names(scope)
         return tuple(
             name
             for other, name in self._campaigns.names(scope).items()
-            if other != campaign_id and link_name(name).casefold() in looked_for
+            if other != campaign_id
+            and not {link_name(name), *before.get(other, ())}.isdisjoint(link_names)
         )

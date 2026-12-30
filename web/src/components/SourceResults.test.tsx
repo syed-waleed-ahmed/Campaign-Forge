@@ -60,6 +60,7 @@ const SEEN: SourcePreview = {
   replaced: 0,
   same_as: null,
   namesakes: [],
+  shared: false,
   fingerprint: "print-1",
 };
 const EMPTY: Results = {
@@ -145,6 +146,7 @@ it("asks for the days since the start, and saves only what was accepted", async 
   expect(within(check).getByText(/^4 visits: .* not in this campaign, ads-7-v1\.$/)).toBeTruthy();
   expect(within(check).getByText(/^1 visit: .* another campaign, winter\.$/)).toBeTruthy();
   expect(within(check).getByText("They are an estimate from 50% of the data.")).toBeTruthy();
+  expect(within(check).queryByText(/uses this server/)).toBeNull();
   // A service that counts visits says nothing about impressions or money.
   const channels = within(check).getByRole("region", { name: "Channels in Google Analytics" });
   expect(within(channels).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
@@ -207,6 +209,15 @@ it("does not save the same numbers twice, and says which campaign cannot be told
   expect(within(check).getByText(/^The visits of Summer! cannot be told apart/)).toBeTruthy();
   expect(within(check).queryByText(/replaced/)).toBeNull();
   expect(within(check).queryByRole("button", { name: /^Save/ })).toBeNull();
+});
+
+it("says that links of other people count too if they use the same server", async () => {
+  await ask([200, { ...SEEN, shared: true }]);
+  expect(
+    within(await checked()).getByText(
+      /^Everyone who uses this server reads the same property of Google Analytics, so .* count/,
+    ),
+  ).toBeTruthy();
 });
 
 it("saves nothing if the numbers are others by now, and gets the new ones", async () => {

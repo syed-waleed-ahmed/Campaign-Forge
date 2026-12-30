@@ -64,6 +64,18 @@ def link_name(campaign: str) -> str:
     return _name(campaign) or "campaign"
 
 
+def typed_link_name(text: str) -> str:
+    """A name that a person typed, as this program writes it in links. So the words of a tool for
+    links without a name, such as "(not set)", are a name like any other.
+
+    Raises:
+        ValueError: if nothing is left of it.
+    """
+    if not (name := _name(text)):
+        raise ValueError("A name in links needs a letter or a digit.")
+    return name
+
+
 def _name(text: str) -> str:
     """The words of a name in small letters, joined by hyphens, in any alphabet."""
     return "-".join(re.findall(r"[^\W_]+", text.casefold()))

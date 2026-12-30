@@ -26,6 +26,8 @@ it("asks for days that a server takes, whenever the campaign starts", () => {
 it("reads names with commas between them", () => {
   expect(namesIn(" summer-sale, winter ,,summer-sale")).toEqual(["summer-sale", "winter"]);
   expect(namesIn(" , ")).toEqual([]);
+  // A server refuses a name of which nothing is left in a link.
+  expect(namesIn("Летняя, ???, 2025")).toEqual(["Летняя", "2025"]);
 });
 
 it("says what limits the numbers, with the share and the day if they are known", () => {

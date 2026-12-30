@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -125,7 +126,8 @@ def test_only_visits_of_a_text_of_this_campaign_are_taken(
         ("ads-2-v1", "Cold water all day"),
         ("email-1-v1", "Letter 1"),
     ]
-    assert (seen.replaced, seen.same, seen.namesakes) == (0, None, ())
+    # Without a key for the API, nobody else uses this server.
+    assert (seen.replaced, seen.same, seen.namesakes, seen.shared) == (0, None, (), False)
     # Nothing is saved by looking.
     assert platform.results.view(ME, campaign).imports == ()
 
@@ -143,6 +145,35 @@ def test_the_days_and_names_are_what_google_is_asked_for(
     assert name == "summer-sale"
     assert pattern.isascii()
     assert "\\d" not in pattern
+
+
+@pytest.mark.parametrize(
+    ("typed", "asked"),
+    [
+        ("Winter Sale 2025!", "winter-sale-2025"),
+        # Google writes this where a link has no name, and where it put rare ones together.
+        ("(not set)", "not-set"),
+        ("(other)", "other"),
+    ],
+)
+def test_a_name_is_asked_for_as_this_program_writes_it_in_links(
+    google: FakeGoogle, sources: ResultSources, campaign: str, typed: str, asked: str
+) -> None:
+    google.visits.append(("2026-12-03", typed, "ads-1-v1", 300, 0))
+    seen = _look(sources, campaign, Asked(*DECEMBER.days, (typed, "Winter sale")))
+    assert seen.found.link_names == (asked, "winter-sale")
+    assert f'"{asked}"' in json.dumps(google.questions)
+    assert typed not in json.dumps(google.questions)
+    assert seen.total is not None
+    assert seen.total.visits == 70
+
+
+def test_a_name_without_a_letter_or_a_digit_is_not_asked_for(
+    google: FakeGoogle, sources: ResultSources, campaign: str
+) -> None:
+    with pytest.raises(ConfigurationError, match="a letter or a digit"):
+        _look(sources, campaign, Asked(*DECEMBER.days, ("winter-sale", "???")))
+    assert google.hosts == set()
 
 
 def test_a_campaign_with_another_name_in_its_links(
@@ -167,6 +198,28 @@ def test_campaigns_with_the_same_name_in_their_links_are_named(
     campaign_data.campaign(platform, name="Winter sale")
     campaign_data.campaign(platform, name="summer sale", scope=OTHER)
     assert _look(sources, campaign).namesakes == ("Summer SALE!",)
+
+
+def test_a_campaign_that_had_the_name_when_its_links_went_out_is_named(
+    platform: Platform, sources: ResultSources, campaign: str
+) -> None:
+    def renamed(scope: Scope, campaign_id: str, name: str) -> None:
+        sources.save(
+            scope,
+            campaign_id,
+            "ga4",
+            DECEMBER,
+            _look(sources, campaign_id, scope=scope).fingerprint,
+        )
+        platform.campaigns.update(scope, campaign_id, revision=1, name=name)
+
+    renamed(ME, campaign, "Autumn sale")
+    # What another tenant asked for is nobody's business.
+    renamed(OTHER, campaign_data.campaign(platform, scope=OTHER), "Autumn offers")
+    new = campaign_data.campaign(platform, name="Summer sale")
+    assert _look(sources, new).namesakes == ("Autumn sale",)
+    # The one with the visits looks for its earlier name itself, and hears of the new one.
+    assert _look(sources, campaign).namesakes == ("Summer sale",)
 
 
 @pytest.mark.parametrize(

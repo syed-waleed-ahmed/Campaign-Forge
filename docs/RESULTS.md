@@ -65,8 +65,8 @@ What is a key event is decided in Google Analytics, not here.
 | The link names another campaign | If this is an earlier name of the campaign, open **Name in the links** and add it after a comma. Only the user of this computer sees these names. |
 
 - **You can get the same days again.** The newest answer that has a day counts for the whole day, and the rows of earlier ones are replaced. No visit counts twice.
-- **A new name for the campaign** changes its new links, but not those that are out. The names that you asked for are kept with the import and asked for again the next time.
-- **Two campaigns with the same name** cannot be told apart in Google Analytics. The preview says so. Give each a name of its own before you publish its links.
+- **A new name for the campaign** changes its new links, but not those that are out. The names that you asked for are kept with the import and asked for again the next time. You can type a name as the campaign had it: `Spring Launch` is looked for as `spring-launch`.
+- **Two campaigns with the same name** cannot be told apart in Google Analytics, so each gets the visits of both. If the other one is yours, the preview names it, also if it has another name by now. If the server has API keys, it can be the campaign of somebody else who uses it. The preview then says only that this is possible. Give each campaign a name of its own before you publish its links.
 
 ### What limits the numbers
 
@@ -103,7 +103,7 @@ If the console does not let you make a key, the rule `iam.disableServiceAccountK
 
 - Google gets the period, the names in `utm_campaign` and the form of the tags. It gets no text, no brief and no other number.
 - The key stays in its file. The server reads it when it signs in, and it is never in the database, in an answer of the API, in the log or in a backup.
-- The property belongs to the whole server. Everyone with an API key can ask for the visits of every campaign name in it, so set it up only if all of them may ([SECURITY.md](SECURITY.md)).
+- The property belongs to the whole server. Everyone with an API key can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
 - To end the access, remove the service account in **Property access management**. What was saved stays until you delete the import.
 
 ## Visits and clicks side by side

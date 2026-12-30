@@ -25997,7 +25997,7 @@
             "type": "array",
             "maxItems": 10,
             "title": "Link Names",
-            "description": "`utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.",
+            "description": "`utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.",
             "default": []
           },
           "fingerprint": {
@@ -26187,6 +26187,11 @@
             "title": "Namesakes",
             "description": "Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one."
           },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart."
+          },
           "fingerprint": {
             "type": "string",
             "title": "Fingerprint",
@@ -26208,6 +26213,7 @@
           "replaced",
           "same_as",
           "namesakes",
+          "shared",
           "fingerprint"
         ],
         "title": "SourcePreviewInfo",
@@ -26235,7 +26241,7 @@
             "type": "array",
             "maxItems": 10,
             "title": "Link Names",
-            "description": "`utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.",
+            "description": "`utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.",
             "default": []
           }
         },

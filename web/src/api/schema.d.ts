@@ -5924,7 +5924,7 @@ export interface components {
             last_day: string;
             /**
              * Link Names
-             * @description `utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.
+             * @description `utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.
              * @default []
              */
             link_names: string[];
@@ -6025,6 +6025,11 @@ export interface components {
              */
             namesakes: string[];
             /**
+             * Shared
+             * @description If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart.
+             */
+            shared: boolean;
+            /**
              * Fingerprint
              * @description Send it back to save exactly these numbers.
              */
@@ -6045,7 +6050,7 @@ export interface components {
             last_day: string;
             /**
              * Link Names
-             * @description `utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.
+             * @description `utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.
              * @default []
              */
             link_names: string[];

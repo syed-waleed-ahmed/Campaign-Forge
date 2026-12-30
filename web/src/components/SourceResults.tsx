@@ -182,6 +182,12 @@ function Check({
           The visits of {list(namesakes)} cannot be told apart from those of this campaign.
         </Notice>
       )}
+      {preview.shared && (
+        <p className="hint">
+          Everyone who uses this server reads the same property of {name}, so links of somebody else
+          with the same campaign name count here too and cannot be told apart.
+        </p>
+      )}
       {leftOut.length > 0 && (
         <Notice
           kind="warning"

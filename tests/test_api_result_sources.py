@@ -114,13 +114,28 @@ def test_look_and_save(client: TestClient, results: str) -> None:
         {},
         {**DAYS, "last_day": "soon"},
         {**DAYS, "link_names": [" "]},
+        {**DAYS, "link_names": ["summer-sale", "???"]},
         {**DAYS, "link_names": ["a"] * 11},
         {**DAYS, "property": "1"},
     ],
 )
-def test_a_question_that_makes_no_sense(client: TestClient, results: str, body: Any) -> None:
+def test_a_question_that_makes_no_sense(
+    client: TestClient, results: str, google: FakeGoogle, body: Any
+) -> None:
     answer = client.post(f"{results}/sources/ga4/preview", json=body, headers=A)
     _error(answer, 422, "invalid_request")
+    assert google.hosts == set()
+
+
+def test_two_tenants_with_one_campaign_name_hear_that_visits_can_mix(
+    client: TestClient, platform: Platform, results: str
+) -> None:
+    """Google has one name for the links of both, so each gets the visits of both."""
+    theirs = campaign_data.campaign(platform, scope=scope_for(BETA))
+    for headers, path in ((A, results), (B, f"/api/v2/campaigns/{theirs}/results")):
+        seen = client.post(f"{path}/sources/ga4/preview", json=DAYS, headers=headers).json()
+        assert (seen["total"]["visits"], seen["shared"]) == (40, True)
+        assert seen["namesakes"] == []  # nobody hears which other campaigns there are
 
 
 def test_no_answer_says_why_and_saves_nothing(

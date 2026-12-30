@@ -19,9 +19,11 @@ export function usualDays(start: string | null | undefined, created: string, now
   return { first: first > last ? last : first < earliest ? earliest : first, last };
 }
 
-/** Names that a person typed, with commas between them. */
+/** Names that a person typed, with commas between them. A link has only letters and digits of a
+ * name, so without any it is none. */
 export function namesIn(text: string): string[] {
-  return [...new Set(text.split(",").map((name) => name.trim()))].filter(Boolean);
+  const names = text.split(",").map((name) => name.trim());
+  return [...new Set(names)].filter((name) => /[\p{L}\p{N}]/u.test(name));
 }
 
 /** What limits the trust in the numbers of a service, in a sentence. */
