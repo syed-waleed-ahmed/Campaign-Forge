@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign, OptionsOffer, Refinable, Run } from "../../api/client";
 import { createQueryClient } from "../../api/queries";
 import { placeLabel } from "../../lib/forms";
-import { NO_OPTIONS } from "../../test-content";
+import { NO_OPTIONS, SESSION } from "../../test-content";
 import { Refine } from "./Refine";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -84,7 +84,7 @@ let sent: Record<string, unknown>;
 beforeEach(() => {
   sent = {};
   answers = {
-    "GET /session": [200, { user: "api_key", permissions: ["read", "edit"], expires_at: null, provider: "groq", simulated: false, version: "0" }],
+    "GET /session": [200, SESSION],
     [`GET ${AT}/refine`]: [200, ABOUT],
   };
   vi.stubGlobal(

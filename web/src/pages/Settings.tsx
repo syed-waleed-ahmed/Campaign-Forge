@@ -10,7 +10,10 @@ import {
   useSettings,
 } from "../api/settings";
 import { useWebhook } from "../api/webhook";
+import { Members } from "../components/members/Members";
+import { OwnPassword } from "../components/members/OwnPassword";
 import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
+import { useMay } from "../lib/may";
 import { took } from "../lib/runs";
 import { count, moment, words } from "../lib/text";
 import "./Settings.css";
@@ -20,13 +23,18 @@ const NUMBER = new Intl.NumberFormat("en");
 /** How this installation is set, for reading, and who is signed in. */
 export function SettingsPage() {
   const settings = useSettings();
+  const session = useSession();
+  const people = useMay("members") && session.data?.has_members === true;
+  const member = session.data?.user === "member";
   return (
     <>
       <PageTitle>Settings</PageTitle>
       <div className="settings">
         <nav className="contents" aria-label="On this page">
           {Object.entries(PARTS)
-            .filter(([id]) => settings.data || id === "webhook" || id === "sessions")
+            .filter(([id]) => settings.data || !(id in VALUES))
+            .filter(([id]) => people || id !== "members")
+            .filter(([id]) => member || id !== "password")
             .filter(([id]) => settings.data?.location || id !== "data")
             .map(([id, title]) => (
               <a key={id} href={`#${id}`}>
@@ -35,6 +43,11 @@ export function SettingsPage() {
             ))}
         </nav>
         <div>
+          {people && (
+            <Part id="members">
+              <Members />
+            </Part>
+          )}
           {settings.isPending && <Loading what="the settings" />}
           {settings.error && (
             <Problem
@@ -45,6 +58,11 @@ export function SettingsPage() {
           )}
           {settings.data && <Values settings={settings.data} />}
           <Receiver />
+          {member && (
+            <Part id="password">
+              <OwnPassword />
+            </Part>
+          )}
           <Sessions />
           {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
         </div>
@@ -53,14 +71,20 @@ export function SettingsPage() {
   );
 }
 
-/** What the page has, in its order. */
-const PARTS = {
+/** What comes from the settings of the server. */
+const VALUES = {
   provider: "Model provider",
   models: "Models",
   keys: "Keys",
   limits: "Limits",
   data: "Your data",
+};
+/** What the page has, in its order. */
+const PARTS = {
+  members: "Members",
+  ...VALUES,
   webhook: "Webhook",
+  password: "Your password",
   sessions: "Signed in",
 };
 
@@ -331,7 +355,7 @@ function Sessions() {
       client.clear();
     },
   });
-  const local = session.data?.user === "local";
+  const user = session.data?.user;
   return (
     <Part id="sessions">
       {sessions.isPending && <Loading what="the open sessions" />}
@@ -380,9 +404,11 @@ function Sessions() {
             signOut.mutate();
           }}
         >
-          {local
+          {user === "local"
             ? "Every browser is signed out, this one too. To sign in again, start campaign-forge serve once more: it prints a new link."
-            : "Every browser that uses your key is signed out, this one too. The key itself stays valid."}
+            : user === "member"
+              ? "Every browser where you are signed in is signed out, this one too. Your password stays."
+              : "Every browser that uses your key is signed out, this one too. The key itself stays valid."}
         </Confirm>
       )}
     </Part>

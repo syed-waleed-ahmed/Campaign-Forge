@@ -80,14 +80,13 @@ it("asks a member for an email and a password", async () => {
     "POST /sign-in": [403, wrong],
   });
   await user.type(await screen.findByLabelText("Email"), "bea@example.com");
-  await user.type(screen.getByLabelText("Password"), "a wrong password");
-  await user.click(screen.getAllByRole("button", { name: "Sign in" })[0]!);
+  await user.type(screen.getByLabelText("Password"), "a wrong password{Enter}");
   await screen.findByText("The email address or the password is not right.");
   // What was typed is still there, so only the mistake has to be corrected.
   expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe("bea@example.com");
 
   answers["POST /sign-in"] = [200, MEMBER];
-  await user.click(screen.getAllByRole("button", { name: "Sign in" })[0]!);
+  await user.type(screen.getByLabelText("Password"), "{Enter}");
   await screen.findByRole("heading", { name: "Campaigns" });
   expect(screen.getByText("Bea Klein")).toBeTruthy();
   expect(screen.getByText(/You can read everything here, but not change it/)).toBeTruthy();
