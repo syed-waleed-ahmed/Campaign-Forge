@@ -557,6 +557,21 @@ def test_the_only_data_that_is_there_is_taken_without_a_question(
     assert "of the 1 campaigns of key 1" in " ".join(capsys.readouterr().out.split())
 
 
+def test_forget_deletes_the_members_and_says_so(
+    command_line: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli_main(["memory", "forget"]) == 1
+    assert "members" not in capsys.readouterr().out
+    assert cli_main(["members", "add-owner", "Ada", "ada@example.com"]) == 0
+    capsys.readouterr()
+    assert cli_main(["memory", "forget"]) == 1
+    assert "1 members of the team" in " ".join(capsys.readouterr().out.split())
+    assert cli_main(["memory", "forget", "--yes", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["members"] == 1
+    assert cli_main(["members", "list", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
 @pytest.mark.parametrize("address", ["forge.example.com", "ftp://x", "https://x/?a=b"])
 def test_an_address_that_no_link_can_start_with(command_line: Path, address: str) -> None:
     with pytest.raises(SystemExit):
