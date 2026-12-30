@@ -131,8 +131,8 @@ class Calls:
             self.refused = True
             raise
         with self._ledger.change() as state:
-            day = day_of(self._allowance, self._now())
-            state.calls[day] = state.calls.get(day, 0) + 1
+            slot = slot_of(self._allowance, self._now())
+            state.calls[slot] = state.calls.get(slot, 0) + 1
 
 
 class Pausing:
@@ -163,6 +163,44 @@ def next_day(allowance: Allowance, now: datetime) -> datetime:
     """When :func:`day_of` changes."""
     start = now.replace(hour=allowance.reset or 0, minute=0, second=0, microsecond=0)
     return start if start > now else start + timedelta(days=1)
+
+
+def slot_of(allowance: Allowance, now: datetime) -> str:
+    """Where a request is noted: the day of the provider, or the hour if it has no reset hour."""
+    return day_of(allowance, now) if allowance.reset is not None else f"{now:%Y-%m-%dT%H}"
+
+
+def _over(slot: str) -> datetime:
+    """When every request of an hour is older than 24 hours."""
+    whole_day = "T" not in slot  # a state can have days from the time before hours were noted
+    begins = datetime.fromisoformat(slot).replace(tzinfo=timezone.utc)
+    return begins + timedelta(hours=48 if whole_day else 25)
+
+
+def used_of(allowance: Allowance, calls: Mapping[str, int], now: datetime) -> int:
+    """The requests that count for the limit of a day at ``now``.
+
+    Without a reset hour these are the hours that reach into the last 24 hours. That is up to
+    an hour more than the provider counts, and never less.
+    """
+    if allowance.reset is not None:
+        return calls.get(day_of(allowance, now), 0)
+    return sum(count for slot, count in calls.items() if _over(slot) > now)
+
+
+def room_again(
+    allowance: Allowance, calls: Mapping[str, int], now: datetime, per_day: int, needed: int
+) -> datetime:
+    """The first moment at which ``needed`` requests fit into the limit of a day again."""
+    if allowance.reset is not None:
+        return next_day(allowance, now)
+    counted = sorted((_over(slot), count) for slot, count in calls.items() if _over(slot) > now)
+    used = sum(count for _, count in counted)
+    for over, count in counted:
+        used -= count
+        if per_day - used >= needed:
+            return over
+    return now
 
 
 def free_again(allowance: Allowance, now: datetime, hint: float | None) -> datetime:
@@ -354,10 +392,13 @@ class Job:
         if needed > self.per_day:
             return f"Allow at least {needed} with --max-calls-per-day."
         if self.by_day:
-            again = when(next_day(self.allowance, self.now()))
-            return (
-                f"The limit of a day is {self.per_day} (--max-calls-per-day). Go on after {again}."
-            )
+            noted, some = self.ledger.state.calls, max(needed, 1)
+            again = when(room_again(self.allowance, noted, self.now(), self.per_day, some))
+            if self.allowance.reset is None:
+                limit = f"The limit is {self.per_day} in 24 hours"
+            else:
+                limit = f"The limit of a day is {self.per_day}"
+            return f"{limit} (--max-calls-per-day). Go on after {again}."
         return f"The limit of a start is {self.max_calls} (--max-calls). Go on at any time."
 
     def _explain(self, record: RunRecord) -> None:
@@ -451,7 +492,7 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     allowance = ALLOWANCES[args.provider]
     per_day = args.max_calls_per_day or allowance.per_day
     ledger = Ledger(args.folder / f"{args.provider}.json")
-    used = ledger.state.calls.get(day_of(allowance, now()), 0)
+    used = used_of(allowance, ledger.state.calls, now())
     budget = max(0, min(args.max_calls, per_day - used))
     calls = Calls(budget, allowance, ledger, now)
     engine = engine_for(args.provider, args.model, calls, args.folder)
@@ -468,8 +509,9 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     print("; ".join(f"{name}: {value}" for name, value in setup.items() if "model" in name))
     if news:
         print(news)
+    span = "today" if allowance.reset is not None else "in the last 24 hours"
     print(
-        f"This start may send {budget} requests: --max-calls is {args.max_calls}, and today "
+        f"This start may send {budget} requests: --max-calls is {args.max_calls}, and {span} "
         f"{used} of {per_day} are used. State: {ledger.path}"
     )
     if not args.live:

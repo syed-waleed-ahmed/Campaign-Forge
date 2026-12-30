@@ -68,7 +68,8 @@ class Series(BaseModel):
 
 class State(BaseModel):
     version: Literal[1] = 1
-    #: Requests on each day of the provider, retries included.
+    #: Requests on each day of the provider, retries included. Requests in each hour (UTC) for a
+    #: provider whose quota covers the last 24 hours.
     calls: dict[str, int] = Field(default_factory=dict)
     series: list[Series] = Field(default_factory=list)
 

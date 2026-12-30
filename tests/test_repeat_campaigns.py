@@ -119,6 +119,50 @@ def test_the_limit_of_a_day_counts_every_start_of_it(start: Start, tmp_path: Pat
     assert _state(tmp_path)["calls"] == {"2027-03-01": 2 * CALLS, "2027-03-02": 2 * CALLS}
 
 
+def test_a_quota_of_the_last_24_hours_does_not_begin_again_at_midnight(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As at Groq, which has no hour at which a day begins."""
+    monkeypatch.setitem(script.ALLOWANCES, "fake", script.Allowance(1e9, 2 * CALLS, None))
+    monkeypatch.setattr(script, "REPAIRS", 1.0)  # two campaigns are exactly the limit
+    late = datetime(2027, 3, 1, 23, 30, tzinfo=timezone.utc)
+    said = start(now=late)[1]
+    assert "and in the last 24 hours 0 of 28 are used" in said
+    assert "The limit is 28 in 24 hours (--max-calls-per-day)." in said
+    assert "(2027-03-03 00:00 UTC)" in said  # the hour from 23:00 is over then for 24 hours
+    noted = {"2027-03-01T23": 2 * CALLS}
+    assert _state(tmp_path)["calls"] == noted
+
+    for later in (timedelta(hours=1), timedelta(hours=24, minutes=29)):
+        said = start(now=late + later)[1]
+        assert "This start may send 0 requests" in said
+        assert "and in the last 24 hours 28 of 28 are used" in said
+        assert "(2027-03-03 00:00 UTC)" in said
+    assert _state(tmp_path)["calls"] == noted
+    said = start(now=late + timedelta(hours=24, minutes=30))[1]
+    assert "This start may send 28 requests" in said and "long-description 1: pass" in said
+
+
+def test_a_quota_of_the_last_24_hours_comes_back_hour_by_hour(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    groq = script.Allowance(1e9, 2 * CALLS, None)
+    monkeypatch.setitem(script.ALLOWANCES, "fake", groq)
+    monkeypatch.setattr(script, "REPAIRS", 1.0)
+    one = ["--max-calls", str(CALLS)]
+    start(*one, now=NOON.replace(hour=10, minute=30))
+    said = start(*one, now=NOON.replace(hour=15, minute=30))[1]
+    assert _state(tmp_path)["calls"] == {"2027-03-01T10": CALLS, "2027-03-01T15": CALLS}
+    # The next campaign fits when the first one of the two is 24 hours ago.
+    assert "this start has 0 left. The limit is 28 in 24 hours" in said
+    assert "(2027-03-02 11:00 UTC)" in said
+    assert "This start may send 14 requests" in start(now=NOON + timedelta(hours=23), live=False)[1]
+    # A state can have a whole day from the time before hours were noted. It counts as one.
+    day = {"2027-03-01": 5}
+    assert script.used_of(groq, day, datetime(2027, 3, 2, 23, 59, tzinfo=timezone.utc)) == 5
+    assert script.used_of(groq, day, datetime(2027, 3, 3, tzinfo=timezone.utc)) == 0
+
+
 @pytest.mark.parametrize("name", ["--max-calls", "--max-calls-per-day"])
 def test_a_limit_below_one_campaign_is_not_worth_waiting_for(start: Start, name: str) -> None:
     assert f"Allow at least 19 with {name}." in start(name, "10")[1]
