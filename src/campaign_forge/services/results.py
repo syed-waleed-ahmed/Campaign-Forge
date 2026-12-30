@@ -1,7 +1,9 @@
 """Results of a campaign: only what the user imported, and what code computes from it (ADR-056).
 
 What web analytics counted on the website (ADR-074) stands beside what the channels report
-about themselves. The two are never added up: they count the same people.
+about themselves. The two are never added up: they count the same people. The totals of posts and
+emails (ADR-075) are what the channels report, so they are added to the numbers of files, and a
+notice says where both can be about the same posts (:mod:`.results_overlaps`).
 
 Nothing here is estimated, a benchmark or a forecast, and no model reads a file. If a service
 says that its own number is an estimate, that is told beside it (:class:`SourceLimits`). Only the
@@ -34,6 +36,8 @@ from ..domain.performance import (
     MEASURES,
     METRICS,
     SITE_MEASURES,
+    TOTAL_SOURCES,
+    VISIT_SOURCES,
     Counts,
     Limit,
     Measurement,
@@ -58,6 +62,7 @@ from ..storage import CampaignStore, PerformanceStore
 from ..storage.performance import MAX_ROWS_PER_IMPORT
 from .links import landing_address
 from .parts import Part, parts_of, read_tag
+from .results_overlaps import Overlap, find_overlaps
 
 #: Clicks out of impressions, conversions out of clicks, or key events out of visits.
 Rate = Literal["click", "conversion", "key_event"]
@@ -95,10 +100,12 @@ class Preview:
     channels: tuple[ChannelMetrics, ...]
     total: ChannelMetrics | None
     skipped: tuple[SkippedRow, ...]
-    #: Rows of earlier imports that would not count any more.
+    #: Rows of earlier files that would not count any more.
     replaced: int
     #: The import that has the same rows, if all of them count.
     same: PerformanceImport | None
+    #: Where a service has numbers that can be about the same posts. Both would count.
+    overlaps: tuple[Overlap, ...]
     #: Rows that name a text of this campaign.
     matched: int
     #: What the other rows with something in this column name.
@@ -185,6 +192,8 @@ class SourceLimits:
 class Results:
     imports: tuple[PerformanceImport, ...]
     limits: tuple[SourceLimits, ...]
+    #: Where a file and a service have numbers that can be about the same posts. Both count.
+    overlaps: tuple[Overlap, ...]
     channels: tuple[CampaignMetrics, ...]
     #: How many of them report something about themselves.
     reporting: int
@@ -272,6 +281,10 @@ class ResultsService:
             skipped=table.skipped,
             replaced=self._store.replaced(scope, campaign_id, rows),
             same=self._store.same(scope, campaign_id, rows) if rows else None,
+            overlaps=find_overlaps(
+                ((row.channel, row.tag, row) for row in rows),
+                self._store.service_rows(scope, campaign_id),
+            ),
             matched=sum(len(group) for tag, group in tagged.items() if tag in known),
             unknown_tags=tuple(sorted(set(tagged) - set(known)))[:MAX_NAMED_TAGS],
         )
@@ -319,6 +332,7 @@ class ResultsService:
         return Results(
             imports=imports,
             limits=limits,
+            overlaps=self._overlaps(scope, campaign_id, imports),
             channels=tuple(named),
             reporting=len(reported),
             total=total,
@@ -328,6 +342,17 @@ class ResultsService:
             unknown_rows=sum(tags[tag].rows for tag in unknown),
             targets=_against_targets(measurement, total, reported, limits),
             tests=_test_plans([*named, *([total] if total and len(named) > 1 else [])]),
+        )
+
+    def _overlaps(
+        self, scope: Scope, campaign_id: str, imports: Sequence[PerformanceImport]
+    ) -> tuple[Overlap, ...]:
+        if not any(entry.source in TOTAL_SOURCES for entry in imports):
+            return ()
+        files = self._store.file_sums(scope, campaign_id)
+        return find_overlaps(
+            ((part.name, part.tag, part.known) for part in files),
+            self._store.service_rows(scope, campaign_id),
         )
 
     def of_visits(
@@ -568,10 +593,10 @@ def _total(reported: Sequence[Summed], visits: Sequence[SiteSum]) -> CampaignMet
 
 
 def _asked_days(imports: Sequence[PerformanceImport]) -> dict[str, bool]:
-    """The days that a service was asked for, and whether silence about one means 0."""
+    """The days that a service was asked for visits of, and whether silence about one means 0."""
     days: dict[str, bool] = {}
     for entry in reversed(imports):  # the newest answer about a day counts
-        if entry.source == "file":
+        if entry.source not in VISIT_SOURCES:
             continue
         gaps = [limit for limit in entry.limits if limit.kind in _INCOMPLETE]
         for day in _days_of(entry):
@@ -585,13 +610,13 @@ def _days_of(entry: PerformanceImport) -> list[date]:
 
 
 def _standing_limits(imports: Sequence[PerformanceImport]) -> tuple[SourceLimits, ...]:
-    """The limits of the answers that count. For a day that a newer answer is about, what was
-    said of the older one does not matter any more."""
+    """The limits of the answers about visits that count. For a day that a newer answer is about,
+    what was said of the older one does not matter any more."""
     names: dict[Source, str] = {}
     standing: dict[Source, dict[str, Limit]] = {}
     answered: dict[Source, set[date]] = {}
     for entry in imports:  # the newest first
-        if entry.source == "file":
+        if entry.source not in VISIT_SOURCES:
             continue
         days = set(_days_of(entry))
         counting = days - answered.setdefault(entry.source, set())

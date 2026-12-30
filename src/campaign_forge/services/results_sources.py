@@ -1,10 +1,12 @@
 """Results that a service is asked for instead of a file: look first, then save (ADR-074).
 
-Nothing asks by itself. A person chooses the days, sees what would come in and what is left
-out, and accepts it. What is saved is what was shown: an answer is held for a while, and if it
-is not held any more, the service is asked again and has to say the same.
+Nothing asks by itself. A person asks, sees what would come in and what is left out, and accepts
+it. What is saved is what was shown: an answer is held for a while, and if it is not held any
+more, the service is asked again and has to say the same.
 
-A service is a :class:`ResultSource`. What all of them share is here.
+What all services share is here. Each of them is a :class:`ResultSource`: Google Analytics counts
+the visits of days (:mod:`.results_ga4`), and Buffer and Brevo give the totals of the posts and
+emails that were sent to them (:mod:`.results_posts`).
 """
 
 from __future__ import annotations
@@ -17,11 +19,11 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
-from typing import Literal, Protocol
+from datetime import date
+from typing import Any, Literal, Protocol, TypeVar
 
 from ..domain.campaign import Campaign
-from ..domain.performance import Limit, PerformanceImport, SiteRow, Source
+from ..domain.performance import PerformanceImport, Source
 from ..domain.scope import Scope
 from ..exceptions import (
     ConfigurationError,
@@ -31,24 +33,19 @@ from ..exceptions import (
     TooManyQuestionsError,
 )
 from ..security.limits import SlidingWindowLimiter
-from ..storage import CampaignStore, PerformanceStore
-from ..storage.performance import visits_digest
-from .links import link_name, typed_link_name
-from .results import CampaignMetrics, ResultsService, TextResult
+from ..storage import CampaignStore
 
-#: The most days in one question: two years, one of them a leap year.
-MAX_DAYS = 731
 #: How long an answer waits for the person who looks at it, and how many wait.
 _HELD_S, _HELD = 15 * 60, 8
-#: How often one tenant and the whole server may ask a service in an hour. Its quota is for all
-#: of them together: Google takes 120 requests an hour whose answer can fall under thresholds.
-_PER_TENANT, _PER_SERVER, _HOUR_S = 30, 100, 60 * 60
+_HOUR_S = 60 * 60.0
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class Asked:
+    """What a question about visits needs."""
+
     first: date
     last: date
     #: The names of the campaign in links. Empty: the ones that the program knows.
@@ -59,53 +56,145 @@ class Asked:
         return self.first, self.last
 
 
-Reason = Literal["unknown_text", "no_text", "other_campaign"]
+@dataclass(frozen=True)
+class SourcePreview:
+    """What a service says, and what saving it would change. Nothing is saved yet."""
+
+    #: Rows of earlier answers that would not count any more.
+    replaced: int
+    #: The import that says the same, if the page has its numbers and no newer ones.
+    same: PerformanceImport | None
+    #: Stands for exactly these numbers. Saving needs it.
+    fingerprint: str
 
 
 @dataclass(frozen=True)
-class LeftOut:
-    """Visits that belong to no text of the campaign.
+class Quota:
+    """How many requests may go to a service from here. Its own limit is for the whole account."""
 
-    * ``unknown_text``: the link names a text that the campaign does not have.
-    * ``no_text``: the link names the campaign and no text.
-    * ``other_campaign``: the link looks like one of this program and names another campaign.
-    """
-
-    reason: Reason
-    visits: int
-    #: What the links name instead, the one with the most visits first.
-    names: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class Found:
-    """What a service has about one campaign."""
-
-    rows: tuple[SiteRow, ...]
-    left_out: tuple[LeftOut, ...]
-    limits: tuple[Limit, ...]
-    #: The names of the campaign in links that were looked for.
-    link_names: tuple[str, ...]
-    #: Where a day begins at the service.
-    time_zone: str
+    #: From one tenant within an hour.
+    tenant: int
+    #: From the whole server within ``server_s`` seconds.
+    server: int
+    server_s: float = _HOUR_S
+    #: From one tenant within ``server_s`` seconds, on a server that it does not have alone.
+    #: Without it, a tenant can use up a long window of all in a few hours.
+    tenant_long: int | None = None
 
 
-class ResultSource(Protocol):
+class Questions:
+    """Counts the requests to one service, so that one tenant cannot use up the limit of all."""
+
+    def __init__(
+        self,
+        service: str,
+        quota: Quota,
+        *,
+        alone: bool = True,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """``alone``: one tenant has the server to itself, and so all that the server may ask."""
+        self._service = service
+        own = [SlidingWindowLimiter(quota.tenant, _HOUR_S, clock=clock)]
+        if not alone and quota.tenant_long is not None:
+            own.append(SlidingWindowLimiter(quota.tenant_long, quota.server_s, clock=clock))
+        self._tenant = tuple(own)
+        self._server = SlidingWindowLimiter(quota.server, quota.server_s, clock=clock)
+        self._lock = threading.Lock()
+
+    def need(self, scope: Scope, requests: int = 1) -> None:
+        """Say before the first of several requests if they cannot all be made. Counts none.
+
+        Raises:
+            TooManyQuestionsError: with how long to wait for all of them.
+        """
+        tenant = _key(scope)
+        limits = [*((limiter, tenant) for limiter in self._tenant), (self._server, "")]
+        waits = [limiter.blocked_for(key, requests) or 0 for limiter, key in limits]
+        if wait := max(waits):
+            # The longest wait says why. Of two that are as long, the tenant's own comes first.
+            limiter, key = limits[waits.index(wait)]
+            of_all = limiter is self._server
+            raise TooManyQuestionsError(
+                f"{self._why(limiter, limiter.left(key), requests, of_all)} "
+                f"Ask again in {duration(wait)}.",
+                wait,
+            )
+
+    def count(self, scope: Scope) -> None:
+        """Count a request right before it is made.
+
+        Raises:
+            TooManyQuestionsError: if it must not be made. It does not count then.
+        """
+        with self._lock:  # it counts for all of them or for none
+            self.need(scope)
+            for limiter in self._tenant:
+                limiter.check(_key(scope))
+            self._server.check("")
+
+    def _why(self, limiter: SlidingWindowLimiter, left: int, requests: int, of_all: bool) -> str:
+        hours = round(limiter.window_s / _HOUR_S)
+        within = "an hour" if hours == 1 else f"{hours} hours"
+        who, all_ = ("this server", " for all who use it") if of_all else ("you", "")
+        if left:
+            has = "has" if of_all else "have"
+            return (
+                f"This takes {requests} requests to {self._service}, and {who} {has} {left} left "
+                f"within {within}{all_}."
+            )
+        return (
+            f"{self._service} got {limiter.limit} requests from {who} within {within}, which is "
+            f"the limit{all_}."
+        )
+
+
+class Answer(Protocol):
+    """What a service said about one campaign."""
+
+    @property
+    def fingerprint(self) -> str:
+        """Stands for exactly the numbers in it."""
+
+
+_A = TypeVar("_A", bound=Answer)
+
+
+class ResultSource(Protocol[_A]):
     @property
     def id(self) -> Source: ...
 
     @property
     def name(self) -> str: ...
 
+    @property
+    def counts(self) -> Literal["visits", "totals"]:
+        """The visits of a website by the day, or the total of each post or email."""
+
+    @property
+    def quota(self) -> Quota: ...
+
     def check(self) -> None:
         """Raise ``ConfigurationError`` if the settings cannot be used. Asks nobody."""
 
-    def find(self, scope: Scope, campaign: Campaign, asked: Asked) -> Found:
-        """Ask the service. ``asked.link_names`` has at least one name.
+    def ask(
+        self, scope: Scope, campaign: Campaign, asked: Asked | None, questions: Questions
+    ) -> _A:
+        """Ask the service, and count every request that it takes.
 
         Raises:
-            ConfigurationError: if the settings cannot be used.
+            ConfigurationError: if the question or the settings cannot be used.
+            TooManyQuestionsError: if the service got too many requests from here.
             ResultSourceError: with why there is no answer.
+        """
+
+    def preview(self, scope: Scope, campaign_id: str, answer: _A) -> SourcePreview: ...
+
+    def save(self, scope: Scope, campaign_id: str, answer: _A) -> PerformanceImport:
+        """
+        Raises:
+            ConfigurationError: if there is no number in the answer.
+            ConflictError: if the same answer is here already.
         """
 
 
@@ -113,30 +202,13 @@ class ResultSource(Protocol):
 class SourceState:
     id: Source
     name: str
+    counts: Literal["visits", "totals"]
     #: Why it cannot be asked, although it is set up.
     problem: str | None
 
 
-@dataclass(frozen=True)
-class SourcePreview:
-    """What a service says, and what saving it would change. Nothing is saved yet."""
-
-    asked: Asked
-    found: Found
-    channels: tuple[CampaignMetrics, ...]
-    total: CampaignMetrics | None
-    texts: tuple[TextResult, ...]
-    #: Rows of earlier answers that would not count any more.
-    replaced: int
-    #: The import that has the same answer, if no newer one is about its days.
-    same: PerformanceImport | None
-    #: Other campaigns whose links have the same name. Nobody can tell the visits apart.
-    namesakes: tuple[str, ...]
-    #: If this server can have other tenants. The service has the links of all of them, so the
-    #: same can happen with a campaign that this tenant does not know.
-    shared: bool
-    #: Stands for exactly these numbers. Saving needs it.
-    fingerprint: str
+#: Who asked which service for which campaign, what they asked, and the fingerprint they saw.
+_HeldKey = tuple[Scope, str, str, "Asked | None", str]
 
 
 @dataclass
@@ -144,86 +216,39 @@ class _Held:
     """Answers that somebody is looking at, the oldest first."""
 
     clock: Callable[[], float]
-    _answers: OrderedDict[tuple[Scope, str, str], tuple[float, Found]] = field(
-        default_factory=OrderedDict
-    )
+    _answers: OrderedDict[_HeldKey, tuple[float, Answer]] = field(default_factory=OrderedDict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def keep(self, key: tuple[Scope, str, str], found: Found) -> None:
+    def keep(self, key: _HeldKey, answer: Answer) -> None:
         with self._lock:
             self._answers.pop(key, None)
-            self._answers[key] = (self.clock() + _HELD_S, found)
+            self._answers[key] = (self.clock() + _HELD_S, answer)
             while len(self._answers) > _HELD:
                 self._answers.popitem(last=False)
 
-    def take(self, key: tuple[Scope, str, str]) -> Found | None:
+    def take(self, key: _HeldKey) -> Answer | None:
         with self._lock:
-            until, found = self._answers.pop(key, (0.0, None))
-        return found if self.clock() < until else None
-
-
-class Questions:
-    """Counts how often a service is asked, so that one tenant cannot use up the quota of all."""
-
-    def __init__(
-        self,
-        *,
-        tenant: int = _PER_TENANT,
-        server: int = _PER_SERVER,
-        clock: Callable[[], float] = time.monotonic,
-    ) -> None:
-        self._tenant = SlidingWindowLimiter(tenant, _HOUR_S, clock=clock)
-        self._server = SlidingWindowLimiter(server, _HOUR_S, clock=clock)
-        self._lock = threading.Lock()
-
-    def count(self, scope: Scope, source: ResultSource) -> None:
-        """Count a question right before it is asked.
-
-        Raises:
-            TooManyQuestionsError: if it must not be asked. It does not count then.
-        """
-        tenant = json.dumps([source.id, scope.org_id, scope.user_id])
-        with self._lock:  # it counts for both or for none
-            own = self._tenant.blocked_for(tenant) or 0
-            everybody = self._server.blocked_for(source.id) or 0
-            if not own and not everybody:
-                self._tenant.check(tenant)
-                self._server.check(source.id)
-                return
-        if own >= everybody:
-            who, limit, whose = "You have", self._tenant.limit, "the limit"
-        else:
-            who, limit = "This server has", self._server.limit
-            whose = "the limit for all who use it"
-        wait = max(own, everybody)
-        minutes = math.ceil(wait / 60)
-        raise TooManyQuestionsError(
-            f"{who} asked {source.name} {limit} times within an hour, which is {whose}. "
-            f"Ask again in {minutes} minute{'' if minutes == 1 else 's'}.",
-            wait,
-        )
+            until, answer = self._answers.pop(key, (0.0, None))
+        return answer if self.clock() < until else None
 
 
 class ResultSources:
     def __init__(
         self,
-        sources: Sequence[ResultSource],
-        store: PerformanceStore,
+        sources: Sequence[ResultSource[Any]],
         campaigns: CampaignStore,
-        results: ResultsService,
         *,
-        shared: bool,
+        alone: bool = True,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        """``shared``: if more people than the user of this computer can use the server."""
-        self._sources: dict[str, ResultSource] = {source.id: source for source in sources}
-        self._store = store
+        """``alone``: one tenant has the server to itself, see :class:`Questions`."""
+        self._sources: dict[str, ResultSource[Any]] = {source.id: source for source in sources}
+        #: Of each source.
+        self._questions = {
+            key: Questions(s.name, s.quota, alone=alone) for key, s in self._sources.items()
+        }
         self._campaigns = campaigns
-        self._results = results
-        self._shared = shared
-        self._clock = clock
         self._held = _Held(clock)
-        self._questions = Questions()
 
     def states(self) -> tuple[SourceState, ...]:
         """The services that are set up. None of them is asked."""
@@ -234,39 +259,32 @@ class ResultSources:
                 source.check()
             except ConfigurationError as exc:
                 problem = str(exc)
-            states.append(SourceState(source.id, source.name, problem))
+            states.append(SourceState(source.id, source.name, source.counts, problem))
         return tuple(states)
 
-    def look(self, scope: Scope, campaign_id: str, source_id: str, asked: Asked) -> SourcePreview:
+    def look(
+        self, scope: Scope, campaign_id: str, source_id: str, asked: Asked | None = None
+    ) -> SourcePreview:
         """Ask a service, and say what saving the answer would change.
 
         Raises:
             NotFoundError: if the campaign is not in the scope, or no such service is set up.
-            ConfigurationError: if the days, the names or the settings cannot be used.
-            TooManyQuestionsError: if the service was asked too often within an hour.
-            ResultSourceError: with why there is no answer.
+            ConfigurationError, TooManyQuestionsError, ResultSourceError: as in
+                :meth:`ResultSource.ask`.
         """
         campaign = self._campaigns.get(scope, campaign_id)
         source = self._source(source_id)
-        found = self._find(scope, campaign, source, asked)
-        fingerprint = visits_digest(source.id, asked.days, found.rows)
-        self._held.keep((scope, campaign_id, fingerprint), found)
-        channels, total = self._results.of_visits(found.rows)
-        return SourcePreview(
-            asked=asked,
-            found=found,
-            channels=channels,
-            total=total,
-            texts=self._results.texts_of_visits(scope, campaign_id, found.rows),
-            replaced=self._store.replaced_visits(scope, campaign_id, asked.days),
-            same=self._same(scope, campaign_id, fingerprint, found),
-            namesakes=self._namesakes(scope, campaign_id, found.link_names),
-            shared=self._shared,
-            fingerprint=fingerprint,
-        )
+        answer = self._ask(source, scope, campaign, asked)
+        self._held.keep((scope, campaign_id, source_id, asked, answer.fingerprint), answer)
+        return source.preview(scope, campaign_id, answer)
 
     def save(
-        self, scope: Scope, campaign_id: str, source_id: str, asked: Asked, fingerprint: str
+        self,
+        scope: Scope,
+        campaign_id: str,
+        source_id: str,
+        asked: Asked | None,
+        fingerprint: str,
     ) -> PerformanceImport:
         """Save the answer that a person saw.
 
@@ -278,87 +296,38 @@ class ResultSources:
         """
         campaign = self._campaigns.get(scope, campaign_id)
         source = self._source(source_id)
-        found = self._held.take((scope, campaign_id, fingerprint))
-        if found is None:
-            found = self._find(scope, campaign, source, asked)
-        if visits_digest(source.id, asked.days, found.rows) != fingerprint:
+        answer = self._held.take((scope, campaign_id, source_id, asked, fingerprint))
+        if answer is None:
+            answer = self._ask(source, scope, campaign, asked)
+        if answer.fingerprint != fingerprint:
             raise ConflictError(
                 f"{source.name} has other numbers now than the ones you saw. Nothing was saved."
             )
-        if not found.rows:
-            raise ConfigurationError("There is no visit in this answer, so nothing was saved.")
-        return self._store.add_visits(
-            scope,
-            campaign_id,
-            source=source.id,
-            name=source.name,
-            rows=found.rows,
-            days=asked.days,
-            limits=found.limits,
-            link_names=found.link_names,
-        )
+        return source.save(scope, campaign_id, answer)
 
-    def _same(
-        self, scope: Scope, campaign_id: str, fingerprint: str, found: Found
-    ) -> PerformanceImport | None:
-        if not found.rows:
-            return None
-        return self._store.same_visits(
-            scope,
-            campaign_id,
-            fingerprint,
-            limits=found.limits,
-            link_names=found.link_names,
-        )
-
-    def _source(self, source_id: str) -> ResultSource:
+    def _source(self, source_id: str) -> ResultSource[Any]:
         if (source := self._sources.get(source_id)) is None:
             raise NotFoundError(f"No service {source_id!r} is set up for results on this server.")
         return source
 
-    def _find(self, scope: Scope, campaign: Campaign, source: ResultSource, asked: Asked) -> Found:
-        self._check_days(asked)
+    def _ask(
+        self, source: ResultSource[Any], scope: Scope, campaign: Campaign, asked: Asked | None
+    ) -> Answer:
         try:
-            typed = [typed_link_name(name) for name in asked.link_names]
-        except ValueError as exc:
-            raise ConfigurationError(str(exc)) from None
-        # The campaign can have had another name when its links were made. What was asked for
-        # last time is asked for again, or its visits would be gone without a word.
-        names = typed or (
-            link_name(campaign.name),
-            *self._names_before(scope, campaign.id, source.id),
-        )
-        asked = Asked(asked.first, asked.last, tuple(dict.fromkeys(names)))
-        source.check()  # with settings that cannot be used, nobody is asked
-        self._questions.count(scope, source)
-        try:
-            return source.find(scope, campaign, asked)
+            answer: Answer = source.ask(scope, campaign, asked, self._questions[source.id])
         except ResultSourceError as exc:
             logger.warning("%s gave no results: %s", source.name, exc.message)
             raise
+        return answer
 
-    def _check_days(self, asked: Asked) -> None:
-        if asked.first > asked.last:
-            raise ConfigurationError("The first day is after the last one.")
-        if (asked.last - asked.first).days >= MAX_DAYS:
-            raise ConfigurationError("Ask for two years at most.")
-        # In the first time zone it is tomorrow for some hours already.
-        today = datetime.fromtimestamp(self._clock(), timezone(timedelta(hours=14))).date()
-        if asked.last > today:
-            raise ConfigurationError("The last day is in the future.")
 
-    def _names_before(self, scope: Scope, campaign_id: str, source_id: str) -> tuple[str, ...]:
-        imports = self._store.imports(scope, campaign_id)
-        return next((entry.link_names for entry in imports if entry.source == source_id), ())
+def _key(scope: Scope) -> str:
+    return json.dumps([scope.org_id, scope.user_id])
 
-    def _namesakes(
-        self, scope: Scope, campaign_id: str, link_names: Sequence[str]
-    ) -> tuple[str, ...]:
-        """The other campaigns that have, or once had, links with one of these names."""
-        before = self._store.link_names(scope)
-        return tuple(
-            name
-            for other, name in self._campaigns.names(scope).items()
-            if other != campaign_id
-            and not {link_name(name), *before.get(other, ())}.isdisjoint(link_names)
-        )
+
+def duration(seconds: float) -> str:
+    """A time to wait, never shorter than it is."""
+    count, unit = math.ceil(seconds / 60), "minute"
+    if count > 90:
+        count, unit = math.ceil(seconds / _HOUR_S), "hour"
+    return f"{count} {unit}{'' if count == 1 else 's'}"

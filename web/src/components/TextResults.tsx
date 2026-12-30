@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 import type { Campaign } from "../api/client";
 import {
@@ -50,15 +50,32 @@ function ratesOf(texts: TextResult[]): Rate[] {
 const nameOf = (text: TextResult) =>
   `${text.channel} ${text.kind === "email" ? text.number : `${text.kind} ${text.number}`}, version ${text.version}`;
 
+/** The page of a text, in the version that was published. */
+export function TextLink({
+  campaign,
+  text,
+  children,
+}: {
+  campaign: Campaign;
+  text: { content_id: string; version: number };
+  children: ReactNode;
+}) {
+  return (
+    <Link to={`/campaigns/${campaign.id}/content/${text.content_id}?version=${text.version}`}>
+      {children}
+    </Link>
+  );
+}
+
 /** Texts as rows of a table, each with a link to it. */
 export function textRows(campaign: Campaign, texts: TextResult[]) {
   return texts.map((text) => ({
     key: text.tag,
     name: (
       <>
-        <Link to={`/campaigns/${campaign.id}/content/${text.content_id}?version=${text.version}`}>
+        <TextLink campaign={campaign} text={text}>
           {nameOf(text)}
-        </Link>
+        </TextLink>
         <span className="sub">{text.label}</span>
       </>
     ),

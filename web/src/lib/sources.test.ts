@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { localDay, limitText, namesIn, usualDays } from "./sources";
+import { localDay, limitText, namesIn, usualDays, whyText } from "./sources";
 
 const NOW = new Date(2026, 11, 30, 0, 30);
 
@@ -39,4 +39,21 @@ it("says what limits the numbers, with the share and the day if they are known",
   expect(limitText({ kind: "cut", day: "2026-12-05" })).toMatch(/before .*5.* was cut off/);
   expect(limitText({ kind: "withheld" })).toMatch(/too low/);
   expect(limitText({ kind: "other_row" })).toMatch(/missing/);
+});
+
+it("says why a post or an email has no number", () => {
+  const why = (state: string) => whyText({ reason: "not_out", state }, "Buffer");
+  expect(why("draft")).toBe("Still a draft in Buffer");
+  expect(why("scheduled")).toBe("Planned, and not out yet");
+  expect(why("error")).toBe("Buffer could not publish it");
+  // A state that a service adds later, and a name that every object of JavaScript has.
+  expect(why("on_hold")).toBe('Not out, because Buffer calls it "on hold"');
+  expect(why("constructor")).toBe('Not out, because Buffer calls it "constructor"');
+  expect(whyText({ reason: "no_date", state: "archive" }, "Brevo")).toBe(
+    "In the archive of Brevo, which does not say when it went out",
+  );
+  expect(whyText({ reason: "no_date", state: "sent" }, "Buffer")).toBe(
+    "Buffer does not say when it went out",
+  );
+  expect(whyText({ reason: "gone", state: "" }, "Brevo")).toBe("Not in Brevo any more");
 });

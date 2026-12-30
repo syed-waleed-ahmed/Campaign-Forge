@@ -84,6 +84,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 071 | A campaign has sources of its own: text that its research reads as evidence | Accepted | 2026-12-30 |
 | 072 | A model suggests the type of a campaign, and a person chooses it | Accepted | 2026-12-30 |
 | 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
+| 075 | Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074) | Accepted | 2026-12-30 |
 
 ---
 
@@ -1202,7 +1203,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The tests use a server that behaves as the documents said on 2026-12-30. On that day one draft post, for a channel on X, and one draft email were made in real accounts and read back: both were drafts without a time, the email without recipients. A post with a time and the other networks were not tried there. What the documents leave open is treated as "unknown" or shown as it came.
   - The real account showed one thing that the documents do not say: Buffer gives a post that is not out every number with the value 0. The client leaves those out, so that a number that nobody counted never reads as zero.
   - The keys belong to the server, so all its tenants share the two accounts, as with the webhook.
-  - The app does not learn what becomes of a draft. The clients can already ask for the numbers of a published post and a sent campaign, but no page uses that yet.
+  - The app does not notice by itself what becomes of a draft. A person can ask on the page Results how a published post or a sent email did (ADR-075).
 
 ## ADR-071 A campaign has sources of its own: text that its research reads as evidence
 
@@ -1291,3 +1292,47 @@ This file is an append-only log of the significant decisions behind Campaign For
   - `google-auth` brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules`. It is an extra (`[google]`), in the Docker image, and in the audit of dependencies.
   - Migration 10 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
   - The comparison of two texts by key events treats every visit as having one or none. The page says so, and compares nothing if there are more key events than visits.
+
+## ADR-075 Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074)
+
+- **Context.** A campaign can hand its posts to Buffer and its emails to Brevo (ADR-070), and then learned nothing more about them. Both services count what becomes of a post or an email. To see these numbers on the page Results, a person had to write a file by hand and name every text in it.
+- **Decision, what is asked.**
+  - **It goes the way of ADR-074:** ask, look, accept, with a fingerprint. A question has no days, because both services give the total of a post since it went out and not what it did in a period.
+  - **Only what this campaign sent from here**, by the ids that the services gave then. They come from the deliveries of the campaign, within the scope of the caller, and never from the request. All tenants of a server share the two accounts, so an id in the request would show one of them the numbers of another.
+  - **Up to 30 posts of Buffer in one request**, which is the most it takes. A limit of Buffer is 1,000 requests in 30 days for a channel, and one request for each post of a calendar, asked for every day, would use up most of it.
+  - **An answer is whole, or it is none.** A part of it would look like posts without numbers. So a post that Buffer does not have needs care: the field `post` cannot be empty, and one that is missing empties the answer about all of them.
+    - If the error names the post, the others are asked for again without it, at most three times for one answer. If it names none, there is no answer. The path in an error is in the specification of GraphQL, but not in the documents of Buffer.
+    - After the first missing post, the accounts in Buffer are read once, and the posts of an account that somebody removed are left out together. Otherwise each of them would need a repeat of its own, and the documents do not say what Buffer answers for them.
+    - What Buffer does not have is remembered for 24 hours, by its id and in memory. Deleting a draft is how a person says no, and one question finds four of them at most. So a campaign with five deleted drafts gets its numbers with the second question, and the message of the first says so.
+  - **An email of Brevo counts only if it was made within a day of the request that made it.** The ids of Brevo are small numbers, and after a change of the account the same one can be another email.
+- **Decision, what is a number.**
+  - A post or an email gives one row: its total, on the day it went out, with the network it went to as the channel, and the tag of its text. The day is in UTC, because both services write their times so, and it is then the same for everyone.
+  - **Impressions and clicks, and nothing else.** For Buffer, `impressions` is "How many times your post was shown on screen" and `clicks` "How many times people clicked on your post". That is what the page means by these words. Views, reach, reactions and the rest mean something else, and no measure was added for them.
+  - **An email has clicks and no impressions.** `clickers` is the "Number of total clicks for the campaign". Brevo also says how many emails were delivered and opened. A delivered email is not one that somebody saw, and programs open emails too.
+  - **A 0 of Buffer is not always a number.** "When the network leaves a value out of its report, the metric is still in the array with a `value` of `0`." So 0 impressions is never one: who clicked has seen the post, and a post with neither is left out. 0 clicks is one only if another post of the same account has clicks in the same answer, because that shows that they are reported for it. Another account at the same network shows nothing.
+  - Everything without a number is named in the preview with its reason, and none of it becomes a 0: a draft, a post that waits, one that Buffer only reminded a person of, one that is out and not counted yet, and one that is gone.
+- **Decision, how it counts beside the rest.**
+  - **The newest total of a text in a channel takes the place of all earlier ones from the same service**, whatever their day. A file counts by day and channel instead. With that rule a newer answer without one post of a day would drop it, and a post whose day changed would count twice.
+  - A text that went out twice in one channel has a row for each post, and they are added. A saved row does not say which of the two it is. So if a newer answer has only one of them, the number of the other goes, and the preview names it.
+  - A post without a new number keeps its last one, also after it was deleted at the service.
+  - **A file and a service never replace each other.** A file can have the same posts or others of the channel, such as ads, and only a person knows which. By day and channel, the total of one post would have hidden the ads of its day. So both count. Both previews and the page say where they have a channel or a text in common, and the preview of a service lists the channels of the files, because a file can call the same channel something else.
+  - A total of the campaign needs the number of every row, as in ADR-056, and neither service reports conversions, spend or revenue. The preview says which totals will be empty. A goal can still be reached by the part that is known, and is not missed by it.
+- **Decision, limits.**
+  - **Each service has limits of its own, and they count requests**, because one answer can take several. This changes one rule of ADR-074: its 30 and 100 questions an hour are now the limits of Google alone.
+  - Buffer: 10 an hour for a key, and 30 in 24 hours for the server. A counter in memory cannot hold for 30 days, but 30 days with 30 requests are 900. Where several keys share the server, one key also has only 15 in 24 hours, because with 10 an hour alone, three hours of one key would be the day of all. Brevo: 30 an hour for a key and 60 for the server, of the 100 that Brevo takes.
+  - One answer is about the newest 60 posts or 20 emails, and the preview says how many older ones there are.
+  - After a failure that can pass, a request is made again, at most twice for one answer. Reading changes nothing at the service, so a repeat does no harm. No request leaves after a minute, because a person waits for the answer.
+- **Rejected.**
+  - *The id of the post in each row.* It would tell two posts of one text apart, and it needs a migration. That a text goes out twice in one channel is rare, and the preview says what happens then.
+  - *Asking for each post alone when one is missing.* It takes one request for each of up to 60 posts.
+  - *The sums that Buffer has for a channel and a period.* They contain posts that are not of this campaign.
+  - *The clicks of an email by reader* (`uniqueClicks`). A file and Buffer count every click.
+  - *Asking every night*, for the reasons of ADR-074.
+- **Consequences.**
+  - **It was tested against stand-ins. No published post and no sent email of a real account has been read yet.** On 2026-12-30 the real accounts had one draft each. [RESULTS.md](RESULTS.md#what-nobody-has-seen-yet) lists what the documents leave open.
+  - `services/results_sources.py` keeps what all services share, `services/results_ga4.py` has what is about visits, and `services/results_posts.py` what is about totals. A reader for each service (`results_buffer.py`, `results_brevo.py`) says what it knows about each post.
+  - No migration. The rule for what counts is one query with a part for files and a part for services. In a measurement with 200,000 rows of files and 30 answers of 60 rows, the sums took 0.13 seconds, and 0.15 with the rule for files alone. Two ways to write one rule for both took 1.3 and 1.9 seconds.
+  - A 0 that a network left out for one post, while it reports the clicks of others of the account, is taken as a number. Nobody can see the difference.
+  - Posts that Buffer has but does not show to the key are not remembered. With more than three of them there is no answer, and the message names the permissions of the key.
+  - A restart forgets which posts are gone, and what was counted for the limits.
+  - What is not in the list of deliveries cannot be asked for: a copy that somebody made in Buffer or Brevo, and what left the list because it was full (ADR-070).

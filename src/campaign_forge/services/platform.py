@@ -70,6 +70,7 @@ from .publishing import PublishingService
 from .refine import RefineService
 from .results import ResultsService
 from .results_ga4 import GoogleAnalyticsSource
+from .results_posts import sent_sources
 from .results_sources import ResultSources
 from .reviews import ReviewService
 from .run_views import RunViews
@@ -175,24 +176,21 @@ class Platform:
         )
         performance = PerformanceStore(self._database)
         self.results = ResultsService(performance, store)
-        ga4 = (
-            GoogleAnalyticsSource(google_analytics, self.results)
-            if google_analytics
-            else GoogleAnalyticsSource.configured(settings, self.results)
-        )
-        self.result_sources = ResultSources(
-            [ga4] if ga4 else [],
-            performance,
-            store,
-            self.results,
-            shared=bool(settings.api_key_values),
-        )
         self.publishing = PublishingService(self.campaigns, self.results)
+        clients = clients or Clients.configured(settings)
         self.connectors = ConnectorService(
-            self._deliveries,
-            clients or Clients.configured(settings),
-            self._approved_text,
-            self.publishing,
+            self._deliveries, clients, self._approved_text, self.publishing
+        )
+        ga4 = GoogleAnalyticsSource.configured(
+            settings, performance, store, self.results, google_analytics
+        )
+        sent = sent_sources(
+            clients, self.connectors.channels, self._deliveries, performance, store, self.results
+        )
+        # Like the words of the services (:meth:`Clients.configured`): with at most one key,
+        # one tenant has the server alone.
+        self.result_sources = ResultSources(
+            [*([ga4] if ga4 else []), *sent], store, alone=len(settings.api_key_values) <= 1
         )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)

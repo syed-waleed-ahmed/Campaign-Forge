@@ -75,6 +75,7 @@ const EMPTY: Results = {
   imports: [],
   channels: [],
   total: null,
+  overlaps: [],
   days: [],
   texts: [],
   unknown_tags: [],
@@ -139,6 +140,7 @@ const PREVIEW: Preview = {
   skipped_rows: [{ line: 3, reason: "the day cannot be read: soon" }],
   replaced: 0,
   same_as: null,
+  overlaps: [],
   matched: 0,
   unknown_tags: [],
 };
@@ -182,6 +184,26 @@ function open(page: string) {
 }
 const file = (name = "week.csv") => new File(["Day,Source\n"], name, { type: "text/csv" });
 const table = (name: string) => screen.findByRole("region", { name });
+
+it("says before a file is saved that a service has numbers for its channel", async () => {
+  const overlap = {
+    source: "brevo",
+    service: "Brevo",
+    channel: "Email",
+    in_file: "email",
+    tags: ["email-1-v1"],
+  };
+  answers["POST /campaigns/cmp-1/results/preview"] = [200, { ...PREVIEW, overlaps: [overlap] }];
+  const user = open("results");
+  await user.upload(await screen.findByLabelText("CSV file"), file());
+  const check = await screen.findByRole("region", { name: "Check week.csv" });
+  expect(within(check).getByText("Some numbers may count twice")).toBeTruthy();
+  expect(
+    within(check).getByText("Email: a file and Brevo both have numbers for email-1-v1."),
+  ).toBeTruthy();
+  // It is a notice. Only a person knows if the file has the same emails.
+  expect(within(check).getByRole("button", { name: "Save 2 rows" })).toBeTruthy();
+});
 
 it("says that there is no data and what to import", async () => {
   open("results");
@@ -271,7 +293,7 @@ it("draws days that follow each other as a line, and a lonely one as a dot", asy
   const user = open("results");
   const chart = await screen.findByRole("img", { name: /^Clicks from .*: between 5 and 15 on a day/ });
   // New Year's Day has no row, so nothing connects its neighbours.
-  expect(chart.querySelector(".line")?.getAttribute("d")).toBe("M0 75h0M1000 25h0");
+  expect(chart.querySelector(".alone")?.getAttribute("d")).toBe("M0 75h0M1000 25h0");
   await user.click(screen.getByText("Every day as a table"));
   expect(within(await table("Results by day")).getAllByRole("row")).toHaveLength(3);
 });

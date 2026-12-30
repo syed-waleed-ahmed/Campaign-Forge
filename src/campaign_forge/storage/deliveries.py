@@ -173,6 +173,30 @@ class DeliveryStore:
             ).fetchall()
         return [_delivery(row) for row in rows]
 
+    def made(self, scope: Scope, campaign_id: str, destination: Destination) -> list[Delivery]:
+        """Every post or email of a campaign that a service made, newest first, and every one
+        that it may have made. Two for the same channel are both there, unlike in
+        :meth:`parts_of`.
+
+        Raises:
+            NotFoundError: if the caller has no such campaign.
+        """
+        with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
+            rows = conn.execute(
+                "SELECT * FROM webhook_deliveries WHERE org_id = ? AND user_id = ? "
+                "AND campaign_id = ? AND destination = ? AND (remote_id IS NOT NULL OR status = ?) "
+                "ORDER BY created_at DESC, id DESC",
+                (
+                    scope.org_id,
+                    scope.user_id,
+                    campaign_id,
+                    destination.value,
+                    DeliveryStatus.UNKNOWN.value,
+                ),
+            ).fetchall()
+        return [_delivery(row) for row in rows]
+
     def get(self, scope: Scope, delivery_id: str) -> Delivery:
         with self._database.read() as conn:
             return _delivery(_row(conn, scope, delivery_id))

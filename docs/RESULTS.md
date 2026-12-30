@@ -1,17 +1,21 @@
 # Results of a campaign
 
-The page **Results** of a campaign shows what the campaign did: by channel, by day, and by text. Its numbers come from two places, and nothing on the page is an estimate of Campaign Forge.
+The page **Results** of a campaign shows what the campaign did: by channel, by day, and by text. Its numbers come from the places below, and nothing on the page is an estimate of Campaign Forge.
 
 | Where from | What it knows | Set it up |
 | --- | --- | --- |
 | A CSV file, such as the report of an ad tool | Impressions, clicks, conversions, spend and revenue, as the channel counted them | Not needed |
 | [Google Analytics](#google-analytics) | Visits of your website that came through the links of your texts, and the key events in them | Once for the server |
+| [Buffer](#buffer-and-brevo) | Impressions and clicks of the posts that the campaign sent there | [With its key](CONNECTORS.md#connect-buffer) |
+| [Brevo](#buffer-and-brevo) | Clicks in the emails that the campaign sent there | [With its key](CONNECTORS.md#connect-brevo) |
 
-Both work the same way: you see what was understood and what is left out, and only then you save it. Nothing is fetched on its own.
+All of them work the same way: you see what was understood and what is left out, and only then you save it. Nothing is fetched on its own.
 
 - [Links that name a text](#links-that-name-a-text)
 - [Import a file](#import-a-file)
 - [Google Analytics](#google-analytics)
+- [Buffer and Brevo](#buffer-and-brevo)
+- [Two sources for one channel](#two-sources-for-one-channel)
 - [Visits and clicks side by side](#visits-and-clicks-side-by-side)
 
 ## Links that name a text
@@ -25,7 +29,7 @@ Publish these links. Without them nobody can tell which text brought a visit.
 
 ## Import a file
 
-Save a report as CSV with one row for each day and channel. It needs a column for the day, one for the channel, and at least one of impressions, clicks, conversions, spend and revenue. A column `utm_content` is optional: it says which text a row belongs to. If two imports have the same day and channel, the newer one counts. [API.md](API.md#results) has the details.
+Save a report as CSV with one row for each day and channel. It needs a column for the day, one for the channel, and at least one of impressions, clicks, conversions, spend and revenue. A column `utm_content` is optional: it says which text a row belongs to. If two files have the same day and channel, the newer one counts. [API.md](API.md#results) has the details.
 
 ## Google Analytics
 
@@ -95,7 +99,7 @@ These sentences stand next to the numbers, before and after you save them:
 | Google does not accept the key | It was deleted or the account is disabled: make a new one, step 4 |
 | The clock of the server is wrong | A sign-in is valid for a short time only: set the clock |
 | The free quota is used up | [It comes back](FREE_TIER_POLICY.md#google-analytics) within the hour or the day |
-| You have asked 30 times within an hour, or the whole server 100 times | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
+| Google Analytics got 30 requests from you within an hour, or 100 from this server | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
 | Google Analytics answered with something that cannot be read | Get the results again. On a busy website, visits can come in while a long answer is read, and then its parts do not fit together. |
 
 If the console does not let you make a key, the rule `iam.disableServiceAccountKeyCreation` is on. It is on by default in organizations that were made [since 3 May 2024](https://docs.cloud.google.com/iam/docs/keys-create-delete). Whoever runs the organization can turn it off for this project. A project without an organization does not have it.
@@ -106,6 +110,77 @@ If the console does not let you make a key, the rule `iam.disableServiceAccountK
 - The key stays in its file. The server reads it when it signs in, and it is never in the database, in an answer of the API, in the log or in a backup.
 - The property belongs to the whole server. Everyone with an API key can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
 - To end the access, remove the service account in **Property access management**. What was saved stays until you delete the import.
+
+## Buffer and Brevo
+
+If the campaign sent posts to Buffer or emails to Brevo ([CONNECTORS.md](CONNECTORS.md)), the page can ask there how they did. This part was tested against stand-ins that answer as the documents of both describe, and **no published post and no sent email of a real account has been read yet** ([what nobody has seen yet](#what-nobody-has-seen-yet)).
+
+A service that has its key can be asked. Nothing more is to set up.
+
+1. Open **Results** and look for the part **Buffer** or **Brevo**.
+2. Press **Get results**. You see each post or email with its numbers, each one that is left out and why, and what saving would change in the rest of the page.
+3. Press **Save**. Until then nothing has changed.
+
+Only what the campaign sent from here is asked for. A post that you wrote in Buffer, or a copy that you made there, is not known here. One answer is about the newest 60 posts or the newest 20 emails, and the preview says how many older ones there are.
+
+### What the numbers are
+
+| | A post in Buffer | An email in Brevo |
+| --- | --- | --- |
+| Day | On which it went out, in UTC | On which it went out, in UTC |
+| Channel | The network it went to, also if the text was written for another one | Email |
+| Text | The text and the version that were sent from here, also if somebody changed the words there | The same |
+| Impressions | `impressions`: "How many times your post was shown on screen" | None |
+| Clicks | `clicks`: "How many times people clicked on your post" | `clickers`: "Number of total clicks for the campaign" |
+
+- **They are totals** since the post or the email went out, as they were when you asked. They stand on the day it went out, although many came later. In Rome, a post from half past midnight stands on the day before, because the day is in UTC.
+- **Get them again later.** The newest total of a text in a channel takes the place of the older one, so no number counts twice. A post or an email that has no new number keeps its last one. Buffer asks the networks once a day, the first numbers can take a day, and after 30 days it stops (X after 20 and YouTube after 90).
+- **0 in Buffer.** Buffer shows a 0 also for a number that a network did not report, so 0 impressions is never taken as a number here, and 0 clicks only if another post of the same account has clicks in the same answer. Every other 0 is an empty cell, and a post without any number above 0 is left out. If a network reports the clicks of an account but left them out for one post, nobody can see that, and the 0 counts.
+- **An email has no impressions.** Brevo says how many emails were delivered and how often they were opened. Neither is how often one was seen: programs open emails too.
+- **Clicks in an email** can contain those of programs that check the links before a person reads it. **UNVERIFIED**: Brevo's pages for developers do not say it.
+- **Not taken**, because the page has no number that means the same: views, reach, reactions, comments, shares and the like of Buffer; deliveries, openings, readers who clicked, unsubscriptions, bounces and complaints of Brevo.
+- **Conversions, spend and revenue** are in neither service. A total of the campaign needs the number of every row, so it is empty for these once such rows are there. The preview says which totals that will be. A goal can still be reached by the part that is known, and is not missed by it.
+- **The same text twice in one channel** has a row for each post, and they are added. Two accounts at one network are one channel. If a newer answer has only one of the two posts, the number of the other goes, and the preview names it.
+
+### What is left out
+
+| Reason | What it means |
+| --- | --- |
+| It is a draft, or it is planned, waits for an approval, was stopped or could not be published | It has no number before it is out |
+| Buffer reminded somebody to publish it | For some channels Buffer only sends a reminder. It does not know what became of the post, unless somebody marks it as published there. |
+| It is out, but not counted yet | Get the results again the next day |
+| No impressions or clicks above 0 | The network does not report them to Buffer, or there were none. The network itself may show more. |
+| The service does not say when it went out | By its documents, Brevo gives the date only for an email with the state "sent". One in its archive has another state. |
+| It is not in Buffer or Brevo any more | Somebody deleted it there. At the network, a post can still be there. |
+| Its account is not in Buffer any more | Somebody removed the channel |
+| Buffer does not show it to the key | The key needs the [four permissions](CONNECTORS.md#connect-buffer) |
+| It may be there, but no answer said so when it was sent | Its number at the service is not known here. Look there. |
+
+None of them becomes a 0. If one had a number before, that number stays, and the preview says so.
+
+### If the services give no answer
+
+| Message | What to do |
+| --- | --- |
+| Buffer does not have 4 of these posts any more, and there can be more | Ask again. The server remembers for a day which posts are gone and leaves them out. |
+| Buffer does not show some of these posts to this key | Make a key with the four permissions |
+| Buffer got 10 requests from you within an hour or 15 within 24 hours, or this takes more requests than you have left | Wait as long as the message says. All who use the server share the [limits of the account](FREE_TIER_POLICY.md#requests-for-results). |
+| Anything else | An answer is taken whole or not at all, so nothing is saved if one part of it failed. The message says what the service said. |
+
+### What nobody has seen yet
+
+The documents of both services were read on 2026-12-30. These points are **UNVERIFIED**, because they need a published post or a sent email:
+
+- which networks report both impressions and clicks to Buffer. A draft for X had both in its list.
+- what Buffer answers for a post whose channel was removed. The program finds out with a look at the channels.
+- whether a free account of Buffer still gets the numbers of a post after 31 days. The documents say no for sums over a period, and nothing for single posts.
+- whether the clicks of Brevo contain those of programs.
+
+## Two sources for one channel
+
+A file and a service never replace each other. A file can have the same posts as Buffer, or others such as the ads of the channel, and only you know which. So both count, and where both have impressions or clicks for a channel or a text, the page says that **some numbers may count twice**. If they are about the same posts, keep one of the two and delete the other import.
+
+One case stays hidden: the file calls the channel something else, such as "Company page", and names no text. So the preview of a service also lists the channels of your files.
 
 ## Visits and clicks side by side
 

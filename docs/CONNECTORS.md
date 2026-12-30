@@ -4,7 +4,7 @@ Campaign Forge can hand an approved post to [Buffer](https://buffer.com) and an 
 
 Neither service is connected until you set its key. You can use one without the other.
 
-**How far this is tested:** the tests use a server of their own that behaves as the documents of Buffer and Brevo said on 2026-12-30. On that day one draft was also made in a real account of each: a post for a channel on X in Buffer, and an email campaign in Brevo. Read back from the services, the post was a draft without a time, and the campaign a draft without recipients and without a time. A post with a time, and a channel on any other network, have not been tried with a real account, so look at your first one of those in Buffer closely.
+**How far this is tested:** the tests use a server of their own that behaves as the documents of Buffer and Brevo said on 2026-12-30. On that day one draft was also made in a real account of each: a post for a channel on X in Buffer, and an email campaign in Brevo. Read back from the services, the post was a draft without a time, and the campaign a draft without recipients and without a time. A post with a time, and a channel on any other network, have not been tried with a real account, so look at your first one of those in Buffer closely. No published post and no sent email has been read back yet: [their numbers](RESULTS.md#what-nobody-has-seen-yet) were tested with the server of the tests only.
 
 ## Connect Buffer
 
@@ -56,7 +56,7 @@ On a personal Instagram profile and in a Facebook group, Buffer cannot publish b
 
 On a day on which the clocks change in the time zone of the channel, one hour is missing. A time in it becomes as much later as the clock jumps, so 2:30 is 3:30, and the dialog says which time Buffer gets.
 
-Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key, and the history of the campaign has a line for each. The app does not notice what you change, publish or delete in Buffer or Brevo later.
+Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key, and the history of the campaign has a line for each. The app does not notice by itself what you change, publish or delete in Buffer or Brevo later. When a post or an email is out, the page **Results** can ask how it did ([RESULTS.md](RESULTS.md#buffer-and-brevo)).
 
 ## When something fails
 
@@ -72,7 +72,7 @@ Buffer and Brevo cannot recognise a repeat. The same request twice makes two pos
 | Buffer answers that a post that was to be a draft is scheduled or sent | **Unknown**, with those words. Look in Buffer at once. With a real account this has not happened. |
 
 - **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
-- The app knows what is there from its list of deliveries, which holds 1,000 for each API key. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more.
+- The app knows what is there from its list of deliveries, which holds 1,000 for each API key. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more, and it cannot ask for its numbers.
 - A newer version of a text is a new post. The app does not change or remove the older one in Buffer.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), posts and emails that were waiting in it are "Unknown", because the old server may have sent them.
 
@@ -85,10 +85,10 @@ Read on 2026-12-30. They can change ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md))
 | Buffer | 1 key, 3 channels, 10 scheduled posts per channel. Requests: 150 in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 |
 | Brevo | 100 requests per hour for campaigns and senders |
 
-The app asks for the channels and the senders when you open the dialog, and keeps the answer for two minutes.
+The app asks for the channels and the senders when you open the dialog, and keeps the answer for two minutes. The page Results uses the same limits when it asks for numbers ([how many requests it makes](FREE_TIER_POLICY.md#requests-for-results)).
 
 ## Several people on one server
 
-A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. If the server has more than one API key, an IP address in the words of a service is left out, because it can be the one of the server.
+A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. The page Results asks only for the posts and emails of the campaign that is open, so nobody gets the numbers of somebody else there. If the server has more than one API key, an IP address in the words of a service is left out, because it can be the one of the server.
 
 The keys are handled like every other key: from the environment only, never in a log, an answer or an export. Why it was built like this: [ADR-070](DECISIONS.md).

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ApiError, type Campaign } from "../api/client";
 import {
   type ChosenFile,
@@ -10,8 +10,11 @@ import {
   useChangeResults,
 } from "../api/results";
 import { METRICS, dayText, daysText } from "../lib/metrics";
+import { isTotal } from "../lib/sources";
 import { count, list, moment } from "../lib/text";
+import { Check } from "./Check";
 import { MetricsTable } from "./MetricsTable";
+import { Overlaps } from "./SourceTotals";
 import { Confirm, Notice, Problem } from "./ui";
 
 interface Reading {
@@ -88,7 +91,8 @@ export function ImportForm({
         <Check
           key={`${reading.file.name}-${String(reading.dayFirst)}`}
           name={reading.file.name}
-          preview={preview.data}
+          rows={preview.data.rows}
+          known={preview.data.same_as !== null}
           saving={save.isPending}
           onSave={() =>
             save.mutate(reading, {
@@ -102,7 +106,9 @@ export function ImportForm({
             over();
             input.current?.focus();
           }}
-        />
+        >
+          <FileRows name={reading.file.name} preview={preview.data} />
+        </Check>
       )}
       {save.error && <Problem title="Nothing was saved" error={save.error} />}
     </div>
@@ -145,28 +151,11 @@ function fieldName(field: Preview["columns"][number]["field"]): string {
   }
 }
 
-function Check({
-  name,
-  preview,
-  saving,
-  onSave,
-  onCancel,
-}: {
-  name: string;
-  preview: Preview;
-  saving: boolean;
-  onSave: () => void;
-  onCancel: () => void;
-}) {
-  const id = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+/** What was understood of a file. */
+function FileRows({ name, preview }: { name: string; preview: Preview }) {
   const known = preview.same_as;
   return (
-    <section className="check" aria-labelledby={id}>
-      <h3 id={id} ref={heading} tabIndex={-1}>
-        Check {name}
-      </h3>
+    <>
       <p>
         {preview.first_day && preview.last_day
           ? `${count(preview.rows, "row")}, ${daysText(preview.first_day, preview.last_day)}.`
@@ -200,6 +189,7 @@ function Check({
           They have the same day and channel. If you delete this import, they count again.
         </Notice>
       )}
+      <Overlaps overlaps={preview.overlaps} />
       {preview.channels.length > 0 && (
         <MetricsTable
           label={`Channels in ${name}`}
@@ -232,25 +222,15 @@ function Check({
             `Not a text of it: ${list(preview.unknown_tags)}. Those rows count for their channel only.`}
         </p>
       )}
-      <div className="actions">
-        {preview.rows > 0 && !known && (
-          <button type="button" className="primary" disabled={saving} onClick={onSave}>
-            Save {count(preview.rows, "row")}
-          </button>
-        )}
-        <button type="button" onClick={onCancel}>
-          {known || preview.rows === 0 ? "Close" : "Do not save"}
-        </button>
-      </div>
-    </section>
+    </>
   );
 }
 
-/** Every answer of a service has the same name, so its days say which one it is. */
-function nameOf(entry: Import): string {
-  return entry.source === "file"
-    ? entry.name
-    : `${entry.name}, ${daysText(entry.first_day, entry.last_day)}`;
+/** Every answer of a service has the same name. The days say which one it is, or the time if it
+ * has totals: two of those can be about the same days. */
+function nameOf({ name, source, first_day, last_day, created_at }: Import): string {
+  if (source === "file") return name;
+  return `${name}, ${isTotal(source) ? moment(created_at) : daysText(first_day, last_day)}`;
 }
 
 export function Imports({

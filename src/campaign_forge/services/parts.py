@@ -90,8 +90,9 @@ class Tag:
         return f"{self.item}-{self.part}-v{self.version}"
 
 
-#: What a tag looks like, also for a service that filters by it.
-TAG_PATTERN = r"([a-z][a-z0-9_]{0,40})-([1-9][0-9]{0,3})-v([1-9][0-9]{0,3})"
+#: What a tag looks like, also for a service that filters by it. The name of an output of a
+#: workflow has at most 60 characters.
+TAG_PATTERN = r"([a-z][a-z0-9_]{0,59})-([1-9][0-9]{0,3})-v([1-9][0-9]{0,3})"
 _TAG_RE = re.compile(TAG_PATTERN, re.ASCII)
 
 

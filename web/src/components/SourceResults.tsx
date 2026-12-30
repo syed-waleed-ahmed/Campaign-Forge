@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type SubmitEvent, useRef, useState } from "react";
 import type { Campaign } from "../api/client";
 import { useChangeResults } from "../api/results";
 import {
@@ -7,17 +7,19 @@ import {
   type Limit,
   type Question,
   type Source,
-  type SourcePreview,
+  type VisitsPreview,
   sourcesApi,
 } from "../api/resultSources";
 import { daysText } from "../lib/metrics";
 import { limitText, namesIn, usualDays } from "../lib/sources";
 import { count, list, moment } from "../lib/text";
+import { Check } from "./Check";
 import { MetricsTable } from "./MetricsTable";
+import { Totals } from "./SourceTotals";
 import { textRows } from "./TextResults";
 import { Field, Notice, Problem } from "./ui";
 
-/** Ask a service for a period, see what it says, and only then save it. */
+/** Ask a service, see what it says, and only then save it. */
 export function SourceForm({
   campaign,
   source,
@@ -28,11 +30,6 @@ export function SourceForm({
   onSaved: (said: string) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [typed, setTyped] = useState<{ first?: string; last?: string }>({});
-  const usual = usualDays(campaign.dates.start, campaign.created_at);
-  const first = typed.first ?? usual.first;
-  const last = typed.last ?? usual.last;
-  const reversed = first !== "" && last !== "" && last < first;
   const preview = useMutation({
     mutationFn: (question: Question) => sourcesApi.preview(campaign.id, source.id, question),
   });
@@ -45,11 +42,6 @@ export function SourceForm({
     save.reset();
     preview.mutate(question);
   };
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (!first || !last || reversed || preview.isPending) return;
-    ask({ first_day: first, last_day: last, link_names: asked?.link_names ?? [] });
-  };
   if (source.problem) {
     return (
       <Notice kind="warning" title={`${source.name} cannot be asked`}>
@@ -57,27 +49,33 @@ export function SourceForm({
       </Notice>
     );
   }
+  const submit = (
+    <button ref={button} type="submit" disabled={preview.isPending}>
+      Get results <span className="hidden">from {source.name}</span>
+    </button>
+  );
   return (
     <div className="import">
-      <form className="line-form" onSubmit={submit} noValidate>
-        <Field
-          type="date"
-          label="From"
-          value={first}
-          error={first ? undefined : "Enter a day"}
-          onText={(value) => setTyped({ ...typed, first: value })}
-        />
-        <Field
-          type="date"
-          label="To"
-          value={last}
-          error={last ? (reversed ? "This is before the first day" : undefined) : "Enter a day"}
-          onText={(value) => setTyped({ ...typed, last: value })}
-        />
-        <button ref={button} type="submit" disabled={preview.isPending}>
-          Get results
-        </button>
-      </form>
+      {source.counts === "visits" ? (
+        <Days
+          campaign={campaign}
+          onDays={(first, last) => {
+            if (preview.isPending) return;
+            ask({ first_day: first, last_day: last, link_names: asked?.link_names ?? [] });
+          }}
+        >
+          {submit}
+        </Days>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            ask({});
+          }}
+        >
+          {submit}
+        </form>
+      )}
       {preview.isPending && (
         <p className="loading" role="status">
           Asking {source.name}...
@@ -93,11 +91,10 @@ export function SourceForm({
       {preview.data && asked && (
         <Check
           key={preview.submittedAt}
-          campaign={campaign}
           name={source.name}
-          preview={preview.data}
+          rows={preview.data.rows}
+          known={preview.data.same_as !== null}
           saving={save.isPending}
-          onNames={(names) => ask({ ...asked, link_names: names })}
           onSave={() =>
             save.mutate(
               { question: asked, fingerprint: preview.data.fingerprint },
@@ -114,7 +111,23 @@ export function SourceForm({
             save.reset();
             button.current?.focus();
           }}
-        />
+        >
+          {preview.data.same_as && (
+            <Notice kind="warning" title="These numbers are here already">
+              {source.name} gave the same ones on {moment(preview.data.same_as.created_at)}.
+            </Notice>
+          )}
+          {preview.data.counts === "visits" ? (
+            <Visits
+              campaign={campaign}
+              name={source.name}
+              preview={preview.data}
+              onNames={(names) => ask({ ...asked, link_names: names })}
+            />
+          ) : (
+            <Totals campaign={campaign} source={source} preview={preview.data} />
+          )}
+        </Check>
       )}
       {save.error && asked && (
         <Notice
@@ -133,33 +146,63 @@ export function SourceForm({
   );
 }
 
-function Check({
+/** The period that a service is asked about. */
+function Days({
+  campaign,
+  onDays,
+  children,
+}: {
+  campaign: Campaign;
+  onDays: (first: string, last: string) => void;
+  /** The button. */
+  children: ReactNode;
+}) {
+  const [typed, setTyped] = useState<{ first?: string; last?: string }>({});
+  const usual = usualDays(campaign.dates.start, campaign.created_at);
+  const first = typed.first ?? usual.first;
+  const last = typed.last ?? usual.last;
+  const reversed = first !== "" && last !== "" && last < first;
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (first && last && !reversed) onDays(first, last);
+  };
+  return (
+    <form className="line-form" onSubmit={submit} noValidate>
+      <Field
+        type="date"
+        label="From"
+        value={first}
+        error={first ? undefined : "Enter a day"}
+        onText={(value) => setTyped({ ...typed, first: value })}
+      />
+      <Field
+        type="date"
+        label="To"
+        value={last}
+        error={last ? (reversed ? "This is before the first day" : undefined) : "Enter a day"}
+        onText={(value) => setTyped({ ...typed, last: value })}
+      />
+      {children}
+    </form>
+  );
+}
+
+/** What a service counted on the website. */
+function Visits({
   campaign,
   name,
   preview,
-  saving,
   onNames,
-  onSave,
-  onCancel,
 }: {
   campaign: Campaign;
   name: string;
-  preview: SourcePreview;
-  saving: boolean;
+  preview: VisitsPreview;
   onNames: (names: string[]) => void;
-  onSave: () => void;
-  onCancel: () => void;
 }) {
-  const id = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
-  const { channels, left_out: leftOut, namesakes, same_as: known, texts, total } = preview;
+  const { channels, left_out: leftOut, namesakes, texts, total } = preview;
   const days = daysText(preview.first_day, preview.last_day);
   return (
-    <section className="check" aria-labelledby={id}>
-      <h3 id={id} ref={heading} tabIndex={-1}>
-        Check {name}
-      </h3>
+    <>
       <p>
         {total
           ? `${count(preview.rows, "row")}, ${days}: ${count(total.visits ?? 0, "visit")} and ${count(total.key_events ?? 0, "key event")}.`
@@ -171,11 +214,6 @@ function Check({
           Only visits through the links below are found, because they name the text in utm_content.
           It can take one or two days until {name} shows a visit.
         </p>
-      )}
-      {known && (
-        <Notice kind="warning" title="These numbers are here already">
-          {known.name} gave the same ones on {moment(known.created_at)}.
-        </Notice>
       )}
       {namesakes.length > 0 && (
         <Notice kind="warning" title="Another campaign has the same name in its links">
@@ -200,7 +238,7 @@ function Check({
           </ul>
         </Notice>
       )}
-      {preview.replaced > 0 && !known && (
+      {preview.replaced > 0 && !preview.same_as && (
         <Notice title={`${count(preview.replaced, "earlier row is", "earlier rows are")} replaced`}>
           They are from an earlier answer of {name} about the same days.
         </Notice>
@@ -221,17 +259,7 @@ function Check({
         </details>
       )}
       <Names names={preview.link_names} onNames={onNames} />
-      <div className="actions">
-        {preview.rows > 0 && !known && (
-          <button type="button" className="primary" disabled={saving} onClick={onSave}>
-            Save {count(preview.rows, "row")}
-          </button>
-        )}
-        <button type="button" onClick={onCancel}>
-          {known || preview.rows === 0 ? "Close" : "Do not save"}
-        </button>
-      </div>
-    </section>
+    </>
   );
 }
 

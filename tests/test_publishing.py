@@ -17,12 +17,14 @@ from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from campaign_forge.agents.schemas import CORE_COPY_KIND
 from campaign_forge.domain.artifacts import ProducedBy
 from campaign_forge.domain.campaign import CampaignDates
 from campaign_forge.domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from campaign_forge.exceptions import ConflictError, InvalidAddressError, NotFoundError
+from campaign_forge.orchestration.definition import Identifier
 from campaign_forge.services import Platform
 from campaign_forge.services.files import CalendarEvent, csv_file, harmless, ics_file, zip_file
 from campaign_forge.services.links import landing_address, tagged_link
@@ -108,6 +110,15 @@ def test_a_tag_names_a_text_its_part_and_its_version() -> None:
         "ads-\u0661-v1",
     ):
         assert read_tag(text) is None
+
+
+def test_every_text_of_a_workflow_has_a_tag_that_can_be_read() -> None:
+    longest = "a" * 60
+    outputs = TypeAdapter(Identifier)
+    assert outputs.validate_python(longest) == longest
+    with pytest.raises(ValidationError):
+        outputs.validate_python(longest + "a")
+    assert read_tag(str(Tag(longest, 1, 1))) == Tag(longest, 1, 1)
 
 
 @pytest.mark.parametrize(
