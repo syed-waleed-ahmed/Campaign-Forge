@@ -790,6 +790,35 @@ def test_the_requests_to_buffer_stay_below_its_limit_of_30_days(
     assert quota.server * 30 * 86_400 / quota.server_s < 1000
 
 
+def test_on_a_shared_server_one_key_cannot_use_up_the_day_of_buffer(page: Page) -> None:
+    """With 10 an hour and nothing else, three hours of one key were the day of everybody."""
+    quota = page.sources._sources["buffer"].quota
+    assert quota.tenant_long is not None and quota.tenant_long * 2 <= quota.server
+    clock = Clock()
+    questions = Questions("Buffer", quota, shared=True, clock=clock)
+    for _ in range(10):
+        questions.count(ME)
+    clock.now += 3600
+    for _ in range(5):
+        questions.count(ME)
+    with pytest.raises(TooManyQuestionsError) as refusal:
+        questions.count(ME)
+    assert str(refusal.value) == (
+        "Buffer got 15 requests from you within 24 hours, which is the limit. Ask again in "
+        "23 hours."
+    )
+    for _ in range(10):
+        questions.count(OTHER)  # the other half of the day is left for the others
+    # Whoever uses a computer alone has the whole day.
+    alone = Questions("Buffer", quota, shared=False, clock=clock)
+    for _ in range(3):
+        for _ in range(10):
+            alone.count(ME)
+        clock.now += 3600
+    with pytest.raises(TooManyQuestionsError, match="from this server within 24 hours"):
+        alone.count(ME)
+
+
 def test_a_repeat_counts_like_every_request(page: Page, fake: FakeServices) -> None:
     page.mails(1, 2)
     page.count("brevo", Quota(tenant=3, server=9))

@@ -138,13 +138,13 @@ The page Results can ask both for the numbers of what was sent there ([RESULTS.m
 | | Buffer | Brevo |
 | --- | --- | --- |
 | One answer takes | 1 request for up to 30 posts, 2 for up to 60 | 1 request for each email, at most 20 |
-| From one API key | 10 requests an hour | 30 requests an hour |
+| From one API key | 10 requests an hour, and 15 in 24 hours where several keys share the server | 30 requests an hour |
 | From the whole server | 30 requests in 24 hours | 60 requests an hour |
 
 - **Why 30 a day.** With one channel, Buffer takes 1,000 requests in 30 days, and a counter in memory does not hold for so long. 30 days with 30 requests are 900. That leaves 100 for drafts, and more with more channels. A draft takes one request, and at least two more for the list of channels if that is older than two minutes. Opening the dialog asks for the same list.
 - **Posts that are gone take more requests.** One of them empties the answer about all the others, so the app asks again without it, at most three times. It also looks at the channels once, which takes one request for the organizations and one for each of them. The worst case with one organization is 7 requests for up to 30 posts, and 8 for up to 60. The posts that were found gone are left out for a day after that.
 - **After a failure that can pass**, such as a connection that broke, the app asks again, at most twice for one answer. These requests count too.
-- **Over a limit of the app**, the service is not asked, and the page says how long to wait. If the service itself refuses a question, the page says that, and nothing is asked again by itself. With 10 an hour, one key can use the 30 requests of a day in three hours. The others then wait for results of Buffer, but drafts still go.
+- **Over a limit of the app**, the service is not asked, and the page says how long to wait. If the service itself refuses a question, the page says that, and nothing is asked again by itself. Where several keys share a server, one key has half of the 30 requests of a day: with 10 an hour alone, three hours of one key would be the day of all. Two keys can still use up the day together. The others then wait for results of Buffer, but drafts still go. Who has a server alone has all 30.
 - **A restart forgets the count.** After it, the app can go over its own limits, and then those of the service hold.
 - **UNVERIFIED:** whether a free account of Buffer gets the numbers of a post that is older than 31 days. The documents set this limit for sums over a period, and say nothing about single posts. They also do not say which network reports which number.
 

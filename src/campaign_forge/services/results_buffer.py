@@ -42,8 +42,10 @@ class BufferPosts:
     name = "Buffer"
     destination = Destination.BUFFER
     #: Buffer takes 1,000 requests in 30 days for a channel. No counter in memory holds for so
-    #: long, so 30 days with the most requests of a day stay below that.
-    quota = Quota(tenant=10, server=30, server_s=_DAY_S)
+    #: long, so 30 days with the most requests of a day stay below that. Where several share
+    #: the server, one of them has half of a day: ten an hour alone would be the day of all
+    #: after three hours.
+    quota = Quota(tenant=10, server=30, server_s=_DAY_S, tenant_long=15)
     most = 2 * MAX_POSTS
 
     def __init__(

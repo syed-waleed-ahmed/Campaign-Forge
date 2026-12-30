@@ -181,7 +181,9 @@ class Platform:
         sent = sent_sources(
             clients, self.connectors.channels, self._deliveries, performance, store, self.results
         )
-        self.result_sources = ResultSources([*([ga4] if ga4 else []), *sent], store)
+        self.result_sources = ResultSources(
+            [*([ga4] if ga4 else []), *sent], store, shared=len(set(settings.api_key_values)) > 1
+        )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.

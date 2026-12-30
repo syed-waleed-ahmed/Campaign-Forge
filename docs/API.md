@@ -306,7 +306,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
 | Questions to Google Analytics per hour, per key and for the whole server | (fixed) | 30 and 100 | 429 with `Retry-After` |
-| Requests to Buffer for results, per key in an hour and for the whole server in 24 hours | (fixed) | 10 and 30 | 429 with `Retry-After` |
+| Requests to Buffer for results: per key in an hour, per key in 24 hours where several keys share the server, and for the whole server in 24 hours | (fixed) | 10, 15 and 30 | 429 with `Retry-After` |
 | Requests to Brevo for results per hour, per key and for the whole server | (fixed) | 30 and 60 | 429 with `Retry-After` |
 | Posts of Buffer, and emails of Brevo, in one answer | (fixed) | 60 and 20 | It is about the newest ones, and `more` counts the others |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4, and as many answers of the assistant | 503 with `Retry-After: 30` |

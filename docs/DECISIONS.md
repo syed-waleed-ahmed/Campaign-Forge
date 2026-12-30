@@ -1266,7 +1266,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A total of the campaign needs the number of every row, as in ADR-056, and neither service reports conversions, spend or revenue. The preview says which totals will be empty. A goal can still be reached by the part that is known, and is not missed by it.
 - **Decision, limits.**
   - **Each service has limits of its own, and they count requests**, because one answer can take several. This changes one rule of ADR-074: its 30 and 100 questions an hour are now the limits of Google alone.
-  - Buffer: 10 an hour for a key, and 30 in 24 hours for the server. A counter in memory cannot hold for 30 days, but 30 days with 30 requests are 900. Brevo: 30 an hour for a key and 60 for the server, of the 100 that Brevo takes.
+  - Buffer: 10 an hour for a key, and 30 in 24 hours for the server. A counter in memory cannot hold for 30 days, but 30 days with 30 requests are 900. Where several keys share the server, one key also has only 15 in 24 hours, because with 10 an hour alone, three hours of one key would be the day of all. Brevo: 30 an hour for a key and 60 for the server, of the 100 that Brevo takes.
   - One answer is about the newest 60 posts or 20 emails, and the preview says how many older ones there are.
   - After a failure that can pass, a request is made again, at most twice for one answer. Reading changes nothing at the service, so a repeat does no harm. No request leaves after a minute, because a person waits for the answer.
 - **Rejected.**

@@ -266,6 +266,23 @@ def test_the_words_of_a_service_come_without_the_key_and_an_address(
     assert "is not known" not in caplog.text and key not in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("keys", "limits"),
+    [(None, 1), (ALPHA, 1), (f"{ALPHA},{ALPHA}", 1), (f"{ALPHA},{BETA}", 2)],
+)
+def test_one_key_has_half_a_day_of_buffer_only_where_several_share_the_server(
+    tmp_path: Path, fake: FakeServices, keys: str | None, limits: int
+) -> None:
+    """Who has a server alone can use all of its requests to Buffer."""
+    platform = campaign_data.platform(tmp_path, clients=fake.clients(), api_keys=keys)
+    try:
+        questions = platform.result_sources._questions
+        assert len(questions["buffer"]._tenant) == limits
+        assert len(questions["brevo"]._tenant) == 1  # both of its limits are of an hour
+    finally:
+        platform.close()
+
+
 def test_a_key_that_cannot_be_one_is_a_problem_of_the_source(tmp_path: Path) -> None:
     platform = campaign_data.platform(tmp_path, api_keys=ALPHA, buffer_api_key="no key\u00e9")
     with TestClient(create_app(platform.settings, platform=platform)) as client:

@@ -164,7 +164,7 @@ None of them becomes a 0. If one had a number before, that number stays, and the
 | --- | --- |
 | Buffer does not have 4 of these posts any more, and there can be more | Ask again. The server remembers for a day which posts are gone and leaves them out. |
 | Buffer does not show some of these posts to this key | Make a key with the four permissions |
-| Buffer got 10 requests from you within an hour, or this takes more requests than you have left | Wait as long as the message says. All who use the server share the [limits of the account](FREE_TIER_POLICY.md#requests-for-results). |
+| Buffer got 10 requests from you within an hour or 15 within 24 hours, or this takes more requests than you have left | Wait as long as the message says. All who use the server share the [limits of the account](FREE_TIER_POLICY.md#requests-for-results). |
 | Anything else | An answer is taken whole or not at all, so nothing is saved if one part of it failed. The message says what the service said. |
 
 ### What nobody has seen yet
