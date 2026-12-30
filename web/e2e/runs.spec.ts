@@ -82,6 +82,8 @@ test("a run that waits is edited, approved and finishes", async ({ page }) => {
   await page.getByRole("link", { name: "Runs", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Runs", exact: true })).toBeFocused();
   await page.getByLabel("Comment (optional)").fill("Shorter");
   await page.getByRole("button", { name: "Approve with your changes" }).click();
 
