@@ -204,10 +204,11 @@ class _Kept(Generic[_T]):
         self._found: tuple[_T, ...] = ()
         self._until: datetime | None = None
 
-    def get(self) -> tuple[_T, ...]:
+    def get(self, ask: Callable[[], tuple[_T, ...]] | None = None) -> tuple[_T, ...]:
+        """``ask``: another way to ask for the same, if it has to be asked for."""
         with self._lock:
             if self._until is None or not self._found or self._clock() >= self._until:
-                self._found = self._ask()
+                self._found = (ask or self._ask)()
                 self._until = self._clock() + _KEPT_FOR
             return self._found
 
@@ -379,6 +380,17 @@ class ConnectorService:
         """
         return self._store.parts_of(scope, campaign_id)
 
+    def channels(self, before: Callable[[], None]) -> tuple[BufferChannel, ...]:
+        """The accounts in Buffer. What it said within the last two minutes is enough; if it has
+        to be asked, ``before`` is called right before every request.
+
+        Raises:
+            ServiceError: if Buffer does not name them.
+        """
+        buffer = self._buffer
+        assert buffer is not None and self._channels is not None  # nobody asks without a key
+        return self._channels.get(lambda: buffer.channels(before))
+
     # ------------------------------------------------------------------ #
     # The sender
     # ------------------------------------------------------------------ #
@@ -537,7 +549,7 @@ class ConnectorService:
     def _choice(
         self, text: ApprovedText, entry: Entry, channel: BufferChannel, past: list[Delivery]
     ) -> ChannelChoice:
-        network = _NETWORKS.get(channel.service, channel.service)
+        network = network_name(channel.service)
         length, limit = _length(entry, channel.service), _LIMITS.get(channel.service)
         return ChannelChoice(
             channel,
@@ -581,6 +593,11 @@ class ConnectorService:
         if due_at < self._clock() + _NOT_BEFORE:
             return "This time has passed."
         return None
+
+
+def network_name(service: str) -> str:
+    """A network of Buffer, as people write it."""
+    return _NETWORKS.get(service, service)
 
 
 def _midnight(day: date) -> datetime:

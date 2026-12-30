@@ -105,7 +105,7 @@ class Questions:
             wait = max(own, everybody)
             raise TooManyQuestionsError(
                 f"{self._why(limiter, limiter.left(key), requests, of_all)} "
-                f"Ask again in {_duration(wait)}.",
+                f"Ask again in {duration(wait)}.",
                 wait,
             )
 
@@ -308,7 +308,7 @@ def _key(scope: Scope) -> str:
     return json.dumps([scope.org_id, scope.user_id])
 
 
-def _duration(seconds: float) -> str:
+def duration(seconds: float) -> str:
     """A time to wait, never shorter than it is."""
     count, unit = math.ceil(seconds / 60), "minute"
     if count > 90:

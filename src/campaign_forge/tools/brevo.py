@@ -88,6 +88,7 @@ class BrevoCampaign(_Model):
     id: int
     #: ``draft``, ``sent``, ``queued``, ``in_process`` and so on.
     status: str
+    created_at: datetime | None = Field(default=None, alias="createdAt")
     sent_at: datetime | None = Field(default=None, alias="sentDate")
     #: ``None`` before it was sent.
     stats: EmailStats | None = None

@@ -7,6 +7,7 @@ another way than its documents say, a note here says so.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import threading
@@ -129,6 +130,8 @@ class FakeServices:
         #: What was made, as it was asked for, with its id.
         self.posts: list[dict[str, Any]] = []
         self.emails: list[dict[str, Any]] = []
+        #: No id is given twice, also if somebody deletes what had it.
+        self._post_ids, self._email_ids = itertools.count(1), itertools.count(11)
         #: Posts that Buffer does not show to the key.
         self.hidden: set[str] = set()
         #: Every request: what its document asks of Buffer, or the method and the path of Brevo.
@@ -159,6 +162,26 @@ class FakeServices:
         self._server.shutdown()
         self._server.server_close()
         self._thread.join()
+
+    # ------------------------------------------------------------------ #
+    # What happens there without the app
+    # ------------------------------------------------------------------ #
+    def post_is_out(self, post_id: str, at: str, *, counted: bool = True, **numbers: int) -> None:
+        """Buffer published a post, and its network counted this since then. Of a number that the
+        network left out, Buffer gives a 0. Not ``counted``: Buffer has not asked it yet."""
+        post = next(post for post in self.posts if post["id"] == post_id)
+        post |= {"status": "sent", "sentAt": at, "metrics": None, "metricsUpdatedAt": None}
+        if counted:
+            post["metrics"] = [
+                {**metric, "value": numbers.get(str(metric["type"]), 0)} for metric in NOT_COUNTED
+            ]
+            post["metricsUpdatedAt"] = _text(_now())
+
+    def email_is_out(self, email_id: int, at: str, **numbers: int) -> None:
+        """Somebody sent an email in Brevo, and Brevo counted this since then."""
+        email = next(email for email in self.emails if email["id"] == email_id)
+        email |= {"status": "sent", "sentDate": at}
+        email["statistics"] = {"globalStats": {**dict.fromkeys(NOTHING_SENT, 0), **numbers}}
 
     # ------------------------------------------------------------------ #
     # The clients of the app, for this server
@@ -237,7 +260,7 @@ class FakeServices:
         if problem := self._invalid(given):
             return _data(createPost={"__typename": "InvalidInputError", "message": problem})
         made = {
-            "id": f"post-{len(self.posts) + 1}",
+            "id": f"post-{next(self._post_ids)}",
             "status": "draft" if given.get("saveToDraft") else "scheduled",
             "dueAt": given.get("dueAt"),
             "externalLink": None,
@@ -312,7 +335,7 @@ class FakeServices:
         if not body.get("name") or not body.get("subject") or len(body["htmlContent"]) <= 10:
             return 400, {"code": "missing_parameter", "message": "Something is missing"}
         email = {
-            "id": len(self.emails) + 11,
+            "id": next(self._email_ids),
             "status": "draft",
             "createdAt": _text(_now()),
             "statistics": {"globalStats": dict.fromkeys(NOTHING_SENT, 0)},
