@@ -10,8 +10,8 @@ where the last one stopped.
     python evals/repeat_campaigns.py --provider cloudflare --model @cf/openai/gpt-oss-120b --live
     python evals/repeat_campaigns.py --report                   # the report again, no call
 
-State, runs and report are in ``outputs/benchmarks``, which is not in git. Use one start at a
-time for each provider. A campaign that fails counts as failed, but not if the provider was
+State, runs and report are in ``outputs/benchmarks``, which is not in git. Only one start at a
+time works in a folder. A campaign that fails counts as failed, but not if the provider was
 unavailable: then the next start goes on with it. If the setup changes, that is the models, the
 prompts or the program, a new series begins and the old one stays as it is. So let the program
 alone until a series is complete, or run this in a worktree of its own.
@@ -29,7 +29,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from math import ceil
@@ -72,6 +73,7 @@ from campaign_forge.services.lab import (
     run_case,
     score_run,
 )
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.tools import ToolBox, build_toolbox
 
 PACKAGE = Path(campaign_forge.__file__).parent
@@ -516,6 +518,25 @@ def write_report(folder: Path, now: datetime) -> str:
     return text
 
 
+@contextmanager
+def alone(folder: Path, live: bool) -> Iterator[None]:
+    """One start at a time works in a folder: two would overwrite the state of each other.
+
+    The lock ends with its process, so a start that crashed blocks nothing.
+    """
+    lock = RunLocks(folder).acquire("start") if live else None  # a dry run writes nothing
+    if live and lock is None:
+        raise SystemExit(
+            f"Another start is working in {folder}. Wait until it has ended, or give this one "
+            "a folder of its own with --folder."
+        )
+    try:
+        yield
+    finally:
+        if lock is not None:
+            lock.release()
+
+
 def positive(text: str) -> int:
     if not text.isdecimal() or int(text) < 1:
         raise argparse.ArgumentTypeError(f"{text!r} is not a number from 1")
@@ -554,7 +575,8 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
         print(write_report(args.folder, clock()))
         return 0
     try:
-        return _start(args, clock)
+        with alone(args.folder, args.live):
+            return _start(args, clock)
     except CampaignForgeError as exc:
         raise SystemExit(str(exc)) from exc
     except KeyboardInterrupt:

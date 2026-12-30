@@ -661,3 +661,31 @@ def test_a_missing_key_is_named_before_a_campaign_begins(
     with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
         script.main(["--live", "--folder", str(tmp_path)], now=lambda: NOON)
     assert not (tmp_path / "gemini.json").exists()
+
+
+def test_only_one_start_at_a_time_works_in_a_folder(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two would overwrite the state of each other."""
+    (tmp_path / "start.lock").write_bytes(b"")  # of a start that crashed: nobody holds it
+    second: list[str] = []
+
+    def respond(request: CompletionRequest) -> str:
+        if not second:
+            second.append("it ran")
+            options = ["--provider", "fake", "--folder", str(tmp_path), "--live"]
+            try:
+                script.main(options, now=lambda: NOON)
+            except SystemExit as refused:
+                second[0] = str(refused)
+        return offline_responder(request)
+
+    monkeypatch.setattr(script, "offline_responder", respond)
+    assert start("--only", "minimal-input", "--repetitions", "1")[0] == 0
+    assert second == [
+        f"Another start is working in {tmp_path}. Wait until it has ended, or give this one "
+        "a folder of its own with --folder."
+    ]
+    assert _state(tmp_path)["calls"] == {"2027-03-01": CALLS}
+    assert not (tmp_path / "start.lock").exists()
+    assert start(live=False)[0] == 0 and start("--report", live=False)[0] == 0  # they hold nothing
