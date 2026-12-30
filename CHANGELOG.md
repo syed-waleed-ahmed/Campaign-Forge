@@ -6,12 +6,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-
-- The n8n workflow in `examples/` works in n8n as it is installed. It was written from the documentation of n8n. In a real one its check could not run without a setting on the server of n8n, and n8n answered with success before the check, so Campaign Forge showed a message as delivered that n8n had refused or never checked. The workflow now needs no setting and refuses with 401. If you use the old one, import the new file. [docs/WEBHOOK.md](docs/WEBHOOK.md#n8n) says what was tested, and with which versions.
-
-## [2.3.0] - 2026-12-30
-
 ### Added
 
 - Approved posts can go to Buffer and approved emails to Brevo, one at a time, from the calendar or from their text ([docs/CONNECTORS.md](docs/CONNECTORS.md), [ADR-070](docs/DECISIONS.md)). They arrive as drafts. A post can also be scheduled for its day, at a time that you choose. A dialog shows the exact text before it goes, and afterwards the post or the email says where it is. If nobody knows whether something arrived, it says so and sends nothing again. Set `CF_BUFFER_API_KEY` or `CF_BREVO_API_KEY` to connect them. This was tested against a server that behaves as the documents of both say; with real accounts only the channels and the senders were read.
@@ -20,6 +14,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The page Webhook is now Deliveries, and lists what went to the webhook, Buffer and Brevo. The old address leads to it.
+
+### Fixed
+
+- The n8n workflow in `examples/` works in n8n as it is installed. It was written from the documentation of n8n. In a real one its check could not run without a setting on the server of n8n, and n8n answered with success before the check, so Campaign Forge showed a message as delivered that n8n had refused or never checked. The workflow now needs no setting and refuses with 401. If you use the old one, import the new file. [docs/WEBHOOK.md](docs/WEBHOOK.md#n8n) says what was tested, and with which versions.
 
 ## [2.3.0] - 2026-12-30
 
