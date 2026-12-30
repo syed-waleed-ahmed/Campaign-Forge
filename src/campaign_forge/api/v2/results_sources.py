@@ -13,6 +13,7 @@ from ...domain.performance import Limit, PerformanceImport, Source
 from ...domain.scope import Scope
 from ...services import Platform
 from ...services.links import typed_link_name
+from ...services.results_ga4 import VisitsPreview
 from ...services.results_sources import Asked, SourcePreview
 from ..models import ErrorResponse
 from .results import (
@@ -105,12 +106,13 @@ class SourcePreviewInfo(BaseModel):
 
 
 def _info(preview: SourcePreview) -> SourcePreviewInfo:
+    assert isinstance(preview, VisitsPreview)
     found = preview.found
     return SourcePreviewInfo(
-        first_day=preview.asked.first,
-        last_day=preview.asked.last,
+        first_day=found.asked.first,
+        last_day=found.asked.last,
         time_zone=found.time_zone,
-        link_names=list(found.link_names),
+        link_names=list(found.asked.link_names),
         rows=len(found.rows),
         channels=[metrics_info(row) for row in preview.channels],
         total=metrics_info(preview.total) if preview.total else None,

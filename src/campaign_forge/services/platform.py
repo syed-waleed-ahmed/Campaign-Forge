@@ -169,18 +169,6 @@ class Platform:
         )
         performance = PerformanceStore(self._database)
         self.results = ResultsService(performance, store)
-        ga4 = (
-            GoogleAnalyticsSource(google_analytics, self.results)
-            if google_analytics
-            else GoogleAnalyticsSource.configured(settings, self.results)
-        )
-        self.result_sources = ResultSources(
-            [ga4] if ga4 else [],
-            performance,
-            store,
-            self.results,
-            shared=bool(settings.api_key_values),
-        )
         self.publishing = PublishingService(self.campaigns, self.results)
         self.connectors = ConnectorService(
             self._deliveries,
@@ -188,6 +176,10 @@ class Platform:
             self._approved_text,
             self.publishing,
         )
+        ga4 = GoogleAnalyticsSource.configured(
+            settings, performance, store, self.results, google_analytics
+        )
+        self.result_sources = ResultSources([ga4] if ga4 else [], store)
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.

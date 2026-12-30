@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api.gate import scope_for
 from campaign_forge.services import Platform
-from campaign_forge.services.results_sources import Questions
+from campaign_forge.services.results_sources import Questions, Quota
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.fake_google import (
@@ -169,7 +169,8 @@ def test_no_answer_says_why_and_saves_nothing(
 def test_too_many_questions_are_refused_with_the_time_to_wait(
     client: TestClient, platform: Platform, results: str, google: FakeGoogle
 ) -> None:
-    platform.result_sources._questions = Questions(tenant=1, server=9)
+    questions = Questions("Google Analytics", Quota(tenant=1, server=9))
+    platform.result_sources._questions["ga4"] = questions
     preview = f"{results}/sources/ga4/preview"
     assert client.post(preview, json=DAYS, headers=A).status_code == 200
     body = {**DAYS, "fingerprint": "f" * 64}

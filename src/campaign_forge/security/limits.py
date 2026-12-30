@@ -45,14 +45,21 @@ class SlidingWindowLimiter:
                 self._prune(cutoff)
             return None
 
-    def blocked_for(self, key: str) -> float | None:
-        """Seconds until ``key`` may go on, or ``None`` if it may now. Records nothing."""
+    def blocked_for(self, key: str, events: int = 1) -> float | None:
+        """Seconds until ``key`` may go on with so many events, which are at most the limit, or
+        ``None`` if it may now. Records nothing."""
         now = self._clock()
+        recent = self._recent(key, now)
+        over = len(recent) + min(events, self.limit) - self.limit
+        return max(recent[over - 1] + self.window_s - now, 0.001) if over > 0 else None
+
+    def left(self, key: str) -> int:
+        """How many events ``key`` may still have now."""
+        return self.limit - len(self._recent(key, self._clock()))
+
+    def _recent(self, key: str, now: float) -> list[float]:
         with self._lock:
-            events = [t for t in self._events.get(key, ()) if t > now - self.window_s]
-        if len(events) < self.limit:
-            return None
-        return max(events[0] + self.window_s - now, 0.001)
+            return [t for t in self._events.get(key, ()) if t > now - self.window_s]
 
     def _prune(self, cutoff: float) -> None:
         for stale in [k for k, q in self._events.items() if not q or q[-1] <= cutoff]:
