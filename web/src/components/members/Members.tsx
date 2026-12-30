@@ -8,12 +8,14 @@ import {
   useMembers,
 } from "../../api/members";
 import { type Role, roleName } from "../../lib/may";
-import { moment } from "../../lib/text";
 import { Dialog } from "../Dialog";
 import { Confirm, Field, Loading, Problem, State, Tag } from "../ui";
 import { LinkBox } from "./LinkBox";
 import { RoleChoice } from "./RoleChoice";
 import "./members.css";
+
+const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => DAY.format(new Date(iso));
 
 type Question = { ask: "invite" } | { ask: "change" | "remove"; member: Member };
 
@@ -96,7 +98,7 @@ export function Members() {
           member={question.member}
           onRole={(member) => {
             close();
-            setNews(`${member.name} is ${roleName(member.role).toLowerCase()} now.`);
+            setNews(`${member.name} has the role ${roleName(member.role)} now.`);
           }}
           onLink={show}
           onRemove={() => ask({ ask: "remove", member: question.member })}
@@ -137,9 +139,9 @@ function SignInState({ member: { joined, link_expires_at: until } }: { member: M
   return (
     <span className="sub">
       {joined ? (
-        `Has a link for a new password, until ${moment(until ?? "")}`
+        `Has a link for a new password, until ${day(until ?? "")}`
       ) : open ? (
-        <State mark="waiting">Invited, until {moment(until)}</State>
+        <State mark="waiting">Invited, until {day(until)}</State>
       ) : (
         <State mark="warning">The invitation has expired</State>
       )}
@@ -229,8 +231,8 @@ function Change({
       <hr />
       <p>
         {member.joined
-          ? "Is the password forgotten? With a new link it can be chosen again. The old one works until then."
-          : "Is the invitation lost or expired? A new link takes its place."}
+          ? "If the password is forgotten, make a new link. The old password works until the link is used."
+          : "If the link is lost or has expired, make a new one. The old link then stops working."}
       </p>
       {link.error && <Problem title="There is no new link" error={link.error} />}
       <div className="actions">

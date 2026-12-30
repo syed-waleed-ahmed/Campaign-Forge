@@ -47,21 +47,14 @@ export function OwnPassword() {
         error={wrong}
         required
       />
-      <NewPassword
-        label="New password"
-        hint="Four or five words are easy to remember and hard to guess."
-        value={password}
-        onText={setPassword}
-        error={weak}
-      />
+      <NewPassword value={password} onText={setPassword} error={weak} />
       {error && !wrong && !weak && <Problem title="The password was not changed" error={error} />}
+      <p className="hint">This signs you out in every other browser.</p>
       <button type="submit" disabled={change.isPending}>
         Change the password
       </button>
-      <p className="hint" role="status">
-        {change.isSuccess
-          ? "Your password is changed. Every other browser is signed out."
-          : "Every other browser where you are signed in is signed out."}
+      <p role="status" className={change.isSuccess ? undefined : "hidden"}>
+        {change.isSuccess && "Your password is changed. Every other browser is signed out."}
       </p>
     </form>
   );

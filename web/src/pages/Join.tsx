@@ -5,7 +5,15 @@ import { ApiError } from "../api/client";
 import { type SignInLink, membersApi, useSignInLink, useStartSession } from "../api/members";
 import { NewPassword } from "../components/members/NewPassword";
 import { Field, Loading, Notice, PageTitle, Problem, focusProblem } from "../components/ui";
-import { ROLES, roleName } from "../lib/may";
+import { type Role, roleName } from "../lib/may";
+
+/** For somebody who does not see the other roles. */
+const CAN: Record<Role, string> = {
+  viewer: "You can read everything and download the texts.",
+  editor: "You can write briefs and texts, start runs and import results.",
+  approver: "You can write, approve texts, set campaigns live and send texts to other programs.",
+  owner: "You can do everything, also delete campaigns and manage the members.",
+};
 
 /** What an invitation opens, or a link for a new password. The link works once. */
 export function Join() {
@@ -85,7 +93,7 @@ function PasswordForm({ token, link }: { token: string; link: SignInLink }) {
         ) : (
           <>
             You are invited as <strong>{link.name}</strong>, with the role{" "}
-            <strong>{roleName(link.role)}</strong>. {ROLES.find(({ role }) => role === link.role)?.about}
+            <strong>{roleName(link.role)}</strong>. {CAN[link.role]}
           </>
         )}
       </p>
@@ -107,13 +115,7 @@ function PasswordForm({ token, link }: { token: string; link: SignInLink }) {
           onText={() => undefined}
           readOnly
         />
-        <NewPassword
-          label="New password"
-          hint={`At least ${link.min_password} characters. Four or five words are easy to remember.`}
-          value={password}
-          onText={setPassword}
-          error={weak}
-        />
+        <NewPassword value={password} onText={setPassword} error={weak} />
         <button type="submit" className="primary" disabled={choose.isPending}>
           Save and sign in
         </button>

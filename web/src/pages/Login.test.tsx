@@ -76,7 +76,7 @@ it("asks a member for an email and a password", async () => {
   const { user, sent, answers } = openPage("/login", {
     ...LISTS,
     "GET /session": [401, REFUSED],
-    "GET /sign-in": [200, { password: true }],
+    "GET /sign-in": [200, { password: true, min_password: 15 }],
     "POST /sign-in": [403, wrong],
   });
   await user.type(await screen.findByLabelText("Email"), "bea@example.com");
@@ -97,7 +97,7 @@ it("asks a member for an email and a password", async () => {
 });
 
 it("does not speak of passwords where nobody has one", async () => {
-  openPage("/login", { "GET /sign-in": [200, { password: false }] });
+  openPage("/login", { "GET /sign-in": [200, { password: false, min_password: 15 }] });
   await screen.findByLabelText("API key");
   expect(screen.queryByLabelText("Email")).toBeNull();
 });
@@ -107,19 +107,19 @@ const LINK = {
   email: "bea@example.com",
   role: "editor",
   joined: false,
-  min_password: 15,
-  max_password: 200,
 };
 
 it("lets somebody who was invited choose a password", async () => {
   const { user, sent, answers, router } = openPage("/join#token=secret", {
     ...LISTS,
+    "GET /sign-in": [200, { password: true, min_password: 15 }],
     "POST /sign-in/link": [200, LINK],
     "POST /sign-in/link/password": [422, refusal("weak_password", "Use at least 15 characters.")],
   });
   const password = await screen.findByLabelText("New password");
   expect(router.state.location.hash).toBe(""); // not in the history
   expect(screen.getByText("Editor")).toBeTruthy();
+  await screen.findByText(/^At least 15 characters/);
   await user.type(password, "short");
   await user.click(screen.getByLabelText("Show the password"));
   expect((password as HTMLInputElement).type).toBe("text");

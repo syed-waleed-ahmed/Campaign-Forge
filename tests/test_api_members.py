@@ -75,7 +75,7 @@ def _email(name: str) -> str:
 def test_without_members_nothing_is_asked(
     client: TestClient, platform: Platform, links: LoginLinks
 ) -> None:
-    assert client.get(SIGN_IN).json() == {"password": False}
+    assert client.get(SIGN_IN).json() == {"password": False, "min_password": 15}
     token = links.issue(HERE)
     answer = client.post("/api/v2/session", headers={"X-CF-Login-Token": token})
     session = answer.json()
@@ -120,9 +120,8 @@ def test_from_the_invitation_to_the_first_text(client: TestClient, platform: Pla
         "email": "bea@example.com",
         "role": "editor",
         "joined": False,
-        "min_password": 15,
-        "max_password": 200,
     }
+    assert client.get(SIGN_IN).json()["password"] is True  # of Ada
     body = {"token": link["token"], "password": "short"}
     _error(client.post(f"{SIGN_IN}/link/password", json=body, headers=WEB), 422, "weak_password")
     body["password"] = PASSWORD
@@ -150,7 +149,7 @@ def test_a_member_signs_in_changes_the_password_and_leaves(
     client: TestClient, platform: Platform
 ) -> None:
     join(platform, "Ada")
-    assert client.get(SIGN_IN).json() == {"password": True}
+    assert client.get(SIGN_IN).json()["password"] is True
     assert _sign_in(client, " ADA@example.com ").json()["role"] == "owner"
     other = TestClient(client.app)
     assert _sign_in(other, _email("Ada")).status_code == 200

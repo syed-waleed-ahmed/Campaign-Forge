@@ -55,6 +55,12 @@ export function Login() {
     );
   }
   const keyForm = <KeyForm busy={isPending} onSubmit={(key) => mutate({ key })} />;
+  const ownComputer = (
+    <p>
+      On your own computer you need no key: open the link that <code>campaign-forge serve</code>{" "}
+      prints. It works once, so start the command again for a new one.
+    </p>
+  );
   return (
     <main className="login">
       <PageTitle>Sign in</PageTitle>
@@ -66,15 +72,15 @@ export function Login() {
           <details>
             <summary>Sign in with an API key</summary>
             {keyForm}
+            {ownComputer}
           </details>
         </>
       ) : (
-        keyForm
+        <>
+          {keyForm}
+          {ownComputer}
+        </>
       )}
-      <p>
-        On your own computer you need no key: open the link that <code>campaign-forge serve</code>{" "}
-        prints. It works once, so start the command again for a new one.
-      </p>
     </main>
   );
 }

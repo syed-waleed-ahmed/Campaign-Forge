@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...domain.members import MAX_EMAIL, MAX_MEMBER_NAME, Access, Member, Role
 from ...domain.scope import Scope
-from ...security.passwords import MAX_PASSWORD, MIN_PASSWORD
+from ...security.passwords import MIN_PASSWORD
 from ...services import MemberLink, Platform
 from ..errors import ApiError
 from ..permissions import access_of
@@ -27,6 +27,7 @@ class _Request(BaseModel):
 
 class SignInOptions(BaseModel):
     password: bool = Field(description="Somebody can sign in here with a password.")
+    min_password: int = Field(description="So many characters a new password has at least.")
 
 
 class SignInRequest(_Request):
@@ -43,8 +44,6 @@ class SignInLinkInfo(BaseModel):
     email: str
     role: Role
     joined: bool = Field(description="True: the link is for a new password, not an invitation.")
-    min_password: int
-    max_password: int
 
 
 class PasswordRequest(LinkRequest):
@@ -109,7 +108,7 @@ def _add_sign_in(router: APIRouter, platform: Platform) -> None:
     @router.get("/sign-in", response_model=SignInOptions, tags=["session"])
     def get_sign_in_options() -> SignInOptions:
         """How somebody can sign in here. Needs no sign-in, like the other `/sign-in` paths."""
-        return SignInOptions(password=members.exist())
+        return SignInOptions(password=members.exist(), min_password=MIN_PASSWORD)
 
     @router.post("/sign-in", response_model=SessionInfo, tags=["session"])
     def sign_in_with_password(
@@ -128,7 +127,7 @@ def _add_sign_in(router: APIRouter, platform: Platform) -> None:
         """Whom an invitation or a link for a new password is for. It does not use the link."""
         member = members.of_link(body.token)
         fields = member.model_dump(include={"name", "email", "role", "joined"})
-        return SignInLinkInfo(min_password=MIN_PASSWORD, max_password=MAX_PASSWORD, **fields)
+        return SignInLinkInfo(**fields)
 
     @router.post("/sign-in/link/password", response_model=SessionInfo, tags=["session"])
     def choose_password(body: PasswordRequest, request: Request, response: Response) -> SessionInfo:

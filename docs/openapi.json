@@ -25014,14 +25014,6 @@
             "type": "boolean",
             "title": "Joined",
             "description": "True: the link is for a new password, not an invitation."
-          },
-          "min_password": {
-            "type": "integer",
-            "title": "Min Password"
-          },
-          "max_password": {
-            "type": "integer",
-            "title": "Max Password"
           }
         },
         "type": "object",
@@ -25029,9 +25021,7 @@
           "name",
           "email",
           "role",
-          "joined",
-          "min_password",
-          "max_password"
+          "joined"
         ],
         "title": "SignInLinkInfo"
       },
@@ -25041,11 +25031,17 @@
             "type": "boolean",
             "title": "Password",
             "description": "Somebody can sign in here with a password."
+          },
+          "min_password": {
+            "type": "integer",
+            "title": "Min Password",
+            "description": "So many characters a new password has at least."
           }
         },
         "type": "object",
         "required": [
-          "password"
+          "password",
+          "min_password"
         ],
         "title": "SignInOptions"
       },

@@ -30,7 +30,7 @@ def password_problem(password: str, *, email: str = "") -> str | None:
     """Why this cannot be a new password. ``None``: it can."""
     text = _normal(password)
     if len(text) < MIN_PASSWORD:
-        return f"Use at least {MIN_PASSWORD} characters. Four or five words are easy to remember."
+        return f"Use at least {MIN_PASSWORD} characters. This has {len(text)}."
     if len(text) > MAX_PASSWORD:
         return f"Use at most {MAX_PASSWORD} characters."
     if len(set(text)) < MIN_DIFFERENT:

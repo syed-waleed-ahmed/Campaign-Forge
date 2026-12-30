@@ -5627,10 +5627,6 @@ export interface components {
              * @description True: the link is for a new password, not an invitation.
              */
             joined: boolean;
-            /** Min Password */
-            min_password: number;
-            /** Max Password */
-            max_password: number;
         };
         /** SignInOptions */
         SignInOptions: {
@@ -5639,6 +5635,11 @@ export interface components {
              * @description Somebody can sign in here with a password.
              */
             password: boolean;
+            /**
+             * Min Password
+             * @description So many characters a new password has at least.
+             */
+            min_password: number;
         };
         /** SignInRequest */
         SignInRequest: {

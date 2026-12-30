@@ -83,7 +83,7 @@ it("changes a role, and says why it cannot", async () => {
   answers["GET /members"] = [200, [ADA, { ...BEA, role: "viewer" }]];
   await user.click(screen.getByRole("radio", { name: /^Viewer/ }));
   await user.click(screen.getByRole("button", { name: "Save the role" }));
-  await screen.findByText("Bea Klein is viewer now.");
+  await screen.findByText("Bea Klein has the role Viewer now.");
   expect(sent.at(-1)).toEqual(["PATCH /members/mbr-2", { role: "viewer" }]);
 });
 
