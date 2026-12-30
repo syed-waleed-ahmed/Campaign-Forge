@@ -84,7 +84,7 @@ test("a finding names the source that it rests on, and a changed source runs the
   await check(page);
   await page.getByRole("link", { name: "Plan a new run" }).click();
   await expect(page.getByRole("row", { name: /^Audience research/ })).toContainText("Runs");
-  await expect(page.locator(".outcome")).toContainText("WritesCore copy and email sequence");
+  await expect(page.locator(".outcome")).toContainText("WritesEmail sequence and core copy");
 
   // The words of the first run are right again, so nothing has to run.
   await page.getByRole("link", { name: "Brief", exact: true }).click();
