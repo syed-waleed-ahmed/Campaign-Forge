@@ -1,7 +1,7 @@
 """Who may do what: every endpoint of the API, for every role and from another workspace.
 
 An endpoint that is added later is in these tests by itself. It needs a line in
-``api/permissions.py``, and in ``_ids`` a value for each new name in its address.
+``api/permissions.py``, and in ``_fill`` a value for each new name in its address.
 """
 
 from __future__ import annotations
