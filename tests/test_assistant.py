@@ -920,6 +920,21 @@ def test_a_text_is_called_approved_only_in_the_version_that_a_person_approved(
     assert "- email: Email sequence, version 2, refined, not approved\n" in _prompt(provider)
 
 
+def test_the_model_learns_no_name_of_a_member(platform: Platform, view: CampaignView) -> None:
+    """Who wrote, approved and asked stays on this server."""
+    ada = ME.model_copy(update={"person": "Ada Rossi"})
+    ids = (ada, view.campaign.id, _item(view))
+    data = json.loads(json.dumps(platform.campaigns.content(*ids).version.artifact.data))
+    data["emails"][0]["subject"] = "Edited by hand"
+    platform.campaigns.edit(*ids, base=1, data=data)
+    platform.launch.approve(*ids, version=2)
+    provider = _script(platform)
+    platform.assistant.ask(ada, view.campaign.id, "How far are the emails?")
+    assert _last(platform, view).turn.asked_by == "Ada Rossi"
+    sent = "".join(message.content for message in provider.requests[-1].messages)
+    assert "version 2, edited, approved" in sent and "Rossi" not in sent
+
+
 def test_the_assistant_knows_the_brand_and_what_a_text_is_behind(platform: Platform) -> None:
     brand = platform.brands.create(ME, BrandProfile(name="Eco\nTexts:", voice="Calm")).brand
     view = _generated(platform)

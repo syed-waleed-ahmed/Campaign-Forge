@@ -332,6 +332,7 @@ def test_the_history_names_the_member_who_sent_it(world: World, receiver: Receiv
     assert world.service.repeat(ME, sent.id).sent_by is None and world.service.send_next()
     entries, _ = world.platform.reviews.activity(ME, world.ids[0], limit=3)
     assert [entry.person for entry in entries] == [None, "Bea", "Ada"]
+    assert not any(name in body for _, body in receiver.got for name in (b"Ada", b"Bea"))
 
 
 def test_the_archive_stops_no_delivery(world: World, receiver: Receiver) -> None:

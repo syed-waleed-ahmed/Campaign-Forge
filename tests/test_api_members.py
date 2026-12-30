@@ -279,6 +279,20 @@ def test_a_key_cannot_make_a_member_who_outlives_it(client: TestClient, platform
     assert platform.members.everybody() == []
 
 
+def test_a_team_goes_on_when_its_key_is_replaced(tmp_path: Path) -> None:
+    """The key is taken away from who has left, and the members keep their campaigns."""
+    before = quick(Platform(_settings(tmp_path)))
+    _, ada = join(before, "Ada", scope=gate.scope_for(ALPHA))
+    program, _ = before.sessions.open(gate.scope_for(ALPHA))
+    before.close()
+    after = quick(Platform(_settings(tmp_path, api_keys="key-new-0123456789")))
+    client = TestClient(create_app(after.settings, platform=after))
+    assert client.get("/api/v2/session", headers=as_member(ada)).json()["name"] == "Ada"
+    assert _sign_in(client, _email("Ada")).status_code == 200
+    _error(client.get("/api/v2/session", headers=as_member(program)), 401, "unauthorized")
+    after.close()
+
+
 def test_no_answer_and_no_line_of_the_log_has_a_secret(
     client: TestClient, platform: Platform, caplog: pytest.LogCaptureFixture
 ) -> None:
