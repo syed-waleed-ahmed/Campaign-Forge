@@ -29,6 +29,7 @@ from . import (
     progress,
     publishing,
     results,
+    type_advice,
 )
 from .assistant import add_assistant_routes
 from .refine import add_refine_routes
@@ -80,6 +81,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     campaigns.add_routes(router, platform, caller, run_starter)
     content.add_routes(router, platform, caller)
     brief.add_routes(router, caller)
+    type_advice.add_routes(router, platform, caller, run_starter)
     facts.add_routes(router, platform, caller)
     launch.add_routes(router, platform, caller)
     learning.add_routes(router, platform, caller)

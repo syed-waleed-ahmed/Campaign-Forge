@@ -23,6 +23,7 @@ LEFT_OUT = {
     "/api/v2/sessions",
     "/api/v2/settings",
     "/api/v2/brands/drafts/{draft_id}",
+    "/api/v2/campaign-types/suggestions/{suggestion_id}",
 }
 
 SAMPLE: dict[str, Any] = json.loads((PREVIEW / "sample.json").read_text(encoding="utf-8"))

@@ -48,7 +48,13 @@ KEY = "preview-recording-key"
 
 #: Not in the preview: they are about a server and who is signed in, or what a model makes of a
 #: website.
-LEFT_OUT = {"/session", "/sessions", "/settings", "/brands/drafts/{draft_id}"}
+LEFT_OUT = {
+    "/session",
+    "/sessions",
+    "/settings",
+    "/brands/drafts/{draft_id}",
+    "/campaign-types/suggestions/{suggestion_id}",
+}
 
 AUDIENCE = {
     "name": "On the way to work",

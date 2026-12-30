@@ -15,11 +15,13 @@ from ..memory.base import MAX_DOCUMENT_CHARS, MemoryDocument, MemoryKind, Memory
 from ..models import CampaignBrief
 from .brand_tasks import BRAND_CHECK_ID, BRAND_DRAFT_ID
 from .state import RunRecord, RunStatus
+from .type_advice import TYPE_ADVICE_ID
 
 HISTORY_KIND: MemoryKind = "campaign"
 _MAX_OUTPUT_CHARS = 1500
-#: Work on a brand or on finished texts. It makes no campaign, so the history leaves it out.
-_NO_CAMPAIGN = frozenset({BRAND_CHECK_ID, BRAND_DRAFT_ID})
+#: Work on a brand, on finished texts or before a campaign. It makes no campaign, so the
+#: history leaves it out.
+_NO_CAMPAIGN = frozenset({BRAND_CHECK_ID, BRAND_DRAFT_ID, TYPE_ADVICE_ID})
 
 
 def history_document(record: RunRecord) -> tuple[str, str, dict[str, str | int | None]]:

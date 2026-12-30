@@ -15,23 +15,27 @@ It can never invent steps, agents or loops.
 
 from __future__ import annotations
 
-import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from pydantic import BaseModel, ConfigDict, Field
-
+from ..agents.library import PlannerAgent
+from ..agents.schemas import BRIEF_KIND
+from ..agents.schemas.planning import (
+    WORKFLOW_OPTIONS_INPUT,
+    WORKFLOW_OPTIONS_KIND,
+    PlanProposal,
+    WorkflowOption,
+    WorkflowOptions,
+)
+from ..core.agent import visible
+from ..core.context import RunContext
+from ..domain.artifacts import Artifact, ProducedBy
 from ..exceptions import CampaignForgeError, ConfigurationError
 from ..logging_config import get_logger
 from ..models import CampaignBrief
-from ..providers.base import CompletionRequest
 from ..providers.router import ProviderRouter
-from ..providers.structured import run_structured
-from ..security.untrusted import frame_untrusted, with_untrusted_policy
 from .definition import WorkflowDefinition
 from .templates import BUILTIN_TEMPLATES, DEFAULT_TEMPLATE, TemplateInfo
-
-PLANNER_AGENT_ID = "planner"
 
 
 @dataclass(frozen=True)
@@ -43,14 +47,23 @@ class ExecutionPlan:
     planner: str = "rules"
 
 
-class PlanProposal(BaseModel):
-    """What the LLM planner may propose. Anything else is ignored."""
+def workflow_options(definitions: Iterable[WorkflowDefinition]) -> WorkflowOptions:
+    """What the planner reads about each workflow.
 
-    model_config = ConfigDict(extra="ignore")
-
-    template: str = Field(min_length=1, max_length=60)
-    disabled_steps: list[str] = Field(default_factory=list, max_length=50)
-    rationale: str = Field(default="", max_length=1000)
+    A step with a condition is not offered: the workflow leaves it out itself when it is not
+    needed, for example the emails of a campaign without that channel.
+    """
+    return WorkflowOptions(
+        workflows=tuple(
+            WorkflowOption(
+                id=definition.id,
+                name=definition.name,
+                description=definition.description,
+                optional_steps=tuple(s.id for s in definition.steps if s.optional and not s.when),
+            )
+            for definition in definitions
+        )
+    )
 
 
 def _apply(
@@ -126,30 +139,17 @@ class LLMPlanner:
             )
 
     def _propose(self, brief: CampaignBrief) -> PlanProposal:
-        catalog = [
-            {
-                "template": info.id,
-                "description": info.description,
-                "optional_steps": [s.id for s in info.build().steps if s.optional],
-            }
-            for info in self._templates.values()
-        ]
-        system = with_untrusted_policy(
-            "You are a marketing workflow planner. Choose exactly one template from the "
-            "catalog for the campaign brief, and optionally list optional steps to disable. "
-            'Respond with a JSON object: {"template": "...", "disabled_steps": [...], '
-            '"rationale": "one sentence"}.'
+        # Only a brief is known here, so a template that needs more could not start.
+        built = [info.build() for info in self._templates.values()]
+        options = workflow_options(d for d in built if set(d.inputs) <= {"brief"})
+        user = ProducedBy(agent_id="user")
+        inputs = {
+            "brief": Artifact.from_model(BRIEF_KIND, brief, produced_by=user),
+            WORKFLOW_OPTIONS_INPUT: Artifact.from_model(
+                WORKFLOW_OPTIONS_KIND, options, produced_by=user
+            ),
+        }
+        output = PlannerAgent().run(
+            visible(PlannerAgent.spec, inputs), RunContext.create(self._router)
         )
-        user = (
-            "Catalog:\n"
-            f"{json.dumps(catalog, indent=2)}\n\n"
-            "Campaign brief:\n"
-            f"{frame_untrusted(brief.as_prompt_context(('objective',)), label='campaign brief')}"
-        )
-        request = CompletionRequest.from_prompts(
-            system, user, max_tokens=300, metadata={"agent": PLANNER_AGENT_ID}
-        )
-        result = run_structured(
-            lambda r: self._router.complete(PLANNER_AGENT_ID, r), request, PlanProposal
-        )
-        return result.value
+        return output.artifact.as_model(PlanProposal)
