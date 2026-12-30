@@ -688,27 +688,30 @@ def test_only_one_start_at_a_time_works_in_a_folder(
 ) -> None:
     """Two would overwrite the state of each other."""
     (tmp_path / "start.lock").write_bytes(b"")  # of a start that crashed: nobody holds it
-    second: list[str] = []
+    second: list[Any] = []
 
     def respond(request: CompletionRequest) -> str:
         if not second:
             second.append("it ran")
-            options = ["--provider", "fake", "--folder", str(tmp_path), "--live"]
+            options = ["--provider", "fake", "--folder", str(tmp_path)]
             try:
-                script.main(options, now=lambda: NOON)
+                script.main([*options, "--live"], now=lambda: NOON)
             except SystemExit as refused:
                 second[0] = str(refused)
+            # A dry run and the report change no state, so they do not have to wait.
+            second.append(script.main(options, now=lambda: NOON))
+            second.append(script.main([*options, "--report"], now=lambda: NOON))
         return offline_responder(request)
 
     monkeypatch.setattr(script, "offline_responder", respond)
     assert start("--only", "minimal-input", "--repetitions", "1")[0] == 0
-    assert second == [
+    refused = (
         f"Another start is working in {tmp_path}. Wait until it has ended, or give this one "
         "a folder of its own with --folder."
-    ]
+    )
+    assert second == [refused, 0, 0]
     assert _state(tmp_path)["calls"] == {"2027-03-01": CALLS}
     assert not (tmp_path / "start.lock").exists()
-    assert start(live=False)[0] == 0 and start("--report", live=False)[0] == 0  # they hold nothing
 
 
 def test_a_start_says_that_research_asks_outside_of_the_limit(
