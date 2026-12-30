@@ -751,6 +751,16 @@ def test_the_steps_of_a_campaign_type_that_read_sources_share_alike(platform: Pl
         assert len(rooms) == 1 and None not in rooms, kind.id
 
 
+def test_no_step_that_reads_sources_can_be_left_out(platform: Platform) -> None:
+    """A campaign can leave out optional steps. The page names the steps that read a source and
+    how much they read, which is right for every campaign only if none of them is optional."""
+    for kind in platform.campaigns.types():
+        readers = [
+            step for step in get_template(kind.id).steps if "input:sources" in step.inputs.values()
+        ]
+        assert readers and not any(step.optional for step in readers), kind.id
+
+
 def test_what_the_page_says_is_what_every_step_reads(platform: Platform) -> None:
     """The number of characters on the page, and the text in the requests, for every type."""
     long = [
