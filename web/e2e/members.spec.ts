@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect } from "@playwright/test";
-import type { Campaign } from "../src/api/client";
+import type { Campaign, CampaignList } from "../src/api/client";
 import { HEADERS, check, fits, generatedText, json } from "./page";
 import { type Server, test } from "./server";
 
@@ -170,6 +170,25 @@ test("a password is changed and signs in, and the old one does not", async ({
 const FOR_READERS =
   /^(Copy|Weeks|List|Launch check|Assistant|Close|Change the password|Sign out everywhere)\b/;
 
+/** Opens each page, for somebody who only reads. Returns the requests that were refused. */
+async function readsOnly(page: Page, paths: string[]): Promise<string[]> {
+  const refused: string[] = [];
+  page.on("response", (answer) => {
+    if (answer.status() >= 400) refused.push(`${answer.status()} ${answer.url()}`);
+  });
+  for (const path of paths) {
+    // Some controls depend on an answer that comes after the page is there.
+    await page.goto(path, { waitUntil: "networkidle" });
+    await expect(page.locator("main h1")).toBeVisible();
+    await expect(page.locator("main .loading")).toHaveCount(0);
+    for (const button of await page.locator("main button").all()) {
+      expect((await button.innerText()).trim(), path).toMatch(FOR_READERS);
+    }
+    await check(page);
+  }
+  return refused;
+}
+
 test("a viewer sees every page and nothing that cannot be used", async ({
   page,
   browser,
@@ -205,26 +224,14 @@ test("a viewer sees every page and nothing that cannot be used", async ({
 
   await join(page, await server.addOwner(ADA.name, ADA.email), ADA);
   const { bea } = await invited(page, browser, server, "Viewer");
-  const refused: string[] = [];
-  bea.on("response", (answer) => {
-    if (answer.status() >= 400) refused.push(`${answer.status()} ${answer.url()}`);
-  });
   await expect(bea.getByText("You can read everything here, but not change it.")).toBeVisible();
   const pages = ["brief", "plan", "facts", "strategy", "launch", "history", "content", "results"]
     .concat(["content/brand-check", "calendar"])
     .map((name) => `/campaigns/${id}/${name}`)
     .concat(["/", text, `/brands/${brand.id}`, `/audiences/${audience.id}`, "/brands"])
     .concat(["/audiences", "/runs", `/runs/${run?.id ?? ""}`, `/runs/${run?.id ?? ""}/steps/copy`])
-    .concat(["/settings", "/webhook", "/campaigns/new/brief", "/brands/new", "/audiences/new"]);
-  for (const path of pages) {
-    await bea.goto(path);
-    await expect(bea.locator("main h1")).toBeVisible();
-    await expect(bea.locator("main .loading")).toHaveCount(0);
-    for (const button of await bea.locator("main button").all()) {
-      expect((await button.innerText()).trim(), path).toMatch(FOR_READERS);
-    }
-    await check(bea);
-  }
+    .concat(["/settings", "/deliveries", "/campaigns/new/brief", "/brands/new", "/audiences/new"]);
+  const refused = await readsOnly(bea, pages);
   await bea.goto(`/campaigns/${id}/brief`);
   await expect(bea.getByText("EcoSip", { exact: true })).toBeVisible();
   await bea.getByRole("button", { name: "Assistant" }).click();
@@ -249,4 +256,54 @@ test("a viewer sees every page and nothing that cannot be used", async ({
   await bea.getByRole("button", { name: "Take the approval back" }).click();
   await expect(bea.getByText("You can read everything here, but not change it.")).toBeVisible();
   await expect(bea.getByRole("button", { name: "Take the approval back" })).toHaveCount(0);
+});
+
+test.describe("on a server with Buffer, Brevo and Google Analytics", () => {
+  test.use({ services: true, visits: { all: [] } });
+
+  test("everybody reads who has sent a post, and a viewer sends nothing", async ({
+    page,
+    browser,
+    server,
+  }) => {
+    const url = `${server.url}/api/v2/campaigns`;
+    const { campaigns } = await json<CampaignList>(page.request.get(url, { headers: HEADERS }));
+    const id = campaigns[0]?.id ?? "";
+    const { content } = await json<Campaign>(
+      page.request.get(`${url}/${id}`, { headers: HEADERS }),
+    );
+    const calendar = `/campaigns/${id}/calendar`;
+    const textOf = (name: string) =>
+      `/campaigns/${id}/content/${content.find((item) => item.name === name)?.id ?? ""}`;
+    await join(page, await server.addOwner(ADA.name, ADA.email), ADA);
+    const { bea } = await invited(page, browser, server, "Approver");
+
+    await bea.goto(textOf("social"));
+    await bea.getByRole("button", { name: "Approve version 1" }).click();
+    await bea.getByRole("button", { name: "Send to Buffer (post 1)" }).click();
+    await bea.getByRole("dialog").getByRole("button", { name: "Send draft to Buffer" }).click();
+    await expect(bea.getByRole("button", { name: "Draft in Buffer (post 1)" })).toBeVisible();
+
+    await page.goto("/deliveries");
+    await expect(page.getByRole("row", { name: /post 1, version 1/ })).toContainText(BEA.name);
+    await check(page);
+    await page.goto(`/campaigns/${id}/history`);
+    const entry = page.getByRole("listitem").filter({ hasText: /Post 1 is .* in Buffer/ });
+    await expect(entry).toContainText(BEA.name);
+    // Before a second one is made, the other person is named.
+    await page.goto(calendar);
+    await page.getByRole("button", { name: "Draft in Buffer (post 1)" }).click();
+    await expect(page.getByRole("dialog").getByText(/^Bea Klein sent it\./)).toBeVisible();
+    await check(page);
+
+    await setRole(page, "Viewer");
+    const pages = [calendar, textOf("social"), textOf("email"), `/campaigns/${id}/results`];
+    expect(await readsOnly(bea, [...pages, "/deliveries", "/settings"])).toEqual([]);
+    await bea.goto(calendar);
+    await expect(bea.getByText("Draft in Buffer")).toBeVisible();
+    await bea.goto(textOf("social"));
+    const panel = bea.getByRole("complementary", { name: "Buffer" });
+    await expect(panel).toContainText("1 post of version 1 is there.");
+    await expect(panel).toContainText("An approver can send the posts.");
+  });
 });
