@@ -143,6 +143,8 @@ class Platform:
         self.engine = engine or build_engine(settings)
         # Before the memory store, so that a backup shows the file as the last version left it.
         self._database = Database(settings.memory_db, secrets=settings.secret_values())
+        self.sessions = SessionService(SessionStore(self._database))
+        self.members = MemberService(MemberStore(self._database), self.sessions)
         self._own_memory: SqliteMemoryStore | None = None
         if memory is None:
             self._own_memory = SqliteMemoryStore(
@@ -183,7 +185,7 @@ class Platform:
             performance,
             store,
             self.results,
-            shared=bool(settings.api_key_values),
+            shared=bool(settings.api_key_values) or self.members.elsewhere(),
         )
         self.publishing = PublishingService(self.campaigns, self.results)
         self.connectors = ConnectorService(
@@ -224,8 +226,6 @@ class Platform:
             store,
             simulated=lambda: self.simulated,
         )
-        self.sessions = SessionService(SessionStore(self._database))
-        self.members = MemberService(MemberStore(self._database), self.sessions)
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
         self.strategy = StrategyService(self.campaigns, self.runs, store)

@@ -81,6 +81,10 @@ class MemberService:
         """The members of every workspace, for whoever has this computer."""
         return self._store.everybody()
 
+    def elsewhere(self) -> bool:
+        """Whether a team works on other data than the user of this computer."""
+        return any(member.workspace != Scope.local() for member in self._store.everybody())
+
     def exist(self) -> bool:
         """Whether anyone can sign in with a password here."""
         return self._store.anybody_joined()

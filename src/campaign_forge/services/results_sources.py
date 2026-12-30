@@ -53,6 +53,8 @@ class Asked:
     last: date
     #: The names of the campaign in links. Empty: the ones that the program knows.
     link_names: tuple[str, ...] = ()
+    #: Whether the person may hear which other campaigns the service has visits for.
+    others: bool = False
 
     @property
     def days(self) -> tuple[date, date]:
@@ -177,7 +179,7 @@ class Questions:
         self._lock = threading.Lock()
 
     def count(self, scope: Scope, source: ResultSource) -> None:
-        """Count a question right before it is asked.
+        """Count a question right before it is asked. The members of a team count as one.
 
         Raises:
             TooManyQuestionsError: if it must not be asked. It does not count then.
@@ -191,7 +193,8 @@ class Questions:
                 self._server.check(source.id)
                 return
         if own >= everybody:
-            who, limit, whose = "You have", self._tenant.limit, "the limit"
+            who = "Your team has" if scope.person else "You have"
+            limit, whose = self._tenant.limit, "the limit"
         else:
             who, limit = "This server has", self._server.limit
             whose = "the limit for all who use it"
@@ -215,7 +218,8 @@ class ResultSources:
         shared: bool,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        """``shared``: if more people than the user of this computer can use the server."""
+        """``shared``: if others than the user of this computer, and the team of that user, can
+        use the server."""
         self._sources: dict[str, ResultSource] = {source.id: source for source in sources}
         self._store = store
         self._campaigns = campaigns
@@ -328,7 +332,9 @@ class ResultSources:
             link_name(campaign.name),
             *self._names_before(scope, campaign.id, source.id),
         )
-        asked = Asked(asked.first, asked.last, tuple(dict.fromkeys(names)))
+        asked = Asked(
+            asked.first, asked.last, tuple(dict.fromkeys(names)), self._hears_of_others(scope)
+        )
         source.check()  # with settings that cannot be used, nobody is asked
         self._questions.count(scope, source)
         try:
@@ -336,6 +342,12 @@ class ResultSources:
         except ResultSourceError as exc:
             logger.warning("%s gave no results: %s", source.name, exc.message)
             raise
+
+    def _hears_of_others(self, scope: Scope) -> bool:
+        """What a service has is of the whole server, so another name in it can be a campaign of
+        somebody else. The user of this computer may hear of it, and the team of that user if
+        nobody else is here."""
+        return scope == Scope.local() and (scope.person is None or not self._shared)
 
     def _check_days(self, asked: Asked) -> None:
         if asked.first > asked.last:

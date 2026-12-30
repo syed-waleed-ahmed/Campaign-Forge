@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import re
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,11 @@ from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.security.limits import SlidingWindowLimiter
 from campaign_forge.services import LoginLinks, Platform
+from campaign_forge.services.results_sources import Asked
+from campaign_forge.tools.google_analytics import GoogleAnalytics
+from tests import campaign_data
+from tests.fake_google import PROPERTY, FakeGoogle, account
+from tests.fake_services import FakeServices, fake_services
 from tests.member_helpers import WEB, as_member, join, quick
 from tests.test_api import _custom
 from tests.test_api_v2 import ALPHA, BETA, BRIEF, _settings
@@ -48,7 +54,15 @@ SECRET = "Zanzibar"
 
 
 @pytest.fixture
-def platform(tmp_path: Path) -> Iterator[Platform]:
+def services() -> Iterator[FakeServices]:
+    """Buffer and Brevo."""
+    with fake_services() as fake:
+        yield fake
+
+
+@pytest.fixture
+def platform(tmp_path: Path, services: FakeServices) -> Iterator[Platform]:
+    google = FakeGoogle([("2026-01-05", SECRET.lower(), "ads-1-v1", 5, 1)])
     built = quick(
         Platform(
             _settings(
@@ -57,7 +71,9 @@ def platform(tmp_path: Path) -> Iterator[Platform]:
                 api_run_limit=1000,
                 webhook_url="https://hooks.test/",  # nothing is sent: no server runs here
                 webhook_secret="whsec_" + base64.b64encode(b"k" * 32).decode(),
-            )
+            ),
+            clients=services.clients(),
+            google_analytics=GoogleAnalytics(PROPERTY, account, transport=google.transport),
         )
     )
     yield built
@@ -217,6 +233,9 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
     accepted = platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")
     report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
     imported = platform.results.add(scope, campaign.id, report, name=f"{SECRET}.csv")
+    january = Asked(date(2026, 1, 1), date(2026, 1, 31))
+    seen = platform.result_sources.look(scope, campaign.id, "ga4", january)
+    platform.result_sources.save(scope, campaign.id, "ga4", january, seen.fingerprint)
     platform.results.set_target(scope, campaign.id, "clicks", 100)
     part = platform.refine.about(scope, campaign.id, text.item.id).parts[0]
     platform.refine.offer(scope, campaign.id, text.item.id, base=1, part=part)
@@ -227,7 +246,17 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
         turn.proposals for turn in platform.assistant.conversation(scope, campaign.id).turns
     )
     draft = platform.brand_drafts.start(scope, f"{SECRET.lower()}.test")
+    suggestion = platform.type_advice.start(scope, brief)
     assert platform.runs.wait(30)
+    # Buffer takes posts and Brevo takes emails. The campaign with the ads has none of both.
+    letters = campaign_data.campaign(platform, scope=scope, name=f"{SECRET} letters")
+    social, email = (
+        campaign_data.item_id(platform, letters, name, scope) for name in ("social", "email")
+    )
+    for item in (social, email):
+        platform.launch.approve(scope, letters, item, version=1)
+    platform.connectors.send_post(scope, letters, social, 1, 1, channel_id="li")
+    platform.connectors.send_email(scope, letters, email, 1, 1, sender_id=7)
     (run,) = (r for r in platform.executions(scope).runs if r.workflow_id == "ad-pack")
     return {
         "campaign_id": campaign.id,
@@ -241,6 +270,7 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
         "delivery_id": delivery.id,
         "brand_id": brand.brand.id,
         "draft_id": draft.id,
+        "suggestion_id": suggestion.id,
         "audience_id": audience.audience.id,
         "run_id": run.run_id,
         "execution_id": run.run_id,
@@ -249,6 +279,10 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
         "workflow_id": "lean-ads",
         "number": "1",
         "file": "ads.csv",
+        "source": "ga4",
+        "part": "1",
+        "buffer": f"{letters}/content/{social}",
+        "brevo": f"{letters}/content/{email}",
     }
 
 
@@ -295,6 +329,8 @@ TEXTS = {
     "quote": "29 EUR",
     "first": "ads-1-v1",
     "second": "ads-2-v1",
+    "first_day": "2026-01-01",
+    "last_day": "2026-01-31",
 }
 BODIES = {
     "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 100},
@@ -309,17 +345,23 @@ def _request(
     schema = app.openapi()
     operation = schema["paths"][path][method.lower()]
     parts = schema.get("components", {}).get("schemas", {})
+    # In an address a part is a number, and in a body a field such as "headline".
+    given_ids = {name: value for name, value in ids.items() if name != "part"}
     query = {
-        given["name"]: _example(given["schema"], parts, ids, given["name"])
+        given["name"]: _example(given["schema"], parts, given_ids, given["name"])
         for given in operation.get("parameters", ())
-        if given["in"] == "query" and (given.get("required") or given["name"] in ids)
+        if given["in"] == "query" and (given.get("required") or given["name"] in given_ids)
     }
     content = operation.get("requestBody", {}).get("content", {})
     body = None
     if "application/json" in content:
         body = BODIES.get(endpoint) or _example(
-            content["application/json"]["schema"], parts, ids, ""
+            content["application/json"]["schema"], parts, given_ids, ""
         )
+    service = path.rsplit("/", 1)[1]
+    if service in ("buffer", "brevo"):  # a text of a kind that it takes
+        campaign, _, content = ids[service].split("/")
+        ids = {**ids, "campaign_id": campaign, "content_id": content}
     return method, path.format_map(ids), body, query
 
 

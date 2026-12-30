@@ -50,9 +50,7 @@ class GoogleAnalyticsSource:
         self._ready().check()
 
     def find(self, scope: Scope, campaign: Campaign, asked: Asked) -> Found:
-        # The property is of the whole server. Only the user of this computer hears of other
-        # names in it: for anybody else they can be the campaigns of another person.
-        others = TAG_PATTERN if scope == Scope.local() else None
+        others = TAG_PATTERN if asked.others else None
         report = self._ready().visits(asked.first, asked.last, asked.link_names, content=others)
         own = {name.casefold() for name in asked.link_names}
         here = [row for row in report.rows if row.campaign.casefold() in own]
