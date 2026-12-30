@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
-from campaign_forge.api.app import create_app
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.domain.performance import Limit
@@ -19,7 +16,6 @@ from campaign_forge.exceptions import (
     ConfigurationError,
     ConflictError,
     NotFoundError,
-    ResultSourceError,
 )
 from campaign_forge.services import Platform
 from campaign_forge.services import results_sources as sources_module
@@ -27,7 +23,7 @@ from campaign_forge.services.results_sources import Asked, LeftOut, ResultSource
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.campaign_data import ME, OTHER
-from tests.fake_google import NOW, PROPERTY, FakeGoogle, Pauses, account, refusal
+from tests.fake_google import NOW, PROPERTY, FakeGoogle, Pauses, account
 
 DECEMBER = Asked(date(2026, 12, 1), date(2026, 12, 20))
 #: "Summer sale" is the campaign of the tests.
@@ -337,13 +333,3 @@ def test_the_settings_have_the_names_of_the_docs(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("CF_GA4_KEY_FILE", "C:\\keys\\ga4.json")
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert (settings.ga4_property_id, settings.ga4_key_file) == ("123", "C:\\keys\\ga4.json")
-
-
-# --------------------------------------------------------------------------- #
-# The API
-# --------------------------------------------------------------------------- #
-@pytest.fixture
-def api(platform: Platform) -> Iterator[TestClient]:
-    app = create_app(platform.settings, platform=platform)
-    with TestClient(app, headers=_KEY) as client:
-        yield client
