@@ -4996,6 +4996,11 @@ export interface components {
         ResultsInfo: {
             /** Imports */
             imports: components["schemas"]["PerformanceImport"][];
+            /**
+             * Limits
+             * @description Only of services. What was said of a day does not count any more after a newer answer about that day.
+             */
+            limits: components["schemas"]["SourceLimitsInfo"][];
             /** Channels */
             channels: components["schemas"]["ResultMetricsInfo"][];
             total: components["schemas"]["ResultMetricsInfo"] | null;
@@ -5566,6 +5571,21 @@ export interface components {
              * @description Of the preview that you accept.
              */
             fingerprint: string;
+        };
+        /**
+         * SourceLimitsInfo
+         * @description What limits the trust in the numbers of one service that count now.
+         */
+        SourceLimitsInfo: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "file" | "ga4";
+            /** Name */
+            name: string;
+            /** Limits */
+            limits: components["schemas"]["Limit"][];
         };
         /**
          * SourcePreviewInfo

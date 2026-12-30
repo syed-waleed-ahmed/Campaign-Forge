@@ -189,3 +189,39 @@ def test_the_assistant_hears_where_visits_are_from(results: ResultsService, camp
     assert "From 2026-12-02 on it was still counting, so they can be too low." in text
     assert "Small numbers were held back" in text
     assert "visits 40, key events 2, key events per visit 0.0500" in text
+
+
+def test_limits_stand_until_a_newer_answer_is_about_their_days(
+    results: ResultsService, campaign: str
+) -> None:
+    def limits() -> dict[str, tuple[float | None, date | None]]:
+        groups = results.view(ME, campaign).limits
+        assert [(g.source, g.name) for g in groups] in ([], [("ga4", "Google Analytics")])
+        return {limit.kind: (limit.share, limit.day) for g in groups for limit in g.limits}
+
+    row = (1, "Facebook", "ads-1-v1", 7, 1)
+    unfinished = Limit(kind="unfinished", day=date(2026, 12, 9))
+    cut = Limit(kind="cut", day=date(2026, 12, 3))
+    _visits(
+        results,
+        campaign,
+        row,
+        days=(1, 10),
+        limits=(unfinished, cut, Limit(kind="sampled", share=0.5)),
+    )
+    assert limits() == {
+        "unfinished": (None, date(2026, 12, 9)),
+        "cut": (None, date(2026, 12, 3)),
+        "sampled": (0.5, None),
+    }
+    # The end is known by now. The start still counts, with a harder limit from before.
+    later = Limit(kind="unfinished", day=date(2026, 12, 14))
+    more = Limit(kind="sampled", share=0.8)
+    _visits(results, campaign, (9, *row[1:]), days=(8, 15), limits=(later, more))
+    assert limits() == {
+        "unfinished": (None, date(2026, 12, 14)),
+        "cut": (None, date(2026, 12, 3)),
+        "sampled": (0.5, None),
+    }
+    _visits(results, campaign, (2, *row[1:]), days=(1, 20))
+    assert limits() == {}

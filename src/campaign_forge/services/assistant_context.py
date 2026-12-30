@@ -264,7 +264,7 @@ def _results(question: str, results: Results) -> str:
             f"Visits and key events are what {names} counted on the website. They are not part "
             "of the clicks and conversions that the channels report."
         )
-        said = dict.fromkeys(_limit(limit) for entry in asked for limit in entry.limits)
+        said = [_limit(limit) for source in results.limits for limit in source.limits]
         lines += [" ".join(["About the visits and key events:", *said])] if said else []
     if skipped := sum(file.skipped for file in results.imports):
         lines.append(f"Rows of the files that could not be read and are not counted: {skipped}.")

@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...domain.performance import Measure, Metric, PerformanceImport
+from ...domain.performance import Limit, Measure, Metric, PerformanceImport, Source
 from ...domain.scope import Scope
 from ...services import Platform
 from ...services.results import (
@@ -155,8 +155,20 @@ class TestPlanInfo(BaseModel):
     sizes: list[SampleSizeInfo]
 
 
+class SourceLimitsInfo(BaseModel):
+    """What limits the trust in the numbers of one service that count now."""
+
+    source: Source
+    name: str
+    limits: list[Limit]
+
+
 class ResultsInfo(BaseModel):
     imports: list[PerformanceImport]
+    limits: list[SourceLimitsInfo] = Field(
+        description="Only of services. What was said of a day does not count any more after a "
+        "newer answer about that day."
+    )
     channels: list[ResultMetricsInfo]
     total: ResultMetricsInfo | None
     days: list[DayInfo]
@@ -234,6 +246,10 @@ def text_info(result: TextResult) -> TextResultInfo:
 def results_info(results: Results) -> ResultsInfo:
     return ResultsInfo(
         imports=list(results.imports),
+        limits=[
+            SourceLimitsInfo(source=group.source, name=group.name, limits=list(group.limits))
+            for group in results.limits
+        ],
         channels=[metrics_info(row) for row in results.channels],
         total=metrics_info(results.total) if results.total else None,
         days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],

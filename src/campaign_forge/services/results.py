@@ -3,7 +3,8 @@
 What web analytics counted on the website (ADR-074) stands beside what the channels report
 about themselves. The two are never added up: they count the same people.
 
-Nothing here is an estimate, a benchmark or a forecast, and no model reads a file. Only the
+Nothing here is estimated, a benchmark or a forecast, and no model reads a file. If a service
+says that its own number is an estimate, that is told beside it (:class:`SourceLimits`). Only the
 assistant is told the sums and the names of the channels, as data of a stranger (ADR-062).
 What was not measured is ``None``.
 """
@@ -33,12 +34,14 @@ from ..domain.performance import (
     MEASURES,
     METRICS,
     Counts,
+    Limit,
     Measurement,
     Metric,
     PerformanceImport,
     PerformanceRow,
     SiteRow,
     SiteSum,
+    Source,
     Summed,
 )
 from ..domain.scope import Scope
@@ -164,8 +167,19 @@ class TestPlan:
 
 
 @dataclass(frozen=True)
+class SourceLimits:
+    """What limits the trust in the numbers of one service that count now."""
+
+    source: Source
+    name: str
+    #: One of each kind, the one that limits more.
+    limits: tuple[Limit, ...]
+
+
+@dataclass(frozen=True)
 class Results:
     imports: tuple[PerformanceImport, ...]
+    limits: tuple[SourceLimits, ...]
     channels: tuple[CampaignMetrics, ...]
     #: How many of them report something about themselves.
     reporting: int
@@ -298,6 +312,7 @@ class ResultsService:
         total = _total(reported, visits)
         return Results(
             imports=imports,
+            limits=_standing_limits(imports),
             channels=tuple(named),
             reporting=len(reported),
             total=total,
@@ -556,10 +571,55 @@ def _asked_days(imports: Sequence[PerformanceImport]) -> dict[str, bool]:
         cut = max(
             (limit.day for limit in entry.limits if limit.kind == "cut" and limit.day), default=None
         )
-        for number in range((entry.last_day - entry.first_day).days + 1):
-            day = entry.first_day + timedelta(days=number)
+        for day in _days_of(entry):
             days[day.isoformat()] = not withheld and (cut is None or day >= cut)
     return days
+
+
+def _days_of(entry: PerformanceImport) -> list[date]:
+    number = (entry.last_day - entry.first_day).days + 1
+    return [entry.first_day + timedelta(days=day) for day in range(number)]
+
+
+def _standing_limits(imports: Sequence[PerformanceImport]) -> tuple[SourceLimits, ...]:
+    """The limits of the answers that count. For a day that a newer answer is about, what was
+    said of the older one does not matter any more."""
+    names: dict[Source, str] = {}
+    standing: dict[Source, dict[str, Limit]] = {}
+    answered: dict[Source, set[date]] = {}
+    for entry in imports:  # the newest first
+        if entry.source == "file":
+            continue
+        days = set(_days_of(entry))
+        counting = days - answered.setdefault(entry.source, set())
+        answered[entry.source] |= days
+        for limit in entry.limits:
+            if any(_is_about(limit, day) for day in counting):
+                names.setdefault(entry.source, entry.name)
+                kinds = standing.setdefault(entry.source, {})
+                kinds[limit.kind] = _harder(kinds.get(limit.kind, limit), limit)
+    return tuple(
+        SourceLimits(source, names[source], tuple(kinds.values()))
+        for source, kinds in standing.items()
+    )
+
+
+def _is_about(limit: Limit, day: date) -> bool:
+    if limit.kind == "unfinished":
+        return limit.day is None or day >= limit.day
+    if limit.kind == "cut":
+        return limit.day is None or day < limit.day
+    return True
+
+
+def _harder(one: Limit, other: Limit) -> Limit:
+    """Which of two limits of one kind leaves less to trust."""
+    if one.share is not None and other.share is not None:
+        return min(one, other, key=lambda limit: limit.share or 0)
+    if one.day is not None and other.day is not None:
+        by_day = sorted((one, other), key=lambda limit: limit.day or date.min)
+        return by_day[0] if one.kind == "unfinished" else by_day[1]
+    return one if one.day is None else other
 
 
 def _text_result(tag: str, text: KnownText, group: _Group) -> TextResult:

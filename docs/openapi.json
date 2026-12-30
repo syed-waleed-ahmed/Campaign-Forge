@@ -22829,6 +22829,14 @@
             "type": "array",
             "title": "Imports"
           },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLimitsInfo"
+            },
+            "type": "array",
+            "title": "Limits",
+            "description": "Only of services. What was said of a day does not count any more after a newer answer about that day."
+          },
           "channels": {
             "items": {
               "$ref": "#/components/schemas/ResultMetricsInfo"
@@ -22890,6 +22898,7 @@
         "type": "object",
         "required": [
           "imports",
+          "limits",
           "channels",
           "total",
           "days",
@@ -24356,6 +24365,37 @@
           "fingerprint"
         ],
         "title": "SourceImport"
+      },
+      "SourceLimitsInfo": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4"
+            ],
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "limits"
+        ],
+        "title": "SourceLimitsInfo",
+        "description": "What limits the trust in the numbers of one service that count now."
       },
       "SourcePreviewInfo": {
         "properties": {
