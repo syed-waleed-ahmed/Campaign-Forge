@@ -1791,7 +1791,7 @@ export interface paths {
          * Preview Answer
          * @description Ask a service what the tagged links of this campaign did. Saves nothing.
          *
-         *     429 if this key, or the whole server, asked it too often within an hour.
+         *     429 if this key or team, or the whole server, asked it too often within an hour.
          */
         post: operations["preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post"];
         delete?: never;
@@ -6411,7 +6411,7 @@ export interface components {
             namesakes: string[];
             /**
              * Shared
-             * @description If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart.
+             * @description If others than you and your team can use this server. All of them read the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart.
              */
             shared: boolean;
             /**
