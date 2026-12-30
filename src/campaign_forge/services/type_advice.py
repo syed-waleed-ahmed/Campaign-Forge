@@ -6,6 +6,7 @@ nothing to it: without a usable answer there is no suggestion, and no type is pu
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 
 from ..agents.schemas import BRIEF_KIND
@@ -139,8 +140,18 @@ class TypeAdvisor:
                 for step in definition.steps
                 if step.id in _named(offered, proposal)
             ),
-            reason=" ".join(strip_invisible(proposal.rationale).split()),
+            reason=_one_line(proposal.rationale),
         )
+
+
+def _one_line(text: str) -> str:
+    """Words of a model as plain text: nothing that hides, reorders or controls.
+
+    Only control characters go besides the invisible ones: others that show nothing can join
+    the parts of an emoji.
+    """
+    shown = (c for c in strip_invisible(text) if c.isspace() or unicodedata.category(c) != "Cc")
+    return " ".join("".join(shown).split())
 
 
 def _named(offered: WorkflowOption, proposal: PlanProposal) -> set[str]:

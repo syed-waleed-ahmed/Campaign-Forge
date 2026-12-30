@@ -149,6 +149,14 @@ def test_a_reason_is_shown_as_one_line_and_never_filled_in(world: World) -> None
     assert (second.workflow, second.reason, second.leave_out) == ("ad-pack", "", ())
 
 
+def test_a_reason_is_plain_text_for_every_client(world: World) -> None:
+    """A page shows it as text. A terminal or a log would follow what a model put into it."""
+    hidden = "Or\u200bders\u202e in\x00 a \x07 shop\x1b[31m.\x7f\x9b A\u200dB"
+    world.answers = [{**GOOD, "rationale": hidden}]
+    # What joins the parts of an emoji or of a word in some scripts stays.
+    assert world.suggest().reason == "Orders in a shop[31m. A\u200dB"
+
+
 @pytest.mark.parametrize(
     "answers, problem, calls",
     [
