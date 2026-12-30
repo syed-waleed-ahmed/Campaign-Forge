@@ -13,7 +13,13 @@ import pytest
 
 from campaign_forge.config import Settings
 from campaign_forge.evaluation.offline import offline_responder
-from campaign_forge.exceptions import ProviderAuthError, QuotaExhaustedError, RateLimitedError
+from campaign_forge.exceptions import (
+    ProviderAuthError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
+    QuotaExhaustedError,
+    RateLimitedError,
+)
 from campaign_forge.orchestration import JsonFileRunStore, RunRecord
 from campaign_forge.providers import CompletionRequest
 
@@ -280,6 +286,65 @@ def test_a_failed_campaign_counts(
     assert "| `minimal-input` | 0 of 2 |" in report
 
 
+@pytest.mark.parametrize(
+    "error",
+    [ProviderUnavailableError("503 overloaded"), ProviderTimeoutError("No answer in 60 seconds.")],
+)
+def test_a_provider_that_is_not_available_is_no_failed_campaign(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    sent = 0
+
+    def respond(request: CompletionRequest) -> str:
+        nonlocal sent
+        sent += 1
+        if sent >= CALLS + 6:  # from the middle of the second campaign on
+            raise error
+        return offline_responder(request)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(script, "offline_responder", respond)
+        code, said = start("--max-calls", "200")
+    assert code == 1 and "FAIL" not in said and "long-description 1: begins" not in said
+    assert "The campaign is not finished. The next start goes on with it." in said
+    assert "fake WAS NOT AVAILABLE" in said and str(error) in said
+    assert _campaigns(tmp_path) == [("baseline-ecommerce", 1, True, True)]
+    begun = _state(tmp_path)["series"][0]["begun"]
+    assert (begun["brief"], begun["repetition"], begun["starts"]) == ("baseline-b2b-saas", 1, 1)
+    assert "- Campaigns: 1, of which 1 passed and 0 failed." in (tmp_path / "report.md").read_text(
+        "utf-8"
+    )
+
+    code, said = start("--max-calls", "200")
+    assert code == 0 and f"baseline-b2b-saas 1: goes on ({begun['run_id']})" in said
+    done = _campaigns(tmp_path)
+    assert done[1] == ("baseline-b2b-saas", 1, False, True) and len(done) == 9
+    assert all(passed for *_, passed in done)
+
+
+def test_a_campaign_that_lost_a_step_to_the_provider_is_written_again(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step can be left out, so the campaign is complete, and it cannot go on."""
+
+    def respond(request: CompletionRequest) -> str:
+        if request.metadata.get("agent") == "art_director":
+            raise ProviderTimeoutError("No answer in 60 seconds.")
+        return offline_responder(request)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(script, "offline_responder", respond)
+        code, said = start("--only", "minimal-input", "--repetitions", "1")
+    assert code == 1 and "fake WAS NOT AVAILABLE (visuals)" in said
+    assert "The campaign is not counted. The next start writes it again." in said
+    series = _state(tmp_path)["series"][0]
+    assert (series["campaigns"], series["begun"]) == ([], None)
+
+    code, said = start()
+    assert code == 0 and "minimal-input 1: begins" in said
+    assert _campaigns(tmp_path) == [("minimal-input", 1, True, True)]
+
+
 def test_a_start_without_any_answer_measures_nothing(
     script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -353,13 +418,22 @@ def test_the_report_shows_the_middle_and_the_range(scripts: Any) -> None:
                 {"name": "ads.step", "passed": False, "critical": False},
             ],
         },
+        {
+            "passed": False,
+            "completed": False,
+            "review_score": None,
+            "llm_calls": 7,
+            "tokens": 1_486,
+            "error": "copy failed",
+            "checks": [{"name": "completed", "passed": False, "critical": True}],
+        },
     ]
     common = {"id": "a", "category": "normal", "status": "x", "completed": True, "duration_s": 60}
     series = state.Series(
         started=NOON,
         setup={"provider": "gemini", "workflow": "full-campaign@1"},
         briefs=["a"],
-        repetitions=4,
+        repetitions=5,
         campaigns=[
             {
                 "brief": "a",
@@ -374,12 +448,17 @@ def test_the_report_shows_the_middle_and_the_range(scripts: Any) -> None:
         ],
     )
     text = state.report([state.State(series=[series])], NOON)
-    assert "- Campaigns: 3, of which 2 passed and 1 failed." in text
-    assert "- Missing: `a` 4." in text
+    assert "- Campaigns: 4, of which 2 passed and 2 failed." in text
+    assert "- Missing: `a` 5." in text
     assert "| Review score of the critic, 0 to 1 | 2 | 0.80 | 0.70 - 0.90 |" in text
-    assert "| Calls | 2 | 19.5 | 18 - 21 |" in text  # not the one that went on later
+    # Not the one that went on later, and not the one that ended at a failed step.
+    assert "| Calls | 2 | 19.5 | 18 - 21 |" in text
+    assert "| Requests, with the repeated ones | 2 | 20 | 20 |" in text
     assert "| Tokens | 2 | 28,000 | 26,000 - 30,000 |" in text
-    assert "| `ads.step` | no | 1 of 3 |" in text
+    assert "| Time in seconds | 2 | 60 | 60 |" in text
+    assert "1 of the campaigns did not run to the end: `a` 4." in text
+    assert "1 of the campaigns stopped and went on in a later start." in text
+    assert "| `ads.step` | no | 1 of 4 |" in text
     assert "| continued | a / b |" in text
     assert "There are no results yet." in state.report([], NOON)
 

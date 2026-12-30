@@ -11,9 +11,10 @@ where the last one stopped.
     python evals/repeat_campaigns.py --report                   # the report again, no call
 
 State, runs and report are in ``outputs/benchmarks``, which is not in git. Use one start at a
-time for each provider. A campaign that fails counts as failed. If the setup changes, that is
-the models, the prompts or the program, a new series begins and the old one stays as it is. So
-let the program alone until a series is complete, or run this in a worktree of its own.
+time for each provider. A campaign that fails counts as failed, but not if the provider was
+unavailable: then the next start goes on with it. If the setup changes, that is the models, the
+prompts or the program, a new series begins and the old one stays as it is. So let the program
+alone until a series is complete, or run this in a worktree of its own.
 
 It never changes to another provider, and it uses only providers with a free tier. A key from an
 account without billing cannot cost anything (docs/FREE_TIER_POLICY.md).
@@ -43,6 +44,8 @@ from campaign_forge.config import Settings, isolated_settings
 from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
 from campaign_forge.exceptions import (
     CampaignForgeError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
     QuotaExhaustedError,
     RunNotFoundError,
 )
@@ -81,6 +84,8 @@ WAITS = 5
 #: Requests of a real campaign for each one of a simulated one, which needs no repair and no
 #: revision. The recorded campaigns took 18 to 21, the simulated ones take 14.
 REPAIRS = 4 / 3
+#: A step that failed with one of these says nothing about the model.
+NOT_AVAILABLE = {ProviderUnavailableError.__name__, ProviderTimeoutError.__name__}
 
 
 @dataclass(frozen=True)
@@ -341,11 +346,24 @@ class Job:
         if record.status is RunStatus.PAUSED and not budget:
             self._explain(record)
             return False
+        if lost := not_available(record):
+            if record.status is RunStatus.COMPLETED:  # only steps that can be left out
+                with self.ledger.change():
+                    self.series.begun = None
+                self.say("The campaign is not counted. The next start writes it again.")
+            else:
+                self.say("The campaign is not finished. The next start goes on with it.")
+            provider, why = self.engine.router.global_provider, record.steps[lost[0]].error
+            self.say(
+                f"\n{provider} WAS NOT AVAILABLE ({', '.join(lost)}), which says nothing about "
+                f"the model. Go on when it works again. {why}"
+            )
+            return False
         result = score_run(
             self.cases[begun.brief], record, record.status is RunStatus.COMPLETED, seconds
         )
         if not result.tokens:
-            # No model said anything: a wrong key, a wrong model id, or no network.
+            # No model said anything: a wrong key or a wrong model id.
             with self.ledger.change():
                 self.series.begun = None
             why = next((s.error for s in record.steps.values() if s.error), result.problem())
@@ -379,7 +397,8 @@ class Job:
             inputs = case_inputs(self.definition, self.cases[begun.brief])
             result = self.engine.start(self.definition, inputs, run_id=begun.run_id)
         else:
-            if record.status in (RunStatus.COMPLETED, RunStatus.FAILED):
+            waits = record.status is RunStatus.FAILED and not_available(record)
+            if record.status in (RunStatus.COMPLETED, RunStatus.FAILED) and not waits:
                 return record  # It was over, and the script was killed before it noted that.
             result = self.engine.resume(begun.run_id)
         settled: RunResult = self.engine.run_until_settled(result, max_resumes=WAITS)
@@ -414,6 +433,11 @@ class Job:
         else:
             again = now + timedelta(seconds=record.resume_after or 3600)
             self.say(f"\n{provider} asks to wait. Go on after {when(again)}. {answer}")
+
+
+def not_available(record: RunRecord) -> list[str]:
+    """The steps that failed because the provider was unavailable or did not answer in time."""
+    return [name for name, step in record.steps.items() if step.error_type in NOT_AVAILABLE]
 
 
 def expected_calls(series: Series, definition: WorkflowDefinition, case: LabCase) -> int:

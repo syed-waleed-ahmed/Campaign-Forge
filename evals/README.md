@@ -73,6 +73,8 @@ A campaign takes about 20 requests. Nine of them fit into one day at Gemini, and
 - **One setup for each series.** If the models, the prompts, the commit or anything else in `src/campaign_forge` has changed, the script says what it is and begins a new series. The old one stays in the report. So let the program alone until a series is complete, or run the script in a git worktree of its own.
 - **From the environment it takes only the key** (and the account id of Cloudflare). `CF_MODEL`, `CF_AGENT_OVERRIDES` and fallback providers do not count here.
 - **A failed campaign counts as failed** and is not repeated. If no request got an answer at all, for example because the key is wrong, nothing is counted and the script stops.
+- **A provider that is not available is no failed campaign.** If a step failed because the provider was unavailable or did not answer in time, the script stops, and the next start goes on with the campaign. If only a step that can be left out was lost in this way, the campaign is complete and cannot go on, so the next start writes it again.
+- **The report.** Scores, checks, warnings and retries are about every campaign. Calls, requests, tokens and time are about the campaigns that ran to the end in one start. One that ended at a failed step did only a part of the work, and one that went on in a later start may have run steps twice. The report says how many of each kind were left out, and names those that did not run to the end.
 - Use one start at a time for each provider.
 
 With `--model`, one model writes and also judges its own texts, so its review scores say less than those of a provider with two models.

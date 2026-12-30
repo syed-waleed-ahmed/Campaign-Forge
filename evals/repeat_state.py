@@ -155,7 +155,9 @@ def _series(series: Series) -> str:
 
 
 def _measured(done: Sequence[Campaign]) -> list[str]:
-    whole = [c for c in done if c.in_one_go]
+    early = [c for c in done if not c.result.completed]
+    later = [c for c in done if c.result.completed and not c.in_one_go]
+    whole = [c for c in done if c.result.completed and c.in_one_go]
     every = [c.result for c in done]
     reviews = [r.review_score for r in every if r.review_score is not None]
     checks = [sum(c.passed for c in r.checks) / len(r.checks) for r in every if r.checks]
@@ -178,10 +180,18 @@ def _measured(done: Sequence[Campaign]) -> list[str]:
             for name, values, show in rows
         ),
     ]
-    if len(whole) < len(done):
+    if early:
+        names = ", ".join(f"`{c.brief}` {c.repetition}" for c in early)
         lines += [
             "",
-            f"{len(done) - len(whole)} of the campaigns stopped and went on in a later start. "
+            f"{len(early)} of the campaigns did not run to the end: {names}. They count as "
+            "failed. Their calls, requests, tokens and time are left out: they are not what a "
+            "whole campaign takes.",
+        ]
+    if later:
+        lines += [
+            "",
+            f"{len(later)} of the campaigns stopped and went on in a later start. "
             "Their calls, requests, tokens and time are left out: steps may have run twice.",
         ]
     return [*lines, "", "The time includes every wait for a limit of the provider."]
