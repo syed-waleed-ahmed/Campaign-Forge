@@ -9,10 +9,18 @@ from typing import Literal
 from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...domain.performance import Measure, Metric, PerformanceImport
+from ...domain.performance import Limit, Measure, Metric, PerformanceImport, Source
 from ...domain.scope import Scope
 from ...services import Platform
-from ...services.results import Preview, Rate, Results, Side, TextComparison, TextResult
+from ...services.results import (
+    CampaignMetrics,
+    Preview,
+    Rate,
+    Results,
+    Side,
+    TextComparison,
+    TextResult,
+)
 
 #: How many skipped rows are listed. The rest is counted.
 MAX_LISTED_ROWS = 50
@@ -56,10 +64,23 @@ class MetricsInfo(BaseModel):
     roas: float | None = Field(description="Revenue for each unit of spend.")
 
 
-class DayInfo(MetricsInfo):
+class ResultMetricsInfo(MetricsInfo):
+    """The same, and beside it what web analytics counted on the website.
+
+    `clicks` and `visits` count the same people in two ways, so nothing adds them up.
+    """
+
+    visits: int | None = Field(description="Sessions that a link of the campaign started.")
+    key_events: float | None
+    key_events_per_visit: float | None = Field(
+        description="Not a rate: one visit can have several key events."
+    )
+
+
+class DayInfo(ResultMetricsInfo):
     channels: int = Field(
-        description="How many channels have a row for this day. With fewer than on other days, "
-        "its numbers can be lower for that reason alone."
+        description="How many channels report something about themselves for this day. With "
+        "fewer than on other days, their numbers can be lower for that reason alone."
     )
 
 
@@ -86,8 +107,13 @@ class PreviewInfo(BaseModel):
     total: MetricsInfo | None
     skipped: int
     skipped_rows: list[SkippedInfo] = Field(description=f"At most {MAX_LISTED_ROWS}.")
-    replaced: int = Field(description="Rows of earlier imports that would not count any more.")
-    same_as: PerformanceImport | None = Field(description="The import that has the same rows.")
+    replaced: int = Field(
+        description="Rows of earlier imports that would not count any more. They count again if "
+        "you delete this one."
+    )
+    same_as: PerformanceImport | None = Field(
+        description="The import that has the same rows, if all of them count."
+    )
     matched: int = Field(description="Rows that name a text of this campaign.")
     unknown_tags: list[str] = Field(description="Other names in that column.")
 
@@ -102,21 +128,24 @@ class TextResultInfo(BaseModel):
     kind: Literal["ad", "post", "email"]
     channel: str
     label: str
-    metrics: MetricsInfo
+    metrics: ResultMetricsInfo
 
 
 class TargetInfo(BaseModel):
     metric: Metric
     target: float
     at_most: bool = Field(description="The target is a ceiling.")
-    measured: float | None
+    measured: float | None = Field(description="Empty: not measured, or not complete.")
     state: Literal["met", "not_met", "no_data"]
     known: float | None = Field(
-        description="Only for a count or an amount that some rows lack: what the others add up "
-        "to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or "
-        "if it reaches a goal."
+        description="Only for a count or an amount that is not complete: what is there of it, "
+        "because some rows lack the number, or because a service says that there can be more "
+        "visits or key events. It is a lower limit and not the total. It gives a state if it is "
+        "over a ceiling, or if it reaches a goal."
     )
-    missing: list[str] = Field(description="The channels of the rows without the number.")
+    missing: list[str] = Field(
+        description="The channels of the rows without the number. Empty for visits and key events."
+    )
 
 
 class SampleSizeInfo(BaseModel):
@@ -134,13 +163,25 @@ class TestPlanInfo(BaseModel):
     sizes: list[SampleSizeInfo]
 
 
+class SourceLimitsInfo(BaseModel):
+    """What limits the trust in the numbers of one service that count now."""
+
+    source: Source
+    name: str
+    limits: list[Limit]
+
+
 class ResultsInfo(BaseModel):
     imports: list[PerformanceImport]
-    channels: list[MetricsInfo]
-    total: MetricsInfo | None
+    limits: list[SourceLimitsInfo] = Field(
+        description="Only of services. What was said of a day does not count any more after a "
+        "newer answer about that day."
+    )
+    channels: list[ResultMetricsInfo]
+    total: ResultMetricsInfo | None
     days: list[DayInfo]
     texts: list[TextResultInfo]
-    unknown_tags: list[str] = Field(description="Names in the file that fit no text. At most 10.")
+    unknown_tags: list[str] = Field(description="Names in the files that fit no text. At most 10.")
     unknown_rows: int
     targets: list[TargetInfo]
     tests: list[TestPlanInfo]
@@ -193,7 +234,11 @@ def _preview_info(preview: Preview) -> PreviewInfo:
     )
 
 
-def _text_info(result: TextResult) -> TextResultInfo:
+def metrics_info(row: CampaignMetrics) -> ResultMetricsInfo:
+    return ResultMetricsInfo(**row.model_dump())
+
+
+def text_info(result: TextResult) -> TextResultInfo:
     return TextResultInfo(
         tag=result.tag,
         content_id=result.item.id,
@@ -202,17 +247,21 @@ def _text_info(result: TextResult) -> TextResultInfo:
         kind=result.part.kind,
         channel=result.part.channel,
         label=result.part.label,
-        metrics=MetricsInfo(**result.metrics.model_dump()),
+        metrics=metrics_info(result.metrics),
     )
 
 
-def _results_info(results: Results) -> ResultsInfo:
+def results_info(results: Results) -> ResultsInfo:
     return ResultsInfo(
         imports=list(results.imports),
-        channels=[MetricsInfo(**row.model_dump()) for row in results.channels],
-        total=MetricsInfo(**results.total.model_dump()) if results.total else None,
+        limits=[
+            SourceLimitsInfo(source=group.source, name=group.name, limits=list(group.limits))
+            for group in results.limits
+        ],
+        channels=[metrics_info(row) for row in results.channels],
+        total=metrics_info(results.total) if results.total else None,
         days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],
-        texts=[_text_info(text) for text in results.texts],
+        texts=[text_info(text) for text in results.texts],
         unknown_tags=list(results.unknown_tags),
         unknown_rows=results.unknown_rows,
         targets=[
@@ -241,7 +290,7 @@ def _results_info(results: Results) -> ResultsInfo:
 
 
 def _side_info(side: Side) -> SideInfo:
-    return SideInfo(text=_text_info(side.text), hits=side.hits, base=side.base, share=side.share)
+    return SideInfo(text=text_info(side.text), hits=side.hits, base=side.base, share=side.share)
 
 
 def _comparison_info(compared: TextComparison) -> TextComparisonInfo:
@@ -266,7 +315,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
 
         Only imported numbers and what follows from them. Nothing is estimated.
         """
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.post(f"{path}/preview", response_model=PreviewInfo, tags=["results"])
     def preview_import(
@@ -293,11 +342,11 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Save the rows of a file.
 
-        The same rows a second time are refused (409). For a day and a channel that an
-        earlier import has too, only the newer rows count.
+        The same rows a second time are refused (409), as long as all of them count. For a day
+        and a channel that an earlier import has too, only the newer rows count.
         """
         results.add(scope, campaign_id, data, name=name, day_first=day_first)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.delete(f"{path}/imports/{{import_id}}", response_model=ResultsInfo, tags=["results"])
     def delete_import(
@@ -305,7 +354,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Delete an import and its rows. What it replaced counts again."""
         results.delete(scope, campaign_id, import_id)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.put(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
     def set_target(
@@ -313,14 +362,14 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Set what you want to reach. For `spend`, `cpc` and `cpa` it is a ceiling."""
         results.set_target(scope, campaign_id, metric, body.value)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.delete(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
     def delete_target(
         campaign_id: str, metric: Metric, scope: Scope = Depends(caller)
     ) -> ResultsInfo:
         results.set_target(scope, campaign_id, metric, None)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.get(f"{path}/compare", response_model=TextComparisonInfo, tags=["results"])
     def compare_texts(

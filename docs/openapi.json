@@ -3,7 +3,7 @@
   "info": {
     "title": "Campaign Forge API",
     "description": "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. Runs execute in the background: start one, then poll it. `/api/v1` starts and controls single runs. `/api/v2` keeps campaigns with the versions of their content, and also accepts the session cookie of the web app.",
-    "version": "2.3.0"
+    "version": "2.4.0"
   },
   "paths": {
     "/health": {
@@ -12443,7 +12443,7 @@
           "results"
         ],
         "summary": "Add Import",
-        "description": "Save the rows of a file.\n\nThe same rows a second time are refused (409). For a day and a channel that an\nearlier import has too, only the newer rows count.",
+        "description": "Save the rows of a file.\n\nThe same rows a second time are refused (409), as long as all of them count. For a day\nand a channel that an earlier import has too, only the newer rows count.",
         "operationId": "add_import_api_v2_campaigns__campaign_id__results_imports_post",
         "security": [
           {
@@ -12793,7 +12793,10 @@
                 "cvr",
                 "cpc",
                 "cpa",
-                "roas"
+                "roas",
+                "visits",
+                "key_events",
+                "key_events_per_visit"
               ],
               "type": "string",
               "title": "Metric"
@@ -12952,7 +12955,10 @@
                 "cvr",
                 "cpc",
                 "cpa",
-                "roas"
+                "roas",
+                "visits",
+                "key_events",
+                "key_events_per_visit"
               ],
               "type": "string",
               "title": "Metric"
@@ -13118,7 +13124,8 @@
             "schema": {
               "enum": [
                 "click",
-                "conversion"
+                "conversion",
+                "key_event"
               ],
               "type": "string",
               "default": "click",
@@ -13233,6 +13240,450 @@
           },
           "503": {
             "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/results/sources": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "List Sources",
+        "description": "The services that this server can ask for results. Empty: none is set up.",
+        "operationId": "list_sources_api_v2_results_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResultSourceInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Sources Api V2 Results Sources Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/results/sources/{source}/preview": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Preview Answer",
+        "description": "Ask a service what the tagged links of this campaign did. Saves nothing.\n\n429 if this key, or the whole server, asked it too often within an hour.",
+        "operationId": "preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceQuestion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreviewInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`source_failed`: the service gave no answer, and why. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/results/sources/{source}/imports": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Add Answer",
+        "description": "Save the numbers of a preview, asked for with the same days and names.\n\n409 if the service has other numbers by now, or if they are saved already. An answer is\nheld for 15 minutes at most; after that the service is asked again, which counts like a\npreview. For a day that an earlier import from this service has too, only the newer rows\ncount.",
+        "operationId": "add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`source_failed`: the service gave no answer, and why. Nothing was saved",
             "content": {
               "application/json": {
                 "schema": {
@@ -15695,7 +16146,7 @@
           "webhook"
         ],
         "summary": "List Deliveries",
-        "description": "What was sent and what is waiting, newest first. The last 1,000 are kept.",
+        "description": "What was sent to the webhook and what is waiting, newest first. The last 1,000 are\nkept. `GET /deliveries` has also what went to Buffer and Brevo.",
         "operationId": "list_deliveries_api_v2_webhook_deliveries_get",
         "security": [
           {
@@ -15877,7 +16328,7 @@
           "webhook"
         ],
         "summary": "Repeat",
-        "description": "Send it again, if the version is still approved.\n\nA failed delivery keeps its id, so a receiver that did get it can leave it out. One\nthat was delivered is sent as a new delivery.",
+        "description": "Send it again, if the version is still approved.\n\nA failed delivery keeps its id, so a receiver that did get it can leave it out. One\nthat was delivered is sent as a new delivery. 409 for a delivery to Buffer or Brevo.",
         "operationId": "repeat_api_v2_webhook_deliveries__delivery_id__repeat_post",
         "security": [
           {
@@ -15905,6 +16356,1103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeliveryInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/connectors": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Get Connectors",
+        "description": "Whether this server has a key for Buffer and for Brevo. Asks neither of them.",
+        "operationId": "get_connectors_api_v2_connectors_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorsInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Get Post Offer",
+        "description": "What Buffer would get for an approved post, and the channels it can go to.\n\n409 if this version is not approved, or Buffer is not connected.",
+        "operationId": "get_post_offer_api_v2_campaigns__campaign_id__content__content_id__parts__part__buffer_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The approved version.",
+              "title": "Version"
+            },
+            "description": "The approved version."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostOfferInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Buffer or Brevo refused or did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Send Post",
+        "description": "Send an approved post to Buffer, in the background: as a draft, or for its day.\n\n409 if that is not possible, or if this version of the post went to this channel\nalready. Buffer cannot tell a repeat, so a second one needs `after`.",
+        "operationId": "send_post_api_v2_campaigns__campaign_id__content__content_id__parts__part__buffer_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Buffer or Brevo refused or did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Get Email Offer",
+        "description": "What Brevo would get for an approved email, and the senders it can come from.\n\n409 if this version is not approved, or Brevo is not connected.",
+        "operationId": "get_email_offer_api_v2_campaigns__campaign_id__content__content_id__parts__part__brevo_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The approved version.",
+              "title": "Version"
+            },
+            "description": "The approved version."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOfferInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Buffer or Brevo refused or did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Send Email",
+        "description": "Make an approved email a draft in Brevo, in the background. Nothing here sends it.\n\n409 if that is not possible, or if this version of the email went to Brevo already.",
+        "operationId": "send_email_api_v2_campaigns__campaign_id__content__content_id__parts__part__brevo_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Buffer or Brevo refused or did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/campaigns/{campaign_id}/deliveries": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "List Sent Parts",
+        "description": "Where the posts and emails of a campaign stand in Buffer and Brevo: the last delivery\nof each, for every version and every channel.",
+        "operationId": "list_sent_parts_api_v2_campaigns__campaign_id__deliveries_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryInfo"
+                  },
+                  "title": "Response List Sent Parts Api V2 Campaigns  Campaign Id  Deliveries Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A change with the session cookie needs the X-CF-Client header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/deliveries": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "List All Deliveries",
+        "description": "What went to the webhook, to Buffer and to Brevo, and what waits, newest first.",
+        "operationId": "list_all_deliveries_api_v2_deliveries_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryList"
                 }
               }
             }
@@ -16140,6 +17688,28 @@
             "title": "Fields",
             "default": []
           },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          },
           "fact": {
             "anyOf": [
               {
@@ -16218,7 +17788,8 @@
           "results_imported",
           "import_deleted",
           "text_delivered",
-          "delivery_failed"
+          "delivery_failed",
+          "delivery_unknown"
         ],
         "title": "ActivityKind"
       },
@@ -18886,6 +20457,117 @@
         "title": "ChangeInfo",
         "description": "What a person asked for in one text."
       },
+      "ChannelInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network",
+            "description": "Such as LinkedIn."
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "Such as Europe/Rome. The day of a post begins there."
+          },
+          "fits": {
+            "type": "boolean",
+            "title": "Fits",
+            "description": "The post is for this network."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why nothing can go there now."
+          },
+          "length": {
+            "type": "integer",
+            "title": "Length",
+            "description": "Of the text, as the network counts it."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "What the network takes. Empty if it is not known here."
+          },
+          "only_draft": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Only Draft",
+            "description": "Why it cannot be scheduled. Empty if it can."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "there": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this version of the post has there already, or may have. To make a second one, send its id as `after`."
+          },
+          "failure": {
+            "type": "string",
+            "title": "Failure",
+            "description": "Why the last try did not get there. Empty if it did."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "network",
+          "timezone",
+          "fits",
+          "problem",
+          "length",
+          "limit",
+          "only_draft",
+          "notes",
+          "there",
+          "failure"
+        ],
+        "title": "ChannelInfo",
+        "description": "A channel in Buffer, and what holds for this post there."
+      },
       "CheckInfo": {
         "properties": {
           "notes": {
@@ -19103,6 +20785,49 @@
         ],
         "title": "Condition",
         "description": "A declarative predicate on an input or step artifact. It is never ``eval``-ed.\n\n``path`` is a dotted path into the artifact's JSON data. String comparisons\nfor ``contains`` are case-insensitive. A missing artifact or path counts as\n\"not present\"."
+      },
+      "ConnectionInfo": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "Its key is set on the server. Nobody has tried it yet."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why nothing can go there, although the key is set."
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "problem"
+        ],
+        "title": "ConnectionInfo"
+      },
+      "ConnectorsInfo": {
+        "properties": {
+          "buffer": {
+            "$ref": "#/components/schemas/ConnectionInfo"
+          },
+          "brevo": {
+            "$ref": "#/components/schemas/ConnectionInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buffer",
+          "brevo"
+        ],
+        "title": "ConnectorsInfo"
       },
       "ContentDetail": {
         "properties": {
@@ -19521,10 +21246,45 @@
             "title": "Roas",
             "description": "Revenue for each unit of spend."
           },
+          "visits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visits",
+            "description": "Sessions that a link of the campaign started."
+          },
+          "key_events": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Events"
+          },
+          "key_events_per_visit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Events Per Visit",
+            "description": "Not a rate: one visit can have several key events."
+          },
           "channels": {
             "type": "integer",
             "title": "Channels",
-            "description": "How many channels have a row for this day. With fewer than on other days, its numbers can be lower for that reason alone."
+            "description": "How many channels report something about themselves for this day. With fewer than on other days, their numbers can be lower for that reason alone."
           }
         },
         "type": "object",
@@ -19540,6 +21300,9 @@
           "cpc",
           "cpa",
           "roas",
+          "visits",
+          "key_events",
+          "key_events_per_visit",
           "channels"
         ],
         "title": "DayInfo"
@@ -19647,6 +21410,74 @@
             ],
             "title": "Next Attempt At",
             "description": "Only while it is waiting."
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "The post or the email of the text. Empty: all of it."
+          },
+          "target_name": {
+            "type": "string",
+            "title": "Target Name",
+            "description": "The channel in Buffer, or the sender in Brevo."
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is made there. Empty for the webhook."
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "When Buffer publishes a scheduled post."
+          },
+          "remote_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Id",
+            "description": "The id of what was made there."
+          },
+          "remote_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Url",
+            "description": "Its address, if the service gave one."
           }
         },
         "type": "object",
@@ -19663,7 +21494,14 @@
           "error",
           "created_at",
           "last_attempt_at",
-          "next_attempt_at"
+          "next_attempt_at",
+          "destination",
+          "part",
+          "target_name",
+          "mode",
+          "due_at",
+          "remote_id",
+          "remote_url"
         ],
         "title": "DeliveryInfo"
       },
@@ -19696,6 +21534,15 @@
         ],
         "title": "DeliveryList"
       },
+      "DeliveryMode": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "scheduled"
+        ],
+        "title": "DeliveryMode",
+        "description": "What is made there. Nothing is ever published or sent at once."
+      },
       "DeliveryRequest": {
         "properties": {
           "version": {
@@ -19716,9 +21563,19 @@
         "enum": [
           "waiting",
           "delivered",
-          "failed"
+          "failed",
+          "unknown"
         ],
         "title": "DeliveryStatus"
+      },
+      "Destination": {
+        "type": "string",
+        "enum": [
+          "webhook",
+          "buffer",
+          "brevo"
+        ],
+        "title": "Destination"
       },
       "Disclaimer": {
         "properties": {
@@ -19875,6 +21732,119 @@
           "data"
         ],
         "title": "EditRequest"
+      },
+      "EmailOfferInfo": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "preview_text": {
+            "type": "string",
+            "title": "Preview Text"
+          },
+          "html": {
+            "type": "string",
+            "title": "Html",
+            "description": "The email for reading. It has no markup of the text itself."
+          },
+          "link": {
+            "type": "string",
+            "title": "Link",
+            "description": "The tagged link in it. Empty without a landing page."
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Its day in the calendar."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "senders": {
+            "items": {
+              "$ref": "#/components/schemas/SenderInfo"
+            },
+            "type": "array",
+            "title": "Senders",
+            "description": "Only those that Brevo sends from."
+          },
+          "there": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this version of the email has there already, or may have."
+          },
+          "failure": {
+            "type": "string",
+            "title": "Failure",
+            "description": "Why the last try did not get there. Empty if it did."
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "preview_text",
+          "html",
+          "link",
+          "date",
+          "notes",
+          "senders",
+          "there",
+          "failure"
+        ],
+        "title": "EmailOfferInfo"
+      },
+      "EmailRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The approved version to send."
+          },
+          "sender_id": {
+            "type": "integer",
+            "title": "Sender Id"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After",
+            "description": "The id of the delivery that is there already, to make a second draft."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "sender_id"
+        ],
+        "title": "EmailRequest"
       },
       "ErrorDetail": {
         "properties": {
@@ -21100,6 +23070,83 @@
         ],
         "title": "LearningInfo"
       },
+      "LeftOutInfo": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "unknown_text",
+              "no_text",
+              "other_campaign"
+            ],
+            "title": "Reason",
+            "description": "`unknown_text`: the link names a text that this campaign does not have. `no_text`: it names the campaign and no text. `other_campaign`: it has a tag of this program and names another campaign."
+          },
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "What the links name instead. At most 10."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "visits",
+          "names"
+        ],
+        "title": "LeftOutInfo"
+      },
+      "Limit": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sampled",
+              "withheld",
+              "other_row",
+              "cut",
+              "unfinished"
+            ],
+            "title": "Kind"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Limit",
+        "description": "What limits the trust in the numbers of a service, as that service says it.\n\n* ``sampled``: they are an estimate from ``share`` of the data.\n* ``withheld``: small numbers are left out to protect the visitors.\n* ``other_row``: rare values are together in one row, so some of them are missing here.\n* ``cut``: nothing from before ``day`` is in them.\n* ``unfinished``: from ``day`` on the service was still counting."
+      },
       "LimitsInfo": {
         "properties": {
           "fields": {
@@ -21770,6 +23817,14 @@
             "minimum": 1.0,
             "title": "Number"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4"
+            ],
+            "title": "Source"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -21796,6 +23851,20 @@
             "format": "date",
             "title": "Last Day"
           },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Limits"
+          },
+          "link_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Link Names"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -21807,16 +23876,19 @@
           "id",
           "campaign_id",
           "number",
+          "source",
           "name",
           "rows",
           "counted",
           "skipped",
           "first_day",
           "last_day",
+          "limits",
+          "link_names",
           "created_at"
         ],
         "title": "PerformanceImport",
-        "description": "One imported file. Its rows cannot be changed; the import can only be deleted."
+        "description": "One imported file, or one answer of a service. Its rows cannot be changed; the import\ncan only be deleted."
       },
       "Persona": {
         "properties": {
@@ -22082,6 +24154,110 @@
         ],
         "title": "PlannedTextInfo"
       },
+      "PostOfferInfo": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "title": "Platform",
+            "description": "What the post was written for, in the words of the text."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Exactly what Buffer gets."
+          },
+          "link": {
+            "type": "string",
+            "title": "Link",
+            "description": "The tagged link in it. Empty without a landing page."
+          },
+          "picture": {
+            "type": "string",
+            "title": "Picture",
+            "description": "The idea for a picture. This app makes none."
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Its day in the calendar."
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelInfo"
+            },
+            "type": "array",
+            "title": "Channels",
+            "description": "Those of its network first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "text",
+          "link",
+          "picture",
+          "date",
+          "channels"
+        ],
+        "title": "PostOfferInfo"
+      },
+      "PostRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The approved version to send."
+          },
+          "channel_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Channel Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Buffer publishes the post at this moment, on its day in the calendar. Without it, it is a draft."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After",
+            "description": "The id of the delivery that is there already, to make a second post."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "channel_id"
+        ],
+        "title": "PostRequest"
+      },
       "PreviewInfo": {
         "properties": {
           "columns": {
@@ -22174,7 +24350,7 @@
           "replaced": {
             "type": "integer",
             "title": "Replaced",
-            "description": "Rows of earlier imports that would not count any more."
+            "description": "Rows of earlier imports that would not count any more. They count again if you delete this one."
           },
           "same_as": {
             "anyOf": [
@@ -22185,7 +24361,7 @@
                 "type": "null"
               }
             ],
-            "description": "The import that has the same rows."
+            "description": "The import that has the same rows, if all of them count."
           },
           "matched": {
             "type": "integer",
@@ -22689,6 +24865,219 @@
         ],
         "title": "RestoreRequest"
       },
+      "ResultMetricsInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks"
+          },
+          "conversions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversions"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend",
+            "description": "In the currency of the file."
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr",
+            "description": "Clicks for each impression."
+          },
+          "cvr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvr",
+            "description": "Conversions for each click."
+          },
+          "cpc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpc",
+            "description": "Spend for each click."
+          },
+          "cpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpa",
+            "description": "Spend for each conversion."
+          },
+          "roas": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roas",
+            "description": "Revenue for each unit of spend."
+          },
+          "visits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visits",
+            "description": "Sessions that a link of the campaign started."
+          },
+          "key_events": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Events"
+          },
+          "key_events_per_visit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Events Per Visit",
+            "description": "Not a rate: one visit can have several key events."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "impressions",
+          "clicks",
+          "conversions",
+          "spend",
+          "revenue",
+          "ctr",
+          "cvr",
+          "cpc",
+          "cpa",
+          "roas",
+          "visits",
+          "key_events",
+          "key_events_per_visit"
+        ],
+        "title": "ResultMetricsInfo",
+        "description": "The same, and beside it what web analytics counted on the website.\n\n`clicks` and `visits` count the same people in two ways, so nothing adds them up."
+      },
+      "ResultSourceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4"
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it cannot be asked, although it is set up."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "problem"
+        ],
+        "title": "ResultSourceInfo"
+      },
       "ResultsInfo": {
         "properties": {
           "imports": {
@@ -22698,9 +25087,17 @@
             "type": "array",
             "title": "Imports"
           },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLimitsInfo"
+            },
+            "type": "array",
+            "title": "Limits",
+            "description": "Only of services. What was said of a day does not count any more after a newer answer about that day."
+          },
           "channels": {
             "items": {
-              "$ref": "#/components/schemas/MetricsInfo"
+              "$ref": "#/components/schemas/ResultMetricsInfo"
             },
             "type": "array",
             "title": "Channels"
@@ -22708,7 +25105,7 @@
           "total": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MetricsInfo"
+                "$ref": "#/components/schemas/ResultMetricsInfo"
               },
               {
                 "type": "null"
@@ -22735,7 +25132,7 @@
             },
             "type": "array",
             "title": "Unknown Tags",
-            "description": "Names in the file that fit no text. At most 10."
+            "description": "Names in the files that fit no text. At most 10."
           },
           "unknown_rows": {
             "type": "integer",
@@ -22759,6 +25156,7 @@
         "type": "object",
         "required": [
           "imports",
+          "limits",
           "channels",
           "total",
           "days",
@@ -23889,6 +26287,36 @@
         ],
         "title": "SampleSizeInfo"
       },
+      "SenderInfo": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "SenderInfo"
+      },
       "ServerLimits": {
         "properties": {
           "requests_per_minute": {
@@ -24242,6 +26670,47 @@
         ],
         "title": "SourceDocument"
       },
+      "SourceImport": {
+        "properties": {
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day",
+            "description": "At most two years after the first. What a service says about today and yesterday can still grow."
+          },
+          "link_names": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Link Names",
+            "description": "`utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.",
+            "default": []
+          },
+          "fingerprint": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Fingerprint",
+            "description": "Of the preview that you accept."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first_day",
+          "last_day",
+          "fingerprint"
+        ],
+        "title": "SourceImport"
+      },
       "SourceInfo": {
         "properties": {
           "id": {
@@ -24288,6 +26757,196 @@
           "retrieved_at"
         ],
         "title": "SourceInfo"
+      },
+      "SourceLimitsInfo": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4"
+            ],
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "limits"
+        ],
+        "title": "SourceLimitsInfo",
+        "description": "What limits the trust in the numbers of one service that count now."
+      },
+      "SourcePreviewInfo": {
+        "properties": {
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "description": "Where a day begins at the service. Empty: it did not say."
+          },
+          "link_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Link Names",
+            "description": "The names in links that it was asked for."
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ResultMetricsInfo"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultMetricsInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextResultInfo"
+            },
+            "type": "array",
+            "title": "Texts"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutInfo"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Visits that are not in the rows, and why."
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Limits",
+            "description": "What limits the trust in the numbers."
+          },
+          "replaced": {
+            "type": "integer",
+            "title": "Replaced",
+            "description": "Rows of earlier imports that would not count any more."
+          },
+          "same_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformanceImport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The import that has the same answer, if no newer one is about its days."
+          },
+          "namesakes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Namesakes",
+            "description": "Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one."
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart."
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Send it back to save exactly these numbers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_day",
+          "last_day",
+          "time_zone",
+          "link_names",
+          "rows",
+          "channels",
+          "total",
+          "texts",
+          "left_out",
+          "limits",
+          "replaced",
+          "same_as",
+          "namesakes",
+          "shared",
+          "fingerprint"
+        ],
+        "title": "SourcePreviewInfo",
+        "description": "What a service says, and what saving it would change. Nothing is saved."
+      },
+      "SourceQuestion": {
+        "properties": {
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day",
+            "description": "At most two years after the first. What a service says about today and yesterday can still grow."
+          },
+          "link_names": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Link Names",
+            "description": "`utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first_day",
+          "last_day"
+        ],
+        "title": "SourceQuestion"
       },
       "SourceUpdate": {
         "properties": {
@@ -25050,7 +27709,10 @@
               "cvr",
               "cpc",
               "cpa",
-              "roas"
+              "roas",
+              "visits",
+              "key_events",
+              "key_events_per_visit"
             ],
             "title": "Metric"
           },
@@ -25072,7 +27734,8 @@
                 "type": "null"
               }
             ],
-            "title": "Measured"
+            "title": "Measured",
+            "description": "Empty: not measured, or not complete."
           },
           "state": {
             "type": "string",
@@ -25093,7 +27756,7 @@
               }
             ],
             "title": "Known",
-            "description": "Only for a count or an amount that some rows lack: what the others add up to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal."
+            "description": "Only for a count or an amount that is not complete: what is there of it, because some rows lack the number, or because a service says that there can be more visits or key events. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal."
           },
           "missing": {
             "items": {
@@ -25101,7 +27764,7 @@
             },
             "type": "array",
             "title": "Missing",
-            "description": "The channels of the rows without the number."
+            "description": "The channels of the rows without the number. Empty for visits and key events."
           }
         },
         "type": "object",
@@ -25143,7 +27806,8 @@
             "type": "string",
             "enum": [
               "click",
-              "conversion"
+              "conversion",
+              "key_event"
             ],
             "title": "Rate"
           },
@@ -25180,7 +27844,8 @@
             "type": "string",
             "enum": [
               "click",
-              "conversion"
+              "conversion",
+              "key_event"
             ],
             "title": "Rate"
           },
@@ -25299,7 +27964,7 @@
             "title": "Label"
           },
           "metrics": {
-            "$ref": "#/components/schemas/MetricsInfo"
+            "$ref": "#/components/schemas/ResultMetricsInfo"
           }
         },
         "type": "object",

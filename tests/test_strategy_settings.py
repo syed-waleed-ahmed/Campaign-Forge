@@ -261,6 +261,7 @@ SECRETS = {
     "groq_api_key": "gsk_not-a-real-groq-key-1",
     "gemini_api_key": "gemini-not-a-real-key-22",
     "tavily_api_key": "tavily-not-a-real-key-33",
+    "buffer_api_key": "buffer-not-a-real-key-44",
 }
 
 
@@ -314,6 +315,8 @@ def test_the_settings_say_what_is_used_and_never_show_a_key(tmp_path: Path) -> N
         "TAVILY_API_KEY": True,
         "CF_API_KEYS": True,
         "CF_WEBHOOK_SECRET": False,
+        "CF_BUFFER_API_KEY": True,
+        "CF_BREVO_API_KEY": False,
     }
     for secret in (*SECRETS.values(), ALPHA, BETA):
         assert secret not in text and secret[-6:] not in text and secret[4:12] not in text

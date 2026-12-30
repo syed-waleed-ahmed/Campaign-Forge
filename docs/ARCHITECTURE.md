@@ -32,8 +32,8 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 
 **Non-goals**
 
-- **No acting in the world.** The system does not post to social networks, send email, manage ad accounts or spend money. Its outputs are exports and, if the owner of the server set one up, a signed webhook to which a person sends approved texts. Any future action of this kind needs an explicit human approval gate ([SECURITY.md](SECURITY.md)).
-- **No paid data.** There are no search-volume, traffic or competitor-metric APIs. Such numbers come only from data the user supplies.
+- **No acting in the world.** The system does not post to social networks, send email, manage ad accounts or spend money. Its outputs are exports and, if the owner of the server set them up, a signed webhook, Buffer and Brevo, to which a person sends approved texts. In Buffer and Brevo they are drafts; a person can also schedule a post in Buffer for its day ([ADR-070](DECISIONS.md)). Any future action of this kind needs an explicit human approval gate ([SECURITY.md](SECURITY.md)).
+- **No paid data.** There are no search-volume, traffic or competitor-metric APIs. Such numbers come only from data the user supplies, or from the user's own Google Analytics.
 - **No image generation.** The system writes prompts for image generators.
 - **No distributed execution.** The engine runs in one process.
 - **No open-ended loops.** The planner chooses among validated workflow options; it cannot start unbounded conversations between agents (ADR-002).
@@ -63,6 +63,8 @@ flowchart LR
     CORE --> STORE[("Storage<br/>memory, JSON files, SQLite")]
     CORE --> EXP["Exports<br/>Markdown, JSON, HTML,<br/>CSV, iCalendar, ZIP"]
     CORE -->|"signed, approved texts only,<br/>if set up"| HOOK["Webhook receiver"]
+    CORE -->|"approved posts and emails as drafts,<br/>if set up"| SERVICES["Buffer, Brevo"]
+    CORE -->|"reads visits of tagged links,<br/>if set up"| GA["Google Analytics"]
 ```
 
 | Entry point | Audience | Hosting |
@@ -85,7 +87,7 @@ Imports point downward only: a module may import from its own layer or a lower o
 | 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the facade of the classic pipeline; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
-| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions, custom workflows and their migrations |
+| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; the webhook and Google Analytics; SQLite memory; campaigns, content versions, custom workflows and their migrations |
 | 1 Configuration | `config`, `loaders` | Settings, reading of user files |
 | 0 Domain and security | `domain`, `models`, `security`, `parsing`, `exceptions`, `logging_config` | Artifacts, claims, evidence, scope; framing, redaction, URL safety; the exception hierarchy |
 
@@ -165,6 +167,8 @@ flowchart LR
 Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures, properties and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
 **Results.** A campaign can have imported performance files (ADR-056). Their rows are stored as they were read, one for each day, channel and text. Everything else is computed when it is asked for: which import counts for a day and channel, sums, rates, targets and comparisons. A missing number stays missing. Links, the calendar and the files for other tools are made from the newest versions in the same way and are not stored (ADR-057).
+
+A server can also be allowed to ask a service for results (ADR-074). `services/results_sources.py` has the steps that all of them share: ask, show, hold the answer, and save it when a person accepts it. A service is a class behind the protocol `ResultSource`. The first is `services/results_ga4.py`, on top of `tools/google_analytics.py` for the report and `tools/google_account.py` for the sign-in. What a website counted has a table of its own and is never added to what the channels report.
 
 **Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, and `services/phrases.py` finds words that a person keeps removing from the texts of a brand. `BrandService.ban_term` is the only way from there into a brand. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
 
@@ -302,20 +306,20 @@ Tools are allowlisted per agent. Network tools accept only `http(s)` URLs, refus
 
 ## Memory and persistence
 
-Every method that a user's request reaches takes a `Scope(org_id, user_id)`. Two things work without one: a browser session is found by its secret token, and the webhook sender takes the due deliveries of every user.
+Every method that a user's request reaches takes a `Scope(org_id, user_id)`. Two things work without one: a browser session is found by its secret token, and the senders of the webhook and of Buffer and Brevo take the due deliveries of every user.
 
 | Store | Contents | Backends |
 | --- | --- | --- |
 | `RunStore` | Run records and checkpoints | In memory, JSON files, SQLite |
 | `MemoryStore` | Brand profiles, campaign history, notes, full-text search (FTS5, with a `LIKE` fallback) | SQLite |
-| `CampaignStore`, `AudienceStore`, `BrandCheckStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, saved audiences, which runs were brand checks, browser sessions and what goes to the webhook, in the same file as the memory | SQLite |
+| `CampaignStore`, `AudienceStore`, `BrandCheckStore`, `SessionStore`, `DeliveryStore` | Campaigns, content versions, saved audiences, which runs were brand checks, browser sessions and what goes to the webhook, Buffer and Brevo, in the same file as the memory | SQLite |
 | `FactStore`, `SourceStore`, `ReviewStore`, `ActivityStore` | Facts, sources, approvals and marks, and the activity log of campaigns, in the same file | SQLite |
 | `PerformanceStore` | Imported results, targets and the landing page of a campaign, in the same file | SQLite |
 | `OptionStore`, `AssistantStore`, `LearningStore`, `WorkflowStore` | Options that wait for a choice, the conversation with the assistant, answered suggestions of banned words, and custom workflows, in the same file | SQLite |
 
 The database is in SQLite's write-ahead mode. The stores of the campaigns share one connection for writing and one for reading, so reading never waits for a write of this or another process. The memory and a SQLite run store use connections of their own. `services/backup.py` puts all of the stores that are on disk into one file, and back ([ADR-065](DECISIONS.md)).
 
-The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md) (`services/webhooks.py`). It takes them from the database, so a request never waits for a receiver, and a restart loses none ([ADR-064](DECISIONS.md)).
+Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`services/webhooks.py`), and one to [Buffer and Brevo](CONNECTORS.md) (`services/connectors.py`). A thread runs only if its destination is set up. They take the deliveries from the database (`services/deliveries.py`), so a request never waits for a receiver, and a restart loses none ([ADR-064](DECISIONS.md)). Buffer and Brevo cannot recognise a repeat. A request to them is noted before it leaves, and is not repeated if nobody knows what became of it ([ADR-070](DECISIONS.md)).
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
 - `memory forget --yes --runs` deletes everything of the local user. A user with an API key deletes campaigns, brands and audiences one by one.
@@ -331,7 +335,7 @@ The server has one thread that sends due deliveries to the [webhook](WEBHOOK.md)
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `backup` and `restore`, plus `run` and `batch` for the classic pipeline. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief with the sources of the campaign, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar by week or as a list, the imported results, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Webhook** lists what was sent, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. Its look is plain CSS on one set of variables, in light and dark (ADR-069). A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief with the sources of the campaign, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar by week or as a list, the results from files and from Google Analytics, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Deliveries** lists what was sent to the webhook, Buffer and Brevo, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. Its look is plain CSS on one set of variables, in light and dark (ADR-069). A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Preview.** The same app as files for a static host, without a server. A recorded sample campaign answers in the place of the API (`web/preview/`, ADR-068).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 

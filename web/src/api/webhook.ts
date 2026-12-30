@@ -24,7 +24,7 @@ export function useWebhook() {
   });
 }
 
-/** What was sent and what waits, newest first: of one text, or everything. */
+/** What was sent and what waits, newest first: of one text to the webhook, or everything. */
 export function useDeliveries(text?: TextRef, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...DELIVERIES, text?.item ?? null],
@@ -35,7 +35,8 @@ export function useDeliveries(text?: TextRef, enabled = true) {
         search.set("content_id", text.item);
       }
       if (pageParam) search.set("before", pageParam);
-      return request<DeliveryList>("GET", `/webhook/deliveries?${search}`);
+      const list = text ? "/webhook/deliveries" : "/deliveries";
+      return request<DeliveryList>("GET", search.size > 0 ? `${list}?${search}` : list);
     },
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next_before,
@@ -48,7 +49,7 @@ export function useDeliveries(text?: TextRef, enabled = true) {
 export const isSending = (delivery: Delivery) => delivery.status === "waiting" && !delivery.error;
 
 /** Asks often while an attempt is near, and now and then while one is hours away. */
-function pause(deliveries: Delivery[]): number | false {
+export function pause(deliveries: Delivery[]): number | false {
   if (deliveries.some(isSending)) return 2_000;
   const next = deliveries.flatMap((delivery) =>
     delivery.next_attempt_at ? [Date.parse(delivery.next_attempt_at)] : [],

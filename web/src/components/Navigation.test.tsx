@@ -26,7 +26,7 @@ it.each([
   ["/", "Campaigns", "page"],
   ["/campaigns/cmp-1/brief", "Campaigns", "true"],
   ["/brands/ecosip", "Brands", "true"],
-  ["/webhook", "Settings", "true"],
+  ["/deliveries", "Settings", "true"],
 ])("marks the main page of %s", (path, name, current) => {
   open(path);
   const marked = screen

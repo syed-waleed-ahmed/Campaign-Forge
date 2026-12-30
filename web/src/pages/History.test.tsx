@@ -68,6 +68,8 @@ function entry(kind: Activity["kind"], fields: Partial<Activity> = {}): Activity
     fact: null,
     before: null,
     after: null,
+    destination: null,
+    part: null,
     ...fields,
   };
 }
@@ -117,6 +119,27 @@ it("says what happened in one line for each entry", async () => {
     "Edited: a text, version 1",
     "Delivered to the webhook: Ads, version 3",
     "Not delivered to the webhook: Ads, version 3HTTP 404.",
+  ]);
+});
+
+it("says which post or email went to which service", async () => {
+  const there = { by: "program" as const, item_id: "itm-1", version: 3 };
+  const post = { ...there, destination: "buffer", part: 2, status: "draft" };
+  const email = { ...there, destination: "brevo", part: 1, status: "draft" };
+  expect(
+    await told(
+      entry("text_delivered", post),
+      entry("text_delivered", { ...post, status: "scheduled" }),
+      entry("delivery_unknown", { ...post, note: "Look in Buffer first." }),
+      entry("text_delivered", email),
+      entry("delivery_failed", { ...email, note: "Brevo says: no." }),
+    ),
+  ).toEqual([
+    "Post 2 is a draft in Buffer: Ads, version 3",
+    "Post 2 is scheduled in Buffer: Ads, version 3",
+    "Post 2 may have reached Buffer: Ads, version 3Look in Buffer first.",
+    "Email 1 is a draft in Brevo: Ads, version 3",
+    "Email 1 was not sent to Brevo: Ads, version 3Brevo says: no.",
   ]);
 });
 

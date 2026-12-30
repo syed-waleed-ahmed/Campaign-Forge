@@ -80,7 +80,9 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
+| 070 | Approved posts go to Buffer and approved emails to Brevo, as drafts | Accepted | 2026-12-30 |
 | 071 | A campaign has sources of its own: text that its research reads as evidence | Accepted | 2026-12-30 |
+| 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
 
 ---
 
@@ -1167,6 +1169,40 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A page of the preview (ADR-068) can hide what needs a server only by the names of its parts. A new part needs a look at `web/preview/preview.css`. The calendar works there now, because its views need no server.
   - The build writes the licences of the packages in it to `licenses.md`.
 
+## ADR-070 Approved posts go to Buffer and approved emails to Brevo, as drafts
+
+- **Context.** An approved post still had to be copied by hand into the program that publishes it, one after the other. The webhook (ADR-064) solves that only for people who run a receiver. ADR-064 avoided connections to single services, because each needs an account, a library and a review. Two services with a free plan and a public API cover most of it: Buffer reaches the social networks, Brevo sends emails.
+- **Decision, what the app may do there.**
+  - A post or an email arrives as a draft. A post can also be scheduled for its day in the calendar, if a person chooses that in the dialog. Nothing is published or sent at once, and there is no setting for it.
+  - The clients can only do this. For Buffer there is one mutation, `createPost`. For Brevo there is `POST /emailCampaigns`, and everything else is a GET. The key for Brevo could also send and delete campaigns, because Brevo has no smaller access that allows a draft. A test fails if any other request leaves.
+  - A person sends each post and each email alone and sees the exact text before. The approval is read again right before the request leaves, after everything that Buffer had to be asked.
+  - The words have to be the ones of the moment the person sent them off. The link of a campaign is not a part of what is approved: if the landing page or the name of the campaign changed meanwhile, nothing leaves, and the person opens the dialog again.
+- **Decision, no repeat without knowing.**
+  - Neither service has a key for idempotency, so the same request twice makes two posts. A webhook can be repeated without harm; this cannot.
+  - The server tries again by itself only if certainly nothing was made: no connection, or "too many requests". It respects the pause that the service asks for.
+  - The database notes that a request leaves before it does. If no answer comes, if the service answers with an error of its own, or if the process dies in between, the state is `unknown`, and a person looks there first.
+  - An attempt holds a delivery for two minutes. One that takes longer has lost its turn to the next attempt: it may neither send nor note its result. Else, with two servers on one database, the late one could mark as failed what the other one is just making, and a person would send it a second time.
+  - What was sent before has to be named to send it again (`after`). A double click and a second tab do not know it and get 409.
+  - The list of deliveries is what knows it, and it keeps 1,000 for each API key. When it is full, failed tries and rows that a later one replaced go before a row that says that something is there.
+- **Decision, one queue.** The table of the webhook got a destination, a part and what was made there (migration 9), and `services/deliveries.py` sends for all. Buffer and Brevo have a thread of their own, so that a slow receiver of the webhook does not hold them up. Restoring a backup turns what waited for them into `unknown`, because the old server may have sent it.
+- **Decision, small things with a reason.**
+  - The calendar gives the day, and the person only the time, on the clock of the channel. Another day would make the calendar wrong. The browser computes the moment, because Python on Windows knows no time zones without another package.
+  - A draft in Buffer has no date: its documents do not say what one would do.
+  - If Buffer answers that a post that was to be a draft is scheduled, sending or sent, the delivery is `unknown` with those words. A real account kept its draft as one, so this is a guard and not something that was seen.
+  - Texts of the offline demo can only be drafts.
+  - The hosts are fixed in the code. Tests hand the service other clients, so no setting can lead a key elsewhere.
+  - The words of a service are shown, but no log gets them, and the key is taken out. An IP address stays in only on a server with at most one API key, because Brevo names the address of the server.
+- **Rejected.**
+  - *Sending several posts at once.* Each goes to a public channel, and the free plan of Buffer takes 10 scheduled posts per channel. If some of them failed, that would need a page of its own.
+  - *Uploading pictures.* The app makes none. Networks that need one get a draft.
+  - *Changing or deleting what is there.* It would need more rights, and the person may have worked on it.
+  - *The packages of the services.* Each needs three requests, and `PinnedTransport` already checks the address.
+- **Consequences.**
+  - The tests use a server that behaves as the documents said on 2026-12-30. On that day one draft post, for a channel on X, and one draft email were made in real accounts and read back: both were drafts without a time, the email without recipients. A post with a time and the other networks were not tried there. What the documents leave open is treated as "unknown" or shown as it came.
+  - The real account showed one thing that the documents do not say: Buffer gives a post that is not out every number with the value 0. The client leaves those out, so that a number that nobody counted never reads as zero.
+  - The keys belong to the server, so all its tenants share the two accounts, as with the webhook.
+  - The app does not learn what becomes of a draft. The clients can already ask for the numbers of a published post and a sent campaign, but no page uses that yet.
+
 ## ADR-071 A campaign has sources of its own: text that its research reads as evidence
 
 - **Context.** The command line, `/api/v1` and the Streamlit app give the user's own documents to the research (ADR-029). A campaign in the campaign app had no place for them, although a customer interview or survey notes say more about an audience than a model knows. The research also read little of what it was given: each document was cut after 700 characters, and of ten documents the last two were left out. Nothing said so.
@@ -1185,7 +1221,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **The same text from the same place is one source.** The research tells the entries of its evidence apart by the text and by where it is from: the address, or the title where there is none. The date does not count. A second source that is the same in both would be one entry of a request where the page lists two, so it is refused when it is added or changed, with the title of the one that is there. Two long sources from one place can still be one entry when the part that is read of them is the same and they are equally long, because the id of an entry follows from what is read.
   - **The writers do not read the sources.** They get the findings, with their basis. Only the blog writer reads them itself, as before. So a text cannot say which source it rests on, and the app does not pretend that it can.
   - **A source is untrusted.** It goes into a request in the same frame as before, as data and not as instructions. An id of evidence that somebody wrote into a source is broken up, so it cannot pass for another entry: in the research, and where the fact checker quotes a source beside a claim.
-  - **Storage:** migration 10, the table `campaign_sources`. A duplicate of the campaign gets copies, and a backup has them. A source that is changed, removed or deleted with its campaign is written over in the file (ADR-066). The record of a run keeps its copy as long as the campaign exists, because the record says what the run knew.
+  - **Storage:** migration 11, the table `campaign_sources`. A duplicate of the campaign gets copies, and a backup has them. A source that is changed, removed or deleted with its campaign is written over in the file (ADR-066). The record of a run keeps its copy as long as the campaign exists, because the record says what the run knew.
 - **What this changed in the prompts.** Research with sources asks for the id of the source in each finding that rests on it. Before, "the user's own documents" was enough, and nobody could look it up. `audience_research`, `market_research` and `competitor_research` therefore have a new prompt version, as do `keyword_research` and `blog_writer`, which share their characters fairly now, and `fact_checker`, which gets the passage that fits the claim, from what the research read of a long source, instead of its first 500 characters. **Without a source, the requests are the same to the letter.** A list (`SAME_WITHOUT_SOURCES`) says so, and a campaign from before keeps its finished steps. A test compares the requests: it holds the digests of what the version before asked without a source, with and without a search, so a prompt that changes again is noticed even where its version stays.
 - **Rejected.**
   - *PDF and Word files.* Each needs a parser for files of strangers, and what comes out of a table or two columns is often in the wrong order. A program that shows the file can copy its text.
@@ -1197,3 +1233,40 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The assistant does not read them. It is told only that they changed.
   - The offline demo quotes the first line of up to three sources in its findings, marked as simulated, so the way from a source to a finding can be seen without a model.
   - Whether the texts get better is not measured. `evals/compare_sources.py` compares them with and without a source, in at most 40 calls.
+
+## ADR-074 Results can come from a service, after a look at them; the first is Google Analytics
+
+- **Context.** Results came only from CSV files (ADR-056). Campaign Forge makes links whose tags name the campaign, the text and its version (ADR-057), and Google Analytics already counts who comes through them. To bring these counts back, a person had to build a report with the right columns, save it and import it, again and again. Such a report also says nothing about how sure its numbers are.
+- **Decision, for every service.**
+  - It goes the way of a file: ask, look, accept. The preview says what would be saved, what would be replaced, what is left out and why, and what limits the numbers. Nothing is asked by itself and nothing runs on a schedule.
+  - A service is a `ResultSource` with a name, a check of its settings, and one method that finds the numbers of a campaign for a period. The preview, the acceptance, the storage and the page are the same for all (`services/results_sources.py`). The next service is a second class and not a second system.
+  - **What is saved is what was seen.** The preview has a fingerprint of its numbers, and saving needs it. The answer is held for 15 minutes, so accepting does not ask again. If it is gone, the service is asked once more, and other numbers are refused with 409.
+  - **One tenant can ask 30 times an hour, and the whole server 100 times.** The quota of a service belongs to all who use the server: Google takes 120 requests an hour whose answer can fall under thresholds. A question counts when the service is asked. An answer that is held does not count, and neither do days or settings that cannot be used. A long answer or a second attempt takes more requests than one, which this does not count.
+  - A server without settings for a service shows nothing of it on the page Results. Settings has one sentence.
+- **Decision, what counts.**
+  - Visits and key events are measures of their own. What a channel counts and what a website counts are two views of the same people. So they stand side by side, in columns and in a table of their own, and no sum contains both.
+  - **An answer counts for all its days.** A file says nothing about a channel that is not in it. A service was asked for the whole period, so no row means no visit, unless a limit says that something is missing for that day. For each day, only the newest answer that covers it counts. An older one whose days are all covered is deleted when the new one is saved, or daily use would fill the list.
+  - **The same numbers are refused only while they count.** ADR-056 refuses the same rows a second time. But if a newer import took the place of some of them, the page has other numbers than the ones that come back. So they are saved, and their older copy is deleted. This holds for files too. An answer with the same visits and other limits is not the same one: what was not final before can be final now.
+  - A visit counts if its link has the name of this campaign in `utm_campaign` and a text of it in `utm_content`. All other visits with that name are counted in the preview, with the reason.
+  - **A campaign that got a new name** has links with the old one. So a person can add names, and the import keeps them for the next time. A name is asked for in the form that links have, so `(not set)` is a name and not Google's word for a link without one.
+  - **Two campaigns whose names give the same `utm_campaign`** cannot be told apart. The preview names the other one if it belongs to the same tenant, also if only one of its imports was asked for with that name. It does not look at other tenants, because that would tell one what another works on. So with API keys, every preview says that links of somebody else can be in the numbers.
+  - What limits the numbers (a sample, thresholds, the row "(other)", missing days, days that are not final) is saved with them and stays on the page as long as they count. Except for a sample, such a limit means that the real number can be higher. So the counted one can reach a goal, but it does not decide that a goal was missed, as with a channel that does not report a number (ADR-056).
+- **Decision, Google Analytics.**
+  - One report of the Data API: `date`, `sessionManualCampaignName` and `sessionManualAdContent`, with `sessions` and `keyEvents`. The names are from the documentation and not guessed. It filters by the campaign, so it takes a few tokens of the quota.
+  - `sessionKeyEventRate` is not asked for. The documentation does not say whether it is a share or a percentage, and it cannot be added up over days. The page divides key events by visits instead. That can be above 1, so it is called "Key events per visit" and not a rate.
+  - **A service account with the role Viewer**, from the optional package `google-auth`. It signs, and nothing else: the two requests go through the app's own client to two fixed hosts, with the checks of ADR-064.
+  - The settings have the number of the property and the path of the key file. The key is read when it is needed, and is in no table, answer, message or log.
+  - **Numbers are taken from a whole answer only.** A long one comes in pages. If the number of rows differs between two of them, or a link is there twice for a day, the pages do not belong together and the answer is refused. If the time zone of the property is unknown, a day ends where it ends last (UTC-12), so that no day is called final too early.
+  - The property belongs to the server and not to one user. The names of other campaigns in it are shown to the local user only.
+- **Rejected.**
+  - *The client library `google-analytics-data`.* It brings gRPC and Protocol Buffers for one request with a JSON body.
+  - *Signing in with the Google account of the person.* It needs a registered app with a secret, a page that Google sends people back to, and a stored token that opens everything the person can see in Analytics.
+  - *Adding visits to clicks, or taking key events as conversions.* The sum would count people twice.
+  - *Asking every night.* The program would act without a person, and a wrong setting would be noticed late.
+- **Consequences.**
+  - **It was tested against a stand-in for Google** that filters, sorts and pages as the documentation describes, and not yet with a real property. Names, limits and messages are from the documentation as read on 2026-12-30.
+  - Everyone with an API key can ask for the visits of any campaign name in the property. The documentation says to set it up only if all of them may.
+  - Google gets the period and the names in `utm_campaign`.
+  - `google-auth` brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules`. It is an extra (`[google]`), in the Docker image, and in the audit of dependencies.
+  - Migration 10 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
+  - The comparison of two texts by key events treats every visit as having one or none. The page says so, and compares nothing if there are more key events than visits.

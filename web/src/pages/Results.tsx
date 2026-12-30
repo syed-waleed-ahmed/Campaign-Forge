@@ -1,14 +1,16 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Results as ResultsData, useResults } from "../api/results";
+import { useSources } from "../api/resultSources";
 import { DaysChart } from "../components/DaysChart";
 import { ImportForm, Imports } from "../components/ImportResults";
 import { MetricsTable } from "../components/MetricsTable";
+import { Limits, SourceForm } from "../components/SourceResults";
 import { TaggedLinks } from "../components/TaggedLinks";
 import { Targets } from "../components/Targets";
 import { TestSizes, TextResults } from "../components/TextResults";
 import { Loading, Problem } from "../components/ui";
-import { daysText } from "../lib/metrics";
+import { CHANNEL_METRICS, SITE_METRICS, daysText, hasSome } from "../lib/metrics";
 import { count, list } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Results.css";
@@ -37,14 +39,31 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
     setSaid(what);
     top.current?.focus();
   };
+  const sources = useSources();
   const { texts, tests } = results;
   const hasData = results.imports.length > 0;
   const files = (
-    <Part title={hasData ? "Imported files" : "Import a file"}>
+    <Part title={hasData ? "Imports" : "Import a file"}>
       {hasData && <Imports campaign={campaign} results={results} onDeleted={changed} />}
       <ImportForm campaign={campaign} onSaved={changed} />
+      {sources.error && (
+        <Problem
+          title="It is not known which services can give results"
+          error={sources.error}
+          retry={() => void sources.refetch()}
+        />
+      )}
     </Part>
   );
+  const services = sources.data?.map((source) => (
+    <Part
+      key={source.id}
+      title={source.name}
+      about="How many visits the links of your texts brought, and how many key events followed. You see the numbers before anything is saved."
+    >
+      <SourceForm campaign={campaign} source={source} onSaved={changed} />
+    </Part>
+  ));
   const links = (
     <Part
       title="Links for your texts"
@@ -64,10 +83,15 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         </p>
         {hasData ? <Channels results={results} /> : <WhatToImport />}
       </section>
+      {!hasData && services}
       {!hasData && files}
       {!hasData && links}
       <Part title="Targets" about="What you want to reach with this campaign as a whole.">
-        <Targets campaign={campaign} targets={results.targets} />
+        <Targets
+          campaign={campaign}
+          targets={results.targets}
+          website={hasVisits(results) || (sources.data ?? []).length > 0}
+        />
       </Part>
       {hasData && (
         <Part
@@ -92,6 +116,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
           <TestSizes tests={tests} />
         </Part>
       )}
+      {hasData && services}
       {hasData && files}
       {hasData && links}
     </div>
@@ -109,16 +134,28 @@ function Part({ title, about, children }: { title: string; about?: string; child
   );
 }
 
+const hasVisits = ({ total }: ResultsData) => total !== null && hasSome([total], SITE_METRICS);
+
+/** "2 imported files and Google Analytics" */
+function originOf({ imports }: ResultsData): string {
+  const files = imports.filter((entry) => entry.source === "file");
+  const services = imports.filter((entry) => entry.source !== "file").map(({ name }) => name);
+  return list([
+    ...(files.length > 0 ? [count(files.length, "imported file")] : []),
+    ...new Set(services),
+  ]);
+}
+
 function Channels({ results }: { results: ResultsData }) {
-  const { channels, days, total } = results;
+  const { channels, days, limits, total } = results;
+  const reported = hasSome(channels, CHANNEL_METRICS);
   const first = days[0]?.name;
   const last = days[days.length - 1]?.name;
   return (
     <>
       <p>
         {first && last && `${daysText(first, last)}, `}
-        from {count(results.imports.length, "imported file")}. Only these numbers count here; nothing
-        is estimated.
+        from {originOf(results)}. Only these numbers count here; this page adds no estimate.
       </p>
       <MetricsTable
         label="Results by channel"
@@ -127,15 +164,33 @@ function Channels({ results }: { results: ResultsData }) {
         total={channels.length > 1 ? total : null}
       />
       <p className="hint">
-        A dash means that your files do not say it, or that it would be a division by zero.
-        {channels.length > 1 &&
-          " A total needs the number of every channel: write 0 in the file where there was none."}{" "}
-        Money is in the currency of your files.
+        A dash means that nothing you imported says it, or that it would be a division by zero.
+        {reported &&
+          channels.length > 1 &&
+          " A total needs the number of every channel: write 0 in the file where there was none."}
+        {reported && " Money is in the currency of your files."}
       </p>
+      {hasVisits(results) && (
+        <p className="hint">
+          Visits and key events were counted on your website
+          {reported &&
+            ", clicks and conversions by each channel itself. The same people can be in both, so they are not added up"}
+          .
+        </p>
+      )}
+      {limits.map((group) => (
+        <Limits key={group.source} name={group.name} limits={group.limits} />
+      ))}
       {days.length > 1 && <DaysChart days={days} />}
     </>
   );
 }
+
+/** The rows of a file that can be imported. A row can go on in the next line after each cell. */
+const EXAMPLE = [
+  ["Day,", "Channel,", "utm_content,", "Impressions,", "Clicks,", "Spend"],
+  ["2026-12-29,", "Facebook,", "ads-1-v1,", "1200,", "31,", "14.50"],
+];
 
 function WhatToImport() {
   return (
@@ -150,7 +205,13 @@ function WhatToImport() {
         column with utm_content is optional: it tells which text a row belongs to.
       </p>
       <pre className="example">
-        {"Day,Channel,utm_content,Impressions,Clicks,Spend\n2026-12-29,Facebook,ads-1-v1,1200,31,14.50"}
+        {EXAMPLE.map((row) => (
+          <span key={row[0]}>
+            {row.map((cell) => (
+              <span key={cell}>{cell}</span>
+            ))}
+          </span>
+        ))}
       </pre>
     </>
   );

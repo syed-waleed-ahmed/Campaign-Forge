@@ -196,7 +196,7 @@ test("a page for reading has no controls, and says where they are", async ({
   for (const address of [
     "",
     "settings",
-    "webhook",
+    "deliveries",
     "brands",
     "brands/ecosip",
     "brands/new",

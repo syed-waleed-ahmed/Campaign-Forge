@@ -16,9 +16,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 bytes of a request, with their names and the first 200 characters of an address, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
 - Of a long source, the fact checker reads the part that fits the claim, and not always the first 500 characters.
 
+## [2.4.0] - 2026-12-30
+
+### Added
+
+- Approved posts can go to Buffer and approved emails to Brevo, one at a time, from the calendar or from their text ([docs/CONNECTORS.md](docs/CONNECTORS.md), [ADR-070](docs/DECISIONS.md)). They arrive as drafts. A post can also be scheduled for its day, at a time that you choose. A dialog shows the exact text before it goes, and afterwards the post or the email says where it is. If nobody knows whether something arrived, it says so and sends nothing again. Set `CF_BUFFER_API_KEY` or `CF_BREVO_API_KEY` to connect them. A text whose approval was taken back, or whose link changed, before the request left is not sent. This is tested against a server that behaves as the documents of both say. In real accounts one draft post, for a channel on X, and one draft email were made and read back on 2026-12-30.
+- `GET /api/v2/deliveries` lists everything that was sent. The deliveries of `/api/v2` say where they went.
+- The page Results can get the visits of your tagged links from Google Analytics, without a file ([how to set it up](docs/RESULTS.md#google-analytics), [ADR-074](docs/DECISIONS.md)). You choose the days, see the visits and key events of every text with what is left out and what limits the numbers, and then save them. They stand next to what the channels report and are never added to it. It needs the new extra `[google]` and two settings, `CF_GA4_PROPERTY_ID` and `CF_GA4_KEY_FILE`. It was tested against a stand-in for Google, not yet with a real property.
+- Two texts can be compared by key events per visit, and visits, key events and their ratio can be targets.
+- [`docs/RESULTS.md`](docs/RESULTS.md) explains the page Results.
+
+### Changed
+
+- The page Webhook is now Deliveries, and lists what went to the webhook, Buffer and Brevo. The old address leads to it.
+
 ### Fixed
 
 - The n8n workflow in `examples/` works in n8n as it is installed. It was written from the documentation of n8n. In a real one its check could not run without a setting on the server of n8n, and n8n answered with success before the check, so Campaign Forge showed a message as delivered that n8n had refused or never checked. The workflow now needs no setting and refuses with 401. If you use the old one, import the new file. [docs/WEBHOOK.md](docs/WEBHOOK.md#n8n) says what was tested, and with which versions.
+- Closing a dialog, such as "Leave without saving?", puts the focus back on the control that opened it. It was lost, so someone who uses the keyboard or a screen reader had to find their place again.
+- A file with results can be imported again after a newer one replaced some of its rows. The page said "These numbers are here already", although it counted those of the newer file. The file now counts as the newest one.
+- Before you save a file with results, the page shows its numbers as wide as the page. The table was so narrow that some of its columns were hidden on a wide screen too.
+- On a phone, the example of a file on the page Results was cut off, and only a finger or a mouse could move it. Its rows now go on in the next line.
 
 ## [2.3.0] - 2026-12-30
 
@@ -538,7 +556,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...v2.2.0

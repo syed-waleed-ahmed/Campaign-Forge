@@ -164,6 +164,10 @@ class Installation:
                 "Signature of the webhook",
                 bool(settings.secret("webhook_secret")),
             ),
+            KeyState(
+                "CF_BUFFER_API_KEY", "Posts to Buffer", bool(settings.secret("buffer_api_key"))
+            ),
+            KeyState("CF_BREVO_API_KEY", "Emails to Brevo", bool(settings.secret("brevo_api_key"))),
         )
 
     @cached_property

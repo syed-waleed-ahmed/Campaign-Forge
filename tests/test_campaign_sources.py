@@ -365,7 +365,7 @@ def test_what_is_replaced_or_removed_is_gone_from_the_file(tmp_path: Path) -> No
 
 def test_a_database_with_the_migrations_before_keeps_its_campaigns(tmp_path: Path) -> None:
     path = tmp_path / "campaigns.db"
-    earlier = tuple(m for m in MIGRATIONS if m.number < 10)
+    earlier = tuple(m for m in MIGRATIONS if m.number < 11)
     with contextlib.closing(Database(path, migrations=earlier)) as old, old.write() as conn:
         conn.execute(
             "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "

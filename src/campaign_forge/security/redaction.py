@@ -29,6 +29,7 @@ _KEY_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),  # Google
     re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}"),  # OpenAI-style
     re.compile(r"\btvly-[A-Za-z0-9_\-]{16,}"),  # Tavily
+    re.compile(r"\bxkeysib-[A-Za-z0-9\-]{16,}"),  # Brevo
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{16,}"),  # Authorization headers
 )
 

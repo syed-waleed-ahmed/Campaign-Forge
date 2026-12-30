@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from ..config import Settings
 from ..core.agent import AgentSpec
+from ..domain.delivery import Delivery
 from ..domain.scope import Scope
 from ..evaluation.offline import OfflinePages
 from ..exceptions import (
@@ -48,6 +49,7 @@ from ..storage import (
 )
 from ..storage.run_links import RunLinks
 from ..tools.fetch import PageReader, SafeFetcher
+from ..tools.google_analytics import GoogleAnalytics
 from .assistant import AssistantService
 from .audiences import AudienceService
 from .brand_check import BrandChecker
@@ -55,6 +57,8 @@ from .brand_draft import BrandDrafter
 from .brands import BrandService
 from .campaigns import CampaignService
 from .catalog import CatalogEntry, WorkflowCatalog
+from .connectors import Clients, ConnectorService
+from .deliveries import delivery_page
 from .facts import FactService
 from .installation import Installation
 from .launch import LaunchService
@@ -65,6 +69,8 @@ from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
 from .results import ResultsService
+from .results_ga4 import GoogleAnalyticsSource
+from .results_sources import ResultSources
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
@@ -129,6 +135,8 @@ class Platform:
         memory: MemoryStore | None = None,
         background: bool = True,
         pages: PageReader | None = None,
+        clients: Clients | None = None,
+        google_analytics: GoogleAnalytics | None = None,
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -158,12 +166,32 @@ class Platform:
         self.sources = SourceService(sources, store, self.engine.registry)
         self.campaigns = CampaignService(store, self.runs, self.reviews, sources)
         self.facts = FactService(self.campaigns, self.reviews)
-        self.webhooks = WebhookService(DeliveryStore(self._database), settings, self._approved_text)
+        self._deliveries = DeliveryStore(self._database)
+        self.webhooks = WebhookService(self._deliveries, settings, self._approved_text)
         self.launch = LaunchService(
             self.campaigns, store, self.reviews, on_approval=self.webhooks.approved
         )
-        self.results = ResultsService(PerformanceStore(self._database), store)
+        performance = PerformanceStore(self._database)
+        self.results = ResultsService(performance, store)
+        ga4 = (
+            GoogleAnalyticsSource(google_analytics, self.results)
+            if google_analytics
+            else GoogleAnalyticsSource.configured(settings, self.results)
+        )
+        self.result_sources = ResultSources(
+            [ga4] if ga4 else [],
+            performance,
+            store,
+            self.results,
+            shared=bool(settings.api_key_values),
+        )
         self.publishing = PublishingService(self.campaigns, self.results)
+        self.connectors = ConnectorService(
+            self._deliveries,
+            clients or Clients.configured(settings),
+            self._approved_text,
+            self.publishing,
+        )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.
@@ -204,6 +232,15 @@ class Platform:
             settings, self.engine.router, self.engine.registry, self.assistant.runs.engine.registry
         )
 
+    def deliveries(
+        self, scope: Scope, *, limit: int, before: str | None = None, campaign_id: str | None = None
+    ) -> tuple[list[Delivery], str | None]:
+        """What went to other programs and what waits, newest first, and where the next page
+        starts."""
+        return delivery_page(
+            self._deliveries, scope, limit=limit, before=before, campaign_id=campaign_id
+        )
+
     @property
     def simulated(self) -> bool:
         return self.engine.router.simulated
@@ -211,13 +248,13 @@ class Platform:
     def _approved_text(
         self, scope: Scope, campaign_id: str, item_id: str, version: int
     ) -> ApprovedText | None:
-        """A version that a person approved for the brief and the brand as they are now, for the
-        webhook."""
+        """A version that a person approved for the brief and the brand as they are now, for
+        another program."""
         text = self.campaigns.content(scope, campaign_id, item_id, version)
         if text.approval is None or text.outdated:
             return None
-        name = self._campaign_store.get(scope, campaign_id).name
-        return ApprovedText(name, text, text.approval.approved_at)
+        campaign = self._campaign_store.get(scope, campaign_id)
+        return ApprovedText(campaign, text, text.approval.approved_at)
 
     # ------------------------------------------------------------------ #
     # Agents
@@ -386,6 +423,7 @@ class Platform:
         self.runs.wait(timeout)
         self.assistant.runs.wait(timeout)
         self.webhooks.close(timeout)
+        self.connectors.close(timeout)
         self._database.close()
         if self._own_memory is not None:
             self._own_memory.close()

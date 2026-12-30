@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { type Page, expect } from "@playwright/test";
-import { check as checkPage, signIn } from "./page";
+import { check as checkPage, generated } from "./page";
 import { test } from "./server";
 
 /** What an export of an ad tool can look like: a sum row, a cell with a tag, a gap. */
@@ -29,24 +29,6 @@ async function check(page: Page) {
   );
   expect(tooWide).toBeLessThanOrEqual(0);
   await page.setViewportSize(size);
-}
-
-/** A full campaign with its ads, posts and emails written by the offline demo. */
-async function generated(page: Page) {
-  await signIn(page);
-  await page.goto("/campaigns/new/brief");
-  await page.getByLabel("Campaign name").fill("Summer launch");
-  await page.getByLabel("Type").selectOption({ label: "Full campaign" });
-  await page.getByLabel("Product name", { exact: true }).fill("EcoSip bottle");
-  await page.getByLabel("Product description", { exact: true }).fill("A steel bottle for water.");
-  await page.getByLabel("Audience", { exact: true }).fill("Commuters");
-  await page.getByLabel("Goal", { exact: true }).fill("Orders in the first month");
-  await page.getByLabel("Tone", { exact: true }).fill("Plain");
-  await page.getByLabel("Facebook", { exact: true }).check();
-  await page.getByLabel("Email", { exact: true }).check();
-  await page.getByRole("button", { name: "Review the plan" }).click();
-  await page.getByRole("button", { name: /^Approve and generate/ }).click();
-  await expect(page.getByText("Last run completed")).toBeVisible({ timeout: 60_000 });
 }
 
 test("results are imported after a look at them, counted, and deleted", async ({ page }) => {

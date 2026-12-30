@@ -29,9 +29,11 @@ from . import (
     progress,
     publishing,
     results,
+    results_sources,
     sources,
 )
 from .assistant import add_assistant_routes
+from .connectors import add_connector_routes
 from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
@@ -97,9 +99,11 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     brands.add_routes(router, platform, caller, run_starter)
     brand_check.add_routes(router, platform, caller, run_starter)
     results.add_routes(router, platform, caller)
+    results_sources.add_routes(router, platform, caller)
     publishing.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)
     add_settings_routes(router, platform, caller)
     add_webhook_routes(router, platform, caller)
+    add_connector_routes(router, platform, caller)
     return router

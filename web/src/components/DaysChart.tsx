@@ -1,16 +1,18 @@
 import { useId, useState } from "react";
 import type { Day } from "../api/results";
-import { MEASURES, METRICS, dayText, daysBetween, metricText } from "../lib/metrics";
+import { MEASURES, METRICS, dayText, daysBetween, isOfSite, metricText } from "../lib/metrics";
 import { count } from "../lib/text";
 import { MetricsTable } from "./MetricsTable";
 import "./DaysChart.css";
 
-type Measure = (typeof MEASURES)[number];
+/** What can be drawn. The visits are a line of their own, beside no other. */
+const DRAWN = [...MEASURES, "visits", "key_events"] as const;
+type Measure = (typeof DRAWN)[number];
 
 /** How one number went from day to day. A day that no file has leaves a gap in the line. */
 export function DaysChart({ days }: { days: Day[] }) {
   const id = useId();
-  const measured = MEASURES.filter((name) => days.some((day) => day[name] !== null));
+  const measured = DRAWN.filter((name) => days.some((day) => day[name] !== null));
   const [wanted, setWanted] = useState<Measure>("clicks");
   const [pointed, setPointed] = useState<number | null>(null);
   const measure = measured.includes(wanted) ? wanted : (measured[0] ?? "clicks");
@@ -35,8 +37,10 @@ export function DaysChart({ days }: { days: Day[] }) {
     if (!follows && !next) line += "h0";
   });
 
-  const all = Math.max(...days.map((day) => day.channels));
-  const fewer = daysWithFewer(days, all);
+  // A day that has only visits says nothing about the channels.
+  const reported = days.filter((day) => day.channels > 0);
+  const all = Math.max(...reported.map((day) => day.channels), 0);
+  const fewer = isOfSite(measure) ? null : daysWithFewer(reported, all);
 
   const reach = points.map((point) => point.value);
   const label = METRICS[measure].label;
@@ -111,7 +115,7 @@ export function DaysChart({ days }: { days: Day[] }) {
             name: (
               <>
                 {dayText(day.name)}
-                {day.channels < all && (
+                {day.channels > 0 && day.channels < all && (
                   <span className="sub">
                     {day.channels} of {all} channels
                   </span>
