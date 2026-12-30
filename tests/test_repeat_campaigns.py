@@ -197,6 +197,33 @@ def test_a_campaign_begins_only_if_the_most_expensive_one_so_far_fits(
     assert "The limit of a start is 29 (--max-calls)." in said
 
 
+def test_a_wait_for_the_pace_uses_up_no_time_of_a_step(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One request in five minutes, on a clock that jumps instead of waiting."""
+    moment = 0.0
+
+    def sleep(seconds: float) -> None:
+        nonlocal moment
+        moment += seconds
+
+    calls = script.Calls
+    monkeypatch.setattr(script, "Calls", lambda *a: calls(*a, sleep=sleep, clock=lambda: moment))
+    slow = script.Allowance(0.2, 1_000, 0)
+    monkeypatch.setitem(script.ALLOWANCES, "fake", slow)
+    code, said = start("--only", "minimal-input", "--repetitions", "1")
+    assert code == 0 and "minimal-input 1: pass" in said
+    assert moment > 3600  # more than a step and the whole campaign may take
+
+    # The time that a step does take goes on counting.
+    one = script.Calls(2, slow, script.Ledger(tmp_path / "pace.json"), lambda: NOON)
+    began = one.clock()
+    one()
+    one()
+    moment += 7
+    assert (one.clock(), moment) == (began + 7, 3900 + 300 + 7)
+
+
 def test_a_campaign_that_meets_the_limit_goes_on_in_the_next_start(
     script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

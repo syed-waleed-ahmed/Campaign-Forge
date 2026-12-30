@@ -115,10 +115,21 @@ class Calls:
     """Runs before every request: keeps the pace and the limit, and notes the request."""
 
     def __init__(
-        self, limit: int, allowance: Allowance, ledger: Ledger, now: Callable[[], datetime]
+        self,
+        limit: int,
+        allowance: Allowance,
+        ledger: Ledger,
+        now: Callable[[], datetime],
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._gate = Gate(allowance.per_minute, limit)
         self._limit, self._allowance, self._ledger, self._now = limit, allowance, ledger, now
+        self._sleep, self._clock = sleep, clock
+        self._gate = Gate(allowance.per_minute, limit, sleep=self._wait, clock=clock)
+        #: The seconds that requests have waited for their turn, and since when one waits now.
+        self._waited = 0.0
+        self._since: float | None = None
         self._lock = threading.Lock()
         self._stopped = False
         #: A request was not sent, because the limit of this start was reached.
@@ -131,6 +142,25 @@ class Calls:
     @property
     def sent(self) -> int:
         return self._gate.sent
+
+    def clock(self) -> float:
+        """The time for the limits of a step and of a campaign.
+
+        It stands still while a request waits for its turn: the pace is the one of this script,
+        and at one request a minute a step would run out of its time without being slow.
+        """
+        with self._lock:
+            return (self._clock() if self._since is None else self._since) - self._waited
+
+    def _wait(self, seconds: float) -> None:
+        with self._lock:
+            self._since = began = self._clock()
+        try:
+            self._sleep(seconds)
+        finally:
+            with self._lock:
+                self._waited += self._clock() - began
+                self._since = None
 
     def stop(self) -> None:
         """Refuse every request from now on. The steps of a start that was interrupted go on."""
@@ -267,7 +297,9 @@ def engine_for(provider: str, model: str | None, calls: Calls, folder: Path) -> 
         router = live_router(settings, provider, calls, retries=4)  # as many as in the app
         tools = build_toolbox(settings)
     store = JsonFileRunStore(folder / "runs")
-    return WorkflowEngine(default_registry(), Pausing(router), store=store, tools=tools)
+    return WorkflowEngine(
+        default_registry(), Pausing(router), store=store, tools=tools, clock=calls.clock
+    )
 
 
 def commit() -> str:
