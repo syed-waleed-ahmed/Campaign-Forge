@@ -1,0 +1,89 @@
+# Buffer and Brevo
+
+Campaign Forge can hand an approved post to [Buffer](https://buffer.com) and an approved email to [Brevo](https://www.brevo.com). Both arrive as a draft. A post can also be scheduled for its day in the calendar, if you choose that. The app publishes and sends nothing itself.
+
+Neither service is connected until you set its key. You can use one without the other.
+
+**How far this is tested:** the tests use a server of their own that behaves as the documents of Buffer and Brevo said on 2026-12-30. With real accounts, only the two requests that read the channels and the senders were tried, once. Nothing has been made in a real account yet, so look at your first draft in Buffer and in Brevo closely.
+
+## Connect Buffer
+
+1. In Buffer, connect a channel: an account at a network, such as a LinkedIn page.
+2. Open https://publish.buffer.com/settings/api, tab **Personal Access**, and choose **New Key**. The app needs four permissions: `account:read`, `posts:read`, `posts:write` and `insights:read`.
+3. Put the key into the environment of the server, or into `.env`, and start the server again:
+
+   ```bash
+   CF_BUFFER_API_KEY=...
+   ```
+
+**A key ends.** Buffer offers 7, 30, 60 or 90 days, or a year, and has 30 days selected. When it has ended, the app says so, and you make a new one.
+
+## Connect Brevo
+
+1. In Brevo, add a sender and confirm its address. Only a confirmed one can be chosen.
+2. Open https://app.brevo.com/settings/keys/api and choose **Generate API key**, with the access **Restricted**: **Email campaigns** = All, and **Account** = Read.
+3. Set the key and start the server again:
+
+   ```bash
+   CF_BREVO_API_KEY=...
+   ```
+
+4. The first request can be refused, because Brevo does not know the address of your server yet. Allow it under **Security, Authorized IPs** (https://app.brevo.com/security/authorised_ips). A home connection can get a new address, and then this comes back.
+
+- **What the key could do.** Brevo has no access that allows a draft and nothing more: "All" also covers sending and deleting campaigns. This app has no request for either. It reads, and it makes a draft with `POST /emailCampaigns`. The tests fail if it ever asks for anything else.
+- A key also ends after 90 days without use, whatever its last day is.
+
+## Send something
+
+1. Approve the text: the social calendar, or the email sequence.
+2. Choose **Send to Buffer** or **Send to Brevo** at a post or an email, in the calendar of the campaign or in the form of the text.
+3. Choose the channel or the sender, and read what will go. Nothing has been sent up to here.
+
+| | Post to Buffer | Email to Brevo |
+| --- | --- | --- |
+| Goes there | The caption with its hashtags, and the tagged link if the campaign has a landing page | Subject, preview text and body with the call to action and its tagged link, the sender, and a name to find it by |
+| Arrives as | A draft, or a post for its day in the calendar at a time you choose, on the clock of the channel | Always a draft |
+| You do there | Add the picture, and publish the draft. A scheduled post goes out by itself. | Choose who receives it, check that it has an unsubscribe link, and send it |
+
+A post can only be a draft if
+
+- the campaign has no first day, or the day of the post has passed;
+- the network needs a picture or a video: Instagram, Pinterest, TikTok and YouTube. The app makes no pictures, it only describes one;
+- the text is longer than X, Instagram or LinkedIn allows;
+- the offline demo wrote it.
+
+On a personal Instagram profile and in a Facebook group, Buffer cannot publish by itself. It reminds you to do it by hand.
+
+Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key, and the history of the campaign has a line for each. The app does not notice what you change, publish or delete in Buffer or Brevo later.
+
+## When something fails
+
+Buffer and Brevo cannot recognise a repeat. The same request twice makes two posts, so the server repeats one only if certainly nothing was made.
+
+| What happens | What the server does |
+| --- | --- |
+| No connection was made, or the service says that there were too many requests | It tries again after 15 seconds, 2 minutes, 10 minutes, 1 hour and 5 hours, or later if the service asks for that. What waited for a day has failed. |
+| The service refuses the request | It has failed. The entry has the words of the service. |
+| The request left, and then no answer came, or an error of the service (HTTP 5xx), or the server stopped | **Unknown.** Nothing is sent again. Look in Buffer or Brevo first, and send it again only if it is not there. |
+| The approval was taken back, or the brief or the brand has changed, before the request left | Nothing is sent, and it has failed |
+
+- **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
+- A newer version of a text is a new post. The app does not change or remove the older one in Buffer.
+- After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), posts and emails that were waiting in it are "Unknown", because the old server may have sent them.
+
+## Free limits
+
+Read on 2026-12-30. They can change ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)).
+
+| Service | Free limits that matter here |
+| --- | --- |
+| Buffer | 1 key, 3 channels, 10 scheduled posts per channel, 150 requests in 15 minutes and 600 in 24 hours |
+| Brevo | 100 requests per hour for campaigns and senders |
+
+The app asks for the channels and the senders when you open the dialog, and keeps the answer for two minutes.
+
+## Several people on one server
+
+A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. If the server has more than one API key, an IP address in the words of a service is left out, because it can be the one of the server.
+
+The keys are handled like every other key: from the environment only, never in a log, an answer or an export. Why it was built like this: [ADR-070](DECISIONS.md).

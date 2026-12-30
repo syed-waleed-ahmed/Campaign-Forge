@@ -105,7 +105,7 @@ beforeEach(() => {
 
 const openText = () => openPage(ITEM, answers);
 /** The dialog of the second post, or of the first email. */
-async function dialogOf(user: UserEvent, name = "Send to Buffer: post 2"): Promise<HTMLElement> {
+async function dialogOf(user: UserEvent, name = "Send to Buffer (post 2)"): Promise<HTMLElement> {
   await user.click(await screen.findByRole("button", { name }));
   return screen.getByRole("dialog");
 }
@@ -123,7 +123,7 @@ it("sends a post as a draft unless the person asks for more", async () => {
   server[`POST ${POST}`] = [202, { ...DELIVERY, status: "waiting", attempts: 0 }];
   server[SENT] = [200, [DELIVERY]];
   await user.click(within(dialog).getByRole("button", { name: "Send draft to Buffer" }));
-  await screen.findByRole("button", { name: "Draft in Buffer: post 2" });
+  await screen.findByRole("button", { name: "Draft in Buffer (post 2)" });
   expect(sent).toEqual([[`POST ${POST}`, { version: 1, channel_id: "ch-1" }]]);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect((await screen.findByText("post 2: Draft in Buffer")).getAttribute("role")).toBe("status");
@@ -221,8 +221,8 @@ it("shows what Buffer says about the key", async () => {
 });
 
 it.each([
-  ["delivered", "This post is in Buffer already", "Draft in Buffer: post 2"],
-  ["unknown", "Nobody knows if this post arrived", "Unknown, look in Buffer: post 2"],
+  ["delivered", "This post is in Buffer already", "Draft in Buffer (post 2)"],
+  ["unknown", "Nobody knows if this post arrived", "Unknown, look in Buffer (post 2)"],
 ] as const)("asks before it makes a second one: %s", async (status, title, name) => {
   const there: Delivery = { ...DELIVERY, status, error: status === "unknown" ? "Look there." : "" };
   answers[SENT] = [200, [there]];
@@ -243,7 +243,7 @@ it("offers nothing to press while a post is on its way", async () => {
   answers[SENT] = [200, [there]];
   answers[`GET ${POST}?version=1`] = [200, { ...OFFER, channels: [{ ...CHANNEL, there }] }];
   const { user } = openText();
-  const dialog = await dialogOf(user, "Sending to Buffer: post 2");
+  const dialog = await dialogOf(user, "Sending to Buffer (post 2)");
   await within(dialog).findByText("This post is on its way to Buffer");
   expect(within(dialog).getAllByRole("button").map((button) => button.textContent)).toEqual(["Close"]);
 });
@@ -264,7 +264,7 @@ it("sends an email to Brevo from the chosen sender, always as a draft", async ()
   answers = answersFor(EMAILS);
   answers[`POST ${EMAIL}`] = [202, { ...DELIVERY, destination: "brevo", part: 1 }];
   const { user, sent } = openText();
-  const dialog = await dialogOf(user, "Send to Brevo: email 1");
+  const dialog = await dialogOf(user, "Send to Brevo (email 1)");
   await user.selectOptions(await within(dialog).findByLabelText("From"), "shop@acme.test");
   within(dialog).getByText("Welcome");
   within(dialog).getByText("A bottle for you");
@@ -280,7 +280,7 @@ it("leads to Brevo when no sender is confirmed", async () => {
   answers = answersFor(EMAILS);
   answers[`GET ${EMAIL}?version=1`] = [200, { ...MAIL, senders: [] }];
   const { user } = openText();
-  const dialog = await dialogOf(user, "Send to Brevo: email 1");
+  const dialog = await dialogOf(user, "Send to Brevo (email 1)");
   await within(dialog).findByText("Your Brevo account has no confirmed sender yet");
 });
 
@@ -294,7 +294,7 @@ it("sends no text that is not approved, and says so", async () => {
 
 it("sends no text with changes that are not saved", async () => {
   const { user } = openText();
-  await screen.findByRole("button", { name: "Send to Buffer: post 2" });
+  await screen.findByRole("button", { name: "Send to Buffer (post 2)" });
   const [caption] = screen.getAllByRole("textbox", { name: "Caption" });
   await user.type(caption as HTMLElement, " More.");
   expect(screen.queryByRole("button", { name: /to Buffer/ })).toBeNull();
@@ -328,7 +328,7 @@ it("sends a post from the calendar, and shows there where it is", async () => {
   answers[CALENDAR] = [200, { start: null, entries: [ENTRY, { ...ENTRY, number: 3, tag: "social-3-v1" }] }];
   answers[SENT] = [200, [{ ...DELIVERY, part: 3, mode: "scheduled", due_at: "2099-01-05T08:00:00Z" }]];
   const { user } = openPage("/campaigns/cmp-1/calendar", answers);
-  await screen.findByRole("button", { name: "Scheduled in Buffer: post 3" });
+  await screen.findByRole("button", { name: "Scheduled in Buffer (post 3)" });
   const dialog = await dialogOf(user);
   await within(dialog).findByLabelText("Channel");
 });

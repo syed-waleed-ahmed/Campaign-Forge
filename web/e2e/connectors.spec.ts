@@ -53,7 +53,7 @@ test("approved posts and emails go to Buffer and Brevo, and nothing is sent by i
 
   // A draft, with the keyboard.
   await page.goto(calendar);
-  const first = page.getByRole("button", { name: "Send to Buffer: post 1" });
+  const first = page.getByRole("button", { name: "Send to Buffer (post 1)" });
   await first.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
@@ -62,17 +62,17 @@ test("approved posts and emails go to Buffer and Brevo, and nothing is sent by i
   await check(page);
   await dialog.getByRole("button", { name: "Send draft to Buffer" }).focus();
   await page.keyboard.press("Enter");
-  const draft = page.getByRole("button", { name: "Draft in Buffer: post 1" });
+  const draft = page.getByRole("button", { name: "Draft in Buffer (post 1)" });
   await expect(draft).toBeVisible();
   await expect(draft).toBeFocused();
 
   // One for its day, at a time on the clock of the channel.
-  await page.getByRole("button", { name: "Send to Buffer: post 2" }).click();
+  await page.getByRole("button", { name: "Send to Buffer (post 2)" }).click();
   await dialog.getByRole("radio", { name: /^A post for/ }).check();
   await dialog.getByLabel("Time").fill("18:30");
   await check(page);
   await dialog.getByRole("button", { name: "Schedule in Buffer" }).click();
-  await expect(page.getByRole("button", { name: "Scheduled in Buffer: post 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scheduled in Buffer (post 2)" })).toBeVisible();
   const { posts } = await madeAt(page, server);
   expect(posts.map(({ asked }) => [asked["saveToDraft"] ?? false, asked["mode"]])).toEqual([
     [true, "addToQueue"],
@@ -85,9 +85,9 @@ test("approved posts and emails go to Buffer and Brevo, and nothing is sent by i
   // Buffer makes one, and the connection breaks before it can say so. Nothing goes there again.
   await page.request.post(`http://127.0.0.1:${server.services}/trouble`, { data: { cut: true } });
   await page.goto(`${textOf("social")}#posts.2`);
-  await page.getByRole("button", { name: "Send to Buffer: post 3" }).click();
+  await page.getByRole("button", { name: "Send to Buffer (post 3)" }).click();
   await dialog.getByRole("button", { name: "Send draft to Buffer" }).click();
-  const unknown = page.getByRole("button", { name: "Unknown, look in Buffer: post 3" });
+  const unknown = page.getByRole("button", { name: "Unknown, look in Buffer (post 3)" });
   await expect(unknown).toBeVisible();
   await unknown.click();
   await expect(dialog.getByText("Nobody knows if this post arrived")).toBeVisible();
@@ -99,11 +99,11 @@ test("approved posts and emails go to Buffer and Brevo, and nothing is sent by i
   // An email is a draft in Brevo, on a phone.
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(calendar);
-  await page.getByRole("button", { name: "Send to Brevo: email 1" }).click();
+  await page.getByRole("button", { name: "Send to Brevo (email 1)" }).click();
   await expect(dialog.getByText("Letter 1", { exact: true })).toBeVisible();
   await check(page);
   await dialog.getByRole("button", { name: "Send draft to Brevo" }).click();
-  await expect(page.getByRole("button", { name: "Draft in Brevo: email 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Draft in Brevo (email 1)" })).toBeVisible();
   await check(page);
   const { emails } = await madeAt(page, server);
   expect(emails.map(({ asked }) => asked["subject"])).toEqual(["Letter 1"]);

@@ -31,8 +31,8 @@ export function Trigger({
             <Send />
             Send to {NAMES[service]}
           </>
-        )}
-        <span className="hidden">: {name}</span>
+        )}{" "}
+        <span className="hidden">({name})</span>
       </button>
       {news && (
         <span className="hidden" role="status">

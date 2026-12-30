@@ -80,6 +80,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
+| 070 | Approved posts go to Buffer and approved emails to Brevo, as drafts | Accepted | 2026-12-30 |
 
 ---
 
@@ -1165,3 +1166,32 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Every colour is defined once for light and once for dark. Text holds at least 4.5:1 and the borders of controls at least 3:1 in both. The browser tests measure it with axe on every page.
   - A page of the preview (ADR-068) can hide what needs a server only by the names of its parts. A new part needs a look at `web/preview/preview.css`. The calendar works there now, because its views need no server.
   - The build writes the licences of the packages in it to `licenses.md`.
+
+## ADR-070 Approved posts go to Buffer and approved emails to Brevo, as drafts
+
+- **Context.** An approved post still had to be copied by hand into the program that publishes it, one after the other. The webhook (ADR-064) solves that only for people who run a receiver. ADR-064 avoided connections to single services, because each needs an account, a library and a review. Two services with a free plan and a public API cover most of it: Buffer reaches the social networks, Brevo sends emails.
+- **Decision, what the app may do there.**
+  - A post or an email arrives as a draft. A post can also be scheduled for its day in the calendar, if a person chooses that in the dialog. Nothing is published or sent at once, and there is no setting for it.
+  - The clients can only do this. For Buffer there is one mutation, `createPost`. For Brevo there is `POST /emailCampaigns`, and everything else is a GET. The key for Brevo could also send and delete campaigns, because Brevo has no smaller access that allows a draft. A test fails if any other request leaves.
+  - A person sends each post and each email alone and sees the exact text before. The approval is read again right before the request leaves.
+- **Decision, no repeat without knowing.**
+  - Neither service has a key for idempotency, so the same request twice makes two posts. A webhook can be repeated without harm; this cannot.
+  - The server tries again by itself only if certainly nothing was made: no connection, or "too many requests". It respects the pause that the service asks for.
+  - The database notes that a request leaves before it does. If no answer comes, if the service answers with an error of its own, or if the process dies in between, the state is `unknown`, and a person looks there first.
+  - What was sent before has to be named to send it again (`after`). A double click and a second tab do not know it and get 409.
+- **Decision, one queue.** The table of the webhook got a destination, a part and what was made there (migration 9), and `services/deliveries.py` sends for all. Buffer and Brevo have a thread of their own, so that a slow receiver of the webhook does not hold them up. Restoring a backup turns what waited for them into `unknown`, because the old server may have sent it.
+- **Decision, small things with a reason.**
+  - The calendar gives the day, and the person only the time, on the clock of the channel. Another day would make the calendar wrong. The browser computes the moment, because Python on Windows knows no time zones without another package.
+  - A draft in Buffer has no date: its documents do not say what one would do.
+  - Texts of the offline demo can only be drafts.
+  - The hosts are fixed in the code. Tests hand the service other clients, so no setting can lead a key elsewhere.
+  - The words of a service are shown, but no log gets them, and the key is taken out. An IP address stays in only on a server with at most one API key, because Brevo names the address of the server.
+- **Rejected.**
+  - *Sending several posts at once.* Each goes to a public channel, and the free plan of Buffer takes 10 scheduled posts per channel. If some of them failed, that would need a page of its own.
+  - *Uploading pictures.* The app makes none. Networks that need one get a draft.
+  - *Changing or deleting what is there.* It would need more rights, and the person may have worked on it.
+  - *The packages of the services.* Each needs three requests, and `PinnedTransport` already checks the address.
+- **Consequences.**
+  - The tests use a server that behaves as the documents said on 2026-12-30. With real accounts only the reading of channels and senders was tried. What the documents leave open is treated as "unknown" or shown as it came.
+  - The keys belong to the server, so all its tenants share the two accounts, as with the webhook.
+  - The app does not learn what becomes of a draft. The clients can already ask for the numbers of a published post and a sent campaign, but no page uses that yet.
