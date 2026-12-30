@@ -8,20 +8,12 @@ import type {
   Campaign,
   CampaignType,
   NewCampaign,
-  Session,
 } from "../api/client";
 import { createQueryClient, keys } from "../api/queries";
 import { routes } from "../app";
 import { open, serve } from "../test-campaign";
-import { NO_OPTIONS } from "../test-content";
+import { NO_OPTIONS, SESSION } from "../test-content";
 
-const SESSION: Session = {
-  user: "api_key",
-  expires_at: null,
-  provider: "groq",
-  simulated: false,
-  version: "0",
-};
 const TYPE: CampaignType = {
   id: "email-sequence",
   name: "Email sequence",

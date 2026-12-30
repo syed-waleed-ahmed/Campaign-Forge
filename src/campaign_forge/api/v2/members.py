@@ -38,7 +38,7 @@ class LinkRequest(_Request):
     token: str = Field(max_length=200, description="What stands behind `#token=` in the link.")
 
 
-class LinkInfo(BaseModel):
+class SignInLinkInfo(BaseModel):
     name: str
     email: str
     role: Role
@@ -123,12 +123,12 @@ def _add_sign_in(router: APIRouter, platform: Platform) -> None:
         token, _ = members.sign_in(body.email, body.password)
         return opened(request, response, token)
 
-    @router.post("/sign-in/link", response_model=LinkInfo, tags=["session"])
-    def read_link(body: LinkRequest) -> LinkInfo:
+    @router.post("/sign-in/link", response_model=SignInLinkInfo, tags=["session"])
+    def read_link(body: LinkRequest) -> SignInLinkInfo:
         """Whom an invitation or a link for a new password is for. It does not use the link."""
         member = members.of_link(body.token)
         fields = member.model_dump(include={"name", "email", "role", "joined"})
-        return LinkInfo(min_password=MIN_PASSWORD, max_password=MAX_PASSWORD, **fields)
+        return SignInLinkInfo(min_password=MIN_PASSWORD, max_password=MAX_PASSWORD, **fields)
 
     @router.post("/sign-in/link/password", response_model=SessionInfo, tags=["session"])
     def choose_password(body: PasswordRequest, request: Request, response: Response) -> SessionInfo:

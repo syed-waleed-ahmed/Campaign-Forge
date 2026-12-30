@@ -68,6 +68,11 @@ export function isSignedOut(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
+/** The person has not the role for it, or not any more. */
+export function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && error.type === "forbidden";
+}
+
 export interface Options {
   body?: unknown;
   headers?: Record<string, string>;

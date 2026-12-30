@@ -4271,6 +4271,47 @@ export interface components {
              */
             cases: components["schemas"]["CaseInfo"][];
         };
+        /** LinkInfo */
+        LinkInfo: {
+            /**
+             * Tag
+             * @description `utm_content` of its link, such as `ads-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Title
+             * @description The text it is in.
+             */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Channel */
+            channel: string;
+            /**
+             * Format
+             * @description What it is in its channel, such as a reel.
+             */
+            format: string;
+            /**
+             * Label
+             * @description Its first words.
+             */
+            label: string;
+            /** Url */
+            url: string;
+        };
         /** LinkRequest */
         LinkRequest: {
             /**
@@ -4287,7 +4328,7 @@ export interface components {
              * Links
              * @description Empty as long as there is no landing page.
              */
-            links: components["schemas"]["campaign_forge__api__v2__publishing__LinkInfo"][];
+            links: components["schemas"]["LinkInfo"][];
         };
         /** LocationInfo */
         LocationInfo: {
@@ -5574,6 +5615,23 @@ export interface components {
             /** Share */
             share: number | null;
         };
+        /** SignInLinkInfo */
+        SignInLinkInfo: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Joined
+             * @description True: the link is for a new password, not an invitation.
+             */
+            joined: boolean;
+            /** Min Password */
+            min_password: number;
+            /** Max Password */
+            max_password: number;
+        };
         /** SignInOptions */
         SignInOptions: {
             /**
@@ -6346,64 +6404,6 @@ export interface components {
              * @description The version you read. An older one gets 409.
              */
             version: number;
-        };
-        /** LinkInfo */
-        campaign_forge__api__v2__members__LinkInfo: {
-            /** Name */
-            name: string;
-            /** Email */
-            email: string;
-            role: components["schemas"]["Role"];
-            /**
-             * Joined
-             * @description True: the link is for a new password, not an invitation.
-             */
-            joined: boolean;
-            /** Min Password */
-            min_password: number;
-            /** Max Password */
-            max_password: number;
-        };
-        /** LinkInfo */
-        campaign_forge__api__v2__publishing__LinkInfo: {
-            /**
-             * Tag
-             * @description `utm_content` of its link, such as `ads-2-v1`.
-             */
-            tag: string;
-            /** Content Id */
-            content_id: string;
-            /**
-             * Title
-             * @description The text it is in.
-             */
-            title: string;
-            /** Version */
-            version: number;
-            /**
-             * Number
-             * @description Its place in the text, from 1.
-             */
-            number: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "ad" | "post" | "email";
-            /** Channel */
-            channel: string;
-            /**
-             * Format
-             * @description What it is in its channel, such as a reel.
-             */
-            format: string;
-            /**
-             * Label
-             * @description Its first words.
-             */
-            label: string;
-            /** Url */
-            url: string;
         };
         /** ApproveRequest */
         campaign_forge__api__v2__runs__ApproveRequest: {
@@ -8484,7 +8484,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["campaign_forge__api__v2__members__LinkInfo"];
+                    "application/json": components["schemas"]["SignInLinkInfo"];
                 };
             };
             /** @description Bad request */

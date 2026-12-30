@@ -57,6 +57,7 @@ function entry(kind: Activity["kind"], fields: Partial<Activity> = {}): Activity
     at: NOW,
     kind,
     by: "person",
+    person: null,
     item_id: null,
     version: null,
     run_id: null,

@@ -53,6 +53,7 @@ const CAMPAIGN: Campaign = {
 const TURN: Turn = {
   id: "trn-1",
   question: "What is the tone?",
+  asked_by: null,
   about: null,
   state: "answered",
   answer: "The tone is plain.",

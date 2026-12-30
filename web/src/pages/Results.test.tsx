@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Campaign, Session } from "../api/client";
+import type { Campaign } from "../api/client";
 import type {
   Calendar,
   Links,
@@ -16,7 +16,7 @@ import type {
 } from "../api/results";
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
-import { NO_OPTIONS } from "../test-content";
+import { NO_OPTIONS, SESSION } from "../test-content";
 
 const NOW = "2026-12-29T10:00:00Z";
 const CAMPAIGN: Campaign = {
@@ -45,13 +45,6 @@ const CAMPAIGN: Campaign = {
   created_at: NOW,
   updated_at: NOW,
   archived_at: null,
-};
-const SESSION: Session = {
-  user: "api_key",
-  expires_at: null,
-  provider: "groq",
-  simulated: false,
-  version: "0",
 };
 const metrics = (name: string, values: Partial<Metrics> = {}): Metrics => ({
   name,

@@ -30,6 +30,11 @@
   background: var(--amber-wash);
   font-size: var(--small);
 }
+/* For somebody who may not change anything. That is no warning. */
+.simulated:has(> .reads-only:only-child) {
+  color: var(--ink-soft);
+  background: var(--surface);
+}
 .brandline {
   display: flex;
   align-items: center;
@@ -128,6 +133,12 @@
 .who {
   color: var(--ink-soft);
   font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.who > strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
 }
 .themes {
   display: flex;

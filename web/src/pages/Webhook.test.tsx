@@ -24,6 +24,7 @@ const DELIVERY: Delivery = {
   created_at: "2026-07-01T10:00:00Z",
   last_attempt_at: "2026-07-01T10:00:01Z",
   next_attempt_at: null,
+  sent_by: null,
 };
 const FAILED: Delivery = {
   ...DELIVERY,

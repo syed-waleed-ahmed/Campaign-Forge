@@ -2516,7 +2516,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/campaign_forge__api__v2__members__LinkInfo"
+                  "$ref": "#/components/schemas/SignInLinkInfo"
                 }
               }
             }
@@ -21798,6 +21798,74 @@
         "title": "LimitsInfo",
         "description": "What the server accepts, read from the contract of the text."
       },
+      "LinkInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "`utm_content` of its link, such as `ads-2-v1`."
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The text it is in."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its place in the text, from 1."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "post",
+              "email"
+            ],
+            "title": "Kind"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "What it is in its channel, such as a reel."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Its first words."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "content_id",
+          "title",
+          "version",
+          "number",
+          "kind",
+          "channel",
+          "format",
+          "label",
+          "url"
+        ],
+        "title": "LinkInfo"
+      },
       "LinkRequest": {
         "properties": {
           "token": {
@@ -21822,7 +21890,7 @@
           },
           "links": {
             "items": {
-              "$ref": "#/components/schemas/campaign_forge__api__v2__publishing__LinkInfo"
+              "$ref": "#/components/schemas/LinkInfo"
             },
             "type": "array",
             "title": "Links",
@@ -24929,6 +24997,44 @@
         ],
         "title": "SideInfo"
       },
+      "SignInLinkInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "joined": {
+            "type": "boolean",
+            "title": "Joined",
+            "description": "True: the link is for a new password, not an invitation."
+          },
+          "min_password": {
+            "type": "integer",
+            "title": "Min Password"
+          },
+          "max_password": {
+            "type": "integer",
+            "title": "Max Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "role",
+          "joined",
+          "min_password",
+          "max_password"
+        ],
+        "title": "SignInLinkInfo"
+      },
       "SignInOptions": {
         "properties": {
           "password": {
@@ -26655,112 +26761,6 @@
           "version"
         ],
         "title": "ApproveRequest"
-      },
-      "campaign_forge__api__v2__members__LinkInfo": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "joined": {
-            "type": "boolean",
-            "title": "Joined",
-            "description": "True: the link is for a new password, not an invitation."
-          },
-          "min_password": {
-            "type": "integer",
-            "title": "Min Password"
-          },
-          "max_password": {
-            "type": "integer",
-            "title": "Max Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "email",
-          "role",
-          "joined",
-          "min_password",
-          "max_password"
-        ],
-        "title": "LinkInfo"
-      },
-      "campaign_forge__api__v2__publishing__LinkInfo": {
-        "properties": {
-          "tag": {
-            "type": "string",
-            "title": "Tag",
-            "description": "`utm_content` of its link, such as `ads-2-v1`."
-          },
-          "content_id": {
-            "type": "string",
-            "title": "Content Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title",
-            "description": "The text it is in."
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "number": {
-            "type": "integer",
-            "title": "Number",
-            "description": "Its place in the text, from 1."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "ad",
-              "post",
-              "email"
-            ],
-            "title": "Kind"
-          },
-          "channel": {
-            "type": "string",
-            "title": "Channel"
-          },
-          "format": {
-            "type": "string",
-            "title": "Format",
-            "description": "What it is in its channel, such as a reel."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Its first words."
-          },
-          "url": {
-            "type": "string",
-            "title": "Url"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tag",
-          "content_id",
-          "title",
-          "version",
-          "number",
-          "kind",
-          "channel",
-          "format",
-          "label",
-          "url"
-        ],
-        "title": "LinkInfo"
       },
       "campaign_forge__api__v2__runs__ApproveRequest": {
         "properties": {

@@ -84,7 +84,7 @@ let sent: Record<string, unknown>;
 beforeEach(() => {
   sent = {};
   answers = {
-    "GET /session": [200, { user: "api_key", expires_at: null, provider: "groq", simulated: false, version: "0" }],
+    "GET /session": [200, { user: "api_key", permissions: ["read", "edit"], expires_at: null, provider: "groq", simulated: false, version: "0" }],
     [`GET ${AT}/refine`]: [200, ABOUT],
   };
   vi.stubGlobal(

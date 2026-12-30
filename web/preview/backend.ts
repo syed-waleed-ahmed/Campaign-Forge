@@ -139,6 +139,7 @@ class Desk {
       simulated: from.version.simulated,
       model: null,
       created_at: new Date().toISOString(),
+      saved_by: null,
     };
     // A note stays true as long as its words are still there.
     const notes = this.allNotes(from).filter((found) => holds(found, from.data));
@@ -235,7 +236,7 @@ class Desk {
       const [last] = page.entries;
       const nothing = { run_id: null, status: null, open_points: null, fields: [] };
       const none = { fact: null, before: null, after: null, copy_of: null };
-      const entry = { ...nothing, ...none, by: "person" as const };
+      const entry = { ...nothing, ...none, by: "person" as const, person: null };
       const now = { ...entry, id: (last?.id ?? 0) + 1, at, kind, item_id: text.id, version, note };
       return { ...page, entries: [now, ...page.entries] };
     });
