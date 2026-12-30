@@ -1,21 +1,26 @@
 """Results of a campaign: only what the user imported, and what code computes from it (ADR-056).
 
-Nothing here is an estimate, a benchmark or a forecast, and no model reads a file. Only the
+What web analytics counted on the website (ADR-074) stands beside what the channels report
+about themselves. The two are never added up: they count the same people.
+
+Nothing here is estimated, a benchmark or a forecast, and no model reads a file. If a service
+says that its own number is an estimate, that is told beside it (:class:`SourceLimits`). Only the
 assistant is told the sums and the names of the channels, as data of a stranger (ADR-062).
 What was not measured is ``None``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
-from typing import Literal
+from datetime import date, timedelta
+from typing import Literal, NamedTuple, get_args
 
 from ..agents.schemas import (
     ChannelMetrics,
     PerformanceTable,
     SkippedRow,
+    add_up,
     metrics_of,
     read_dated_performance,
     sample_size,
@@ -28,11 +33,16 @@ from ..domain.performance import (
     COSTS,
     MEASURES,
     METRICS,
+    SITE_MEASURES,
     Counts,
+    Limit,
     Measurement,
     Metric,
     PerformanceImport,
     PerformanceRow,
+    SiteRow,
+    SiteSum,
+    Source,
     Summed,
 )
 from ..domain.scope import Scope
@@ -49,13 +59,26 @@ from ..storage.performance import MAX_ROWS_PER_IMPORT
 from .links import landing_address
 from .parts import Part, parts_of, read_tag
 
-#: Clicks out of impressions, or conversions out of clicks.
-Rate = Literal["click", "conversion"]
+#: Clicks out of impressions, conversions out of clicks, or key events out of visits.
+Rate = Literal["click", "conversion", "key_event"]
+RATES: tuple[Rate, ...] = get_args(Rate)
 #: Differences to plan a test for, relative to the measured rate.
 LIFTS = (0.1, 0.2, 0.3, 0.5)
 #: How many unknown tags are named. The rest is counted.
 MAX_NAMED_TAGS = 10
+#: Limits that say that something is missing, so the real number can be higher. A sample can be
+#: wrong in both directions: all of its numbers are an estimate, also a 0.
+_INCOMPLETE = frozenset({"withheld", "other_row", "cut", "unfinished"})
 _MESSAGE_CHARS = 300
+
+
+class CampaignMetrics(ChannelMetrics):
+    """What a channel reports about itself, and beside it what it brought to the website."""
+
+    visits: int | None = None
+    key_events: int | float | None = None
+    #: Not a rate: one visit can have several key events.
+    key_events_per_visit: float | None = None
 
 
 @dataclass(frozen=True)
@@ -74,12 +97,20 @@ class Preview:
     skipped: tuple[SkippedRow, ...]
     #: Rows of earlier imports that would not count any more.
     replaced: int
-    #: The import that has the same rows already.
+    #: The import that has the same rows, if all of them count.
     same: PerformanceImport | None
     #: Rows that name a text of this campaign.
     matched: int
     #: What the other rows with something in this column name.
     unknown_tags: tuple[str, ...]
+
+
+class KnownText(NamedTuple):
+    """The text that a tag names."""
+
+    item: ContentItem
+    version: int
+    part: Part
 
 
 @dataclass(frozen=True)
@@ -90,13 +121,13 @@ class TextResult:
     item: ContentItem
     version: int
     part: Part
-    metrics: ChannelMetrics
+    metrics: CampaignMetrics
 
 
 @dataclass(frozen=True)
 class DayResult:
-    metrics: ChannelMetrics
-    #: How many channels have a row for this day.
+    metrics: CampaignMetrics
+    #: How many channels report something about themselves for this day.
     channels: int
 
 
@@ -106,10 +137,11 @@ class TargetResult:
     target: float
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
-    #: Only for a count or an amount that some rows lack: what the others add up to. It is
-    #: never the total, but the total cannot be lower. That can be enough for a state.
+    #: Only for a count or an amount that is not complete: what is there of it. It is never
+    #: the total, but the total cannot be lower. That can be enough for a state.
     known: float | None
-    #: The channels of those rows.
+    #: The channels of the rows without the number. None if it is a service that did not count
+    #: everything.
     missing: tuple[str, ...]
 
     @property
@@ -140,10 +172,23 @@ class TestPlan:
 
 
 @dataclass(frozen=True)
+class SourceLimits:
+    """What limits the trust in the numbers of one service that count now."""
+
+    source: Source
+    name: str
+    #: One of each kind, the one that limits more.
+    limits: tuple[Limit, ...]
+
+
+@dataclass(frozen=True)
 class Results:
     imports: tuple[PerformanceImport, ...]
-    channels: tuple[ChannelMetrics, ...]
-    total: ChannelMetrics | None
+    limits: tuple[SourceLimits, ...]
+    channels: tuple[CampaignMetrics, ...]
+    #: How many of them report something about themselves.
+    reporting: int
+    total: CampaignMetrics | None
     days: tuple[DayResult, ...]
     texts: tuple[TextResult, ...]
     unknown_tags: tuple[str, ...]
@@ -211,7 +256,7 @@ class ResultsService:
         for row in rows:
             if row.tag:
                 tagged.setdefault(row.tag.casefold(), []).append(row)
-        known = self._texts(scope, campaign_id, tagged)
+        known = self.texts_named(scope, campaign_id, tagged)
         return Preview(
             columns=table.columns,
             missing=tuple(m for m in MEASURES if m not in table.columns),
@@ -243,7 +288,7 @@ class ResultsService:
         """Save the rows of a file, read as in :meth:`preview`.
 
         Raises:
-            ConflictError: if the same rows are saved already.
+            ConflictError: if the same rows are here already, and all of them count.
             UnreadableFileError: if nothing in the file can be read.
         """
         self._campaigns.get(scope, campaign_id)
@@ -262,31 +307,53 @@ class ResultsService:
     # ------------------------------------------------------------------ #
     def view(self, scope: Scope, campaign_id: str) -> Results:
         measurement = self._store.measurement(scope, campaign_id)
-        channels = self._store.sums(scope, campaign_id, "channel")
-        tags = {s.name: s for s in self._store.sums(scope, campaign_id, "tag") if s.name}
-        total = totals(channels) if channels else None
-        texts = self._texts(scope, campaign_id, tags)
-        order = [item.id for item, _ in self._campaigns.items(scope, campaign_id)]
-        unknown = sorted(set(tags) - set(texts))
-        named = [metrics_of(s.name, s) for s in channels]
+        imports = tuple(self._store.imports(scope, campaign_id))
+        reported = self._store.sums(scope, campaign_id, "channel")
+        visits = self._store.visits(scope, campaign_id, "channel")
+        tags = self._tags(scope, campaign_id)
+        texts = self._text_results(scope, campaign_id, tags)
+        unknown = sorted(set(tags) - {text.tag for text in texts})
+        named = [_metrics(group) for _, group in sorted(_paired(reported, visits).items())]
+        total = _total(reported, visits)
+        limits = _standing_limits(imports)
         return Results(
-            imports=tuple(self._store.imports(scope, campaign_id)),
+            imports=imports,
+            limits=limits,
             channels=tuple(named),
+            reporting=len(reported),
             total=total,
-            days=tuple(
-                DayResult(metrics_of(s.name, s), s.channels)
-                for s in self._store.sums(scope, campaign_id, "day")
-            ),
-            texts=tuple(
-                sorted(
-                    (_text_result(tag, texts[tag], tags[tag]) for tag in texts),
-                    key=lambda t: (order.index(t.item.id), t.part.number, t.version),
-                )
-            ),
+            days=self._days(scope, campaign_id, imports),
+            texts=texts,
             unknown_tags=tuple(unknown[:MAX_NAMED_TAGS]),
             unknown_rows=sum(tags[tag].rows for tag in unknown),
-            targets=_against_targets(measurement, total, channels),
+            targets=_against_targets(measurement, total, reported, limits),
             tests=_test_plans([*named, *([total] if total and len(named) > 1 else [])]),
+        )
+
+    def of_visits(
+        self, rows: Sequence[SiteRow]
+    ) -> tuple[tuple[CampaignMetrics, ...], CampaignMetrics | None]:
+        """Website rows that are not saved yet, by channel and together."""
+        channels = _added(rows, lambda row: row.channel)
+        named = [_metrics(group) for _, group in sorted(_paired((), channels).items())]
+        return tuple(named), _total((), channels)
+
+    def texts_of_visits(
+        self, scope: Scope, campaign_id: str, rows: Sequence[SiteRow]
+    ) -> tuple[TextResult, ...]:
+        """The same by the text that a link names."""
+        groups = _paired((), _added(rows, lambda row: row.tag))
+        return self._text_results(scope, campaign_id, groups)
+
+    def _text_results(
+        self, scope: Scope, campaign_id: str, tags: Mapping[str, _Group]
+    ) -> tuple[TextResult, ...]:
+        """The groups that name a text, in the order of the campaign."""
+        texts = self.texts_named(scope, campaign_id, tags)
+        order = [item.id for item, _ in self._campaigns.items(scope, campaign_id)]
+        results = [_text_result(tag, text, tags[tag]) for tag, text in texts.items()]
+        return tuple(
+            sorted(results, key=lambda t: (order.index(t.item.id), t.part.number, t.version))
         )
 
     def compare(
@@ -299,7 +366,7 @@ class ResultsService:
         rate: Rate,
         lift: float,
     ) -> TextComparison:
-        """Two texts, or two versions of one, by their click rate or conversion rate.
+        """Two texts, or two versions of one, by one of the rates.
 
         Raises:
             NotFoundError: if one of them has no imported row.
@@ -308,8 +375,8 @@ class ResultsService:
         if first.casefold() == second.casefold():
             raise ConfigurationError("Choose two different texts to compare.")
         self._campaigns.get(scope, campaign_id)
-        tags = {s.name: s for s in self._store.sums(scope, campaign_id, "tag") if s.name}
-        texts = self._texts(scope, campaign_id, tags)
+        tags = self._tags(scope, campaign_id)
+        texts = self.texts_named(scope, campaign_id, tags)
         sides = []
         for tag in (first.casefold(), second.casefold()):
             if tag not in texts:
@@ -319,9 +386,35 @@ class ResultsService:
             sides.append(Side(result, hits, base))
         return _compared(sides[0], sides[1], rate, lift)
 
-    def _texts(
-        self, scope: Scope, campaign_id: str, tags: Mapping[str, object]
-    ) -> dict[str, tuple[ContentItem, int, Part]]:
+    def _tags(self, scope: Scope, campaign_id: str) -> dict[str, _Group]:
+        """The rows that name something, by the name."""
+        groups = _paired(
+            self._store.sums(scope, campaign_id, "tag"),
+            self._store.visits(scope, campaign_id, "tag"),
+        )
+        return {tag: group for tag, group in groups.items() if tag}
+
+    def _days(
+        self, scope: Scope, campaign_id: str, imports: Sequence[PerformanceImport]
+    ) -> tuple[DayResult, ...]:
+        """Every day with a number. A service that was asked for a day and counted nothing says
+        0 with that, unless it held something back or was not done with the day."""
+        groups = _paired(
+            self._store.sums(scope, campaign_id, "day"),
+            self._store.visits(scope, campaign_id, "day"),
+        )
+        for day, known in _asked_days(imports).items():
+            group = groups.setdefault(day, _Group(day)) if known else groups.get(day)
+            if known and group is not None and group.visits is None:
+                group.visits = SiteSum(name=day, rows=0, visits=0, key_events=0)
+        return tuple(
+            DayResult(_metrics(group), group.reported.channels if group.reported else 0)
+            for _, group in sorted(groups.items())
+        )
+
+    def texts_named(
+        self, scope: Scope, campaign_id: str, tags: Iterable[str]
+    ) -> dict[str, KnownText]:
         """The texts of this campaign that the tags name. Other tags are left out."""
         items = {
             item.name: (item, newest) for item, newest in self._campaigns.items(scope, campaign_id)
@@ -344,7 +437,7 @@ class ResultsService:
                 )
                 parts[key] = parts_of(version.artifact)
             if tag.part <= len(parts[key]):
-                found[text] = (item, tag.version, parts[key][tag.part - 1])
+                found[text] = KnownText(item, tag.version, parts[key][tag.part - 1])
         return found
 
     # ------------------------------------------------------------------ #
@@ -405,14 +498,145 @@ def _file_name(name: str) -> str:
     return shown.strip()[:200] or "Import"
 
 
-def _text_result(tag: str, text: tuple[ContentItem, int, Part], sums: Summed) -> TextResult:
-    item, version, part = text
-    return TextResult(tag, item, version, part, metrics_of(part.label, sums))
+@dataclass
+class _Group:
+    """The two kinds of numbers about one channel, day or text."""
+
+    name: str
+    reported: Summed | None = None
+    visits: SiteSum | None = None
+
+    @property
+    def rows(self) -> int:
+        return sum(part.rows for part in (self.reported, self.visits) if part is not None)
+
+
+def _paired(reported: Iterable[Summed], visits: Iterable[SiteSum]) -> dict[str, _Group]:
+    """Both kinds together, by the name in small letters."""
+    groups: dict[str, _Group] = {}
+    for own in reported:
+        groups.setdefault(own.name.casefold(), _Group(own.name)).reported = own
+    for site in visits:
+        groups.setdefault(site.name.casefold(), _Group(site.name)).visits = site
+    return groups
+
+
+def _added(rows: Iterable[SiteRow], name: Callable[[SiteRow], str]) -> list[SiteSum]:
+    groups: dict[str, list[SiteRow]] = {}
+    for row in rows:
+        groups.setdefault(name(row).casefold(), []).append(row)
+    return [
+        SiteSum(
+            name=name(group[0]),
+            rows=len(group),
+            visits=sum(row.visits for row in group),
+            key_events=sum(row.key_events for row in group),
+        )
+        for group in groups.values()
+    ]
+
+
+def _metrics(group: _Group, name: str | None = None) -> CampaignMetrics:
+    shown = group.name if name is None else name
+    return _beside(metrics_of(shown, group.reported or Counts()), group.visits)
+
+
+def _beside(reported: ChannelMetrics, visits: SiteSum | None) -> CampaignMetrics:
+    if visits is None:
+        return CampaignMetrics(**reported.model_dump())
+    each = visits.key_events / visits.visits if visits.visits else None
+    return CampaignMetrics(
+        **reported.model_dump(),
+        visits=visits.visits,
+        key_events=round(visits.key_events, 2),
+        key_events_per_visit=None if each is None else round(each, 4),
+    )
+
+
+def _total(reported: Sequence[Summed], visits: Sequence[SiteSum]) -> CampaignMetrics | None:
+    """Each kind over the channels that have it: one says nothing about a gap in the other."""
+    if not reported and not visits:
+        return None
+    site = SiteSum(
+        name="",
+        rows=sum(s.rows for s in visits),
+        visits=sum(s.visits for s in visits),
+        key_events=sum(s.key_events for s in visits),
+    )
+    counts = add_up(reported) if reported else Counts()
+    return _beside(metrics_of("Total", counts), site if visits else None)
+
+
+def _asked_days(imports: Sequence[PerformanceImport]) -> dict[str, bool]:
+    """The days that a service was asked for, and whether silence about one means 0."""
+    days: dict[str, bool] = {}
+    for entry in reversed(imports):  # the newest answer about a day counts
+        if entry.source == "file":
+            continue
+        gaps = [limit for limit in entry.limits if limit.kind in _INCOMPLETE]
+        for day in _days_of(entry):
+            days[day.isoformat()] = not any(_is_about(limit, day) for limit in gaps)
+    return days
+
+
+def _days_of(entry: PerformanceImport) -> list[date]:
+    number = (entry.last_day - entry.first_day).days + 1
+    return [entry.first_day + timedelta(days=day) for day in range(number)]
+
+
+def _standing_limits(imports: Sequence[PerformanceImport]) -> tuple[SourceLimits, ...]:
+    """The limits of the answers that count. For a day that a newer answer is about, what was
+    said of the older one does not matter any more."""
+    names: dict[Source, str] = {}
+    standing: dict[Source, dict[str, Limit]] = {}
+    answered: dict[Source, set[date]] = {}
+    for entry in imports:  # the newest first
+        if entry.source == "file":
+            continue
+        days = set(_days_of(entry))
+        counting = days - answered.setdefault(entry.source, set())
+        answered[entry.source] |= days
+        for limit in entry.limits:
+            if any(_is_about(limit, day) for day in counting):
+                names.setdefault(entry.source, entry.name)
+                kinds = standing.setdefault(entry.source, {})
+                kinds[limit.kind] = _harder(kinds.get(limit.kind, limit), limit)
+    return tuple(
+        SourceLimits(source, names[source], tuple(kinds.values()))
+        for source, kinds in standing.items()
+    )
+
+
+def _is_about(limit: Limit, day: date) -> bool:
+    if limit.kind == "unfinished":
+        return limit.day is None or day >= limit.day
+    if limit.kind == "cut":
+        return limit.day is None or day < limit.day
+    return True
+
+
+def _harder(one: Limit, other: Limit) -> Limit:
+    """Which of two limits of one kind leaves less to trust: the one that does not say how
+    much it is about, or else the one that is about more."""
+    if one.kind == "sampled":
+        return min(one, other, key=lambda limit: -1 if limit.share is None else limit.share)
+    if one.day is not None and other.day is not None:
+        by_day = sorted((one, other), key=lambda limit: limit.day or date.min)
+        return by_day[0] if one.kind == "unfinished" else by_day[1]
+    return one if one.day is None else other
+
+
+def _text_result(tag: str, text: KnownText, group: _Group) -> TextResult:
+    return TextResult(tag, *text, _metrics(group, text.part.label))
 
 
 def _against_targets(
-    measurement: Measurement, total: ChannelMetrics | None, channels: Sequence[Summed]
+    measurement: Measurement,
+    total: CampaignMetrics | None,
+    channels: Sequence[Summed],
+    limits: Sequence[SourceLimits],
 ) -> tuple[TargetResult, ...]:
+    can_be_more = any(limit.kind in _INCOMPLETE for group in limits for limit in group.limits)
     results = []
     for metric in METRICS:
         if (target := measurement.targets.get(metric)) is None:
@@ -423,6 +647,8 @@ def _against_targets(
         if measured is None and metric in MEASURES:
             known = _known(metric, channels)
             missing = tuple(c.name for c in channels if getattr(c, metric) is None)
+        elif can_be_more and metric in SITE_MEASURES:
+            measured, known = None, measured
         state: Literal["met", "not_met", "no_data"] = "no_data"
         value = known if measured is None else measured
         if value is not None:
@@ -445,9 +671,11 @@ def _known(metric: Metric, channels: Sequence[Summed]) -> float | None:
     return value
 
 
-def _share_of(metrics: ChannelMetrics, rate: Rate) -> tuple[float | None, int | None]:
+def _share_of(metrics: CampaignMetrics, rate: Rate) -> tuple[float | None, int | None]:
     if rate == "click":
         return metrics.clicks, metrics.impressions
+    if rate == "key_event":
+        return metrics.key_events, metrics.visits
     return metrics.conversions, metrics.clicks
 
 
@@ -456,10 +684,9 @@ def _needed(share: float, lift: float) -> int | None:
     return sample_size(share, lift) if share > 0 and share * (1 + lift) < 1 else None
 
 
-def _test_plans(rows: Sequence[ChannelMetrics]) -> tuple[TestPlan, ...]:
+def _test_plans(rows: Sequence[CampaignMetrics]) -> tuple[TestPlan, ...]:
     plans = []
-    rates: tuple[Rate, ...] = ("click", "conversion")
-    for rate in rates:
+    for rate in RATES:
         for row in rows:
             hits, base = _share_of(row, rate)
             if not hits or not base or hits >= base:  # no rate that a test could start from
@@ -472,7 +699,7 @@ def _test_plans(rows: Sequence[ChannelMetrics]) -> tuple[TestPlan, ...]:
 def _compared(first: Side, second: Side, rate: Rate, lift: float) -> TextComparison:
     shares = (first.share, second.share)
     if shares[0] is None or shares[1] is None or max(shares[0], shares[1]) > 1:
-        # Platforms can count more conversions than clicks. That is no share of the clicks.
+        # There can be more conversions than clicks, or key events than visits: no share.
         return TextComparison(rate, lift, first, second, None, "no_data", None)
     needed = _needed(shares[0], lift)
     smallest = min(first.base or 0, second.base or 0)

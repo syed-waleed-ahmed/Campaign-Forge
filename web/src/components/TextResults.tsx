@@ -8,40 +8,68 @@ import {
   type TextResult,
   useTextComparison,
 } from "../api/results";
-import { metricText, share } from "../lib/metrics";
+import { CHANNEL_METRICS, SITE_METRICS, hasSome, metricText, share } from "../lib/metrics";
 import { count } from "../lib/text";
 import { MetricsTable, Value, Wide } from "./MetricsTable";
 import { Loading, Notice, Problem } from "./ui";
 
 /** Differences to choose from, relative to the measured rate. */
 const LIFTS = [0.1, 0.2, 0.3, 0.5];
-const RATES: Record<Rate, { label: string; hits: string; base: string }> = {
-  click: { label: "Click rate", hits: "clicks", base: "impressions" },
-  conversion: { label: "Conversion rate", hits: "conversions", base: "clicks" },
+const RATES: Record<Rate, { label: string; hits: string; base: string; ahead: string }> = {
+  click: {
+    label: "Click rate",
+    hits: "clicks",
+    base: "impressions",
+    ahead: "has the higher click rate",
+  },
+  conversion: {
+    label: "Conversion rate",
+    hits: "conversions",
+    base: "clicks",
+    ahead: "has the higher conversion rate",
+  },
+  key_event: {
+    label: "Key events per visit",
+    hits: "key events",
+    base: "visits",
+    ahead: "has more key events per visit",
+  },
 };
+
+/** The key events of a visit are no share of it: there can be several. */
+const rateText = (rate: Rate, value: number) =>
+  rate === "key_event" ? metricText("key_events_per_visit", value) : share(value);
+
+/** The rates that the numbers of the texts can have. */
+function ratesOf(texts: TextResult[]): Rate[] {
+  const numbers = texts.map((text) => text.metrics);
+  const reported: Rate[] = hasSome(numbers, CHANNEL_METRICS) ? ["click", "conversion"] : [];
+  return hasSome(numbers, SITE_METRICS) ? [...reported, "key_event"] : reported;
+}
 
 const nameOf = (text: TextResult) =>
   `${text.channel} ${text.kind === "email" ? text.number : `${text.kind} ${text.number}`}, version ${text.version}`;
 
+/** Texts as rows of a table, each with a link to it. */
+export function textRows(campaign: Campaign, texts: TextResult[]) {
+  return texts.map((text) => ({
+    key: text.tag,
+    name: (
+      <>
+        <Link to={`/campaigns/${campaign.id}/content/${text.content_id}?version=${text.version}`}>
+          {nameOf(text)}
+        </Link>
+        <span className="sub">{text.label}</span>
+      </>
+    ),
+    metrics: text.metrics,
+  }));
+}
+
 export function TextResults({ campaign, texts }: { campaign: Campaign; texts: TextResult[] }) {
   return (
     <>
-      <MetricsTable
-        label="Results by text"
-        first="Text"
-        rows={texts.map((text) => ({
-          key: text.tag,
-          name: (
-            <>
-              <Link to={`/campaigns/${campaign.id}/content/${text.content_id}?version=${text.version}`}>
-                {nameOf(text)}
-              </Link>
-              <span className="sub">{text.label}</span>
-            </>
-          ),
-          metrics: text.metrics,
-        }))}
-      />
+      <MetricsTable label="Results by text" first="Text" rows={textRows(campaign, texts)} />
       {texts.length > 1 && <CompareTexts campaign={campaign} texts={texts} />}
     </>
   );
@@ -60,7 +88,9 @@ function CompareTexts({ campaign, texts }: { campaign: Campaign; texts: TextResu
   const id = useId();
   const tags = texts.map((text) => text.tag);
   const [chosen, setChosen] = useState<[string, string]>(["", ""]);
-  const [rate, setRate] = useState<Rate>("click");
+  const [wanted, setRate] = useState<Rate>("click");
+  const rates = ratesOf(texts);
+  const rate = rates.includes(wanted) ? wanted : (rates[0] ?? "click");
   const [lift, setLift] = useState(0.2);
   // An import can be deleted, and a text with it.
   const [start, next] = firstPair(texts);
@@ -90,9 +120,9 @@ function CompareTexts({ campaign, texts }: { campaign: Campaign; texts: TextResu
         <label>
           By{" "}
           <select value={rate} onChange={(event) => setRate(event.target.value as Rate)}>
-            {Object.entries(RATES).map(([name, { label }]) => (
+            {rates.map((name) => (
               <option key={name} value={name}>
-                {label.toLowerCase()}
+                {RATES[name].label.toLowerCase()}
               </option>
             ))}
           </select>
@@ -129,7 +159,7 @@ function Verdict({ comparison }: { comparison: TextComparison }) {
         : `${metricText("conversions", side.hits)} ${names.hits} of ${count(side.base, names.base, names.base)}`}
       {side.share !== null && side.share <= 1 && (
         <>
-          , <strong>{share(side.share)}</strong>
+          , <strong>{rateText(comparison.rate, side.share)}</strong>
         </>
       )}
     </li>
@@ -154,6 +184,8 @@ function Verdict({ comparison }: { comparison: TextComparison }) {
           {comparison.p_value < 0.001
             ? "Chance alone gives such a difference in less than 0.1% of cases."
             : `Chance alone gives such a difference in ${share(Number(comparison.p_value.toFixed(3)))} of cases.`}{" "}
+          {comparison.rate === "key_event" &&
+            "That holds if hardly any visit has more than one key event. "}
           {first.text.channel === second.text.channel &&
             "The channel decides who sees which text, so other reasons are possible too."}
         </p>
@@ -169,9 +201,8 @@ const TITLES: Record<TextComparison["state"], (comparison: TextComparison) => st
   no_data: () => "These numbers cannot be compared",
   not_enough: () => "Not enough data yet",
   no_difference: () => "No clear difference",
-  first: ({ first, rate }) => `${nameOf(first.text)} has the higher ${RATES[rate].label.toLowerCase()}`,
-  second: ({ second, rate }) =>
-    `${nameOf(second.text)} has the higher ${RATES[rate].label.toLowerCase()}`,
+  first: ({ first, rate }) => `${nameOf(first.text)} ${RATES[rate].ahead}`,
+  second: ({ second, rate }) => `${nameOf(second.text)} ${RATES[rate].ahead}`,
 };
 
 export function TestSizes({ tests }: { tests: TestPlan[] }) {
@@ -180,8 +211,9 @@ export function TestSizes({ tests }: { tests: TestPlan[] }) {
       <summary>What each variant needs, for {count(tests.length, "measured rate")}</summary>
       <p className="lead">
         Before a difference can be told from chance, each of two variants needs so many impressions
-        for a click rate, or clicks for a conversion rate. It starts from the rates you measured,
-        with 5% false alarms, and finds 80% of real differences.
+        for a click rate{tests.some(({ rate }) => rate === "key_event") && ", visits for key events"}{" "}
+        or clicks for a conversion rate. It starts from the rates you measured, with 5% false alarms,
+        and finds 80% of real differences.
       </p>
       <Wide label="Size for each variant">
         <table className="metrics">
@@ -201,7 +233,7 @@ export function TestSizes({ tests }: { tests: TestPlan[] }) {
                 <th scope="row">
                   {test.name}{" "}
                   <span className="sub">
-                    {RATES[test.rate].label} {share(test.hits / test.base)}:{" "}
+                    {RATES[test.rate].label} {rateText(test.rate, test.hits / test.base)}:{" "}
                     {metricText("conversions", test.hits)} {RATES[test.rate].hits} of{" "}
                     {count(test.base, RATES[test.rate].base, RATES[test.rate].base)}
                   </span>

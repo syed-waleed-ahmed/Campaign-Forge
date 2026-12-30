@@ -115,12 +115,15 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /audiences`, `POST /audiences` | Your saved audiences, and a new one | 200, 201 |
 | `GET`, `PUT`, `DELETE /audiences/{id}` | Read, change or delete one. A change needs `revision`. | 200, 200, 204 |
 | `GET /campaigns/{id}/audience-draft` | An audience from the brief and the personas of the last run. Not saved. | 200 |
-| `GET /campaigns/{id}/results` | Imported numbers by channel, day and text, with targets and test sizes | 200 |
+| `GET /campaigns/{id}/results` | Imported numbers by channel, day and text, with targets, test sizes and what `limits` them | 200 |
 | `POST /campaigns/{id}/results/preview` | Read a CSV file and say what was understood. Saves nothing. | 200 |
 | `POST /campaigns/{id}/results/imports?name=week.csv` | Save the rows of the file | 201 |
 | `DELETE /campaigns/{id}/results/imports/{import}` | Delete an import with its rows | 200 |
+| `GET /results/sources` | The services that this server can ask for results. Empty: none is [set up](RESULTS.md#google-analytics) | 200 |
+| `POST /campaigns/{id}/results/sources/{source}/preview` | Ask one (`ga4`) for a period, and say what it knows. Saves nothing. | 200 |
+| `POST /campaigns/{id}/results/sources/{source}/imports` | Save what the preview with this `fingerprint` said | 201 |
 | `PUT`, `DELETE /campaigns/{id}/results/targets/{metric}` | Set or remove a target, such as `{"value": 500}` | 200 |
-| `GET /campaigns/{id}/results/compare?first=ads-1-v1&second=ads-2-v1` | Two texts by `rate=click` or `conversion` | 200 |
+| `GET /campaigns/{id}/results/compare?first=ads-1-v1&second=ads-2-v1` | Two texts by `rate=click`, `conversion` or `key_event` | 200 |
 | `PUT /campaigns/{id}/landing-page` | The page that the links lead to: `{"url": "https://..."}` | 200 |
 | `GET /campaigns/{id}/links` | The tagged link of every ad, post and email | 200 |
 | `GET /campaigns/{id}/calendar` | The posts and emails by day | 200 |
@@ -185,11 +188,28 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 - **Columns.** A day, a channel and at least one measure are needed. Other usual headings are read too, such as `Date`, `Platform` or `Cost`. The preview says which column was read as what, and names each row that is left out with the reason.
 - **Empty means not measured.** A measure is `null` when a file does not have it, when one of the added rows does not have it, or when it would be a division by zero. Write 0 in the file where there was none.
 - **Dates.** `2026-12-29` is always clear. If every date of a file can be read in two ways, the answer is 422 `ambiguous_dates` with an example in `details`. Send it again with `day_first=true` or `false`.
-- **The same rows** a second time are refused with 409. If two imports have the same day and channel, the newer one counts. Deleting it brings the older rows back.
+- **The same rows** a second time are refused with 409, as long as all of them count. If two imports have the same day and channel, the newer one counts, and deleting it brings the older rows back. A file that comes again after a newer one took some of its days is saved: it is the newest then, and its older copy is deleted.
 - **Targets** for `spend`, `cpc` and `cpa` are ceilings, all others are goals to reach. `ctr` and `cvr` are shares: 0.025 is 2.5%.
-- **A number that is not complete.** If some rows have no spend, `measured` is `null`, `known` is what the other rows add up to, and `missing` names the channels without it. `known` is a lower limit and not the total. If it is over a ceiling already, the state is `not_met`; if it reaches a goal already, `met`; otherwise `no_data`. The same holds for impressions, clicks, conversions and revenue, but not for rates and costs per click or conversion.
+- **A number that is not complete.** If some rows have no spend, `measured` is `null`, `known` is what the other rows add up to, and `missing` names the channels without it. `known` is a lower limit and not the total. If it is over a ceiling already, the state is `not_met`; if it reaches a goal already, `met`; otherwise `no_data`. The same holds for impressions, clicks, conversions and revenue, but not for rates and costs per click or conversion. It also holds for `visits` and `key_events` while one of the `limits` other than `sampled` stands: then `missing` is empty, because it is the service that may have more.
 - **`channels` of a day** says how many channels have a row for it. A day with fewer channels than others can have lower numbers for that reason alone.
-- **A comparison** is `not_enough` until both texts have the `needed` impressions (for `click`) or clicks (for `conversion`). Its reasons are in [ADR-056](DECISIONS.md).
+- **A comparison** is `not_enough` until both texts have the `needed` impressions (for `click`), clicks (for `conversion`) or visits (for `key_event`). Its reasons are in [ADR-056](DECISIONS.md).
+
+Results of a service take the same two steps ([ADR-074](DECISIONS.md)). Ask for a period:
+
+```bash
+curl -X POST "http://localhost:8000/api/v2/campaigns/$ID/results/sources/ga4/preview" \
+  -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"first_day": "2026-12-01", "last_day": "2026-12-29"}'
+```
+
+Send the same body with the `fingerprint` of the answer to `.../sources/ga4/imports` to save it.
+
+- **`visits` and `key_events`** come from the website, and all other measures from the channels. They stand next to each other and are never added up. `key_events_per_visit` can be above 1.
+- **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`). A `share` or a `day` that the service did not say is `null`.
+- **`link_names`** are the values of `utm_campaign` to look for. A name is taken in the form that links have, so `Spring Launch!` is `spring-launch`; one without a letter or a digit gets 422. Without `link_names` it is the name of the campaign now, and the names of the last import from this service.
+- **Whose visits.** `namesakes` are your other campaigns with such a name in their links: they have it now, or an import of theirs was asked for with it. `shared` is true if the server has API keys: everyone who uses it reads the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
+- **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
+- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **429** `rate_limited`: the key or the whole server asked too often, so the service was not asked. **502** `source_failed`: it gave no answer. Nothing was saved in any of these cases.
 
 ### Links, calendar and files
 
@@ -264,6 +284,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
+| Questions to Google Analytics per hour, per key and for the whole server | (fixed) | 30 and 100 | 429 with `Retry-After` |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4, and as many answers of the assistant | 503 with `Retry-After: 30` |
 | Campaigns, and saved audiences, per key | (fixed) | 1,000 and 200 | 503 |
 | Versions of one text | (fixed) | 500 | 503 |
@@ -299,8 +320,9 @@ Every error has the same shape:
 | 422 | `ambiguous_dates` | Dates that can be read in two ways (`details` has an example) |
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
-| 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
+| 429 | `rate_limited` | A limit of the key or of the whole server was hit, or the client sent too many wrong keys |
 | 502 | `service_error` | Buffer or Brevo refused a request or did not answer. The message says what to do |
+| 502 | `source_failed` | A service that was asked for results gave none. The message says why |
 | 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |
 | 4xx | `http_error` | What the web framework refuses itself, such as a method that an address does not have (405) or a body that cannot be read as JSON (400) |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |

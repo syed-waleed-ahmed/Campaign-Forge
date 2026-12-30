@@ -33,7 +33,7 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 **Non-goals**
 
 - **No acting in the world.** The system does not post to social networks, send email, manage ad accounts or spend money. Its outputs are exports and, if the owner of the server set them up, a signed webhook, Buffer and Brevo, to which a person sends approved texts. In Buffer and Brevo they are drafts; a person can also schedule a post in Buffer for its day ([ADR-070](DECISIONS.md)). Any future action of this kind needs an explicit human approval gate ([SECURITY.md](SECURITY.md)).
-- **No paid data.** There are no search-volume, traffic or competitor-metric APIs. Such numbers come only from data the user supplies.
+- **No paid data.** There are no search-volume, traffic or competitor-metric APIs. Such numbers come only from data the user supplies, or from the user's own Google Analytics.
 - **No image generation.** The system writes prompts for image generators.
 - **No distributed execution.** The engine runs in one process.
 - **No open-ended loops.** The planner chooses among validated workflow options; it cannot start unbounded conversations between agents (ADR-002).
@@ -64,6 +64,7 @@ flowchart LR
     CORE --> EXP["Exports<br/>Markdown, JSON, HTML,<br/>CSV, iCalendar, ZIP"]
     CORE -->|"signed, approved texts only,<br/>if set up"| HOOK["Webhook receiver"]
     CORE -->|"approved posts and emails as drafts,<br/>if set up"| SERVICES["Buffer, Brevo"]
+    CORE -->|"reads visits of tagged links,<br/>if set up"| GA["Google Analytics"]
 ```
 
 | Entry point | Audience | Hosting |
@@ -86,7 +87,7 @@ Imports point downward only: a module may import from its own layer or a lower o
 | 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the facade of the classic pipeline; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
-| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; SQLite memory; campaigns, content versions, custom workflows and their migrations |
+| 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; the webhook and Google Analytics; SQLite memory; campaigns, content versions, custom workflows and their migrations |
 | 1 Configuration | `config`, `loaders` | Settings, reading of user files |
 | 0 Domain and security | `domain`, `models`, `security`, `parsing`, `exceptions`, `logging_config` | Artifacts, claims, evidence, scope; framing, redaction, URL safety; the exception hierarchy |
 
@@ -166,6 +167,8 @@ flowchart LR
 Each finding is a `TextNote`: a field, the exact words, and what to check. Notes are computed when a text is read, so none is ever out of date. `ReviewService` reads what a person decided: which version is approved, and which figures, properties and fields are marked as right. `FactService` and `LaunchService` change it. The activity log is written in the same transaction as the change that it describes (ADR-049).
 
 **Results.** A campaign can have imported performance files (ADR-056). Their rows are stored as they were read, one for each day, channel and text. Everything else is computed when it is asked for: which import counts for a day and channel, sums, rates, targets and comparisons. A missing number stays missing. Links, the calendar and the files for other tools are made from the newest versions in the same way and are not stored (ADR-057).
+
+A server can also be allowed to ask a service for results (ADR-074). `services/results_sources.py` has the steps that all of them share: ask, show, hold the answer, and save it when a person accepts it. A service is a class behind the protocol `ResultSource`. The first is `services/results_ga4.py`, on top of `tools/google_analytics.py` for the report and `tools/google_account.py` for the sign-in. What a website counted has a table of its own and is never added to what the channels report.
 
 **Learning from edits.** `LearningService` compares each text that an agent wrote with the version that a person approved (ADR-067). It follows the versions from one to the other, so corrections from the fact sheet and restored versions do not count as rewriting. `services/kept.py` counts words, and `services/phrases.py` finds words that a person keeps removing from the texts of a brand. `BrandService.ban_term` is the only way from there into a brand. Results are computed when they are asked for. Only the answers to suggestions are stored, as hashes.
 
@@ -332,7 +335,7 @@ Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`servi
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `backup` and `restore`, plus `run` and `batch` for the classic pipeline. Data goes to stdout and logs to stderr, so `--json` output can be piped.
 - **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key is required, and each key is its own tenant.
-- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar by week or as a list, the imported results, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Deliveries** lists what was sent to the webhook, Buffer and Brevo, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. Its look is plain CSS on one set of variables, in light and dark (ADR-069). A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
+- **Campaign app.** The brief, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar by week or as a list, the results from files and from Google Analytics, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Deliveries** lists what was sent to the webhook, Buffer and Brevo, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. Its look is plain CSS on one set of variables, in light and dark (ADR-069). A browser signs in with a key, or with the link that `campaign-forge serve` prints on your own computer (ADR-043).
 - **Preview.** The same app as files for a static host, without a server. A recorded sample campaign answers in the place of the API (`web/preview/`, ADR-068).
 - **Settings.** Each entry point builds `Settings` itself, from arguments, environment variables and `.env`. A key is read only when a model call needs it, so importing the package never fails for lack of one.
 

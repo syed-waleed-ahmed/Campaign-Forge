@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
-import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
+import { CHANNEL_METRICS, METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
 import { count, list } from "../lib/text";
 import { Value } from "./MetricsTable";
 import { Problem, State } from "./ui";
@@ -10,8 +10,13 @@ import { Problem, State } from "./ui";
 /** Targets that are met by staying under them. The server knows them too. */
 const CEILINGS: Metric[] = ["spend", "cpc", "cpa"];
 
+/** A service counted something, and says that there can be more. */
+const canBeMore = ({ known, missing }: Target) => known !== null && missing.length === 0;
+
 function stateOf(target: Target) {
-  if (target.state === "no_data") return <State mark="open">No data</State>;
+  if (target.state === "no_data") {
+    return <State mark="open">{canBeMore(target) ? "Undecided" : "No data"}</State>;
+  }
   if (target.state === "met") {
     return <State mark="done">{target.at_most ? "Within" : "Reached"}</State>;
   }
@@ -22,13 +27,25 @@ function stateOf(target: Target) {
   );
 }
 
-/** What was measured. A part of it is a lower limit, and is shown only if it decides. */
-function measuredText({ metric, measured, known, state }: Target): string | null {
+/** What was measured. What only some channels report is a lower limit too, but without the
+ * others it says little, so it is shown only if it decides. */
+function measuredText(target: Target): string | null {
+  const { metric, measured, known, state } = target;
   if (measured !== null) return metricText(metric, measured);
-  return state !== "no_data" && known !== null ? `At least ${metricText(metric, known)}` : null;
+  const shown = state !== "no_data" || canBeMore(target);
+  return shown && known !== null ? `At least ${metricText(metric, known)}` : null;
 }
 
-export function Targets({ campaign, targets }: { campaign: Campaign; targets: Target[] }) {
+export function Targets({
+  campaign,
+  targets,
+  website,
+}: {
+  campaign: Campaign;
+  targets: Target[];
+  /** Whether there are visits, or a service that can tell them. */
+  website: boolean;
+}) {
   const remove = useChangeResults(campaign.id, (metric: Metric) =>
     resultsApi.deleteTarget(campaign.id, metric),
   );
@@ -59,6 +76,7 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
                 </th>
                 <td>
                   <Value>{measuredText(target)}</Value>
+                  {canBeMore(target) && <span className="sub">Some can be missing</span>}
                   {target.missing.length > 0 && (
                     <span className="sub">
                       {METRICS[target.metric].label}{" "}
@@ -88,12 +106,12 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
         </table>
       )}
       {remove.error && <Problem title="The target was not removed" error={remove.error} />}
-      <TargetForm campaign={campaign} />
+      <TargetForm campaign={campaign} metrics={website ? METRIC_NAMES : CHANNEL_METRICS} />
     </>
   );
 }
 
-function TargetForm({ campaign }: { campaign: Campaign }) {
+function TargetForm({ campaign, metrics }: { campaign: Campaign; metrics: Metric[] }) {
   const id = useId();
   const [metric, setMetric] = useState<Metric>("clicks");
   const [value, setValue] = useState("");
@@ -121,7 +139,7 @@ function TargetForm({ campaign }: { campaign: Campaign }) {
           value={metric}
           onChange={(event) => setMetric(event.target.value as Metric)}
         >
-          {METRIC_NAMES.map((name) => (
+          {metrics.map((name) => (
             <option key={name} value={name}>
               {METRICS[name].label}
             </option>

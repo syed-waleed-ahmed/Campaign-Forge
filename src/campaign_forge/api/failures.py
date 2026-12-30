@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 
 from fastapi import FastAPI, Request, status
@@ -19,10 +20,12 @@ from ..exceptions import (
     InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
+    ResultSourceError,
     RunStateError,
     RunStoreError,
     ServiceError,
     StorageError,
+    TooManyQuestionsError,
     UnclearDatesFileError,
     UnreadableFileError,
     WorkflowValidationError,
@@ -54,6 +57,10 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "ambiguous_dates"
     if isinstance(exc, UnreadableFileError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
+    if isinstance(exc, ResultSourceError):
+        return status.HTTP_502_BAD_GATEWAY, "source_failed"
+    if isinstance(exc, TooManyQuestionsError):
+        return status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited"
     if isinstance(exc, InvalidAddressError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
     if isinstance(exc, ProviderNotAllowedError):
@@ -71,6 +78,14 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
     if isinstance(exc, StorageError):
         return status.HTTP_500_INTERNAL_SERVER_ERROR, "storage_error"
     return status.HTTP_400_BAD_REQUEST, "error"
+
+
+def _headers_for(exc: CampaignForgeError) -> dict[str, str]:
+    if isinstance(exc, CapacityError):
+        return {"Retry-After": str(_CAPACITY_RETRY_S)}
+    if isinstance(exc, TooManyQuestionsError):
+        return {"Retry-After": str(math.ceil(exc.retry_after))}
+    return {}
 
 
 def renderer(secrets: Sequence[str]) -> Render:
@@ -106,8 +121,7 @@ def add_error_handlers(app: FastAPI, render: Render) -> None:
             details = list(exc.problems)
         if isinstance(exc, UnclearDatesFileError):
             details = [exc.example]
-        headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
-        return render(ApiError(code, kind, str(exc), details=details, headers=headers))
+        return render(ApiError(code, kind, str(exc), details=details, headers=_headers_for(exc)))
 
     @app.exception_handler(RequestValidationError)
     async def _invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:

@@ -23,7 +23,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY --from=web /build/src/campaign_forge/web_dist ./src/campaign_forge/web_dist
-RUN pip install ".[api]"
+RUN pip install ".[api,google]"
 
 # Run as an unprivileged user; everything that is stored lives on the /data volume.
 RUN useradd --create-home --uid 10001 forge \

@@ -131,6 +131,25 @@ A request over the limit gets HTTP 429 and is made again after the pause that th
 
 Sources: [Buffer](https://developers.buffer.com), [Brevo](https://developers.brevo.com)
 
+## Google Analytics
+
+The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#google-analytics)). It is optional, and off until somebody sets it up. Read on 2026-12-30:
+
+| What | Limit of a standard property |
+| --- | --- |
+| Core tokens for each property | 200,000 a day and 40,000 an hour |
+| Core tokens for each project and property | 14,000 an hour |
+| Requests at the same time | 10 for each property |
+| Server errors | 10 an hour for each project and property |
+| Requests whose answer can fall under thresholds | 120 an hour |
+
+- Google writes that most requests take 10 tokens or fewer. **Get results** sends one, and one more for every further page of a long answer.
+- A user can get results 30 times an hour, and all who use the server 100 times together, so that nobody uses up the quota for the others. Over that, Google is not asked, and the page says how long to wait. The further pages of a long answer are not counted, so answers of more than 10,000 rows can still use it up.
+- After a server error the program asks at most twice more. When a quota is used up it does not ask again, and the page says so.
+- **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. The pages of the API name no price and ask for none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
+
+Source: [quotas of the Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas).
+
 ## Modes of the public demo
 
 | Mode | Provider | Key | Labeling | Limits |

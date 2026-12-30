@@ -377,4 +377,30 @@ MIGRATIONS: tuple[Migration, ...] = (
             "ALTER TABLE webhook_deliveries ADD COLUMN digest TEXT",
         ),
     ),
+    Migration(
+        10,
+        "results that a service was asked for, and what web analytics counted",
+        (
+            "ALTER TABLE performance_imports ADD COLUMN source TEXT NOT NULL DEFAULT 'file'",
+            "ALTER TABLE performance_imports ADD COLUMN limits_json TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE performance_imports ADD COLUMN names_json TEXT NOT NULL DEFAULT '[]'",
+            # Not columns of performance_rows: the two are replaced by different rules, and
+            # the queries on files stay as fast as they are.
+            """CREATE TABLE website_rows (
+                import_id TEXT NOT NULL,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                day TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                channel_key TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                visits INTEGER NOT NULL,
+                key_events REAL NOT NULL
+            )""",
+            "CREATE INDEX website_rows_by_day ON website_rows (org_id, user_id, campaign_id, day)",
+            "CREATE INDEX website_rows_by_import ON website_rows (import_id)",
+        ),
+    ),
 )

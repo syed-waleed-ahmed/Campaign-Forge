@@ -193,6 +193,12 @@ class Settings(BaseSettings):
     #: Approved emails can go to this Brevo account, always as drafts.
     brevo_api_key: SecretStr | None = None
 
+    # --- Results from Google Analytics (ADR-074) ----------------------------
+    #: The number of the property. Unset: nobody is asked.
+    ga4_property_id: str = ""
+    #: The path of the service account's JSON key. The key itself is in no setting.
+    ga4_key_file: str = ""
+
     # --- Public demo: live mode (ADR-037) -----------------------------------
     #: Offer live runs on the deployment's own Groq key (the owner's). Off by
     #: default: the owner opts in, and every cap below applies.

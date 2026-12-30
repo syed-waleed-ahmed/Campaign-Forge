@@ -81,6 +81,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
 | 070 | Approved posts go to Buffer and approved emails to Brevo, as drafts | Accepted | 2026-12-30 |
+| 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
 
 ---
 
@@ -1200,3 +1201,40 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The real account showed one thing that the documents do not say: Buffer gives a post that is not out every number with the value 0. The client leaves those out, so that a number that nobody counted never reads as zero.
   - The keys belong to the server, so all its tenants share the two accounts, as with the webhook.
   - The app does not learn what becomes of a draft. The clients can already ask for the numbers of a published post and a sent campaign, but no page uses that yet.
+
+## ADR-074 Results can come from a service, after a look at them; the first is Google Analytics
+
+- **Context.** Results came only from CSV files (ADR-056). Campaign Forge makes links whose tags name the campaign, the text and its version (ADR-057), and Google Analytics already counts who comes through them. To bring these counts back, a person had to build a report with the right columns, save it and import it, again and again. Such a report also says nothing about how sure its numbers are.
+- **Decision, for every service.**
+  - It goes the way of a file: ask, look, accept. The preview says what would be saved, what would be replaced, what is left out and why, and what limits the numbers. Nothing is asked by itself and nothing runs on a schedule.
+  - A service is a `ResultSource` with a name, a check of its settings, and one method that finds the numbers of a campaign for a period. The preview, the acceptance, the storage and the page are the same for all (`services/results_sources.py`). The next service is a second class and not a second system.
+  - **What is saved is what was seen.** The preview has a fingerprint of its numbers, and saving needs it. The answer is held for 15 minutes, so accepting does not ask again. If it is gone, the service is asked once more, and other numbers are refused with 409.
+  - **One tenant can ask 30 times an hour, and the whole server 100 times.** The quota of a service belongs to all who use the server: Google takes 120 requests an hour whose answer can fall under thresholds. A question counts when the service is asked. An answer that is held does not count, and neither do days or settings that cannot be used. A long answer or a second attempt takes more requests than one, which this does not count.
+  - A server without settings for a service shows nothing of it on the page Results. Settings has one sentence.
+- **Decision, what counts.**
+  - Visits and key events are measures of their own. What a channel counts and what a website counts are two views of the same people. So they stand side by side, in columns and in a table of their own, and no sum contains both.
+  - **An answer counts for all its days.** A file says nothing about a channel that is not in it. A service was asked for the whole period, so no row means no visit, unless a limit says that something is missing for that day. For each day, only the newest answer that covers it counts. An older one whose days are all covered is deleted when the new one is saved, or daily use would fill the list.
+  - **The same numbers are refused only while they count.** ADR-056 refuses the same rows a second time. But if a newer import took the place of some of them, the page has other numbers than the ones that come back. So they are saved, and their older copy is deleted. This holds for files too. An answer with the same visits and other limits is not the same one: what was not final before can be final now.
+  - A visit counts if its link has the name of this campaign in `utm_campaign` and a text of it in `utm_content`. All other visits with that name are counted in the preview, with the reason.
+  - **A campaign that got a new name** has links with the old one. So a person can add names, and the import keeps them for the next time. A name is asked for in the form that links have, so `(not set)` is a name and not Google's word for a link without one.
+  - **Two campaigns whose names give the same `utm_campaign`** cannot be told apart. The preview names the other one if it belongs to the same tenant, also if only one of its imports was asked for with that name. It does not look at other tenants, because that would tell one what another works on. So with API keys, every preview says that links of somebody else can be in the numbers.
+  - What limits the numbers (a sample, thresholds, the row "(other)", missing days, days that are not final) is saved with them and stays on the page as long as they count. Except for a sample, such a limit means that the real number can be higher. So the counted one can reach a goal, but it does not decide that a goal was missed, as with a channel that does not report a number (ADR-056).
+- **Decision, Google Analytics.**
+  - One report of the Data API: `date`, `sessionManualCampaignName` and `sessionManualAdContent`, with `sessions` and `keyEvents`. The names are from the documentation and not guessed. It filters by the campaign, so it takes a few tokens of the quota.
+  - `sessionKeyEventRate` is not asked for. The documentation does not say whether it is a share or a percentage, and it cannot be added up over days. The page divides key events by visits instead. That can be above 1, so it is called "Key events per visit" and not a rate.
+  - **A service account with the role Viewer**, from the optional package `google-auth`. It signs, and nothing else: the two requests go through the app's own client to two fixed hosts, with the checks of ADR-064.
+  - The settings have the number of the property and the path of the key file. The key is read when it is needed, and is in no table, answer, message or log.
+  - **Numbers are taken from a whole answer only.** A long one comes in pages. If the number of rows differs between two of them, or a link is there twice for a day, the pages do not belong together and the answer is refused. If the time zone of the property is unknown, a day ends where it ends last (UTC-12), so that no day is called final too early.
+  - The property belongs to the server and not to one user. The names of other campaigns in it are shown to the local user only.
+- **Rejected.**
+  - *The client library `google-analytics-data`.* It brings gRPC and Protocol Buffers for one request with a JSON body.
+  - *Signing in with the Google account of the person.* It needs a registered app with a secret, a page that Google sends people back to, and a stored token that opens everything the person can see in Analytics.
+  - *Adding visits to clicks, or taking key events as conversions.* The sum would count people twice.
+  - *Asking every night.* The program would act without a person, and a wrong setting would be noticed late.
+- **Consequences.**
+  - **It was tested against a stand-in for Google** that filters, sorts and pages as the documentation describes, and not yet with a real property. Names, limits and messages are from the documentation as read on 2026-12-30.
+  - Everyone with an API key can ask for the visits of any campaign name in the property. The documentation says to set it up only if all of them may.
+  - Google gets the period and the names in `utm_campaign`.
+  - `google-auth` brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules`. It is an extra (`[google]`), in the Docker image, and in the audit of dependencies.
+  - Migration 10 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
+  - The comparison of two texts by key events treats every visit as having one or none. The page says so, and compares nothing if there are more key events than visits.

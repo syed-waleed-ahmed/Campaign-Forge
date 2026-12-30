@@ -48,6 +48,7 @@ from ..storage import (
 )
 from ..storage.run_links import RunLinks
 from ..tools.fetch import PageReader, SafeFetcher
+from ..tools.google_analytics import GoogleAnalytics
 from .assistant import AssistantService
 from .audiences import AudienceService
 from .brand_check import BrandChecker
@@ -67,6 +68,8 @@ from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
 from .results import ResultsService
+from .results_ga4 import GoogleAnalyticsSource
+from .results_sources import ResultSources
 from .reviews import ReviewService
 from .run_views import RunViews
 from .runs import RunService
@@ -131,6 +134,7 @@ class Platform:
         background: bool = True,
         pages: PageReader | None = None,
         clients: Clients | None = None,
+        google_analytics: GoogleAnalytics | None = None,
     ) -> None:
         self.settings = settings
         self.engine = engine or build_engine(settings)
@@ -163,7 +167,20 @@ class Platform:
         self.launch = LaunchService(
             self.campaigns, store, self.reviews, on_approval=self.webhooks.approved
         )
-        self.results = ResultsService(PerformanceStore(self._database), store)
+        performance = PerformanceStore(self._database)
+        self.results = ResultsService(performance, store)
+        ga4 = (
+            GoogleAnalyticsSource(google_analytics, self.results)
+            if google_analytics
+            else GoogleAnalyticsSource.configured(settings, self.results)
+        )
+        self.result_sources = ResultSources(
+            [ga4] if ga4 else [],
+            performance,
+            store,
+            self.results,
+            shared=bool(settings.api_key_values),
+        )
         self.publishing = PublishingService(self.campaigns, self.results)
         self.connectors = ConnectorService(
             self._deliveries,

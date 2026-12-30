@@ -32,7 +32,9 @@ from campaign_forge.orchestration.templates import default_registry
 from campaign_forge.providers import FakeProvider, ProviderRouter
 from campaign_forge.security.untrusted import strip_invisible
 from campaign_forge.services import Platform
+from campaign_forge.tools.google_analytics import GoogleAnalytics
 from campaign_forge.ui.views import EXAMPLE_BRIEF
+from tests.fake_google import PROPERTY, FakeGoogle, account
 
 KEY, OTHER_KEY = "key-alpha-0123456789", "key-beta-0123456789"
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["instagram", "email"]}
@@ -59,7 +61,12 @@ def platform(tmp_path: Path, model: FakeProvider) -> Iterator[Platform]:
         api_run_limit=1_000,
     )
     router = ProviderRouter(settings, providers={"fake": model})
-    built = Platform(settings, engine=WorkflowEngine(default_registry(), router))
+    google = FakeGoogle([("2026-01-05", "summer", "email-1-v1", 5, 1)])
+    built = Platform(
+        settings,
+        engine=WorkflowEngine(default_registry(), router),
+        google_analytics=GoogleAnalytics(PROPERTY, account, transport=google.transport),
+    )
     yield built
     built.close()
 
@@ -363,6 +370,8 @@ BODIES: dict[str, dict[str, Any]] = {
     "ReplaceRequest": {"revision": 1, "content_id": "itm-1", "base_version": 1},
     "RestoreRequest": {"base_version": 1},
     "RunRequest": {"brief": BRIEF},
+    "SourceImport": {"first_day": "2026-01-01", "last_day": "2026-01-31", "fingerprint": "x"},
+    "SourceQuestion": {"first_day": "2026-01-01", "last_day": "2026-01-31"},
     "StatusRequest": {"status": "active", "revision": 1},
     "SuggestionAnswer": {"term": "quick", "decision": "reject"},
     "TargetRequest": {"value": 1},
@@ -392,6 +401,9 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
     fact = _made(_send(client, "POST", f"{url}/facts", BODIES["FactCreate"]))
     file = {"content": FILE, "headers": {"Content-Type": "text/csv"}}
     _made(client.post(f"{V2}{url}/results/imports", params={"name": "a.csv"}, **file))
+    google, days = f"{url}/results/sources/ga4", BODIES["SourceQuestion"]
+    seen = _made(_send(client, "POST", f"{google}/preview", days))["fingerprint"]
+    _made(_send(client, "POST", f"{google}/imports", {**days, "fingerprint": seen}))
     results = _made(_send(client, "GET", f"{url}/results"))
     draft = _made(_send(client, "POST", "/brands/drafts", {"url": "https://nordlys.test"}))
     assert platform.runs.wait(30)
@@ -409,6 +421,7 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
         "import_id": results["imports"][0]["id"],
         "number": "1",
         "metric": "clicks",
+        "source": "ga4",
         "file": "calendar.ics",
     }
 

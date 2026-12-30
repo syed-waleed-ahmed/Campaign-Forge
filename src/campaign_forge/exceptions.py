@@ -278,6 +278,32 @@ class UnclearDatesFileError(UnreadableFileError):
         self.example = example
 
 
+class ResultSourceError(CampaignForgeError):
+    """Raised when a service that was asked for results gives none. Nothing was saved.
+
+    Attributes:
+        message: Why, and what to do.
+        said: The words of the service. They are for the person who asked, so no log gets them.
+    """
+
+    def __init__(self, message: str, *, said: str = "") -> None:
+        self.message = message
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
+
+
+class TooManyQuestionsError(CampaignForgeError):
+    """Raised when a service was asked for results too often. It was not asked again.
+
+    Attributes:
+        retry_after: The seconds until it may be asked again.
+    """
+
+    def __init__(self, message: str, retry_after: float) -> None:
+        self.retry_after = retry_after
+        super().__init__(message)
+
+
 class InvalidAddressError(CampaignForgeError):
     """Raised when the address of a landing page is not one that people can open."""
 

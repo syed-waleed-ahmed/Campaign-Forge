@@ -53,7 +53,9 @@ def _settings(tmp_path: Path, **overrides: Any) -> Settings:
 
 @pytest.fixture
 def platform(tmp_path: Path) -> Iterator[Platform]:
-    built = Platform(_settings(tmp_path))
+    # Google Analytics is set up without its key file: whoever gets as far as asking it is told
+    # so with 400, and nobody is asked.
+    built = Platform(_settings(tmp_path, ga4_property_id="1", ga4_key_file="no-such-key.json"))
     yield built
     built.close()
 
@@ -313,6 +315,7 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
 def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) -> None:
     campaign = _generated(client, platform)
     email = _email_url(campaign).rsplit("/", 1)[1]
+    days = {"first_day": "2026-01-01", "last_day": "2026-01-31"}
     bodies: dict[str, dict[str, Any]] = {
         "PATCH /api/v2/campaigns/{campaign_id}": {"revision": 1, "name": "Mine"},
         "POST /api/v2/campaigns/{campaign_id}/generate": {"revision": 1},
@@ -335,6 +338,11 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "base_version": 1
         },
         "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 0.02},
+        "POST /api/v2/campaigns/{campaign_id}/results/sources/{source}/preview": days,
+        "POST /api/v2/campaigns/{campaign_id}/results/sources/{source}/imports": {
+            **days,
+            "fingerprint": "x",
+        },
         "PUT /api/v2/campaigns/{campaign_id}/landing-page": {"url": "https://example.com"},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/refine": {
             "base_version": 1,
@@ -372,7 +380,7 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     sheet = client.post(f"{url}/facts", json=FACT, headers=A).json()
     accepted = client.post(f"{url}/content/{email}/accepted", json={"quote": "9 EUR"}, headers=A)
     ids = {"fact_id": sheet["facts"][0]["id"], "accepted_id": accepted.json()["accepted"][0]["id"]}
-    ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv"}
+    ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv", "source": "ga4"}
     campaign = client.get(url, headers=A).json()
     checked = 0
     for method, path in _operations(client):

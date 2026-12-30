@@ -15,7 +15,6 @@ from typing import Any
 
 from ..agents.fields import content_text
 from ..agents.parts import part_name
-from ..agents.schemas import ChannelMetrics
 from ..domain.assistant import (
     AssistantTurn,
     CampaignQuestion,
@@ -23,11 +22,11 @@ from ..domain.assistant import (
     StoredProposal,
     TurnState,
 )
-from ..domain.performance import MEASURES, METRICS, Metric
+from ..domain.performance import MEASURES, METRICS, SITE_MEASURES, Limit, Metric
 from ..security.untrusted import neutralise_markers
 from .campaigns import CampaignView, Content, Deliverable
 from .facts import FactLine
-from .results import Results, TargetResult
+from .results import CampaignMetrics, Results, TargetResult
 from .reviews import published
 
 #: The question and all blocks together. The rules of the agent come on top.
@@ -75,6 +74,19 @@ _METRIC_NAMES: Mapping[Metric, str] = {
     "cpc": "cost per click",
     "cpa": "cost per conversion",
     "roas": "return on ad spend",
+    "visits": "visits",
+    "key_events": "key events",
+    "key_events_per_visit": "key events per visit",
+}
+#: What only web analytics says.
+_ON_THE_WEBSITE: frozenset[Metric] = frozenset({*SITE_MEASURES, "key_events_per_visit"})
+#: What the page Results says about the numbers of a service.
+_LIMITS: Mapping[str, str] = {
+    "sampled": "They are an estimate from a part of the data.",
+    "withheld": "Small numbers were held back, so they can be too low.",
+    "other_row": "Rare links were counted together, so they can be too low.",
+    "cut": "Nothing from before {day} is in them.",
+    "unfinished": "From {day} on it was still counting, so they can be too low.",
 }
 
 _NUMBER_RE = re.compile("([$\u20ac\u00a3]\\s?)?(\\d+(?:[.,]\\d+)*)(\\s?(?:%|[$\u20ac\u00a3]))?")
@@ -240,23 +252,38 @@ def _results(question: str, results: Results) -> str:
         there_is_none = "There are no results yet: nothing has been imported on the page Results."
         return "\n".join([there_is_none, *targets])
     days = sorted(day.metrics.name for day in results.days)
+    asked = [entry for entry in results.imports if entry.source != "file"]
     lines = [
-        f"From the imported files, {days[0]} to {days[-1]}. Money is in the currency "
-        "of the files. Numbers of single days and texts are on the page Results, not here."
+        f"From the imported {'files and services' if asked else 'files'}, {days[0]} to "
+        f"{days[-1]}. Money is in the currency of the files. Numbers of single days and texts "
+        "are on the page Results, not here."
     ]
+    if asked:
+        names = " and ".join(dict.fromkeys(_one_line(entry.name) for entry in asked))
+        lines.append(
+            f"Visits and key events are what {names} counted on the website. They are not part "
+            "of the clicks and conversions that the channels report."
+        )
+        said = [_limit(limit) for source in results.limits for limit in source.limits]
+        lines += [" ".join(["About the visits and key events:", *said])] if said else []
     if skipped := sum(file.skipped for file in results.imports):
         lines.append(f"Rows of the files that could not be read and are not counted: {skipped}.")
-    if any(day.channels < len(results.channels) for day in results.days):
+    if any(day.channels < results.reporting for day in results.days):
         lines.append("Not every channel has numbers for every day.")
-    lines += [_measured(results.total), *targets, "Channels:"]
-    asked = _words(question)
-    channels = sorted(results.channels, key=lambda channel: not asked & _words(channel.name))
-    return "\n".join([*lines, *(f"- {_measured(channel)}" for channel in channels)])
+    metrics = [m for m in METRICS if asked or m not in _ON_THE_WEBSITE]
+    lines += [_measured(results.total, metrics), *targets, "Channels:"]
+    words = _words(question)
+    channels = sorted(results.channels, key=lambda channel: not words & _words(channel.name))
+    return "\n".join([*lines, *(f"- {_measured(channel, metrics)}" for channel in channels)])
 
 
-def _measured(row: ChannelMetrics) -> str:
+def _limit(limit: Limit) -> str:
+    return _LIMITS[limit.kind].format(day=limit.day or "some day")
+
+
+def _measured(row: CampaignMetrics, metrics: Sequence[Metric]) -> str:
     known, unknown = [], []
-    for metric in METRICS:
+    for metric in metrics:
         value = getattr(row, metric)
         name = _METRIC_NAMES[metric]
         if value is None:
@@ -275,7 +302,8 @@ def _target(result: TargetResult) -> str:
         parts.append(f"measured {_amount(result.metric, result.measured)}")
     elif result.known is not None:
         without = ", ".join(_one_line(name) for name in result.missing)
-        parts.append(f"at least {_amount(result.metric, result.known)} (unknown for {without})")
+        why = f"unknown for {without}" if without else "there can be more"
+        parts.append(f"at least {_amount(result.metric, result.known)} ({why})")
     said = {"met": "met", "not_met": "not met", "no_data": "unknown whether it is met"}
     return f"{_METRIC_NAMES[result.metric]}: {', '.join(parts)}, {said[result.state]}"
 
@@ -284,7 +312,7 @@ def _amount(metric: Metric, value: float) -> str:
     """A number as the page Results writes it."""
     if metric in ("ctr", "cvr"):
         return f"{_plain(value * 100)}%"
-    if metric in MEASURES and metric not in ("spend", "revenue"):
+    if metric in (*MEASURES, *SITE_MEASURES) and metric not in ("spend", "revenue"):
         return _plain(value)
     # A click for less than a cent is not free.
     return f"{value:,.4f}" if 0 < value < 0.1 else f"{value:,.2f}"

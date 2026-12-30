@@ -232,6 +232,16 @@ class CampaignStore:
         ]
         return CampaignPage(result, end)
 
+    def names(self, scope: Scope) -> dict[str, str]:
+        """The name of every campaign by its id, the oldest first. Archived ones too."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT id, name FROM campaigns WHERE org_id = ? AND user_id = ? "
+                "ORDER BY created_at, id",
+                _owner(scope),
+            ).fetchall()
+        return {row["id"]: row["name"] for row in rows}
+
     def brand_uses(self, scope: Scope) -> dict[str, int]:
         """How many campaigns use each brand, by its key. Archived ones count too."""
         with self._database.read() as conn:

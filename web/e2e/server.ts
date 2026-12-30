@@ -10,6 +10,9 @@ const SOURCE = resolve(import.meta.dirname, "../../src");
 export const KEY = "browser-test-key-0123456789";
 export const WEBHOOK_KEY = "the secret of the browser tests!";
 
+/** day, utm_campaign, utm_content, sessions, key events */
+export type Visit = [string, string, string, number, number];
+
 /** A server of its own for every test, which the test can stop and start again. */
 export class Server {
   readonly url: string;
@@ -21,6 +24,7 @@ export class Server {
     private readonly webhook: string | null,
     /** The port of the Buffer and the Brevo of this test. 0: it has none. */
     readonly services = 0,
+    private readonly visits: Visit[] | null = null,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
@@ -30,7 +34,14 @@ export class Server {
     const child = spawn(
       process.env["CF_PYTHON"] ?? "python",
       [join(import.meta.dirname, "server.py"), ...settings],
-      { stdio: "inherit", env: { ...process.env, PYTHONPATH: SOURCE } },
+      {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          PYTHONPATH: SOURCE,
+          ...(this.visits && { E2E_VISITS: JSON.stringify(this.visits) }),
+        },
+      },
     );
     this.process = child;
     for (let attempt = 0; attempt < 300; attempt++) {
@@ -85,6 +96,7 @@ interface Fixtures {
   server: Server;
   webhook: string | null;
   services: boolean;
+  visits: { all: Visit[] } | null;
   blocked: string[];
 }
 
@@ -93,6 +105,8 @@ export const test = base.extend<Fixtures>({
   webhook: [null, { option: true }],
   /** Whether it has a Buffer and a Brevo, and a campaign for them. */
   services: [false, { option: true }],
+  /** What the stand-in for Google Analytics has counted. Without it, no such service is set up. */
+  visits: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -105,8 +119,9 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-  server: async ({ webhook, services }, provide) => {
-    const server = new Server(await freePort(), webhook, services ? await freePort() : 0);
+  server: async ({ webhook, services, visits }, provide) => {
+    const port = services ? await freePort() : 0;
+    const server = new Server(await freePort(), webhook, port, visits?.all);
     try {
       await server.start();
       await provide(server);
