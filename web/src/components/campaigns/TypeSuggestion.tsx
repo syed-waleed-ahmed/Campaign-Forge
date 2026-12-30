@@ -34,27 +34,22 @@ export function TypeSuggestion({
   const ask = useMutation({ mutationFn: suggestType });
   // The offline demo does not read the brief, so it has nothing to say about it.
   if (!session.data || session.data.simulated) return null;
-  const asked = ask.variables !== undefined;
   // What was said about an earlier brief is no advice about this one.
-  const current = asked && JSON.stringify(ask.variables) === JSON.stringify(brief);
+  const current = JSON.stringify(ask.variables) === JSON.stringify(brief);
+  const old = ask.variables !== undefined && !ask.isPending && !current;
   const again = () => ask.mutate(brief);
   return (
     <div className="type-suggestion">
       <div className="actions">
         <button type="button" disabled={ask.isPending || !complete} onClick={again}>
-          Suggest a type
+          {ask.isPending ? "Reading the brief..." : "Suggest a type"}
         </button>
-        {!ask.isPending && (
-          <span className="hint">
-            {!complete
-              ? "A model can suggest one when the brief below is complete."
-              : asked && !current
-                ? "The brief has changed since the last suggestion. One model call."
-                : "A model reads the brief. One model call."}
-          </span>
-        )}
-        <span className="hint" role="status">
-          {ask.isPending && "The model is reading the brief..."}
+        <span className="hint">
+          {!complete
+            ? "A model can suggest one when the brief is complete."
+            : old
+              ? "The brief has changed since the last suggestion. A new one is one call."
+              : "A model reads the brief, with one call."}
         </span>
       </div>
       {current && ask.error && (
@@ -100,24 +95,19 @@ function Answer({
   const left = leave_out.map((step) => step.id);
   const same = choice.workflow === type.id;
   const used = same && left.every((step) => choice.skip_steps.includes(step));
-  const texts = type.deliverables.filter((text) => !left.includes(text.name));
+  const use = () => {
+    // What was left out of the same type by hand stays out.
+    const skip_steps = same ? [...new Set([...choice.skip_steps, ...left])] : left;
+    onUse({ workflow: type.id, skip_steps });
+    // This button is gone then, and the field says what is chosen now.
+    document.getElementById("type")?.focus();
+  };
   return (
     <Notice
       title={`Suggested: ${type.name}`}
       actions={
-        used ? (
-          <span className="hint">This is the type you have.</span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              // What was left out of the same type by hand stays out.
-              const skip_steps = same ? [...new Set([...choice.skip_steps, ...left])] : left;
-              onUse({ workflow: type.id, skip_steps });
-              // This button is gone then, and the field says what is chosen now.
-              document.getElementById("type")?.focus();
-            }}
-          >
+        !used && (
+          <button type="button" onClick={use}>
             Use this
           </button>
         )
@@ -125,11 +115,13 @@ function Answer({
     >
       {/* A model wrote it, so it is shown as text and never as markup. */}
       <p>{reason || "The model gave no reason."}</p>
-      <p className="hint">
-        Writes: {list(texts.map((text) => text.title.toLowerCase()))}.
-        {leave_out.length > 0 &&
-          ` Leaves out: ${list(leave_out.map((step) => step.name.toLowerCase()))}. You can change that in the plan.`}
-      </p>
+      {leave_out.length > 0 && (
+        <p>
+          Without these steps: {list(leave_out.map((step) => step.name))}. You can change that in
+          the plan.
+        </p>
+      )}
+      {used && <p>This is the type that you have chosen.</p>}
     </Notice>
   );
 }

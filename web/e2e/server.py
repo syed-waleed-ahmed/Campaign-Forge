@@ -4,11 +4,15 @@
 texts to the address ``WEBHOOK``, if there is one. While a file ``hold``
 exists there, every answer of the demo waits, so that a test can look at a run that is
 going on.
+
+With ``E2E_PLANNER``, an answer of the planner, the demo passes for a real provider, because the
+app offers no suggestion from the demo. It still runs on this computer only.
 """
 
 from __future__ import annotations
 
 import base64
+import os
 import sys
 import time
 from pathlib import Path
@@ -34,13 +38,19 @@ WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"the secret of the browser tests!"
 def main(port: int, folder: Path, webhook: str | None = None) -> None:
     hold = folder / "hold"
 
+    planned = os.environ.get("E2E_PLANNER")
+    provider = "groq" if planned else "fake"
+
     def respond(request: CompletionRequest) -> str:
         while hold.exists():
             time.sleep(0.05)
+        if planned and request.metadata.get("agent") == "planner":
+            return planned
         return offline_responder(request)
 
     settings = isolated_settings(
-        provider="fake",
+        provider=provider,
+        groq_api_key="not-a-key" if planned else None,
         memory_db=folder / "memory.db",
         runs_dir=folder / "runs",
         api_keys=KEY,
@@ -51,7 +61,7 @@ def main(port: int, folder: Path, webhook: str | None = None) -> None:
         webhook_private_hosts="127.0.0.1",
     )
     router = ProviderRouter(settings)
-    router.add_provider("fake", FakeProvider(respond))
+    router.add_provider(provider, FakeProvider(respond, name=provider))
     engine = WorkflowEngine(
         default_registry(),
         router,

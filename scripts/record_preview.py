@@ -47,7 +47,7 @@ API = "/api/v2"
 KEY = "preview-recording-key"
 
 #: Not in the preview: they are about a server and who is signed in, or what a model makes of a
-#: website.
+#: website or a brief.
 LEFT_OUT = {
     "/session",
     "/sessions",

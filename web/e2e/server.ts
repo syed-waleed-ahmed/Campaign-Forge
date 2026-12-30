@@ -19,6 +19,7 @@ export class Server {
   constructor(
     private readonly port: number,
     private readonly webhook: string | null,
+    private readonly planner: object | null,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
@@ -28,7 +29,14 @@ export class Server {
     const child = spawn(
       process.env["CF_PYTHON"] ?? "python",
       [join(import.meta.dirname, "server.py"), ...settings],
-      { stdio: "inherit", env: { ...process.env, PYTHONPATH: SOURCE } },
+      {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          PYTHONPATH: SOURCE,
+          E2E_PLANNER: this.planner ? JSON.stringify(this.planner) : "",
+        },
+      },
     );
     this.process = child;
     for (let attempt = 0; attempt < 300; attempt++) {
@@ -79,9 +87,18 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{ server: Server; webhook: string | null; blocked: string[] }>({
+interface Fixtures {
+  server: Server;
+  webhook: string | null;
+  planner: object | null;
+  blocked: string[];
+}
+
+export const test = base.extend<Fixtures>({
   /** Where the server sends approved texts. */
   webhook: [null, { option: true }],
+  /** What the planner answers. The demo then passes for a real provider. */
+  planner: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -94,8 +111,8 @@ export const test = base.extend<{ server: Server; webhook: string | null; blocke
     },
     { auto: true },
   ],
-  server: async ({ webhook }, provide) => {
-    const server = new Server(await freePort(), webhook);
+  server: async ({ webhook, planner }, provide) => {
+    const server = new Server(await freePort(), webhook, planner);
     try {
       await server.start();
       await provide(server);
