@@ -6,9 +6,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign } from "../api/client";
 import type {
   Calendar,
+  Import,
   Links,
-  Metrics,
   Preview,
+  ResultMetrics,
   Results,
   Target,
   TextComparison,
@@ -46,7 +47,7 @@ const CAMPAIGN: Campaign = {
   updated_at: NOW,
   archived_at: null,
 };
-const metrics = (name: string, values: Partial<Metrics> = {}): Metrics => ({
+const metrics = (name: string, values: Partial<ResultMetrics> = {}): ResultMetrics => ({
   name,
   impressions: null,
   clicks: null,
@@ -58,6 +59,9 @@ const metrics = (name: string, values: Partial<Metrics> = {}): Metrics => ({
   cpc: null,
   cpa: null,
   roas: null,
+  visits: null,
+  key_events: null,
+  key_events_per_visit: null,
   ...values,
 });
 const EMPTY: Results = {
@@ -70,8 +74,9 @@ const EMPTY: Results = {
   unknown_rows: 0,
   targets: [],
   tests: [],
+  limits: [],
 };
-const IMPORT = {
+const IMPORT: Import = {
   id: "imp-1",
   campaign_id: "cmp-1",
   number: 1,
@@ -79,6 +84,9 @@ const IMPORT = {
   rows: 3,
   counted: 2,
   skipped: 1,
+  source: "file",
+  limits: [],
+  link_names: [],
   first_day: "2026-12-31",
   last_day: "2027-01-02",
   created_at: NOW,
@@ -143,6 +151,7 @@ beforeEach(() => {
     "GET /campaigns/cmp-1": [200, CAMPAIGN],
     "GET /campaigns/cmp-1/results": [200, EMPTY],
     "GET /campaigns/cmp-1/links": [200, LINKS],
+    "GET /results/sources": [200, []],
   };
   vi.stubGlobal(
     "fetch",
@@ -171,6 +180,11 @@ it("says that there is no data and what to import", async () => {
   open("results");
   expect(await screen.findByRole("heading", { name: "No results yet" })).toBeTruthy();
   expect(screen.getByText(/one row for each day and channel/)).toBeTruthy();
+  const example = [...document.querySelectorAll(".example > span")].map((row) => row.textContent);
+  expect(example).toEqual([
+    "Day,Channel,utm_content,Impressions,Clicks,Spend",
+    "2026-12-29,Facebook,ads-1-v1,1200,31,14.50",
+  ]);
   expect(screen.queryByRole("heading", { name: "By text" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Size of a test" })).toBeNull();
 });

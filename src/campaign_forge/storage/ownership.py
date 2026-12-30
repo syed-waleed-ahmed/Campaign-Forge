@@ -23,6 +23,7 @@ CAMPAIGN_TABLES: tuple[str, ...] = (
     "activity",
     "brand_checks",
     "performance_rows",
+    "website_rows",
     "performance_imports",
     "campaign_measurement",
     "webhook_deliveries",

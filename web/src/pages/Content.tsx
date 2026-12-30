@@ -10,6 +10,7 @@ import { focusOn } from "../components/editor/form";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { Notes } from "../components/Notes";
 import { Refine } from "../components/refine/Refine";
+import { Sending, SendingState } from "../components/sending/Sending";
 import { SendToWebhook } from "../components/SendToWebhook";
 import { TextCheck } from "../components/TextCheck";
 import { TextReview } from "../components/TextReview";
@@ -146,7 +147,8 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   }
 
   return (
-    <>
+    // Only the version that is on the page can be sent from it, and not with changes in it.
+    <Sending campaign={campaign} text={draft === null && !reading ? item : null}>
       <div className="heading">
         <div className="titleline">
           <Back to={`/campaigns/${campaign.id}/content`}>All texts</Back>
@@ -219,6 +221,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             ) : (
               <Notes notes={content.data.notes} label={label} />
             ))}
+          {compared === null && !reading && <SendingState item={item} />}
           {compared === null && content.data && content.data.review !== null && (
             <SendToWebhook
               campaign={campaign.id}
@@ -242,7 +245,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
       <LeaveGuard active={draft !== null}>
         {`Your changes to the ${item.title.toLowerCase()} are not saved.`}
       </LeaveGuard>
-    </>
+    </Sending>
   );
 }
 

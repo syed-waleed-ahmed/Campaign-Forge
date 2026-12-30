@@ -24,6 +24,7 @@ from campaign_forge.domain import Artifact, ProducedBy, Scope
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.services import Platform
 from campaign_forge.storage import Output
+from campaign_forge.tools.google_analytics import GoogleAnalytics
 
 ME = Scope.local()
 OTHER = Scope(org_id="local", user_id="someone-else")
@@ -83,14 +84,18 @@ EMAILS = {
 }
 
 
-def platform(tmp_path: Path) -> Platform:
+def platform(
+    tmp_path: Path, *, google_analytics: GoogleAnalytics | None = None, **settings: Any
+) -> Platform:
     return Platform(
         Settings(  # type: ignore[call-arg]
             _env_file=None,
             provider="fake",
             memory_db=tmp_path / "memory.db",
             runs_dir=tmp_path / "runs",
-        )
+            **settings,
+        ),
+        google_analytics=google_analytics,
     )
 
 

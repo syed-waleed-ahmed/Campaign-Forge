@@ -238,6 +238,22 @@ class ToolError(CampaignForgeError):
     """Raised when a research tool cannot return evidence (network, policy, limits)."""
 
 
+class ServiceError(CampaignForgeError):
+    """Raised when a service that gets a post or an email did not do what it was asked.
+
+    Attributes:
+        message: What happened, and what a person can do.
+        http_status: The status of its answer, if there was one.
+        said: The words of the service. They may quote what was sent, so no log gets them.
+    """
+
+    def __init__(self, message: str, *, http_status: int | None = None, said: str = "") -> None:
+        self.message = message
+        self.http_status = http_status
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
+
+
 class StorageError(CampaignForgeError):
     """Raised when the campaign database cannot be used (locked, full, damaged, or written
     by a newer version), or when upgrading it failed. A failed upgrade changes nothing."""
@@ -261,6 +277,32 @@ class UnclearDatesFileError(UnreadableFileError):
     def __init__(self, message: str, *, example: str) -> None:
         super().__init__(message)
         self.example = example
+
+
+class ResultSourceError(CampaignForgeError):
+    """Raised when a service that was asked for results gives none. Nothing was saved.
+
+    Attributes:
+        message: Why, and what to do.
+        said: The words of the service. They are for the person who asked, so no log gets them.
+    """
+
+    def __init__(self, message: str, *, said: str = "") -> None:
+        self.message = message
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
+
+
+class TooManyQuestionsError(CampaignForgeError):
+    """Raised when a service was asked for results too often. It was not asked again.
+
+    Attributes:
+        retry_after: The seconds until it may be asked again.
+    """
+
+    def __init__(self, message: str, retry_after: float) -> None:
+        self.retry_after = retry_after
+        super().__init__(message)
 
 
 class InvalidAddressError(CampaignForgeError):

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { type Activity, useActivity } from "../api/activity";
 import type { Campaign } from "../api/client";
+import { NAMES, type Service } from "../api/connectors";
 import type { CampaignStatus } from "../api/launch";
 import { STATUSES } from "../components/CampaignStatus";
 import { Loading, Problem } from "../components/ui";
@@ -115,17 +116,41 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
     case "import_deleted":
       return `Import deleted: ${entry.note}`;
     case "text_delivered":
-      return <>Delivered to the webhook: {text}</>;
     case "delivery_failed":
-      return <>Not delivered to the webhook: {text}</>;
+    case "delivery_unknown":
+      return (
+        <>
+          {delivered(entry)}: {text}
+        </>
+      );
   }
 }
+
+/** Where a text went, or a post or an email of it. */
+function delivered({ kind, destination, status, part }: Activity): string {
+  if (destination === null) {
+    return `${kind === "text_delivered" ? "Delivered" : "Not delivered"} to the webhook`;
+  }
+  const name = NAMES[destination as Service];
+  const what = `${destination === "buffer" ? "Post" : "Email"} ${part ?? "?"}`;
+  if (kind === "delivery_failed") return `${what} was not sent to ${name}`;
+  if (kind === "delivery_unknown") return `${what} may have reached ${name}`;
+  return `${what} is ${status === "scheduled" ? "scheduled" : "a draft"} in ${name}`;
+}
+
+/** What the program writes itself. */
+const OURS: Activity["kind"][] = [
+  "text_corrected",
+  "text_delivered",
+  "delivery_failed",
+  "delivery_unknown",
+];
 
 /** The words of a person, or what the program says about its correction or a delivery. The note
  * of an import is the name of its file, which its line has already. */
 function Note({ entry: { kind, note } }: { entry: Activity }) {
   if (!note || kind === "results_imported" || kind === "import_deleted") return null;
-  const ours = kind === "text_corrected" || kind === "delivery_failed";
+  const ours = OURS.includes(kind);
   return ours ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
 }
 

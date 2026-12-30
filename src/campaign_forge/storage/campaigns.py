@@ -127,6 +127,7 @@ class CampaignStore:
         brief: BriefDraft,
         brand_id: str | None = None,
         audience: AudienceUse | None = None,
+        skip_steps: Sequence[str] = (),
     ) -> Campaign:
         campaign_id = _new_campaign_id()
         with self._database.write() as conn:
@@ -136,7 +137,7 @@ class CampaignStore:
             conn.execute(
                 "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
                 "skip_steps_json, brand_id, audience_id, audience_revision, revision, created_at, "
-                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, 1, ?, ?)",
+                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
                 (
                     campaign_id,
                     *_owner(scope),
@@ -144,6 +145,7 @@ class CampaignStore:
                     workflow,
                     CampaignStatus.DRAFT.value,
                     self._json(brief),
+                    json.dumps(list(skip_steps)),
                     brand_id,
                     audience.id if audience else None,
                     audience.revision if audience else None,
@@ -231,6 +233,16 @@ class CampaignStore:
             for c in campaigns
         ]
         return CampaignPage(result, end)
+
+    def names(self, scope: Scope) -> dict[str, str]:
+        """The name of every campaign by its id, the oldest first. Archived ones too."""
+        with self._database.read() as conn:
+            rows = conn.execute(
+                "SELECT id, name FROM campaigns WHERE org_id = ? AND user_id = ? "
+                "ORDER BY created_at, id",
+                _owner(scope),
+            ).fetchall()
+        return {row["id"]: row["name"] for row in rows}
 
     def brand_uses(self, scope: Scope) -> dict[str, int]:
         """How many campaigns use each brand, by its key. Archived ones count too."""

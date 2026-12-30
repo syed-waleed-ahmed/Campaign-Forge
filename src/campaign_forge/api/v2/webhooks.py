@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 
-from ...domain.delivery import Delivery, DeliveryStatus
+from ...domain.delivery import Delivery, DeliveryMode, DeliveryStatus, Destination
 from ...domain.scope import Scope
 from ...services import Platform
 
@@ -45,6 +45,13 @@ class DeliveryInfo(BaseModel):
     sent_by: str | None = Field(description="The member who sent it.")
     last_attempt_at: datetime | None
     next_attempt_at: datetime | None = Field(description="Only while it is waiting.")
+    destination: Destination
+    part: int | None = Field(description="The post or the email of the text. Empty: all of it.")
+    target_name: str = Field(description="The channel in Buffer, or the sender in Brevo.")
+    mode: DeliveryMode | None = Field(description="What is made there. Empty for the webhook.")
+    due_at: datetime | None = Field(description="When Buffer publishes a scheduled post.")
+    remote_id: str | None = Field(description="The id of what was made there.")
+    remote_url: str | None = Field(description="Its address, if the service gave one.")
 
 
 class DeliveryList(BaseModel):
@@ -52,8 +59,8 @@ class DeliveryList(BaseModel):
     next_before: str | None = Field(description="`before` for the next page. Empty on the last.")
 
 
-def _info(delivery: Delivery) -> DeliveryInfo:
-    fields = delivery.model_dump(exclude={"item_id", "queued_at"})
+def delivery_info(delivery: Delivery) -> DeliveryInfo:
+    fields = delivery.model_dump(exclude={"item_id", "queued_at", "target", "digest"})
     return DeliveryInfo(content_id=delivery.item_id, **fields)
 
 
@@ -82,7 +89,7 @@ def add_webhook_routes(router: APIRouter, platform: Platform, caller: Callable[.
         409 if this version is not approved, or if the server has no webhook. A version that
         is still waiting is not queued twice.
         """
-        return _info(webhooks.send(scope, campaign_id, content_id, body.version))
+        return delivery_info(webhooks.send(scope, campaign_id, content_id, body.version))
 
     @router.get("/webhook/deliveries", response_model=DeliveryList, tags=["webhook"])
     def list_deliveries(
@@ -92,11 +99,12 @@ def add_webhook_routes(router: APIRouter, platform: Platform, caller: Callable[.
         content_id: str | None = None,
         scope: Scope = Depends(caller),
     ) -> DeliveryList:
-        """What was sent and what is waiting, newest first. The last 1,000 are kept."""
+        """What was sent to the webhook and what is waiting, newest first. The last 1,000 are
+        kept. `GET /deliveries` has also what went to Buffer and Brevo."""
         found, following = webhooks.page(
             scope, limit=limit, before=before, campaign_id=campaign_id, item_id=content_id
         )
-        return DeliveryList(items=[_info(delivery) for delivery in found], next_before=following)
+        return DeliveryList(items=[delivery_info(d) for d in found], next_before=following)
 
     @router.post(
         "/webhook/deliveries/{delivery_id}/repeat",
@@ -108,6 +116,6 @@ def add_webhook_routes(router: APIRouter, platform: Platform, caller: Callable[.
         """Send it again, if the version is still approved.
 
         A failed delivery keeps its id, so a receiver that did get it can leave it out. One
-        that was delivered is sent as a new delivery.
+        that was delivered is sent as a new delivery. 409 for a delivery to Buffer or Brevo.
         """
-        return _info(webhooks.repeat(scope, delivery_id))
+        return delivery_info(webhooks.repeat(scope, delivery_id))

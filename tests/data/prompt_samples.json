@@ -932,6 +932,25 @@
    "part": "",
    "instruction": "Shorter, and mention the 2-year warranty."
   },
+  "input.workflow_options@1": {
+   "workflows": [
+    {
+     "id": "sample",
+     "name": "Sample",
+     "description": "A sample template.",
+     "optional_steps": [
+      "ads",
+      "social"
+     ]
+    },
+    {
+     "id": "small",
+     "name": "Small sample",
+     "description": "One text.",
+     "optional_steps": []
+    }
+   ]
+  },
   "input.campaign_question@1": {
    "question": "Which texts follow the old brief?",
    "context": [

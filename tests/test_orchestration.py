@@ -371,7 +371,9 @@ def test_sqlite_store_is_durable_and_rejects_bad_ids(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- #
 def _optional_template() -> TemplateInfo:
     def build() -> Any:
-        return workflow(step("a", "x"), step("b", "x", optional=True))
+        # Only a brief, so the model planner offers it.
+        steps = (step("a", "x"), step("b", "x", optional=True))
+        return workflow(*steps, inputs={"brief": INPUT_KIND})
 
     return TemplateInfo("flex", "Flex", "Has an optional step", build)
 

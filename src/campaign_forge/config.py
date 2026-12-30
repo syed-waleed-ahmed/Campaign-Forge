@@ -49,6 +49,8 @@ SECRET_FIELDS: tuple[str, ...] = (
     "api_keys",
     "webhook_secret",
     "webhook_url",
+    "buffer_api_key",
+    "brevo_api_key",
 )
 
 
@@ -183,6 +185,19 @@ class Settings(BaseSettings):
     webhook_private_hosts: str = ""
     #: Send a text in the moment it is approved, and not only when a person asks for it.
     webhook_on_approval: bool = False
+
+    # --- Buffer and Brevo (ADR-070) -----------------------------------------
+    #: Approved posts can go to the channels of this Buffer account, as drafts or for the time
+    #: that a person chose. Unset: there is no control for it.
+    buffer_api_key: SecretStr | None = None
+    #: Approved emails can go to this Brevo account, always as drafts.
+    brevo_api_key: SecretStr | None = None
+
+    # --- Results from Google Analytics (ADR-074) ----------------------------
+    #: The number of the property. Unset: nobody is asked.
+    ga4_property_id: str = ""
+    #: The path of the service account's JSON key. The key itself is in no setting.
+    ga4_key_file: str = ""
 
     # --- Public demo: live mode (ADR-037) -----------------------------------
     #: Offer live runs on the deployment's own Groq key (the owner's). Off by

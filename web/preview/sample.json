@@ -860,6 +860,20 @@
    ],
    "next": null
   },
+  "/connectors": {
+   "buffer": {
+    "connected": false,
+    "problem": null
+   },
+   "brevo": {
+    "connected": false,
+    "problem": null
+   }
+  },
+  "/deliveries": {
+   "items": [],
+   "next_before": null
+  },
   "/learning": {
    "needed": 10,
    "writing": [
@@ -1404,6 +1418,7 @@
    "updated_at": "2026-12-22T16:20:00Z",
    "archived_at": null
   },
+  "/results/sources": [],
   "/runs/run-7b84c97781ad": {
    "id": "run-7b84c97781ad",
    "workflow": "Full campaign",
@@ -2241,6 +2256,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2258,6 +2275,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2275,6 +2294,8 @@
      "copy_of": null,
      "open_points": 0,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2292,6 +2313,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2309,6 +2332,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2326,6 +2351,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2343,6 +2370,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2360,6 +2389,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2377,6 +2408,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2394,6 +2427,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2411,6 +2446,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2428,6 +2465,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Price",
      "before": "29 EUR",
      "after": "32 EUR",
@@ -2445,6 +2484,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2462,6 +2503,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2481,6 +2524,8 @@
      "fields": [
       "channels"
      ],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2498,6 +2543,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2515,6 +2562,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2532,6 +2581,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2549,6 +2600,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2568,6 +2621,8 @@
      "fields": [
       "dates"
      ],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2585,6 +2640,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Cleaning",
      "before": null,
      "after": "All four pieces go in the dishwasher.",
@@ -2602,6 +2659,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Size",
      "before": null,
      "after": "500 ml",
@@ -2619,6 +2678,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Stays hot",
      "before": null,
      "after": "12 hours",
@@ -2636,6 +2697,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Stays cold",
      "before": null,
      "after": "24 hours",
@@ -2653,6 +2716,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": "Price",
      "before": null,
      "after": "29 EUR",
@@ -2670,6 +2735,8 @@
      "copy_of": null,
      "open_points": null,
      "fields": [],
+     "destination": null,
+     "part": null,
      "fact": null,
      "before": null,
      "after": null,
@@ -2929,6 +2996,7 @@
     }
    ]
   },
+  "/campaigns/cmp-97ad3899246a/deliveries": [],
   "/campaigns/cmp-97ad3899246a/extent": {
    "texts": 6,
    "versions": 16,
@@ -3135,6 +3203,8 @@
     "copy_of": null,
     "open_points": 0,
     "fields": [],
+    "destination": null,
+    "part": null,
     "fact": null,
     "before": null,
     "after": null,
@@ -3478,18 +3548,22 @@
   "/campaigns/cmp-97ad3899246a/results": {
    "imports": [
     {
-     "id": "imp-9b2ad871543c",
+     "id": "imp-818b228e1e1d",
      "campaign_id": "cmp-97ad3899246a",
      "number": 1,
+     "source": "file",
      "name": "sample-data.csv",
      "rows": 59,
      "counted": 59,
      "skipped": 0,
      "first_day": "2026-12-07",
      "last_day": "2026-12-20",
+     "limits": [],
+     "link_names": [],
      "created_at": "2026-12-21T09:15:00Z"
     }
    ],
+   "limits": [],
    "channels": [
     {
      "name": "Email",
@@ -3502,7 +3576,10 @@
      "cvr": 0.0909,
      "cpc": 0.0,
      "cpa": 0.0,
-     "roas": null
+     "roas": null,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null
     },
     {
      "name": "Google Search",
@@ -3515,7 +3592,10 @@
      "cvr": 0.0523,
      "cpc": 0.6167,
      "cpa": 11.7821,
-     "roas": 2.716
+     "roas": 2.716,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null
     },
     {
      "name": "Instagram",
@@ -3528,7 +3608,10 @@
      "cvr": 0.0175,
      "cpc": 0.4218,
      "cpa": 24.1564,
-     "roas": 1.3247
+     "roas": 1.3247,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null
     }
    ],
    "total": {
@@ -3542,7 +3625,10 @@
     "cvr": 0.0417,
     "cpc": 0.4,
     "cpa": 9.5996,
-    "roas": 3.3335
+    "roas": 3.3335,
+    "visits": null,
+    "key_events": null,
+    "key_events_per_visit": null
    },
    "days": [
     {
@@ -3557,6 +3643,9 @@
      "cpc": 0.2225,
      "cpa": 3.983,
      "roas": 8.0341,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 3
     },
     {
@@ -3571,6 +3660,9 @@
      "cpc": 0.4999,
      "cpa": 7.898,
      "roas": 4.0517,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3585,6 +3677,9 @@
      "cpc": 0.5073,
      "cpa": 9.2575,
      "roas": 3.4567,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3599,6 +3694,9 @@
      "cpc": 0.2307,
      "cpa": 3.9787,
      "roas": 8.0427,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 3
     },
     {
@@ -3613,6 +3711,9 @@
      "cpc": 0.5006,
      "cpa": 11.64,
      "roas": 2.7491,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3627,6 +3728,9 @@
      "cpc": 0.4849,
      "cpa": 25.7,
      "roas": 1.2451,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3641,6 +3745,9 @@
      "cpc": 0.5237,
      "cpa": 28.28,
      "roas": 1.1315,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3655,6 +3762,9 @@
      "cpc": 0.2408,
      "cpa": 3.154,
      "roas": 10.1458,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 3
     },
     {
@@ -3669,6 +3779,9 @@
      "cpc": 0.481,
      "cpa": 38.0,
      "roas": 0.8421,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3683,6 +3796,9 @@
      "cpc": 0.4906,
      "cpa": 42.19,
      "roas": 0.7585,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3697,6 +3813,9 @@
      "cpc": 0.4886,
      "cpa": 17.345,
      "roas": 1.8449,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3711,6 +3830,9 @@
      "cpc": 0.4935,
      "cpa": 37.01,
      "roas": 0.8646,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3725,6 +3847,9 @@
      "cpc": 0.5049,
      "cpa": 29.79,
      "roas": 1.0742,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     },
     {
@@ -3739,6 +3864,9 @@
      "cpc": 0.5119,
      "cpa": 13.82,
      "roas": 2.3155,
+     "visits": null,
+     "key_events": null,
+     "key_events_per_visit": null,
      "channels": 2
     }
    ],
@@ -3762,7 +3890,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3784,7 +3915,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3806,7 +3940,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3828,7 +3965,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3850,7 +3990,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3872,7 +4015,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     {
@@ -3894,7 +4040,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     }
    ],
@@ -7855,7 +8004,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -7882,7 +8034,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -7916,7 +8071,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -7943,7 +8101,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -7977,7 +8138,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8004,7 +8168,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -8038,7 +8205,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8065,7 +8235,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -8099,7 +8272,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8126,7 +8302,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -8160,7 +8339,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8187,7 +8369,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -8221,7 +8406,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8248,7 +8436,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8282,7 +8473,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8309,7 +8503,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8343,7 +8540,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8370,7 +8570,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -8404,7 +8607,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8431,7 +8637,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -8465,7 +8674,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8492,7 +8704,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -8526,7 +8741,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8553,7 +8771,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -8587,7 +8808,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8614,7 +8838,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -8648,7 +8875,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8675,7 +8905,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -8709,7 +8942,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8736,7 +8972,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -8770,7 +9009,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8797,7 +9039,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -8831,7 +9076,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8858,7 +9106,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -8892,7 +9143,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -8919,7 +9173,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -8953,7 +9210,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -8980,7 +9240,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -9014,7 +9277,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9041,7 +9307,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -9075,7 +9344,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9102,7 +9374,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -9136,7 +9411,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9163,7 +9441,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9197,7 +9478,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9224,7 +9508,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9258,7 +9545,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9285,7 +9575,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -9319,7 +9612,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9346,7 +9642,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -9380,7 +9679,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9407,7 +9709,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -9441,7 +9746,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9468,7 +9776,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -9502,7 +9813,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9529,7 +9843,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9563,7 +9880,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9590,7 +9910,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9624,7 +9947,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9651,7 +9977,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -9685,7 +10014,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9712,7 +10044,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -9746,7 +10081,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9773,7 +10111,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -9807,7 +10148,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9834,7 +10178,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -9868,7 +10215,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9895,7 +10245,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -9929,7 +10282,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -9956,7 +10312,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -9990,7 +10349,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,
@@ -10017,7 +10379,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10051,7 +10416,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10078,7 +10446,10 @@
       "cvr": 0.0112,
       "cpc": 0.4201,
       "cpa": 37.3867,
-      "roas": 0.8559
+      "roas": 0.8559,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 267.0,
@@ -10112,7 +10483,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10139,7 +10513,10 @@
       "cvr": 0.022,
       "cpc": 0.423,
       "cpa": 19.195,
-      "roas": 1.6671
+      "roas": 1.6671,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 363.0,
@@ -10173,7 +10550,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10200,7 +10580,10 @@
       "cvr": 0.0568,
       "cpc": 0.6155,
       "cpa": 10.8431,
-      "roas": 2.9512
+      "roas": 2.9512,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 229.0,
@@ -10234,7 +10617,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10261,7 +10647,10 @@
       "cvr": 0.0448,
       "cpc": 0.6187,
       "cpa": 13.8167,
-      "roas": 2.316
+      "roas": 2.316,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 134.0,
@@ -10295,7 +10684,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10322,7 +10714,10 @@
       "cvr": 0.0729,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 96.0,
@@ -10356,7 +10751,10 @@
       "cvr": 0.125,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 64.0,
@@ -10383,7 +10781,10 @@
       "cvr": 0.0845,
       "cpc": 0.0,
       "cpa": 0.0,
-      "roas": null
+      "roas": null,
+      "visits": null,
+      "key_events": null,
+      "key_events_per_visit": null
      }
     },
     "hits": 71.0,

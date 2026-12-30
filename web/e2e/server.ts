@@ -12,6 +12,9 @@ const PYTHON = process.env["CF_PYTHON"] ?? "python";
 export const KEY = "browser-test-key-0123456789";
 export const WEBHOOK_KEY = "the secret of the browser tests!";
 
+/** day, utm_campaign, utm_content, sessions, key events */
+export type Visit = [string, string, string, number, number];
+
 /** A server of its own for every test, which the test can stop and start again. */
 export class Server {
   readonly url: string;
@@ -21,16 +24,28 @@ export class Server {
   constructor(
     private readonly port: number,
     private readonly webhook: string | null,
+    /** The port of the Buffer and the Brevo of this test. 0: it has none. */
+    readonly services = 0,
+    private readonly visits: Visit[] | null = null,
+    private readonly planner: object | null = null,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
 
   async start(): Promise<void> {
-    const settings = [String(this.port), this.folder, ...(this.webhook ? [this.webhook] : [])];
+    const settings = [this.port, this.folder, this.webhook ?? "", this.services].map(String);
     const child = spawn(
       PYTHON,
       [join(import.meta.dirname, "server.py"), ...settings],
-      { stdio: "inherit", env: { ...process.env, PYTHONPATH: SOURCE } },
+      {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          PYTHONPATH: SOURCE,
+          E2E_PLANNER: this.planner ? JSON.stringify(this.planner) : "",
+          ...(this.visits && { E2E_VISITS: JSON.stringify(this.visits) }),
+        },
+      },
     );
     this.process = child;
     for (let attempt = 0; attempt < 300; attempt++) {
@@ -95,9 +110,24 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{ server: Server; webhook: string | null; blocked: string[] }>({
+interface Fixtures {
+  server: Server;
+  webhook: string | null;
+  services: boolean;
+  visits: { all: Visit[] } | null;
+  planner: object | null;
+  blocked: string[];
+}
+
+export const test = base.extend<Fixtures>({
   /** Where the server sends approved texts. */
   webhook: [null, { option: true }],
+  /** Whether it has a Buffer and a Brevo, and a campaign for them. */
+  services: [false, { option: true }],
+  /** What the stand-in for Google Analytics has counted. Without it, no such service is set up. */
+  visits: [null, { option: true }],
+  /** What the planner answers. The demo then passes for a real provider. */
+  planner: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -110,8 +140,9 @@ export const test = base.extend<{ server: Server; webhook: string | null; blocke
     },
     { auto: true },
   ],
-  server: async ({ webhook }, provide) => {
-    const server = new Server(await freePort(), webhook);
+  server: async ({ webhook, services, visits, planner }, provide) => {
+    const port = services ? await freePort() : 0;
+    const server = new Server(await freePort(), webhook, port, visits?.all, planner);
     try {
       await server.start();
       await provide(server);

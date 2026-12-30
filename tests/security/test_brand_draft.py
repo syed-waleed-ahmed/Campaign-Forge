@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -22,14 +23,17 @@ from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
     NotFoundError,
+    RateLimitedError,
     ToolError,
 )
+from campaign_forge.orchestration import JsonFileRunStore, RunStatus
 from campaign_forge.orchestration.engine import WorkflowEngine
 from campaign_forge.orchestration.templates import default_registry
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 from campaign_forge.security.untrusted import UNTRUSTED_DATA_POLICY
 from campaign_forge.services import Platform
 from campaign_forge.services.brand_draft import MAX_READING
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.tools.fetch import SafeFetcher
 
 from ..agent_helpers import run_context, sources_of
@@ -54,6 +58,8 @@ class World:
 
     def __init__(self, tmp_path: Path) -> None:
         self.answers: list[Any] = [OBEDIENT]
+        self.hold = threading.Event()
+        self.hold.set()
         self.fetched: list[str] = []
         self.page = httpx.Response(200, html=PAGE)
         settings = Settings(
@@ -66,16 +72,24 @@ class World:
         router = ProviderRouter(settings, providers={"fake": self.model})
         client = httpx.Client(transport=httpx.MockTransport(self._serve))
         private = {"intranet.test": "10.0.0.5"}
+        # In files, as a server keeps its runs: a second one on the same folder reads them.
+        store = JsonFileRunStore(settings.runs_dir)
         self.platform = Platform(
             settings,
-            engine=WorkflowEngine(default_registry(), router),
+            engine=WorkflowEngine(default_registry(), router, store=store),
             pages=SafeFetcher(
                 client=client, resolver=lambda host, port: [private.get(host, "93.184.216.34")]
             ),
         )
 
     def _answer(self, request: CompletionRequest) -> str:
-        return json.dumps(self.answers.pop(0)) if self.answers else offline_responder(request)
+        assert self.hold.wait(30)
+        if not self.answers:
+            return offline_responder(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return json.dumps(answer)
 
     def _serve(self, request: httpx.Request) -> httpx.Response:
         self.fetched.append(str(request.url))
@@ -222,6 +236,69 @@ def test_a_draft_belongs_to_the_one_who_asked(world: World) -> None:
     assert world.platform.runs.wait(30)
     with pytest.raises(NotFoundError):
         drafts.get(ME, other)
+
+
+def _wait_for_running(world: World, run_id: str) -> None:
+    deadline = time.monotonic() + 30
+    while True:
+        record = world.platform.runs.record(run_id, scope=ME)
+        if record is not None and record.status is RunStatus.RUNNING:
+            return
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
+def test_a_draft_that_another_server_writes_is_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = World(tmp_path), World(tmp_path)  # two servers on the same data
+    try:
+        first.hold.clear()
+        started = first.platform.brand_drafts.start(ME, "https://nordlys.test/")
+        _wait_for_running(second, started.id)
+        found = second.platform.brand_drafts.get(ME, started.id)
+        assert (found.running, found.profile, found.problem) == (True, None, None)
+        with pytest.raises(NotFoundError):  # the lock has no owner, so it tells nobody else
+            second.platform.brand_drafts.get(OTHER, started.id)
+
+        def ends(_: str) -> bool:
+            """The answer arrives there after the record was read here."""
+            first.hold.set()
+            assert first.platform.runs.wait(30)
+            return False
+
+        monkeypatch.setattr(second.platform.runs, "runs_elsewhere", ends)
+        found = second.platform.brand_drafts.get(ME, started.id)
+        assert (found.running, found.problem) == (False, None) and found.profile is not None
+        assert second.model.requests == []
+    finally:
+        first.hold.set()
+        first.platform.close()
+        second.platform.close()
+
+
+def test_a_draft_whose_server_stopped_says_so_also_after_a_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = World(tmp_path)
+    second = World(tmp_path)  # as after a restart: the run is only in the first one
+    try:
+        first.answers = [RateLimitedError("slow down", retry_after=5.0), OBEDIENT]
+        assert first.draft().problem == "rate limited"
+        (paused,) = first.platform.runs.runs(scope=ME).runs
+        first.hold.clear()  # the model does not answer from now on
+        first.platform.runs.resume(paused.run_id, scope=ME)
+        _wait_for_running(second, paused.run_id)
+        # The operating system ends the lock of a process that has died.
+        monkeypatch.setattr(RunLocks, "held", lambda self, run_id: False)
+        found = second.platform.brand_drafts.get(ME, paused.run_id)
+        assert (found.running, found.profile) == (False, None)
+        assert found.problem == "The server stopped before the draft was finished."
+    finally:
+        first.hold.set()
+        first.platform.runs.wait(30)
+        first.platform.close()
+        second.platform.close()
 
 
 _FULL: dict[str, Any] = {

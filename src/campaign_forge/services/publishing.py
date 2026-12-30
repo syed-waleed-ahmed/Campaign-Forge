@@ -22,11 +22,12 @@ from ..agents.schemas import (
     Email,
     EmailSequence,
     SocialCalendar,
+    SocialPost,
 )
 from ..domain.campaign import Campaign, ContentVersion
 from ..domain.origin import source_type, written_by
 from ..domain.scope import Scope
-from ..exceptions import ConflictError
+from ..exceptions import ConflictError, NotFoundError
 from ..exports import markdown_to_html
 from ..models import slugify
 from .campaigns import CampaignService, Content
@@ -88,15 +89,24 @@ class PublishingService:
     def view(self, scope: Scope, campaign_id: str) -> Publication:
         view = self._campaigns.view(scope, campaign_id)
         landing = self._results.landing_url(scope, campaign_id)
-        start = view.campaign.dates.start
-        entries = []
-        for content in view.content:
-            for part in parts_of(content.version.artifact):
-                tag = Tag(content.item.name, part.number, content.version.number)
-                day = start + timedelta(days=part.day - 1) if start and part.day else None
-                link = tagged_link(landing, view.campaign.name, tag, part) if landing else ""
-                entries.append(Entry(content, part, tag, link, day))
-        return Publication(view.campaign, landing, start, tuple(entries))
+        entries = [
+            _entry(view.campaign, landing, content, part)
+            for content in view.content
+            for part in parts_of(content.version.artifact)
+        ]
+        return Publication(view.campaign, landing, view.campaign.dates.start, tuple(entries))
+
+    def entry(self, scope: Scope, campaign: Campaign, content: Content, number: int) -> Entry:
+        """One ad, post or email of a text, in any version of it.
+
+        Raises:
+            NotFoundError: if the text has no part with this number.
+        """
+        landing = self._results.landing_url(scope, campaign.id)
+        for part in parts_of(content.version.artifact):
+            if part.number == number:
+                return _entry(campaign, landing, content, part)
+        raise NotFoundError(f"This text has no part {number}.")
 
     def export(self, scope: Scope, campaign_id: str, file: ExportFile) -> Download:
         """One file for another program.
@@ -112,6 +122,14 @@ class PublishingService:
             "emails.zip": _emails_zip,
         }[file](published)
         return Download(f"{slugify(published.campaign.name)}-{file}", _MEDIA_TYPES[file], content)
+
+
+def _entry(campaign: Campaign, landing: str, content: Content, part: Part) -> Entry:
+    start = campaign.dates.start
+    tag = Tag(content.item.name, part.number, content.version.number)
+    day = start + timedelta(days=part.day - 1) if start and part.day else None
+    link = tagged_link(landing, campaign.name, tag, part) if landing else ""
+    return Entry(content, part, tag, link, day)
 
 
 def _of_kind(published: Publication, kind: str, name: str) -> list[Entry]:
@@ -238,19 +256,28 @@ def _events(entries: Iterable[tuple[Entry, date]], changed: datetime) -> Iterabl
         )
 
 
+def email_of(entry: Entry) -> Email:
+    sequence = entry.content.version.artifact.as_model(EmailSequence)
+    return sequence.emails[entry.part.number - 1]
+
+
+def post_of(entry: Entry) -> SocialPost:
+    calendar = entry.content.version.artifact.as_model(SocialCalendar)
+    return calendar.posts[entry.part.number - 1]
+
+
+def post_text(entry: Entry) -> str:
+    """The text of a post as it is published: the caption, the hashtags and the link."""
+    post = post_of(entry)
+    parts = [post.caption, " ".join(post.hashtags), entry.link]
+    return "\n\n".join(part for part in parts if part)
+
+
 def _whole_text(entry: Entry) -> str:
     """The text to publish on that day, to copy from the calendar."""
-    artifact, place = entry.content.version.artifact, entry.part.number - 1
     if entry.part.kind == "email":
-        return _email_text(artifact.as_model(EmailSequence).emails[place], entry.link)
-    post = artifact.as_model(SocialCalendar).posts[place]
-    parts = [
-        post.caption,
-        " ".join(post.hashtags),
-        entry.link,
-        f"Visual idea: {post.visual_idea}",
-    ]
-    return "\n\n".join(part for part in parts if part)
+        return _email_text(email_of(entry), entry.link)
+    return f"{post_text(entry)}\n\nVisual idea: {post_of(entry).visual_idea}"
 
 
 def _email_text(email: Email, link: str) -> str:
@@ -261,8 +288,13 @@ def _email_text(email: Email, link: str) -> str:
     return "\n\n".join(["\n".join(head), email.body, action])
 
 
-def _email_html(email: Email, link: str, version: ContentVersion) -> str:
-    """The email as a page of its own: plain, without scripts, and nothing loaded."""
+def email_html(
+    email: Email, link: str, version: ContentVersion, *, with_preview: bool = True
+) -> str:
+    """The email as a page of its own: plain, without scripts, and nothing loaded.
+
+    ``with_preview=False`` is for a service that puts the preview text in by itself.
+    """
     origin = f'<meta name="written-by" content="{html.escape(written_by(version))}">\n'
     if term := source_type(version):
         origin += f'<meta name="digital-source-type" content="{term}">\n'
@@ -273,7 +305,7 @@ def _email_html(email: Email, link: str, version: ContentVersion) -> str:
         action = f'<a href="{html.escape(link)}">{action}</a>'
     preview = (
         f'<div style="display:none">{html.escape(email.preview_text)}</div>\n'
-        if email.preview_text
+        if email.preview_text and with_preview
         else ""
     )
     return (
@@ -296,7 +328,7 @@ def _emails_zip(published: Publication) -> bytes:
     listed = []
     for entry, email in zip(entries, sequence.emails, strict=True):
         name = f"email-{entry.part.number}"
-        files[f"{name}.html"] = _email_html(email, entry.link, version)
+        files[f"{name}.html"] = email_html(email, entry.link, version)
         # Mail tools and Windows editors expect this line ending in a text file.
         files[f"{name}.txt"] = _email_text(email, entry.link).replace("\n", "\r\n") + "\r\n"
         listed.append(

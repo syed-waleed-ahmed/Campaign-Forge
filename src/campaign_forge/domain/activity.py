@@ -67,9 +67,11 @@ class ActivityKind(str, Enum):
     UNARCHIVED = "unarchived"
     RESULTS_IMPORTED = "results_imported"
     IMPORT_DELETED = "import_deleted"
-    #: The webhook took a text, or it was given up. ``note`` says why.
+    #: Another program took a text or a part of it, or it was given up. ``note`` says why.
     TEXT_DELIVERED = "text_delivered"
     DELIVERY_FAILED = "delivery_failed"
+    #: Nobody knows if it arrived.
+    DELIVERY_UNKNOWN = "delivery_unknown"
 
 
 class ActivityEntry(BaseModel):
@@ -87,7 +89,8 @@ class ActivityEntry(BaseModel):
     item_id: str | None = None
     version: int | None = None
     run_id: str | None = None
-    #: The new status of the campaign or of the run.
+    #: The new status of the campaign or of the run. Of a delivery: what was made, a draft or
+    #: a scheduled post.
     status: str | None = None
     #: What the person wrote about it: the note of an edit, the reason of a launch. For an
     #: import it is the name of the file.
@@ -98,6 +101,10 @@ class ActivityEntry(BaseModel):
     open_points: int | None = None
     #: The fields of the campaign that changed.
     fields: tuple[str, ...] = ()
+    #: Where a delivery went. ``None``: to the webhook.
+    destination: str | None = None
+    #: The post or the email that it was, from 1.
+    part: int | None = None
     #: The label of a fact, and its value before and after.
     fact: str | None = None
     before: str | None = None

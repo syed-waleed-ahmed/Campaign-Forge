@@ -154,6 +154,9 @@ test("an email is edited, compared, restored and exported", async ({ page, serve
   await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
   await check(page);
   await page.keyboard.press("Escape");
+  // The question goes a moment later, and until then nothing behind it can be typed in.
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "All texts" })).toBeFocused();
 
   await subject(page).fill("Cold water until the evening");
   await page.getByLabel("What did you change? (optional)").fill("Shorter subject");

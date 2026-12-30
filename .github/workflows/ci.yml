@@ -42,7 +42,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,ui,api]"
+          pip install -e ".[dev,ui,api,google]"
 
       - name: Ruff (lint)
         run: ruff check .
@@ -154,7 +154,7 @@ jobs:
         run: |
           python -m venv /tmp/app
           /tmp/app/bin/python -m pip install --upgrade pip
-          /tmp/app/bin/pip install -e ".[ui,api]"
+          /tmp/app/bin/pip install -e ".[ui,api,google]"
           /tmp/app/bin/pip freeze --exclude-editable > /tmp/requirements.txt
           cat /tmp/requirements.txt
 

@@ -49,7 +49,7 @@ export function SendToWebhook({ campaign, item, ...shown }: TextRef & Shown) {
         </button>
       )}
       {failed && <Problem title="The text was not sent" error={failed} />}
-      <Link to="/webhook">All deliveries</Link>
+      <Link to="/deliveries">All deliveries</Link>
     </aside>
   );
 }

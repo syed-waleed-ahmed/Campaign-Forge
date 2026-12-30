@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
+from ..domain.delivery import DeliveryStatus, Destination
 from ..exceptions import StorageError
 from ..memory import sqlite as memory_sqlite
 from .database import DATA_TABLES, applied_to, database_errors, has_table
@@ -38,9 +39,28 @@ def snapshot(source: Path, target: Path, clean: Callable[[str], str]) -> None:
                 copy.execute(f"DELETE FROM {table}")
         if has_table(copy, "members"):
             copy.execute(_FORGET_PASSWORDS)
+        _keep_nothing_waiting(copy)
         _clean_texts(copy, clean)
         copy.execute("COMMIT")
         copy.execute("VACUUM")
+
+
+def _keep_nothing_waiting(copy: sqlite3.Connection) -> None:
+    """What waits for Buffer or Brevo now is sent by the program that is running. A restored
+    copy would send it a second time, and they could not tell."""
+    if 9 not in applied_to(copy):
+        return
+    for destination in (Destination.BUFFER, Destination.BREVO):
+        copy.execute(
+            "UPDATE webhook_deliveries SET status = ?, error = ?, sending = 0, "
+            "next_attempt_at = NULL WHERE status = ? AND destination = ?",
+            (
+                DeliveryStatus.UNKNOWN.value,
+                destination.in_doubt,
+                DeliveryStatus.WAITING.value,
+                destination.value,
+            ),
+        )
 
 
 def _clean_texts(copy: sqlite3.Connection, clean: Callable[[str], str]) -> None:

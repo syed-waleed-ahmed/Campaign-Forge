@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { Campaign } from "../api/client";
 import { type CalendarEntry, resultsApi, useCalendar } from "../api/results";
 import { Wide } from "../components/MetricsTable";
+import { NotReady, SendPart, Sending } from "../components/sending/Sending";
 import { Loading, Problem } from "../components/ui";
 import { weeksOf } from "../lib/calendar";
 import { useMay } from "../lib/may";
@@ -28,11 +29,15 @@ export function Calendar() {
   }
   const { start, entries } = calendar.data;
   if (entries.length === 0) return <Nothing campaign={campaign} />;
-  return <Plan campaign={campaign.id} start={start} entries={entries} />;
+  return (
+    <Sending campaign={campaign}>
+      <Plan campaign={campaign} start={start} entries={entries} />
+    </Sending>
+  );
 }
 
 interface Shown {
-  campaign: string;
+  campaign: Campaign;
   start: string | null;
   entries: CalendarEntry[];
 }
@@ -58,7 +63,7 @@ function Plan({ campaign, start, entries }: Shown) {
           {entries.some((entry) => entry.kind === "email") &&
             " An email sent on day 0 of its sequence goes out on day 1."}{" "}
           {mayEdit && (
-            <Link to={`/campaigns/${campaign}/launch`}>
+            <Link to={`/campaigns/${campaign.id}/launch`}>
               {start === null ? "Enter the dates" : "Change the dates"}
             </Link>
           )}
@@ -81,7 +86,7 @@ function Plan({ campaign, start, entries }: Shown) {
           {start !== null && (
             <a
               className="button"
-              href={resultsApi.exportUrl(campaign, "calendar.ics")}
+              href={resultsApi.exportUrl(campaign.id, "calendar.ics")}
               title="For your calendar program"
               download
             >
@@ -91,6 +96,7 @@ function Plan({ campaign, start, entries }: Shown) {
           )}
         </div>
       </div>
+      <NotReady campaign={campaign} />
       {view === "Weeks" ? (
         <Weeks campaign={campaign} start={start} entries={entries} />
       ) : (
@@ -179,17 +185,21 @@ function Agenda({ campaign, entries }: Shown) {
   );
 }
 
-function Entry({ campaign, entry }: { campaign: string; entry: CalendarEntry }) {
+function Entry({ campaign, entry }: { campaign: Campaign; entry: CalendarEntry }) {
   const email = entry.kind === "email";
   const Icon = email ? Mail : Megaphone;
+  const item = campaign.content.find((candidate) => candidate.id === entry.content_id);
   return (
-    <Link className="planned" to={`/campaigns/${campaign}/content/${entry.content_id}`}>
-      <span className="sub">
-        <Icon />
-        {email ? `Email ${entry.number}` : `${capital(entry.channel)}, ${entry.format}`}
-      </span>
-      <span className="what">{entry.label}</span>
-    </Link>
+    <div className="planned">
+      <Link to={`/campaigns/${campaign.id}/content/${entry.content_id}`}>
+        <span className="sub">
+          <Icon />
+          {email ? `Email ${entry.number}` : `${capital(entry.channel)}, ${entry.format}`}
+        </span>
+        <span className="what">{entry.label}</span>
+      </Link>
+      {item && <SendPart campaign={campaign.id} item={item} part={entry.number} />}
+    </div>
   );
 }
 

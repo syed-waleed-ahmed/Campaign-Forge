@@ -156,7 +156,9 @@ class BrandChecker:
         if record is not None and record.status is RunStatus.COMPLETED:
             return False, None
         error = self._runs.error(run_id, scope=scope)
-        if record is not None:
+        # A record that still says "running" is written by no server any more. The reason of
+        # that status is a note such as "resumed".
+        if record is not None and record.status is not RunStatus.RUNNING:
             step = next(iter(record.steps.values()))
             error = error or step.error or record.status_reason
         return False, error or _STOPPED

@@ -20,11 +20,14 @@ from ..exceptions import (
     InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
+    ResultSourceError,
     RunStateError,
     RunStoreError,
+    ServiceError,
     SignInError,
     StorageError,
     TooManyAttemptsError,
+    TooManyQuestionsError,
     UnclearDatesFileError,
     UnreadableFileError,
     WeakPasswordError,
@@ -57,14 +60,16 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "ambiguous_dates"
     if isinstance(exc, UnreadableFileError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
+    if isinstance(exc, ResultSourceError):
+        return status.HTTP_502_BAD_GATEWAY, "source_failed"
+    if isinstance(exc, (TooManyAttemptsError, TooManyQuestionsError)):
+        return status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited"
     if isinstance(exc, InvalidAddressError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
     if isinstance(exc, WeakPasswordError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "weak_password"
     if isinstance(exc, SignInError):
         return status.HTTP_403_FORBIDDEN, "wrong_password"
-    if isinstance(exc, TooManyAttemptsError):
-        return status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited"
     if isinstance(exc, ProviderNotAllowedError):
         return status.HTTP_403_FORBIDDEN, "provider_not_allowed"
     if isinstance(exc, ConfigurationError):
@@ -73,11 +78,21 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_409_CONFLICT, "conflict"
     if isinstance(exc, CapacityError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "at_capacity"
+    if isinstance(exc, ServiceError):
+        return status.HTTP_502_BAD_GATEWAY, "service_error"
     if isinstance(exc, RunStoreError):
         return status.HTTP_500_INTERNAL_SERVER_ERROR, "unreadable_run"
     if isinstance(exc, StorageError):
         return status.HTTP_500_INTERNAL_SERVER_ERROR, "storage_error"
     return status.HTTP_400_BAD_REQUEST, "error"
+
+
+def _headers_for(exc: CampaignForgeError) -> dict[str, str]:
+    if isinstance(exc, CapacityError):
+        return {"Retry-After": str(_CAPACITY_RETRY_S)}
+    if isinstance(exc, (TooManyAttemptsError, TooManyQuestionsError)):
+        return {"Retry-After": str(math.ceil(exc.retry_after))}
+    return {}
 
 
 def renderer(secrets: Sequence[str]) -> Render:
@@ -113,10 +128,7 @@ def add_error_handlers(app: FastAPI, render: Render) -> None:
             details = list(exc.problems)
         if isinstance(exc, UnclearDatesFileError):
             details = [exc.example]
-        headers = {"Retry-After": str(_CAPACITY_RETRY_S)} if isinstance(exc, CapacityError) else {}
-        if isinstance(exc, TooManyAttemptsError):
-            headers = {"Retry-After": str(math.ceil(exc.retry_after))}
-        return render(ApiError(code, kind, str(exc), details=details, headers=headers))
+        return render(ApiError(code, kind, str(exc), details=details, headers=_headers_for(exc)))
 
     @app.exception_handler(RequestValidationError)
     async def _invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:

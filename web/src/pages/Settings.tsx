@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { NAMES, useConnectors } from "../api/connectors";
 import { useSession } from "../api/queries";
+import { useSources } from "../api/resultSources";
 import {
   type ProviderUse,
   type Settings,
@@ -12,6 +14,7 @@ import {
 import { useWebhook } from "../api/webhook";
 import { Members } from "../components/members/Members";
 import { OwnPassword } from "../components/members/OwnPassword";
+import { Outside } from "../components/sending/parts";
 import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { useMay } from "../lib/may";
 import { took } from "../lib/runs";
@@ -58,6 +61,8 @@ export function SettingsPage() {
           )}
           {settings.data && <Values settings={settings.data} />}
           <Receiver />
+          <Services />
+          <ResultServices />
           {member && (
             <Part id="password">
               <OwnPassword />
@@ -84,6 +89,8 @@ const PARTS = {
   members: "Members",
   ...VALUES,
   webhook: "Webhook",
+  services: "Buffer and Brevo",
+  results: "Results from services",
   password: "Your password",
   sessions: "Signed in",
 };
@@ -336,7 +343,95 @@ function Receiver() {
           <Name>CF_WEBHOOK_URL</Name>
         </p>
       )}
-      <Link to="/webhook">Webhook and deliveries</Link>
+      <Link to="/deliveries">All deliveries</Link>
+    </Part>
+  );
+}
+
+/** What each of them takes, and where its key is made. */
+const SERVICES = [
+  {
+    id: "buffer",
+    takes: "Approved posts can go to your channels in Buffer, as drafts or for their day.",
+    setting: "CF_BUFFER_API_KEY",
+    keys: "https://publish.buffer.com/settings/api",
+    hint: "The page has the button New Key. A key works for at most a year.",
+  },
+  {
+    id: "brevo",
+    takes: "Approved emails can go to Brevo as drafts. You send them there.",
+    setting: "CF_BREVO_API_KEY",
+    keys: "https://app.brevo.com/settings/keys/api",
+    hint: "The page has the button Generate API key. A key ends after 90 days without use.",
+  },
+] as const;
+
+/** Whether posts and emails can go to other services, and how to connect one that is missing. */
+function Services() {
+  const { data } = useConnectors();
+  return (
+    <Part id="services">
+      {data && (
+        <dl className="values">
+          {SERVICES.map(({ id, takes, setting, keys, hint }) => {
+            const { connected, problem } = data[id];
+            return (
+              <Fragment key={id}>
+                <dt>
+                  {NAMES[id]} <Name>{setting}</Name>
+                </dt>
+                <dd>
+                  <State mark={connected ? "done" : problem ? "warning" : "open"}>
+                    {connected ? "Key is set" : problem ? "Off" : "Not connected"}
+                  </State>
+                  <p className="sub">{problem ?? takes}</p>
+                  {!connected && (
+                    <p className="sub">
+                      To connect it, <Outside to={keys}>make a key in {NAMES[id]}</Outside>, set it as{" "}
+                      <code>{setting}</code> and start the server again. {hint}
+                    </p>
+                  )}
+                </dd>
+              </Fragment>
+            );
+          })}
+        </dl>
+      )}
+    </Part>
+  );
+}
+
+/** Which services can say on the Results page what a campaign did. */
+function ResultServices() {
+  const { data, error, refetch } = useSources();
+  return (
+    <Part id="results">
+      {error && (
+        <Problem
+          title="The services could not be loaded"
+          error={error}
+          retry={() => void refetch()}
+        />
+      )}
+      {data?.map((source) => (
+        <div key={source.id}>
+          <State mark={source.problem ? "warning" : "done"}>
+            {source.name} {source.problem ? "cannot be asked" : "is set up"}
+          </State>
+          {source.problem && <p>{source.problem}</p>}
+        </div>
+      ))}
+      {data?.length === 0 && (
+        <p>
+          None. With Google Analytics, a campaign can take in the visits of its links without a file.{" "}
+          <Name>CF_GA4_PROPERTY_ID</Name> <Name>CF_GA4_KEY_FILE</Name>
+        </p>
+      )}
+      {data && (
+        <p className="hint">
+          The file <code>docs/RESULTS.md</code> has the steps.
+        </p>
+      )}
     </Part>
   );
 }

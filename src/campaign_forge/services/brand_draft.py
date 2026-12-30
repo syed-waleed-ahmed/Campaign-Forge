@@ -18,6 +18,7 @@ from ..domain.scope import Scope
 from ..domain.sources import SourceBundle
 from ..exceptions import CapacityError, ConfigurationError, NotFoundError
 from ..orchestration.brand_tasks import BRAND_DRAFT_ID, brand_draft
+from ..orchestration.state import RunStatus
 from ..security.url_safety import UnsafeURLError
 from ..tools.fetch import PageReader
 from ..tools.sources import load_source_url
@@ -100,10 +101,21 @@ class BrandDrafter:
             return BrandDraft(draft_id, running, problem=error)
         if record.definition.id != BRAND_DRAFT_ID:
             raise NotFoundError(f"Draft {draft_id!r} not found.")
+        if not running:
+            # Not before: a lock has no scope, and an id from outside is no name for a file.
+            running = self._runs.runs_elsewhere(draft_id)
+            if not running and record.status is RunStatus.RUNNING:
+                # The other server may have finished it since the record was read.
+                record = self._runs.record(draft_id, scope=scope) or record
         result = record.outputs().get("brand")
         if result is None and not running:
-            step = next(iter(record.steps.values()))
-            error = error or step.error or record.status_reason or _STOPPED
+            if record.status is RunStatus.RUNNING:
+                # No server writes it any more. The reason of this status is a note such as
+                # "resumed".
+                error = error or _STOPPED
+            else:
+                step = next(iter(record.steps.values()))
+                error = error or step.error or record.status_reason or _STOPPED
         page = record.inputs["sources"].as_model(SourceBundle).documents[0]
         return BrandDraft(
             draft_id,

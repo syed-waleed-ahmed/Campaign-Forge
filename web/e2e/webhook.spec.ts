@@ -74,7 +74,7 @@ test("an approved text goes to another program, also when that has to be correct
   await expect(page.getByText(/^Not delivered to the webhook: .*, version 1$/)).toBeVisible();
   await check(page);
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByRole("link", { name: "Webhook and deliveries" }).click();
+  await page.getByRole("link", { name: "All deliveries" }).click();
   const line = page.getByRole("row", { name: /version 1/ });
   await expect(line.getByText("Delivered", { exact: true })).toBeVisible();
   await check(page);

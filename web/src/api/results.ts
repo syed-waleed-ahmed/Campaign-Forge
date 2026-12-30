@@ -11,6 +11,7 @@ export type Link = Schemas["LinkInfo"];
 export type Links = Schemas["LinksInfo"];
 export type Metrics = Schemas["MetricsInfo"];
 export type Preview = Schemas["PreviewInfo"];
+export type ResultMetrics = Schemas["ResultMetricsInfo"];
 export type Results = Schemas["ResultsInfo"];
 export type Target = Schemas["TargetInfo"];
 export type TestPlan = Schemas["TestPlanInfo"];

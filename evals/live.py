@@ -62,7 +62,12 @@ class Gate:
 
 
 def live_router(
-    settings: Settings, provider: str, gate: Gate, *, retries: int = 2, **http_options: Any
+    settings: Settings,
+    provider: str,
+    gate: Callable[[Any], None],
+    *,
+    retries: int = 2,
+    **http_options: Any,
 ) -> ProviderRouter:
     """The router of the app for one provider, with ``gate`` before every request.
 
@@ -74,9 +79,10 @@ def live_router(
         key = settings.secret(profile.api_key_field) if profile.api_key_field else None
         if not key:
             raise SystemExit(f"No key for {profile.display_name}: set {profile.api_key_env}.")
+        field = profile.account_id_field
         client = OpenAI(
             api_key=key,
-            base_url=profile.resolve_base_url(None),
+            base_url=profile.resolve_base_url(getattr(settings, field) if field else None),
             timeout=settings.request_timeout,
             max_retries=0,
             http_client=DefaultHttpxClient(event_hooks={"request": [gate]}, **http_options),

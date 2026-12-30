@@ -64,11 +64,12 @@ const PAGES: Record<string, Page> = {
     note: "The preview has one brand, for reading.",
     install: "Install Campaign Forge to add yours, by hand or from its website.",
   },
-  "/webhook": {
-    leftOut: "Webhook",
-    note: "A webhook sends approved texts to another program, and the preview has no server to do it.",
-    install: "Install Campaign Forge to set one up.",
+  "/deliveries": {
+    leftOut: "Deliveries",
+    note: "Approved texts go to other programs from here, and the preview has no server to send them.",
+    install: "Install Campaign Forge to connect Buffer, Brevo or a webhook.",
   },
+  "/webhook": { works: true },
   "/settings": {
     leftOut: "Settings",
     note: "Settings belong to a server, and the preview has none.",

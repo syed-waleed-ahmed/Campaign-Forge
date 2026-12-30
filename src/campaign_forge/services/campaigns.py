@@ -412,12 +412,20 @@ class CampaignService:
         brief: BriefDraft,
         brand_id: str | None = None,
         audience: AudienceUse | None = None,
+        skip_steps: tuple[str, ...] = (),
     ) -> Campaign:
         self._check_type(workflow)
+        customize(get_template(workflow), skip=skip_steps)
         if brand_id is not None:
             self._check_brand(scope, workflow, brand_id, known=False)
         return self._store.create(
-            scope, name=name, workflow=workflow, brief=brief, brand_id=brand_id, audience=audience
+            scope,
+            name=name,
+            workflow=workflow,
+            brief=brief,
+            brand_id=brand_id,
+            audience=audience,
+            skip_steps=skip_steps,
         )
 
     def update(

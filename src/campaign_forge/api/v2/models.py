@@ -67,6 +67,9 @@ class CampaignCreate(_Request):
         default=None,
         description="The saved audience whose `brief_text` you put into the brief.",
     )
+    skip_steps: list[str] = Field(
+        default=[], max_length=50, description="Optional steps that the run leaves out."
+    )
 
 
 class CampaignUpdate(_Request):

@@ -15,6 +15,7 @@ import { CampaignFrame } from "./pages/Campaign";
 import { Campaigns } from "./pages/Campaigns";
 import { ContentPage } from "./pages/Content";
 import { ContentList } from "./pages/ContentList";
+import { DeliveriesPage } from "./pages/Deliveries";
 import { Facts } from "./pages/Facts";
 import { History } from "./pages/History";
 import { Join } from "./pages/Join";
@@ -27,7 +28,6 @@ import { Runs } from "./pages/Runs";
 import { RunStepPage } from "./pages/RunStep";
 import { SettingsPage } from "./pages/Settings";
 import { StrategyPage } from "./pages/Strategy";
-import { WebhookPage } from "./pages/Webhook";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -65,7 +65,8 @@ export const routes: RouteObject[] = [
       { path: "/runs/:id", element: <RunPage />, errorElement: <Broken /> },
       { path: "/runs/:id/steps/:stepId", element: <RunStepPage />, errorElement: <Broken /> },
       { path: "/settings", element: <SettingsPage />, errorElement: <Broken /> },
-      { path: "/webhook", element: <WebhookPage />, errorElement: <Broken /> },
+      { path: "/deliveries", element: <DeliveriesPage />, errorElement: <Broken /> },
+      { path: "/webhook", element: <Navigate to="/deliveries" replace /> },
       { path: "*", element: <NotFound /> },
     ],
   },
