@@ -118,6 +118,25 @@ class Clients:
 
 
 @dataclass(frozen=True)
+class Past:
+    """What became of a post in one channel, or of an email in Brevo, so far."""
+
+    #: What was made of this version there, or may have been.
+    there: Delivery | None = None
+    #: Why the last try did not get there. Empty if it did.
+    failure: str = ""
+
+    @classmethod
+    def of(cls, deliveries: list[Delivery]) -> Past:
+        """``deliveries``: newest first."""
+        if not deliveries:
+            return cls()
+        failed = DeliveryStatus.FAILED
+        there = next((d for d in deliveries if d.status is not failed), None)
+        return cls(there, deliveries[0].error if deliveries[0].status is failed else "")
+
+
+@dataclass(frozen=True)
 class ChannelChoice:
     """A channel for one post, and what holds for the post there."""
 
@@ -133,8 +152,7 @@ class ChannelChoice:
     #: Why it cannot be planned for its day.
     only_draft: tuple[str, ...]
     notes: tuple[str, ...]
-    #: What was made of this version there, or may have been.
-    there: Delivery | None
+    past: Past
 
     @property
     def name(self) -> str:
@@ -163,7 +181,7 @@ class EmailOffer:
     notes: tuple[str, ...]
     #: Only those that Brevo sends from.
     senders: tuple[BrevoSender, ...]
-    there: Delivery | None
+    past: Past
 
 
 class _Kept(Generic[_T]):
@@ -226,10 +244,10 @@ class ConnectorService:
             ServiceError: if Buffer does not name its channels.
         """
         text, entry = self._approved(Destination.BUFFER, scope, campaign_id, item_id, version, part)
-        there = self._store.there(scope, campaign_id, item_id, version, Destination.BUFFER, part)
+        past = self._store.of_part(scope, campaign_id, item_id, version, Destination.BUFFER, part)
         assert self._channels is not None  # _approved
         choices = [
-            self._choice(text, entry, channel, there) for channel in self._ask(self._channels)
+            self._choice(text, entry, channel, past) for channel in self._ask(self._channels)
         ]
         choices.sort(key=lambda choice: (not choice.fits, choice.network, choice.channel.title))
         return PostOffer(entry, post_text(entry), post_of(entry).visual_idea, tuple(choices))
@@ -243,7 +261,7 @@ class ConnectorService:
             ConflictError, NotFoundError, ServiceError: as in :meth:`post_offer`.
         """
         text, entry = self._approved(Destination.BREVO, scope, campaign_id, item_id, version, part)
-        there = self._store.there(scope, campaign_id, item_id, version, Destination.BREVO, part)
+        past = self._store.of_part(scope, campaign_id, item_id, version, Destination.BREVO, part)
         assert self._senders is not None  # _approved
         senders = tuple(sender for sender in self._ask(self._senders) if sender.active)
         email = email_of(entry)
@@ -257,7 +275,7 @@ class ConnectorService:
             markdown_to_html(f"{prose(email.body)}\n\n{action}"),
             tuple(_email_notes(text, entry)),
             senders,
-            there[0] if there else None,
+            Past.of(past),
         )
 
     def send_post(
@@ -480,7 +498,7 @@ class ConnectorService:
         return next((c for c in self._ask(self._channels) if c.id == channel_id), None)
 
     def _choice(
-        self, text: ApprovedText, entry: Entry, channel: BufferChannel, there: list[Delivery]
+        self, text: ApprovedText, entry: Entry, channel: BufferChannel, past: list[Delivery]
     ) -> ChannelChoice:
         network = _NETWORKS.get(channel.service, channel.service)
         length, limit = _length(entry, channel.service), _LIMITS.get(channel.service)
@@ -493,7 +511,7 @@ class ConnectorService:
             limit=limit,
             only_draft=tuple(self._only_draft(text, entry, network, channel.service)),
             notes=tuple(_post_notes(entry, channel)),
-            there=next((d for d in there if d.target == channel.id), None),
+            past=Past.of([d for d in past if d.target == channel.id]),
         )
 
     def _only_draft(

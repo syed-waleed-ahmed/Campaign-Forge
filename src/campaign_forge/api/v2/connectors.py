@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from ...domain.delivery import Destination
 from ...domain.scope import Scope
 from ...services import Platform
-from ...services.connectors import ChannelChoice, EmailOffer, PostOffer
+from ...services.connectors import ChannelChoice, EmailOffer, Past, PostOffer
 from ..models import ErrorResponse
 from .webhooks import DeliveryInfo, DeliveryList, delivery_info
 
@@ -44,9 +44,11 @@ class ChannelInfo(BaseModel):
         description="What this version of the post has there already, or may have. To make a "
         "second one, send its id as `after`."
     )
+    failure: str = Field(description="Why the last try did not get there. Empty if it did.")
 
 
 class PostOfferInfo(BaseModel):
+    platform: str = Field(description="What the post was written for, in the words of the text.")
     text: str = Field(description="Exactly what Buffer gets.")
     link: str = Field(description="The tagged link in it. Empty without a landing page.")
     picture: str = Field(description="The idea for a picture. This app makes none.")
@@ -71,6 +73,7 @@ class EmailOfferInfo(BaseModel):
     there: DeliveryInfo | None = Field(
         description="What this version of the email has there already, or may have."
     )
+    failure: str = Field(description="Why the last try did not get there. Empty if it did.")
 
 
 class PostRequest(BaseModel):
@@ -114,12 +117,18 @@ def _channel(choice: ChannelChoice) -> ChannelInfo:
         limit=choice.limit,
         only_draft=list(choice.only_draft),
         notes=list(choice.notes),
-        there=delivery_info(choice.there) if choice.there else None,
+        there=_there(choice.past),
+        failure=choice.past.failure,
     )
+
+
+def _there(past: Past) -> DeliveryInfo | None:
+    return delivery_info(past.there) if past.there else None
 
 
 def _post(offer: PostOffer) -> PostOfferInfo:
     return PostOfferInfo(
+        platform=offer.entry.part.channel,
         text=offer.text,
         link=offer.entry.link,
         picture=offer.picture,
@@ -137,7 +146,8 @@ def _email(offer: EmailOffer) -> EmailOfferInfo:
         date=offer.entry.date,
         notes=list(offer.notes),
         senders=[SenderInfo.model_validate(s, from_attributes=True) for s in offer.senders],
-        there=delivery_info(offer.there) if offer.there else None,
+        there=_there(offer.past),
+        failure=offer.past.failure,
     )
 
 

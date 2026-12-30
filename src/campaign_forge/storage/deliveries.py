@@ -102,6 +102,7 @@ class DeliveryStore:
         with self._database.write() as conn:
             _find_item(conn, scope, campaign_id, item_id)
             there = _there(conn, scope, item_id, version, handover.destination, handover.part)
+            there = [d for d in there if d.status is not DeliveryStatus.FAILED]
             if handover.destination is Destination.BUFFER:  # each channel gets its own post
                 there = [d for d in there if d.target == handover.target]
             if there and there[0].id != after:
@@ -124,7 +125,7 @@ class DeliveryStore:
                 due_at=_text(due) if due else None,
             )
 
-    def there(
+    def of_part(
         self,
         scope: Scope,
         campaign_id: str,
@@ -133,7 +134,7 @@ class DeliveryStore:
         destination: Destination,
         part: int,
     ) -> list[Delivery]:
-        """What was made of a post or an email in this version, or may have been, newest first."""
+        """Every delivery of a post or an email in this version to a service, newest first."""
         with self._database.read() as conn:
             _find_item(conn, scope, campaign_id, item_id)
             return _there(conn, scope, item_id, version, destination, part)
@@ -355,14 +356,12 @@ def _there(
 ) -> list[Delivery]:
     rows = conn.execute(
         "SELECT * FROM webhook_deliveries WHERE item_id = ? AND number = ? AND destination = ? "
-        "AND part = ? AND status <> ? AND org_id = ? AND user_id = ? "
-        "ORDER BY created_at DESC, id DESC",
+        "AND part = ? AND org_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC",
         (
             item_id,
             version,
             destination.value,
             part,
-            DeliveryStatus.FAILED.value,
             scope.org_id,
             scope.user_id,
         ),

@@ -324,8 +324,8 @@ def test_nothing_goes_there_twice_by_accident(world: World, fake: FakeServices) 
     assert world.sent().status is DELIVERED
     with pytest.raises(ConflictError, match="Post 1 of version 1 is there already"):
         world.post()  # another tab, which has not seen it
-    assert world.choices()["li"].there.id == first.id
-    assert world.choices()["fb"].there is None and world.choices(2)["li"].there is None
+    assert world.choices()["li"].past.there.id == first.id
+    assert world.choices()["fb"].past.there is world.choices(2)["li"].past.there is None
     world.now += timedelta(minutes=1)
     world.post("fb")  # another channel gets its own
     world.post(part=2)
@@ -427,7 +427,7 @@ def test_another_user_sees_and_sends_nothing(world: World, fake: FakeServices) -
         lambda: world.service.email_offer(*ids, world.email, 1, 1),
         lambda: world.post(scope=OTHER, after=delivery.id),
         lambda: world.mail(scope=OTHER),
-        lambda: world.store.there(*ids, world.social, 1, Destination.BUFFER, 1),
+        lambda: world.store.of_part(*ids, world.social, 1, Destination.BUFFER, 1),
         lambda: world.store.page(OTHER, limit=1, before=delivery.id),
     ]
     for call in calls:
@@ -553,9 +553,23 @@ def test_a_no_is_final_and_says_why(
     fake.trouble.append(trouble)
     failed = world.sent()
     assert failed.status is FAILED and failed.error.startswith(error)
+    past = world.choices()["li"].past
+    assert past.there is None and past.failure == failed.error
     world.now += timedelta(minutes=1)
-    world.post()  # as a draft
+    draft = world.post()  # as a draft
     assert world.sent().status is DELIVERED
+    past = world.choices()["li"].past
+    assert past.there.id == draft.id and past.failure == ""
+
+    # A second one that fails changes nothing about the first, which is still there.
+    world.now += timedelta(minutes=1)
+    world.post(after=draft.id)
+    fake.trouble.append(trouble)
+    assert world.sent().status is FAILED
+    past = world.choices()["li"].past
+    assert past.there.id == draft.id and past.failure.startswith(error)
+    with pytest.raises(ConflictError, match="is there already"):
+        world.post()
 
 
 def test_a_channel_can_go_while_a_post_waits(world: World, fake: FakeServices) -> None:
@@ -855,7 +869,8 @@ def test_the_endpoints(tmp_path: Path, fake: FakeServices) -> None:
 
         offer = ask("GET", f"{post}?version=1").json()
         first = offer["channels"][0]
-        assert (offer["date"], offer["link"]) == (start.isoformat(), "")
+        assert (offer["platform"], offer["link"]) == ("LinkedIn", "")
+        assert offer["date"] == start.isoformat()
         assert (first["id"], first["network"], first["fits"]) == ("li", "LinkedIn", True)
         assert (first["timezone"], first["limit"], first["there"]) == ("Europe/Rome", 3000, None)
         due = f"{start.isoformat()}T09:00:00+01:00"
