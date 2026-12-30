@@ -7,6 +7,7 @@ import type { Connectors } from "../api/connectors";
 import { createQueryClient } from "../api/queries";
 import type { Delivery, Webhook } from "../api/webhook";
 import { SendToWebhook } from "../components/SendToWebhook";
+import { Permissions } from "../lib/may";
 import { TEXT, open, serve } from "../test-campaign";
 import { DeliveriesPage } from "./Deliveries";
 
@@ -194,6 +195,22 @@ it("lists posts and emails with the place where they are", async () => {
   const look = within(second).getByRole("link", { name: /^Look in Brevo/ });
   expect(look.getAttribute("href")).toBe("https://app.brevo.com");
   // A second one is made at the post or the email, where a person sees what is there.
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("says who sent each, and who can send, to somebody who cannot", async () => {
+  connectors = { buffer: ON, brevo: OFF };
+  deliveries = [{ ...FAILED, sent_by: "Ada Kern" }];
+  show(
+    <Permissions value={["read", "edit"]}>
+      <DeliveriesPage />
+    </Permissions>,
+  );
+  await screen.findByText(
+    "Approved texts go to hooks.test when an approver sends them from their page. " +
+      "An approver can send approved posts to Buffer from the calendar and from their text.",
+  );
+  within(await screen.findByRole("row", { name: /Not delivered/ })).getByText("Ada Kern");
   expect(screen.queryByRole("button")).toBeNull();
 });
 

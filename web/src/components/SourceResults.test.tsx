@@ -4,7 +4,7 @@ import type { Campaign } from "../api/client";
 import type { Metric, ResultMetrics, Results, Target, TextComparison, TextResult } from "../api/results";
 import type { Source, SourcePreview } from "../api/resultSources";
 import { type Answers, openPage, refusal } from "../pages/open-page";
-import { EMAILS, campaignWith, contentOf } from "../test-content";
+import { EMAILS, SESSION, campaignWith, contentOf } from "../test-content";
 
 const CAMPAIGN: Campaign = {
   ...campaignWith(contentOf(EMAILS)),
@@ -133,6 +133,22 @@ it("shows nothing of a service that is not set up", async () => {
   expect(screen.queryByText(/Google/)).toBeNull();
   const numbers = within(screen.getByLabelText("Number")).getAllByRole("option");
   expect(numbers.map((option) => option.textContent)).not.toContain("Visits");
+});
+
+it("keeps the numbers, but asks for no new ones, once the role only reads", async () => {
+  const { user, answers } = openPage(PAGE, {
+    ...ANSWERS,
+    "GET /campaigns/cmp-1/results": [200, SAVED],
+    [PREVIEW]: [403, refusal("forbidden", "A viewer can read everything, but not change it.")],
+  });
+  const button = await screen.findByRole("button", { name: "Get results" });
+  answers["GET /session"] = [200, { ...SESSION, permissions: ["read"] }];
+  await user.click(button);
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Google Analytics" })).toBeNull(),
+  );
+  within(screen.getByRole("region", { name: "Imports" })).getByText(/Google Analytics/);
+  expect(screen.queryByRole("button", { name: /^(Get results|Save|Delete)/ })).toBeNull();
 });
 
 it("asks for the days since the start, and saves only what was accepted", async () => {

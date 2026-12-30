@@ -17,6 +17,7 @@ import { list, moment } from "../lib/text";
 export function DeliveriesPage() {
   const webhook = useWebhook();
   const connectors = useConnectors();
+  const maySend = useMay("send");
   const failed = webhook.error ? webhook : connectors.error ? connectors : null;
   return (
     <>
@@ -36,7 +37,9 @@ export function DeliveriesPage() {
       )}
       {webhook.data && connectors.data && (
         <p className="lead">
-          {[receiver(webhook.data), services(connectors.data)].filter(Boolean).join(" ") || (
+          {[receiver(webhook.data, maySend), services(connectors.data, maySend)]
+            .filter(Boolean)
+            .join(" ") || (
             <>
               This server sends nothing to other programs. The{" "}
               <Link to="/settings#webhook">settings</Link> say how to connect one.
@@ -49,19 +52,20 @@ export function DeliveriesPage() {
   );
 }
 
-function receiver({ host, on_approval }: Webhook): string {
+function receiver({ host, on_approval }: Webhook, maySend: boolean): string {
   if (!host) return "";
   return on_approval
     ? `Every text goes to ${host} when it is approved.`
-    : `Approved texts go to ${host} when you send them from their page.`;
+    : `Approved texts go to ${host} when ${maySend ? "you send" : "an approver sends"} them from their page.`;
 }
 
-function services({ buffer, brevo }: Connectors): string {
+function services({ buffer, brevo }: Connectors, maySend: boolean): string {
   const all = [buffer.connected && "posts to Buffer", brevo.connected && "emails to Brevo"].filter(
     (one) => one !== false,
   );
   if (all.length === 0) return "";
-  return `You can send approved ${list(all)} from the calendar and from their text.`;
+  const who = maySend ? "You" : "An approver";
+  return `${who} can send approved ${list(all)} from the calendar and from their text.`;
 }
 
 function Deliveries() {

@@ -66,8 +66,8 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   // The newest version is for editing. While a draft of an older one is open, it is for reading.
   // A draft stays in its form, also if the person gets a role that only reads.
   const mayEdit = useMay("edit");
-  const reading =
-    (!mayEdit && draft === null) || (version !== null && (version !== newest || outrun));
+  const older = version !== null && (version !== newest || outrun);
+  const reading = older || (!mayEdit && draft === null);
   const form = reading ? undefined : FORMS[item.kind];
   const label = (place: string) => placeLabel(item.kind, place);
   const [heard, hear] = useState("");
@@ -221,7 +221,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             ) : (
               <Notes notes={content.data.notes} label={label} />
             ))}
-          {compared === null && !reading && <SendingState item={item} />}
+          {compared === null && !older && <SendingState item={item} />}
           {compared === null && content.data && content.data.review !== null && (
             <SendToWebhook
               campaign={campaign.id}

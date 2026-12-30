@@ -11,6 +11,7 @@ import {
   useSentParts,
 } from "../../api/connectors";
 import type { Delivery } from "../../api/webhook";
+import { useMay } from "../../lib/may";
 import { count, list } from "../../lib/text";
 import { deliveryLabel } from "../Delivery";
 import { Dialog } from "../Dialog";
@@ -110,6 +111,7 @@ export function SendPart({
   part: number;
 }) {
   const context = useContext(Sent);
+  const maySend = useMay("send");
   const service = serviceFor(item.kind);
   if (!context || !service) return null;
   const mine = context.sent.filter(
@@ -117,7 +119,7 @@ export function SendPart({
   );
   const current = first(mine.filter((delivery) => delivery.version === item.version));
   const { last } = context;
-  if (!context.connectors?.[service].connected || !isReady(item)) {
+  if (!maySend || !context.connectors?.[service].connected || !isReady(item)) {
     const there = current ?? mine.find((delivery) => delivery.status !== "failed");
     if (!there) return null;
     const [label, mark] = deliveryLabel(there);
@@ -151,6 +153,7 @@ export function SendItem({ list, index }: { list: string; index: number }) {
 /** How many posts or emails of the shown text are there, or what is missing before they can go. */
 export function SendingState({ item }: { item: ContentSummary }) {
   const context = useContext(Sent);
+  const maySend = useMay("send");
   const service = serviceFor(item.kind);
   if (!context || !service || !context.connectors?.[service].connected) return null;
   const name = NAMES[service];
@@ -162,15 +165,19 @@ export function SendingState({ item }: { item: ContentSummary }) {
       })
       .map((delivery) => delivery.part),
   );
+  const arrived =
+    there.size > 0 &&
+    `${count(there.size, what)} of version ${item.version} ${there.size === 1 ? "is" : "are"} there.`;
   return (
     <aside className="webhook" aria-labelledby="service">
       <h2 id="service">{name}</h2>
-      {isReady(item) ? (
-        <p>
-          {there.size === 0
-            ? `Send each ${what} with the button beside its name.`
-            : `${count(there.size, what)} of version ${item.version} ${there.size === 1 ? "is" : "are"} there.`}
-        </p>
+      {!maySend ? (
+        <>
+          {arrived && <p>{arrived}</p>}
+          <p className="hint">{`An approver can send the ${what}s.`}</p>
+        </>
+      ) : isReady(item) ? (
+        <p>{arrived || `Send each ${what} with the button beside its name.`}</p>
       ) : (
         <p className="hint">{`Approve version ${item.version} to send its ${what}s.`}</p>
       )}
@@ -181,11 +188,12 @@ export function SendingState({ item }: { item: ContentSummary }) {
 /** Why the posts or emails in the calendar have no button: their text has to be approved. */
 export function NotReady({ campaign }: { campaign: Campaign }) {
   const context = useContext(Sent);
+  const maySend = useMay("send");
   const texts = campaign.content.filter((item) => {
     const service = serviceFor(item.kind);
     return service && context?.connectors?.[service].connected && !isReady(item);
   });
-  if (texts.length === 0) return null;
+  if (!maySend || texts.length === 0) return null;
   const services = texts.map((item) => serviceFor(item.kind)).filter((service) => service !== null);
   return (
     <p className="hint">

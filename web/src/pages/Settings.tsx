@@ -255,7 +255,10 @@ function Values({ settings }: { settings: Settings }) {
           <dt>
             Starts of a run <Name>CF_API_RUN_LIMIT</Name>
           </dt>
-          <dd>{NUMBER.format(server.run_starts_per_minute)} a minute for each user</dd>
+          <dd>
+            {NUMBER.format(server.run_starts_per_minute)} a minute for each user. A team counts as
+            one.
+          </dd>
           <dt>
             Runs at the same time <Name>CF_API_MAX_ACTIVE_RUNS</Name>
           </dt>

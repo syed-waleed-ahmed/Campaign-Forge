@@ -57,15 +57,17 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
       )}
     </Part>
   );
-  const services = sources.data?.map((source) => (
-    <Part
-      key={source.id}
-      title={source.name}
-      about="How many visits the links of your texts brought, and how many key events followed. You see the numbers before anything is saved."
-    >
-      <SourceForm campaign={campaign} source={source} onSaved={changed} />
-    </Part>
-  ));
+  const services =
+    mayEdit &&
+    sources.data?.map((source) => (
+      <Part
+        key={source.id}
+        title={source.name}
+        about="How many visits the links of your texts brought, and how many key events followed. You see the numbers before anything is saved."
+      >
+        <SourceForm campaign={campaign} source={source} onSaved={changed} />
+      </Part>
+    ));
   const links = (
     <Part
       title="Links for your texts"

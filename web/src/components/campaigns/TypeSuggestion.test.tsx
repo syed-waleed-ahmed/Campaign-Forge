@@ -72,6 +72,23 @@ it("suggests a type with its reason, and changes it only when a person says so",
   expect(patches(server)[0]).toMatchObject({ workflow: "full-campaign", skip_steps: ["social"] });
 });
 
+it("offers no suggestion once the role only reads, although the brief stays a form", async () => {
+  const reads = { ...SESSION, permissions: ["read"] };
+  const message = "A viewer can read everything, but not change it.";
+  const { user } = start({
+    "GET /session": [
+      [200, SESSION],
+      [200, reads],
+    ],
+    [ASK]: [403, refusal("forbidden", message)],
+  });
+  await user.click(await button());
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Suggest a type" })).toBeNull(),
+  );
+  expect(screen.getByLabelText("Goal")).toBeTruthy();
+});
+
 it("starts another type with every step", async () => {
   const { server, user } = start();
   await user.click(await button());
