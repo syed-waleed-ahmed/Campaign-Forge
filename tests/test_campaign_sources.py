@@ -375,6 +375,33 @@ def test_a_source_reaches_the_steps_that_read_it_and_what_follows(platform: Plat
             assert not any(t.outdated for t in _view(platform, campaign_id).content)
 
 
+def test_a_change_that_no_request_has_counts_as_well(platform: Platform) -> None:
+    """Every change of a source counts, which is a rule that a person can follow. The steps for
+    an article do not send the address, and no step sends the end of a long text."""
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    campaign_id = _new(platform, workflow="seo-content-pack")
+    study = SourceDraft(title="Study", text="x" * MAX_SOURCE_CHARS, url="https://example.org/a")
+    platform.sources.add(ME, campaign_id, study)
+    page = platform.sources.view(ME, campaign_id)
+    assert page.address_limit == 0 and page.lines[0].read < MAX_SOURCE_CHARS - 1
+    view = _generate(platform, campaign_id)
+    assert view.run is not None and view.run.record is not None
+    ran = {s.step_id for s in view.run.record.steps.values() if s.attempts}
+    reached = _reached(get_template("seo-content-pack"), ran)
+    end = "x" * (MAX_SOURCE_CHARS - 5) + "Qzqzq"
+    changes: tuple[dict[str, str], ...] = ({"url": "https://example.org/b"}, {"text": end})
+    for revision, change in enumerate(changes, 1):
+        study = study.model_copy(update=change)  # one thing at a time
+        source_id = page.lines[0].source.id
+        platform.sources.update(ME, campaign_id, source_id, study, revision=revision)
+        assert _runs(platform, campaign_id) == reached
+        assert {t.outdated_by for t in _view(platform, campaign_id).content} == {("sources",)}
+        _generate(platform, campaign_id, fresh=False)
+    sent = "\n".join(message.content for r in asked.requests for message in r.messages)
+    assert "x" * 99 in sent and "example.org" not in sent and "Qzqzq" not in sent
+
+
 def _view(platform: Platform, campaign_id: str) -> CampaignView:
     return platform.campaigns.view(ME, campaign_id)
 
