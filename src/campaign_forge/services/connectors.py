@@ -25,12 +25,12 @@ from ..config import Settings
 from ..domain.delivery import Delivery, DeliveryMode, DeliveryStatus, Destination, Handover
 from ..domain.scope import Scope
 from ..evaluation.placeholders import find_placeholders
-from ..exceptions import ConfigurationError, ConflictError, NotFoundError
+from ..exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError
 from ..exports import markdown_to_html
 from ..storage import DeliveryStore
 from ..tools.brevo import BrevoClient, BrevoSender, NewEmail
 from ..tools.buffer import BufferChannel, BufferClient, NewPost
-from ..tools.outgoing import InDoubtError, NotSentError, ServiceError
+from ..tools.outgoing import InDoubtError, NotSentError
 from .deliveries import Attempt, DeliveryQueue, Depart, utc_now
 from .parts import PartKind
 from .publishing import Entry, PublishingService, email_html, email_of, post_of, post_text
@@ -94,15 +94,16 @@ class Clients:
 
     @classmethod
     def configured(cls, settings: Settings) -> Clients:
+        """An empty key is none: its service is not connected, which is no problem."""
         buffer = brevo = None
         problems = []
         try:
-            if key := settings.secret("buffer_api_key"):
+            if key := (settings.secret("buffer_api_key") or "").strip():
                 buffer = BufferClient(key)
         except ConfigurationError as exc:
             problems.append((Destination.BUFFER, str(exc)))
         try:
-            if key := settings.secret("brevo_api_key"):
+            if key := (settings.secret("brevo_api_key") or "").strip():
                 brevo = BrevoClient(key)
         except ConfigurationError as exc:
             problems.append((Destination.BREVO, str(exc)))

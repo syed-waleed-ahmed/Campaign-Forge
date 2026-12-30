@@ -1,0 +1,332 @@
+"""The clients for Buffer and Brevo against a fake server: what they send, and what they make
+of every kind of answer."""
+
+from __future__ import annotations
+
+import socket
+from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import pytest
+
+from campaign_forge.exceptions import ConfigurationError, ServiceError
+from campaign_forge.tools import outgoing
+from campaign_forge.tools.brevo import BREVO, BrevoClient, NewEmail
+from campaign_forge.tools.buffer import BUFFER, BufferChannel, BufferClient, NewPost
+from campaign_forge.tools.outgoing import InDoubtError, NotSentError, RefusedError
+from tests.fake_services import (
+    BREVO_KEY,
+    BUFFER_KEY,
+    FakeServices,
+    Trouble,
+    fake_services,
+    refused,
+)
+
+SOON = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+EMAIL = NewEmail(name="Summer: Hi", subject="Hi", html="<p>Hello there</p>", sender_id=7)
+
+
+@pytest.fixture
+def fake() -> Iterator[FakeServices]:
+    with fake_services() as services:
+        yield services
+
+
+def _channel(fake: FakeServices, name: str) -> BufferChannel:
+    return next(channel for channel in fake.buffer().channels() if channel.id == name)
+
+
+def _post(fake: FakeServices, name: str = "li", **values: Any) -> dict[str, Any]:
+    """What Buffer was asked for."""
+    fake.buffer().create_post(NewPost(_channel(fake, name), "Cold water", **values))
+    asked: dict[str, Any] = fake.posts[-1]["asked"]
+    return asked
+
+
+# --------------------------------------------------------------------------- #
+# What they send and read
+# --------------------------------------------------------------------------- #
+def test_the_channels_of_every_organization(fake: FakeServices) -> None:
+    channels = {channel.id: channel for channel in fake.buffer().channels()}
+    assert list(channels) == ["li", "ig", "me", "x", "fb", "group"]
+    assert (channels["li"].title, channels["x"].title) == ("EcoSip", "ecosip")
+    assert channels["li"].timezone == "Europe/Rome"
+    assert [name for name, channel in channels.items() if channel.by_hand] == ["me", "group"]
+    fake.channels.clear()
+    assert fake.buffer().channels() == ()
+
+
+def test_a_post_is_a_draft_or_has_a_time_and_is_never_published_at_once(
+    fake: FakeServices,
+) -> None:
+    draft = _post(fake)
+    assert draft == {
+        "channelId": "li",
+        "text": "Cold water",
+        "schedulingType": "automatic",
+        "mode": "addToQueue",
+        "saveToDraft": True,
+    }
+    planned = _post(fake, due_at=SOON.astimezone(timezone(timedelta(hours=2))))
+    assert planned["mode"] == "customScheduled" and "saveToDraft" not in planned
+    assert planned["dueAt"] == f"{SOON:%Y-%m-%dT%H:%M:%S}.000Z"
+    assert [post["status"] for post in fake.posts] == ["draft", "scheduled"]
+
+
+def test_some_networks_need_a_kind_and_some_channels_a_person(fake: FakeServices) -> None:
+    assert _post(fake, "fb")["metadata"] == {"facebook": {"type": "post"}}
+    instagram = _post(fake, "me")
+    assert instagram["metadata"] == {"instagram": {"type": "post", "shouldShareToFeed": True}}
+    assert instagram["schedulingType"] == "notification"
+    assert _post(fake, "group")["schedulingType"] == "notification"
+
+
+def test_a_post_with_its_numbers(fake: FakeServices) -> None:
+    _post(fake)
+    post = fake.buffer().post("post-1")
+    assert (post.status, post.sent_at, post.metrics) == ("draft", None, None)
+    fake.posts[0] |= {
+        "status": "sent",
+        "sentAt": "2026-12-30T08:00:00.000Z",
+        "externalLink": "https://linkedin.example/1",
+        "metricsUpdatedAt": "2026-12-31T08:00:00.000Z",
+        "metrics": [
+            {"type": "clicks", "name": "Clicks", "value": 12, "unit": "count"},
+            {"type": "engagementRate", "name": "Rate", "value": 3.5, "unit": "percentage"},
+        ],
+    }
+    post = fake.buffer().post("post-1")
+    assert post.sent_at == datetime(2026, 12, 30, 8, tzinfo=timezone.utc)
+    assert post.external_link == "https://linkedin.example/1"
+    assert [(m.type, m.value, m.unit) for m in post.metrics or ()] == [
+        ("clicks", 12.0, "count"),
+        ("engagementRate", 3.5, "percentage"),
+    ]
+    with pytest.raises(RefusedError, match="Buffer says: Post not found"):
+        fake.buffer().post("post-9")
+
+
+def test_an_email_is_always_a_draft(fake: FakeServices) -> None:
+    made = fake.brevo().create_draft(EMAIL.model_copy(update={"preview_text": "Look"}))
+    assert made == 11
+    assert fake.emails[0]["asked"] == {
+        "name": "Summer: Hi",
+        "sender": {"id": 7},
+        "subject": "Hi",
+        "htmlContent": "<p>Hello there</p>",
+        "previewText": "Look",
+    }
+    assert "previewText" not in _asked_email(fake)
+    assert [(s.id, s.active) for s in fake.brevo().senders()] == [(7, True), (8, False)]
+    fake.senders.clear()
+    assert fake.brevo().senders() == ()
+    # No request of this client can send a campaign.
+    assert set(fake.asked) == {"POST /emailCampaigns", "GET /senders"}
+
+
+def _asked_email(fake: FakeServices) -> dict[str, Any]:
+    fake.brevo().create_draft(EMAIL)
+    asked: dict[str, Any] = fake.emails[-1]["asked"]
+    return asked
+
+
+def test_an_email_campaign_with_its_numbers(fake: FakeServices) -> None:
+    fake.brevo().create_draft(EMAIL)
+    draft = fake.brevo().campaign(11)
+    assert (draft.status, draft.sent_at, draft.stats) == ("draft", None, None)
+    fake.emails[0] |= {
+        "status": "sent",
+        "sentDate": "2026-12-30T10:00:00+01:00",
+        "statistics": {"globalStats": {"sent": 100, "delivered": 98, "uniqueClicks": 9}},
+    }
+    sent = fake.brevo().campaign(11)
+    assert sent.sent_at == datetime(2026, 12, 30, 9, tzinfo=timezone.utc)
+    assert sent.stats is not None
+    assert (sent.stats.sent, sent.stats.unique_clicks, sent.stats.viewed) == (100, 9, None)
+    with pytest.raises(RefusedError, match="does not exist"):
+        fake.brevo().campaign(12)
+
+
+# --------------------------------------------------------------------------- #
+# What an error says about whether something was made
+# --------------------------------------------------------------------------- #
+def _create(fake: FakeServices) -> dict[str, Callable[[], object]]:
+    channel = _channel(fake, "li")
+    return {
+        "buffer": lambda: fake.buffer().create_post(NewPost(channel, "Cold")),
+        "brevo": lambda: fake.brevo().create_draft(EMAIL),
+    }
+
+
+@pytest.mark.parametrize(
+    ("to", "trouble", "error", "says"),
+    [
+        # Nothing was made, and later it may work.
+        ("buffer", Trouble(429, {}, {"Retry-After": "60"}), NotSentError, "no more requests"),
+        ("brevo", Trouble(429, {}, {"x-sib-ratelimit-reset": "60"}), NotSentError, "no more"),
+        (
+            "buffer",
+            Trouble(200, refused("RATE_LIMIT_EXCEEDED", retryAfterSeconds=60)),
+            NotSentError,
+            "no more requests",
+        ),
+        # Nothing was made, and it would fail again.
+        ("buffer", Trouble(401, {}), RefusedError, "It may have expired"),
+        ("buffer", Trouble(200, refused("UNAUTHORIZED")), RefusedError, "It may have expired"),
+        ("buffer", Trouble(200, refused("FORBIDDEN")), RefusedError, "posts:write"),
+        ("buffer", Trouble(403, {}), RefusedError, "posts:write"),
+        ("buffer", Trouble(400, {}), RefusedError, "HTTP 400"),
+        ("brevo", Trouble(401, {"message": "Unknown IP"}), RefusedError, "Authorized IPs.*IP$"),
+        ("brevo", Trouble(403, {"message": "Unknown IP"}), RefusedError, "Authorized IPs.*IP$"),
+        ("brevo", Trouble(402, {"message": "No credits"}), RefusedError, "says: No credits"),
+        # Nobody knows.
+        ("buffer", Trouble(500, "<html>"), InDoubtError, "HTTP 500"),
+        ("brevo", Trouble(502, None), InDoubtError, "HTTP 502"),
+        ("brevo", Trouble(408, None), InDoubtError, "HTTP 408"),
+        ("brevo", Trouble(302, None, {"Location": "/x"}), InDoubtError, "HTTP 302"),
+        ("buffer", Trouble(200, refused("UNEXPECTED")), InDoubtError, "says: No."),
+        ("buffer", Trouble(200, {"errors": [{"message": "?"}]}), InDoubtError, "says: ?"),
+        ("buffer", Trouble(200, "not JSON"), InDoubtError, "cannot read"),
+        ("buffer", Trouble(200, {"data": {"createPost": {}}}), InDoubtError, "an error"),
+        ("brevo", Trouble(201, {"id": "eleven"}), InDoubtError, "cannot read"),
+        ("buffer", Trouble(cut=True), InDoubtError, "The connection to Buffer broke"),
+        ("brevo", Trouble(cut=True), InDoubtError, "The connection to Brevo broke"),
+    ],
+)
+def test_an_error_says_whether_it_may_be_sent_again(
+    fake: FakeServices, to: str, trouble: Trouble, error: type[ServiceError], says: str
+) -> None:
+    create = _create(fake)[to]
+    fake.trouble.append(trouble)
+    with pytest.raises(error, match=says) as raised:
+        create()
+    assert type(raised.value) is error
+    if isinstance(raised.value, NotSentError):
+        assert raised.value.pause_s == 60
+
+
+@pytest.mark.parametrize(
+    ("kind", "error"),
+    [
+        ("LimitReachedError", RefusedError),
+        ("InvalidInputError", RefusedError),
+        ("NotFoundError", RefusedError),
+        ("UnauthorizedError", RefusedError),
+        ("UnexpectedError", InDoubtError),
+        ("RestProxyError", InDoubtError),
+        ("SomethingNewError", InDoubtError),
+    ],
+)
+def test_the_kinds_of_errors_of_a_post(
+    fake: FakeServices, kind: str, error: type[ServiceError]
+) -> None:
+    create = _create(fake)["buffer"]
+    answer = {"__typename": kind, "message": "Your plan has\n10 posts"}
+    fake.trouble.append(Trouble(200, {"data": {"createPost": answer}}))
+    with pytest.raises(error, match="Buffer says: Your plan has 10 posts"):
+        create()
+
+
+def test_a_post_that_was_made_counts_although_a_part_of_the_answer_failed(
+    fake: FakeServices,
+) -> None:
+    create = _create(fake)["buffer"]
+    made = {"__typename": "PostActionSuccess", "post": {"id": "p", "externalLink": None}}
+    answer = {"data": {"createPost": made}, **refused("UNEXPECTED", "no link")}
+    fake.trouble.append(Trouble(200, answer))
+    assert create().id == "p"  # type: ignore[attr-defined]
+
+
+def test_no_answer_in_time(fake: FakeServices, monkeypatch: pytest.MonkeyPatch) -> None:
+    create = _create(fake)["buffer"]
+    monkeypatch.setattr(outgoing, "_TIMEOUT_S", 0.2)
+    fake.trouble.append(Trouble(delay_s=0.6))
+    with pytest.raises(InDoubtError, match="did not answer in time"):
+        create()
+    assert len(fake.posts) == 1  # and it was made all the same
+
+
+def test_an_answer_without_an_end(fake: FakeServices, monkeypatch: pytest.MonkeyPatch) -> None:
+    create = _create(fake)["brevo"]
+    monkeypatch.setattr(outgoing, "_MAX_ANSWER_BYTES", 5)
+    with pytest.raises(InDoubtError, match="did not answer in time"):
+        create()
+
+
+def test_without_a_connection_nothing_was_made() -> None:
+    with fake_services() as gone:
+        client = gone.brevo()
+    with pytest.raises(NotSentError, match=r"No connection to Brevo \(Connect"):
+        client.create_draft(EMAIL)
+
+    def fails(host: str, port: int) -> list[str]:
+        raise socket.gaierror("no such host")
+
+    with pytest.raises(NotSentError, match="Brevo was not found"):
+        BrevoClient(BREVO_KEY, _with(BREVO, resolver=fails)).senders()
+
+
+def _with(service: Any, **changes: Any) -> Any:
+    from dataclasses import replace
+
+    return replace(service, **changes)
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "10.0.0.5", "169.254.169.254", "::1"])
+def test_the_real_address_never_leads_into_the_private_network(address: str) -> None:
+    here = _with(BUFFER, resolver=lambda host, port: [address])
+    with pytest.raises(RefusedError, match="private network"):
+        BufferClient(BUFFER_KEY, here).channels()
+
+
+# --------------------------------------------------------------------------- #
+# The key
+# --------------------------------------------------------------------------- #
+def test_the_addresses_are_fixed_and_encrypted() -> None:
+    assert (BUFFER.url, BREVO.url) == ("https://api.buffer.com", "https://api.brevo.com/v3")
+    assert BUFFER.private_hosts == BREVO.private_hosts == frozenset()
+
+
+def test_a_wrong_key_is_named_and_not_shown(fake: FakeServices) -> None:
+    with pytest.raises(RefusedError, match="CF_BUFFER_API_KEY.*Buffer says: Not authorized"):
+        fake.buffer("buffer-another-key").channels()
+    with pytest.raises(RefusedError, match="CF_BREVO_API_KEY.*Brevo says: Key not found"):
+        fake.brevo("brevo-another-key").senders()
+    fake.asked_trouble.append(Trouble(401, {"message": f"The key {BREVO_KEY} is not known"}))
+    with pytest.raises(RefusedError) as raised:
+        fake.brevo().senders()
+    assert BREVO_KEY not in str(raised.value) and "[REDACTED] is not known" in str(raised.value)
+    assert BREVO_KEY not in repr(fake.brevo()._service)
+    assert BUFFER_KEY not in repr(fake.buffer()._service)
+
+
+@pytest.mark.parametrize("key", ["", "  ", "two words", "line\nbreak", "k\u00e9y"])
+def test_what_cannot_be_a_key(key: str) -> None:
+    for client, setting in ((BufferClient, "CF_BUFFER_API_KEY"), (BrevoClient, "CF_BREVO_API_KEY")):
+        with pytest.raises(ConfigurationError, match=f"^{setting} has a character that no key"):
+            client(key)
+    assert BrevoClient(f" {BREVO_KEY}\n")._service.key == BREVO_KEY
+
+
+def test_the_words_of_a_service_are_one_short_line() -> None:
+    says = BREVO.says
+    assert says({"message": "a\x00\n b" + "c" * 400}) == f"Brevo says: a b{'c' * 297}..."
+    assert says(None) == says([]) == says({"message": 3}) == says({"message": " "}) == ""
+
+
+@pytest.mark.parametrize(
+    ("headers", "seconds"),
+    [
+        ({"retry-after": "30", "x-sib-ratelimit-reset": "9"}, 30),
+        ({"x-sib-ratelimit-reset": "9"}, 9),
+        ({"x-sib-ratelimit-reset": "1893456000"}, None),  # a moment, and no pause
+        ({"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
+        ({"retry-after": "-1"}, None),
+        ({"retry-after": "nan"}, None),
+        ({}, None),
+    ],
+)
+def test_the_pause_that_an_answer_asks_for(headers: dict[str, str], seconds: float | None) -> None:
+    assert outgoing.pause_of(headers) == seconds

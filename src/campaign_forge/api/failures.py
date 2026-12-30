@@ -21,6 +21,7 @@ from ..exceptions import (
     ProviderNotAllowedError,
     RunStateError,
     RunStoreError,
+    ServiceError,
     StorageError,
     UnclearDatesFileError,
     UnreadableFileError,
@@ -28,7 +29,6 @@ from ..exceptions import (
 )
 from ..logging_config import get_logger
 from ..security.redaction import redact
-from ..tools.outgoing import ServiceError
 from .errors import ApiError
 from .headers import DEFAULT_HEADERS
 from .models import ErrorResponse

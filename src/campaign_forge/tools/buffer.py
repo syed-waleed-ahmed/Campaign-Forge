@@ -13,18 +13,21 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .outgoing import (
-    InDoubtError,
-    NotSentError,
-    RefusedError,
-    Service,
-    one_line,
-    said,
-    usable_key,
-)
+from .outgoing import InDoubtError, NotSentError, RefusedError, Service
 
 KEY_SETTING = "CF_BUFFER_API_KEY"
-BUFFER = Service("Buffer", "https://api.buffer.com", KEY_SETTING)
+BUFFER = Service(
+    "Buffer",
+    "https://api.buffer.com",
+    KEY_SETTING,
+    key_help=(
+        "It may have expired, because every key has a last day. Make a new one in Buffer and "
+        f"set it as {KEY_SETTING} on the server."
+    ),
+    allowed_help=(
+        "The key needs the permissions account:read, posts:read, posts:write and insights:read."
+    ),
+)
 
 _ORGANIZATIONS = "query Organizations { account { organizations { id name } } }"
 _CHANNELS = """query Channels($input: ChannelsInput!) {
@@ -50,7 +53,6 @@ _POST = """query Post($input: PostInput!) {
 _NOT_MADE = frozenset(
     {"InvalidInputError", "LimitReachedError", "NotFoundError", "UnauthorizedError"}
 )
-_REFUSED_CODES = frozenset({"FORBIDDEN", "NOT_FOUND"})
 #: What needs a type in its metadata, also for a usual post.
 _TYPED = frozenset({"instagram", "facebook"})
 _BY_HAND = frozenset({("instagram", "profile"), ("facebook", "group")})
@@ -124,8 +126,8 @@ class BufferClient:
     """
 
     def __init__(self, key: str, service: Service = BUFFER) -> None:
-        self._headers = {"Authorization": f"Bearer {usable_key(key, KEY_SETTING)}"}
-        self._service = service
+        self._service = service.with_key(key)
+        self._headers = {"Authorization": f"Bearer {self._service.key}"}
 
     def channels(self) -> tuple[BufferChannel, ...]:
         """Every channel of every organization that the key may use.
@@ -170,7 +172,7 @@ class BufferClient:
         outcome = answer.get("__typename")
         if outcome == "PostActionSuccess":
             return self._service.read(BufferPost, answer.get("post"))
-        words = one_line(str(answer.get("message") or ""))
+        words = self._service.says(answer)
         if outcome in _NOT_MADE:
             raise RefusedError("Buffer refused it.", said=words)
         raise InDoubtError("Buffer reported an error.", said=words)
@@ -195,7 +197,7 @@ class BufferClient:
         # A part of an answer can fail alone. What was made is made, whatever else is missing.
         if value is None and (errors := _list(answer.get("errors"))):
             details = _dict(_dict(errors[0]).get("extensions"))
-            raise self._error(details, said(answer), reply.status)
+            raise self._error(details, self._service.says(answer), reply.status)
         if value is None and not isinstance(answer.get("data"), dict):
             raise self._service.unreadable()
         return value
@@ -210,7 +212,9 @@ class BufferClient:
             return self._service.too_many(seconds, http_status=status, words=words)
         if code == "UNAUTHORIZED":
             return self._service.wrong_key(http_status=status, words=words)
-        if code in _REFUSED_CODES:
+        if code == "FORBIDDEN":
+            return self._service.not_allowed(http_status=status, words=words)
+        if code == "NOT_FOUND":
             return RefusedError("Buffer refused it.", http_status=status, said=words)
         return InDoubtError("Buffer reported an error.", http_status=status, said=words)
 

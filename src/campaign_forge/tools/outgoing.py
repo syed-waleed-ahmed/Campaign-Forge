@@ -11,13 +11,14 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from ..exceptions import ConfigurationError, ToolError
+from ..exceptions import ConfigurationError, ServiceError
+from ..security.redaction import REDACTED
 from ..security.url_safety import Resolver, UnresolvedHostError, UnsafeURLError
 from .pinned import PinnedTransport
 
@@ -29,21 +30,6 @@ _MAX_SAID_CHARS = 300
 _DAY_S = 86_400.0
 
 _M = TypeVar("_M", bound=BaseModel)
-
-
-class ServiceError(ToolError):
-    """Raised when another service did not do what it was asked.
-
-    Attributes:
-        said: The words of the service, for a person. They may quote what was sent, so they
-            do not belong into a log.
-    """
-
-    def __init__(self, message: str, *, http_status: int | None = None, said: str = "") -> None:
-        self.message = message
-        self.http_status = http_status
-        self.said = said
-        super().__init__(f"{message} {said}".strip())
 
 
 class NotSentError(ServiceError):
@@ -88,10 +74,25 @@ class Service:
 
     name: str
     url: str
-    #: The setting with its key, for the message that the key is wrong.
+    #: The setting with its key.
     setting: str
+    #: What a person can do if the key is refused, or may not do something.
+    key_help: str
+    allowed_help: str
     private_hosts: frozenset[str] = frozenset()
     resolver: Resolver | None = None
+    key: str = field(default="", repr=False)
+
+    def with_key(self, key: str) -> Service:
+        """The service for one account.
+
+        Raises:
+            ConfigurationError: if ``key`` cannot be one. The message does not contain it.
+        """
+        key = key.strip()
+        if not key or not key.isascii() or not key.isprintable() or " " in key:
+            raise ConfigurationError(f"{self.setting} has a character that no key has.")
+        return replace(self, key=key)
 
     def request(
         self,
@@ -172,11 +173,13 @@ class Service:
         status = reply.status
         if 200 <= status < 300:
             return
-        words = said(reply.data)
+        words = self.says(reply.data)
         if status == 429:
             raise self.too_many(pause_of(reply.headers), http_status=status, words=words)
         if status == 401:
             raise self.wrong_key(http_status=status, words=words)
+        if status == 403:
+            raise self.not_allowed(http_status=status, words=words)
         if 400 <= status < 500 and status != 408:
             raise RefusedError(
                 f"{self.name} refused it (HTTP {status}).", http_status=status, said=words
@@ -196,7 +199,12 @@ class Service:
 
     def wrong_key(self, *, http_status: int | None = None, words: str = "") -> RefusedError:
         return RefusedError(
-            f"{self.name} refused the key. Check {self.setting} on the server.",
+            f"{self.name} refused the key. {self.key_help}", http_status=http_status, said=words
+        )
+
+    def not_allowed(self, *, http_status: int | None = None, words: str = "") -> RefusedError:
+        return RefusedError(
+            f"{self.name} does not allow this. {self.allowed_help}",
             http_status=http_status,
             said=words,
         )
@@ -204,33 +212,19 @@ class Service:
     def unreadable(self) -> InDoubtError:
         return InDoubtError(f"{self.name} gave an answer that this version cannot read.")
 
-
-def usable_key(key: str, setting: str) -> str:
-    """The key without the space around it.
-
-    Raises:
-        ConfigurationError: if it cannot be a key. The message does not contain it.
-    """
-    key = key.strip()
-    if not key or not key.isascii() or not key.isprintable() or " " in key:
-        raise ConfigurationError(f"{setting} has a character that no key has.")
-    return key
-
-
-def said(data: Any) -> str:
-    """The words of a service about an error, in one line."""
-    if isinstance(data, dict):
-        errors = data.get("errors")
+    def says(self, data: Any) -> str:
+        """The message in an answer, in one line and without the key. Empty if it has none."""
+        errors = data.get("errors") if isinstance(data, dict) else None
         first = errors[0] if isinstance(errors, list) and errors else data
         text = first.get("message") if isinstance(first, dict) else None
-        if isinstance(text, str):
-            return one_line(text)
-    return ""
-
-
-def one_line(text: str) -> str:
-    words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
-    return words if len(words) <= _MAX_SAID_CHARS else f"{words[:_MAX_SAID_CHARS]}..."
+        if not isinstance(text, str):
+            return ""
+        if self.key:
+            text = text.replace(self.key, REDACTED)
+        words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+        if len(words) > _MAX_SAID_CHARS:
+            words = f"{words[:_MAX_SAID_CHARS]}..."
+        return f"{self.name} says: {words}" if words else ""
 
 
 def pause_of(headers: Mapping[str, str]) -> float | None:

@@ -113,6 +113,7 @@ def test_agents_frame_brief_and_harden_system_prompt() -> None:
         "AIza" + "b" * 35,
         "sk-" + "c" * 30,
         "tvly-" + "d" * 20,
+        "xkeysib-" + "e" * 20 + "-" + "f" * 16,
         "Bearer " + "e" * 30,
     ],
 )

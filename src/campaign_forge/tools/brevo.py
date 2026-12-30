@@ -10,10 +10,20 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .outgoing import Service, usable_key
+from .outgoing import Service
 
 KEY_SETTING = "CF_BREVO_API_KEY"
-BREVO = Service("Brevo", "https://api.brevo.com/v3", KEY_SETTING)
+_ADDRESSES = (
+    "If its account has a list of addresses that may use a key (Security, Authorized IPs), the "
+    "address of this server has to be on it."
+)
+BREVO = Service(
+    "Brevo",
+    "https://api.brevo.com/v3",
+    KEY_SETTING,
+    key_help=f"Check {KEY_SETTING} on the server. {_ADDRESSES}",
+    allowed_help=_ADDRESSES,
+)
 
 
 class _Model(BaseModel):
@@ -77,8 +87,8 @@ class BrevoClient:
     """
 
     def __init__(self, key: str, service: Service = BREVO) -> None:
-        self._headers = {"api-key": usable_key(key, KEY_SETTING)}
-        self._service = service
+        self._service = service.with_key(key)
+        self._headers = {"api-key": self._service.key}
 
     def senders(self) -> tuple[BrevoSender, ...]:
         """
