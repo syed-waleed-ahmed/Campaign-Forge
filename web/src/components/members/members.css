@@ -67,6 +67,13 @@ main .own-password > * {
 .own-password > button {
   justify-self: start;
 }
+/* Edge has a button of its own for what the box below the field does. */
+input[autocomplete="new-password"]::-ms-reveal {
+  display: none;
+}
+.login details > :not(summary) {
+  margin-top: 1rem;
+}
 /* On the page of an invitation the address is only shown. */
 .login input[readonly] {
   color: var(--ink-soft);
