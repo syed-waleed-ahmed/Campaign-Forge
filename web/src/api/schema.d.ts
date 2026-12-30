@@ -1479,8 +1479,8 @@ export interface paths {
          * Add Import
          * @description Save the rows of a file.
          *
-         *     The same rows a second time are refused (409). For a day and a channel that an
-         *     earlier import has too, only the newer rows count.
+         *     The same rows a second time are refused (409), as long as all of them count. For a day
+         *     and a channel that an earlier import has too, only the newer rows count.
          */
         post: operations["add_import_api_v2_campaigns__campaign_id__results_imports_post"];
         delete?: never;
@@ -5035,10 +5035,10 @@ export interface components {
             skipped_rows: components["schemas"]["SkippedInfo"][];
             /**
              * Replaced
-             * @description Rows of earlier imports that would not count any more.
+             * @description Rows of earlier imports that would not count any more. They count again if you delete this one.
              */
             replaced: number;
-            /** @description The import that has the same rows. */
+            /** @description The import that has the same rows, if all of them count. */
             same_as: components["schemas"]["PerformanceImport"] | null;
             /**
              * Matched
@@ -6017,7 +6017,7 @@ export interface components {
              * @description Rows of earlier imports that would not count any more.
              */
             replaced: number;
-            /** @description The import that has the same answer. */
+            /** @description The import that has the same answer, if no newer one is about its days. */
             same_as: components["schemas"]["PerformanceImport"] | null;
             /**
              * Namesakes

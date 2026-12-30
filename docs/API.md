@@ -188,7 +188,7 @@ Day,Channel,utm_content,Impressions,Clicks,Conversions,Spend,Revenue
 - **Columns.** A day, a channel and at least one measure are needed. Other usual headings are read too, such as `Date`, `Platform` or `Cost`. The preview says which column was read as what, and names each row that is left out with the reason.
 - **Empty means not measured.** A measure is `null` when a file does not have it, when one of the added rows does not have it, or when it would be a division by zero. Write 0 in the file where there was none.
 - **Dates.** `2026-12-29` is always clear. If every date of a file can be read in two ways, the answer is 422 `ambiguous_dates` with an example in `details`. Send it again with `day_first=true` or `false`.
-- **The same rows** a second time are refused with 409. If two imports have the same day and channel, the newer one counts. Deleting it brings the older rows back.
+- **The same rows** a second time are refused with 409, as long as all of them count. If two imports have the same day and channel, the newer one counts, and deleting it brings the older rows back. A file that comes again after a newer one took some of its days is saved: it is the newest then, and its older copy is deleted.
 - **Targets** for `spend`, `cpc` and `cpa` are ceilings, all others are goals to reach. `ctr` and `cvr` are shares: 0.025 is 2.5%.
 - **A number that is not complete.** If some rows have no spend, `measured` is `null`, `known` is what the other rows add up to, and `missing` names the channels without it. `known` is a lower limit and not the total. If it is over a ceiling already, the state is `not_met`; if it reaches a goal already, `met`; otherwise `no_data`. The same holds for impressions, clicks, conversions and revenue, but not for rates and costs per click or conversion. It also holds for `visits` and `key_events` while one of the `limits` other than `sampled` stands: then `missing` is empty, because it is the service that may have more.
 - **`channels` of a day** says how many channels have a row for it. A day with fewer channels than others can have lower numbers for that reason alone.
@@ -208,7 +208,7 @@ Send the same body with the `fingerprint` of the answer to `.../sources/ga4/impo
 - **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`). A `share` or a `day` that the service did not say is `null`.
 - **`link_names`** are the values of `utm_campaign` to look for. Without them it is the name of the campaign now, and the names of the last import from this service.
 - **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
-- **409** when saving: the service says something else by now, or the same numbers are saved already. **502** `source_failed`: the service gave no answer. Nothing was saved in either case.
+- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **502** `source_failed`: the service gave no answer. Nothing was saved in either case.
 
 ### Links, calendar and files
 

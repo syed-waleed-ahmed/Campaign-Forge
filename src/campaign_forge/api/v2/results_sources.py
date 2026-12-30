@@ -85,7 +85,9 @@ class SourcePreviewInfo(BaseModel):
     left_out: list[LeftOutInfo] = Field(description="Visits that are not in the rows, and why.")
     limits: list[Limit] = Field(description="What limits the trust in the numbers.")
     replaced: int = Field(description="Rows of earlier imports that would not count any more.")
-    same_as: PerformanceImport | None = Field(description="The import that has the same answer.")
+    same_as: PerformanceImport | None = Field(
+        description="The import that has the same answer, if no newer one is about its days."
+    )
     namesakes: list[str] = Field(
         description="Other campaigns of yours with the same name in their links. Their visits "
         "cannot be told apart from those of this one."

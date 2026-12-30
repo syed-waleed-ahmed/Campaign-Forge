@@ -97,7 +97,7 @@ class Preview:
     skipped: tuple[SkippedRow, ...]
     #: Rows of earlier imports that would not count any more.
     replaced: int
-    #: The import that has the same rows already.
+    #: The import that has the same rows, if all of them count.
     same: PerformanceImport | None
     #: Rows that name a text of this campaign.
     matched: int
@@ -288,7 +288,7 @@ class ResultsService:
         """Save the rows of a file, read as in :meth:`preview`.
 
         Raises:
-            ConflictError: if the same rows are saved already.
+            ConflictError: if the same rows are here already, and all of them count.
             UnreadableFileError: if nothing in the file can be read.
         """
         self._campaigns.get(scope, campaign_id)

@@ -2,7 +2,8 @@
 
 The rows of an import are never changed. For the same day and channel only the newest import
 counts, so a file that overlaps an older one corrects it instead of counting a second time,
-and deleting the newer one brings the older numbers back.
+and deleting the newer one brings the older numbers back. The same numbers are in the list once:
+if they come back after a newer import took their place, they take the place of the older copy.
 
 What web analytics counted on the website is in rows of its own (ADR-074). An answer covers
 whole days, so for each day the newest answer that was asked for it counts, also if a channel
@@ -96,18 +97,21 @@ class PerformanceStore:
 
         Raises:
             NotFoundError: if the campaign is not in the scope.
-            ConflictError: if the same rows were imported already.
+            ConflictError: if the same rows are here already, and all of them count.
             CapacityError: if the campaign has too many imports.
         """
         clean = _once(self._database.clean)
-        with self._database.write() as conn:
+        digest = _digest(rows)
+        with self._database.write(deletes=True) as conn:
+            self._refuse_same(conn, scope, campaign_id, digest)
+            _delete_imports(conn, scope, campaign_id, "digest = ?", (digest,))
             import_id, number = self._new_import(
                 conn,
                 scope,
                 campaign_id,
                 source="file",
                 name=name,
-                digest=_digest(rows),
+                digest=digest,
                 rows=len(rows),
                 skipped=skipped,
                 days=(min(row.day for row in rows), max(row.day for row in rows)),
@@ -153,21 +157,20 @@ class PerformanceStore:
 
         Raises:
             NotFoundError: if the campaign is not in the scope.
-            ConflictError: if the same answer is saved already.
+            ConflictError: if the same answer is here already, and no newer one is about its days.
             CapacityError: if the campaign has too many imports.
         """
         clean = _once(self._database.clean)
+        digest = visits_digest(source, days, rows)
         with self._database.write(deletes=True) as conn:
-            check_campaign(conn, scope, campaign_id)
-            digest = visits_digest(source, days, rows)
-            if self._find(conn, scope, campaign_id, digest) is None:
-                covered = conn.execute(
-                    f"SELECT id FROM performance_imports WHERE {_OWNED} AND source = ? "
-                    "AND first_day >= ? AND last_day <= ?",
-                    (*_owner(scope, campaign_id), source, *(day.isoformat() for day in days)),
-                ).fetchall()
-                for row in covered:
-                    _delete(conn, scope, campaign_id, row["id"])
+            self._refuse_same(conn, scope, campaign_id, digest, limits, link_names)
+            _delete_imports(
+                conn,
+                scope,
+                campaign_id,
+                "source = ? AND first_day >= ? AND last_day <= ?",
+                (source, *(day.isoformat() for day in days)),
+            )
             import_id, number = self._new_import(
                 conn,
                 scope,
@@ -219,12 +222,6 @@ class PerformanceStore:
         link_names: Sequence[str] = (),
     ) -> tuple[str, int]:
         """The id and the number of a new import, whose rows come next."""
-        check_campaign(conn, scope, campaign_id)
-        if found := self._find(conn, scope, campaign_id, digest):
-            raise ConflictError(
-                f"The same numbers are here already: {found.name}, imported on "
-                f"{found.created_at:%Y-%m-%d}. Nothing was saved."
-            )
         count, last = conn.execute(
             f"SELECT count(*), coalesce(max(number), 0) FROM performance_imports WHERE {_OWNED}",
             _owner(scope, campaign_id),
@@ -265,26 +262,39 @@ class PerformanceStore:
     def same(
         self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]
     ) -> PerformanceImport | None:
-        """The import that has exactly these rows, whatever its file was called."""
+        """The import that has exactly these rows, whatever its file was called, if all of them
+        count."""
         with self._database.read() as conn:
             check_campaign(conn, scope, campaign_id)
-            return self._find(conn, scope, campaign_id, _digest(rows))
+            return self._same(conn, scope, campaign_id, _digest(rows))
 
-    def same_visits(self, scope: Scope, campaign_id: str, digest: str) -> PerformanceImport | None:
-        """The import with this :func:`visits_digest`."""
+    def same_visits(
+        self,
+        scope: Scope,
+        campaign_id: str,
+        digest: str,
+        *,
+        limits: Sequence[Limit] = (),
+        link_names: Sequence[str] = (),
+    ) -> PerformanceImport | None:
+        """The import with this :func:`visits_digest`, these limits and these names, if no newer
+        one is about its days. The same visits with fewer limits say more than before."""
         with self._database.read() as conn:
             check_campaign(conn, scope, campaign_id)
-            return self._find(conn, scope, campaign_id, digest)
+            return self._same(conn, scope, campaign_id, digest, limits, link_names)
 
     def replaced(self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]) -> int:
-        """How many rows that count now would not count beside these."""
+        """How many rows that count now would not count beside these, but again without them. So
+        the rows of an older copy are not among them: it would be gone."""
         clean = _once(self._database.clean)
         new = {(row.day.isoformat(), clean(row.channel).casefold()) for row in rows}
+        owner = _owner(scope, campaign_id)
         with self._database.read() as conn:
             found = conn.execute(
-                f"{_COUNTED} SELECT day, channel_key, count(*) FROM counted "
+                f"{_COUNTED} SELECT day, channel_key, count(*) FROM counted WHERE import_id NOT "
+                f"IN (SELECT id FROM performance_imports WHERE {_OWNED} AND digest = ?) "
                 "GROUP BY day, channel_key",
-                _owner(scope, campaign_id) * 2,
+                (*owner * 3, _digest(rows)),
             ).fetchall()
         return sum(count for day, channel, count in found if (day, channel) in new)
 
@@ -333,16 +343,45 @@ class PerformanceStore:
         ).fetchall()
         return [_import(row, counted.get(row["id"], 0)) for row in rows]
 
-    def _find(
-        self, conn: sqlite3.Connection, scope: Scope, campaign_id: str, digest: str
+    def _same(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        campaign_id: str,
+        digest: str,
+        limits: Sequence[Limit] = (),
+        link_names: Sequence[str] = (),
     ) -> PerformanceImport | None:
+        """The import that says all of this, if the page has its numbers and no newer ones."""
         row = conn.execute(
             f"SELECT id FROM performance_imports WHERE digest = ? AND {_OWNED}",
             (digest, *_owner(scope, campaign_id)),
         ).fetchone()
         if row is None:
             return None
-        return next(i for i in self._imports(conn, scope, campaign_id) if i.id == row["id"])
+        imports = self._imports(conn, scope, campaign_id)  # newest first
+        place = next(at for at, entry in enumerate(imports) if entry.id == row["id"])
+        found, newer = imports[place], imports[:place]
+        names = {self._database.clean(name) for name in link_names}
+        if (set(found.limits), set(found.link_names)) != (set(limits), names):
+            return None
+        return found if _still_counts(found, newer) else None
+
+    def _refuse_same(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        campaign_id: str,
+        digest: str,
+        limits: Sequence[Limit] = (),
+        link_names: Sequence[str] = (),
+    ) -> None:
+        check_campaign(conn, scope, campaign_id)
+        if found := self._same(conn, scope, campaign_id, digest, limits, link_names):
+            raise ConflictError(
+                f"The same numbers are here already: {found.name}, imported on "
+                f"{found.created_at:%Y-%m-%d}. Nothing was saved."
+            )
 
     # ------------------------------------------------------------------ #
     # Sums
@@ -508,6 +547,32 @@ def visits_digest(source: Source, days: tuple[date, date], rows: Sequence[SiteRo
     )
     asked = json.dumps([source, *(day.isoformat() for day in days)])
     return hashlib.sha256("\n".join([asked, *lines]).encode("ascii")).hexdigest()
+
+
+def _still_counts(entry: PerformanceImport, newer: Sequence[PerformanceImport]) -> bool:
+    """If the page has all that is in this import. An answer of a service is also about days on
+    which nobody came. They have no row, so a newer answer about them does not show in
+    ``counted``."""
+    if entry.source == "file":
+        return entry.counted == entry.rows
+    return not any(
+        other.source == entry.source
+        and other.first_day <= entry.last_day
+        and entry.first_day <= other.last_day
+        for other in newer
+    )
+
+
+def _delete_imports(
+    conn: sqlite3.Connection, scope: Scope, campaign_id: str, which: str, values: Sequence[str]
+) -> None:
+    """Delete the imports for which the condition ``which`` is true, with their rows."""
+    found = conn.execute(
+        f"SELECT id FROM performance_imports WHERE {_OWNED} AND {which}",
+        (*_owner(scope, campaign_id), *values),
+    ).fetchall()
+    for row in found:
+        _delete(conn, scope, campaign_id, row["id"])
 
 
 def _delete(conn: sqlite3.Connection, scope: Scope, campaign_id: str, import_id: str) -> None:

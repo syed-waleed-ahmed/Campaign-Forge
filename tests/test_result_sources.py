@@ -229,6 +229,65 @@ def test_a_day_that_is_asked_for_again_is_replaced(
     assert [(i.rows, i.counted) for i in view.imports] == [(2, 2), (3, 1)]
 
 
+@pytest.mark.parametrize("before", [40, 0])
+def test_an_answer_that_counts_no_more_can_be_saved_again(
+    platform: Platform, google: FakeGoogle, sources: ResultSources, campaign: str, before: int
+) -> None:
+    """The second of December changes and changes back. With no visit at first, the first import
+    still counts with all its rows afterwards, and the page has other numbers all the same."""
+
+    def visits(second: int) -> int:
+        google.visits[:] = [
+            ("2026-12-02", "summer-sale", "ads-1-v1", second, 0),
+            ("2026-12-03", "summer-sale", "ads-1-v1", 10, 0),
+        ][second == 0 :]
+        return second + 10
+
+    def on_the_page() -> int | None:
+        total = platform.results.view(ME, campaign).total
+        return total and total.visits
+
+    all_days = visits(before)
+    _save(sources, campaign)
+    assert on_the_page() == all_days
+    visits(5)
+    _save(sources, campaign, Asked(date(2026, 12, 2), date(2026, 12, 2)))
+    assert on_the_page() == 15
+    visits(before)
+    seen = _look(sources, campaign)
+    assert seen.total is not None
+    assert (seen.total.visits, seen.same) == (all_days, None)
+    sources.save(ME, campaign, "ga4", DECEMBER, seen.fingerprint)
+    assert on_the_page() == all_days
+    assert len(platform.results.view(ME, campaign).imports) == 1
+
+
+def test_an_answer_that_is_final_by_now_takes_the_place_of_the_early_one(
+    platform: Platform, clock: Clock, sources: ResultSources, campaign: str
+) -> None:
+    asked = Asked(date(2026, 12, 1), date(2026, 12, 29))
+    _save(sources, campaign, asked)
+    early = platform.results.view(ME, campaign)
+    assert [limit.kind for group in early.limits for limit in group.limits] == ["unfinished"]
+    clock.now += 5 * 24 * 60 * 60
+    # The same visits, and now it is sure that these are all.
+    seen = _look(sources, campaign, asked)
+    assert seen.same is None
+    sources.save(ME, campaign, "ga4", asked, seen.fingerprint)
+    view = platform.results.view(ME, campaign)
+    assert (view.limits, len(view.imports)) == ((), 1)
+    assert view.total == early.total
+    assert _look(sources, campaign, asked).same is not None
+
+
+def test_a_name_that_brings_no_visit_is_kept_for_the_next_time(
+    sources: ResultSources, campaign: str
+) -> None:
+    _save(sources, campaign)
+    _save(sources, campaign, Asked(*DECEMBER.days, ("summer-sale", "spring-sale")))
+    assert _look(sources, campaign).found.link_names == ("summer-sale", "spring-sale")
+
+
 def test_an_answer_that_is_not_held_any_more_is_asked_for_again(
     google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
 ) -> None:

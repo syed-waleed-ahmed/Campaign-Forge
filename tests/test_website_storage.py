@@ -147,7 +147,7 @@ def test_the_same_answer_is_not_saved_twice(store: PerformanceStore, campaign: s
     days = (date(2026, 12, 1), date(2026, 12, 2))
     _add(store, campaign, 1, 2, *rows)
     digest = visits_digest("ga4", days, rows[::-1])
-    assert store.same_visits(ME, campaign, digest) is not None
+    assert store.same_visits(ME, campaign, digest, link_names=["summer-sale"]) is not None
     with pytest.raises(ConflictError, match="here already: Google Analytics, imported on 20"):
         _add(store, campaign, 1, 2, *rows[::-1])
     assert _by_day(store, campaign) == {1: 30, 2: 20}
@@ -209,8 +209,8 @@ def test_files_and_answers_do_not_replace_each_other(
     store.add(ME, campaign, name="a.csv", rows=[row], skipped=0)
     assert store.replaced_visits(ME, campaign, (date(2026, 12, 1), date(2026, 12, 1))) == 0
     _add(store, campaign, 1, 1, _visits(1, 30))
-    assert store.replaced(ME, campaign, [row]) == 1
     row_again = PerformanceRow(day=date(2026, 12, 1), channel="Facebook", clicks=8)
+    assert store.replaced(ME, campaign, [row_again]) == 1
     store.add(ME, campaign, name="b.csv", rows=[row_again], skipped=0)
     assert [s.clicks for s in store.sums(ME, campaign, "channel")] == [8]
     assert _by_day(store, campaign) == {1: 30}

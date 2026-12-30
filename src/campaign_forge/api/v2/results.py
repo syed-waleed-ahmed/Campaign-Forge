@@ -107,8 +107,13 @@ class PreviewInfo(BaseModel):
     total: MetricsInfo | None
     skipped: int
     skipped_rows: list[SkippedInfo] = Field(description=f"At most {MAX_LISTED_ROWS}.")
-    replaced: int = Field(description="Rows of earlier imports that would not count any more.")
-    same_as: PerformanceImport | None = Field(description="The import that has the same rows.")
+    replaced: int = Field(
+        description="Rows of earlier imports that would not count any more. They count again if "
+        "you delete this one."
+    )
+    same_as: PerformanceImport | None = Field(
+        description="The import that has the same rows, if all of them count."
+    )
     matched: int = Field(description="Rows that name a text of this campaign.")
     unknown_tags: list[str] = Field(description="Other names in that column.")
 
@@ -337,8 +342,8 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Save the rows of a file.
 
-        The same rows a second time are refused (409). For a day and a channel that an
-        earlier import has too, only the newer rows count.
+        The same rows a second time are refused (409), as long as all of them count. For a day
+        and a channel that an earlier import has too, only the newer rows count.
         """
         results.add(scope, campaign_id, data, name=name, day_first=day_first)
         return results_info(results.view(scope, campaign_id))

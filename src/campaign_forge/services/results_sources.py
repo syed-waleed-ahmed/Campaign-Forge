@@ -116,7 +116,7 @@ class SourcePreview:
     texts: tuple[TextResult, ...]
     #: Rows of earlier answers that would not count any more.
     replaced: int
-    #: The import that has the same answer already.
+    #: The import that has the same answer, if no newer one is about its days.
     same: PerformanceImport | None
     #: Other campaigns whose links have the same name. Nobody can tell the visits apart.
     namesakes: tuple[str, ...]
@@ -197,7 +197,7 @@ class ResultSources:
             total=total,
             texts=self._results.texts_of_visits(scope, campaign_id, found.rows),
             replaced=self._store.replaced_visits(scope, campaign_id, asked.days),
-            same=self._store.same_visits(scope, campaign_id, fingerprint) if found.rows else None,
+            same=self._same(scope, campaign_id, fingerprint, found),
             namesakes=self._namesakes(scope, campaign_id, found.link_names),
             fingerprint=fingerprint,
         )
@@ -209,7 +209,8 @@ class ResultSources:
 
         Raises:
             NotFoundError, ConfigurationError, ResultSourceError: as :meth:`look`.
-            ConflictError: if the service says something else by now, or it is saved already.
+            ConflictError: if the service says something else by now, or the same answer is here
+                already.
         """
         campaign = self._campaigns.get(scope, campaign_id)
         source = self._source(source_id)
@@ -229,6 +230,19 @@ class ResultSources:
             name=source.name,
             rows=found.rows,
             days=asked.days,
+            limits=found.limits,
+            link_names=found.link_names,
+        )
+
+    def _same(
+        self, scope: Scope, campaign_id: str, fingerprint: str, found: Found
+    ) -> PerformanceImport | None:
+        if not found.rows:
+            return None
+        return self._store.same_visits(
+            scope,
+            campaign_id,
+            fingerprint,
             limits=found.limits,
             link_names=found.link_names,
         )
