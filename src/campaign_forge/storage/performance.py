@@ -4,6 +4,11 @@ The rows of an import are never changed. For the same day and channel only the n
 counts, so a file that overlaps an older one corrects it instead of counting a second time,
 and deleting the newer one brings the older numbers back.
 
+What web analytics counted on the website is in rows of its own (ADR-074). An answer covers
+whole days, so for each day the newest answer that was asked for it counts, also if a channel
+is not in it any more. One that a newer answer covers completely is deleted: it can always be
+asked for again.
+
 Every query filters on the scope, as in :mod:`.campaigns`.
 """
 
@@ -14,16 +19,21 @@ import json
 import sqlite3
 import uuid
 from collections.abc import Callable, Sequence
+from datetime import date
 from typing import Literal
 
 from ..domain.activity import ActivityEntry, ActivityKind
 from ..domain.performance import (
     MEASURES,
     Counts,
+    Limit,
     Measurement,
     Metric,
     PerformanceImport,
     PerformanceRow,
+    SiteRow,
+    SiteSum,
+    Source,
     Summed,
 )
 from ..domain.scope import Scope
@@ -51,6 +61,19 @@ _SUMS = ", ".join(
     for name in MEASURES
 )
 _GROUPS = {"channel": "channel_key", "day": "day", "tag": "tag"}
+#: The website rows that count: those of a day that no newer answer was asked for.
+_SITE_COUNTED = (
+    f"WITH counted AS (SELECT * FROM website_rows AS r WHERE {_OWNED} AND NOT EXISTS ("
+    "SELECT 1 FROM performance_imports AS i WHERE i.org_id = r.org_id "
+    "AND i.user_id = r.user_id AND i.campaign_id = r.campaign_id AND i.source = 'ga4' "
+    "AND i.number > r.number AND r.day BETWEEN i.first_day AND i.last_day)) "
+)
+#: Every table with something of an import, and its column with the id.
+_PARTS = (
+    ("performance_rows", "import_id"),
+    ("website_rows", "import_id"),
+    ("performance_imports", "id"),
+)
 
 
 class PerformanceStore:
@@ -76,41 +99,18 @@ class PerformanceStore:
             ConflictError: if the same rows were imported already.
             CapacityError: if the campaign has too many imports.
         """
-        import_id = f"imp-{uuid.uuid4().hex[:12]}"
         clean = _once(self._database.clean)
         with self._database.write() as conn:
-            check_campaign(conn, scope, campaign_id)
-            if found := self._same(conn, scope, campaign_id, rows):
-                raise ConflictError(
-                    f"The same numbers are here already: {found.name}, imported on "
-                    f"{found.created_at:%Y-%m-%d}. Nothing was saved."
-                )
-            count, last = conn.execute(
-                "SELECT count(*), coalesce(max(number), 0) FROM performance_imports "
-                f"WHERE {_OWNED}",
-                _owner(scope, campaign_id),
-            ).fetchone()
-            if count >= MAX_IMPORTS_PER_CAMPAIGN:
-                raise CapacityError(
-                    f"This campaign already has {count} imports, which is the limit. "
-                    "Delete one that a newer one replaces."
-                )
-            conn.execute(
-                "INSERT INTO performance_imports (id, org_id, user_id, campaign_id, number, "
-                "name, digest, row_count, skipped, first_day, last_day, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    import_id,
-                    *_owner(scope, campaign_id),
-                    last + 1,
-                    clean(name),
-                    _digest(rows),
-                    len(rows),
-                    skipped,
-                    min(row.day for row in rows).isoformat(),
-                    max(row.day for row in rows).isoformat(),
-                    now(),
-                ),
+            import_id, number = self._new_import(
+                conn,
+                scope,
+                campaign_id,
+                source="file",
+                name=name,
+                digest=_digest(rows),
+                rows=len(rows),
+                skipped=skipped,
+                days=(min(row.day for row in rows), max(row.day for row in rows)),
             )
             conn.executemany(
                 "INSERT INTO performance_rows (import_id, org_id, user_id, campaign_id, number, "
@@ -120,7 +120,7 @@ class PerformanceStore:
                     (
                         import_id,
                         *_owner(scope, campaign_id),
-                        last + 1,
+                        number,
                         row.day.isoformat(),
                         clean(row.channel),
                         clean(row.channel).casefold(),
@@ -132,6 +132,124 @@ class PerformanceStore:
             )
             self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
             return self._imports(conn, scope, campaign_id)[0]
+
+    def add_visits(
+        self,
+        scope: Scope,
+        campaign_id: str,
+        *,
+        source: Source,
+        name: str,
+        rows: Sequence[SiteRow],
+        days: tuple[date, date],
+        limits: Sequence[Limit] = (),
+    ) -> PerformanceImport:
+        """Save what a service counted on the website, at least one row.
+
+        Args:
+            days: the first and the last day it was asked for.
+
+        Raises:
+            NotFoundError: if the campaign is not in the scope.
+            ConflictError: if the same answer is saved already.
+            CapacityError: if the campaign has too many imports.
+        """
+        clean = _once(self._database.clean)
+        with self._database.write(deletes=True) as conn:
+            check_campaign(conn, scope, campaign_id)
+            digest = visits_digest(source, days, rows)
+            if self._find(conn, scope, campaign_id, digest) is None:
+                covered = conn.execute(
+                    f"SELECT id FROM performance_imports WHERE {_OWNED} AND source = ? "
+                    "AND first_day >= ? AND last_day <= ?",
+                    (*_owner(scope, campaign_id), source, *(day.isoformat() for day in days)),
+                ).fetchall()
+                for row in covered:
+                    _delete(conn, scope, campaign_id, row["id"])
+            import_id, number = self._new_import(
+                conn,
+                scope,
+                campaign_id,
+                source=source,
+                name=name,
+                digest=digest,
+                rows=len(rows),
+                skipped=0,
+                days=days,
+                limits=limits,
+            )
+            conn.executemany(
+                "INSERT INTO website_rows (import_id, org_id, user_id, campaign_id, number, "
+                "day, channel, channel_key, tag, visits, key_events) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    (
+                        import_id,
+                        *_owner(scope, campaign_id),
+                        number,
+                        row.day.isoformat(),
+                        clean(row.channel),
+                        clean(row.channel).casefold(),
+                        row.tag.casefold(),
+                        row.visits,
+                        row.key_events,
+                    )
+                    for row in rows
+                ),
+            )
+            self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
+            return self._imports(conn, scope, campaign_id)[0]
+
+    def _new_import(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        campaign_id: str,
+        *,
+        source: Source,
+        name: str,
+        digest: str,
+        rows: int,
+        skipped: int,
+        days: tuple[date, date],
+        limits: Sequence[Limit] = (),
+    ) -> tuple[str, int]:
+        """The id and the number of a new import, whose rows come next."""
+        check_campaign(conn, scope, campaign_id)
+        if found := self._find(conn, scope, campaign_id, digest):
+            raise ConflictError(
+                f"The same numbers are here already: {found.name}, imported on "
+                f"{found.created_at:%Y-%m-%d}. Nothing was saved."
+            )
+        count, last = conn.execute(
+            f"SELECT count(*), coalesce(max(number), 0) FROM performance_imports WHERE {_OWNED}",
+            _owner(scope, campaign_id),
+        ).fetchone()
+        if count >= MAX_IMPORTS_PER_CAMPAIGN:
+            raise CapacityError(
+                f"This campaign already has {count} imports, which is the limit. "
+                "Delete one that a newer one replaces."
+            )
+        import_id = f"imp-{uuid.uuid4().hex[:12]}"
+        conn.execute(
+            "INSERT INTO performance_imports (id, org_id, user_id, campaign_id, number, "
+            "source, name, digest, row_count, skipped, first_day, last_day, limits_json, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                import_id,
+                *_owner(scope, campaign_id),
+                last + 1,
+                source,
+                self._database.clean(name),
+                digest,
+                rows,
+                skipped,
+                *(day.isoformat() for day in days),
+                json.dumps([limit.model_dump(mode="json") for limit in limits]),
+                now(),
+            ),
+        )
+        return import_id, last + 1
 
     def imports(self, scope: Scope, campaign_id: str) -> list[PerformanceImport]:
         """Every import of the campaign, newest first."""
@@ -145,7 +263,13 @@ class PerformanceStore:
         """The import that has exactly these rows, whatever its file was called."""
         with self._database.read() as conn:
             check_campaign(conn, scope, campaign_id)
-            return self._same(conn, scope, campaign_id, rows)
+            return self._find(conn, scope, campaign_id, _digest(rows))
+
+    def same_visits(self, scope: Scope, campaign_id: str, digest: str) -> PerformanceImport | None:
+        """The import with this :func:`visits_digest`."""
+        with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
+            return self._find(conn, scope, campaign_id, digest)
 
     def replaced(self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]) -> int:
         """How many rows that count now would not count beside these."""
@@ -159,6 +283,15 @@ class PerformanceStore:
             ).fetchall()
         return sum(count for day, channel, count in found if (day, channel) in new)
 
+    def replaced_visits(self, scope: Scope, campaign_id: str, days: tuple[date, date]) -> int:
+        """How many website rows that count now would not count beside an answer for ``days``."""
+        with self._database.read() as conn:
+            (count,) = conn.execute(
+                f"{_SITE_COUNTED} SELECT count(*) FROM counted WHERE day BETWEEN ? AND ?",
+                (*_owner(scope, campaign_id), *(day.isoformat() for day in days)),
+            ).fetchone()
+        return int(count)
+
     def delete(self, scope: Scope, campaign_id: str, import_id: str) -> None:
         with self._database.write(deletes=True) as conn:
             check_campaign(conn, scope, campaign_id)
@@ -168,11 +301,7 @@ class PerformanceStore:
             ).fetchone()
             if row is None:
                 raise NotFoundError(f"Import {import_id!r} not found.")
-            for table, key in (("performance_rows", "import_id"), ("performance_imports", "id")):
-                conn.execute(
-                    f"DELETE FROM {table} WHERE {key} = ? AND {_OWNED}",
-                    (import_id, *_owner(scope, campaign_id)),
-                )
+            _delete(conn, scope, campaign_id, import_id)
             self._log(conn, scope, campaign_id, ActivityKind.IMPORT_DELETED, row["name"])
 
     def _log(
@@ -190,28 +319,21 @@ class PerformanceStore:
     def _imports(
         conn: sqlite3.Connection, scope: Scope, campaign_id: str
     ) -> list[PerformanceImport]:
-        counted = dict(
-            conn.execute(
-                f"{_COUNTED} SELECT import_id, count(*) FROM counted GROUP BY import_id",
-                _owner(scope, campaign_id) * 2,
-            ).fetchall()
-        )
+        by_import = "SELECT import_id, count(*) FROM counted GROUP BY import_id"
+        owner = _owner(scope, campaign_id)
+        counted = dict(conn.execute(f"{_COUNTED} {by_import}", owner * 2).fetchall())
+        counted |= dict(conn.execute(f"{_SITE_COUNTED} {by_import}", owner).fetchall())
         rows = conn.execute(
-            f"SELECT * FROM performance_imports WHERE {_OWNED} ORDER BY number DESC",
-            _owner(scope, campaign_id),
+            f"SELECT * FROM performance_imports WHERE {_OWNED} ORDER BY number DESC", owner
         ).fetchall()
         return [_import(row, counted.get(row["id"], 0)) for row in rows]
 
-    def _same(
-        self,
-        conn: sqlite3.Connection,
-        scope: Scope,
-        campaign_id: str,
-        rows: Sequence[PerformanceRow],
+    def _find(
+        self, conn: sqlite3.Connection, scope: Scope, campaign_id: str, digest: str
     ) -> PerformanceImport | None:
         row = conn.execute(
             f"SELECT id FROM performance_imports WHERE digest = ? AND {_OWNED}",
-            (_digest(rows), *_owner(scope, campaign_id)),
+            (digest, *_owner(scope, campaign_id)),
         ).fetchone()
         if row is None:
             return None
@@ -239,6 +361,28 @@ class PerformanceStore:
                 channels=row["channels"],
                 known=Counts(**{measure: row[f"known_{measure}"] for measure in MEASURES}),
                 **{measure: row[measure] for measure in MEASURES},
+            )
+            for row in rows
+        ]
+
+    def visits(
+        self, scope: Scope, campaign_id: str, by: Literal["channel", "day", "tag"]
+    ) -> list[SiteSum]:
+        """The website rows that count, added up by channel, by day or by the tag of the link."""
+        group = _GROUPS[by]
+        with self._database.read() as conn:
+            rows = conn.execute(
+                f"{_SITE_COUNTED} SELECT max({by}) AS name, count(*) AS row_count, "
+                "sum(visits) AS visits, sum(key_events) AS key_events "
+                f"FROM counted GROUP BY {group} ORDER BY {group}",
+                _owner(scope, campaign_id),
+            ).fetchall()
+        return [
+            SiteSum(
+                name=row["name"],
+                rows=row["row_count"],
+                visits=row["visits"],
+                key_events=row["key_events"],
             )
             for row in rows
         ]
@@ -347,16 +491,40 @@ def _digest(rows: Sequence[PerformanceRow]) -> str:
     return hashlib.sha256("\n".join(lines).encode("ascii")).hexdigest()
 
 
+def visits_digest(source: Source, days: tuple[date, date], rows: Sequence[SiteRow]) -> str:
+    """The same for the same answer to the same question. No visits in a week is an answer too,
+    so the days are part of it."""
+    lines = sorted(
+        json.dumps(
+            [row.day.isoformat(), row.channel.casefold(), row.tag.casefold()]
+            + [float(row.visits), float(row.key_events)]
+        )
+        for row in rows
+    )
+    asked = json.dumps([source, *(day.isoformat() for day in days)])
+    return hashlib.sha256("\n".join([asked, *lines]).encode("ascii")).hexdigest()
+
+
+def _delete(conn: sqlite3.Connection, scope: Scope, campaign_id: str, import_id: str) -> None:
+    for table, key in _PARTS:
+        conn.execute(
+            f"DELETE FROM {table} WHERE {key} = ? AND {_OWNED}",
+            (import_id, *_owner(scope, campaign_id)),
+        )
+
+
 def _import(row: sqlite3.Row, counted: int) -> PerformanceImport:
     return PerformanceImport(
         id=row["id"],
         campaign_id=row["campaign_id"],
         number=row["number"],
+        source=row["source"],
         name=row["name"],
         rows=row["row_count"],
         counted=counted,
         skipped=row["skipped"],
         first_day=row["first_day"],
         last_day=row["last_day"],
+        limits=json.loads(row["limits_json"]),
         created_at=row["created_at"],
     )
