@@ -187,6 +187,11 @@ it("says that there is no data and what to import", async () => {
   open("results");
   expect(await screen.findByRole("heading", { name: "No results yet" })).toBeTruthy();
   expect(screen.getByText(/one row for each day and channel/)).toBeTruthy();
+  const example = [...document.querySelectorAll(".example > span")].map((row) => row.textContent);
+  expect(example).toEqual([
+    "Day,Channel,utm_content,Impressions,Clicks,Spend",
+    "2026-12-29,Facebook,ads-1-v1,1200,31,14.50",
+  ]);
   expect(screen.queryByRole("heading", { name: "By text" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Size of a test" })).toBeNull();
 });

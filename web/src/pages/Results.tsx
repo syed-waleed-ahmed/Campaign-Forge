@@ -186,6 +186,12 @@ function Channels({ results }: { results: ResultsData }) {
   );
 }
 
+/** The rows of a file that can be imported. A row can go on in the next line after each cell. */
+const EXAMPLE = [
+  ["Day,", "Channel,", "utm_content,", "Impressions,", "Clicks,", "Spend"],
+  ["2026-12-29,", "Facebook,", "ads-1-v1,", "1200,", "31,", "14.50"],
+];
+
 function WhatToImport() {
   return (
     <>
@@ -199,7 +205,13 @@ function WhatToImport() {
         column with utm_content is optional: it tells which text a row belongs to.
       </p>
       <pre className="example">
-        {"Day,Channel,utm_content,Impressions,Clicks,Spend\n2026-12-29,Facebook,ads-1-v1,1200,31,14.50"}
+        {EXAMPLE.map((row) => (
+          <span key={row[0]}>
+            {row.map((cell) => (
+              <span key={cell}>{cell}</span>
+            ))}
+          </span>
+        ))}
       </pre>
     </>
   );
