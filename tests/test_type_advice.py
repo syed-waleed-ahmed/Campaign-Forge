@@ -355,6 +355,19 @@ def test_the_planner_refuses_a_workflow_that_it_did_not_offer() -> None:
     assert "'content-repurpose'" in plan.rationale[-1] and "not offered" in plan.rationale[-1]
 
 
+def test_the_planner_refuses_to_leave_out_a_step_that_it_did_not_offer() -> None:
+    """The emails have a condition: the workflow decides about them, and no model does."""
+    answer = {"template": "full-campaign", "disabled_steps": ["email"], "rationale": "No emails."}
+    fake = FakeProvider(json.dumps(answer))
+    settings = Settings(_env_file=None, provider="fake")  # type: ignore[call-arg]
+    plan = LLMPlanner(ProviderRouter(settings, providers={"fake": fake})).plan(
+        CampaignBrief(**BRIEF)
+    )
+    assert (plan.definition.id, plan.planner) == ("full-campaign", "rules (fallback)")
+    assert plan.definition.step("email").enabled
+    assert "email" in plan.rationale[-1] and "not offered" in plan.rationale[-1]
+
+
 def test_a_step_with_a_condition_is_not_offered() -> None:
     (full,) = workflow_options([get_template("full-campaign")]).workflows
     assert full.optional_steps == ("ads", "social", "visuals")  # not the emails, nor the brand

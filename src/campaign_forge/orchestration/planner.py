@@ -130,6 +130,13 @@ class LLMPlanner:
                 raise ConfigurationError(
                     f"proposed a template that was not offered: {proposal.template!r}"
                 )
+            # Nor a step: one with a condition is the workflow's own to leave out.
+            (option,) = workflow_options([offered[proposal.template]]).workflows
+            unasked = sorted(set(proposal.disabled_steps) - set(option.optional_steps))
+            if unasked:
+                raise ConfigurationError(
+                    f"proposed to leave out steps that were not offered: {', '.join(unasked)}"
+                )
             info = self._templates[proposal.template]
             rationale = [f"{info.id}: chosen by planner model"]
             if proposal.rationale:

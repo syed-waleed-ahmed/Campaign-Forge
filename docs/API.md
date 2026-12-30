@@ -109,10 +109,10 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/status` | Set the campaign to `active`, `completed` or back to `planned` | 200 |
 | `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
 | `GET /campaigns/{id}/brand-check` | Every rule of the brand and whether the newest texts keep it, with the places. Calls no model. | 200 |
-| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. One call; read the result with `GET`. | 202 |
+| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. Usually one call, and a second one if the first answer cannot be read; read the result with `GET`. | 202 |
 | `GET /brands`, `POST /brands` | Your brand profiles, and a new one | 200, 201 |
 | `GET`, `PUT`, `DELETE /brands/{id}` | Read, change or delete one. A change needs `base`, the `version` you read. | 200, 200, 204 |
-| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. One call, and nothing is saved as a brand. | 202, 200 |
+| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. Usually one call, and a second one if the first answer cannot be read. Nothing is saved as a brand. | 202, 200 |
 | `GET /audiences`, `POST /audiences` | Your saved audiences, and a new one | 200, 201 |
 | `GET`, `PUT`, `DELETE /audiences/{id}` | Read, change or delete one. A change needs `revision`. | 200, 200, 204 |
 | `GET /campaigns/{id}/audience-draft` | An audience from the brief and the personas of the last run. Not saved. | 200 |

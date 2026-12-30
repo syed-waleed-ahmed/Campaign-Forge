@@ -225,7 +225,7 @@ Default limits of a workflow definition; a template can set others, and the publ
 | Revisions per reviewed step | 1 |
 | Repairs per structured answer | 1 |
 
-**Planning.** `campaign-forge plan` and `execute auto` choose the workflow for a brief. The rule-based planner is deterministic and works offline. The model planner may only choose a template that it was offered, which is every registered one that a brief alone can start, and switch its optional steps; the proposal is validated, and a rejected one falls back to the rules. In the campaign app the same agent suggests a type on request. There a rejected proposal is no suggestion, and a person decides (ADR-072).
+**Planning.** `campaign-forge plan` and `execute auto` choose the workflow for a brief. The rule-based planner is deterministic and works offline. The model planner may only choose a template that it was offered, which is every registered one that a brief alone can start, and leave out the optional steps that it was offered, which are those without a condition; the proposal is validated, and a rejected one falls back to the rules. In the campaign app the same agent suggests a type on request. There a rejected proposal is no suggestion, and a person decides (ADR-072).
 
 ## Run lifecycle
 

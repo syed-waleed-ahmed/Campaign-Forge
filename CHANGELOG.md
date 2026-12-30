@@ -13,11 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The model planner of `plan` and `execute auto` reads clearer instructions and the names of the workflows. It no longer proposes a workflow that needs more than a brief, such as `content-repurpose`, which could not start.
+- The model planner of `plan` and `execute auto` reads clearer instructions and the names of the workflows. It no longer proposes a workflow that needs more than a brief, such as `content-repurpose`, which could not start. It can leave out only the steps that it was offered: a proposal that names another one, such as the emails, which the workflow leaves out by itself, is refused, and the rule-based plan is used.
 
 ### Fixed
 
-- With two servers on the same data, the one that had not started a brand draft said "The server stopped before the draft was finished" while the other one was still writing it, and the page stopped waiting. It now shows the draft as running. A draft that was resumed and then lost its server gave the word "resumed" as its problem. It now says that the server stopped.
+- With two servers on the same data, the one that had not started a brand draft said "The server stopped before the draft was finished" while the other one was still writing it, and the page stopped waiting. It now shows the draft as running. A draft or a brand check that was resumed and then lost its server gave the word "resumed" as its problem. It now says that the server stopped.
 
 ## [2.4.0] - 2026-12-30
 
