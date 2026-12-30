@@ -13,9 +13,13 @@
   background: var(--paper);
   border-color: var(--rule);
 }
-.agenda .planned,
-.weeks .planned {
+.planned {
   display: grid;
+  justify-items: start;
+}
+.planned > a {
+  display: grid;
+  width: 100%;
   color: var(--ink);
   text-decoration: none;
 }
@@ -66,9 +70,16 @@
   color: var(--link);
   font-size: var(--tiny);
 }
-.weeks .planned:hover .what,
-.agenda .planned:hover .what {
+.planned > a:hover .what {
   text-decoration: underline;
+}
+/* The sign stands below the one of the entry. */
+.planned > .send {
+  margin-inline-start: -0.375rem;
+}
+.weeks .planned > :is(.send, .state) {
+  font-size: var(--tiny);
+  text-align: start;
 }
 .weeks .what {
   display: -webkit-box;

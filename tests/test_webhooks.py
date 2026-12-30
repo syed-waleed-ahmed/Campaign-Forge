@@ -23,7 +23,7 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
-from campaign_forge.domain.delivery import Delivery, DeliveryStatus
+from campaign_forge.domain.delivery import Delivery, DeliveryStatus, Destination
 from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
@@ -32,8 +32,9 @@ from campaign_forge.exceptions import (
     StorageError,
 )
 from campaign_forge.services import Platform
-from campaign_forge.services import webhooks as webhooks_module
-from campaign_forge.services.webhooks import RETRY_AFTER, WebhookService
+from campaign_forge.services import deliveries as queue_module
+from campaign_forge.services.deliveries import RETRY_AFTER
+from campaign_forge.services.webhooks import WebhookService
 from campaign_forge.storage import CampaignStore, Database, DeliveryStore, deliveries
 from campaign_forge.storage.database import applied_to
 from campaign_forge.storage.migrations import MIGRATIONS
@@ -43,7 +44,12 @@ ME = Scope.local()
 OTHER = Scope(org_id="api", user_id="key-of-somebody")
 SECRET = "whsec_" + base64.b64encode(b"a key of thirty-two bytes, not less").decode()
 NOW = datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc)
-WAITING, DELIVERED, FAILED = DeliveryStatus
+WAITING, DELIVERED, FAILED = (
+    DeliveryStatus.WAITING,
+    DeliveryStatus.DELIVERED,
+    DeliveryStatus.FAILED,
+)
+TO_WEBHOOK = (Destination.WEBHOOK,)
 
 
 # --------------------------------------------------------------------------- #
@@ -432,7 +438,8 @@ def test_a_restart_goes_on_where_the_last_server_stopped(world: World, receiver:
     receiver.status = 200
     world.now += RETRY_AFTER[0]
     store = DeliveryStore(world.platform._database)
-    assert store.claim(at=world.now, until=world.now + timedelta(minutes=2)) is not None
+    until = world.now + timedelta(minutes=2)
+    assert store.claim(TO_WEBHOOK, at=world.now, until=until) is not None
     logged = world.log()[0]  # on its way, and no longer waiting because of an error
     assert (logged.status, logged.error, logged.http_status) == (WAITING, "", None)
     assert not world.restarted().send_next()  # it may still be running
@@ -477,15 +484,15 @@ def test_the_server_sends_by_itself(world: World, receiver: Receiver) -> None:
 def test_a_problem_of_the_database_does_not_stop_the_sender(
     world: World, receiver: Receiver, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
-    monkeypatch.setattr(webhooks_module, "_POLL_S", 0.01)
+    monkeypatch.setattr(queue_module, "_POLL_S", 0.01)
     failed = threading.Event()
     claim = DeliveryStore.claim
 
-    def locked(self: DeliveryStore, **times: datetime) -> Any:
+    def locked(self: DeliveryStore, *destinations: Any, **times: datetime) -> Any:
         if not failed.is_set():
             failed.set()
             raise StorageError("database is locked")
-        return claim(self, **times)
+        return claim(self, *destinations, **times)
 
     monkeypatch.setattr(DeliveryStore, "claim", locked)
     world.send()
@@ -611,7 +618,7 @@ def test_the_log_is_read_in_pages_and_has_an_end(
 
         def finish(n: int) -> None:
             store.finish(
-                ME, added[n - 1].id, FAILED, http_status=None, error="x", next_attempt_at=None
+                ME, added[n - 1], FAILED, http_status=None, error="x", next_attempt_at=None
             )
 
         added = [add(n) for n in range(1, 5)]
@@ -629,8 +636,9 @@ def test_the_log_is_read_in_pages_and_has_an_end(
         with pytest.raises(NotFoundError):
             store.page(OTHER, limit=9, before=first[-1].id)
         # Neither another user nor a late answer changes a delivery.
-        store.finish(OTHER, added[3].id, FAILED, http_status=1, error="", next_attempt_at=None)
-        store.finish(ME, added[2].id, DELIVERED, http_status=2, error="", next_attempt_at=None)
+        late = {"error": "", "next_attempt_at": None}
+        assert not store.finish(OTHER, added[3], FAILED, http_status=1, **late)
+        assert not store.finish(ME, added[2], DELIVERED, http_status=2, **late)
         assert store.get(ME, added[3].id).status is WAITING
         assert store.get(ME, added[2].id).status is FAILED
 

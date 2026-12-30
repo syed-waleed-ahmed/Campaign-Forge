@@ -138,6 +138,13 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /webhook` | Where approved texts go, and whether it works | 200 |
 | `GET /webhook/deliveries` | What was sent and what waits, newest first. `next_before` is `before` for the next page. | 200 |
 | `POST /webhook/deliveries/{id}/repeat` | Send one again | 202 |
+| `GET /connectors` | Whether [Buffer and Brevo](CONNECTORS.md) are connected, and what is wrong with a key | 200 |
+| `GET /campaigns/{id}/content/{item}/parts/{n}/buffer?version=1` | What would go to Buffer for the `n`th post, and the channels it can go to | 200 |
+| `POST /campaigns/{id}/content/{item}/parts/{n}/buffer` | Send it: `version` and `channel_id`, and `due_at` to schedule it | 202 |
+| `GET /campaigns/{id}/content/{item}/parts/{n}/brevo?version=1` | What would go to Brevo for the `n`th email, and the senders it can come from | 200 |
+| `POST /campaigns/{id}/content/{item}/parts/{n}/brevo` | Send it as a draft: `version` and `sender_id` | 202 |
+| `GET /campaigns/{id}/deliveries` | The last delivery of every post and email, for each version, channel and sender | 200 |
+| `GET /deliveries` | What was sent to the webhook, Buffer and Brevo, newest first. Pages as in `GET /webhook/deliveries`. | 200 |
 
 - **Nothing is overwritten.** A change names the `revision` or the `base_version` it started from. If there is a newer one, the answer is 409 `conflict`; read it and decide again.
 - **A run repeats only what no longer holds.** The plan names each step that is `taken_over`, with the run it comes from, and `expected_calls` counts only the steps that run. A text that is edited is read by later steps as edited, so the texts made from it are written again. If nothing has changed, the plan is `up_to_date` and `generate` answers 409 ([ADR-051](DECISIONS.md)).
@@ -151,6 +158,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **`limits` says beforehand what fits.** `fields` has a rule for every field that can be written: `emails[].subject` stands for the subject of every email. `cases` has the lengths that depend on another field. The first case whose `field` equals one of `equals`, or has one of `contains` in it, counts; upper and lower case are the same.
 - **A change on request** ([ADR-061](DECISIONS.md)) is a run of the campaign with `run.change` set. Poll, resume and cancel it like any other. A part is a place in `data`, such as `emails.1` or `emails.1.subject`; everything outside of it stays word for word. If the text gets a newer version while the run writes, the result is not added: it waits in `offers`. `language` of an offer is the language of its options, if the brief named one.
 - **The assistant** ([ADR-062](DECISIONS.md)) changes nothing itself. Its answer is plain text with typed `proposals`: `change_brief`, `change_fact`, `refine_text` and `generate_text`. `change_fact` changes the fact sheet and no text. A changed field of the brief has its values as in the brief (`old`, `new`) and in words (`old_text`, `new_text`); an empty one is `null` and `""`. `apply` checks one again before it carries it out: 409 `conflict` if what it is about has changed. `outdated` says so in advance. Poll the conversation while the `state` of its last message is `working`; `failed` comes with `error`, and with `retry_after` in seconds if the provider named a time. `unknown_numbers` are the numbers in the answer that the campaign does not have. Questions count as run starts.
+- **Buffer and Brevo** ([ADR-070](DECISIONS.md)). A part counts from 1. `only_draft` of a channel says why a post cannot be scheduled there, and `due_at` has to be on the day of the post. A delivery is `waiting`, `delivered`, `failed` or `unknown`. `unknown` means that it may be there: nothing is repeated, and a person has to look. If this version is there already, or may be, a request without `after` gets 409; with the id of that delivery as `after` it makes a second one.
 - **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
 - **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `exclusion`, `language`, `figure`, `old_value`, `property`, `placeholder`, `brand` or `repeat` (an item that says the same as an earlier one, such as two emails with one body). If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
@@ -260,7 +268,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Campaigns, and saved audiences, per key | (fixed) | 1,000 and 200 | 503 |
 | Versions of one text | (fixed) | 500 | 503 |
 | Facts, and words marked as right, per campaign | (fixed) | 200 and 1,000 | 503 |
-| Deliveries to the webhook that wait, per key | (fixed) | 1,000 | 503 |
+| Deliveries that wait, per key: to the webhook, and to Buffer and Brevo | (fixed) | 1,000 each | 503 |
 | Custom workflows per key | (fixed) | 50 | 503 |
 | Imports per campaign | (fixed) | 50 | 503 |
 | Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
@@ -292,6 +300,7 @@ Every error has the same shape:
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
 | 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
+| 502 | `service_error` | Buffer or Brevo refused a request or did not answer. The message says what to do |
 | 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |
 | 4xx | `http_error` | What the web framework refuses itself, such as a method that an address does not have (405) or a body that cannot be read as JSON (400) |
 | 500 | `unreadable_run` | The run is stored, but its record is damaged or was written by a newer version |

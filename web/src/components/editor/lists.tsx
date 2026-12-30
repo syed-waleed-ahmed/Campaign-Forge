@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { type Items, type Lines, type Part, blankItem, has } from "../../lib/forms";
 import { join, listAt, moved, ruleOf } from "../../lib/places";
 import { capital, count } from "../../lib/text";
+import { SendItem } from "../sending/Sending";
 import { LeafField, TextField } from "./fields";
 import { idOf, useForm } from "./form";
 import { WithPreview } from "./previews";
@@ -156,6 +157,7 @@ function ItemList({ part, list, within }: { part: Items; list: string; within?: 
           >
             <header>
               <Heading id={`${id}-title`}>{its.title(index)}</Heading>
+              <SendItem list={list} index={index} />
               <Tools its={its} index={index} sorted={part.sorted} />
             </header>
             <WithPreview preview={part.preview} place={`${list}.${index}`}>

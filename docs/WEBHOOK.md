@@ -1,6 +1,6 @@
 # Webhook for approved texts
 
-Campaign Forge can hand a text that you approved to another program: your CMS, an automation in n8n, or a script of your own. It sends the text as a signed HTTPS request. It publishes nothing itself.
+Campaign Forge can hand a text that you approved to another program: your CMS, an automation in n8n, or a script of your own. It sends the text as a signed HTTPS request. It publishes nothing itself. Single posts and emails can also go to [Buffer and Brevo](CONNECTORS.md) without a receiver of your own.
 
 The webhook is off until you set it up. Then you send each text from its page, once it is approved.
 
@@ -19,7 +19,7 @@ The webhook is off until you set it up. Then you send each text from its page, o
    CF_WEBHOOK_SECRET=whsec_...
    ```
 
-3. Approve a text and choose **Send version N**. The page **Webhook** shows what became of it; **Settings** has the link. The history of the campaign says when a text was delivered or given up.
+3. Approve a text and choose **Send version N**. The page **Deliveries** shows what became of it; **Settings** has the link. The history of the campaign says when a text was delivered or given up.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -143,8 +143,8 @@ The import and the publishing were done with the command line of n8n (`import:wo
 | The approval was taken back, or the brief or the brand has changed since it was given | Nothing is sent, because the text can still have an old price. If it is right, choose **Approve version N** on its page: that approves it as it is, and it can be sent. |
 | The server was stopped | It goes on after the next start. What waited for more than a day is not sent. |
 
-- **Send again** on the page **Webhook**, or `POST /api/v2/webhook/deliveries/{id}/repeat`, starts anew. A failed delivery keeps its `webhook-id`. One that was delivered gets a new one, so that the receiver does not take it for a repeat.
+- **Send again** on the page **Deliveries**, or `POST /api/v2/webhook/deliveries/{id}/repeat`, starts anew. A failed delivery keeps its `webhook-id`. One that was delivered gets a new one, so that the receiver does not take it for a repeat.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), the server sends what was waiting in it, with the same ids, if that is less than a day old. On a second computer, leave `CF_WEBHOOK_URL` unset if you do not want this.
 - The archive only hides a campaign. Its approved texts can still be sent, and what waits is sent. Deleting a campaign deletes what waits too.
 - Every version is sent as it was approved. A newer version has to be approved and sent on its own.
-- The log has the last 1,000 deliveries of each API key. It shows the host of the address only, because the path often holds a token, and never the secret.
+- The page **Deliveries** has the last 1,000 deliveries to the webhook of each API key. It shows the host of the address only, because the path often holds a token, and never the secret.

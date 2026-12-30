@@ -31,6 +31,7 @@ from . import (
     results,
 )
 from .assistant import add_assistant_routes
+from .connectors import add_connector_routes
 from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
@@ -100,4 +101,5 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     add_strategy_routes(router, platform, caller)
     add_settings_routes(router, platform, caller)
     add_webhook_routes(router, platform, caller)
+    add_connector_routes(router, platform, caller)
     return router

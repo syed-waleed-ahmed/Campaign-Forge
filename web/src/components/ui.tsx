@@ -10,7 +10,14 @@ import {
   type LucideIcon,
   TriangleAlert,
 } from "lucide-react";
-import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { type Room, measured, overLimit } from "../lib/limits";
@@ -312,7 +319,8 @@ export function Confirm({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // As in Dialog: closed while it is still in the page, it puts the focus back to where it was.
+  useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();

@@ -19,12 +19,14 @@ export class Server {
   constructor(
     private readonly port: number,
     private readonly webhook: string | null,
+    /** The port of the Buffer and the Brevo of this test. 0: it has none. */
+    readonly services = 0,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
 
   async start(): Promise<void> {
-    const settings = [String(this.port), this.folder, ...(this.webhook ? [this.webhook] : [])];
+    const settings = [this.port, this.folder, this.webhook ?? "", this.services].map(String);
     const child = spawn(
       process.env["CF_PYTHON"] ?? "python",
       [join(import.meta.dirname, "server.py"), ...settings],
@@ -79,9 +81,18 @@ async function freePort(): Promise<number> {
   });
 }
 
-export const test = base.extend<{ server: Server; webhook: string | null; blocked: string[] }>({
+interface Fixtures {
+  server: Server;
+  webhook: string | null;
+  services: boolean;
+  blocked: string[];
+}
+
+export const test = base.extend<Fixtures>({
   /** Where the server sends approved texts. */
   webhook: [null, { option: true }],
+  /** Whether it has a Buffer and a Brevo, and a campaign for them. */
+  services: [false, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -94,8 +105,8 @@ export const test = base.extend<{ server: Server; webhook: string | null; blocke
     },
     { auto: true },
   ],
-  server: async ({ webhook }, provide) => {
-    const server = new Server(await freePort(), webhook);
+  server: async ({ webhook, services }, provide) => {
+    const server = new Server(await freePort(), webhook, services ? await freePort() : 0);
     try {
       await server.start();
       await provide(server);
