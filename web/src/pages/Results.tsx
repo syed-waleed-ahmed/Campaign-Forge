@@ -40,6 +40,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
     top.current?.focus();
   };
   const sources = useSources();
+  const visits = sources.data?.filter((source) => source.counts === "visits") ?? [];
   const { texts, tests } = results;
   const hasData = results.imports.length > 0;
   const files = (
@@ -55,7 +56,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
       )}
     </Part>
   );
-  const services = sources.data?.map((source) => (
+  const services = visits.map((source) => (
     <Part
       key={source.id}
       title={source.name}
@@ -90,7 +91,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         <Targets
           campaign={campaign}
           targets={results.targets}
-          website={hasVisits(results) || (sources.data ?? []).length > 0}
+          website={hasVisits(results) || visits.length > 0}
         />
       </Part>
       {hasData && (

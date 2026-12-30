@@ -7,7 +7,9 @@ type Schemas = components["schemas"];
 export type Limit = Schemas["Limit"];
 export type LeftOut = Schemas["LeftOutInfo"];
 export type Source = Schemas["ResultSourceInfo"];
-export type SourcePreview = Schemas["SourcePreviewInfo"];
+export type VisitsPreview = Schemas["VisitsPreviewInfo"];
+export type TotalsPreview = Schemas["TotalsPreviewInfo"];
+export type SourcePreview = VisitsPreview | TotalsPreview;
 
 /** What a service is asked for. Without a name in links, the server takes those it knows. */
 export interface Question {

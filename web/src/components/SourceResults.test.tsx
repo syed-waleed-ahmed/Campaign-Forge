@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Campaign } from "../api/client";
 import type { Metric, ResultMetrics, Results, Target, TextComparison, TextResult } from "../api/results";
-import type { Source, SourcePreview } from "../api/resultSources";
+import type { Source, VisitsPreview } from "../api/resultSources";
 import { type Answers, openPage, refusal } from "../pages/open-page";
 import { EMAILS, campaignWith, contentOf } from "../test-content";
 
@@ -10,7 +10,12 @@ const CAMPAIGN: Campaign = {
   ...campaignWith(contentOf(EMAILS)),
   dates: { start: "2026-12-01", end: null },
 };
-const GOOGLE: Source = { id: "ga4", name: "Google Analytics", problem: null };
+const GOOGLE: Source = {
+  id: "ga4",
+  name: "Google Analytics",
+  counts: "visits",
+  problem: null,
+};
 const NONE = {
   impressions: null,
   clicks: null,
@@ -40,7 +45,8 @@ const text = (number: number, visits: number, events: number): TextResult => ({
   label: `Headline ${number}`,
   metrics: site(`Headline ${number}`, visits, events),
 });
-const SEEN: SourcePreview = {
+const SEEN: VisitsPreview = {
+  counts: "visits",
   first_day: "2026-12-01",
   last_day: "2026-12-29",
   time_zone: "Europe/Rome",
@@ -67,6 +73,7 @@ const EMPTY: Results = {
   imports: [],
   channels: [],
   total: null,
+  overlaps: [],
   days: [],
   texts: [],
   unknown_tags: [],

@@ -7,7 +7,7 @@ import {
   type Limit,
   type Question,
   type Source,
-  type SourcePreview,
+  type VisitsPreview,
   sourcesApi,
 } from "../api/resultSources";
 import { daysText } from "../lib/metrics";
@@ -90,7 +90,7 @@ export function SourceForm({
           retry={() => ask(asked)}
         />
       )}
-      {preview.data && asked && (
+      {preview.data && asked && preview.data.counts === "visits" && (
         <Check
           key={preview.submittedAt}
           campaign={campaign}
@@ -144,7 +144,7 @@ function Check({
 }: {
   campaign: Campaign;
   name: string;
-  preview: SourcePreview;
+  preview: VisitsPreview;
   saving: boolean;
   onNames: (names: string[]) => void;
   onSave: () => void;

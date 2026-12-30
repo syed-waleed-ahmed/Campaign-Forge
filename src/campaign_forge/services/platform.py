@@ -69,6 +69,7 @@ from .publishing import PublishingService
 from .refine import RefineService
 from .results import ResultsService
 from .results_ga4 import GoogleAnalyticsSource
+from .results_posts import sent_sources
 from .results_sources import ResultSources
 from .reviews import ReviewService
 from .run_views import RunViews
@@ -170,16 +171,17 @@ class Platform:
         performance = PerformanceStore(self._database)
         self.results = ResultsService(performance, store)
         self.publishing = PublishingService(self.campaigns, self.results)
+        clients = clients or Clients.configured(settings)
         self.connectors = ConnectorService(
-            self._deliveries,
-            clients or Clients.configured(settings),
-            self._approved_text,
-            self.publishing,
+            self._deliveries, clients, self._approved_text, self.publishing
         )
         ga4 = GoogleAnalyticsSource.configured(
             settings, performance, store, self.results, google_analytics
         )
-        self.result_sources = ResultSources([ga4] if ga4 else [], store)
+        sent = sent_sources(
+            clients, self.connectors.channels, self._deliveries, performance, store, self.results
+        )
+        self.result_sources = ResultSources([*([ga4] if ga4 else []), *sent], store)
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
         # The offline demo reads no page: it needs no network, and nothing leaves the server.

@@ -75,6 +75,7 @@ const EMPTY: Results = {
   imports: [],
   channels: [],
   total: null,
+  overlaps: [],
   days: [],
   texts: [],
   unknown_tags: [],
@@ -139,6 +140,7 @@ const PREVIEW: Preview = {
   skipped_rows: [{ line: 3, reason: "the day cannot be read: soon" }],
   replaced: 0,
   same_as: null,
+  overlaps: [],
   matched: 0,
   unknown_tags: [],
 };

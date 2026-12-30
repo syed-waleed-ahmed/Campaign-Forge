@@ -23,6 +23,7 @@ from campaign_forge.config import Settings
 from campaign_forge.domain import Artifact, ProducedBy, Scope
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.services import Platform
+from campaign_forge.services.connectors import Clients
 from campaign_forge.storage import Output
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 
@@ -85,7 +86,11 @@ EMAILS = {
 
 
 def platform(
-    tmp_path: Path, *, google_analytics: GoogleAnalytics | None = None, **settings: Any
+    tmp_path: Path,
+    *,
+    google_analytics: GoogleAnalytics | None = None,
+    clients: Clients | None = None,
+    **settings: Any,
 ) -> Platform:
     return Platform(
         Settings(  # type: ignore[call-arg]
@@ -96,6 +101,7 @@ def platform(
             **settings,
         ),
         google_analytics=google_analytics,
+        clients=clients,
     )
 
 

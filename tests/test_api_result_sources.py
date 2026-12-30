@@ -82,10 +82,11 @@ def _error(response: Any, status: int, kind: str) -> str:
 
 def test_look_and_save(client: TestClient, results: str) -> None:
     assert client.get("/api/v2/results/sources", headers=A).json() == [
-        {"id": "ga4", "name": "Google Analytics", "problem": None}
+        {"id": "ga4", "name": "Google Analytics", "counts": "visits", "problem": None}
     ]
     seen = client.post(f"{results}/sources/ga4/preview", json=DAYS, headers=A).json()
-    assert (seen["rows"], seen["total"]["visits"], seen["total"]["clicks"]) == (1, 40, None)
+    assert (seen["counts"], seen["rows"]) == ("visits", 1)
+    assert (seen["total"]["visits"], seen["total"]["clicks"]) == (40, None)
     assert seen["texts"][0]["tag"] == "ads-1-v1"
     assert seen["left_out"] == [{"reason": "unknown_text", "visits": 6, "names": ["banner"]}]
     assert (seen["time_zone"], seen["link_names"], seen["limits"]) == (
@@ -112,7 +113,8 @@ def test_look_and_save(client: TestClient, results: str) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {},
+        {"first_day": DAYS["first_day"]},
+        {"link_names": ["summer-sale"]},
         {**DAYS, "last_day": "soon"},
         {**DAYS, "link_names": [" "]},
         {**DAYS, "link_names": ["summer-sale", "???"]},
@@ -125,6 +127,15 @@ def test_a_question_that_makes_no_sense(
 ) -> None:
     answer = client.post(f"{results}/sources/ga4/preview", json=body, headers=A)
     _error(answer, 422, "invalid_request")
+    assert google.hosts == set()
+
+
+def test_a_service_that_counts_visits_needs_days(
+    client: TestClient, results: str, google: FakeGoogle
+) -> None:
+    for path, more in (("preview", {}), ("imports", {"fingerprint": "f" * 64})):
+        answer = client.post(f"{results}/sources/ga4/{path}", json=more, headers=A)
+        assert "for which days to ask Google Analytics" in _error(answer, 400, "bad_request")
     assert google.hosts == set()
 
 

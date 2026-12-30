@@ -1581,9 +1581,9 @@ export interface paths {
         put?: never;
         /**
          * Preview Answer
-         * @description Ask a service what the tagged links of this campaign did. Saves nothing.
+         * @description Ask a service for the results of this campaign. Saves nothing.
          *
-         *     429 if this key, or the whole server, asked it too often within an hour.
+         *     429 if the service got too many requests from this key, or from the whole server.
          */
         post: operations["preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post"];
         delete?: never;
@@ -1603,12 +1603,12 @@ export interface paths {
         put?: never;
         /**
          * Add Answer
-         * @description Save the numbers of a preview, asked for with the same days and names.
+         * @description Save the numbers of a preview, asked for in the same way.
          *
          *     409 if the service has other numbers by now, or if they are saved already. An answer is
          *     held for 15 minutes at most; after that the service is asked again, which counts like a
-         *     preview. For a day that an earlier import from this service has too, only the newer rows
-         *     count.
+         *     preview. The newest answer of a service counts: of visits for a day, and of totals for a
+         *     text in a channel.
          */
         post: operations["add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post"];
         delete?: never;
@@ -3556,6 +3556,53 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * CountedInfo
+         * @description One row: the total since it went out, as the service has it now.
+         */
+        CountedInfo: {
+            /**
+             * Tag
+             * @description Its `utm_content`, such as `social-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Label */
+            label: string;
+            /**
+             * Channel
+             * @description Where it went: the network of a post, or `Email`.
+             */
+            channel: string;
+            /**
+             * Account
+             * @description The account in Buffer or the sender in Brevo, as it was called at that time.
+             */
+            account: string;
+            /**
+             * Day
+             * Format: date
+             * @description The day it went out, in UTC.
+             */
+            day: string;
+            /** Impressions */
+            impressions: number | null;
+            /** Clicks */
+            clicks: number | null;
+        };
         /** CriticInfo */
         CriticInfo: {
             /** Kind */
@@ -3810,6 +3857,23 @@ export interface components {
              * @default 0
              */
             banned: number;
+        };
+        /**
+         * DroppedInfo
+         * @description A saved number without a newer one.
+         */
+        DroppedInfo: {
+            /** Tag */
+            tag: string;
+            /** Label */
+            label: string;
+            /** Channel */
+            channel: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /** DuplicateRequest */
         DuplicateRequest: {
@@ -4597,6 +4661,56 @@ export interface components {
              */
             agents: string[];
         };
+        /** NotCountedInfo */
+        NotCountedInfo: {
+            /**
+             * Tag
+             * @description Its `utm_content`, such as `social-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Label */
+            label: string;
+            /**
+             * Channel
+             * @description Where it went: the network of a post, or `Email`.
+             */
+            channel: string;
+            /**
+             * Account
+             * @description The account in Buffer or the sender in Brevo, as it was called at that time.
+             */
+            account: string;
+            /**
+             * Reason
+             * @description `not_out`: it is a draft, or it waits. `reminder`: Buffer reminded a person to publish it, and does not know if that was done. `not_counted`: it is out, and the service has not counted anything yet. `no_numbers`: nobody reports impressions or clicks above 0. `gone`: the service does not have it any more. `hidden`: Buffer does not show it to the key. `account_gone`: its account is not in Buffer any more. `unknown`: it may be there, but no answer said so when it was sent.
+             * @enum {string}
+             */
+            reason: "not_out" | "reminder" | "not_counted" | "no_numbers" | "gone" | "hidden" | "account_gone" | "unknown";
+            /**
+             * State
+             * @description Only for `not_out`: what the service calls that.
+             */
+            state: string;
+            /**
+             * Stays
+             * @description A number of this text in this channel was saved before, and stays.
+             */
+            stays: boolean;
+        };
         /** NoteInfo */
         NoteInfo: {
             /**
@@ -4784,6 +4898,40 @@ export interface components {
             count: number;
         };
         /**
+         * OverlapInfo
+         * @description A channel with impressions or clicks from a file and from a service.
+         *
+         *     Both count. Only a person knows if they are about the same posts, or if the file has other
+         *     ones, such as ads.
+         */
+        OverlapInfo: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "file" | "ga4" | "buffer" | "brevo";
+            /**
+             * Service
+             * @description The name of the service.
+             */
+            service: string;
+            /**
+             * Channel
+             * @description What the service calls the channel.
+             */
+            channel: string;
+            /**
+             * In File
+             * @description What the file calls it. Another name: one text is in both.
+             */
+            in_file: string;
+            /**
+             * Tags
+             * @description The texts that both name in this channel.
+             */
+            tags: string[];
+        };
+        /**
          * PerformanceImport
          * @description One imported file, or one answer of a service. Its rows cannot be changed; the import
          *     can only be deleted.
@@ -4799,7 +4947,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "file" | "ga4";
+            source: "file" | "ga4" | "buffer" | "brevo";
             /** Name */
             name: string;
             /** Rows */
@@ -5044,6 +5192,11 @@ export interface components {
             replaced: number;
             /** @description The import that has the same rows, if all of them count. */
             same_as: components["schemas"]["PerformanceImport"] | null;
+            /**
+             * Overlaps
+             * @description Where a service has numbers that can be about the same posts.
+             */
+            overlaps: components["schemas"]["OverlapInfo"][];
             /**
              * Matched
              * @description Rows that name a text of this campaign.
@@ -5340,9 +5493,15 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "file" | "ga4";
+            id: "file" | "ga4" | "buffer" | "brevo";
             /** Name */
             name: string;
+            /**
+             * Counts
+             * @description `visits`: the visits of a website, for the days that you ask for. `totals`: the total of each post or email that was sent there, without days.
+             * @enum {string}
+             */
+            counts: "visits" | "totals";
             /**
              * Problem
              * @description Why it cannot be asked, although it is set up.
@@ -5358,6 +5517,11 @@ export interface components {
              * @description Only of services. What was said of a day does not count any more after a newer answer about that day.
              */
             limits: components["schemas"]["SourceLimitsInfo"][];
+            /**
+             * Overlaps
+             * @description Where a file and a service have numbers that can be about the same posts.
+             */
+            overlaps: components["schemas"]["OverlapInfo"][];
             /** Channels */
             channels: components["schemas"]["ResultMetricsInfo"][];
             total: components["schemas"]["ResultMetricsInfo"] | null;
@@ -5915,17 +6079,13 @@ export interface components {
         };
         /** SourceImport */
         SourceImport: {
-            /**
-             * First Day
-             * Format: date
-             */
-            first_day: string;
+            /** First Day */
+            first_day?: string | null;
             /**
              * Last Day
-             * Format: date
              * @description At most two years after the first. What a service says about today and yesterday can still grow.
              */
-            last_day: string;
+            last_day?: string | null;
             /**
              * Link Names
              * @description `utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.
@@ -5968,90 +6128,25 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "file" | "ga4";
+            source: "file" | "ga4" | "buffer" | "brevo";
             /** Name */
             name: string;
             /** Limits */
             limits: components["schemas"]["Limit"][];
         };
         /**
-         * SourcePreviewInfo
-         * @description What a service says, and what saving it would change. Nothing is saved.
+         * SourceQuestion
+         * @description What a service that counts visits needs. For any other it is `{}`: this server knows which
+         *     posts and emails it sent there.
          */
-        SourcePreviewInfo: {
-            /**
-             * First Day
-             * Format: date
-             */
-            first_day: string;
-            /**
-             * Last Day
-             * Format: date
-             */
-            last_day: string;
-            /**
-             * Time Zone
-             * @description Where a day begins at the service. Empty: it did not say.
-             */
-            time_zone: string;
-            /**
-             * Link Names
-             * @description The names in links that it was asked for.
-             */
-            link_names: string[];
-            /** Rows */
-            rows: number;
-            /** Channels */
-            channels: components["schemas"]["ResultMetricsInfo"][];
-            total: components["schemas"]["ResultMetricsInfo"] | null;
-            /** Texts */
-            texts: components["schemas"]["TextResultInfo"][];
-            /**
-             * Left Out
-             * @description Visits that are not in the rows, and why.
-             */
-            left_out: components["schemas"]["LeftOutInfo"][];
-            /**
-             * Limits
-             * @description What limits the trust in the numbers.
-             */
-            limits: components["schemas"]["Limit"][];
-            /**
-             * Replaced
-             * @description Rows of earlier imports that would not count any more.
-             */
-            replaced: number;
-            /** @description The import that has the same answer, if no newer one is about its days. */
-            same_as: components["schemas"]["PerformanceImport"] | null;
-            /**
-             * Namesakes
-             * @description Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one.
-             */
-            namesakes: string[];
-            /**
-             * Shared
-             * @description If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart.
-             */
-            shared: boolean;
-            /**
-             * Fingerprint
-             * @description Send it back to save exactly these numbers.
-             */
-            fingerprint: string;
-        };
-        /** SourceQuestion */
         SourceQuestion: {
-            /**
-             * First Day
-             * Format: date
-             */
-            first_day: string;
+            /** First Day */
+            first_day?: string | null;
             /**
              * Last Day
-             * Format: date
              * @description At most two years after the first. What a service says about today and yesterday can still grow.
              */
-            last_day: string;
+            last_day?: string | null;
             /**
              * Link Names
              * @description `utm_campaign` in the links of this campaign. A name is asked for as links have it: `Spring Launch!` is `spring-launch`. Empty: the name of the campaign now, and what the last import from this service asked for.
@@ -6463,6 +6558,64 @@ export interface components {
             text: string;
         };
         /**
+         * TotalsPreviewInfo
+         * @description What a service says about the posts or emails of this campaign, and what saving it would
+         *     change. Nothing is saved. The newest are first.
+         */
+        TotalsPreviewInfo: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            counts: "totals";
+            /** Rows */
+            rows: number;
+            /** Counted */
+            counted: components["schemas"]["CountedInfo"][];
+            /**
+             * Left Out
+             * @description Without a row, and why. Never a 0.
+             */
+            left_out: components["schemas"]["NotCountedInfo"][];
+            /**
+             * More
+             * @description How many older ones the service was not asked about. An answer is about the newest 60 posts or 20 emails.
+             */
+            more: number;
+            /**
+             * Replaced
+             * @description Rows of earlier answers that would not count any more.
+             */
+            replaced: number;
+            /** @description The import that has the same rows, if all of them count. */
+            same_as: components["schemas"]["PerformanceImport"] | null;
+            /**
+             * Dropped
+             * @description Saved numbers that would go, although nothing newer is known about their posts: another post of the same text in the same channel takes the place of all of them.
+             */
+            dropped: components["schemas"]["DroppedInfo"][];
+            /**
+             * Overlaps
+             * @description Where a file has numbers that can be about the same posts. Both would count.
+             */
+            overlaps: components["schemas"]["OverlapInfo"][];
+            /**
+             * File Channels
+             * @description The channels of files with impressions or clicks. The same posts can be there under another name.
+             */
+            file_channels: string[];
+            /**
+             * Incomplete
+             * @description Totals of the campaign that would be empty, because the service does not report these numbers.
+             */
+            incomplete: ("impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas" | "visits" | "key_events" | "key_events_per_visit")[];
+            /**
+             * Fingerprint
+             * @description Send it back to save exactly these numbers.
+             */
+            fingerprint: string;
+        };
+        /**
          * TurnInfo
          * @description A question and its answer. Both are plain text.
          */
@@ -6557,6 +6710,76 @@ export interface components {
          * @enum {string}
          */
         VersionOrigin: "generated" | "edited" | "restored" | "copied" | "corrected" | "refined" | "variation";
+        /**
+         * VisitsPreviewInfo
+         * @description The visits that a service counted, and what saving them would change. Nothing is saved.
+         */
+        VisitsPreviewInfo: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            counts: "visits";
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Time Zone
+             * @description Where a day begins at the service. Empty: it did not say.
+             */
+            time_zone: string;
+            /**
+             * Link Names
+             * @description The names in links that it was asked for.
+             */
+            link_names: string[];
+            /** Rows */
+            rows: number;
+            /** Channels */
+            channels: components["schemas"]["ResultMetricsInfo"][];
+            total: components["schemas"]["ResultMetricsInfo"] | null;
+            /** Texts */
+            texts: components["schemas"]["TextResultInfo"][];
+            /**
+             * Left Out
+             * @description Visits that are not in the rows, and why.
+             */
+            left_out: components["schemas"]["LeftOutInfo"][];
+            /**
+             * Limits
+             * @description What limits the trust in the numbers.
+             */
+            limits: components["schemas"]["Limit"][];
+            /**
+             * Replaced
+             * @description Rows of earlier imports that would not count any more.
+             */
+            replaced: number;
+            /** @description The import that has the same answer, if no newer one is about its days. */
+            same_as: components["schemas"]["PerformanceImport"] | null;
+            /**
+             * Namesakes
+             * @description Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one.
+             */
+            namesakes: string[];
+            /**
+             * Shared
+             * @description If this server has API keys. Everyone who uses it reads the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart.
+             */
+            shared: boolean;
+            /**
+             * Fingerprint
+             * @description Send it back to save exactly these numbers.
+             */
+            fingerprint: string;
+        };
         /** WebhookInfo */
         WebhookInfo: {
             /**
@@ -16509,7 +16732,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SourcePreviewInfo"];
+                    "application/json": components["schemas"]["VisitsPreviewInfo"] | components["schemas"]["TotalsPreviewInfo"];
                 };
             };
             /** @description Bad request */
