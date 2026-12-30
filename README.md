@@ -597,7 +597,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Campaign app.** Sources are text only, up to 10 of 20,000 characters, and a step reads 6,000 characters of all of them together ([ADR-071](docs/DECISIONS.md)). It opens no address and reads no PDF. A text does not say which source it rests on; the findings on the page Strategy do. Results come only from CSV files that you import. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
+- **Campaign app.** Sources are text only, up to 10 of 20,000 characters, and a step reads 6,000 bytes of all of them together, with their titles and addresses: 6,000 characters of English, 2,000 of Japanese ([ADR-071](docs/DECISIONS.md)). It opens no address and reads no PDF. A text does not say which source it rests on; the findings on the page Strategy do. Results come only from CSV files that you import. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text says little on purpose: it exercises the contracts, not creativity.
 

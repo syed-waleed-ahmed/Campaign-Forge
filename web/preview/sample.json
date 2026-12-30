@@ -4281,7 +4281,8 @@
     "Audience research",
     "Market research"
    ],
-   "read_limit": 6000
+   "read_limit": 6000,
+   "read_url_limit": 200
   },
   "/campaigns/cmp-97ad3899246a/strategy": {
    "run": {

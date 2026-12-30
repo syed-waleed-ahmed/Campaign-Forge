@@ -41,7 +41,7 @@ The library registers its agents in `campaign_forge/agents/library/__init__.py`.
 
 ### Research
 
-These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources: all of them together have 6,000 characters of a request, and a note of the step says what was cut (ADR-071). Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
+These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources: all of them together have 6,000 bytes of a request, with their titles and the first 200 characters of an address, and a note of the step says what was cut (ADR-071). Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
 
 | Agent | Output | What it does |
 | --- | --- | --- |

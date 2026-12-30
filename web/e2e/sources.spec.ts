@@ -118,7 +118,9 @@ test("a file is read in the browser, and a long one says what is cut, on a phone
   await choose.setInputFiles(file("Survey May.md", "Cold water. ".repeat(1000)));
   await expect(part.getByText("The text is from Survey May.md.")).toBeVisible();
   await expect(part.getByLabel("Title")).toHaveValue("Survey May");
-  await expect(part.getByText(/^This text has 11,999 characters, and 6,000 are read\./)).toBeVisible();
+  await expect(
+    part.getByText(/^This text is longer than the 6,000 bytes that a request has room for\./),
+  ).toBeVisible();
   await check(page);
 
   // Not saved yet, so leaving asks.
@@ -126,7 +128,8 @@ test("a file is read in the browser, and a long one says what is cut, on a phone
   await expect(page.getByText("The source that you entered is not saved.")).toBeVisible();
   await page.getByRole("button", { name: "Stay" }).click();
   await part.getByRole("button", { name: "Save" }).click();
-  await expect(part.getByText("Only the first 6,000 of 11,999 characters are read")).toBeVisible();
+  // The line that names it in a request, "Survey May - user:Survey May", takes 28 of the 6,000.
+  await expect(part.getByText("Only the first 5,972 of 11,999 characters are read")).toBeVisible();
   await check(page);
 
   await part.getByRole("button", { name: "Remove Survey May" }).click();

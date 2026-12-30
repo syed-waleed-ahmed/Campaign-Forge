@@ -141,7 +141,7 @@ def bundle_evidence(bundle: SourceBundle) -> list[Evidence]:
     """Evidence records for every document in a bundle (deterministic ids)."""
     return [
         Evidence.create(
-            source=doc.origin if doc.origin.startswith("http") else f"user:{doc.name}",
+            source=doc.source,
             title=doc.heading,
             excerpt=_excerpt(doc.content),
         )

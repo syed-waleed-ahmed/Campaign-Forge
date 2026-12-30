@@ -17,10 +17,14 @@ from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import Campaign, VersionOrigin, changed_settings
 from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS, SourceDraft
 from campaign_forge.domain.sources import (
+    MAX_ORIGIN_CHARS,
     MAX_SOURCE_CHARS,
     MAX_SOURCES,
     SOURCES_KIND,
+    Room,
     SourceBundle,
+    SourceDocument,
+    readings,
     shares,
 )
 from campaign_forge.evaluation.offline import offline_responder
@@ -32,7 +36,7 @@ from campaign_forge.exceptions import (
 )
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.orchestration.templates import get_template
-from campaign_forge.providers import FakeProvider
+from campaign_forge.providers import BUILTIN_PROFILES, CompletionRequest, FakeProvider
 from campaign_forge.services import Platform
 from campaign_forge.services.backup import create_backup, restore_backup
 from campaign_forge.services.campaigns import CampaignView
@@ -537,6 +541,54 @@ def test_short_texts_are_read_whole_and_long_ones_share(
     assert shares(sizes, limit) == read
 
 
+def test_what_is_sent_of_a_title_and_an_address_takes_its_room_from_the_texts() -> None:
+    address = "https://example.org/" + "a" * 300
+    study = SourceDocument(name="Study", content="x" * 900, origin=address, dated=date(2026, 5, 3))
+    notes = SourceDocument(name="Notes", content="y" * 900)
+    plain, placed = (readings([study, notes], Room(limit=600, origin=o)) for o in (False, True))
+    assert [(part.name, part.address) for part in plain] == [
+        ("Study (2026-05-03)", 0),
+        ("Notes", 0),
+    ]
+    # Of a long address a request has the start, and a mark that it goes on.
+    start = address[:MAX_ORIGIN_CHARS]
+    assert [(part.name, part.address) for part in placed] == [
+        (f"Study (2026-05-03) - {start}...", MAX_ORIGIN_CHARS),
+        ("Notes - user:Notes", 0),
+    ]
+    for parts in (plain, placed):
+        named, texts = (sum(len(part.name) for part in parts), [len(p.text) for p in parts])
+        assert named + sum(texts) == 600 and max(texts) - min(texts) <= 1
+    assert len(plain[0].text) > len(placed[0].text) > 0
+    # Lines that fill the room alone are sent all the same, and nothing of the texts.
+    assert [part.text for part in readings([study, notes], Room(limit=10))] == ["", ""]
+
+
+def test_the_room_of_a_request_is_counted_in_bytes() -> None:
+    """A character of Japanese has three, so a third as many fit, and no half of one."""
+    kana, plain = "\u3042" * 300, "b" * 300
+    documents = [SourceDocument(name="A", content=kana), SourceDocument(name="B", content=plain)]
+    read = readings(documents, Room(limit=202))
+    assert [part.text for part in read] == [kana[:33], plain[:100]]
+    # A text is short or long by its bytes: here the one in English is read whole.
+    assert [part.text for part in readings(documents, Room(limit=1002))] == [kana[:233], plain]
+    whole = readings(documents, Room(limit=2 + 900 + 300))
+    assert [part.text for part in whole] == [kana, plain]
+
+
+def test_the_steps_of_a_campaign_type_that_read_sources_share_alike(platform: Platform) -> None:
+    """The page has one number for each source, which is right for every step that reads it."""
+    registry = platform.engine.registry
+    for kind in platform.campaigns.types():
+        rooms = {
+            item.room
+            for step in get_template(kind.id).steps
+            for item in registry.spec(step.agent).inputs
+            if step.inputs.get(item.name) == "input:sources"
+        }
+        assert len(rooms) == 1 and None not in rooms, kind.id
+
+
 def test_what_the_page_says_is_what_every_step_reads(platform: Platform) -> None:
     """The number of characters on the page, and the text in the requests, for every type."""
     long = [
@@ -562,12 +614,15 @@ def test_what_the_page_says_is_what_every_step_reads(platform: Platform) -> None
         assert [len(d.content) for d in bundle.documents] == [900, 9000, 7000]
 
 
-@pytest.mark.parametrize("kind", ["full-campaign", "seo-content-pack"])
+@pytest.mark.parametrize(
+    "kind, name", [("full-campaign", "T0 - user:T0"), ("seo-content-pack", "T0")]
+)
 def test_sources_of_one_length_get_on_the_page_what_a_request_has(
-    platform: Platform, kind: str
+    platform: Platform, kind: str, name: str
 ) -> None:
     """One of them gets the characters that are left over. Which one follows from the order of
-    a run, and not from the order in which they were added."""
+    a run, and not from the order in which they were added. ``name`` is the line that a step
+    of this type names a source with: it takes its room from the texts."""
     asked = FakeProvider(offline_responder)
     platform.engine.router.add_provider("fake", asked)
     campaign_id = _new(platform, workflow=kind)
@@ -575,7 +630,8 @@ def test_sources_of_one_length_get_on_the_page_what_a_request_has(
         platform.sources.add(ME, campaign_id, SourceDraft(title=f"T{digit}", text=digit * 1000))
     view = platform.sources.view(ME, campaign_id)
     page = {line.source.text[0]: line.read for line in view.lines}
-    assert sum(page.values()) == view.limit and len(set(page.values())) == 2
+    assert sum(page.values()) + len(page) * len(name) == view.limit
+    assert len(set(page.values())) == 2
     run = _generate(platform, campaign_id).run
     assert run is not None and run.record is not None
     readers = [s for s in run.record.definition.steps if "input:sources" in s.inputs.values()]
@@ -595,6 +651,116 @@ def test_sources_of_one_length_get_on_the_page_what_a_request_has(
     with_sources = [found for found in sent if found]
     assert len(with_sources) >= len(readers)
     assert all(found == page for found in with_sources)
+
+
+def _tokens(request: CompletionRequest) -> int:
+    """The size of a request as a provider estimates it, with the answer."""
+    return sum(len(m.content.encode()) for m in request.messages) // 3 + (request.max_tokens or 0)
+
+
+def _longest_runs(text: str, marks: str) -> dict[str, int]:
+    """How often each of the characters stands in a row, at the most."""
+    return {
+        mark: max((len(run) for run in re.findall(f"{mark}+", text)), default=0) for mark in marks
+    }
+
+
+@pytest.mark.parametrize(
+    "marks, title, address",
+    [
+        ("0123456789", "t" * (MAX_TITLE_CHARS - 2), "https://example.org/" + "u" * 1979),
+        ("".join(chr(0x3042 + 2 * n) for n in range(MAX_SOURCES)), "Source", ""),
+    ],
+    ids=["long titles and addresses", "japanese"],
+)
+def test_ten_sources_at_their_limits_fit_into_a_request_of_the_free_tier(
+    platform: Platform, marks: str, title: str, address: str
+) -> None:
+    """The estimate of a provider counts bytes, and a title and an address are sent as well.
+    The page still says what every request has of each text."""
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    campaign_id = _new(platform, workflow="full-campaign")
+    for number, mark in enumerate(marks):
+        draft = SourceDraft(
+            title=f"{number} {title}",
+            url=address and f"{address}{number}",
+            text=mark * MAX_SOURCE_CHARS,
+        )
+        platform.sources.add(ME, campaign_id, draft)
+    view = platform.sources.view(ME, campaign_id)
+    page = {line.source.text[0]: line.read for line in view.lines}
+    assert all(0 < read < MAX_SOURCE_CHARS for read in page.values())
+    _generate(platform, campaign_id)
+    cap = BUILTIN_PROFILES["groq"].request_cap_for("openai/gpt-oss-120b")
+    assert cap == 8000
+    read = [r for r in asked.requests if r.metadata["agent"].endswith("_research")]
+    assert {r.metadata["agent"] for r in read} == {"audience_research", "market_research"}
+    assert max(map(_tokens, read)) < cap
+    with_sources = [r for r in read if marks[0] * 9 in r.messages[-1].content]
+    assert len(with_sources) == 2
+    for request in with_sources:
+        assert _longest_runs(request.messages[-1].content, marks) == page
+
+
+def test_titles_that_fill_the_room_alone_leave_none_for_the_texts(platform: Platform) -> None:
+    """A title is sent whole. Ten of 200 characters with four bytes each are more than the room
+    of a request: the page says that nothing of the texts is read, the steps note it, and the
+    request is still one that the free tier takes."""
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    campaign_id = _new(platform, workflow="full-campaign")
+    rose, kana = "\U0001f339", "\u3042"
+    titles = [f"{number}{rose * (MAX_TITLE_CHARS - 1)}" for number in range(MAX_SOURCES)]
+    for title in titles:
+        draft = SourceDraft(title=title, text=kana * MAX_SOURCE_CHARS, dated=date(2026, 5, 3))
+        platform.sources.add(ME, campaign_id, draft)
+    view = platform.sources.view(ME, campaign_id)
+    assert [line.read for line in view.lines] == [0] * MAX_SOURCES
+    run = _generate(platform, campaign_id).run
+    assert run is not None and run.record is not None
+    readers = [s for s in run.record.definition.steps if "input:sources" in s.inputs.values()]
+    for step in readers:
+        notes = run.record.steps[step.id].notes
+        for title in titles:
+            assert f"read the first 0 of 20,000 characters of the source {title!r}" in notes
+    read = [r for r in asked.requests if r.metadata["agent"].endswith("_research")]
+    with_sources = [r for r in read if titles[0] in r.messages[-1].content]
+    assert len(with_sources) == 2
+    for request in with_sources:
+        text = request.messages[-1].content
+        assert all(f"{title} (2026-05-03) - user:" in text for title in titles)
+        assert kana not in text and text.count("[cut here: the first 0 of 20,000 characters]") == 10
+    assert max(map(_tokens, read)) < BUILTIN_PROFILES["groq"].request_cap_for("openai/gpt-oss-120b")
+
+
+@pytest.mark.parametrize(
+    "kind, read", [("full-campaign", MAX_ORIGIN_CHARS), ("seo-content-pack", 0)]
+)
+def test_a_long_address_is_not_cut_in_silence(platform: Platform, kind: str, read: int) -> None:
+    """The research names where a source is from, with the start of a long address. The page
+    says how much that is, and the step notes it. The steps for an article do not send it."""
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    address = "https://example.org/" + "u" * 400
+    campaign_id = _new(platform, workflow=kind)
+    platform.sources.add(ME, campaign_id, SourceDraft(title="Page", text="Cold.", url=address))
+    view = platform.sources.view(ME, campaign_id)
+    assert (view.address_limit, view.lines[0].read) == (read, len("Cold."))
+    run = _generate(platform, campaign_id).run
+    assert run is not None and run.record is not None
+    readers = [s for s in run.record.definition.steps if "input:sources" in s.inputs.values()]
+    note = f"read the first {read} of {len(address)} characters of the address of the source 'Page'"
+    assert [note in run.record.steps[step.id].notes for step in readers] == [read > 0] * 2
+    sent = [
+        request.messages[-1].content
+        for request in asked.requests
+        if request.metadata["agent"] in {step.agent for step in readers}
+        and "Cold." in request.messages[-1].content
+    ]
+    assert len(sent) >= 2 and not any(address in text for text in sent)
+    assert [f"Page - {address[:read]}...\nCold." in text for text in sent] == [read > 0] * len(sent)
+    assert ["u" * 9 in text for text in sent] == [read > 0] * len(sent)
 
 
 def test_no_word_of_a_source_is_in_the_log_of_the_program(

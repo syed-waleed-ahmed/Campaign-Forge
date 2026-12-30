@@ -25,6 +25,7 @@ const NONE: Sources = {
   max_sources: 10,
   read_by: ["Audience research", "Market research"],
   read_limit: 6000,
+  read_url_limit: 200,
 };
 const ONE: Sources = { ...NONE, sources: [INTERVIEW] };
 const TYPE: CampaignType = {
@@ -120,22 +121,76 @@ it("does not save or cut a text that is too long", async () => {
   await user.upload(fileOf(part), new File(["x".repeat(20_010)], "long.txt"));
   await part.findByText("10 characters over the limit of 20000");
   expect(textOf(part).value).toHaveLength(20_010);
-  expect(part.getByText(/^This text has 20,010 characters, and 6,000 are read\./)).toBeTruthy();
+  expect(
+    part.getByText(/^This text is longer than the 6,000 bytes that a request has room for\./),
+  ).toBeTruthy();
   await user.click(part.getByRole("button", { name: "Save" }));
   expect(document.activeElement).toBe(textOf(part));
   expect(server.sent).toEqual([]);
 });
 
 it("says at each source how much of it is read", async () => {
-  const long = { ...INTERVIEW, id: "src-2", title: "Study", characters: 18_000, read_characters: 5982 };
+  const long = {
+    ...INTERVIEW,
+    id: "src-2",
+    title: "Study",
+    text: "x".repeat(18_000),
+    characters: 18_000,
+    read_characters: 5982,
+  };
   const { user, part } = await openBrief({ ...ONE, sources: [INTERVIEW, long] });
   expect(part.getByText("18 characters, read whole")).toBeTruthy();
   expect(part.getByText("Only the first 5,982 of 18,000 characters are read")).toBeTruthy();
-  expect(part.getByText(/^6,000 characters of all sources together are read/)).toBeTruthy();
+  expect(
+    part.getByText(
+      /^A request has room for 6,000 bytes of all sources together, with their titles and addresses: /,
+    ),
+  ).toBeTruthy();
   await user.click(part.getByRole("button", { name: "Edit Interview" }));
   expect(
-    part.getByText(/^All sources together have 18,018 characters, and 6,000 are read\./),
+    part.getByText(
+      /^All sources together are longer than the 6,000 bytes that a request has room for\./,
+    ),
   ).toBeTruthy();
+});
+
+it("counts the room of a text as a request does, in bytes", async () => {
+  const { user, part } = await openBrief(NONE);
+  await user.click(part.getByRole("button", { name: "Add a source" }));
+  await user.click(textOf(part));
+  // A character of Japanese has three bytes.
+  await user.paste("\u3042".repeat(2000));
+  expect(part.getByText("2,000 of 20,000 characters")).toBeTruthy();
+  expect(part.queryByText(/longer than the 6,000 bytes/)).toBeNull();
+  await user.paste("\u3042");
+  expect(
+    part.getByText(/^This text is longer than the 6,000 bytes that a request has room for\./),
+  ).toBeTruthy();
+});
+
+it("says how much of a long address is read, or that none is", async () => {
+  const page = { ...INTERVIEW, url: `https://example.org/${"u".repeat(300)}` };
+  const { part } = await openBrief({ ...ONE, sources: [INTERVIEW, { ...page, id: "src-2" }] });
+  expect(
+    part.getAllByText(/\. Only the first 200 characters of the address are read$/),
+  ).toHaveLength(1);
+  expect(part.queryByText(/do not read the addresses/)).toBeNull();
+});
+
+it("says that the steps of a type read no address", async () => {
+  const readers = { read_by: ["Keyword research", "Blog writer"], read_limit: 3000 };
+  const { part } = await openBrief({ ...ONE, ...readers, read_url_limit: 0 });
+  expect(
+    part.getByText(
+      "Read as evidence by: keyword research and blog writer. These steps do not read the addresses.",
+    ),
+  ).toBeTruthy();
+  expect(part.queryByText(/characters of the address are read/)).toBeNull();
+});
+
+it("says so when nothing of a text is read", async () => {
+  const { part } = await openBrief({ ...ONE, sources: [{ ...INTERVIEW, read_characters: 0 }] });
+  expect(part.getByText("None of its 18 characters are read: there is no room left")).toBeTruthy();
 });
 
 it("saves the brief with the revision that a changed source gave the campaign", async () => {
@@ -232,7 +287,7 @@ it("asks before a source is dropped that is not saved", async () => {
 });
 
 it("offers nothing that a type of campaign does not read", async () => {
-  const unread = { ...NONE, read_by: [], read_limit: 0 };
+  const unread = { ...NONE, read_by: [], read_limit: 0, read_url_limit: 0 };
   const { part } = await openBrief(unread);
   expect(part.queryByRole("button")).toBeNull();
 });

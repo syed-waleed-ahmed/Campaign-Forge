@@ -40,6 +40,7 @@ def test_a_source_is_added_changed_and_removed(client: TestClient, url: str) -> 
         "max_sources": MAX_SOURCES,
         "read_by": ["Audience research", "Market research"],
         "read_limit": 6000,
+        "read_url_limit": 200,
     }
     full = {**SOURCE, "url": "https://example.org/a", "dated": "2026-05-03"}
     added = _sent(client, "POST", f"{url}/sources", json=full)
@@ -54,7 +55,11 @@ def test_a_source_is_added_changed_and_removed(client: TestClient, url: str) -> 
     changed = {**SOURCE, "text": "x" * 9000, "revision": 1}
     (source,) = _sent(client, "PUT", path, json=changed)["sources"]
     assert (source["url"], source["dated"], source["revision"]) == ("", None, 2)
-    assert (source["characters"], source["read_characters"]) == (9000, 6000)
+    # The line that names it in a request takes its room from the text.
+    assert (source["characters"], source["read_characters"]) == (
+        9000,
+        6000 - len("Survey - user:Survey"),
+    )
     message = _error(client.put(path, json=changed, headers=A), 409, "conflict")["message"]
     assert "'Survey' was changed after you opened it" in message
     _error(client.delete(path, params={"revision": 1}, headers=A), 409, "conflict")

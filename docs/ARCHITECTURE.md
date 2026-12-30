@@ -296,7 +296,7 @@ sequenceDiagram
     V-->>A: accept, or ask for a repair
 ```
 
-The user's own files and pages are evidence too. They are read before the run starts; an agent never fetches an address by itself (ADR-029). A campaign keeps its sources as text (ADR-071): `SourceService` stores them, every run gets them as the input `sources`, and all of them together have 6,000 characters of a request. `shares` in `domain/sources.py` divides these, for the step and for the page that says beforehand what is read. Without any evidence, from a tool or from the user, the agent works in **assumptions mode**: a claim that restates the brief is `user_provided`, every other one `model_assumption`, and a note of the step says so.
+The user's own files and pages are evidence too. They are read before the run starts; an agent never fetches an address by itself (ADR-029). A campaign keeps its sources as text (ADR-071): `SourceService` stores them, every run gets them as the input `sources`, and all of them together have 6,000 bytes of a request, with their titles and addresses. `readings` in `domain/sources.py` divides these, for the step and for the page that says beforehand what is read. Without any evidence, from a tool or from the user, the agent works in **assumptions mode**: a claim that restates the brief is `user_provided`, every other one `model_assumption`, and a note of the step says so.
 
 Tools are allowlisted per agent. Network tools accept only `http(s)` URLs, refuse private, loopback and link-local addresses on every redirect, honour `robots.txt`, and cap size, time and content type. They send no cookies or credentials and run no scripts.
 

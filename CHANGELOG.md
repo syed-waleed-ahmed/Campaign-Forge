@@ -8,12 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source. The page says beforehand how much of a long source is read. After a change of a source, a new run repeats every step of today's campaign types, because each one reads the sources or is built on a step that does ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
+- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source. The page says beforehand how much of a long source is read: all sources of a campaign share 6,000 bytes of a request, with their titles and addresses, which is 6,000 characters of English and 2,000 of Japanese. After a change of a source, a new run repeats every step of today's campaign types, because each one reads the sources or is built on a step that does ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
 - The strategy in the API says in `outdated_by` what has changed since, for the findings and for the plan.
 
 ### Changed
 
-- Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 characters, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
+- Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 bytes of a request, with their names and the first 200 characters of an address, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
 - Of a long source, the fact checker reads the part that fits the claim, and not always the first 500 characters.
 
 ### Fixed

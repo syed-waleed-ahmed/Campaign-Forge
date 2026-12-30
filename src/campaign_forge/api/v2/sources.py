@@ -62,8 +62,13 @@ class SourcesInfo(BaseModel):
     max_sources: int
     read_by: list[str] = Field(description="The steps of this campaign type that read them.")
     read_limit: int = Field(
-        description="How many characters of all sources together one request has. Short sources "
-        "are read whole, and long ones share the rest."
+        description="How many bytes of UTF-8 all sources together have in one request: a character "
+        "of English is one, one of Japanese three. A title with its date counts, and so does "
+        "what is read of an address. Short texts are read whole, and long ones share the rest."
+    )
+    read_url_limit: int = Field(
+        description="How many characters of an address one request has, from its start. 0: the "
+        "steps of this campaign type do not read the address."
     )
 
 
@@ -87,6 +92,7 @@ def _info(view: SourcesView) -> SourcesInfo:
         max_sources=MAX_SOURCES,
         read_by=list(view.readers),
         read_limit=view.limit,
+        read_url_limit=view.address_limit,
     )
 
 

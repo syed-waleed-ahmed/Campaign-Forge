@@ -8,6 +8,7 @@ import {
   useChangeSources,
   useSources,
 } from "../../api/sources";
+import { bytesOf, lengthOf } from "../../lib/limits";
 import { dayText } from "../../lib/metrics";
 import { useNews } from "../../lib/news";
 import { useFormFocus } from "../../lib/opener";
@@ -78,7 +79,7 @@ function List({
   follow,
   tell,
 }: Props & { campaign: Campaign; data: SourcesData; tell: (news: string) => void }) {
-  const { sources, max_sources, read_by, read_limit } = data;
+  const { sources, max_sources, read_by, read_limit, read_url_limit } = data;
   const open = useFormFocus<SourceDraft>(draft, onDraft);
   const [removing, setRemoving] = useState<Source | null>(null);
   const edited = sources.find((source) => source.id === draft?.source?.id);
@@ -100,7 +101,7 @@ function List({
       current={edited ?? null}
       others={sources
         .filter((source) => source !== edited)
-        .reduce((sum, source) => sum + source.characters, 0)}
+        .reduce((sum, source) => sum + bytesOf(source.text), 0)}
       readLimit={read_limit}
       follow={follow}
       onDraft={(next) => {
@@ -119,7 +120,11 @@ function List({
       <p className="hint">
         {sources.length === 0
           ? "No sources yet. Add a customer interview, survey notes, a page of a competitor or a study, and the research uses it as evidence."
-          : about(read_by, campaign.run !== null)}
+          : about(
+              read_by,
+              campaign.run !== null,
+              read_url_limit === 0 && sources.some((source) => source.url !== ""),
+            )}
       </p>
       {remove.error && <Problem title="The source was not removed" error={remove.error} />}
       {sources.length > 0 && (
@@ -132,6 +137,7 @@ function List({
                 <Line
                   source={source}
                   unread={unread}
+                  addressLimit={read_url_limit}
                   locked={dirty || remove.isPending}
                   onEdit={open(draftOf(source))}
                   onRemove={() => setRemoving(source)}
@@ -143,8 +149,10 @@ function List({
       )}
       {cut && !unread && (
         <p className="hint">
-          {count(read_limit, "character")} of all sources together are read, from the start of each
-          one. Short sources are read whole, and long ones share the rest.
+          A request has room for {number(read_limit)} bytes of all sources together, with their
+          titles{read_url_limit > 0 && " and addresses"}: a character of English takes one byte,
+          a character of Japanese three. Each source is read from its start. Short ones are read
+          whole, and long ones share the rest.
         </p>
       )}
       {draft && !edited
@@ -185,35 +193,42 @@ function List({
   );
 }
 
-function about(readBy: string[], ran: boolean): string {
+function about(readBy: string[], ran: boolean, noAddress: boolean): string {
   if (readBy.length === 0) return "This type of campaign reads no sources, so nothing uses these.";
   const readers = list(readBy.map((name) => name.toLowerCase()));
+  const address = noAddress ? " These steps do not read the addresses." : "";
   const again = ran ? " After a change, the plan says which steps run again." : "";
-  return `Read as evidence by: ${readers}.${again}`;
+  return `Read as evidence by: ${readers}.${address}${again}`;
 }
 
 function Line({
   source,
   unread,
+  addressLimit,
   locked,
   onEdit,
   onRemove,
 }: {
   source: Source;
   unread: boolean;
+  /** How many characters of an address a step reads. 0: none. */
+  addressLimit: number;
   locked: boolean;
   onEdit: MouseEventHandler;
   onRemove: () => void;
 }) {
   const { title, url, dated, characters, read_characters } = source;
   const cut = !unread && read_characters < characters;
+  const cutAddress = !unread && addressLimit > 0 && lengthOf(url) > addressLimit;
   return (
     <>
       <div>
         <strong>{title}</strong>
         <p className={cut ? "sub caution" : "sub"}>
           {cut
-            ? `Only the first ${number(read_characters)} of ${count(characters, "character")} are read`
+            ? read_characters > 0
+              ? `Only the first ${number(read_characters)} of ${count(characters, "character")} are read`
+              : `None of its ${count(characters, "character")} are read: there is no room left`
             : `${count(characters, "character")}${unread ? "" : ", read whole"}`}
         </p>
         {(dated !== null || url !== "") && (
@@ -225,6 +240,8 @@ function Line({
                 {url}
               </a>
             )}
+            {cutAddress &&
+              `. Only the first ${number(addressLimit)} characters of the address are read`}
           </p>
         )}
       </div>

@@ -26,12 +26,12 @@ from ...core.agent import AgentOutput
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
 from ...domain.provenance import Evidence
-from ...domain.sources import SourceBundle
+from ...domain.sources import Room, SourceBundle
 from ...providers.base import CompletionRequest
 from ...security.untrusted import frame_untrusted, with_untrusted_policy
 from ...tools.sources import bundle_evidence
 from ..schemas import ResearchPlan
-from .common import MAX_SOURCE_CHARS, StructuredAgent, fit_documents, framed_brief
+from .common import OPTIONAL_SOURCES, StructuredAgent, fit_documents, framed_brief
 
 #: Search tools research agents may use, if configured.
 RESEARCH_TOOLS = ("wikipedia", "tavily", "offline_search")
@@ -42,6 +42,11 @@ RESULTS_PER_QUERY = 3
 MAX_EVIDENCE = 8
 #: Characters of a search result.
 EXCERPT_CHARS = 700
+#: What a request has of the user's sources: 6,000 bytes are about 2,000 tokens by the
+#: estimate of a provider, which leaves room on a free tier that takes 8,000 for a request
+#: with its answer. An entry says where a source is from.
+SOURCE_ROOM = Room(limit=6000, origin=True)
+SOURCES = OPTIONAL_SOURCES.model_copy(update={"room": SOURCE_ROOM})
 
 ASSUMPTIONS_RULES = (
     "No research evidence is available for this run. Label every finding "
@@ -74,7 +79,8 @@ class Gathered:
     """What the research reads."""
 
     evidence: list[Evidence]
-    #: The text of each user source as it goes into the request, by the id of its evidence.
+    #: Each user source as it goes into the request, by the id of its evidence: the line
+    #: that names it, and what is read of its text.
     user_texts: Mapping[str, str] = field(default_factory=dict)
     #: Step notes about the sources that are cut.
     cuts: tuple[str, ...] = ()
@@ -85,8 +91,7 @@ def evidence_block(found: Gathered) -> str:
     lines = []
     for item in found.evidence:
         if item.id in found.user_texts:
-            entry = f"{item.title} - {item.source}\n{found.user_texts[item.id]}"
-            entry = _ENTRY_ID_RE.sub(r"(\1)", entry)
+            entry = _ENTRY_ID_RE.sub(r"(\1)", found.user_texts[item.id])
             lines.append(f"[{item.id}] (user source) {entry}")
         else:
             excerpt = " ".join(item.excerpt.split())[:EXCERPT_CHARS]
@@ -106,9 +111,9 @@ class EvidenceResearchAgent(StructuredAgent):
         cuts: tuple[str, ...] = ()
         if "sources" in inputs:
             bundle = inputs["sources"].as_model(SourceBundle)
-            read, cuts = fit_documents(bundle.documents, MAX_SOURCE_CHARS)
-            for item, text in zip(bundle_evidence(bundle), read, strict=True):
-                given[item.id], texts[item.id] = item, text
+            read, cuts = fit_documents(bundle.documents, SOURCE_ROOM)
+            for item, (name, text) in zip(bundle_evidence(bundle), read, strict=True):
+                given[item.id], texts[item.id] = item, f"{name}\n{text}"
             ctx.evidence.add(given.values())
         found: dict[str, Evidence] = {}
         if ctx.search_tools(self.spec):

@@ -15,7 +15,7 @@ from typing import Any, ClassVar
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
-from ...domain.sources import SourceBundle
+from ...domain.sources import Room, SourceBundle
 from ...exceptions import AgentError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
@@ -48,8 +48,8 @@ from .common import (
 )
 
 _ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
-_KEYWORD_SOURCE_CHARS = 3000
-_KEYWORD_SOURCES = OPTIONAL_SOURCES.model_copy(update={"max_chars": _KEYWORD_SOURCE_CHARS})
+_KEYWORD_ROOM = Room(limit=3000)
+_KEYWORD_SOURCES = OPTIONAL_SOURCES.model_copy(update={"room": _KEYWORD_ROOM})
 
 
 class KeywordResearchAgent(StructuredAgent):
@@ -79,7 +79,7 @@ class KeywordResearchAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
-            f"{shared_sources(inputs, _KEYWORD_SOURCE_CHARS)[0]}"
+            f"{shared_sources(inputs, _KEYWORD_ROOM)[0]}"
             "Task: propose 2-5 seed keywords and 3-6 topic clusters of 3-8 related keywords "
             "each, with the search intent of each cluster (informational, commercial, "
             "transactional or navigational). Put the most important cluster first and its "
@@ -108,7 +108,7 @@ class KeywordResearchAgent(StructuredAgent):
             inputs,
             ctx,
             validation_context={"keyword_volumes": volumes, "volume_source": source},
-            notes=[*note, *shared_sources(inputs, _KEYWORD_SOURCE_CHARS)[1]],
+            notes=[*note, *shared_sources(inputs, _KEYWORD_ROOM)[1]],
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

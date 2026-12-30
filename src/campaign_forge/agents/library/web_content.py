@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
+from ...domain.sources import Room
 from ...exceptions import AgentError, OutputParsingError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
@@ -68,9 +69,9 @@ from .common import (
 )
 
 _SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
-#: Characters of the user's sources in every request for an article: they are sent each time.
-_ARTICLE_SOURCE_CHARS = 3000
-_ARTICLE_SOURCES = OPTIONAL_SOURCES.model_copy(update={"max_chars": _ARTICLE_SOURCE_CHARS})
+#: What every request for an article has of the user's sources: they are sent each time.
+_ARTICLE_ROOM = Room(limit=3000)
+_ARTICLE_SOURCES = OPTIONAL_SOURCES.model_copy(update={"room": _ARTICLE_ROOM})
 #: The length asked for, in words, and the length below which an answer is refused.
 _SECTION_WORDS = (150, 260)
 _MIN_SECTION_WORDS = 40
@@ -248,7 +249,7 @@ class BlogWriterAgent:
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         keyword, topic = _assignment(inputs)
         focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
-        sources, cuts = shared_sources(inputs, _ARTICLE_SOURCE_CHARS)
+        sources, cuts = shared_sources(inputs, _ARTICLE_ROOM)
         material = f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}{sources}"
         brief = brief_of(inputs)
         focus = f"{focus}{brand_rule(inputs)}{writing_rules(brief)}"

@@ -2,7 +2,7 @@ import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiError, type Campaign, isGone } from "../../api/client";
 import { SOURCE_LIMITS } from "../../api/limits";
 import { type Source, type SourceValues, sourcesApi, useChangeSources } from "../../api/sources";
-import { lengthOf, overLimit } from "../../lib/limits";
+import { bytesOf, lengthOf, overLimit } from "../../lib/limits";
 import { count, number } from "../../lib/text";
 import { readTextFile, titleOf } from "../../lib/textfile";
 import { Field, FieldFrame, Notice, Problem, focusProblem } from "../ui";
@@ -50,9 +50,9 @@ export function SourceForm({
   draft: SourceDraft;
   /** The source as the server has it now. */
   current: Source | null;
-  /** How long the other sources are together. */
+  /** How much room the texts of the other sources take together, in bytes. */
   others: number;
-  /** How much of all sources together a step reads. */
+  /** How many bytes of all sources together a step reads. */
   readLimit: number;
   follow: (revision: number) => void;
   onDraft: (draft: SourceDraft) => void;
@@ -240,9 +240,9 @@ function SourceText({
 }) {
   const id = useId();
   const length = lengthOf(value);
-  const together = length + others;
   const over = overLimit(value, { max: SOURCE_LIMITS.text, per: "text" });
-  const cut = readLimit > 0 && together > readLimit;
+  // The titles and addresses count as well, so the list may cut where this says nothing.
+  const cut = readLimit > 0 && bytesOf(value) + others > readLimit;
   return (
     <FieldFrame
       id={id}
@@ -252,9 +252,9 @@ function SourceText({
       notes={
         cut && (
           <p className="caution">
-            {others > 0 ? "All sources together have" : "This text has"}{" "}
-            {count(together, "character")}, and {number(readLimit)} are read. After you save, the
-            list says what is cut.
+            {others > 0 ? "All sources together are" : "This text is"} longer than the{" "}
+            {number(readLimit)} bytes that a request has room for. After you save, the list says
+            what is cut.
           </p>
         )
       }

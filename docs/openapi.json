@@ -24371,7 +24371,12 @@
           "read_limit": {
             "type": "integer",
             "title": "Read Limit",
-            "description": "How many characters of all sources together one request has. Short sources are read whole, and long ones share the rest."
+            "description": "How many bytes of UTF-8 all sources together have in one request: a character of English is one, one of Japanese three. A title with its date counts, and so does what is read of an address. Short texts are read whole, and long ones share the rest."
+          },
+          "read_url_limit": {
+            "type": "integer",
+            "title": "Read Url Limit",
+            "description": "How many characters of an address one request has, from its start. 0: the steps of this campaign type do not read the address."
           }
         },
         "type": "object",
@@ -24380,7 +24385,8 @@
           "sources",
           "max_sources",
           "read_by",
-          "read_limit"
+          "read_limit",
+          "read_url_limit"
         ],
         "title": "SourcesInfo"
       },
