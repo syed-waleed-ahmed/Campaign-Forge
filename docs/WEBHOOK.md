@@ -81,13 +81,55 @@ The messages follow the [Standard Webhooks](https://www.standardwebhooks.com/) s
 
 ## n8n
 
-[`examples/n8n_webhook.json`](../examples/n8n_webhook.json) is a workflow for import. It checks the message and passes on `data`.
+[`examples/n8n_webhook.json`](../examples/n8n_webhook.json) is a workflow for import. It checks each message, answers Campaign Forge, leaves out repeats and passes on the text. It needs no setting on the server of n8n, and no credentials.
 
-1. Import the file, put your secret into the node **Check the signature**, and connect your own nodes after it.
-2. If you run n8n yourself, allow the module that computes the signature: `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. With [task runners](https://docs.n8n.io/hosting/configuration/configuration-examples/modules-in-code-node/), set it on the runners.
-3. Publish the workflow, and use its **production** address as `CF_WEBHOOK_URL`. The test address works only while the editor waits for a message.
+1. Open a new workflow in n8n and choose **Import**, **From file** in its menu.
+2. Open the node **Check the signature** and put your `CF_WEBHOOK_SECRET` into its first line of code. Whoever can open or export the workflow can read it there.
+3. Connect your own nodes to the first output of **Leave out repeats**, which is named **Kept**.
+4. Publish the workflow. The node **Webhook** shows its **Production URL**: that is your `CF_WEBHOOK_URL`. The test address works only while the editor waits for a message.
 
-n8n answers before the check runs. "Delivered" therefore means that n8n has the message; whether the check accepted it is in the executions of n8n.
+If n8n runs on the same computer as Campaign Forge, the settings are:
+
+```bash
+CF_WEBHOOK_URL=http://localhost:5678/webhook/campaign-forge
+CF_WEBHOOK_PRIVATE_HOSTS=localhost
+```
+
+n8n answers after the check, so the page **Webhook** says what became of the message:
+
+| Campaign Forge shows | What it means |
+| --- | --- |
+| Delivered (HTTP 204) | The message is genuine and n8n has it. What your own nodes did with it is in the executions of n8n. If one of them failed, choose **Send again**. |
+| HTTP 401 | n8n refused it: the secret there is another one, or the two clocks are more than five minutes apart. Correct that and choose **Send again**. n8n lists such an execution as succeeded, because the workflow dealt with it. |
+| HTTP 404 | The workflow is not published, or n8n is still starting. Choose **Send again** when it is ready. |
+| No connection | n8n is not running. The server tries again by itself. |
+
+If you build a workflow of your own, these three things are not obvious:
+
+- Turn on **Raw Body** in the node **Webhook**. The bytes to check are then in the binary field `data`, which a Code node reads with `await this.helpers.getBinaryDataBuffer(0, 'data')`. The field `body` is parsed already, and its bytes are lost.
+- A Code node has no `crypto`, unless the server of n8n has `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. The example therefore computes the signature in plain JavaScript. The Crypto node does not help: it takes its key as text, and this key is bytes.
+- Set **Respond** to **Using 'Respond to Webhook' Node**. With **Immediately**, n8n answers with success before the check, and Campaign Forge shows a refused message as delivered.
+
+### Pass a text on
+
+Each item after **Leave out repeats** has the fields of `data` [above](#what-is-sent). In the node of the next program, use them as expressions, such as `{{ $json.title }}`, `{{ $json.markdown }}` or `{{ $json.content.emails[0].subject }}`.
+
+- Every kind of text comes to the same address. Put an If or Switch node first that looks at `{{ $json.kind }}`, and stops an item whose `simulated` is true.
+- **A CRM such as HubSpot:** n8n has a node for it. With the resource **Engagement** it can create a task or an email with a subject and a text. You sign in to HubSpot in n8n, so Campaign Forge never sees that account.
+
+**We have not tested this last part.** It would need an account at the other program, and the names come from the node in n8n.
+
+### What was tested
+
+Tested on 2026-12-30 with n8n 2.49.9 from npm, Node.js 24.24.0 and Windows 11, with the default task runner and database, on one computer:
+
+- Three approved texts from Campaign Forge arrived with every field unchanged, one of them with umlauts, Japanese and an emoji.
+- A wrong secret, a changed body, another id, a missing signature and a message that was ten minutes old were refused with 401. After the secret was corrected, **Send again** delivered the text with the same id.
+- A second message with the same id was answered with 204 and left out.
+- While n8n was stopped, two attempts failed. The third one, two minutes later, delivered the text without a person.
+- While n8n started, it answered 404, once for more than a minute. The computer was short of memory. An attempt in that time ends the delivery, so look at the page **Webhook** after a restart of n8n.
+
+The import and the publishing were done with the command line of n8n (`import:workflow`, `publish:workflow`), not in the editor. n8n Cloud, Docker, the queue mode of n8n and HTTPS were not tested.
 
 ## When something fails
 
