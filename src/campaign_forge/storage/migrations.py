@@ -380,6 +380,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "ALTER TABLE approvals ADD COLUMN approved_by TEXT",
             "ALTER TABLE content_versions ADD COLUMN saved_by TEXT",
             "ALTER TABLE assistant_turns ADD COLUMN asked_by TEXT",
+            "ALTER TABLE webhook_deliveries ADD COLUMN sent_by TEXT",
         ),
     ),
 )

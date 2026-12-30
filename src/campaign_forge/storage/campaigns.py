@@ -34,7 +34,7 @@ from ..domain.campaign import (
 from ..domain.listing import CampaignQuery, Position
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
-from .activity import forget_run, log
+from .activity import forget_run, last_editor, log
 from .audiences import check_audience
 from .database import Database, now
 from .facts import copy_facts
@@ -195,7 +195,7 @@ class CampaignStore:
             values["audience_revision"] = audience.revision if audience else None
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
-            _check_revision(row, revision)
+            _check_revision(conn, scope, row, revision)
             if isinstance(audience, AudienceUse):
                 check_audience(conn, scope, audience, known=_campaign(row).audience)
             if any(row[column] != value for column, value in values.items()):
@@ -454,7 +454,7 @@ class CampaignStore:
         """
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
-            _check_revision(row, revision)
+            _check_revision(conn, scope, row, revision)
             last = self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
             if last is not None and not last.settled:
                 raise ConflictError("This campaign has a run that is not over yet.")
@@ -508,7 +508,7 @@ class CampaignStore:
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
             if revision is not None:
-                _check_revision(row, revision)
+                _check_revision(conn, scope, row, revision)
             conn.execute(
                 "UPDATE campaigns SET status = ?, revision = revision + ?, updated_at = ? "
                 "WHERE id = ? AND org_id = ? AND user_id = ?",
@@ -912,11 +912,14 @@ def _marks(values: Sequence[str]) -> str:
     return ", ".join("?" for _ in values)
 
 
-def _check_revision(row: sqlite3.Row, revision: int) -> None:
+def _check_revision(
+    conn: sqlite3.Connection, scope: Scope, row: sqlite3.Row, revision: int
+) -> None:
     if row["revision"] != revision:
+        editor = last_editor(conn, scope, row["id"])
         raise ConflictError(
-            f"The campaign was changed after you opened it (revision {row['revision']}, "
-            f"yours is {revision}). Your change was not saved."
+            f"The campaign was changed{f' by {editor}' if editor else ''} after you opened it "
+            f"(revision {row['revision']}, yours is {revision}). Your change was not saved."
         )
 
 

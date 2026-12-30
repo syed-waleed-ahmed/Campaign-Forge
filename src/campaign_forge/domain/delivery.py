@@ -38,5 +38,7 @@ class Delivery(BaseModel):
     created_at: datetime
     #: When a person asked for it the last time.
     queued_at: datetime
+    #: The name of the member who did. Empty for the user of the computer and for an API key.
+    sent_by: str | None = None
     last_attempt_at: datetime | None
     next_attempt_at: datetime | None

@@ -6,6 +6,7 @@ An endpoint that is added later is in these tests by itself. It needs a line in
 
 from __future__ import annotations
 
+import base64
 import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -55,7 +56,7 @@ def platform(tmp_path: Path) -> Iterator[Platform]:
                 api_rate_limit=10_000,
                 api_run_limit=1000,
                 webhook_url="https://hooks.test/",  # nothing is sent: no server runs here
-                webhook_secret="whsec_a2V5LWtleS1rZXkta2V5LWtleS1rZXkta2V5LWtleS0=",
+                webhook_secret="whsec_" + base64.b64encode(b"k" * 32).decode(),
             )
         )
     )
@@ -368,8 +369,6 @@ def test_the_same_requests_work_for_the_owner(
             continue
         if endpoint.endswith("/results/compare"):
             continue  # needs the numbers of two texts
-        if "/export" in endpoint or endpoint.endswith("/run"):
-            query = {}
         answer = client.request(method, url, json=body, params=query, headers=as_member(token))
         assert answer.status_code == 200, (endpoint, answer.text)
 

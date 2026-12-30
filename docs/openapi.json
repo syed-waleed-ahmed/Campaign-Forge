@@ -20254,6 +20254,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "sent_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By",
+            "description": "The member who sent it."
+          },
           "last_attempt_at": {
             "anyOf": [
               {
@@ -20293,6 +20305,7 @@
           "http_status",
           "error",
           "created_at",
+          "sent_by",
           "last_attempt_at",
           "next_attempt_at"
         ],

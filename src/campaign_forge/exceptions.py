@@ -14,6 +14,7 @@ provider error is also an :class:`LLMError`, so v1 code that catches
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -306,5 +307,6 @@ class TooManyAttemptsError(CampaignForgeError):
     def __init__(self, retry_after: float) -> None:
         self.retry_after = retry_after
         super().__init__(
-            "Too many attempts with this address. Try again later, or ask an owner for a new link."
+            "Too many attempts with this address. Try again in "
+            f"{max(1, math.ceil(retry_after / 60))} minutes, or ask an owner for a new link."
         )

@@ -93,6 +93,7 @@ class DeliveryStore:
                     _text(at),
                 ),
             )
+            _note_sender(conn, scope, delivery_id)
             return _delivery(_row(conn, scope, delivery_id))
 
     def get(self, scope: Scope, delivery_id: str) -> Delivery:
@@ -129,7 +130,7 @@ class DeliveryStore:
     def requeue(self, scope: Scope, delivery_id: str, *, at: datetime) -> Delivery:
         """Make a failed delivery due again. Another one stays as it is."""
         with self._database.write() as conn:
-            conn.execute(
+            changed = conn.execute(
                 "UPDATE webhook_deliveries SET status = ?, attempts = 0, queued_at = ?, "
                 "next_attempt_at = ?, http_status = NULL, error = '' "
                 "WHERE id = ? AND status = ? AND org_id = ? AND user_id = ?",
@@ -143,6 +144,8 @@ class DeliveryStore:
                     scope.user_id,
                 ),
             )
+            if changed.rowcount:
+                _note_sender(conn, scope, delivery_id)
             return _delivery(_row(conn, scope, delivery_id))
 
     # ------------------------------------------------------------------ #
@@ -210,11 +213,20 @@ class DeliveryStore:
                     entry = ActivityEntry(
                         kind=kind,
                         by="program",
+                        person=row["sent_by"],
                         item_id=row["item_id"],
                         version=row["number"],
                         note=row["error"],
                     )
                     log(conn, self._database, scope, row["campaign_id"], entry)
+
+
+def _note_sender(conn: sqlite3.Connection, scope: Scope, delivery_id: str) -> None:
+    """The member who asked for it, now or again: the attempts come later, by the program."""
+    conn.execute(
+        "UPDATE webhook_deliveries SET sent_by = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+        (scope.person, delivery_id, scope.org_id, scope.user_id),
+    )
 
 
 def _row(conn: sqlite3.Connection, scope: Scope, delivery_id: str) -> sqlite3.Row:
@@ -241,6 +253,7 @@ def _delivery(row: sqlite3.Row) -> Delivery:
         error=row["error"],
         created_at=row["created_at"],
         queued_at=row["queued_at"],
+        sent_by=row["sent_by"],
         last_attempt_at=row["last_attempt_at"],
         next_attempt_at=row["next_attempt_at"],
     )

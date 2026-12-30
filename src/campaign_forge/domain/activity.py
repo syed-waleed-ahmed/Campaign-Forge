@@ -80,8 +80,9 @@ class ActivityEntry(BaseModel):
     kind: ActivityKind
     #: ``program``: it happened by itself, such as the end of a run.
     by: Literal["person", "program"] = "person"
-    #: The name of the member who did it. Empty for the program, and where nobody has a name:
-    #: the user of the computer, and an API key.
+    #: The name of the member who did it, or who sent the text that the program delivered.
+    #: Empty for anything else of the program, and where nobody has a name: the user of the
+    #: computer, and an API key.
     person: str | None = None
     item_id: str | None = None
     version: int | None = None
