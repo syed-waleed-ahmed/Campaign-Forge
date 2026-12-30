@@ -101,7 +101,10 @@ npm run e2e             # the whole path in a browser, on the real server with t
 `npm run e2e` starts its own servers with temporary data. It uses the `python` on your path, or
 `CF_PYTHON`, and `CF_BROWSER=chrome` or `msedge` uses a browser that you have. While you work on
 it, `npm run dev` reloads on every change and sends API calls to a server on port 8000. After a
-change of the API, run `python scripts/export_openapi.py` and `npm run api`.
+change of the API, run `python scripts/export_openapi.py` and `npm run api`. A new endpoint needs a
+line in `src/campaign_forge/api/permissions.py`, which says who may use it: without one it is
+refused, and `tests/test_permissions.py` fails. A new control in the app that changes something asks
+`useMay` first (`web/src/lib/may.ts`).
 
 Its look is plain CSS ([ADR-069](docs/DECISIONS.md)). The colours, sizes and shared parts, such as
 `.panel` for a sheet and `.open` for the link of a row, are in `web/src/styles.css`; a page adds

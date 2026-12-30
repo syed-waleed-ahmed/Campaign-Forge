@@ -1172,7 +1172,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Context.** Everything stored has two columns that say whose it is, `org_id` and `user_id`: `local`/`local` for the user of this computer, `api`/`key-...` for each API key. A team could only pass one key around, so nobody knew who approved a text, and everybody could send it.
 - **Decision, what a workspace is.** A workspace is the data of one scope, as it was. The columns keep their meaning, and no stored row, file or query changes. A person is something new beside it: the table `members` (migration 11) says which workspace somebody belongs to, and with which role.
   - The first owner is made for the data that is there, so the owner sees all of it. The user of the computer, the command line and the API key go on working on the same data.
-  - `Scope` got a third field, `member_id`: who acts. It says nothing about whose data it is, so it takes no part in a comparison and is not in a stored run. Everything that logs a change has a scope already, so an entry cannot forget the name.
+  - `Scope` got a third field, `person`: the name of the member who acts. It says nothing about whose data it is, so it takes no part in a comparison and is not in a stored run. Everything that logs a change has a scope already, so an entry cannot forget the name.
   - Shared: campaigns, texts, facts, brands, audiences, results, runs, deliveries, custom workflows, and the conversation with the assistant, which belongs to the campaign. Personal: the password and the sessions.
 - **Decision, roles.** Each role can do what the one before it can.
 
@@ -1180,33 +1180,38 @@ This file is an append-only log of the significant decisions behind Campaign For
   | --- | --- |
   | Viewer | read everything, and download it |
   | Editor | write, generate, import, ask the assistant, archive |
-  | Approver | approve a text or a waiting step, set a campaign live, send a text |
+  | Approver | approve a text or a waiting step, change the status of a campaign, send a text |
   | Owner | delete a campaign for good, manage the members |
 
   - The user of the computer can do everything: whoever starts the server can also read the file. An API key can do what it could before, which is everything except managing members. A person who leaves should not have been able to make a second account with the team's key.
-- **Decision, one place for permissions.** `api/permissions.py` has a table with every endpoint of `/api/v1` and `/api/v2` and what it needs. One dependency on both routers reads it, by the route that really answers. An endpoint without a line is refused for everybody, and a test names it. The gate reads from the same table which endpoints are open to somebody who is not signed in.
+- **Decision, one place for permissions.** `api/permissions.py` has a table with every endpoint of `/api/v1` and `/api/v2` and what it needs. One dependency of the whole application reads it, by the route that really answers. An endpoint without a line is refused for everybody, and a test names it. The gate reads from the same table which endpoints are open to somebody who is not signed in.
   - The role is read from the database with every request, so a change or a removal counts at once, also for a page that is open.
+  - `GET /session` says what the caller may do. The campaign app does not offer the rest, and says in the place where somebody would look for it who can. This is a help, not a check: when the server refuses something, the page asks again what its user may do.
 - **Decision, signing in.**
   - `campaign-forge members add-owner NAME EMAIL` prints a link. The link opens a page where the person chooses a password. An owner makes the links for the others in the settings, and passes them on. The app sends no email.
-  - A forgotten password is the same link again. A link works once and for three days. Only its hash is stored, and a new link ends the one before.
-  - The password has at least 15 characters, and nothing else is asked of it: this is what OWASP and NIST say for a password without a second factor. It is stored with scrypt (N=2^15, r=8, p=3, 32 MiB), which OWASP lists as equal to its first choice of 128 MiB, and which a small server can afford. The parameters are in the hash. Two are computed at a time, so many attempts cannot fill the memory.
-  - A wrong password and an unknown address get the same answer after the same work. There are at most 10 attempts for one address of a person in 15 minutes, whether it exists or not, and 20 a minute from one address of a client.
+  - A forgotten password is the same link again. A link works once and for three days. Only its hash is stored, and a new link ends the one before. The token stands behind the `#`, so no server and no log gets it with the address.
+  - The password has at least 15 characters, and only a few repeated characters or the own address are refused: this is what OWASP and NIST say for a password without a second factor. It is stored with scrypt (N=2^15, r=8, p=3, 32 MiB), which OWASP lists as equal to its first choice of 128 MiB, and which a small server can afford. The parameters are in the hash. Two are computed at a time, outside of the event loop. Eight more wait, and the next one is told to come back (503), so a crowd fills neither the memory nor the threads.
+  - A wrong password and an unknown address get the same answer after the same work.
   - Every sign-in opens a new session and ends the one that the browser had. A new password and a removal end all sessions of the person.
-  - The session is the one of ADR-043, with the same cookie, header and lifetime.
+  - The session is the one of ADR-043, with the same cookie, header and lifetime. Behind HTTPS the cookie is `Secure`; on `http://127.0.0.1` it is not, so that signing in works there too. It does not depend on an API key: a team goes on when its key is replaced.
+- **Decision, attempts.** At most 10 for one address of a person in 15 minutes, whether it exists or not, and 20 a minute from one address of a client. Whoever knows an address can use the first limit up, so it must not lock anybody out for good: the wait ends by itself, open sessions go on, and a new link works all the time. The only owner gets one from `campaign-forge members link`, or from whoever starts `campaign-forge serve`. The address of the client is the one that uvicorn found. It believes a proxy only if `FORWARDED_ALLOW_IPS` names it, so a made-up header changes nothing.
 - **Decision, people.**
   - The last owner who can sign in cannot be removed or get another role. Who has the computer can always make another owner.
-  - A removed person keeps only the name, because the log and the approvals show it. The address, the password, the links and the sessions are deleted.
-  - An approval, an entry of the log and a version that somebody saved say who it was. What the program does by itself has no name.
-  - Two people on one text are handled as two browsers were: a save names the version that it started from, and the second one gets a conflict that shows both. It now says who saved.
-- **Without members nothing changes.** There is no sign-in form for people, no page for members and no name anywhere, until the first link was made. `campaign-forge serve` prints its link as before, also after that.
+  - An approval, the decision about a step that waits, an entry of the log, a version that somebody saved, a question to the assistant and a delivery say who it was, by the name at that time. What the program does by itself has no name, nor has what a key or the user of the computer does.
+  - A removed person is deleted with the address, the password, the links and the sessions. The name stays where the log and the texts have it.
+  - Two people on one text are handled as two browsers were: a save names the version that it started from, and the second one gets a conflict that shows both. It now says who was first.
+  - Names go to no model and to no receiver of the webhook.
+- **Without members nothing changes.** There is no form for a password, no list of members on a server with a key and no name anywhere, until the first link was made. `campaign-forge serve` prints its link as before, also after that.
 - **Rejected.**
   - *`org_id` for the workspace and `user_id` for the author.* It reads well, but `user_id` is part of the primary keys of brands and workflows, of the folders of the runs, and of every query. All released tables would have to be written again, and one query that still limits by the author would hide a colleague's work, or show a stranger's.
+  - *The id of the member in the log.* It needs the row of a person who left, or shows a number instead of a name.
   - *A table of workspaces.* It would hold a name and nothing else.
   - *One person in several workspaces.* The sign-in would have to ask which one. An address belongs to one member on a server.
   - *A permission in the code of each endpoint.* A forgotten line would be an open door, and nobody could read the rules in one place.
   - *A switch in the settings.* The first owner is the switch. A setting without an owner would lock everybody out.
 - **Consequences.**
-  - An owner of another workspace on the same server learns that an address is taken when he invites it.
-  - Somebody who knows a person's address can use up the attempts, so that this person cannot sign in for 15 minutes. Sessions that are open go on, and a new link works.
+  - An owner of another workspace on the same server learns that an address is taken when inviting it.
+  - Somebody who knows a person's address can keep this person from signing in for as long as they go on. A new link is the way around it.
+  - Two people can have the same name one after the other, and the log does not tell them apart.
   - A backup has the members, but no passwords and no links. After a restore, everybody needs a new link.
   - A version before this one refuses the file, as with every migration. The copy from before the upgrade opens there.

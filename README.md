@@ -74,6 +74,7 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 | **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
 | **Results** | The posts and emails by week or as a list, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
 | **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. `backup` and `restore` keep everything in one file. |
+| **Team** | Several people on the same campaigns, each with a password and a role: viewer, editor, approver or owner. The history says who did what ([how to start](docs/DEPLOYMENT.md#a-team)). |
 | **Screens** | The campaign app works from a phone to a wide screen, in light or dark, and with the keyboard alone. It aims at WCAG 2.2 AA ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)). |
 | **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the classic pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
 | **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
@@ -458,6 +459,7 @@ campaign-forge workflows validate my_flow.json             # also: workflows lis
 campaign-forge run --product-name "EcoSip" ...             # the classic pipeline
 campaign-forge batch examples/batch_campaigns.json --workers 8
 campaign-forge backup                                      # everything in one file; also: restore
+campaign-forge members add-owner "Ada" ada@example.com     # let a team in; also: members link, list
 ```
 
 `execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to `execute` to wait out free-tier rate limits automatically.
@@ -604,7 +606,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 ## Possible next steps
 
 Ideas, not commitments:
-- a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
+- a Postgres or Supabase memory store, for more than one server (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
 - the planner as an option for a new campaign;
 - more datasets, and repeated live benchmarks when a larger free quota allows.
@@ -618,7 +620,7 @@ Ideas, not commitments:
 | [Agent catalog](docs/AGENT_CATALOG.md) | Every agent, its contract, and the workflow templates |
 | [HTTP API](docs/API.md) | Endpoints, authentication, limits and errors |
 | [Webhook](docs/WEBHOOK.md) | Handing approved texts to a CMS, n8n or a script |
-| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, backups, a proxy, secrets |
+| [Deployment](docs/DEPLOYMENT.md) | Streamlit Community Cloud, Docker, a team, backups, a proxy, secrets |
 | [Security](docs/SECURITY.md) | Threat model, controls and live-mode limits |
 | [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
 | [Benchmarks](docs/BENCHMARKS.md) | Dated results of live runs |
@@ -649,6 +651,7 @@ To report a vulnerability, see [`SECURITY.md`](SECURITY.md). The threat model, w
 - **Network.** User URLs are fetched only over HTTP(S), with private, loopback, link-local and metadata addresses refused on every redirect.
 - **Tenancy and abuse.**
   - The API is closed by default, gives each key its own tenant, and enforces per-key rate limits.
+  - In a team, one table says what each role may do, and the server checks every request against it.
   - The public demo caps live runs per run, per session, per day and in concurrency, and stores nothing on the server.
 
 ## License

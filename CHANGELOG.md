@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
+- The history, an approval, a version, a question to the assistant and a delivery say who it was, and so does the message when somebody else has changed a text or a brief first.
+- The campaign app offers only what the role allows, and says who can do the rest.
+- `GET /api/v2/session` has the name, the role and the `permissions` of its user.
+
+### Changed
+
+- For one person nothing changes without members: `campaign-forge serve` signs in with its link, and an API key does what it did.
+- `campaign-forge memory forget` deletes the members of a team with everything else on this computer, and says how many (`members` with `--json`).
+- The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v8-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added
