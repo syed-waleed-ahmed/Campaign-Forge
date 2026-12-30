@@ -16,6 +16,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 characters, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
 - Of a long source, the fact checker reads the part that fits the claim, and not always the first 500 characters.
 
+### Fixed
+
+- The n8n workflow in `examples/` works in n8n as it is installed. It was written from the documentation of n8n. In a real one its check could not run without a setting on the server of n8n, and n8n answered with success before the check, so Campaign Forge showed a message as delivered that n8n had refused or never checked. The workflow now needs no setting and refuses with 401. If you use the old one, import the new file. [docs/WEBHOOK.md](docs/WEBHOOK.md#n8n) says what was tested, and with which versions.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added
