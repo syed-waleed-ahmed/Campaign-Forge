@@ -154,10 +154,16 @@ def test_an_answer_that_was_never_shown_is_not_saved(client: TestClient, results
 def test_another_tenant_and_another_service(
     client: TestClient, results: str, google: FakeGoogle
 ) -> None:
-    body = {**DAYS, "fingerprint": "f" * 64}
-    for path, sent in (("preview", DAYS), ("imports", body)):
-        _error(client.post(f"{results}/sources/ga4/{path}", json=sent, headers=B), 404, "not_found")
-        _error(client.post(f"{results}/sources/ads/{path}", json=sent, headers=A), 404, "not_found")
+    def refused(headers: dict[str, str], service: str, path: str, sent: dict[str, str]) -> str:
+        answer = client.post(f"{results}/sources/{service}/{path}", json=sent, headers=headers)
+        return _error(answer, 404, "not_found")
+
+    for path, more in (("preview", {}), ("imports", {"fingerprint": "f" * 64})):
+        sent = {**DAYS, **more}
+        # The campaign is looked for first: a stranger does not learn what else is wrong.
+        for service, days in (("ga4", {}), ("ads", {}), ("ga4", {"first_day": "2025-12-31"})):
+            assert refused(B, service, path, {**sent, **days}).startswith("Campaign ")
+        assert refused(A, "ads", path, sent).startswith("No service 'ads'")
         assert client.post(f"{results}/sources/ga4/{path}", json=sent).status_code == 401
     assert client.get("/api/v2/results/sources").status_code == 401
     assert google.hosts == set()
