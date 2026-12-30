@@ -273,7 +273,7 @@ it("draws days that follow each other as a line, and a lonely one as a dot", asy
   const user = open("results");
   const chart = await screen.findByRole("img", { name: /^Clicks from .*: between 5 and 15 on a day/ });
   // New Year's Day has no row, so nothing connects its neighbours.
-  expect(chart.querySelector(".line")?.getAttribute("d")).toBe("M0 75h0M1000 25h0");
+  expect(chart.querySelector(".alone")?.getAttribute("d")).toBe("M0 75h0M1000 25h0");
   await user.click(screen.getByText("Every day as a table"));
   expect(within(await table("Results by day")).getAllByRole("row")).toHaveLength(3);
 });
