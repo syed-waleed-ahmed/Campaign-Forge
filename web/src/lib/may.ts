@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import type { components } from "../api/schema";
 
 export type Permission = components["schemas"]["Permission"];
@@ -14,6 +14,16 @@ export const Permissions = createContext<readonly Permission[] | null>(null);
 export function useMay(permission: Permission): boolean {
   const permissions = useContext(Permissions);
   return permissions === null || permissions.includes(permission);
+}
+
+/**
+ * Whether the page is a form. It stays one until it is left, also if the person gets a role that
+ * only reads meanwhile: it would take away what was typed. The server says why it is not saved.
+ */
+export function useMayWrite(): boolean {
+  const may = useMay("edit");
+  const [could] = useState(may);
+  return may || could;
 }
 
 /** Each role can do what the one before it can. */

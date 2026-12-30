@@ -7,7 +7,7 @@ import { BrandDetails, OnlyEditors } from "../components/members/Details";
 import { ProfileEditor, ProfilePage, type ProfileType } from "../components/profiles/ProfileEditor";
 import { PageTitle } from "../components/ui";
 import { type BrandForm, brandForm, brandProblems, brandProfile, fitsBrand } from "../lib/brand";
-import { useMay } from "../lib/may";
+import { useMayWrite } from "../lib/may";
 import { count } from "../lib/text";
 import "../components/brands/brands.css";
 
@@ -50,7 +50,7 @@ export function BrandPage() {
 }
 
 function BrandEditor({ saved }: { saved: Brand | null }) {
-  if (!useMay("edit")) {
+  if (!useMayWrite()) {
     return saved ? <BrandDetails brand={saved.profile} /> : <OnlyEditors what="a brand" />;
   }
   return (

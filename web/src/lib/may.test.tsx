@@ -17,6 +17,7 @@ const VIEWER = as("viewer", "read");
 const APPROVER = as("approver", "read", "edit", "approve", "send");
 const review = () => screen.findByRole("region", { name: "Approval" });
 const READS_ONLY = "You can read everything here, but not change it.";
+const NOT_CHANGED = "A viewer can read everything, but not change it.";
 
 it("tells an editor who approves a text, and lets the editor write", async () => {
   serve({ "GET /session": EDITOR });
@@ -44,6 +45,34 @@ it("shows a viewer the text without a form", async () => {
   expect(screen.getByText(READS_ONLY)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /^(Save|Approve|Restore|Change this)/ })).toBeNull();
+});
+
+it("keeps what is typed in a text when the role only reads from now on", async () => {
+  serve({
+    "GET /session": [EDITOR, VIEWER],
+    [`POST ${ITEM}/versions`]: [403, refusal("forbidden", NOT_CHANGED)],
+  });
+  const user = open("content/itm-1");
+  const [field] = await screen.findAllByRole("textbox");
+  await user.type(field as HTMLElement, " and more");
+  await user.click(screen.getByRole("button", { name: "Save as version 3" }));
+  await screen.findByText(NOT_CHANGED);
+  await screen.findByText(READS_ONLY);
+  expect((field as HTMLInputElement).value).toMatch(/ and more$/);
+  expect(document.contains(field as HTMLElement)).toBe(true);
+});
+
+it("keeps what is typed in a brief when the role only reads from now on", async () => {
+  serve({
+    "GET /session": [EDITOR, VIEWER],
+    "GET /campaign-types": [200, []],
+    "PATCH /campaigns/cmp-1": [403, refusal("forbidden", NOT_CHANGED)],
+  });
+  const user = open("brief");
+  await user.type(await screen.findByLabelText("Goal"), " and visits");
+  await screen.findByText(READS_ONLY, undefined, { timeout: 3000 });
+  expect(screen.getByText(new RegExp(NOT_CHANGED))).toBeTruthy();
+  expect(screen.getByLabelText("Goal")).toHaveProperty("value", "Orders and visits");
 });
 
 it("shows the dates and the status of a campaign to somebody who cannot change them", async () => {

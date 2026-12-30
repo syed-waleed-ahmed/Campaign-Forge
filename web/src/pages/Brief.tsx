@@ -19,7 +19,7 @@ import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui"
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { optionsFit } from "../lib/brief";
 import { lengthOf } from "../lib/limits";
-import { useMay } from "../lib/may";
+import { useMayWrite } from "../lib/may";
 import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
@@ -62,7 +62,7 @@ export const SAVE = ["save-brief"];
 export function Brief() {
   const campaign = useOutletContext<Campaign | null>();
   const types = useCampaignTypes();
-  const mayEdit = useMay("edit");
+  const mayEdit = useMayWrite();
   // "Use the saved one" starts the form again from what the server has.
   const [copy, setCopy] = useState(0);
   // The form was left and opened again before its last save was through: that save comes first,
