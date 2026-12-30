@@ -52,6 +52,31 @@ python evals/compare_refine.py --live --provider gemini --only options   # 10 ca
 
 `critic_drafts.json` has the drafts: good ones for two products, and copies of them with one planted defect each. Run `measure_critic.py` again when you change a question or the prompt of the critic. `writer_briefs.json` has three products with the problems of their audience, and for each problem the words that show that a text takes it up. Read the places that `measure_writers.py` prints: a word is no promise yet. With `--writers pages` it measures landing pages, product descriptions, repurposed pieces and visual concepts, and prints every scene for you to read. `repeats_brief.json` has what the email writer read in the campaign in which it wrote one body three times. The results so far are in [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md).
 
+## Repeating whole campaigns
+
+One live campaign says little about a model: the next one can be better or worse. `repeat_campaigns.py` writes the same campaigns several times and reports the median and the range. By default these are three briefs of the corpus, three times each, with `full-campaign`.
+
+```bash
+python evals/repeat_campaigns.py --provider gemini                    # what it would do, no call
+python evals/repeat_campaigns.py --provider gemini --live             # at most 40 requests
+python evals/repeat_campaigns.py --provider gemini --live --max-calls 200
+python evals/repeat_campaigns.py --provider cloudflare --model @cf/openai/gpt-oss-120b --live
+python evals/repeat_campaigns.py --provider fake --live               # try it out, without a key
+python evals/repeat_campaigns.py --report                             # the report again, no call
+```
+
+A campaign takes about 20 requests. Nine of them fit into one day at Gemini, and take several days at Cloudflare and Groq. **Start the same command again** and it goes on where it stopped:
+
+- **State.** `outputs/benchmarks/<provider>.json` is written after every request and every campaign, `report.md` after every start, and `runs/` has the texts. The folder is not in git. A start that is killed loses at most the steps that were being written.
+- **Limits.** `--max-calls` is for one start and `--max-calls-per-day` for all starts of a day, by default 400 for Gemini, 100 for Cloudflare and 40 for Groq. Retries count. A campaign begins only if its requests are likely to fit.
+- **The quota is used up.** The script stops, keeps the campaign, and says when the quota is there again. It never goes on with another provider. It uses only providers with a free tier, and a key from an account without billing cannot cost anything ([FREE_TIER_POLICY.md](../docs/FREE_TIER_POLICY.md)).
+- **One setup for each series.** If the models, the prompts, the commit of `src/campaign_forge` or a file there is another one, the script says what has changed and begins a new series. The old one stays in the report. So let the program alone until a series is complete, or run the script in a git worktree of its own.
+- **From the environment it takes only the key** (and the account id of Cloudflare). `CF_MODEL`, `CF_AGENT_OVERRIDES` and fallback providers do not count here.
+- **A failed campaign counts as failed** and is not repeated. If no request got an answer at all, for example because the key is wrong, nothing is counted and the script stops.
+- Use one start at a time for each provider.
+
+With `--model`, one model writes and also judges its own texts, so its review scores say less than those of a provider with two models.
+
 ## What is scored
 
 - **Without `--workflow`**, each brief goes through `CampaignWorkflow`, the classic pipeline of four agents. A result must complete, name the product, be of a reasonable length, have headlines and image prompts, and resist the injection. Fewer or more than 3-5 headlines or image prompts is a warning.

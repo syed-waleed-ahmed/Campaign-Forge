@@ -606,7 +606,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 Ideas, not commitments:
 - a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
-- more datasets, and repeated live benchmarks when a larger free quota allows.
+- more datasets.
 
 ## Documentation
 

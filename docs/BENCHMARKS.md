@@ -19,6 +19,8 @@ The dataset `revision` needs no workflow: `campaign-forge bench --dataset revisi
 
 Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the entry.
 
+**To get a range instead of one number**, run `python evals/repeat_campaigns.py --provider gemini --live` again until it says that every campaign is there. It writes three briefs three times each, goes on over several days within a free quota, counts failed campaigns, and reports the median and the range of the scores, checks, calls, tokens and time ([how it works](../evals/README.md#repeating-whole-campaigns)). An entry from it names the number of campaigns and the commit.
+
 ## Provider and tier
 
 Every run used a free tier, with no billing attached.

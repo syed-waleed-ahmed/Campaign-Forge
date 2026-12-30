@@ -43,6 +43,8 @@ class Campaign(BaseModel):
     finished: datetime
     #: Written in one start. If not, steps may have been asked for twice, and the time has gaps.
     in_one_go: bool
+    #: What the last start sent for it, with every request that was repeated.
+    requests: int
     result: CaseResult
 
 
@@ -126,7 +128,10 @@ def report(states: Iterable[State], now: datetime) -> str:
 def _series(series: Series) -> str:
     done, setup = series.campaigns, series.setup
     passed = sum(c.result.passed for c in done)
-    missing = [f"`{brief}` {n}" for brief, n in series.missing()]
+    begun = series.begun and (series.begun.brief, series.begun.repetition)
+    missing = [
+        f"`{brief}` {n}{' (begun)' if (brief, n) == begun else ''}" for brief, n in series.missing()
+    ]
     models = sorted({model for c in done for model in c.result.models_used})
     title = f"## {setup['provider']}, {setup['workflow']}, from {series.started:%Y-%m-%d %H:%M} UTC"
     lines = [f"{title}\n"]
@@ -149,7 +154,7 @@ def _series(series: Series) -> str:
 
 
 def _measured(done: Sequence[Campaign]) -> list[str]:
-    whole = [c.result for c in done if c.in_one_go]
+    whole = [c for c in done if c.in_one_go]
     every = [c.result for c in done]
     reviews = [r.review_score for r in every if r.review_score is not None]
     checks = [sum(c.passed for c in r.checks) / len(r.checks) for r in every if r.checks]
@@ -158,9 +163,10 @@ def _measured(done: Sequence[Campaign]) -> list[str]:
         ("Checks that passed", checks, "{:.0%}".format),
         ("Warnings", [len(r.warnings) for r in every], _number),
         ("Retries", [r.retries for r in every], _number),
-        ("Calls", [r.llm_calls for r in whole], _number),
-        ("Tokens", [r.tokens for r in whole], _number),
-        ("Time in seconds", [r.duration_s for r in whole], _number),
+        ("Calls", [c.result.llm_calls for c in whole], _number),
+        ("Requests, with the repeated ones", [c.requests for c in whole], _number),
+        ("Tokens", [c.result.tokens for c in whole], _number),
+        ("Time in seconds", [c.result.duration_s for c in whole], _number),
     ]
     lines = [
         "| Measured | Campaigns | Median | Range |",
@@ -175,14 +181,14 @@ def _measured(done: Sequence[Campaign]) -> list[str]:
         lines += [
             "",
             f"{len(done) - len(whole)} of the campaigns stopped and went on in a later start. "
-            "Their calls, tokens and time are left out, because steps may have run twice.",
+            "Their calls, requests, tokens and time are left out: steps may have run twice.",
         ]
-    return [*lines, "", "The time includes the waits for the limits of the provider."]
+    return [*lines, "", "The time includes every wait for a limit of the provider."]
 
 
 def _by_brief(series: Series) -> list[str]:
     lines = [
-        "| Brief | Passed | Review score, median and range | Failed steps and warnings, range |",
+        "| Brief | Passed | Review score, median and range | Warnings, range |",
         "| --- | --- | --- | --- |",
     ]
     for brief in dict.fromkeys(c.brief for c in series.campaigns):

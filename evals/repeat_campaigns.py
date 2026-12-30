@@ -12,7 +12,8 @@ where the last one stopped.
 
 State, runs and report are in ``outputs/benchmarks``, which is not in git. Use one start at a
 time for each provider. A campaign that fails counts as failed. If the setup changes, that is
-the models, the prompts or the program, a new series begins and the old one stays as it is.
+the models, the prompts or the program, a new series begins and the old one stays as it is. So
+let the program alone until a series is complete, or run this in a worktree of its own.
 
 It never changes to another provider, and it uses only providers with a free tier. A key from an
 account without billing cannot cost anything (docs/FREE_TIER_POLICY.md).
@@ -117,7 +118,11 @@ class Calls:
 
     @property
     def left(self) -> int:
-        return self._limit - self._gate.sent
+        return self._limit - self.sent
+
+    @property
+    def sent(self) -> int:
+        return self._gate.sent
 
     def __call__(self, request: Any = None) -> None:
         try:
@@ -171,7 +176,8 @@ def free_again(allowance: Allowance, now: datetime, hint: float | None) -> datet
 
 
 def when(moment: datetime) -> str:
-    return f"{moment:%Y-%m-%d %H:%M} UTC ({moment.astimezone():%H:%M} on this computer)"
+    here = moment.astimezone()
+    return f"{here:%Y-%m-%d %H:%M} on this computer ({moment:%Y-%m-%d %H:%M} UTC)"
 
 
 # --------------------------------------------------------------------------- #
@@ -206,7 +212,7 @@ def engine_for(provider: str, model: str | None, calls: Calls, folder: Path) -> 
         router = live_router(settings, provider, calls, retries=4)  # as many as in the app
         tools = build_toolbox(settings)
     store = JsonFileRunStore(folder / "runs")
-    return WorkflowEngine(default_registry(), Pausing(router), store=store, tools=tools)  # type: ignore[arg-type]
+    return WorkflowEngine(default_registry(), Pausing(router), store=store, tools=tools)
 
 
 def commit() -> str:
@@ -258,8 +264,10 @@ class Job:
     ledger: Ledger
     calls: Calls
     allowance: Allowance
-    #: Why a campaign cannot begin when the limit is reached, and what helps.
-    limit: str
+    max_calls: int
+    per_day: int
+    #: The limit of the day is reached before the one of this start.
+    by_day: bool
     now: Callable[[], datetime]
     say: Callable[[str], None] = print
 
@@ -272,7 +280,7 @@ class Job:
                 if self.calls.left < needed:
                     self.say(
                         f"\nThe next campaign takes about {needed} requests, and this start has "
-                        f"{self.calls.left} left. {self.limit}"
+                        f"{self.calls.left} left. {self._limit(needed)}"
                     )
                     return False
                 begun = Begun(brief=brief, repetition=repetition, run_id=new_run_id())
@@ -288,7 +296,7 @@ class Job:
             self.series.begun = begun
         name = f"{begun.brief} {begun.repetition}"
         self.say(f"{name}: {'goes on' if begun.starts > 1 else 'begins'} ({begun.run_id})")
-        started = time.perf_counter()
+        started, sent = time.perf_counter(), self.calls.sent
         record = self._settle(begun)
         seconds = time.perf_counter() - started
         budget = (record.status_reason or "").startswith("budget")
@@ -314,6 +322,7 @@ class Job:
                     run_id=begun.run_id,
                     finished=self.now(),
                     in_one_go=begun.starts == 1,
+                    requests=self.calls.sent - sent,
                     result=result,
                 )
             )
@@ -338,10 +347,23 @@ class Job:
         settled: RunResult = self.engine.run_until_settled(result, max_resumes=WAITS)
         return settled.record
 
+    def _limit(self, needed: int = 0) -> str:
+        """Which limit it is, and what helps."""
+        if needed > self.max_calls:
+            return f"Allow at least {needed} with --max-calls."
+        if needed > self.per_day:
+            return f"Allow at least {needed} with --max-calls-per-day."
+        if self.by_day:
+            again = when(next_day(self.allowance, self.now()))
+            return (
+                f"The limit of a day is {self.per_day} (--max-calls-per-day). Go on after {again}."
+            )
+        return f"The limit of a start is {self.max_calls} (--max-calls). Go on at any time."
+
     def _explain(self, record: RunRecord) -> None:
         self.say("The campaign is not finished. The next start goes on with it.")
         if self.calls.refused:
-            self.say(f"\nThe limit of this start is reached. {self.limit}")
+            self.say(f"\nNo request is left. {self._limit()}")
             return
         provider, now = self.engine.router.global_provider, self.now()
         answer = next((s.detail for s in record.steps.values() if s.detail), "")
@@ -356,7 +378,7 @@ class Job:
 def expected_calls(series: Series, definition: WorkflowDefinition, case: LabCase) -> int:
     """The median so far for this brief, or an estimate from the simulated campaign."""
     known = [
-        c.result.llm_calls + c.result.retries
+        c.requests
         for c in series.campaigns
         if c.brief == case.id and c.in_one_go and c.result.completed
     ]
@@ -391,17 +413,16 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--model", help="One model for every step, not the defaults of the app")
     parser.add_argument("--workflow", default=WORKFLOW)
     parser.add_argument("--only", nargs="+", metavar="BRIEF", help="Ids of briefs of the corpus")
-    parser.add_argument("--repetitions", type=positive, default=REPETITIONS)
+    parser.add_argument("--repetitions", type=positive, help=f"Of every brief ({REPETITIONS})")
     parser.add_argument(
         "--max-calls", type=positive, default=MAX_REQUESTS, help="Requests of this start"
     )
     parser.add_argument("--max-calls-per-day", type=positive, help="Of all starts of a day")
     parser.add_argument("--folder", type=Path, default=FOLDER)
     args = parser.parse_args(argv)
-    args.only = list(dict.fromkeys(args.only or BRIEFS))
-    if not args.report and args.provider != "fake" and not args.model:
-        if get_profile(args.provider).default_model is None:
-            parser.error(f"{args.provider} has no default model: name one with --model")
+    default = args.model or get_profile(args.provider).default_model
+    if not args.report and not default:
+        parser.error(f"{args.provider} has no default model: name one with --model")
     return args
 
 
@@ -424,7 +445,7 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
 
 def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     cases = {case.id: case for case in load_dataset("corpus")[1]}
-    if unknown := [brief for brief in args.only if brief not in cases]:
+    if unknown := [brief for brief in args.only or () if brief not in cases]:
         raise SystemExit(f"No such brief: {', '.join(unknown)}. There are {', '.join(cases)}.")
     definition = get_template(args.workflow)
     allowance = ALLOWANCES[args.provider]
@@ -439,13 +460,6 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
 
     missing = series.missing()
     needed = sum(expected_calls(series, definition, cases[brief]) for brief, _ in missing)
-    whole_days = per_day - used <= args.max_calls
-    limit = (
-        f"The limit of a day is {per_day} (--max-calls-per-day). "
-        f"Go on after {when(next_day(allowance, now()))}."
-        if whole_days
-        else f"The limit of a start is {args.max_calls} (--max-calls). Go on at any time."
-    )
     print(
         f"{setup['workflow']} at {args.provider}: {len(series.briefs)} briefs x "
         f"{series.repetitions} repetitions. {len(series.campaigns)} campaigns are there, "
@@ -465,7 +479,19 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     with ledger.change() as state:
         if series not in state.series:
             state.series.append(series)
-    job = Job(engine, definition, cases, series, ledger, calls, allowance, limit, now)
+    job = Job(
+        engine=engine,
+        definition=definition,
+        cases=cases,
+        series=series,
+        ledger=ledger,
+        calls=calls,
+        allowance=allowance,
+        max_calls=args.max_calls,
+        per_day=per_day,
+        by_day=per_day - used <= args.max_calls,
+        now=now,
+    )
     try:
         done = job.run()
     finally:
@@ -479,15 +505,17 @@ def _series(
 ) -> tuple[Series, str]:
     """The series that this start goes on with, and what is to be said about it."""
     series = next((one for one in reversed(state.series) if one.setup == setup), None)
+    briefs = list(dict.fromkeys(args.only or ()))
     if series is not None:
-        series.briefs, series.repetitions = args.only, args.repetitions
+        series.briefs = briefs or series.briefs
+        series.repetitions = args.repetitions or series.repetitions
         return series, ""
     fresh = Series(
         started=now,
         setup=setup,
         simulated=simulated,
-        briefs=args.only,
-        repetitions=args.repetitions,
+        briefs=briefs or list(BRIEFS),
+        repetitions=args.repetitions or REPETITIONS,
     )
     if not state.series:
         return fresh, ""
