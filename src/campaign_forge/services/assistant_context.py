@@ -22,11 +22,21 @@ from ..domain.assistant import (
     StoredProposal,
     TurnState,
 )
-from ..domain.performance import MEASURES, METRICS, SITE_MEASURES, Limit, Metric
+from ..domain.performance import (
+    MEASURES,
+    METRICS,
+    SITE_MEASURES,
+    TOTAL_SOURCES,
+    VISIT_SOURCES,
+    Limit,
+    Metric,
+    Source,
+)
 from ..security.untrusted import neutralise_markers
 from .campaigns import CampaignView, Content, Deliverable
 from .facts import FactLine
 from .results import CampaignMetrics, Results, TargetResult
+from .results_overlaps import Overlap
 from .reviews import published
 
 #: The question and all blocks together. The rules of the agent come on top.
@@ -80,6 +90,8 @@ _METRIC_NAMES: Mapping[Metric, str] = {
 }
 #: What only web analytics says.
 _ON_THE_WEBSITE: frozenset[Metric] = frozenset({*SITE_MEASURES, "key_events_per_visit"})
+#: What went to a service that gives totals.
+_SENT_THERE: Mapping[Source, str] = {"buffer": "post", "brevo": "email"}
 #: What the page Results says about the numbers of a service.
 _LIMITS: Mapping[str, str] = {
     "sampled": "They are an estimate from a part of the data.",
@@ -252,29 +264,61 @@ def _results(question: str, results: Results) -> str:
         there_is_none = "There are no results yet: nothing has been imported on the page Results."
         return "\n".join([there_is_none, *targets])
     days = sorted(day.metrics.name for day in results.days)
-    asked = [entry for entry in results.imports if entry.source != "file"]
+    asked = any(entry.source != "file" for entry in results.imports)
+    visits = [entry for entry in results.imports if entry.source in VISIT_SOURCES]
     lines = [
         f"From the imported {'files and services' if asked else 'files'}, {days[0]} to "
         f"{days[-1]}. Money is in the currency of the files. Numbers of single days and texts "
         "are on the page Results, not here."
     ]
-    if asked:
-        names = " and ".join(dict.fromkeys(_one_line(entry.name) for entry in asked))
+    if visits:
+        names = " and ".join(dict.fromkeys(_one_line(entry.name) for entry in visits))
         lines.append(
             f"Visits and key events are what {names} counted on the website. They are not part "
             "of the clicks and conversions that the channels report."
         )
         said = [_limit(limit) for source in results.limits for limit in source.limits]
         lines += [" ".join(["About the visits and key events:", *said])] if said else []
+    lines += _totals(results)
     if skipped := sum(file.skipped for file in results.imports):
         lines.append(f"Rows of the files that could not be read and are not counted: {skipped}.")
     if any(day.channels < results.reporting for day in results.days):
         lines.append("Not every channel has numbers for every day.")
-    metrics = [m for m in METRICS if asked or m not in _ON_THE_WEBSITE]
+    metrics = [m for m in METRICS if visits or m not in _ON_THE_WEBSITE]
     lines += [_measured(results.total, metrics), *targets, "Channels:"]
     words = _words(question)
     channels = sorted(results.channels, key=lambda channel: not words & _words(channel.name))
     return "\n".join([*lines, *(f"- {_measured(channel, metrics)}" for channel in channels)])
+
+
+def _totals(results: Results) -> list[str]:
+    """What the numbers of single posts and emails are, and which of them may be there twice."""
+    there = {entry.source: _one_line(entry.name) for entry in results.imports}
+    names = {source: there[source] for source in TOTAL_SOURCES if source in there}
+    if not names:
+        return []
+    kinds = [_SENT_THERE[source] for source in names]
+    lines = [
+        f"The numbers from {' and '.join(names.values())} are the totals of single "
+        f"{' and '.join(f'{kind}s' for kind in kinds)} since each one went out, as they were when "
+        f"somebody asked for them. A total stands on the day its {' or '.join(kinds)} went out."
+    ]
+    if results.overlaps:
+        found = " ".join(_overlap(overlap) for overlap in results.overlaps)
+        lines.append(
+            f"Perhaps counted twice: {found} If both are about the same posts, their impressions "
+            "and clicks are in the totals twice."
+        )
+    return lines
+
+
+def _overlap(found: Overlap) -> str:
+    here, there = _one_line(found.in_file), _one_line(found.channel)
+    named = f"name {', '.join(found.tags)}" if found.tags else ""
+    if here.casefold() == there.casefold():
+        both = f", and both {named}" if named else ""
+        return f"{there} has numbers from a file and from {_one_line(found.service)}{both}."
+    return f"{here} in a file and {there} from {_one_line(found.service)} both {named}."
 
 
 def _limit(limit: Limit) -> str:
