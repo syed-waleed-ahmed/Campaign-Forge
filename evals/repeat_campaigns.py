@@ -27,6 +27,7 @@ import hashlib
 import io
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -118,6 +119,8 @@ class Calls:
     ) -> None:
         self._gate = Gate(allowance.per_minute, limit)
         self._limit, self._allowance, self._ledger, self._now = limit, allowance, ledger, now
+        self._lock = threading.Lock()
+        self._stopped = False
         #: A request was not sent, because the limit of this start was reached.
         self.refused = False
 
@@ -129,15 +132,24 @@ class Calls:
     def sent(self) -> int:
         return self._gate.sent
 
+    def stop(self) -> None:
+        """Refuse every request from now on. The steps of a start that was interrupted go on."""
+        with self._lock:
+            self._stopped = True
+
     def __call__(self, request: Any = None) -> None:
-        try:
-            self._gate(request)
-        except RequestLimitReached:
-            self.refused = True
-            raise
-        with self._ledger.change() as state:
-            slot = slot_of(self._allowance, self._now())
-            state.calls[slot] = state.calls.get(slot, 0) + 1
+        if not self._stopped:
+            try:
+                self._gate(request)
+            except RequestLimitReached:
+                self.refused = True
+                raise
+        with self._lock:  # no request is noted after stop() has returned
+            if self._stopped:
+                raise RequestLimitReached("the start was interrupted")
+            with self._ledger.change() as state:
+                slot = slot_of(self._allowance, self._now())
+                state.calls[slot] = state.calls.get(slot, 0) + 1
 
 
 class Pausing:
@@ -560,6 +572,9 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     )
     try:
         done = job.run()
+    except KeyboardInterrupt:
+        calls.stop()
+        raise
     finally:
         write_report(args.folder, now())
     print(f"Report: {args.folder / 'report.md'}")

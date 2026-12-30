@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import _thread
 import json
 import threading
 from collections.abc import Callable
@@ -237,6 +238,36 @@ def test_a_campaign_that_was_over_when_the_script_was_killed_is_only_noted(
         assert code == 130 and "Interrupted. The next start goes on from here." in said
     assert start()[0] == 0
     assert _state(tmp_path)["calls"] == {"2027-03-01": CALLS}  # nothing was asked for again
+
+
+def test_no_request_leaves_after_an_interrupt(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The steps that are being written go on in their threads, and the critic is next."""
+    answered = threading.Event()
+    asked: list[str] = []
+
+    def respond(request: CompletionRequest) -> str:
+        agent = str(request.metadata.get("agent"))
+        asked.append(agent)
+        if agent == "copywriter" and not answered.is_set():
+            _thread.interrupt_main()  # Ctrl+C while this request waits for its answer
+            answered.wait(30)
+        return offline_responder(request)
+
+    monkeypatch.setattr(script, "offline_responder", respond)
+    code, said = start("--only", "minimal-input", "--repetitions", "1")
+    assert code == 130 and "Interrupted. The next start goes on from here." in said
+    noted, before = _state(tmp_path)["calls"], list(asked)
+    answered.set()
+    for thread in threading.enumerate():
+        if thread.name.startswith("cf-"):
+            thread.join(10)
+    assert (asked, _state(tmp_path)["calls"]) == (before, noted)
+
+    code, said = start()
+    assert code == 0 and "minimal-input 1: goes on" in said
+    assert _campaigns(tmp_path) == [("minimal-input", 1, False, True)]
 
 
 @pytest.mark.parametrize(
