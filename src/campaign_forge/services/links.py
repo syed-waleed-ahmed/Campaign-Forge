@@ -65,8 +65,8 @@ def link_name(campaign: str) -> str:
 
 
 def typed_link_name(text: str) -> str:
-    """A name that a person typed, as this program writes it in links. So the words of a tool for
-    links without a name, such as "(not set)", are a name like any other.
+    """A name that a person typed, as this program writes it in links. What a tool shows for
+    links without a name, such as "(not set)", becomes a name like any other.
 
     Raises:
         ValueError: if nothing is left of it.

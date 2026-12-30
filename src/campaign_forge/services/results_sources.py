@@ -132,8 +132,8 @@ class SourcePreview:
     same: PerformanceImport | None
     #: Other campaigns whose links have the same name. Nobody can tell the visits apart.
     namesakes: tuple[str, ...]
-    #: If this server has other tenants. The service has the links of all of them, so the same can
-    #: happen with a campaign that this tenant does not know.
+    #: If this server can have other tenants. The service has the links of all of them, so the
+    #: same can happen with a campaign that this tenant does not know.
     shared: bool
     #: Stands for exactly these numbers. Saving needs it.
     fingerprint: str
