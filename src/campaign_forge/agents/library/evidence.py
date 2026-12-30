@@ -112,7 +112,8 @@ class EvidenceResearchAgent(StructuredAgent):
         if "sources" in inputs:
             bundle = inputs["sources"].as_model(SourceBundle)
             read, cuts = fit_documents(bundle.documents, SOURCE_ROOM)
-            for item, (name, text) in zip(bundle_evidence(bundle), read, strict=True):
+            records = bundle_evidence(bundle, [text for _, text in read])
+            for item, (name, text) in zip(records, read, strict=True):
                 given[item.id], texts[item.id] = item, f"{name}\n{text}"
             ctx.evidence.add(given.values())
         found: dict[str, Evidence] = {}

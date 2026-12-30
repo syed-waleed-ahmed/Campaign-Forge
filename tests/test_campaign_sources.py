@@ -522,6 +522,28 @@ def test_a_finding_shows_which_source_it_is_from(platform: Platform) -> None:
     assert after is not None and after.outdated_by == ("sources",)
 
 
+def test_strategy_shows_of_a_source_what_the_step_read(platform: Platform) -> None:
+    """A reader checks a finding against the words that the model had, and no more. Where a
+    source is cut, the page Strategy names the number that the page of the sources gives."""
+    campaign_id = _new(platform)
+    for number in range(MAX_SOURCES):
+        text = f"Line {number} of the interview. " + f"word{number} " * 3300
+        platform.sources.add(ME, campaign_id, SourceDraft(title=f"Interview {number}", text=text))
+    page = {line.source.title: line for line in platform.sources.view(ME, campaign_id).lines}
+    _generate(platform, campaign_id)
+    shown = [
+        source
+        for part in platform.strategy.read(ME, campaign_id).parts
+        for source in part.findings.sources
+    ]
+    assert shown
+    for source in shown:
+        line = page[source.title]
+        assert 0 < line.read < len(line.source.text)
+        size = f"the first {line.read:,} of {len(line.source.text):,} characters"
+        assert source.excerpt == f"{line.source.text[: line.read]}\n[cut here: {size}]"
+
+
 # --------------------------------------------------------------------------- #
 # How much is read
 # --------------------------------------------------------------------------- #
