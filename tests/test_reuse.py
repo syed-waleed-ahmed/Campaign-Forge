@@ -11,6 +11,7 @@ import pytest
 
 from campaign_forge.agents.library import LIBRARY_AGENTS, CriticAgent
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
+from campaign_forge.agents.schemas.planning import WORKFLOW_OPTIONS_KIND, WorkflowOptions
 from campaign_forge.config import AgentRoute, isolated_settings
 from campaign_forge.core import AgentOutput, AgentSpec, InputSpec
 from campaign_forge.core.agent import visible
@@ -96,6 +97,7 @@ NOT_READ: dict[str, set[str]] = {
     "critic": _FOR_THE_PLAN,
     "cro_advisor": set(MARKED),
     "option_writer": {"budget"},
+    "planner": {"tone"} | _OPTIONS - {"objective"},
 }
 BRIEF_READERS = [a for a in LIBRARY_AGENTS if any(i.name == "brief" for i in a.spec.inputs)]
 #: What each prompt of ``SAME_WITHOUT_SOURCES`` asked without a source in the version before it,
@@ -157,6 +159,8 @@ def _data_for(spec: AgentSpec) -> dict[str, Artifact]:
         return {"subject": artifact(CORE_COPY_KIND, offline_answer("copywriter"))}
     if spec.id == "performance_analyst":
         return {"sources": sources_of(("ads.csv", PERFORMANCE_CSV))}
+    if spec.id == "planner":
+        return {"options": artifact(WORKFLOW_OPTIONS_KIND, WorkflowOptions())}
     return {}
 
 

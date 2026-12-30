@@ -99,6 +99,7 @@ def _add_campaigns(router: APIRouter, platform: Platform, caller: Callable[..., 
             brief=body.brief,
             brand_id=body.brand_id,
             audience=body.audience,
+            skip_steps=tuple(dict.fromkeys(body.skip_steps)),
         )
         response.headers["Location"] = f"{V2_PREFIX}campaigns/{campaign.id}"
         return detail(scope, campaign.id)

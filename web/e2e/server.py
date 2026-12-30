@@ -10,6 +10,9 @@ there is a campaign with posts and emails that no demo wrote: those of the demo 
 
 ``E2E_VISITS`` in the environment sets Google Analytics up, with a stand-in for Google that has
 these visits: a list of ``[day, utm_campaign, utm_content, sessions, key events]``.
+
+With ``E2E_PLANNER``, an answer of the planner, the demo passes for a real provider, because the
+app offers no suggestion from the demo. It still runs on this computer only.
 """
 
 from __future__ import annotations
@@ -79,13 +82,19 @@ def connect(
 def main(port: int, folder: Path, webhook: str = "", services: int = 0) -> None:
     hold = folder / "hold"
 
+    planned = os.environ.get("E2E_PLANNER")
+    provider = "groq" if planned else "fake"
+
     def respond(request: CompletionRequest) -> str:
         while hold.exists():
             time.sleep(0.05)
+        if planned and request.metadata.get("agent") == "planner":
+            return planned
         return offline_responder(request)
 
     settings = isolated_settings(
-        provider="fake",
+        provider=provider,
+        groq_api_key="not-a-key" if planned else None,
         memory_db=folder / "memory.db",
         runs_dir=folder / "runs",
         api_keys=KEY,
@@ -96,7 +105,7 @@ def main(port: int, folder: Path, webhook: str = "", services: int = 0) -> None:
         webhook_private_hosts="127.0.0.1",
     )
     router = ProviderRouter(settings)
-    router.add_provider("fake", FakeProvider(respond))
+    router.add_provider(provider, FakeProvider(respond, name=provider))
     engine = WorkflowEngine(
         default_registry(),
         router,

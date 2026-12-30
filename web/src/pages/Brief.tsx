@@ -22,6 +22,7 @@ import { BriefOptions } from "../components/BriefOptions";
 import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
 import { AudienceChoice } from "../components/audiences/AudienceChoice";
 import { BrandChoice } from "../components/brands/BrandChoice";
+import { TypeSuggestion } from "../components/campaigns/TypeSuggestion";
 import { type SourceDraft, sameSource } from "../components/sources/SourceForm";
 import { Sources } from "../components/sources/Sources";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
@@ -287,7 +288,7 @@ function BriefForm({
           id="type"
           value={form.workflow}
           aria-describedby="type-hint"
-          onChange={(event) => update({ workflow: event.target.value })}
+          onChange={(event) => update({ workflow: event.target.value, skip_steps: undefined })}
         >
           {types.map((option) => (
             <option key={option.id} value={option.id}>
@@ -301,6 +302,17 @@ function BriefForm({
           </p>
         )}
       </div>
+      <TypeSuggestion
+        brief={form.brief}
+        complete={missing.length === 0 && fits(form)}
+        types={types}
+        choice={{
+          workflow: form.workflow,
+          skip_steps:
+            form.skip_steps ?? (saved?.workflow === form.workflow ? saved.skip_steps : []),
+        }}
+        onUse={update}
+      />
       {type?.takes_brand && (
         <BrandChoice
           value={form.brand_id ?? null}

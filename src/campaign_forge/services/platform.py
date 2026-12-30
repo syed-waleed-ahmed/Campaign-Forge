@@ -77,6 +77,7 @@ from .runs import RunService
 from .sessions import SessionService
 from .sources import SourceService
 from .strategy import StrategyService
+from .type_advice import TypeAdvisor
 from .webhooks import ApprovedText, WebhookService
 
 
@@ -165,6 +166,7 @@ class Platform:
         sources = SourceStore(self._database)
         self.sources = SourceService(sources, store, self.engine.registry)
         self.campaigns = CampaignService(store, self.runs, self.reviews, sources)
+        self.type_advice = TypeAdvisor(self.campaigns, self.runs)
         self.facts = FactService(self.campaigns, self.reviews)
         self._deliveries = DeliveryStore(self._database)
         self.webhooks = WebhookService(self._deliveries, settings, self._approved_text)

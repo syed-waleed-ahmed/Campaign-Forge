@@ -61,6 +61,7 @@ NEEDS_DATA = (
     "safety_reviewer",
     "cro_advisor",
     "option_writer",  # tests/test_refine_agents.py
+    "planner",  # tests/test_type_advice.py
 )
 
 
@@ -566,7 +567,7 @@ def test_every_library_agent_is_registered_once() -> None:
 
     registry = AgentRegistry()
     register_library_agents(registry)
-    assert len(registry) == 29
+    assert len(registry) == 30
     ids: Mapping[str, Any] = {s.id: s for s in registry.specs()}
     assert {"copywriter", "critic", "campaign_reporter"} <= set(ids)
     assert all(s.rubric for s in ids.values())

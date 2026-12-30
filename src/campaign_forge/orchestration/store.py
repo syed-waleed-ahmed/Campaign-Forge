@@ -175,7 +175,8 @@ def _patiently(action: Callable[[], T], *, sleep: Callable[[float], None] = time
     return action()
 
 
-def _replace(source: str, target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
+def replace_file(source: str, target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
+    """Put ``source`` in the place of ``target``, also if something reads it at the moment."""
     _patiently(lambda: os.replace(source, target), sleep=sleep)
 
 
@@ -234,7 +235,7 @@ class JsonFileRunStore:
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     handle.write(payload)
-                _replace(tmp, path)
+                replace_file(tmp, path)
             except BaseException:
                 Path(tmp).unlink(missing_ok=True)
                 raise

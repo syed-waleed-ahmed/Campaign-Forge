@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..agents.schemas.planning import PlanProposal
 from .definition import (
     Condition,
     ReviewSpec,
@@ -12,7 +13,7 @@ from .definition import (
     validate_definition,
 )
 from .engine import RunResult, WorkflowEngine, new_run_id
-from .planner import ExecutionPlan, LLMPlanner, PlanProposal, RuleBasedPlanner
+from .planner import ExecutionPlan, LLMPlanner, RuleBasedPlanner
 from .reuse import Reuse, fingerprint
 from .state import (
     ALLOWED_TRANSITIONS,

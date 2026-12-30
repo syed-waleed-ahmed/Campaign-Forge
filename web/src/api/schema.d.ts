@@ -632,6 +632,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/campaign-types/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Type
+         * @description Let a model suggest a type for a brief. Poll until `running` is false.
+         *
+         *     Usually one model call, and a second one if the first answer cannot be read.
+         */
+        post: operations["suggest_type_api_v2_campaign_types_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaign-types/suggestions/{suggestion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Type Suggestion
+         * @description The suggestion, as soon as `running` is false.
+         */
+        get: operations["get_type_suggestion_api_v2_campaign_types_suggestions__suggestion_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/campaigns/{campaign_id}/facts": {
         parameters: {
             query?: never;
@@ -3029,6 +3071,12 @@ export interface components {
             brand_id?: string | null;
             /** @description The saved audience whose `brief_text` you put into the brief. */
             audience?: components["schemas"]["AudienceUse"] | null;
+            /**
+             * Skip Steps
+             * @description Optional steps that the run leaves out.
+             * @default []
+             */
+            skip_steps: string[];
         };
         /**
          * CampaignDates
@@ -4519,6 +4567,16 @@ export interface components {
              * @description What the links name instead. At most 10.
              */
             names: string[];
+        };
+        /** LeftOutStepInfo */
+        LeftOutStepInfo: {
+            /**
+             * Id
+             * @description For `skip_steps` of the campaign.
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * Limit
@@ -6463,6 +6521,11 @@ export interface components {
             /** Suggestions */
             suggestions: components["schemas"]["SuggestionInfo"][];
         };
+        /** SuggestionRequest */
+        SuggestionRequest: {
+            /** @description Complete, as for a plan. */
+            brief: components["schemas"]["BriefDraft"];
+        };
         /** SystemStatus */
         SystemStatus: {
             /** Version */
@@ -6688,6 +6751,43 @@ export interface components {
          * @enum {string}
          */
         TurnState: "working" | "answered" | "failed" | "stopped";
+        /**
+         * TypeSuggestionInfo
+         * @description A suggested type. It changes nothing: send it with a campaign to use it.
+         */
+        TypeSuggestionInfo: {
+            /** Id */
+            id: string;
+            /** Running */
+            running: boolean;
+            /**
+             * Workflow
+             * @description A type from /campaign-types. Null: there is no suggestion, and `problem` says why.
+             */
+            workflow: string | null;
+            /**
+             * Leave Out
+             * @description Optional steps of this type that the brief does not need.
+             */
+            leave_out: components["schemas"]["LeftOutStepInfo"][];
+            /**
+             * Reason
+             * @description In the words of the model. Empty if it gave none.
+             */
+            reason: string;
+            /** Problem */
+            problem: string | null;
+            /**
+             * Retry After
+             * @description Seconds the provider asked to wait.
+             */
+            retry_after: number | null;
+            /**
+             * Simulated
+             * @description The offline demo answered. It does not read the brief, so it never suggests.
+             */
+            simulated: boolean;
+        };
         /** UsageView */
         UsageView: {
             /** Llm Calls */
@@ -10596,6 +10696,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BriefOptions"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    suggest_type_api_v2_campaign_types_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeSuggestionInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_type_suggestion_api_v2_campaign_types_suggestions__suggestion_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeSuggestionInfo"];
                 };
             };
             /** @description Bad request */

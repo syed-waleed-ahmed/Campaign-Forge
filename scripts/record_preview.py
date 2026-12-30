@@ -58,12 +58,14 @@ SOURCE = {
 }
 
 #: Not in the preview: they are about a server and who is signed in, what a model makes of a
-#: website, or what Buffer and Brevo answer. The preview is connected to neither of them.
+#: website or a brief, or what Buffer and Brevo answer. The preview is connected to neither of
+#: them.
 LEFT_OUT = {
     "/session",
     "/sessions",
     "/settings",
     "/brands/drafts/{draft_id}",
+    "/campaign-types/suggestions/{suggestion_id}",
     "/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer",
     "/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo",
 }

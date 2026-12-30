@@ -128,6 +128,7 @@ class CampaignStore:
         brief: BriefDraft,
         brand_id: str | None = None,
         audience: AudienceUse | None = None,
+        skip_steps: Sequence[str] = (),
     ) -> Campaign:
         campaign_id = _new_campaign_id()
         with self._database.write() as conn:
@@ -137,7 +138,7 @@ class CampaignStore:
             conn.execute(
                 "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
                 "skip_steps_json, brand_id, audience_id, audience_revision, revision, created_at, "
-                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, 1, ?, ?)",
+                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
                 (
                     campaign_id,
                     *_owner(scope),
@@ -145,6 +146,7 @@ class CampaignStore:
                     workflow,
                     CampaignStatus.DRAFT.value,
                     self._json(brief),
+                    json.dumps(list(skip_steps)),
                     brand_id,
                     audience.id if audience else None,
                     audience.revision if audience else None,

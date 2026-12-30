@@ -68,7 +68,7 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 
 | Area | What is there |
 | --- | --- |
-| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, your own sources as evidence for the research, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
+| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, your own sources as evidence for the research, and a plan with its model calls to approve before anything is generated. A model can suggest the type of campaign for a brief. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
 | **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
 | **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
 | **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
@@ -233,7 +233,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | Group | Agents |
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
-| Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
+| Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist`, `planner` |
 | Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
@@ -608,8 +608,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 Ideas, not commitments:
 - a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
-- the planner as an option for a new campaign;
-- more datasets, and repeated live benchmarks when a larger free quota allows.
+- more datasets.
 
 ## Documentation
 
