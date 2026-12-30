@@ -3,11 +3,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { Connectors } from "../api/connectors";
 import { createQueryClient } from "../api/queries";
 import type { Delivery, Webhook } from "../api/webhook";
 import { SendToWebhook } from "../components/SendToWebhook";
 import { TEXT, open, serve } from "../test-campaign";
-import { WebhookPage } from "./Webhook";
+import { DeliveriesPage } from "./Deliveries";
 
 const WEBHOOK: Webhook = { host: "hooks.test", problem: null, on_approval: false };
 const DELIVERY: Delivery = {
@@ -24,7 +25,16 @@ const DELIVERY: Delivery = {
   created_at: "2026-07-01T10:00:00Z",
   last_attempt_at: "2026-07-01T10:00:01Z",
   next_attempt_at: null,
+  destination: "webhook",
+  part: null,
+  target_name: "",
+  mode: null,
+  due_at: null,
+  remote_id: null,
+  remote_url: null,
 };
+const OFF = { connected: false, problem: null };
+const ON = { connected: true, problem: null };
 const FAILED: Delivery = {
   ...DELIVERY,
   id: "msg_2",
@@ -33,12 +43,14 @@ const FAILED: Delivery = {
 };
 
 let webhook: Webhook;
+let connectors: Connectors;
 let deliveries: Delivery[];
 let refusal: string | null;
 const sent: string[] = [];
 
 beforeEach(() => {
   webhook = WEBHOOK;
+  connectors = { buffer: OFF, brevo: OFF };
   deliveries = [];
   refusal = null;
   sent.length = 0;
@@ -47,7 +59,9 @@ beforeEach(() => {
     vi.fn((url: string, options: RequestInit) => {
       const path = url.replace("/api/v2", "");
       let status = 200;
-      let body: unknown = path === "/webhook" ? webhook : { items: deliveries, next_before: null };
+      let body: unknown = { items: deliveries, next_before: null };
+      if (path === "/webhook") body = webhook;
+      if (path === "/connectors") body = connectors;
       if (options.method === "POST") {
         sent.push(`${path} ${typeof options.body === "string" ? options.body : ""}`.trim());
         status = refusal ? 409 : 202;
@@ -112,22 +126,22 @@ it("says what is missing before a version can be sent", async () => {
   expect(screen.queryByText("Delivered")).toBeNull();
 });
 
-it("shows nothing on a server without a webhook", async () => {
+it("shows nothing on a server without a receiver", async () => {
   webhook = { host: null, problem: null, on_approval: false };
   show(
     <>
       {panel(true)}
-      <WebhookPage />
+      <DeliveriesPage />
     </>,
   );
-  await screen.findByText(/This server sends texts nowhere/);
+  await screen.findByText(/This server sends nothing to other programs/);
   await screen.findByText("Nothing was sent yet.");
   expect(screen.queryByText(/go to/)).toBeNull();
 });
 
 it("lists what was sent, and sends it again", async () => {
   deliveries = [FAILED, DELIVERY];
-  const user = show(<WebhookPage />);
+  const user = show(<DeliveriesPage />);
   const failed = await screen.findByRole("row", { name: /Not delivered/ });
   const delivered = screen.getByRole("row", { name: / Delivered/ });
   within(failed).getByText("The receiver answered HTTP 404.");
@@ -138,9 +152,53 @@ it("lists what was sent, and sends it again", async () => {
   await screen.findByText("Version 2 is not approved.");
 });
 
+it("lists posts and emails with the place where they are", async () => {
+  connectors = { buffer: ON, brevo: ON };
+  const post: Delivery = {
+    ...DELIVERY,
+    id: "msg_3",
+    title: "Social calendar",
+    destination: "buffer",
+    part: 3,
+    target_name: "acme (LinkedIn)",
+    mode: "scheduled",
+    due_at: "2027-01-05T08:00:00Z",
+  };
+  const email: Delivery = {
+    ...DELIVERY,
+    id: "msg_4",
+    destination: "brevo",
+    part: 1,
+    target_name: "news@acme.test",
+    mode: "draft",
+    status: "unknown",
+    error: "We do not know if it arrived. Look in Brevo first.",
+  };
+  deliveries = [post, email];
+  show(<DeliveriesPage />);
+  await screen.findByText(
+    "Approved texts go to hooks.test when you send them from their page. " +
+      "You can send approved posts to Buffer and emails to Brevo from the calendar and from their text.",
+  );
+  const first = await screen.findByRole("row", { name: /Social calendar, post 3, version 2/ });
+  within(first).getByText("Scheduled in Buffer");
+  within(first).getByText(/^To be published .*2027/);
+  within(first).getByText("acme (LinkedIn)");
+  expect(within(first).getByRole("link").getAttribute("href")).toBe(
+    "/campaigns/cmp-1/content/itm-1?version=2#posts.2",
+  );
+  const second = screen.getByRole("row", { name: /Email sequence, email 1, version 2/ });
+  within(second).getByText("Unknown, look in Brevo");
+  within(second).getByText(/Look in Brevo first/);
+  const look = within(second).getByRole("link", { name: /^Look in Brevo/ });
+  expect(look.getAttribute("href")).toBe("https://app.brevo.com");
+  // A second one is made at the post or the email, where a person sees what is there.
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
 it("says why nothing is sent although a webhook is set up", async () => {
   webhook = { host: null, problem: "CF_WEBHOOK_URL must start with https://.", on_approval: true };
-  show(<WebhookPage />);
+  show(<DeliveriesPage />);
   await screen.findByText("CF_WEBHOOK_URL must start with https://.");
 });
 

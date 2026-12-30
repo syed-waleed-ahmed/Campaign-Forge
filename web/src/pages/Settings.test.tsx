@@ -92,11 +92,30 @@ it.each([
   });
   const part = await screen.findByRole("region", { name: "Webhook" });
   await within(part).findByText(text);
-  await user.click(within(part).getByRole("link", { name: "Webhook and deliveries" }));
-  await screen.findByRole("heading", { name: "Webhook", level: 1 });
+  await user.click(within(part).getByRole("link", { name: "All deliveries" }));
+  await screen.findByRole("heading", { name: "Deliveries", level: 1 });
   // The navigation is a menu on a phone, and here no style says that the screen is wider.
   const settings = screen.getByRole("link", { name: "Settings", hidden: true });
   expect(settings.getAttribute("aria-current")).toBe("true");
+});
+
+it("says whether Buffer and Brevo are connected, and how to connect them", async () => {
+  const problem = "CF_BREVO_API_KEY has a character that no key has.";
+  openPage("/settings", {
+    ...ANSWERS,
+    "GET /connectors": [
+      200,
+      { buffer: { connected: true, problem: null }, brevo: { connected: false, problem } },
+    ],
+  });
+  const part = await screen.findByRole("region", { name: "Buffer and Brevo" });
+  await within(part).findByText("Key is set");
+  within(part).getByText(problem);
+  // Only for the one that is missing.
+  const [link, ...more] = within(part).getAllByRole("link");
+  expect(link?.getAttribute("href")).toBe("https://app.brevo.com/settings/keys/api");
+  expect(link?.textContent).toMatch(/opens in a new tab/);
+  expect(more).toEqual([]);
 });
 
 it("signs out everywhere after a question", async () => {
