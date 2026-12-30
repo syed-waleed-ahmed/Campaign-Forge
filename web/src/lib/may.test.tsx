@@ -1,0 +1,68 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import type { Session } from "../api/client";
+import { TEXT, open, refusal, serve } from "../test-campaign";
+import { SESSION } from "../test-content";
+import type { Permission, Role } from "./may";
+
+/** What somebody sees who may not do everything. The server refuses the rest anyway. */
+
+const ITEM = "/campaigns/cmp-1/content/itm-1";
+const as = (role: Role, ...permissions: Permission[]): [number, Session] => [
+  200,
+  { ...SESSION, user: "member", name: "Bea Klein", role, permissions, has_members: true },
+];
+const EDITOR = as("editor", "read", "edit");
+const VIEWER = as("viewer", "read");
+const APPROVER = as("approver", "read", "edit", "approve", "send");
+const review = () => screen.findByRole("region", { name: "Approval" });
+const READS_ONLY = "You can read everything here, but not change it.";
+
+it("tells an editor who approves a text, and lets the editor write", async () => {
+  serve({ "GET /session": EDITOR });
+  open("content/itm-1");
+  const panel = await review();
+  expect(within(panel).getByText("An approver has to approve this.")).toBeTruthy();
+  expect(within(panel).queryByRole("button")).toBeNull();
+  expect((await screen.findAllByRole("textbox")).length).toBeGreaterThan(1);
+  expect(screen.queryByText(READS_ONLY)).toBeNull();
+});
+
+it("says who approved a text, and gives an editor no way to take it back", async () => {
+  const approved = { review: "approved", approved_at: "2026-07-02T10:00:00Z", approved_by: "Ada" };
+  serve({ "GET /session": EDITOR, [`GET ${ITEM}?version=2`]: [200, { ...TEXT, ...approved }] });
+  open("content/itm-1");
+  const panel = await review();
+  expect(within(panel).getByText(/^By Ada,/)).toBeTruthy();
+  expect(within(panel).queryByRole("button")).toBeNull();
+});
+
+it("shows a viewer the text without a form", async () => {
+  serve({ "GET /session": VIEWER });
+  open("content/itm-1");
+  await review();
+  expect(screen.getByText(READS_ONLY)).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Save|Approve|Restore|Change this)/ })).toBeNull();
+});
+
+it("shows the dates and the status of a campaign to somebody who cannot change them", async () => {
+  serve({ "GET /session": VIEWER });
+  open("launch");
+  expect(await screen.findByText("Only an approver can change this.")).toBeTruthy();
+  expect(screen.queryByLabelText("First day")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^(Save|Set)/ })).toBeNull();
+});
+
+it("learns from a refusal that the role is another one now", async () => {
+  const message = "Only an approver or an owner can decide this.";
+  serve({
+    "GET /session": [APPROVER, EDITOR],
+    [`POST ${ITEM}/approval`]: [403, refusal("forbidden", message)],
+  });
+  const user = open("content/itm-1");
+  const panel = await review();
+  await user.click(within(panel).getByRole("button", { name: "Approve version 2" }));
+  await within(panel).findByText("An approver has to approve this.");
+  await waitFor(() => expect(within(panel).queryByRole("button")).toBeNull());
+});
