@@ -46,6 +46,7 @@ from .ownership import (
     delete_tenant_rows,
 )
 from .performance import copy_landing_page
+from .sources import copy_sources
 
 MAX_CAMPAIGNS_PER_SCOPE = 1000
 MAX_VERSIONS_PER_ITEM = 500
@@ -262,8 +263,9 @@ class CampaignStore:
         name: str,
         texts: Mapping[str, str] | None = None,
     ) -> Campaign:
-        """A new draft with the settings and the facts of a campaign and, with ``texts``, its
-        newest texts. That is for each text, by its id, the digest of what it is right for.
+        """A new draft with the settings, the facts and the sources of a campaign and, with
+        ``texts``, its newest texts. That is for each text, by its id, the digest of what it is
+        right for.
 
         The copy shares no row with the campaign: every text starts again at version 1. What a
         person decided about the texts stays behind, and so do the results, the targets and the
@@ -292,6 +294,7 @@ class CampaignStore:
                 tuple(values.values()),
             )
             copy_facts(conn, scope, campaign_id, copy_id)
+            copy_sources(conn, scope, campaign_id, copy_id)
             copy_landing_page(conn, scope, campaign_id, copy_id)
             if texts is not None:
                 self._copy_texts(conn, scope, campaign_id, copy_id, texts, source=row["name"])
@@ -938,6 +941,7 @@ def _campaign(row: sqlite3.Row) -> Campaign:
         if row["audience_id"]
         else None,
         dates=CampaignDates(start=row["starts_on"], end=row["ends_on"]),
+        sources_digest=row["sources_digest"],
         revision=row["revision"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],

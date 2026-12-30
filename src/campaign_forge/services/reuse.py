@@ -1,8 +1,8 @@
 """The next run of a campaign: what it takes over from the earlier ones (ADR-051).
 
 The engine decides which finished steps still hold. This module gives it what a campaign
-knows: its brief and its brand, its last runs, and the texts as people left them. It also
-says which texts are behind, by the same measure: what the steps before a text read.
+knows: its brief, its brand and its sources, its last runs, and the texts as people left them.
+It also says which texts are behind, by the same measure: what the steps before a text read.
 """
 
 from __future__ import annotations
@@ -23,13 +23,15 @@ from ..domain.campaign import (
     VersionOrigin,
     changed_settings,
 )
+from ..domain.campaign_sources import bundle_of
 from ..domain.scope import Scope
+from ..domain.sources import SOURCES_INPUT
 from ..exceptions import ConfigurationError, ConflictError, NotFoundError, RunStoreError
 from ..logging_config import get_logger
 from ..orchestration.definition import WorkflowDefinition, parse_ref
 from ..orchestration.reuse import Reuse, comparable
 from ..orchestration.state import RunRecord
-from ..storage import CampaignStore
+from ..storage import CampaignStore, SourceStore
 from .brands import brand_of, check_brand, digests_of
 from .runs import RunService
 
@@ -42,7 +44,7 @@ _log = get_logger("campaigns")
 
 @dataclass(frozen=True)
 class Return:
-    """An older version of a text that is right again: the brief or the brand is as it was."""
+    """An older version of a text that is right again: the settings are as they were."""
 
     item: ContentItem
     version: ContentVersion
@@ -71,8 +73,9 @@ class Draft:
 
 
 class EarlierRuns:
-    def __init__(self, store: CampaignStore, runs: RunService) -> None:
+    def __init__(self, store: CampaignStore, sources: SourceStore, runs: RunService) -> None:
         self._store = store
+        self._sources = sources
         self._runs = runs
 
     def draft(
@@ -99,6 +102,9 @@ class EarlierRuns:
         check_brand(campaign, brand)
         if brand is not None:
             inputs["brand"] = brand.profile
+        sources = self._sources.all(scope, campaign.id)
+        if sources and SOURCES_INPUT in definition.optional_inputs:
+            inputs[SOURCES_INPUT] = bundle_of(sources)
         brands = digests_of(brand)
         engine = self._runs.engine
         step = None if only is None else _step_of(definition, only)
@@ -220,6 +226,7 @@ class Behind:
     #: The fields of the brief.
     brief: frozenset[str] = frozenset()
     brand: bool = False
+    sources: bool = False
 
 
 def what_is_behind(definition: WorkflowDefinition, registry: AgentRegistry) -> dict[str, Behind]:
@@ -241,18 +248,21 @@ def what_is_behind_steps(
         step = definition.step(step_id)
         declared = {item.name: item.fields for item in registry.spec(step.agent).inputs}
         fields: set[str] = set()
-        brand = False
+        brand = sources = False
         for name, ref in step.inputs.items():
             kind, source = parse_ref(ref)
             if kind == "step":
                 fields |= found[source].brief
                 brand = brand or found[source].brand
+                sources = sources or found[source].sources
             elif source == "brief":
                 read = declared.get(name)
                 fields |= set(BriefDraft.model_fields if read is None else read)
             elif source == "brand":
                 brand = True
-        found[step_id] = Behind(frozenset(fields), brand)
+            elif source == SOURCES_INPUT:
+                sources = True
+        found[step_id] = Behind(frozenset(fields), brand, sources)
     return found
 
 
@@ -267,9 +277,9 @@ def outdated_by(
 
     ``right_for`` has the settings digest of the run that wrote the text and, if a person
     approved it later, the one of that moment (ADR-049). One that still holds is enough.
-    ``briefs`` has the briefs by those digests. The brief counts field by field, the brand as
-    a whole, and neither where nothing before the text reads it. Without the old brief, or
-    without ``behind``, every change counts.
+    ``briefs`` has the briefs by those digests. The brief counts field by field, the brand and
+    the sources each as a whole, and none where nothing before the text reads it. Without the
+    old brief, or without ``behind``, every change counts.
     """
     changed: tuple[Setting, ...] = ()
     for settings in right_for:
@@ -278,6 +288,7 @@ def outdated_by(
             counts: dict[Setting, bool] = {
                 "brief": _differ(briefs.get(settings), campaign.brief, behind.brief),
                 "brand": behind.brand,
+                "sources": behind.sources,
             }
             changed = tuple(setting for setting in changed if counts[setting])
         if not changed:

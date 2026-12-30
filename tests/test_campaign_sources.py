@@ -1,0 +1,445 @@
+"""The sources of a campaign: what is stored, and which steps of the next run they reach."""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from collections.abc import Callable, Iterator
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from campaign_forge.backup import create_backup, restore_backup
+from campaign_forge.domain import Basis
+from campaign_forge.domain.activity import ActivityKind
+from campaign_forge.domain.campaign import changed_settings
+from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS, SourceDraft
+from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES, SourceBundle, shares
+from campaign_forge.exceptions import (
+    CapacityError,
+    ConflictError,
+    InvalidAddressError,
+    NotFoundError,
+)
+from campaign_forge.orchestration.definition import WorkflowDefinition
+from campaign_forge.orchestration.templates import get_template
+from campaign_forge.services import Platform
+from campaign_forge.services.campaigns import CampaignView
+from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, SourceStore
+
+from .test_campaigns import BRIEF, ME, OTHER, _generate, _new, _platform, _versions
+
+INTERVIEW = SourceDraft(
+    title="Interview with a customer",
+    text="I carry two bottles, because the old one leaks in my bag.\n\nI would pay for one.",
+    url="https://example.org/interview",
+    dated=date(2026, 5, 3),
+)
+NOTES = SourceDraft(title="Survey", text="40 of 60 people drink coffee on the way to work.")
+
+
+@pytest.fixture
+def platform(tmp_path: Path) -> Iterator[Platform]:
+    built = _platform(tmp_path)
+    yield built
+    built.close()
+
+
+def _revision(platform: Platform, campaign_id: str) -> int:
+    return platform.campaigns.view(ME, campaign_id).campaign.revision
+
+
+def _drafts(platform: Platform, campaign_id: str) -> list[SourceDraft]:
+    lines = platform.sources.view(ME, campaign_id).lines
+    fields = ("title", "text", "url", "dated")
+    return [SourceDraft(**{f: getattr(line.source, f) for f in fields}) for line in lines]
+
+
+def _runs(platform: Platform, campaign_id: str) -> set[str]:
+    plan = platform.campaigns.plan(ME, campaign_id)
+    return {step.id for step in plan.steps if step.status == "runs"}
+
+
+def _reached(definition: WorkflowDefinition, steps: set[str]) -> set[str]:
+    """The steps that read the sources, and all that depend on them."""
+    readers = {s.id for s in definition.steps if "input:sources" in s.inputs.values()}
+    assert readers
+    return {s for s in steps if s in readers or readers & definition.ancestors({s})}
+
+
+# --------------------------------------------------------------------------- #
+# What is stored
+# --------------------------------------------------------------------------- #
+def test_sources_are_added_changed_and_removed(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    sources = platform.sources
+    sources.add(ME, campaign_id, INTERVIEW)
+    sources.add(ME, campaign_id, NOTES)
+    assert _drafts(platform, campaign_id) == [INTERVIEW, NOTES]
+    first, second = (line.source for line in sources.view(ME, campaign_id).lines)
+    # A run reads them, so each change is one of the campaign.
+    assert _revision(platform, campaign_id) == 3
+
+    changed = NOTES.model_copy(update={"text": "41 of 60 people."})
+    sources.update(ME, campaign_id, second.id, changed, revision=1)
+    assert _drafts(platform, campaign_id) == [INTERVIEW, changed]
+    view = sources.view(ME, campaign_id)
+    assert (view.lines[1].source.revision, view.campaign.revision) == (2, 4)
+    sources.update(ME, campaign_id, second.id, changed, revision=2)  # nothing new
+    view = sources.view(ME, campaign_id)
+    assert (view.lines[1].source.revision, view.campaign.revision) == (2, 4)
+
+    sources.remove(ME, campaign_id, first.id, revision=1)
+    assert _drafts(platform, campaign_id) == [changed]
+    log = platform.launch.activity(ME, campaign_id, limit=10)
+    assert [(entry.kind, entry.note) for entry in log if entry.kind.value.startswith("source")] == [
+        (ActivityKind.SOURCE_REMOVED, INTERVIEW.title),
+        (ActivityKind.SOURCE_CHANGED, NOTES.title),
+        (ActivityKind.SOURCE_ADDED, NOTES.title),
+        (ActivityKind.SOURCE_ADDED, INTERVIEW.title),
+    ]
+
+
+def test_a_change_of_what_somebody_else_changed_is_refused(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, NOTES)
+    (line,) = platform.sources.view(ME, campaign_id).lines
+    newer = NOTES.model_copy(update={"title": "Survey of May"})
+    platform.sources.update(ME, campaign_id, line.source.id, newer, revision=1)
+    with pytest.raises(ConflictError, match="Survey of May"):
+        platform.sources.update(ME, campaign_id, line.source.id, NOTES, revision=1)
+    with pytest.raises(ConflictError):
+        platform.sources.remove(ME, campaign_id, line.source.id, revision=1)
+    assert _drafts(platform, campaign_id) == [newer]
+    platform.sources.remove(ME, campaign_id, line.source.id, revision=2)
+    with pytest.raises(NotFoundError):
+        platform.sources.remove(ME, campaign_id, line.source.id, revision=2)
+
+
+def test_a_source_is_text_with_a_title_and_a_real_address(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    draft = SourceDraft(title=" A\n title ", text="\r\n One\r\nTwo\r\n", url="  ")
+    platform.sources.add(ME, campaign_id, draft)
+    assert _drafts(platform, campaign_id) == [SourceDraft(title="A title", text="One\nTwo")]
+    for url in ("example.org", "javascript:alert(1)", "https://me:secret@example.org/"):
+        with pytest.raises(InvalidAddressError):
+            platform.sources.add(ME, campaign_id, NOTES.model_copy(update={"url": url}))
+    for wrong in (
+        {"title": " ", "text": "a"},
+        {"title": "a", "text": " \n"},
+        {"title": "a" * (MAX_TITLE_CHARS + 1), "text": "a"},
+        {"title": "a", "text": "a" * (MAX_SOURCE_CHARS + 1)},
+    ):
+        with pytest.raises(ValueError):
+            SourceDraft.model_validate(wrong)
+
+
+def test_there_is_a_limit_for_the_number(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    for number in range(MAX_SOURCES):
+        platform.sources.add(ME, campaign_id, SourceDraft(title=f"S{number}", text="x" * 20_000))
+    with pytest.raises(CapacityError, match=f"already has {MAX_SOURCES} sources"):
+        platform.sources.add(ME, campaign_id, NOTES)
+    assert _revision(platform, campaign_id) == MAX_SOURCES + 1
+    # As many and as long as they can be, a run can still read them.
+    assert _generate(platform, campaign_id).content
+
+
+def test_a_key_in_a_source_is_not_stored(tmp_path: Path) -> None:
+    key = "signing-key-0123456789"
+    with contextlib.closing(Database(tmp_path / "a.db", secrets=[key, "k-0123456"])) as database:
+        campaign = CampaignStore(database).create(ME, name="A", workflow="ad-pack", brief=BRIEF)
+        store = SourceStore(database)
+        full = f"k-0123456 {'x' * (MAX_SOURCE_CHARS - 10)}"  # the mark is longer than the key
+        source = store.add(ME, campaign.id, SourceDraft(title=f"The {key}", text=full))
+        assert key not in source.title and "k-0123456" not in source.text
+        assert len(source.text) == MAX_SOURCE_CHARS
+
+
+# --------------------------------------------------------------------------- #
+# It belongs to the campaign and to its owner
+# --------------------------------------------------------------------------- #
+def test_nobody_else_sees_or_changes_a_source(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    source_id = platform.sources.view(ME, campaign_id).lines[0].source.id
+    theirs = platform.campaigns.create(OTHER, name="B", workflow="ad-pack", brief=BRIEF).id
+    calls: list[Callable[[str], object]] = [
+        lambda campaign: platform.sources.update(OTHER, campaign, source_id, NOTES, revision=1),
+        lambda campaign: platform.sources.remove(OTHER, campaign, source_id, revision=1),
+    ]
+    for campaign in (campaign_id, theirs):
+        for call in calls:
+            with pytest.raises(NotFoundError):
+                call(campaign)
+    for call in (platform.sources.view, lambda s, c: platform.sources.add(s, c, NOTES)):
+        with pytest.raises(NotFoundError):
+            call(OTHER, campaign_id)
+    assert platform.sources.view(OTHER, theirs).lines == ()
+    assert _drafts(platform, campaign_id) == [INTERVIEW]
+
+
+def test_a_copy_has_sources_of_its_own(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    _generate(platform, campaign_id)
+    copy = platform.manager.duplicate(ME, campaign_id, texts=True)
+    assert _drafts(platform, copy.id) == [INTERVIEW]
+    assert not any(text.outdated for text in platform.campaigns.view(ME, copy.id).content)
+    (line,) = platform.sources.view(ME, copy.id).lines
+    platform.sources.remove(ME, copy.id, line.source.id, revision=1)
+    assert _drafts(platform, campaign_id) == [INTERVIEW]
+    assert all(text.outdated for text in platform.campaigns.view(ME, copy.id).content)
+
+
+def test_an_export_of_the_campaign_has_no_source(platform: Platform) -> None:
+    """An export goes to other people. The source was given to the research only."""
+    campaign_id = _new(platform, workflow="full-campaign")
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    _generate(platform, campaign_id)
+    for form in ("md", "html", "json"):
+        text = platform.campaigns.export(ME, campaign_id, form).text
+        assert "EcoSip" in text and "two bottles" not in text and INTERVIEW.title not in text
+
+
+def test_what_is_replaced_or_removed_is_gone_from_the_file(tmp_path: Path) -> None:
+    path = tmp_path / "campaigns.db"
+
+    def found() -> bool:
+        files = [file.read_bytes() for file in tmp_path.iterdir() if file.is_file()]
+        return any(b"Zyxwquux" in content for content in files)
+
+    secret = SourceDraft(title="Private", text="Zyxwquux " * 900)
+    with contextlib.closing(Database(path)) as database:
+        campaigns, store = CampaignStore(database), SourceStore(database)
+        campaign = campaigns.create(ME, name="A", workflow="ad-pack", brief=BRIEF).id
+        source = store.add(ME, campaign, secret)
+        assert found()
+        store.update(ME, campaign, source.id, NOTES, revision=1)
+        assert not found()
+        source = store.update(ME, campaign, source.id, secret, revision=2)
+        assert found()
+        store.remove(ME, campaign, source.id, revision=3)
+        assert not found()
+        store.add(ME, campaign, secret)
+        assert found()
+        campaigns.delete(ME, campaign, runs=())
+        assert not found()
+
+
+def test_a_database_with_the_migrations_before_keeps_its_campaigns(tmp_path: Path) -> None:
+    path = tmp_path / "campaigns.db"
+    earlier = tuple(m for m in MIGRATIONS if m.number < 10)
+    with contextlib.closing(Database(path, migrations=earlier)) as old, old.write() as conn:
+        conn.execute(
+            "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+            "skip_steps_json, revision, created_at, updated_at) VALUES "
+            "('cmp-1', 'local', 'local', 'Summer', 'ad-pack', 'planned', ?, '[]', 3, "
+            "'2026-12-01T10:00:00.000000+00:00', '2026-12-02T10:00:00.000000+00:00')",
+            (BRIEF.model_dump_json(),),
+        )
+        conn.execute(
+            "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
+            "status, settled, started_at) VALUES ('run-1', 'local', 'local', 'cmp-1', ?, "
+            "'completed', 1, '2026-12-01T11:00:00.000000+00:00')",
+            (BRIEF.digest(),),
+        )
+    with contextlib.closing(Database(path)) as new:
+        campaigns, store = CampaignStore(new), SourceStore(new)
+        campaign = campaigns.get(ME, "cmp-1")
+        assert (campaign.name, campaign.revision, campaign.sources_digest) == ("Summer", 3, None)
+        run = campaigns.latest_run(ME, "cmp-1")
+        # What was generated before the change is still up to date.
+        assert run is not None and run.brief_digest == campaign.settings_digest({})
+        assert store.all(ME, "cmp-1") == []
+        store.add(ME, "cmp-1", INTERVIEW)
+        now = campaigns.get(ME, "cmp-1").settings_digest({})
+        assert changed_settings(run.brief_digest, now) == ("sources",)
+
+
+def test_a_backup_brings_the_sources_back(platform: Platform, tmp_path: Path) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    file = tmp_path / "away" / "all.zip"
+    create_backup(platform.settings, file, version="9.9.9")
+    paths = {
+        "memory_db": tmp_path / "new" / "memory.db",
+        "runs_dir": tmp_path / "new" / "runs",
+        "output_dir": tmp_path / "new",
+    }
+    settings = platform.settings.model_copy(update=paths)
+    restore_backup(settings, file)
+    restored = Platform(settings, background=False)
+    with contextlib.closing(restored):
+        assert _drafts(restored, campaign_id) == [INTERVIEW]
+
+
+# --------------------------------------------------------------------------- #
+# What the texts are written from
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    "before, now, changed",
+    [
+        ("a", "a", ()),
+        ("a", "b", ("brief",)),
+        ("a", "a+x", ("brand",)),
+        ("a+x", "a", ("brand",)),
+        ("a", "a++s", ("sources",)),
+        ("a+x", "a+x+s", ("sources",)),
+        ("a+x+s", "a+x+t", ("sources",)),
+        ("a+x+s", "a++s", ("brand",)),
+        ("a++s", "b+x", ("brief", "brand", "sources")),
+    ],
+)
+def test_each_setting_is_told_apart(before: str, now: str, changed: tuple[str, ...]) -> None:
+    assert changed_settings(before, now) == changed
+
+
+def test_a_source_reaches_the_steps_that_read_it_and_what_follows(platform: Platform) -> None:
+    """For every campaign type: these steps run again, and no other one does."""
+    for kind in platform.campaigns.types():
+        campaign_id = _new(platform, workflow=kind.id)
+        view = _generate(platform, campaign_id)
+        assert view.run is not None and view.run.record is not None
+        ran = {s.step_id for s in view.run.record.steps.values() if s.attempts}
+        definition = get_template(kind.id)
+        for change in (_add, _change, _remove):
+            change(platform, campaign_id)
+            assert _runs(platform, campaign_id) == _reached(definition, ran), kind.id
+            behind = {t.item.name: t.outdated_by for t in _view(platform, campaign_id).content}
+            assert set(behind.values()) == {("sources",)}, kind.id
+            _generate(platform, campaign_id, fresh=False)
+            assert not any(t.outdated for t in _view(platform, campaign_id).content)
+
+
+def _view(platform: Platform, campaign_id: str) -> CampaignView:
+    return platform.campaigns.view(ME, campaign_id)
+
+
+def _add(platform: Platform, campaign_id: str) -> None:
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+
+
+def _change(platform: Platform, campaign_id: str) -> None:
+    (line,) = platform.sources.view(ME, campaign_id).lines
+    dated = INTERVIEW.model_copy(update={"dated": date(2026, 5, 4)})
+    platform.sources.update(ME, campaign_id, line.source.id, dated, revision=1)
+
+
+def _remove(platform: Platform, campaign_id: str) -> None:
+    """Another one takes its place, so that this is none of the earlier states."""
+    (line,) = platform.sources.view(ME, campaign_id).lines
+    platform.sources.remove(ME, campaign_id, line.source.id, revision=2)
+    platform.sources.add(ME, campaign_id, NOTES)
+
+
+def test_a_change_of_the_channels_keeps_the_research(platform: Platform) -> None:
+    """The steps that read a source hold as long as the source does."""
+    campaign_id = _new(platform, workflow="full-campaign")
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    _generate(platform, campaign_id)
+    brief = BRIEF.model_copy(update={"channels": ["linkedin", "email"]})
+    revision = _revision(platform, campaign_id)
+    platform.campaigns.update(ME, campaign_id, revision=revision, brief=brief)
+    assert not {"audience", "market"} & _runs(platform, campaign_id)
+
+
+def test_a_source_that_comes_back_brings_its_texts_back(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    platform.sources.add(ME, campaign_id, NOTES)
+    before = _versions(_generate(platform, campaign_id))
+    first = platform.sources.view(ME, campaign_id).lines[0].source
+    platform.sources.remove(ME, campaign_id, first.id, revision=1)
+    assert _runs(platform, campaign_id)
+    platform.sources.add(ME, campaign_id, INTERVIEW)  # now the last one of the list
+    assert platform.campaigns.plan(ME, campaign_id).up_to_date
+    view = _view(platform, campaign_id)
+    assert _versions(view) == before and not any(t.outdated for t in view.content)
+
+
+def test_a_plan_from_before_a_source_is_not_started(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    read = _revision(platform, campaign_id)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    with pytest.raises(ConflictError):
+        platform.campaigns.generate(ME, campaign_id, revision=read)
+    assert platform.campaigns.view(ME, campaign_id).run is None
+
+
+def test_a_finding_shows_which_source_it_is_from(platform: Platform) -> None:
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    _generate(platform, campaign_id)
+    strategy = platform.strategy.read(ME, campaign_id)
+    audience = strategy.parts[0].findings
+    (source,) = audience.sources
+    assert source.title == "Interview with a customer (2026-05-03)"
+    assert (source.source, source.excerpt) == (INTERVIEW.url, INTERVIEW.text)
+    (cited,) = (claim for claim in audience.claims if claim.evidence_ids)
+    assert (cited.basis, cited.evidence_ids) == (Basis.USER_PROVIDED, (source.id,))
+    assert cited.statement.endswith(
+        'begins: "I carry two bottles, because the old one leaks in my bag."'
+    )
+    assert strategy.source is not None and strategy.source.simulated
+
+
+# --------------------------------------------------------------------------- #
+# How much is read
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    "sizes, limit, read",
+    [
+        ([], 100, []),
+        ([10, 20], 100, [10, 20]),
+        ([500, 20], 100, [80, 20]),
+        ([500, 600, 10], 100, [45, 45, 10]),
+        ([500, 500], 0, [0, 0]),
+    ],
+)
+def test_short_texts_are_read_whole_and_long_ones_share(
+    sizes: list[int], limit: int, read: list[int]
+) -> None:
+    assert shares(sizes, limit) == read
+
+
+def test_what_the_page_says_is_what_every_step_reads(platform: Platform) -> None:
+    """The number of characters on the page, and the text in the requests, for every type."""
+    long = [
+        SourceDraft(title=f"S{n}", text=f"{n}" * size) for n, size in enumerate((900, 9000, 7000))
+    ]
+    for kind in platform.campaigns.types():
+        campaign_id = _new(platform, workflow=kind.id)
+        for draft in long:
+            platform.sources.add(ME, campaign_id, draft)
+        view = platform.sources.view(ME, campaign_id)
+        assert view.readers and sum(line.read for line in view.lines) <= view.limit
+        record = _generate(platform, campaign_id).run
+        assert record is not None and record.record is not None
+        steps = [s for s in record.record.definition.steps if "input:sources" in s.inputs.values()]
+        assert len(steps) == len(view.readers)
+        for step in steps:
+            notes = record.record.steps[step.id].notes
+            for line in view.lines[1:]:
+                size = f"first {line.read:,} of {len(line.source.text):,} characters"
+                assert f"read the {size} of the source '{line.source.title}'" in notes, step.id
+            assert not any("'S0'" in note for note in notes)
+        bundle = record.record.inputs["sources"].as_model(SourceBundle)
+        assert [len(d.content) for d in bundle.documents] == [900, 9000, 7000]
+
+
+def test_no_word_of_a_source_is_in_the_log_of_the_program(
+    platform: Platform, caplog: pytest.LogCaptureFixture
+) -> None:
+    campaign_id = _new(platform, workflow="full-campaign")
+    with caplog.at_level(logging.DEBUG):
+        platform.sources.add(ME, campaign_id, INTERVIEW)
+        source = platform.sources.view(ME, campaign_id).lines[0].source
+        _generate(platform, campaign_id)
+        platform.sources.update(ME, campaign_id, source.id, NOTES, revision=1)
+        with pytest.raises(ConflictError):
+            platform.sources.remove(ME, campaign_id, source.id, revision=1)
+        platform.sources.remove(ME, campaign_id, source.id, revision=2)
+    for word in ("two bottles", "customer", "Survey", "coffee on the way"):
+        assert word not in caplog.text

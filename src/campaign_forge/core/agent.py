@@ -57,6 +57,9 @@ class InputSpec(BaseModel):
     ``fields`` names the top-level fields of the input that the agent reads. The engine
     passes no others on, and a result stays valid while the declared ones are the same
     (ADR-051). ``None``: all of them, which is always right and never saves a call.
+
+    ``max_chars`` says how much of a long text goes into one request, for the person who gave
+    it. ``None``: the agent sets no limit of its own.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -65,6 +68,7 @@ class InputSpec(BaseModel):
     kind: _ArtifactKind
     required: bool = True
     fields: tuple[str, ...] | None = None
+    max_chars: int | None = None
 
 
 class AgentSpec(BaseModel):

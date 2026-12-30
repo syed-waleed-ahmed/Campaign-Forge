@@ -71,7 +71,7 @@ from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
-from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output
+from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output, SourceStore
 from ..storage.campaigns import stale_version
 from .brands import brand_digests, brand_of, digests_of
 from .channel_plan import channel_note, platforms_for
@@ -357,12 +357,14 @@ Taker = Callable[[RunRecord, CampaignRun], None]
 
 
 class CampaignService:
-    def __init__(self, store: CampaignStore, runs: RunService, reviews: ReviewService) -> None:
+    def __init__(
+        self, store: CampaignStore, runs: RunService, reviews: ReviewService, sources: SourceStore
+    ) -> None:
         self._store = store
         self._runs = runs
         self._takers: dict[str, Taker] = {}
         self._reviews = reviews
-        self._earlier = EarlierRuns(store, runs)
+        self._earlier = EarlierRuns(store, sources, runs)
         self._what_is_behind: dict[str, dict[str, Behind]] = {}
         runs.when_executed(self._adopt)
 

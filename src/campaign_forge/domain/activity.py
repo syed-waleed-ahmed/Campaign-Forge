@@ -59,6 +59,10 @@ class ActivityKind(str, Enum):
     FACT_ADDED = "fact_added"
     FACT_CHANGED = "fact_changed"
     FACT_REMOVED = "fact_removed"
+    #: ``note`` is the title of the source.
+    SOURCE_ADDED = "source_added"
+    SOURCE_CHANGED = "source_changed"
+    SOURCE_REMOVED = "source_removed"
     STATUS_CHANGED = "status_changed"
     ARCHIVED = "archived"
     #: Back in the table of campaigns.
@@ -84,7 +88,7 @@ class ActivityEntry(BaseModel):
     #: The new status of the campaign or of the run.
     status: str | None = None
     #: What the person wrote about it: the note of an edit, the reason of a launch. For an
-    #: import it is the name of the file.
+    #: import it is the name of the file, for a source its title.
     note: str = ""
     #: The name of the campaign that a new one is a copy of.
     copy_of: str | None = None

@@ -34,7 +34,7 @@ from ...domain.review import (
     REVIEW_KIND,
     ReviewResult,
 )
-from ...domain.sources import SOURCES_KIND, SourceBundle
+from ...domain.sources import SOURCES_KIND, SourceBundle, SourceDocument, shares
 from ...domain.usage import TokenUsage
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
@@ -96,7 +96,6 @@ OPTIONAL_COPY = InputSpec(name="copy", kind=CORE_COPY_KIND, required=False)
 KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND)
 OPTIONAL_KEYWORDS = InputSpec(name="keywords", kind=KEYWORDS_KIND, required=False)
 OPTIONAL_BRAND = InputSpec(name="brand", kind=BRAND_KIND, required=False)
-OPTIONAL_SOURCES = InputSpec(name="sources", kind=SOURCES_KIND, required=False)
 _FEEDBACK = InputSpec(name=REVIEW_FEEDBACK_INPUT, kind=REVIEW_KIND, required=False)
 _CHANGE = InputSpec(name=CHANGE_INPUT, kind=CHANGE_KIND, required=False)
 
@@ -104,6 +103,9 @@ _CHANGE = InputSpec(name=CHANGE_INPUT, kind=CHANGE_KIND, required=False)
 MAX_DRAFT_CHARS = 6000
 #: Characters of the user's own documents that go into one request.
 MAX_SOURCE_CHARS = 6000
+OPTIONAL_SOURCES = InputSpec(
+    name="sources", kind=SOURCES_KIND, required=False, max_chars=MAX_SOURCE_CHARS
+)
 
 JSON_ONLY = "Respond with a single valid JSON object and nothing else."
 
@@ -223,6 +225,30 @@ def may_repeat(inputs: Mapping[str, Artifact]) -> tuple[str, ...]:
     )
 
 
+def fit_documents(
+    documents: Sequence[SourceDocument], limit: int
+) -> tuple[list[str], tuple[str, ...]]:
+    """What is read of each document when all together may have ``limit`` characters, and a
+    step note for each one that is cut."""
+    names = [f"source {document.name!r}" for document in documents]
+    return _fit(names, [document.content for document in documents], limit)
+
+
+def shared_sources(inputs: Mapping[str, Artifact], limit: int) -> tuple[str, tuple[str, ...]]:
+    """The user's own documents, framed as data, each with its share of ``limit``. With it come
+    the step notes of :func:`fit_documents`. Empty when there are none."""
+    if "sources" not in inputs:
+        return "", ()
+    documents = inputs["sources"].as_model(SourceBundle).documents
+    if not documents:
+        return "", ()
+    texts, notes = fit_documents(documents, limit)
+    body = "\n\n".join(
+        f"[{document.heading}]\n{text}" for document, text in zip(documents, texts, strict=True)
+    )
+    return f"Your source material:\n{frame_untrusted(body, label='user sources')}\n\n", notes
+
+
 def framed_sources(inputs: Mapping[str, Artifact], limit: int = MAX_SOURCE_CHARS) -> str:
     """The user's own documents, framed as data, or "" when there are none."""
     text = source_text(inputs)
@@ -244,7 +270,7 @@ def source_text(inputs: Mapping[str, Artifact]) -> str:
     if "sources" not in inputs:
         return ""
     bundle = inputs["sources"].as_model(SourceBundle)
-    return "\n\n".join(f"[{d.name}]\n{d.content}" for d in bundle.documents)
+    return "\n\n".join(f"[{d.heading}]\n{d.content}" for d in bundle.documents)
 
 
 def content_of(artifact: Artifact) -> Any:
@@ -277,21 +303,22 @@ def fit_texts(texts: Mapping[str, str], limit: int) -> tuple[dict[str, str], tup
     The short ones stay whole and the long ones share what is left, so that a long first
     text never crowds out the last one.
     """
-    fitted: dict[str, str] = {}
-    notes: list[str] = []
-    left = limit
-    for position, name in enumerate(sorted(texts, key=lambda n: len(texts[n]))):
-        text = texts[name]
-        allowed = left // (len(texts) - position)
-        if len(text) <= allowed:
-            fitted[name] = text
-            left -= len(text)
+    fitted, notes = _fit(list(texts), list(texts.values()), limit)
+    return dict(zip(texts, fitted, strict=True)), notes
+
+
+def _fit(
+    names: Sequence[str], texts: Sequence[str], limit: int
+) -> tuple[list[str], tuple[str, ...]]:
+    fitted, notes = [], []
+    for name, text, share in zip(names, texts, shares([len(t) for t in texts], limit), strict=True):
+        if len(text) <= share:
+            fitted.append(text)
             continue
-        size = f"first {allowed:,} of {len(text):,} characters"
-        fitted[name] = f"{text[:allowed]}\n[cut here: the {size}]"
+        size = f"first {share:,} of {len(text):,} characters"
+        fitted.append(f"{text[:share]}\n[cut here: the {size}]")
         notes.append(f"read the {size} of the {name}")
-        left -= allowed
-    return {name: fitted[name] for name in texts}, tuple(notes)
+    return fitted, tuple(notes)
 
 
 def context(inputs: Mapping[str, Artifact], *names: str) -> str:

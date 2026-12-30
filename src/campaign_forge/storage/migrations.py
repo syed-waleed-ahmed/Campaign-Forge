@@ -355,4 +355,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             )""",
         ),
     ),
+    Migration(
+        10,
+        "the sources of a campaign",
+        (
+            """CREATE TABLE campaign_sources (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                campaign_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                url TEXT NOT NULL,
+                dated TEXT,
+                revision INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )""",
+            "CREATE INDEX campaign_sources_by_campaign "
+            "ON campaign_sources (org_id, user_id, campaign_id, created_at)",
+            # What the sources say, in short. NULL: the campaign has none.
+            "ALTER TABLE campaigns ADD COLUMN sources_digest TEXT",
+        ),
+    ),
 )

@@ -19,6 +19,8 @@ from ..loaders import decode_text, json_text
 from .fetch import PageReader, SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
+#: What an evidence record keeps of a document. It is more than a request has of it.
+_MAX_EXCERPT = 8000
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown"}
 
 
@@ -140,8 +142,15 @@ def bundle_evidence(bundle: SourceBundle) -> list[Evidence]:
     return [
         Evidence.create(
             source=doc.origin if doc.origin.startswith("http") else f"user:{doc.name}",
-            title=doc.name,
-            excerpt=doc.content[:8000],
+            title=doc.heading,
+            excerpt=_excerpt(doc.content),
         )
         for doc in bundle.documents
     ]
+
+
+def _excerpt(text: str) -> str:
+    if len(text) <= _MAX_EXCERPT:
+        return text
+    kept = _MAX_EXCERPT - 100
+    return f"{text[:kept]}\n[cut here: the first {kept:,} of {len(text):,} characters]"

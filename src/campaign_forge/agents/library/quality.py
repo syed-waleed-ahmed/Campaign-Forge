@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
-from ...domain.provenance import Basis, Evidence
+from ...domain.provenance import Evidence
 from ...evaluation.checks import CheckResult
 from ...providers.base import CompletionRequest, CompletionResponse, ModelClass
 from ...providers.profiles import FAKE
@@ -62,12 +63,28 @@ _CHECKABLE = (
 )
 
 
+#: Characters of an evidence text that go with a claim.
+_PASSAGE_CHARS = 500
+
+
+def _passage(text: str, statement: str) -> str:
+    """Of a long evidence text, the part that has the most words of the statement: a claim can
+    come from the end of a source."""
+    flat = " ".join(text.split())
+    if len(flat) <= _PASSAGE_CHARS:
+        return flat
+    words = set(re.findall(r"\w{4,}", statement.casefold()))
+    step = _PASSAGE_CHARS // 2
+    parts = [flat[start : start + _PASSAGE_CHARS] for start in range(0, len(flat) - step, step)]
+    return max(parts, key=lambda part: sum(word in part.casefold() for word in words))
+
+
 class FactCheckerAgent:
-    """Checks every externally sourced claim against the evidence it cites.
+    """Checks every claim that cites evidence against that evidence.
 
     The model only returns a verdict per numbered claim. Code maps the verdicts back
     to the claims, so the model cannot rewrite the claims it judges. The counts are
-    computed by code. With no external claims, no model call is made.
+    computed by code. Without a claim that cites something, no model call is made.
     """
 
     spec = make_spec(
@@ -93,21 +110,21 @@ class FactCheckerAgent:
             evidence.update({e.id: e for e in artifact.evidence})
             for claim in artifact.claims:
                 entry = (claim.statement, claim.evidence_ids)
-                if claim.basis is Basis.EXTERNAL_SOURCE and entry not in claims:
+                if claim.evidence_ids and entry not in claims:
                     claims.append(entry)
         if not claims:
             return agent_output(
                 self.spec,
                 FactCheck(claims=[]),
                 (),
-                notes=("nothing to check: no externally sourced claims",),
+                notes=("nothing to check: no claim cites a source",),
             )
 
         blocks = []
         for index, (statement, ids) in enumerate(claims):
             cited = (
                 "\n".join(
-                    f"[{eid}] {' '.join(evidence[eid].excerpt.split())[:500]}"
+                    f"[{eid}] {_passage(evidence[eid].excerpt, statement)}"
                     for eid in ids
                     if eid in evidence
                 )
