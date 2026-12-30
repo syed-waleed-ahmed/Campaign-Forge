@@ -210,6 +210,19 @@ If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients co
 
 The server can hand approved texts to another program, such as a CMS or n8n. It is off until `CF_WEBHOOK_URL` and `CF_WEBHOOK_SECRET` are set: [WEBHOOK.md](WEBHOOK.md). Every tenant of the server uses the same one, so turn it on only if all of them may.
 
+## Google Analytics
+
+The server can read the visits of tagged links from one Google Analytics property. It is off until `CF_GA4_PROPERTY_ID` and `CF_GA4_KEY_FILE` are set: [RESULTS.md](RESULTS.md#google-analytics). Every tenant of the server uses the same property.
+
+In Docker, the key file has to be in the container, readable for the user with the id 10001. Put this into `compose.override.yaml`, and `CF_GA4_KEY_FILE=/run/analytics-reader.json` into `.env`:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /home/me/keys/analytics-reader.json:/run/analytics-reader.json:ro
+```
+
 ## The preview on a static host
 
 The preview is the campaign app with a recorded sample campaign and no server ([ADR-068](DECISIONS.md)). It is only files, so it does not sleep and keeps no data. It is public at https://syed-waleed-ahmed.github.io/Campaign-Forge/, and shows the state of its last publication: start the workflow again after each release.

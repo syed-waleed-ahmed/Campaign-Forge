@@ -27,11 +27,12 @@ in an issue.
    source .venv/bin/activate          # Windows: .venv\Scripts\activate
    ```
 
-3. Install the package with development dependencies (add `ui` and `api` to run
-   the Streamlit app, the campaign app, the HTTP API and their tests):
+3. Install the package with development dependencies (`ui`, `api` and `google`
+   are for the Streamlit app, the campaign app, the HTTP API, Google Analytics
+   and their tests):
 
    ```bash
-   pip install -e ".[dev,ui,api]"
+   pip install -e ".[dev,ui,api,google]"
    ```
 
 4. (Optional but recommended) install the pre-commit hooks:

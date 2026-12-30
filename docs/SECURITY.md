@@ -49,6 +49,7 @@ Every control below is implemented.
 | T14 | **Harmful or non-compliant marketing content** | Checks for grounding and injection echoes are critical, and the critic scores the fit with the brief. `safety_reviewer` flags health, finance and environmental claims, superlatives, price reductions, claims about time, stock and customers, and discriminatory targeting at the end of the longer content templates. The other templates have no such step. There, code still names the phrases that need proof, in the notes of every content step, in the critic's checks and in the campaign report; only the model's own flags are missing. The word rules exist for English; for a text in another language the app says that no phrase was checked ([CLAIM_RULES.md](CLAIM_RULES.md)). |
 | T15 | **Privacy exposure on free providers** | Live mode uses Groq only (ADR-019). Its page warns that submissions go to Groq under Groq's terms and must not be confidential. |
 | T16 | **Webhook abuse:** forged messages, a request into the private network, a leaked address | Off by default. The address comes from the environment only, never from a user of the API. HTTPS, except to the same computer. The host is resolved once, a private address needs the word of the owner, and redirects are not followed. Every message is signed over its id, time and body ([WEBHOOK.md](WEBHOOK.md)). The address and the secret are redacted like keys; logs and answers have the host only. **Not covered:** everyone with an API key can send approved texts to it. |
+| T17 | **Access to Google Analytics:** a leaked key, or numbers of somebody else | Off by default. The service account has the role Viewer on one property and the scope `analytics.readonly`. The settings have only the path of its key file. The key and the tokens are in no table, answer, error message, log or backup. Requests go to two fixed hosts over the checked connection of T4, without redirects and with caps on time and size. The answer is data: names from links are shown as text, and no model reads them. Names of other campaigns in the property are shown to the local user only. **Not covered:** the property belongs to the whole server, so everyone with an API key can ask for the visits of a campaign name that they know ([RESULTS.md](RESULTS.md#what-google-gets-and-who-can-read-what)). |
 
 ## Prompt injection
 
@@ -124,7 +125,7 @@ SQLite only marks the space of a deleted row as free, and its log and its search
 
 - copies next to the data, from an update (`*.bak`) or a restore (`*.replaced-*`), and your own backups;
 - briefs and reports in `CF_OUTPUT_DIR`, and exported files;
-- what already left the computer: prompts at the model provider, and texts at the receiver of the webhook.
+- what already left the computer: prompts at the model provider, texts at the receiver of the webhook, and the names in links that Google Analytics was asked for.
 
 A disk or its snapshots can keep old blocks of a file. Only an encrypted disk helps against that.
 
@@ -145,6 +146,7 @@ The only step that hands a finished text to another program is the [webhook](WEB
 - `tests/test_security_headers.py` checks the headers on every kind of answer, and sends raw requests to the real server: a false length, and a proxy that may or may not be believed. The browser tests fail when the app itself breaks its policy.
 - `tests/test_erase.py` looks for a deleted word in the bytes of every file of the database, while another program has it open.
 - `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved, whose approval was taken back, or whose brief has changed.
+- `tests/test_google_analytics.py` asks a stand-in for Google. It checks that neither the key nor the path of its file is in an error, and that no token is in the log. `tests/test_api_result_sources.py` checks that nobody reads or saves results in the campaign of another key.
 - `scripts/load_test.py` and `scripts/load_pages.py` are not in CI. They fill an account with 1,000 campaigns or one very large one, and read while runs, people, a second process and a second server write ([BENCHMARKS.md](BENCHMARKS.md#speed-of-the-server)).
 - `pip-audit` runs in CI on every push and once a week. Every advisory fails the build except one reviewed exception:
   - `GHSA-rr9w-vmjp-9cg9` (CVE-2026-137940), Pillow 13.0.0 and earlier: integer division or modulo in `PIL.ImageMath` can raise a hardware exception. No fixed release yet. Pillow comes in through Streamlit, and neither the package nor the app calls `ImageMath`, so the code path is unreachable. Drop the exception when Pillow ships a fix: nothing here pins Pillow, so CI and a new install then get the fixed release without a version change.

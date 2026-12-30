@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The page Results can get the visits of your tagged links from Google Analytics, without a file ([how to set it up](docs/RESULTS.md#google-analytics), [ADR-074](docs/DECISIONS.md)). You choose the days, see the visits and key events of every text with what is left out and what limits the numbers, and then save them. They stand next to what the channels report and are never added to it. It needs the new extra `[google]` and two settings, `CF_GA4_PROPERTY_ID` and `CF_GA4_KEY_FILE`. It was tested against a stand-in for Google, not yet with a real property.
+- Two texts can be compared by key events per visit, and visits, key events and their ratio can be targets.
+- [`docs/RESULTS.md`](docs/RESULTS.md) explains the page Results.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

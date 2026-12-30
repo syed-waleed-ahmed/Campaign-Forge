@@ -21,6 +21,7 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | HTML export | `markdown-it-py`, with raw HTML disabled | core |
 | Public demo, Run Inspector, Evaluation Lab | Streamlit, with workflow graphs drawn by `st.graphviz_chart` in the browser | `[ui]` |
 | HTTP API | FastAPI and Uvicorn; Docker for self-hosting | `[api]` |
+| Results from Google Analytics | `google-auth` signs in; the requests are the app's own (ADR-074) | `[google]` |
 | Campaign app | React and TypeScript, with React Router and TanStack Query; plain CSS, icons of Lucide (ADR-044, ADR-069) | `npm ci` in `web/` |
 | Its build and tests | Vite, ESLint, Vitest with Testing Library, Playwright with axe | `npm ci` in `web/` |
 | Lint and format | `ruff` | `[dev]` |
@@ -35,7 +36,8 @@ The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>
 pip install -e .                 # core: library and CLI
 pip install -e ".[ui]"           # + the Streamlit app
 pip install -e ".[api]"          # + the HTTP API and `campaign-forge serve`
-pip install -e ".[dev,ui,api]"   # everything, for contributors
+pip install -e ".[google]"       # + results from Google Analytics
+pip install -e ".[dev,ui,api,google]"   # everything, for contributors
 ```
 
 Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies plus Streamlit. The package itself is not installed there, because the app imports it from `src/`.
@@ -52,6 +54,7 @@ Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies
 | `markdown-it-py` | Safe HTML export | MIT | It comes with `rich`; declared for the same reason |
 | `streamlit` | A public web app with little front-end code and free hosting | Apache-2.0 | No |
 | `fastapi`, `uvicorn` | A typed API that reuses the Pydantic models | MIT, BSD-3-Clause | The standard library's `http.server` is not meant for production |
+| `google-auth` | Signs the request for a token with the RSA key of a service account. It brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules` | Apache-2.0 | The standard library has no RSA |
 
 The campaign app ships five packages to the browser, under the MIT and the ISC licence. Their exact versions are in [`web/package-lock.json`](../web/package-lock.json), and the build writes their licences to `licenses.md`.
 

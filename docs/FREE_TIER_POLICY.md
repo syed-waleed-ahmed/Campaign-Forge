@@ -118,6 +118,24 @@ Sources:
 
 When no source is available, agents run in labeled **assumptions mode** ([ARCHITECTURE.md](ARCHITECTURE.md#evidence-backed-research)).
 
+## Google Analytics
+
+The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#google-analytics)). It is optional, and off until somebody sets it up. Read on 2026-12-30:
+
+| What | Limit of a standard property |
+| --- | --- |
+| Core tokens for each property | 200,000 a day and 40,000 an hour |
+| Core tokens for each project and property | 14,000 an hour |
+| Requests at the same time | 10 for each property |
+| Server errors | 10 an hour for each project and property |
+| Requests whose answer can fall under thresholds | 120 an hour |
+
+- Google writes that most requests take 10 tokens or fewer. **Get results** sends one, and one more for every further page of a long answer.
+- After a server error the program asks at most twice more. When a quota is used up it does not ask again, and the page says so.
+- **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. The pages of the API name no price and ask for none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
+
+Source: [quotas of the Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas).
+
 ## Modes of the public demo
 
 | Mode | Provider | Key | Labeling | Limits |
