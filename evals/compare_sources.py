@@ -41,7 +41,7 @@ from campaign_forge.providers import ProviderRouter
 TEMPLATE = "email-sequence"
 WAYS = ("without", "with")
 ROUNDS = 2
-#: What is looked at: what the research found, and the texts that are made from it.
+#: The steps that are looked at: what the research found, and the texts made from it.
 PARTS = ("audience", "copy", "email")
 
 BRIEF = CampaignBrief(
@@ -134,8 +134,9 @@ def write(
         sleep(seconds)
         result = engine.resume(result.record.run_id)
     record = result.record
-    outputs = record.outputs()
-    made = {name: outputs[name] for name in PARTS if name in outputs}
+    # The research is a step on the way and no output of the workflow.
+    steps = {name: record.resolve(f"step:{name}") for name in PARTS}
+    made = {name: artifact for name, artifact in steps.items() if artifact is not None}
     return Outcome(
         way=way,
         status=" ".join(filter(None, [record.status.value, record.status_reason])),

@@ -80,6 +80,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
+| 071 | A campaign has sources of its own: text that its research reads as evidence | Accepted | 2026-12-30 |
 
 ---
 
