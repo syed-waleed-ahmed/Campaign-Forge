@@ -222,6 +222,19 @@ def test_a_cancelled_question_says_so(world: World) -> None:
     assert (found.workflow, found.problem) == (None, "The request was cancelled.")
 
 
+def test_a_cancelled_question_has_no_suggestion_when_the_answer_still_arrived(
+    world: World,
+) -> None:
+    runs = world.platform.runs
+    found = world.suggest()
+    record = runs.record(found.id, scope=ME)
+    assert record is not None and "proposal" in record.outputs()
+    record.status = RunStatus.CANCELLED
+    runs.engine.store.save(record)
+    found = world.platform.type_advice.get(ME, found.id)
+    assert (found.workflow, found.problem) == (None, "The request was cancelled.")
+
+
 def test_a_suggestion_belongs_to_the_one_who_asked(world: World) -> None:
     advice = world.platform.type_advice
     mine = world.suggest()

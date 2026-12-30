@@ -103,7 +103,8 @@ class TypeAdvisor:
         if record.definition.id != TYPE_ADVICE_ID:
             raise NotFoundError(f"Suggestion {suggestion_id!r} not found.")
         answer = record.outputs().get("proposal")
-        if answer is not None:
+        # An answer can still arrive while a person cancels. The run is cancelled all the same.
+        if answer is not None and record.status is not RunStatus.CANCELLED:
             return self._read(suggestion_id, answer)
         if running:
             return TypeSuggestion(suggestion_id, True)
