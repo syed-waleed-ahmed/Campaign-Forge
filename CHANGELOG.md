@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-30
+
 ### Added
 
 - Approved posts can go to Buffer and approved emails to Brevo, one at a time, from the calendar or from their text ([docs/CONNECTORS.md](docs/CONNECTORS.md), [ADR-070](docs/DECISIONS.md)). They arrive as drafts. A post can also be scheduled for its day, at a time that you choose. A dialog shows the exact text before it goes, and afterwards the post or the email says where it is. If nobody knows whether something arrived, it says so and sends nothing again. Set `CF_BUFFER_API_KEY` or `CF_BREVO_API_KEY` to connect them. A text whose approval was taken back, or whose link changed, before the request left is not sent. This is tested against a server that behaves as the documents of both say. In real accounts one draft post, for a channel on X, and one draft email were made and read back on 2026-12-30.
@@ -544,7 +546,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.1.7...v2.2.0
