@@ -1197,5 +1197,5 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Everyone with an API key can ask for the visits of any campaign name in the property. The documentation says to set it up only if all of them may.
   - Google gets the period and the names in `utm_campaign`.
   - `google-auth` brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules`. It is an extra (`[google]`), in the Docker image, and in the audit of dependencies.
-  - Migration 12 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
+  - Migration 10 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
   - The comparison of two texts by key events treats every visit as having one or none. The page says so, and compares nothing if there are more key events than visits.

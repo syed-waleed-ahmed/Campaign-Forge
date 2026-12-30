@@ -82,7 +82,7 @@ def _by_day(store: PerformanceStore, campaign: str) -> dict[int, int]:
 
 def test_imports_from_before_are_files_and_stay_as_they_are(tmp_path: Path) -> None:
     path = tmp_path / "campaign_forge.db"
-    earlier = tuple(m for m in MIGRATIONS if m.number < 12)
+    earlier = tuple(m for m in MIGRATIONS if m.number < 10)
     owner = (ME.org_id, ME.user_id, "cmp-1")
     with (
         contextlib.closing(Database(path, migrations=earlier)) as database,

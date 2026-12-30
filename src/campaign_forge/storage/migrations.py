@@ -356,7 +356,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     Migration(
-        12,
+        10,
         "results that a service was asked for, and what web analytics counted",
         (
             "ALTER TABLE performance_imports ADD COLUMN source TEXT NOT NULL DEFAULT 'file'",
