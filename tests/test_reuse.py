@@ -48,6 +48,7 @@ from .orchestration_helpers import (
     topic,
     workflow,
 )
+from .prompt_digests import prompts
 from .test_library_agents import NEEDS_DATA, _inputs_for
 
 #: One value per field of the brief that can be found in a prompt.
@@ -97,6 +98,15 @@ NOT_READ: dict[str, set[str]] = {
     "option_writer": {"budget"},
 }
 BRIEF_READERS = [a for a in LIBRARY_AGENTS if any(i.name == "brief" for i in a.spec.inputs)]
+#: What each prompt of ``SAME_WITHOUT_SOURCES`` asked without a source in the version before it,
+#: as digests of ``tests/prompt_digests.py``: ``plain`` has no tool, ``search`` has a search.
+ASKED_WITHOUT_A_SOURCE: dict[str, dict[str, str]] = {
+    "audience_research": {"plain": "99dad2ba32dc5475", "search": "361089505f97ee3f"},
+    "market_research": {"plain": "94ad6e7e0b7c29f4", "search": "02fa0fa281453aa3"},
+    "competitor_research": {"plain": "822a5bc30136ec8e", "search": "35b316aeb4d23598"},
+    "keyword_research": {"plain": "37340f7f41f11a8e"},
+    "blog_writer": {"plain": "4299d709427e9dcb"},
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -290,6 +300,18 @@ def test_a_prompt_that_changed_only_for_sources_holds_without_one() -> None:
         work = step("work", name)
         assert fingerprint(work, spec, given) == fingerprint(work, older, given), name
         assert fingerprint(work, spec, with_source) != fingerprint(work, older, with_source), name
+
+
+def test_a_prompt_that_changed_only_for_sources_asks_the_same_without_one() -> None:
+    """Its request without a source is the one of the version before, to the letter.
+
+    A digest that differs says that the prompt changed again. Its version can still be the
+    same (``--unreleased``), so nothing else notices: remove its entry from the list, and here.
+    """
+    assert set(ASKED_WITHOUT_A_SOURCE) == {name for name, _ in SAME_WITHOUT_SOURCES}
+    for name, before in ASKED_WITHOUT_A_SOURCE.items():
+        digests = json.loads(prompts()[name].as_file())["digests"]
+        assert {scenario: digests.get(scenario) for scenario in before} == before, name
 
 
 def test_an_old_run_does_repeat_what_changed() -> None:
