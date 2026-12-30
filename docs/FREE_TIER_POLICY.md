@@ -144,6 +144,7 @@ The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#
 | Requests whose answer can fall under thresholds | 120 an hour |
 
 - Google writes that most requests take 10 tokens or fewer. **Get results** sends one, and one more for every further page of a long answer.
+- A user can get results 30 times an hour, and all who use the server 100 times together, so that nobody uses up the quota for the others. Over that, Google is not asked, and the page says how long to wait.
 - After a server error the program asks at most twice more. When a quota is used up it does not ask again, and the page says so.
 - **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. The pages of the API name no price and ask for none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
 

@@ -12811,7 +12811,7 @@
           "results"
         ],
         "summary": "Preview Answer",
-        "description": "Ask a service what the tagged links of this campaign did. Saves nothing.",
+        "description": "Ask a service what the tagged links of this campaign did. Saves nothing.\n\n429 if this key, or the whole server, asked it too often within an hour.",
         "operationId": "preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post",
         "security": [
           {
@@ -12971,7 +12971,7 @@
           "results"
         ],
         "summary": "Add Answer",
-        "description": "Save the numbers of a preview, asked for with the same days and names.\n\n409 if the service has other numbers by now, or if they are saved already. For a day\nthat an earlier import from this service has too, only the newer rows count.",
+        "description": "Save the numbers of a preview, asked for with the same days and names.\n\n409 if the service has other numbers by now, or if they are saved already. An answer is\nheld for 15 minutes at most; after that the service is asked again, which counts like a\npreview. For a day that an earlier import from this service has too, only the newer rows\ncount.",
         "operationId": "add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post",
         "security": [
           {

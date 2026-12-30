@@ -9,7 +9,9 @@ A service is a :class:`ResultSource`. What all of them share is here.
 
 from __future__ import annotations
 
+import json
 import logging
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -21,7 +23,14 @@ from typing import Literal, Protocol
 from ..domain.campaign import Campaign
 from ..domain.performance import Limit, PerformanceImport, SiteRow, Source
 from ..domain.scope import Scope
-from ..exceptions import ConfigurationError, ConflictError, NotFoundError, ResultSourceError
+from ..exceptions import (
+    ConfigurationError,
+    ConflictError,
+    NotFoundError,
+    ResultSourceError,
+    TooManyQuestionsError,
+)
+from ..security.limits import SlidingWindowLimiter
 from ..storage import CampaignStore, PerformanceStore
 from ..storage.performance import visits_digest
 from .links import link_name, typed_link_name
@@ -31,6 +40,9 @@ from .results import CampaignMetrics, ResultsService, TextResult
 MAX_DAYS = 731
 #: How long an answer waits for the person who looks at it, and how many wait.
 _HELD_S, _HELD = 15 * 60, 8
+#: How often one tenant and the whole server may ask a service in an hour. Its quota is for all
+#: of them together: Google takes 120 requests an hour whose answer can fall under thresholds.
+_PER_TENANT, _PER_SERVER, _HOUR_S = 30, 100, 60 * 60
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +162,48 @@ class _Held:
         return found if self.clock() < until else None
 
 
+class Questions:
+    """Counts how often a service is asked, so that one tenant cannot use up the quota of all."""
+
+    def __init__(
+        self,
+        *,
+        tenant: int = _PER_TENANT,
+        server: int = _PER_SERVER,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._tenant = SlidingWindowLimiter(tenant, _HOUR_S, clock=clock)
+        self._server = SlidingWindowLimiter(server, _HOUR_S, clock=clock)
+        self._lock = threading.Lock()
+
+    def count(self, scope: Scope, source: ResultSource) -> None:
+        """Count a question right before it is asked.
+
+        Raises:
+            TooManyQuestionsError: if it must not be asked. It does not count then.
+        """
+        tenant = json.dumps([source.id, scope.org_id, scope.user_id])
+        with self._lock:  # it counts for both or for none
+            own = self._tenant.blocked_for(tenant) or 0
+            everybody = self._server.blocked_for(source.id) or 0
+            if not own and not everybody:
+                self._tenant.check(tenant)
+                self._server.check(source.id)
+                return
+        if own >= everybody:
+            who, limit, whose = "You have", self._tenant.limit, "the limit"
+        else:
+            who, limit = "This server has", self._server.limit
+            whose = "the limit for all who use it"
+        wait = max(own, everybody)
+        minutes = math.ceil(wait / 60)
+        raise TooManyQuestionsError(
+            f"{who} asked {source.name} {limit} times within an hour, which is {whose}. "
+            f"Ask again in {minutes} minute{'' if minutes == 1 else 's'}.",
+            wait,
+        )
+
+
 class ResultSources:
     def __init__(
         self,
@@ -169,6 +223,7 @@ class ResultSources:
         self._shared = shared
         self._clock = clock
         self._held = _Held(clock)
+        self._questions = Questions()
 
     def states(self) -> tuple[SourceState, ...]:
         """The services that are set up. None of them is asked."""
@@ -187,7 +242,8 @@ class ResultSources:
 
         Raises:
             NotFoundError: if the campaign is not in the scope, or no such service is set up.
-            ConfigurationError: if the days or the settings cannot be used.
+            ConfigurationError: if the days, the names or the settings cannot be used.
+            TooManyQuestionsError: if the service was asked too often within an hour.
             ResultSourceError: with why there is no answer.
         """
         campaign = self._campaigns.get(scope, campaign_id)
@@ -215,7 +271,8 @@ class ResultSources:
         """Save the answer that a person saw.
 
         Raises:
-            NotFoundError, ConfigurationError, ResultSourceError: as :meth:`look`.
+            NotFoundError, ConfigurationError, TooManyQuestionsError, ResultSourceError: as
+                :meth:`look`. A held answer needs no question.
             ConflictError: if the service says something else by now, or the same answer is here
                 already.
         """
@@ -272,6 +329,8 @@ class ResultSources:
             *self._names_before(scope, campaign.id, source.id),
         )
         asked = Asked(asked.first, asked.last, tuple(dict.fromkeys(names)))
+        source.check()  # with settings that cannot be used, nobody is asked
+        self._questions.count(scope, source)
         try:
             return source.find(scope, campaign, asked)
         except ResultSourceError as exc:

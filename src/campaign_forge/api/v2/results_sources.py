@@ -149,7 +149,10 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     def preview_answer(
         campaign_id: str, source: str, body: SourceQuestion, scope: Scope = Depends(caller)
     ) -> SourcePreviewInfo:
-        """Ask a service what the tagged links of this campaign did. Saves nothing."""
+        """Ask a service what the tagged links of this campaign did. Saves nothing.
+
+        429 if this key, or the whole server, asked it too often within an hour.
+        """
         return _info(sources.look(scope, campaign_id, source, body.asked()))
 
     @router.post(
@@ -164,8 +167,10 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Save the numbers of a preview, asked for with the same days and names.
 
-        409 if the service has other numbers by now, or if they are saved already. For a day
-        that an earlier import from this service has too, only the newer rows count.
+        409 if the service has other numbers by now, or if they are saved already. An answer is
+        held for 15 minutes at most; after that the service is asked again, which counts like a
+        preview. For a day that an earlier import from this service has too, only the newer rows
+        count.
         """
         sources.save(scope, campaign_id, source, body.asked(), body.fingerprint)
         return results_info(platform.results.view(scope, campaign_id))

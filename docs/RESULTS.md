@@ -95,6 +95,7 @@ These sentences stand next to the numbers, before and after you save them:
 | Google does not accept the key | It was deleted or the account is disabled: make a new one, step 4 |
 | The clock of the server is wrong | A sign-in is valid for a short time only: set the clock |
 | The free quota is used up | [It comes back](FREE_TIER_POLICY.md#google-analytics) within the hour or the day |
+| You have asked 30 times within an hour, or the whole server 100 times | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
 | Google Analytics answered with something that cannot be read | Get the results again. On a busy website, visits can come in while a long answer is read, and then its parts do not fit together. |
 
 If the console does not let you make a key, the rule `iam.disableServiceAccountKeyCreation` is on. It is on by default in organizations that were made [since 3 May 2024](https://docs.cloud.google.com/iam/docs/keys-create-delete). Whoever runs the organization can turn it off for this project. A project without an organization does not have it.

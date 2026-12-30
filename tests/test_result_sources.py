@@ -17,10 +17,18 @@ from campaign_forge.exceptions import (
     ConfigurationError,
     ConflictError,
     NotFoundError,
+    TooManyQuestionsError,
 )
 from campaign_forge.services import Platform
 from campaign_forge.services import results_sources as sources_module
-from campaign_forge.services.results_sources import Asked, LeftOut, ResultSources, SourcePreview
+from campaign_forge.services.results_ga4 import GoogleAnalyticsSource
+from campaign_forge.services.results_sources import (
+    Asked,
+    LeftOut,
+    Questions,
+    ResultSources,
+    SourcePreview,
+)
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.campaign_data import ME, OTHER
@@ -380,6 +388,62 @@ def test_no_visit_is_nothing_to_save(
     with pytest.raises(ConfigurationError, match="nothing was saved"):
         sources.save(ME, campaign, "ga4", DECEMBER, seen.fingerprint)
     assert platform.results.view(ME, campaign).imports == ()
+
+
+# --------------------------------------------------------------------------- #
+# How often
+# --------------------------------------------------------------------------- #
+def test_one_tenant_cannot_use_up_the_quota_of_all(
+    platform: Platform, google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
+) -> None:
+    sources._questions = Questions(tenant=2, server=3, clock=clock)
+    seen = _look(sources, campaign)
+    clock.now += 10 * 60
+    # Google is not asked again for an answer that is held.
+    sources.save(ME, campaign, "ga4", DECEMBER, seen.fingerprint)
+    _look(sources, campaign)
+    with pytest.raises(TooManyQuestionsError, match="^You have asked .* 2 times") as refused:
+        _look(sources, campaign)
+    assert str(refused.value).endswith("Ask again in 50 minutes.")
+    assert refused.value.retry_after == 50 * 60
+    assert len(google.questions) == 2
+    # Somebody else can still ask, until it is enough for the whole server.
+    theirs = campaign_data.campaign(platform, scope=OTHER)
+    clock.now += 60
+    _look(sources, theirs, scope=OTHER)
+    with pytest.raises(TooManyQuestionsError, match="^This server has asked .* 3 times"):
+        _look(sources, theirs, scope=OTHER)
+    assert len(google.questions) == 3
+    clock.now += 49 * 60
+    _look(sources, campaign)
+    assert len(google.questions) == 4
+
+
+def test_an_answer_that_is_asked_for_again_to_save_it_counts(
+    platform: Platform, google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
+) -> None:
+    sources._questions = Questions(tenant=1, server=9, clock=clock)
+    seen = _look(sources, campaign)
+    clock.now += 16 * 60
+    with pytest.raises(TooManyQuestionsError, match="Ask again in 44 minutes"):
+        sources.save(ME, campaign, "ga4", DECEMBER, seen.fingerprint)
+    assert (len(google.questions), platform.results.view(ME, campaign).imports) == (1, ())
+
+
+def test_only_what_the_service_is_asked_counts(
+    google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
+) -> None:
+    sources._questions = Questions(tenant=1, server=1, clock=clock)
+    for asked in (Asked(*DECEMBER.days[::-1]), Asked(*DECEMBER.days, ("???",))):
+        with pytest.raises(ConfigurationError):
+            _look(sources, campaign, asked)
+    service = sources._sources["ga4"]
+    sources._sources["ga4"] = GoogleAnalyticsSource(None, sources._results, "No key.")
+    with pytest.raises(ConfigurationError, match="No key"):
+        _look(sources, campaign)
+    sources._sources["ga4"] = service
+    _look(sources, campaign)
+    assert len(google.questions) == 1
 
 
 # --------------------------------------------------------------------------- #

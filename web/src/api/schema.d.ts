@@ -1582,6 +1582,8 @@ export interface paths {
         /**
          * Preview Answer
          * @description Ask a service what the tagged links of this campaign did. Saves nothing.
+         *
+         *     429 if this key, or the whole server, asked it too often within an hour.
          */
         post: operations["preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post"];
         delete?: never;
@@ -1603,8 +1605,10 @@ export interface paths {
          * Add Answer
          * @description Save the numbers of a preview, asked for with the same days and names.
          *
-         *     409 if the service has other numbers by now, or if they are saved already. For a day
-         *     that an earlier import from this service has too, only the newer rows count.
+         *     409 if the service has other numbers by now, or if they are saved already. An answer is
+         *     held for 15 minutes at most; after that the service is asked again, which counts like a
+         *     preview. For a day that an earlier import from this service has too, only the newer rows
+         *     count.
          */
         post: operations["add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post"];
         delete?: never;

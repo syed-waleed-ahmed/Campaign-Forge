@@ -209,7 +209,7 @@ Send the same body with the `fingerprint` of the answer to `.../sources/ga4/impo
 - **`link_names`** are the values of `utm_campaign` to look for. A name is taken in the form that links have, so `Spring Launch!` is `spring-launch`; one without a letter or a digit gets 422. Without `link_names` it is the name of the campaign now, and the names of the last import from this service.
 - **Whose visits.** `namesakes` are your other campaigns with such a name in their links, now or at their last import. `shared` is true if the server has API keys: everyone who uses it reads the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
 - **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
-- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **502** `source_failed`: the service gave no answer. Nothing was saved in either case.
+- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **429** `rate_limited`: the key or the whole server asked too often, so the service was not asked. **502** `source_failed`: it gave no answer. Nothing was saved in any of these cases.
 
 ### Links, calendar and files
 
@@ -284,6 +284,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
+| Questions to Google Analytics per hour, per key and for the whole server | (fixed) | 30 and 100 | 429 with `Retry-After` |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4, and as many answers of the assistant | 503 with `Retry-After: 30` |
 | Campaigns, and saved audiences, per key | (fixed) | 1,000 and 200 | 503 |
 | Versions of one text | (fixed) | 500 | 503 |
@@ -319,7 +320,7 @@ Every error has the same shape:
 | 422 | `ambiguous_dates` | Dates that can be read in two ways (`details` has an example) |
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
-| 429 | `rate_limited` | A limit of the key was hit, or the client sent too many wrong keys |
+| 429 | `rate_limited` | A limit of the key or of the whole server was hit, or the client sent too many wrong keys |
 | 502 | `service_error` | Buffer or Brevo refused a request or did not answer. The message says what to do |
 | 502 | `source_failed` | A service that was asked for results gave none. The message says why |
 | 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |
