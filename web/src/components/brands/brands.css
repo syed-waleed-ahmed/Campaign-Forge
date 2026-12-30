@@ -16,9 +16,11 @@
   display: block;
 }
 .website {
-  max-width: 41.25rem;
+  max-width: 46rem;
   padding: 1rem;
-  background: var(--surface);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--panel);
 }
 .website > * + *,
 .website form > * + * {

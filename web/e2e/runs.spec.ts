@@ -186,10 +186,15 @@ test("the main pages can be reached with the keyboard on a phone", async ({ page
   await signIn(page);
   const id = await startCampaign(page, "full-campaign");
   await startGatedRun(page);
-  const pages = page.getByRole("navigation", { name: "Main" });
+  // They are in a menu here, which is closed as long as nobody asks for it.
+  const pages = page.getByRole("navigation", { name: "Main", includeHidden: true });
   const open = async (name: string) => {
-    await page.getByRole("link", { name: "Campaign Forge" }).focus();
-    const link = pages.getByRole("link", { name });
+    const link = pages.getByRole("link", { name, includeHidden: true });
+    await expect(link).toBeHidden();
+    await page.getByRole("button", { name: "Menu" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(link).toBeVisible();
+    await check(page);
     for (let press = 0; press < 8; press++) {
       if (await link.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press("Tab");
@@ -198,6 +203,7 @@ test("the main pages can be reached with the keyboard on a phone", async ({ page
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(link).toBeHidden();
     await expect(page.getByRole("main")).toBeFocused();
   };
   await open("Runs");
@@ -210,10 +216,9 @@ test("the main pages can be reached with the keyboard on a phone", async ({ page
   await open("Campaigns");
 
   await page.goto(`/campaigns/${id}/strategy`);
-  await expect(pages.getByRole("link", { name: "Campaigns" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  await expect(
+    pages.getByRole("link", { name: "Campaigns", includeHidden: true }),
+  ).toHaveAttribute("aria-current", "true");
   const tabs = page.getByRole("navigation", { name: "Campaign", exact: true });
   for (const tab of await tabs.getByRole("link").all()) await expect(tab).toBeInViewport();
   await check(page);

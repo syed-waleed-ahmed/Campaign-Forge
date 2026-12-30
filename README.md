@@ -523,7 +523,7 @@ Open **[campaign-forge.streamlit.app](https://campaign-forge.streamlit.app/)**. 
 | | |
 | --- | --- |
 | ![The ads of a campaign in their form](docs/images/app-text.jpg) **A text: its limits, a preview and what to check** | ![Two versions of an email](docs/images/app-compare.jpg) **What an edit changed** |
-| ![The launch check](docs/images/app-launch.jpg) **The launch check** | ![The calendar](docs/images/app-calendar.jpg) **Posts and emails by day** |
+| ![The launch check](docs/images/app-launch.jpg) **The launch check** | ![The calendar](docs/images/app-calendar.jpg) **Posts and emails by week** |
 | ![The strategy](docs/images/app-strategy.jpg) **The research, with sources and assumptions** | ![The texts of a campaign](docs/images/app-campaign.jpg) **All texts and their downloads** |
 
 **The Streamlit demo:**

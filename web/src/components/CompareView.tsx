@@ -46,11 +46,11 @@ export function CompareView({ kind, comparison }: { kind: string; comparison: Co
   return (
     <>
       <p className="hint">
-        <del>Red and struck through</del> was removed, <ins>blue and underlined</ins> was added.{" "}
+        <del>Red and struck through</del> was removed, <ins>green and underlined</ins> was added.{" "}
         {count(changes.length, "field has", "fields have")} changed, {same} {same === 1 ? "is" : "are"}{" "}
         the same.
       </p>
-      <ul className="changes">
+      <ul className="changes panel">
         {changes.map((change) => (
           <Change key={`${change.path} ${change.change}`} kind={kind} change={change} />
         ))}

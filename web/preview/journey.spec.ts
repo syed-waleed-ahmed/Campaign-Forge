@@ -83,11 +83,9 @@ test("every page opens by its address, and none offers what needs a server", asy
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await expect(main.getByText(/^Loading /)).toHaveCount(0);
-    await expect(page.getByRole("banner")).toContainText("A recorded sample campaign");
-    await expect(page.getByRole("banner").getByRole("link", { name: /^Install/ })).toHaveAttribute(
-      "href",
-      INSTALL,
-    );
+    const about = page.getByRole("region", { name: "About this page" });
+    await expect(about).toContainText("A recorded sample campaign");
+    await expect(about.getByRole("link", { name: /^Install/ })).toHaveAttribute("href", INSTALL);
     // What the pages say when an answer is missing.
     await expect(main.getByRole("alert"), address).toHaveCount(0);
     // What is folded away belongs to the page too.
@@ -193,7 +191,7 @@ test("a page for reading has no controls, and says where they are", async ({
   await page.goto(site);
   const campaign = await page.getByRole("link", { name: "Bottle launch" }).getAttribute("href");
   const base = (campaign ?? "").replace(/content$/, "").replace(PATH, site);
-  const own = ["brief", "plan", "facts", "launch", "content/brand-check", "calendar", "results"];
+  const own = ["brief", "plan", "facts", "launch", "content/brand-check", "results"];
   const main = page.getByRole("main");
   for (const address of [
     "",
@@ -210,6 +208,7 @@ test("a page for reading has no controls, and says where they are", async ({
     await expect(main.getByRole("link", { name: /^Install Campaign Forge to/ })).toBeVisible();
     await expect(main.getByRole("button")).toHaveCount(0);
     await expect(main.locator(":is(input, select, textarea):enabled")).toHaveCount(0);
-    await expect(main.locator("a.button:visible")).toHaveCount(0);
+    // A link to a page stays, also when it looks like a button.
+    await expect(main.locator("a.button:not(.back, [href$='/launch']):visible")).toHaveCount(0);
   }
 });

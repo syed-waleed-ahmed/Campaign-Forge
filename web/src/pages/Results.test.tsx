@@ -515,12 +515,21 @@ const CALENDAR: Calendar = {
 
 it("lists the posts and emails by the day of the campaign", async () => {
   answers["GET /campaigns/cmp-1/calendar"] = [200, CALENDAR];
-  open("calendar");
-  expect(await screen.findByRole("heading", { name: "Day 1" })).toBeTruthy();
+  const user = open("calendar");
+  // Seven days a week, also those without a post.
+  const week = await screen.findByRole("row", { name: /^1 Day 1 .*Day 7/ });
+  const days = within(week).getAllByRole("cell");
+  expect(days).toHaveLength(7);
+  const dayOf = (link: HTMLElement) => days.findIndex((day) => day.contains(link)) + 1;
+  const letter = screen.getByRole("link", { name: /Letter$/ });
+  expect(letter.getAttribute("href")).toBe("/campaigns/cmp-1/content/itm-3");
+  expect(dayOf(letter)).toBe(1);
+  expect(dayOf(screen.getByRole("link", { name: /Fourth day$/ }))).toBe(4);
+  await user.click(screen.getByRole("button", { name: "List" }));
+  expect(screen.getByRole("heading", { name: "Day 1" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Day 4" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Letter" }).getAttribute("href")).toBe(
-    "/campaigns/cmp-1/content/itm-3",
-  );
+  expect(screen.queryByRole("heading", { name: "Day 2" })).toBeNull();
+  expect(screen.getByRole("link", { name: /Letter$/ })).toBeTruthy();
   expect(screen.queryByRole("link", { name: /iCalendar/ })).toBeNull();
   expect(screen.getByRole("link", { name: "Enter the dates" }).getAttribute("href")).toBe(
     "/campaigns/cmp-1/launch",
@@ -536,8 +545,12 @@ it("shows real days once the campaign has a start", async () => {
       entries: CALENDAR.entries.map((entry) => ({ ...entry, date: dates[entry.day] })),
     },
   ];
-  open("calendar");
-  expect(await screen.findByRole("heading", { name: /31.*2026 Day 1/ })).toBeTruthy();
+  const user = open("calendar");
+  // The first day is a Thursday: its week begins with the Monday before.
+  const week = await screen.findByRole("row", { name: /^1 / });
+  expect(within(week).getAllByRole("cell")[3]?.querySelector("time")?.dateTime).toBe("2026-12-31");
+  await user.click(screen.getByRole("button", { name: "List" }));
+  expect(screen.getByRole("heading", { name: /31.*2026 Day 1/ })).toBeTruthy();
   expect(screen.getByRole("heading", { name: /3.*2027 Day 4/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: /iCalendar/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Change the dates" })).toBeTruthy();

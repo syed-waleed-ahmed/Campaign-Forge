@@ -22,15 +22,16 @@
 td.number {
   white-space: nowrap;
 }
-.runs .sub.narrow,
-.run-steps .sub.narrow {
-  display: none;
-}
 
 /* Two links on top of each other: each one big enough to hit. */
 :is(.runs, .run-steps) td a {
   display: inline-block;
   min-height: 24px;
+}
+
+/* The name of an agent is one long word. */
+.model-calls .sub {
+  overflow-wrap: anywhere;
 }
 
 .figures {
@@ -87,8 +88,14 @@ td.number {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--surface);
+  border-radius: var(--radius);
 }
 
+@media (width >= 60rem) {
+  .run-steps .narrow {
+    display: none;
+  }
+}
 @media (width < 60rem) {
   .run-steps .wide {
     display: none;
@@ -102,12 +109,6 @@ td.number {
   }
 }
 @media (width < 40rem) {
-  .runs .wide {
-    display: none;
-  }
-  .runs .sub.narrow {
-    display: block;
-  }
   .runs td:first-child,
   .run-steps tbody th {
     width: auto;

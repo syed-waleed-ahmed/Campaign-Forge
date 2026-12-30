@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
+import { PencilLine } from "lucide-react";
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { type Campaign, type Content, type ContentSummary, api } from "../../api/client";
 import { useRefinable, useSession, useStoreCampaign } from "../../api/queries";
@@ -22,6 +24,7 @@ const OPTIONS = 3;
 export function Refine({
   campaign,
   item,
+  tools,
   data,
   blocked,
   store,
@@ -31,6 +34,8 @@ export function Refine({
 }: {
   campaign: Campaign;
   item: ContentSummary;
+  /** Where on the page the button is that opens this. */
+  tools: HTMLElement | null;
   /** The data of the newest version. */
   data: unknown;
   /** The text has changes that are not saved. */
@@ -106,13 +111,18 @@ export function Refine({
           tell={tell}
         />
       ))}
-      {!open && !mine?.running && (
-        <button ref={opener} type="button" onClick={() => setOpen(true)}>
-          Ask for a change
-        </button>
-      )}
+      {tools &&
+        !open &&
+        !mine?.running &&
+        createPortal(
+          <button ref={opener} type="button" onClick={() => setOpen(true)}>
+            <PencilLine />
+            Ask for a change
+          </button>,
+          tools,
+        )}
       {open && !mine?.running && (
-        <section className="ask" aria-labelledby={`ask-${item.id}`}>
+        <section className="ask panel" aria-labelledby={`ask-${item.id}`}>
           <div className="heading">
             <h3 id={`ask-${item.id}`}>Ask for a change</h3>
             <button type="button" onClick={close}>

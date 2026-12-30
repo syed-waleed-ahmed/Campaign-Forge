@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { type BrandCheck, useBrandCheck, useStartBrandCheck } from "../api/brands";
 import type { Campaign } from "../api/client";
-import { Loading, Notice, Problem, State, Tag } from "../components/ui";
+import { Back, Loading, Notice, Problem, State, Tag } from "../components/ui";
 import { placesByText } from "../lib/brand";
 import { type Mark, capital, count, list, moment } from "../lib/text";
 import "../components/brands/brands.css";
@@ -65,10 +65,12 @@ export function BrandCheckPage() {
   return (
     <>
       <div className="heading">
-        <h2>
-          Brand check: <Link to={`/brands/${brand.id}`}>{brand.name}</Link>
-        </h2>
-        <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
+        <div className="titleline">
+          <Back to={`/campaigns/${campaign.id}/content`}>All texts</Back>
+          <h2>
+            Brand check: <Link to={`/brands/${brand.id}`}>{brand.name}</Link>
+          </h2>
+        </div>
       </div>
       <section className="brand-check" aria-labelledby="words">
         <h3 id="words">Words and sentences</h3>

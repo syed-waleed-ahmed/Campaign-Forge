@@ -1,3 +1,4 @@
+import { Search as Lens } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CampaignType } from "../../api/client";
 import { SORTS, type Sort, type TableQuery } from "../../api/manage";
@@ -27,13 +28,15 @@ export function Filters({
     <search className="filters">
       <Search value={query.search} onSearch={(search) => onChange({ search }, true)} />
       <div className="field">
-        <label htmlFor="status">Status</label>
+        <label htmlFor="status" className="hidden">
+          Status
+        </label>
         <select
           id="status"
           value={query.status}
           onChange={(event) => onChange({ status: event.target.value as TableQuery["status"] })}
         >
-          <option value="">All</option>
+          <option value="">Any status</option>
           {Object.entries(STATUSES).map(([status, label]) => (
             <option key={status} value={status}>
               {label}
@@ -42,13 +45,15 @@ export function Filters({
         </select>
       </div>
       <div className="field">
-        <label htmlFor="type">Type</label>
+        <label htmlFor="type" className="hidden">
+          Type
+        </label>
         <select
           id="type"
           value={query.type}
           onChange={(event) => onChange({ type: event.target.value })}
         >
-          <option value="">All</option>
+          <option value="">Any type</option>
           {types.map((type) => (
             <option key={type.id} value={type.id}>
               {type.name}
@@ -56,7 +61,7 @@ export function Filters({
           ))}
         </select>
       </div>
-      <div className="field">
+      <div className="field sort">
         <label htmlFor="sort">Sort by</label>
         <select
           id="sort"
@@ -102,11 +107,15 @@ function Search({ value, onSearch }: { value: string; onSearch: (text: string) =
     return () => clearTimeout(timer);
   }, [text, sent]);
   return (
-    <div className="field">
-      <label htmlFor="search">Search name or product</label>
+    <div className="field search">
+      <label htmlFor="search" className="hidden">
+        Search name or product
+      </label>
+      <Lens />
       <input
         id="search"
         type="search"
+        placeholder="Search name or product"
         value={text}
         maxLength={200}
         onChange={(event) => setText(event.target.value)}

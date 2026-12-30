@@ -2,9 +2,9 @@ import { Link, useSearchParams } from "react-router";
 import type { RunStatus } from "../api/client";
 import { type RunListItem, useRuns } from "../api/runs";
 import { EditReport } from "../components/learning/EditReport";
-import { Loading, Notice, PageTitle, Problem, State } from "../components/ui";
+import { Loading, Notice, PageTitle, Problem, State, When } from "../components/ui";
 import { FILTERS, rest, runName, runState } from "../lib/runs";
-import { count, moment, runMark } from "../lib/text";
+import { count, runMark } from "../lib/text";
 import "./Runs.css";
 
 const NUMBER = new Intl.NumberFormat("en");
@@ -125,7 +125,9 @@ function Row({ run }: { run: RunListItem }) {
   return (
     <tr>
       <td>
-        <Link to={`/runs/${run.id}`}>{run.workflow}</Link>
+        <Link className="open" to={`/runs/${run.id}`}>
+          {run.workflow}
+        </Link>
         <span className="sub">
           {run.campaign ? (
             <>
@@ -135,7 +137,7 @@ function Row({ run }: { run: RunListItem }) {
             run.id
           )}
         </span>
-        <span className="sub narrow">{moment(run.created_at)}</span>
+        <span className="sub narrow">{run.created_at && <When at={run.created_at} />}</span>
       </td>
       <td>
         <State mark={runMark(run.status)}>{runState(run)}</State>
@@ -151,7 +153,7 @@ function Row({ run }: { run: RunListItem }) {
         {NUMBER.format(run.total_tokens)}
         {!run.usage_complete && <span className="sub">or more</span>}
       </td>
-      <td className="wide">{moment(run.created_at)}</td>
+      <td className="wide">{run.created_at && <When at={run.created_at} />}</td>
     </tr>
   );
 }

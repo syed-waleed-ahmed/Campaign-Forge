@@ -1,6 +1,6 @@
 .results {
   display: grid;
-  gap: 2.5rem;
+  gap: 1rem;
 }
 .results section {
   display: grid;
@@ -17,6 +17,7 @@
   margin: 0;
   padding: 0.75rem;
   background: var(--surface);
+  border-radius: var(--radius);
 }
 .said {
   font-weight: 550;
@@ -32,9 +33,6 @@
 }
 .line-form > :is(.error, .notice) {
   flex-basis: 100%;
-}
-.line-form select {
-  min-height: 2.25rem;
 }
 .line-form > .field:has(input[type="url"]) {
   flex: 1 1 20rem;
@@ -58,17 +56,16 @@
 
 /* Imports */
 .import,
-.import .check {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-}
 .import input[type="file"] {
   max-width: 28rem;
 }
 .import .check {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
   padding: 1rem;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--panel);
 }
 .import .check summary {
   width: max-content;
@@ -132,6 +129,7 @@
   padding: 0.25rem 0.5rem;
   word-break: break-all;
   background: var(--surface);
+  border-radius: 4px;
 }
 
 /* Comparison of two texts */

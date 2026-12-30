@@ -49,17 +49,18 @@
 }
 .message h3 {
   padding-inline-start: 0.75rem;
-  border-inline-start: 3px solid var(--edge);
+  border-inline-start: 2px solid var(--edge);
 }
 .proposal {
   display: grid;
   gap: 0.5rem;
   padding: 0.75rem;
-  border: 1px solid var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--panel);
 }
 .proposal h4 {
   margin: 0;
-  font-size: 0.9375rem;
   font-weight: 650;
 }
 .proposal dl {
@@ -86,7 +87,7 @@
     margin: 0;
     padding: 0.75rem 1rem;
     background: var(--paper);
-    border-inline-start: 1px solid var(--ink);
+    border-inline-start: 1px solid var(--rule);
   }
   .assistant .log {
     overflow-y: auto;

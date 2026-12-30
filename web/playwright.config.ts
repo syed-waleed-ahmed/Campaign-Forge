@@ -17,6 +17,8 @@ export default defineConfig({
   use: {
     ...(channel ? { channel } : {}),
     locale: "en-GB",
+    // A colour that is changing would be measured halfway.
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
   },
 });

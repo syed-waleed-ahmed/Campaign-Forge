@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Run, Version } from "../api/client";
-import { blocksNewRun, count, fieldLabel, list, originLabel } from "./text";
+import { ago, blocksNewRun, count, fieldLabel, list, originLabel } from "./text";
 
 it("names the place of a field for people", () => {
   expect(fieldLabel("emails.0.subject")).toBe("Email 1, subject");
@@ -20,6 +20,19 @@ it("counts and lists", () => {
     "a and b",
     "a, b and c",
   ]);
+});
+
+it("says how long ago something was, and from a week on the day", () => {
+  const now = Date.parse("2026-12-30T12:00:00Z");
+  const before = (seconds: number) => ago(new Date(now - seconds * 1000).toISOString(), now);
+  const [MINUTE, HOUR, DAY] = [60, 3600, 86_400];
+  expect(before(20)).toBe("just now");
+  expect(before(-20)).toBe("just now");
+  expect(before(59 * MINUTE + 59)).toMatch(/^59 min/);
+  expect(before(23 * HOUR + 59 * MINUTE)).toMatch(/^23 h/);
+  expect(before(DAY)).toMatch(/yesterday|1 day/);
+  expect(before(-3 * DAY)).toMatch(/^in 3 days/);
+  expect(before(7 * DAY)).toMatch(/2026/);
 });
 
 it("lets a new run start only when the last one is over", () => {

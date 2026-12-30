@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { type Campaign, type Content, type ContentSummary, type Note, api } from "../api/client";
@@ -12,12 +13,12 @@ import { Refine } from "../components/refine/Refine";
 import { SendToWebhook } from "../components/SendToWebhook";
 import { TextCheck } from "../components/TextCheck";
 import { TextReview } from "../components/TextReview";
-import { Loading, Notice, Problem, Tag } from "../components/ui";
+import { Back, Loading, Notice, Problem, Tag, When } from "../components/ui";
 import { Versions } from "../components/Versions";
 import { useCheck } from "../lib/check";
 import { FORMS, placeLabel } from "../lib/forms";
 import { useNews } from "../lib/news";
-import { list } from "../lib/text";
+import { list, originLabel } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 
 export function ContentPage() {
@@ -49,6 +50,8 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   const versions = useVersions(campaign.id, item.id, newest);
   const store = useStoreContent(campaign.id);
   const { heading, news, tell } = useNews();
+  /** Beside the title, for the button of a part further down. */
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const restore = useMutation({
     mutationFn: (number: number) => api.restore(campaign.id, item.id, number, newest),
     onSuccess: (restored, number) => {
@@ -125,7 +128,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         {restore.error && <Problem title="The version was not restored" error={restore.error} />}
         {/* The server renders Markdown and lets no markup of the text through. */}
         <article
-          className="reading"
+          className="reading panel"
           lang={content.data.language ?? undefined}
           aria-busy={content.isPlaceholderData}
           dangerouslySetInnerHTML={{ __html: content.data.html }}
@@ -137,11 +140,21 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   return (
     <>
       <div className="heading">
-        <h2 ref={heading} tabIndex={-1}>
-          {item.title} {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
-          {item.simulated && <Tag>Simulated</Tag>}
-        </h2>
-        <Link to={`/campaigns/${campaign.id}/content`}>All texts</Link>
+        <div className="titleline">
+          <Back to={`/campaigns/${campaign.id}/content`}>All texts</Back>
+          <h2 ref={heading} tabIndex={-1}>
+            {item.title}{" "}
+            {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
+            {item.simulated && <Tag>Simulated</Tag>}
+          </h2>
+          {form && compared === null && content.data && (
+            <p className="sub">
+              Version {content.data.version.number}. {originLabel(content.data.version)},{" "}
+              <When at={content.data.version.created_at} />.
+            </p>
+          )}
+        </div>
+        <div className="actions tools" ref={setTools} />
       </div>
       <p className="hidden" role="status">
         {news}
@@ -152,6 +165,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             <Refine
               campaign={campaign}
               item={item}
+              tools={tools}
               data={content.data.data}
               blocked={draft !== null}
               store={store}
@@ -177,6 +191,9 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
         </div>
         <div className="aside">
           {compared === null && content.data && (
+            <TextReview campaign={campaign.id} content={content.data} unsaved={draft !== null} />
+          )}
+          {compared === null && content.data && (
             <TextCheck rules={content.data.word_rules} messages={check.messages} label={label} />
           )}
           {compared === null &&
@@ -194,9 +211,6 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             ) : (
               <Notes notes={content.data.notes} label={label} />
             ))}
-          {compared === null && content.data && (
-            <TextReview campaign={campaign.id} content={content.data} unsaved={draft !== null} />
-          )}
           {compared === null && content.data && content.data.review !== null && (
             <SendToWebhook
               campaign={campaign.id}
@@ -207,8 +221,6 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
               newest={content.data.version.number === newest}
             />
           )}
-          {/* What can be done with the whole text, such as other versions of it to choose from,
-              has its place here. */}
           {versions.data && <Versions versions={versions.data} shown={shown} />}
           {versions.error && (
             <Problem
@@ -298,7 +310,10 @@ function Compare({
     <section className="comparison" aria-labelledby="compare">
       <div className="heading">
         <h3 id="compare">Compare versions</h3>
-        <Link to="?">Close</Link>
+        <Link className="button quiet" to="?">
+          <X />
+          Close
+        </Link>
       </div>
       <ComparePicker versions={versions} old={old} newer={newer} onChange={onChange} />
       {comparison.isPending && <Loading what="the comparison" />}

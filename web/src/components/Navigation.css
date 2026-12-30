@@ -1,55 +1,263 @@
-.pages {
-  display: flex;
-  align-self: stretch;
-  gap: 0.25rem 1.25rem;
-  margin-block: -0.5rem;
-  margin-inline-start: 0.5rem;
+/* The frame around every page. */
+
+.frame {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
 }
-.pages a {
+.frame > main,
+.simulated {
+  grid-column: 2;
+}
+/* Its width decides whether there is room for the names: see the end of this file. */
+.side {
+  container: side / inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / span 2;
+  gap: 0.75rem;
+  height: 100dvh;
+  padding: 0.75rem 0.5rem;
+  border-inline-end: 1px solid var(--rule);
+}
+.simulated {
+  padding: 0.375rem 1.5rem;
+  color: var(--amber);
+  background: var(--amber-wash);
+  font-size: var(--small);
+}
+.brandline {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.brand svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.brand rect {
+  fill: var(--blue);
+}
+.brand path {
+  fill: var(--on-blue);
+}
+.menu-button {
+  display: none;
+}
+/* A menu on a phone. Everywhere else it is a part of the page, so the browser hides nothing. */
+.menu {
+  position: static;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.pages {
+  display: grid;
+}
+.pages ul {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0;
+  list-style: none;
+}
+.pages ul + ul {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+.pages a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding-inline: 0.625rem;
   color: var(--ink-soft);
   font-weight: 550;
   text-decoration: none;
-  border-block: 3px solid transparent;
+  border-radius: var(--radius);
+  transition: background-color var(--quick);
 }
 .pages a:hover {
   color: var(--ink);
+  background: var(--surface);
 }
 .pages a[aria-current] {
   color: var(--ink);
-  border-bottom-color: var(--blue);
+  background: var(--blue-wash);
+}
+.pages a[aria-current] .lucide {
+  color: var(--link);
+}
+.side .foot {
+  display: grid;
+  gap: 0.25rem;
+}
+.side .foot > .who {
+  padding-inline: 0.625rem;
+}
+.side .foot > button {
+  justify-content: start;
+  gap: 0.5rem;
+  padding-inline: 0.625rem;
+}
+.who {
+  color: var(--ink-soft);
+  font-size: var(--small);
+}
+.themes {
+  display: flex;
+  justify-self: start;
+  margin: 0 0 0.25rem 0.5rem;
+  padding: 0.125rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.themes label {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--ink-soft);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.themes label:hover {
+  color: var(--ink);
+}
+.themes label:has(:checked) {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--rule);
+}
+.themes label:has(:focus-visible) {
+  outline: 2px solid var(--link);
 }
 
-/* The links get a line of their own, below the name of the app. */
-@media (width < 40rem) {
-  header > .top {
-    flex-wrap: wrap;
-    row-gap: 0;
-    padding-bottom: 0;
-    /* The keyboard goes through them as they are seen. */
-    reading-flow: flex-visual;
+/* Only signs, while there is no room for the names. They appear beside the sign that is used. */
+@media (40rem <= width < 64rem) {
+  .frame {
+    --side: 3.5rem;
   }
-  .top .who {
+}
+@media (width < 100rem) {
+  .frame:has(.assistant) {
+    --side: 3.5rem;
+  }
+}
+@container side (width < 6rem) {
+  .brand {
+    padding-inline: 0;
+  }
+  .brand,
+  .pages a {
+    justify-content: center;
+  }
+  .side .name,
+  .who {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pages a:is(:hover, :focus-visible) .name {
+    left: calc(100% + 0.5rem);
+    padding: 0.25rem 0.5rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    clip-path: none;
+    pointer-events: none;
+  }
+  .side .foot {
+    justify-items: center;
+  }
+  .themes {
+    flex-direction: column;
+    justify-self: center;
+    margin-inline-start: 0;
+  }
+  .side .foot > button {
+    justify-content: center;
+    width: 2rem;
+    padding: 0;
+  }
+}
+
+@media (width < 40rem) {
+  .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+  .frame > main,
+  .simulated {
+    grid-column: 1;
+  }
+  .side {
+    position: static;
+    grid-row: auto;
+    height: auto;
+    padding: 0.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .simulated {
+    padding-inline: 1rem;
+  }
+  .menu-button {
+    display: inline-flex;
+  }
+  .menu:not(:popover-open) {
     display: none;
   }
-  .top > button {
-    margin-inline-start: auto;
+  .menu {
+    position: fixed;
+    inset: 3.25rem 0.5rem auto;
+    padding: 0.5rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--panel);
+    box-shadow: var(--shadow);
   }
-  .pages {
-    flex-basis: 100%;
-    order: 1;
+  .menu .pages a {
+    min-height: 2.75rem;
+  }
+  .side .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    margin: 0.25rem 0 0;
-  }
-  .pages a {
-    min-height: 2.25rem;
-    font-size: var(--small);
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--rule);
   }
   /* All tabs of a campaign, in as many rows as they need. */
   nav.tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
-    gap: 0 0.5rem;
+    flex-wrap: wrap;
   }
 }

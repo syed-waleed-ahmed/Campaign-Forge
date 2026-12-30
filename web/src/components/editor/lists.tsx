@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, type LucideIcon, Plus, Trash2 } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { type Items, type Lines, type Part, blankItem, has } from "../../lib/forms";
@@ -247,6 +248,7 @@ function ListFrame({
       {removed?.index === items.length && gone}
       <div className="foot">
         <button type="button" disabled={max !== null && items.length >= max} onClick={add}>
+          <Plus />
           Add {/^[aeiou]/i.test(part.one) ? "an" : "a"} {part.one}
         </button>
         <p id={`${id}-count`} className={problem ? "error" : "hint"}>
@@ -268,29 +270,33 @@ function range(min: number, max: number | null): string {
 function Tools({ its, index, sorted }: { its: List; index: number; sorted?: boolean | undefined }) {
   const name = its.name(index);
   const last = its.items.length - 1;
-  const move = (way: "up" | "down", sign: string, to: number) => (
+  const move = (way: "up" | "down", Icon: LucideIcon, to: number) => (
     <button
       type="button"
+      className="icon quiet"
       id={its.button(index, way)}
       title={`Move ${name} ${way}`}
       disabled={to < 0 || to > last}
       onClick={() => its.move(index, to)}
     >
-      <span aria-hidden="true">{sign}</span>
+      <Icon />
       <span className="hidden">{`Move ${name} ${way}`}</span>
     </button>
   );
   return (
     <div className="tools">
-      {!sorted && move("up", "\u2191", index - 1)}
-      {!sorted && move("down", "\u2193", index + 1)}
+      {!sorted && move("up", ArrowUp, index - 1)}
+      {!sorted && move("down", ArrowDown, index + 1)}
       <button
         type="button"
+        className="icon quiet"
+        title={`Remove ${name}`}
         id={its.button(index, "remove")}
         disabled={last < its.min}
         onClick={() => its.remove(index)}
       >
-        Remove <span className="hidden">{name}</span>
+        <Trash2 />
+        <span className="hidden">Remove {name}</span>
       </button>
     </div>
   );

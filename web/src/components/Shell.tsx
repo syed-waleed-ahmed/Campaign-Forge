@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { LogOut } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import {
-  Link,
   Navigate,
   NavigationType,
   Outlet,
@@ -55,8 +55,15 @@ export function Shell() {
           <span className="who">
             {session.data.user === "local" ? "This computer" : "Signed in with an API key"}
           </span>
-          <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-            Sign out
+          <button
+            type="button"
+            className="quiet"
+            title="Sign out"
+            onClick={() => signOut.mutate()}
+            disabled={signOut.isPending}
+          >
+            <LogOut />
+            <span className="name">Sign out</span>
           </button>
         </>
       }
@@ -110,24 +117,20 @@ export function Frame({
 }) {
   const main = useMainFocus();
   return (
-    <>
+    <div className="frame">
       <a className="skip" href="#content">
         Skip to the content
       </a>
-      <header>
-        <div className="top">
-          <Link to="/" className="brand">
-            Campaign Forge
-          </Link>
-          <Navigation />
-          {account}
-        </div>
-        {banner && <p className="simulated">{banner}</p>}
-      </header>
+      <Navigation account={account} />
+      {banner && (
+        <section className="simulated" aria-label="About this page">
+          {banner}
+        </section>
+      )}
       <main id="content" tabIndex={-1} ref={main}>
         {children}
       </main>
-    </>
+    </div>
   );
 }
 

@@ -143,7 +143,9 @@ test("the calendar lists every post and email, and the files can be downloaded",
   await generated(page);
   const calendar = page.getByRole("link", { name: "Calendar", exact: true });
   await calendar.click();
-  await expect(page.getByRole("heading", { name: "Day 1", exact: true })).toBeVisible();
+  const weeks = page.getByRole("region", { name: "Posts and emails by week" });
+  await expect(weeks.getByRole("cell").first()).toContainText("Day 1");
+  await expect(weeks.getByRole("cell").first()).toContainText("Email 1");
   await check(page);
 
   // With a first day there are real days, and a file for a calendar program.
@@ -152,7 +154,11 @@ test("the calendar lists every post and email, and the files can be downloaded",
   await page.getByRole("button", { name: "Save the dates" }).click();
   await expect(page.getByText("The dates are saved.")).toBeVisible();
   await calendar.click();
+  await expect(weeks.getByRole("cell").first().getByRole("time")).toHaveText("4 Jan");
+  await check(page);
+  await page.getByRole("button", { name: "List" }).click();
   await expect(page.getByRole("heading", { name: /4.*2027 Day 1$/ })).toBeVisible();
+  await expect(weeks).toBeHidden();
   await check(page);
   const saving = page.waitForEvent("download");
   await page.getByRole("link", { name: /iCalendar/ }).click();

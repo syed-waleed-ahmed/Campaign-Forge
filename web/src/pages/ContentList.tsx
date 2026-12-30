@@ -1,24 +1,25 @@
 import { useMutation } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { type Campaign, type Run, api } from "../api/client";
+import { type Campaign, type ContentSummary, type Run, api } from "../api/client";
 import { useStoreCampaign } from "../api/queries";
 import { BrandLine } from "../components/brands/BrandLine";
 import { Exports } from "../components/Exports";
-import { Confirm, Notice, Problem, State, Tag } from "../components/ui";
+import { Confirm, Notice, Problem, State, Tag, When } from "../components/ui";
 import {
   blocksNewRun,
   changedSettings,
   count,
   duration,
   list,
-  moment,
   runLabel,
   runMark,
   settingNames,
   stepState,
 } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
+import "./ContentList.css";
 
 const ORIGINS = {
   generated: "Generated",
@@ -36,78 +37,128 @@ export function ContentList() {
   const outdated = content.filter((item) => item.outdated).length;
   const changed = changedSettings(content);
   const canWrite = campaign.missing.length === 0 && !blocksNewRun(run);
-  return (
-    <>
-      {run && <RunPanel key={run.id} campaign={campaign} run={run} />}
-      {outdated > 0 && !run?.running && (
-        <Notice
-          kind="warning"
-          title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
-          actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
-        >
-          {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
-        </Notice>
-      )}
-      {content.length === 0 && !run?.running && (
-        <div className="empty">
-          <h2>{run ? "This campaign has no texts yet" : "Nothing has been generated yet"}</h2>
-          <p>The texts appear here, each one as soon as it is finished.</p>
-          <Link className="button primary" to={`/campaigns/${campaign.id}/plan`}>
-            Open the plan
-          </Link>
-        </div>
-      )}
-      {content.length > 0 && (
-        <>
-          <table className="texts">
-            <caption className="hidden">Texts of this campaign</caption>
-            <thead>
-              <tr>
-                <th scope="col">Text</th>
-                <th scope="col">Newest version</th>
-                <th scope="col">Written</th>
-                {canWrite && (
-                  <th scope="col">
-                    <span className="hidden">Write again</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {content.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Link id={item.id} to={`/campaigns/${campaign.id}/content/${item.id}`}>
-                      {item.title}
-                    </Link>{" "}
-                    {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
-                    {item.review === "approved" && <Tag>Approved</Tag>}{" "}
-                    {item.simulated && <Tag>Simulated</Tag>}
-                  </td>
-                  <td>
-                    {item.version} <span className="sub">{ORIGINS[item.origin]}</span>
-                  </td>
-                  <td>{moment(item.updated_at)}</td>
-                  {canWrite && (
-                    <td>
-                      <Link
-                        to={`/campaigns/${campaign.id}/plan?only=${encodeURIComponent(item.name)}`}
-                        aria-describedby={item.id}
-                      >
-                        Write again
-                      </Link>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
-          <Exports campaign={campaign} />
-        </>
-      )}
-    </>
+  const old = outdated > 0 && !run?.running && (
+    <Notice
+      kind="warning"
+      title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
+      actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
+    >
+      {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
+    </Notice>
   );
+  const panel = run && <RunPanel key={run.id} campaign={campaign} run={run} />;
+  if (content.length === 0) {
+    return (
+      <>
+        {panel}
+        {!run?.running && (
+          <div className="empty">
+            <h2>{run ? "This campaign has no texts yet" : "Nothing has been generated yet"}</h2>
+            <p>The texts appear here, each one as soon as it is finished.</p>
+            <Link className="button primary" to={`/campaigns/${campaign.id}/plan`}>
+              Open the plan
+            </Link>
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    // A run that is over is a note at the side. Any other one comes first.
+    <div className={!run || isOver(run) ? "content-page" : "content-page going"}>
+      {panel}
+      <div>
+        {old}
+        <table className="texts">
+          <caption className="hidden">Texts of this campaign</caption>
+          <thead>
+            <tr>
+              <th scope="col">Text</th>
+              <th scope="col">Approval</th>
+              <th scope="col" className="wide">
+                Version
+              </th>
+              <th scope="col" className="wide">
+                Written
+              </th>
+              {canWrite && (
+                <th scope="col">
+                  <span className="hidden">Write again</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {content.map((item) => (
+              <TextRow key={item.id} campaign={campaign.id} item={item} canWrite={canWrite} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="more">
+        {campaign.brand?.name && <BrandLine campaign={campaign} brand={campaign.brand.name} />}
+        <Exports campaign={campaign} />
+      </div>
+    </div>
+  );
+}
+
+function TextRow({
+  campaign,
+  item,
+  canWrite,
+}: {
+  campaign: string;
+  item: ContentSummary;
+  canWrite: boolean;
+}) {
+  return (
+    <tr>
+      <td>
+        <Link className="open" id={item.id} to={`/campaigns/${campaign}/content/${item.id}`}>
+          {item.title}
+        </Link>{" "}
+        {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
+        {item.simulated && <Tag>Simulated</Tag>}
+        <span className="sub narrow">
+          Version {item.version}, {ORIGINS[item.origin].toLowerCase()},{" "}
+          <When at={item.updated_at} />
+        </span>
+      </td>
+      <td>
+        {item.review === "approved" ? (
+          <State mark="done">Approved</State>
+        ) : item.review === null ? (
+          <span className="sub">Not needed</span>
+        ) : (
+          <State mark="open">Not approved</State>
+        )}
+      </td>
+      <td className="wide">
+        {item.version} <span className="sub">{ORIGINS[item.origin]}</span>
+      </td>
+      <td className="when wide">
+        <When at={item.updated_at} />
+      </td>
+      {canWrite && (
+        <td className="actions-cell">
+          <Link
+            className="button quiet"
+            to={`/campaigns/${campaign}/plan?only=${encodeURIComponent(item.name)}`}
+            aria-describedby={item.id}
+            title="Write again"
+          >
+            <RefreshCw />
+            <span className="hidden">Write again</span>
+          </Link>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function isOver(run: Run): boolean {
+  return run.status === "completed" && !run.running;
 }
 
 export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
@@ -119,14 +170,14 @@ export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const own = run.steps.filter((step) => !step.taken_from);
   const taken = run.steps.length - own.length;
   const done = own.filter((step) => step.status !== "pending" && step.status !== "running");
-  const over = run.status === "completed" && !run.running;
+  const over = isOver(run);
   const only = campaign.content.find((item) => item.id === run.change?.content_id);
   const usage = `${count(run.llm_calls, "model call")}, ${count(run.total_tokens, "token")}${
     run.usage_complete ? "" : " or more (the provider did not report all)"
   }`;
 
   return (
-    <section className="run" aria-labelledby="run">
+    <section className="run panel" aria-labelledby="run">
       <h2 id="run">
         <span role="status">
           <State mark={runMark(run.status)}>
@@ -135,8 +186,12 @@ export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
           </State>
         </span>
       </h2>
+      {run.running && own.length > 0 && (
+        // The heading says it in words.
+        <progress max={own.length} value={done.length} aria-hidden="true" />
+      )}
       <p className="hint">
-        Started {moment(run.started_at)}
+        Started <When at={run.started_at} />
         {only && `, only for: ${only.title}`}. {usage}.
         {taken > 0 && ` ${count(taken, "step was", "steps were")} taken over from earlier runs.`}{" "}
         <Link to={`/runs/${run.id}`}>Details of this run</Link>

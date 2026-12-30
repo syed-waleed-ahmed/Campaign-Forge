@@ -185,7 +185,7 @@ export function ProfileEditor<
   return (
     <>
       {!base && above?.(fields)}
-      <form ref={element} className="brief" onSubmit={submit} noValidate>
+      <form ref={element} className="brief panel" onSubmit={submit} noValidate>
         <LeaveGuard active={dirty}>{`Your changes to the ${word} are not saved.`}</LeaveGuard>
         {children(fields)}
         {newer ? (

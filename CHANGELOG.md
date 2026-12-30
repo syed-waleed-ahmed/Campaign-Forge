@@ -6,8 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The calendar of a campaign shows weeks, with every post and email on its day. The list of days is still there, and a phone starts with it.
+- You can choose light or dark colours for the campaign app, or let it follow the system.
+- The build of the campaign app contains the licences of its packages (`licenses.md`).
+
 ### Changed
 
+- The campaign app has a new look ([ADR-069](docs/DECISIONS.md)). The main pages are at the side, the title, the status and the actions of a campaign are in one line, and the content starts higher on the page. What belongs together is on one sheet. A row of a table opens with a click anywhere on it, a status has an icon, and a recent date says "2 days ago". On a phone the main pages are in a menu, and nothing that a table leaves out there is lost: it is in the first column.
+- In a comparison of two versions, added text is green. It was blue, like a link.
 - The claim rules for Italian are in use, because someone who speaks Italian well has read [the sheet](docs/ITALIAN_CLAIM_RULES.md). An Italian text gets notes for phrases such as "clinicamente testato" and "risparmia il 40%", the critic's checks count them, and the safety review no longer says that only the model read the text.
 
 ### Fixed

@@ -20,5 +20,10 @@ export default defineConfig({
     },
   ],
   // Almost half of the script is the recording, and every page needs it.
-  build: { outDir, emptyOutDir: true, chunkSizeWarningLimit: 1000 },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    license: { fileName: "licenses.md" },
+    chunkSizeWarningLimit: 1000,
+  },
 });

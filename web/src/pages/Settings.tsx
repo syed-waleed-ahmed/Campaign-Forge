@@ -21,28 +21,55 @@ const NUMBER = new Intl.NumberFormat("en");
 export function SettingsPage() {
   const settings = useSettings();
   return (
-    <div className="settings">
+    <>
       <PageTitle>Settings</PageTitle>
-      {settings.isPending && <Loading what="the settings" />}
-      {settings.error && (
-        <Problem
-          title="The settings could not be loaded"
-          error={settings.error}
-          retry={() => void settings.refetch()}
-        />
-      )}
-      {settings.data && <Values settings={settings.data} />}
-      <Receiver />
-      <Sessions />
-      {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
-    </div>
+      <div className="settings">
+        <nav className="contents" aria-label="On this page">
+          {Object.entries(PARTS)
+            .filter(([id]) => settings.data || id === "webhook" || id === "sessions")
+            .filter(([id]) => settings.data?.location || id !== "data")
+            .map(([id, title]) => (
+              <a key={id} href={`#${id}`}>
+                {title}
+              </a>
+            ))}
+        </nav>
+        <div>
+          {settings.isPending && <Loading what="the settings" />}
+          {settings.error && (
+            <Problem
+              title="The settings could not be loaded"
+              error={settings.error}
+              retry={() => void settings.refetch()}
+            />
+          )}
+          {settings.data && <Values settings={settings.data} />}
+          <Receiver />
+          <Sessions />
+          {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
+        </div>
+      </div>
+    </>
   );
 }
 
-function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+/** What the page has, in its order. */
+const PARTS = {
+  provider: "Model provider",
+  models: "Models",
+  keys: "Keys",
+  limits: "Limits",
+  data: "Your data",
+  webhook: "Webhook",
+  sessions: "Signed in",
+};
+
+function Part({ id, children }: { id: keyof typeof PARTS; children: ReactNode }) {
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section className="panel" aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1}>
+        {PARTS[id]}
+      </h2>
       {children}
     </section>
   );
@@ -71,7 +98,7 @@ function Values({ settings }: { settings: Settings }) {
         again. The name beside a value is the one to use there.
       </Notice>
 
-      <Part id="provider" title="Model provider">
+      <Part id="provider">
         <dl className="values">
           <dt>
             Asked first <Name>CF_PROVIDER</Name>
@@ -104,7 +131,7 @@ function Values({ settings }: { settings: Settings }) {
         </dl>
       </Part>
 
-      <Part id="models" title="Models">
+      <Part id="models">
         {settings.problems.length > 0 && (
           <Notice kind="warning" title="Some agents have no model, so a run that needs them fails">
             <ul>
@@ -115,7 +142,7 @@ function Values({ settings }: { settings: Settings }) {
           </Notice>
         )}
         {settings.models.length > 0 && (
-          <table className="models">
+          <table>
             <caption className="hidden">Models and the agents that use them</caption>
             <thead>
               <tr>
@@ -148,7 +175,7 @@ function Values({ settings }: { settings: Settings }) {
         )}
       </Part>
 
-      <Part id="keys" title="Keys">
+      <Part id="keys">
         <p className="hint">Only whether a key is set. No part of a key is ever shown.</p>
         <table>
           <caption className="hidden">Keys and whether they are set</caption>
@@ -173,7 +200,7 @@ function Values({ settings }: { settings: Settings }) {
         </table>
       </Part>
 
-      <Part id="limits" title="Limits">
+      <Part id="limits">
         <dl className="values">
           <dt>
             Longest answer of a model <Name>CF_MAX_TOKENS</Name>
@@ -232,7 +259,7 @@ function Values({ settings }: { settings: Settings }) {
       </Part>
 
       {location && (
-        <Part id="data" title="Your data">
+        <Part id="data">
           <dl className="values">
             <dt>
               Campaigns, brands and notes <Name>CF_MEMORY_DB</Name>
@@ -274,7 +301,7 @@ function Provider({ use, simulated }: { use: ProviderUse; simulated: boolean }) 
 function Receiver() {
   const { data } = useWebhook();
   return (
-    <Part id="webhook" title="Webhook">
+    <Part id="webhook">
       {data && (
         <p>
           {data.problem
@@ -306,7 +333,7 @@ function Sessions() {
   });
   const local = session.data?.user === "local";
   return (
-    <Part id="sessions" title="Signed in">
+    <Part id="sessions">
       {sessions.isPending && <Loading what="the open sessions" />}
       {sessions.error && (
         <Problem

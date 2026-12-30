@@ -12,12 +12,19 @@
   align-items: center;
   gap: 0.5rem 1rem;
 }
+.refine:empty {
+  display: none;
+}
+.refine + * {
+  margin-top: 0;
+}
+.refine:not(:empty) + * {
+  margin-top: 1rem;
+}
 .ask,
 .offer {
   display: grid;
   gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--ink);
 }
 .ask form {
   display: grid;

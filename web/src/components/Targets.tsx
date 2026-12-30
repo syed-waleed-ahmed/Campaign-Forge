@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
@@ -17,7 +18,7 @@ function stateOf(target: Target) {
   return target.at_most ? (
     <State mark="failed">Over</State>
   ) : (
-    <State mark="waiting">Not reached</State>
+    <State mark="warning">Not reached</State>
   );
 }
 
@@ -72,10 +73,13 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
                 <td>
                   <button
                     type="button"
+                    className="icon quiet"
+                    title={`Remove ${METRICS[target.metric].label}`}
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(target.metric)}
                   >
-                    Remove <span className="hidden">{METRICS[target.metric].label}</span>
+                    <Trash2 />
+                    <span className="hidden">Remove {METRICS[target.metric].label}</span>
                   </button>
                 </td>
               </tr>

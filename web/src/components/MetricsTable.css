@@ -22,7 +22,6 @@
   z-index: 1;
   min-width: 7rem;
   max-width: 16rem;
-  padding-inline-start: 0;
   text-align: start;
   background: var(--paper);
   overflow-wrap: anywhere;

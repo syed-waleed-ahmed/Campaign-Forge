@@ -94,7 +94,9 @@ it.each([
   await within(part).findByText(text);
   await user.click(within(part).getByRole("link", { name: "Webhook and deliveries" }));
   await screen.findByRole("heading", { name: "Webhook", level: 1 });
-  expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("true");
+  // The navigation is a menu on a phone, and here no style says that the screen is wider.
+  const settings = screen.getByRole("link", { name: "Settings", hidden: true });
+  expect(settings.getAttribute("aria-current")).toBe("true");
 });
 
 it("signs out everywhere after a question", async () => {

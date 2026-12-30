@@ -25,7 +25,7 @@ async function generated(page: Page) {
 }
 
 const versionOf = (page: Page, title: string) =>
-  page.getByRole("row", { name: new RegExp(`^${title}`) }).getByRole("cell").nth(1);
+  page.getByRole("row", { name: new RegExp(`^${title}`) }).getByRole("cell").nth(2);
 
 test("after a change of the channels only the texts that depend on them are written", async ({
   page,
@@ -65,7 +65,7 @@ test("after a change of the channels only the texts that depend on them are writ
 test("one text is written again, on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await generated(page);
-  await page.getByRole("row", { name: /^Email sequence/ }).getByText("Write again").click();
+  await page.getByRole("row", { name: /^Email sequence/ }).getByRole("link", { name: "Write again" }).click();
   const approve = page.getByRole("button", { name: "Approve and generate (1 call)" });
   await expect(approve).toBeVisible();
   await expect(page.getByLabel("What to write")).toHaveValue("only:email");
@@ -77,6 +77,8 @@ test("one text is written again, on a phone", async ({ page }) => {
   await expect(approve).toBeVisible();
   await approve.click();
   await expect(page.getByText("Last run completed")).toBeVisible();
-  await expect(versionOf(page, "Email sequence")).toHaveText("2 Generated");
-  await expect(versionOf(page, "Core copy")).toHaveText("1 Generated");
+  // A phone has no column for the version: it is under the title.
+  const row = (title: RegExp) => page.getByRole("row", { name: title });
+  await expect(row(/^Email sequence/)).toContainText("Version 2, generated, just now");
+  await expect(row(/^Core copy/)).toContainText("Version 1, generated");
 });

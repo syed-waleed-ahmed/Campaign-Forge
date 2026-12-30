@@ -51,7 +51,7 @@ The planner can only choose a registered template and switch off optional steps.
 
 ### The campaign app
 
-Taken on 2026-12-29 with a campaign that `gemini-3.5-flash-lite` wrote on the free tier (18 model calls, 30,053 tokens, 129 s). The second email was edited by hand. Nothing else was changed.
+Taken on 2026-12-30 with a campaign that `gemini-3.5-flash-lite` had written the day before on the free tier (18 model calls, 30,053 tokens, 129 s). The second email was edited by hand. Nothing else was changed.
 
 **The assistant.** Code noted that post 5 says nearly the same as post 3. The assistant proposes a change, and nothing happens until someone presses Apply.
 
@@ -69,7 +69,7 @@ Taken on 2026-12-29 with a campaign that `gemini-3.5-flash-lite` wrote on the fr
 
 ![The launch check](images/app-launch.jpg)
 
-**The calendar.** The campaign has a first day, so the days of the posts and emails are dates.
+**The calendar.** The campaign has a first day, so the weeks have dates. The same as a list is one click away.
 
 ![The calendar](images/app-calendar.jpg)
 
@@ -77,7 +77,7 @@ Taken on 2026-12-29 with a campaign that `gemini-3.5-flash-lite` wrote on the fr
 
 ![The strategy](images/app-strategy.jpg)
 
-**The texts of the campaign**, with the last run, the brand check and the downloads.
+**The texts of the campaign**, with their approval, and at the side the last run, the brand check and the downloads.
 
 ![The texts](images/app-campaign.jpg)
 

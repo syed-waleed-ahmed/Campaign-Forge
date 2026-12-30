@@ -23,13 +23,10 @@ main > .learning {
 .kept th:first-child {
   width: 34%;
 }
-.kept .sub.narrow {
-  display: none;
-}
 .suggestions {
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--rule);
 }
 .suggestions > li {
   display: flex;
@@ -54,12 +51,6 @@ main > .learning {
   min-height: 24px;
 }
 @media (width < 40rem) {
-  .kept .wide {
-    display: none;
-  }
-  .kept .sub.narrow {
-    display: block;
-  }
   .kept th:first-child {
     width: 42%;
   }

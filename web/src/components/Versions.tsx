@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { Version } from "../api/client";
-import { moment, originLabel } from "../lib/text";
+import { originLabel } from "../lib/text";
+import { When } from "./ui";
 
 /** Every version of a text, newest first. None of them can be changed or lost. */
 export function Versions({ versions, shown }: { versions: Version[]; shown: number }) {
@@ -12,13 +13,15 @@ export function Versions({ versions, shown }: { versions: Version[]; shown: numb
         {versions.map((version) => (
           <li key={version.number}>
             <Link
+              className="open"
               to={version.number === newest ? "?" : `?version=${version.number}`}
               aria-current={version.number === shown ? "true" : undefined}
             >
               Version {version.number}
             </Link>
-            <span className="sub">{originLabel(version)}</span>
-            <span className="sub">{moment(version.created_at)}</span>
+            <span className="sub">
+              {originLabel(version)}, <When at={version.created_at} />
+            </span>
             {version.note && <span className="note">{version.note}</span>}
           </li>
         ))}

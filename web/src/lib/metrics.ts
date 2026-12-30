@@ -53,6 +53,12 @@ const WEEKDAY = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
+const SHORT = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** A day such as `2026-12-31`. It is the same day wherever the reader is. */
 export function dayText(iso: string): string {
   return DAY.format(new Date(`${iso}T00:00:00Z`));
@@ -60,6 +66,11 @@ export function dayText(iso: string): string {
 
 export function weekdayText(iso: string): string {
   return WEEKDAY.format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** "7 Dec" */
+export function shortDay(iso: string): string {
+  return SHORT.format(new Date(`${iso}T00:00:00Z`));
 }
 
 export function daysText(first: string, last: string): string {

@@ -6,11 +6,11 @@ main > :where(.works, fieldset) > * + * {
   margin-top: 1rem;
 }
 
-/* A button needs the server, unless it is on a page that works here. A single control of such a
-   page that does need the server is left out with a line of its own. */
-main :is(button, .button):not(.works *),
-.works .refine,
-.works .texts :is(th, td):nth-child(4) {
+/* A button needs the server, unless it is on a page that works here or is a link to one. A single
+   control of such a page that does need the server is left out with a line of its own. */
+main :is(button, .button:not(.back, [href$="/launch"])):not(.works *),
+.works .tools,
+.works .texts .actions-cell {
   display: none;
 }
 

@@ -179,7 +179,7 @@ function BriefForm({
   const kept = !fits(form) || state.status === "failed" || state.status === "conflict";
   const type = types.find((candidate) => candidate.id === form.workflow);
   return (
-    <form ref={element} className="brief" onSubmit={(event) => void review(event)} noValidate>
+    <form ref={element} className="brief panel" onSubmit={(event) => void review(event)} noValidate>
       <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
       <SaveLine
         empty={saved === null && state.status === "saved" && fits(form)}

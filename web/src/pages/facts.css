@@ -24,11 +24,8 @@
 .facts td.actions,
 .given td.actions {
   display: table-cell;
-  padding-inline-end: 0;
+  padding-block: 0.375rem;
   text-align: end;
-}
-.facts td.actions button + button {
-  margin-inline-start: 0.5rem;
 }
 .given td.actions button {
   white-space: nowrap;
@@ -44,7 +41,9 @@ main > .given {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
-  border: 1px solid var(--amber);
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: var(--panel);
 }
 .oldtexts ul {
   padding: 0;
@@ -75,8 +74,5 @@ main > .given {
   }
   .facts td .narrow {
     display: block;
-  }
-  .facts td.actions button + button {
-    margin: 0.375rem 0 0;
   }
 }

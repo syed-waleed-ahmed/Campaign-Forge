@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { type RunDetail, type RunStep, runs, useRun, useStoreRun } from "../api/runs";
 import { RunLink } from "../components/RunLink";
-import { Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
+import { Back, Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { progress, runState, stepMark, tokens, took, usage } from "../lib/runs";
 import { count, moment, runMark } from "../lib/text";
 import "./Runs.css";
@@ -30,10 +30,10 @@ export function RunPage() {
   }
   return (
     <>
-      <p>
-        <Link to="/runs">All runs</Link>
-      </p>
-      <PageTitle>{run.workflow ? `Run: ${run.workflow}` : "Run"}</PageTitle>
+      <div className="titleline">
+        <Back to="/runs">All runs</Back>
+        <PageTitle>{run.workflow ? `Run: ${run.workflow}` : "Run"}</PageTitle>
+      </div>
       <p className="sub">
         {run.id}
         {run.campaign && (
@@ -82,7 +82,7 @@ function Overview({ run }: { run: RunDetail }) {
   };
 
   return (
-    <section className="run" aria-labelledby="run">
+    <section className="run panel" aria-labelledby="run">
       <h2 id="run">
         <span role="status">
           <State mark={runMark(run.status)}>

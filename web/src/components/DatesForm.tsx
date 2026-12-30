@@ -44,7 +44,7 @@ export function DatesForm({
     if (changed && !reversed && !save.isPending) save.mutate();
   };
   return (
-    <form className="dates" aria-labelledby="dates" onSubmit={submit} noValidate>
+    <form className="dates panel" aria-labelledby="dates" onSubmit={submit} noValidate>
       <h2 id="dates">Campaign dates</h2>
       <div className="cells">
         <Field

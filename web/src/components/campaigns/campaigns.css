@@ -2,41 +2,75 @@
 
 .needs-you {
   display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--ink);
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem 0.5rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--panel);
 }
 .needs-you h2 {
+  padding-inline: 0.5rem;
   font-size: 1rem;
 }
 .needs-you ul {
   display: grid;
-  gap: 0.25rem;
   padding: 0;
   list-style: none;
 }
-.needs-you a {
-  font-weight: 600;
+.needs-you li {
+  position: relative;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius);
+}
+.needs-you li:hover {
+  background: var(--surface);
+}
+.needs-you > button {
+  justify-self: start;
+  margin-inline-start: 0.5rem;
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
+  align-items: center;
+  gap: 0.5rem;
 }
-.filters label {
+.filters .field > :is(input, select) {
+  margin: 0;
+}
+.filters .search {
+  position: relative;
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+.search > .lucide {
+  position: absolute;
+  inset: 0.5rem auto auto 0.625rem;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.search > input {
+  padding-inline-start: 2rem;
+}
+.filters .sort {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.sort > label {
   color: var(--ink-soft);
   font-size: var(--small);
-  font-weight: 550;
+  font-weight: 400;
 }
-.filters .field:first-child {
-  flex: 1 1 16rem;
-  max-width: 24rem;
+.campaigns .sub {
+  display: block;
 }
 .campaigns td:first-child {
   width: 40%;
 }
 .campaigns .when {
+  color: var(--ink-soft);
   white-space: nowrap;
 }
 .campaigns[aria-busy="true"] {
@@ -44,45 +78,53 @@
 }
 .campaigns .actions-cell {
   width: 0;
-  padding-inline-end: 0;
-}
-.row-menu-button {
-  min-width: 2.125rem;
-  padding-inline: 0.5rem;
-  line-height: 1;
+  padding-block: 0.5rem;
 }
 .row-menu {
   position: absolute;
   inset: auto;
-  min-width: 9rem;
+  min-width: 10rem;
   margin: 0;
   padding: 0.25rem;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  border-radius: var(--panel);
+  box-shadow: var(--shadow);
 }
 .row-menu button {
-  display: block;
+  display: flex;
+  justify-content: start;
+  gap: 0.5rem;
   width: 100%;
-  text-align: start;
+  font-weight: 450;
+  background: none;
   border-color: transparent;
+}
+.row-menu button:hover {
+  background: var(--surface);
 }
 .done:focus {
   outline: none;
 }
 
-@media (width < 60rem) {
+@media (width < 75rem) {
   .campaigns .when:nth-child(4) {
     display: none;
   }
 }
 @media (width < 40rem) {
-  .campaigns :is(th, td).when {
+  .campaigns :is(th, td):is(.when, :nth-child(3)) {
     display: none;
   }
-  .filters .field:first-child {
+  .campaigns td:first-child {
+    width: auto;
+  }
+  .filters .search {
     flex-basis: 100%;
     max-width: none;
+  }
+  .filters .sort {
+    margin-inline-start: 0;
   }
 }
