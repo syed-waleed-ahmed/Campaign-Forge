@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .outgoing import InDoubtError, NotSentError, RefusedError, Service
 
@@ -56,6 +56,7 @@ _NOT_MADE = frozenset(
 #: What needs a type in its metadata, also for a usual post.
 _TYPED = frozenset({"instagram", "facebook"})
 _BY_HAND = frozenset({("instagram", "profile"), ("facebook", "group")})
+_MAX_LINK_CHARS = 2_000
 
 
 class _Model(BaseModel):
@@ -109,6 +110,14 @@ class BufferPost(_Model):
     #: ``None`` before it is published, and for networks without numbers.
     metrics: tuple[BufferMetric, ...] | None = None
     metrics_updated_at: datetime | None = Field(default=None, alias="metricsUpdatedAt")
+
+    @field_validator("external_link")
+    @classmethod
+    def _a_page_or_nothing(cls, link: str | None) -> str | None:
+        """A page of the app shows it as a link, so only an address with https is one."""
+        if not link or not link.startswith("https://") or len(link) > _MAX_LINK_CHARS:
+            return None
+        return link if link.isprintable() and " " not in link else None
 
 
 @dataclass(frozen=True)

@@ -30,9 +30,16 @@ _DEADLINE_S = 20.0
 _MAX_ANSWER_BYTES = 4_000_000
 _MAX_SAID_CHARS = 300
 _DAY_S = 86_400.0
-_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
-_MAYBE_IPV6 = re.compile(r"[0-9A-Fa-f]*:[0-9A-Fa-f:.]*")
+#: Also right beside a letter, as in "IP192.0.2.17".
+_IPV4 = re.compile(r"(?<![0-9])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])")
+#: Everything that an IPv6 address is written with. A parser says where one is.
+_MAYBE_IPV6 = re.compile(r"[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*")
+#: The longest way to write one: six groups and an IPv4 address.
+_IPV6_CHARS = 45
 _HIDDEN = "[address]"
+#: An address of 45 characters becomes a word of 9. So what is shown comes from at most five
+#: times as many characters, and an address that begins there ends 45 characters later.
+_MAX_READ_CHARS = _MAX_SAID_CHARS * 5 + _IPV6_CHARS
 
 _M = TypeVar("_M", bound=BaseModel)
 
@@ -237,9 +244,9 @@ class Service:
             return ""
         if self.key:
             text = text.replace(self.key, REDACTED)
-        if not self.shows_addresses:
-            text = _IPV4.sub(_HIDDEN, _MAYBE_IPV6.sub(_without_ipv6, text))
         words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+        if not self.shows_addresses:
+            words = without_addresses(words[:_MAX_READ_CHARS])
         if len(words) > _MAX_SAID_CHARS:
             words = f"{words[:_MAX_SAID_CHARS]}..."
         return f"{self.name} says: {words}" if words else ""
@@ -254,13 +261,36 @@ def pause_of(headers: Mapping[str, str]) -> float | None:
     return reset if reset is not None and reset <= _DAY_S else None
 
 
+def without_addresses(text: str) -> str:
+    """``text`` with ``[address]`` in the place of every IP address."""
+    return _IPV4.sub(_HIDDEN, _MAYBE_IPV6.sub(_without_ipv6, text))
+
+
 def _without_ipv6(found: re.Match[str]) -> str:
-    address = found[0].rstrip(".")
+    """The parser is asked from every place and for every length, because a colon, a point or
+    a word can stand right before or after an address. A time is none, and stays."""
+    run = found[0]
+    if run.count(":") < 2:
+        return run
+    kept, start = [], 0
+    while start < len(run):
+        for end in range(min(len(run), start + _IPV6_CHARS), start + 1, -1):
+            if _is_ipv6(run[start:end]):
+                kept.append(_HIDDEN)
+                start = end
+                break
+        else:
+            kept.append(run[start])
+            start += 1
+    return "".join(kept)
+
+
+def _is_ipv6(text: str) -> bool:
     try:
-        ipaddress.IPv6Address(address)
-    except ValueError:  # such as a time
-        return found[0]
-    return _HIDDEN + found[0][len(address) :]
+        ipaddress.IPv6Address(text)
+    except ValueError:
+        return False
+    return True
 
 
 def _positive(text: str | None) -> float | None:

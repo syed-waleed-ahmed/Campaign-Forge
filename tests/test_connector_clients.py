@@ -13,7 +13,13 @@ import pytest
 from campaign_forge.exceptions import ConfigurationError, ServiceError
 from campaign_forge.tools import outgoing
 from campaign_forge.tools.brevo import BREVO, BrevoClient, NewEmail
-from campaign_forge.tools.buffer import BUFFER, BufferChannel, BufferClient, NewPost
+from campaign_forge.tools.buffer import (
+    BUFFER,
+    BufferChannel,
+    BufferClient,
+    BufferPost,
+    NewPost,
+)
 from campaign_forge.tools.outgoing import InDoubtError, NotSentError, RefusedError
 from tests.fake_services import (
     BREVO_KEY,
@@ -337,10 +343,41 @@ def test_an_address_that_brevo_does_not_know_is_not_the_fault_of_the_key(
         ("(2001:db8::17), or ::1", "([address]), or [address]"),
         ("::ffff:192.0.2.17 and 192.0.2.17:443", "[address] and [address]:443"),
         ("https://a.example at 12:30, version 1.2.3", "https://a.example at 12:30, version 1.2.3"),
+        # Whatever stands right before or after an address, it is still one.
+        ("IP192.0.2.17x and ip_192.0.2.17", "IP[address]x and ip_[address]"),
+        ("2001:db8::17: not known", "[address]: not known"),
+        ("address:2001:db8::17 is new", "address:[address] is new"),
+        ("from 2001:db8::17.Add it, for=2001:db8::17:", "from [address].Add it, for=[address]:"),
+        ("[2001:db8::17]:443 at 12:30:45", "[[address]]:443 at 12:30:45"),
     ],
 )
 def test_addresses_in_the_words_of_a_service(text: str, shown: str) -> None:
     assert BREVO.says({"message": text}) == f"Brevo says: {shown}"
+
+
+def test_no_address_is_shown_in_a_long_answer_either() -> None:
+    # Each address is shorter when it is hidden, so more of the answer moves into what is shown.
+    said = BREVO.says({"message": "2001:db8:1:2:3:4:192.0.2.17 " * 80 + "198.51.100.4"})
+    assert said == "Brevo says: " + ("[address] " * 80)[:300] + "..."
+
+
+@pytest.mark.parametrize(
+    ("link", "kept"),
+    [
+        ("https://x.example/acme/status/1", True),
+        ("http://x.example/acme/status/1", False),
+        ("javascript:alert(1)", False),
+        ("data:text/html,<script>alert(1)</script>", False),
+        ("https://x.example/a b", False),
+        ("https://x.example/a\nb", False),
+        ("https://x.example/" + "a" * 2_000, False),
+        ("", False),
+    ],
+)
+def test_a_link_from_buffer_is_an_address_with_https_or_nothing(link: str, kept: bool) -> None:
+    # A page shows it as a link, and the answer of a service is not checked by anybody else.
+    post = BufferPost.model_validate({"id": "p-1", "externalLink": link})
+    assert post.external_link == (link if kept else None)
 
 
 @pytest.mark.parametrize("key", ["", "  ", "two words", "line\nbreak", "k\u00e9y"])
