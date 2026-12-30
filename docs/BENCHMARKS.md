@@ -21,6 +21,10 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 
 **To get a range instead of one number**, run `python evals/repeat_campaigns.py --provider gemini --live` again until it says that every campaign is there. It writes three briefs three times each, goes on over several days within a free quota, counts failed campaigns, and reports the median and the range of the scores, checks, calls, tokens and time ([how it works](../evals/README.md#repeating-whole-campaigns)). An entry from it names the number of campaigns and the commit.
 
+Before a series:
+
+- The research steps also ask Wikipedia, as they do in the app. `--max-calls` counts only the requests to the model.
+
 ## Provider and tier
 
 Every run used a free tier, with no billing attached.

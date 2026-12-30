@@ -709,3 +709,13 @@ def test_only_one_start_at_a_time_works_in_a_folder(
     assert _state(tmp_path)["calls"] == {"2027-03-01": CALLS}
     assert not (tmp_path / "start.lock").exists()
     assert start(live=False)[0] == 0 and start("--report", live=False)[0] == 0  # they hold nothing
+
+
+def test_a_start_says_that_research_asks_outside_of_the_limit(
+    script: Any, start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dry run: nothing is asked, and no key is needed."""
+    words = "The research steps also ask Wikipedia. --max-calls does not count these requests."
+    monkeypatch.setattr(script, "Settings", lambda: Settings(_env_file=None))  # type: ignore[call-arg]
+    assert words in start("--provider", "gemini", live=False)[1]
+    assert "also ask" not in start(live=False)[1]  # the demo searches nowhere

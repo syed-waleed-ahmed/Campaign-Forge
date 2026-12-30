@@ -284,7 +284,9 @@ def settings_for(settings: Settings, provider: str, model: str | None) -> Settin
     return isolated_settings(provider=provider, **chosen)
 
 
-def engine_for(provider: str, model: str | None, calls: Calls, folder: Path) -> WorkflowEngine:
+def engine_for(
+    provider: str, model: str | None, calls: Calls, folder: Path
+) -> tuple[WorkflowEngine, ToolBox]:
     if provider == "fake":
 
         def respond(request: CompletionRequest) -> str:
@@ -299,9 +301,10 @@ def engine_for(provider: str, model: str | None, calls: Calls, folder: Path) -> 
         router = live_router(settings, provider, calls, retries=4)  # as many as in the app
         tools = build_toolbox(settings)
     store = JsonFileRunStore(folder / "runs")
-    return WorkflowEngine(
+    engine = WorkflowEngine(
         default_registry(), Pausing(router), store=store, tools=tools, clock=calls.clock
     )
+    return engine, tools
 
 
 def commit() -> str:
@@ -603,7 +606,7 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
     used = used_of(allowance, ledger.state.calls, now())
     budget = max(0, min(args.max_calls, per_day - used))
     calls = Calls(budget, allowance, ledger, now)
-    engine = engine_for(args.provider, args.model, calls, args.folder)
+    engine, tools = engine_for(args.provider, args.model, calls, args.folder)
     setup = setup_of(engine, definition)
     series, news = _series(ledger.state, setup, args, now(), engine.router.simulated)
 
@@ -622,6 +625,11 @@ def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
         f"This start may send {budget} requests: --max-calls is {args.max_calls}, and {span} "
         f"{used} of {per_day} are used. State: {ledger.path}"
     )
+    if asked := [spec.name for spec in tools.specs() if spec.network]:
+        print(
+            f"The research steps also ask {' and '.join(asked)}. --max-calls does not count "
+            "these requests."
+        )
     if not args.live:
         print("Nothing was sent. Add --live to run it.")
         return 0
