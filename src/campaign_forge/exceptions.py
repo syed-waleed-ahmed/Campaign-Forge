@@ -262,6 +262,11 @@ class UnclearDatesFileError(UnreadableFileError):
         self.example = example
 
 
+class ResultSourceError(CampaignForgeError):
+    """Raised when a service that was asked for results gives none. The message says why and
+    what to do. Nothing was saved."""
+
+
 class InvalidAddressError(CampaignForgeError):
     """Raised when the address of a landing page is not one that people can open."""
 

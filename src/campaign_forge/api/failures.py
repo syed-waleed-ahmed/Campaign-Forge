@@ -19,6 +19,7 @@ from ..exceptions import (
     InvalidEditError,
     NotFoundError,
     ProviderNotAllowedError,
+    ResultSourceError,
     RunStateError,
     RunStoreError,
     StorageError,
@@ -53,6 +54,8 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "ambiguous_dates"
     if isinstance(exc, UnreadableFileError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"
+    if isinstance(exc, ResultSourceError):
+        return status.HTTP_502_BAD_GATEWAY, "source_failed"
     if isinstance(exc, InvalidAddressError):
         return status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_address"
     if isinstance(exc, ProviderNotAllowedError):
