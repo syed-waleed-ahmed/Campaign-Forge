@@ -9,7 +9,7 @@ import {
 } from "../../api/connectors";
 import { weekdayText } from "../../lib/metrics";
 import { count, moment } from "../../lib/text";
-import { firstTime, instantOf, knownZone } from "../../lib/zones";
+import { clockIn, firstTime, instantOf, knownZone } from "../../lib/zones";
 import { FieldFrame, Loading, Notice, Problem } from "../ui";
 import { Before, Outside, Reasons, WithClose } from "./parts";
 
@@ -91,6 +91,9 @@ function PostForm({ offer, target, onClose, onSent }: Props & { offer: PostOffer
       ? instantOf(offer.date, at, zone)
       : null;
   const past = due !== null && isPast(due, now);
+  // On a day on which the clocks change, the clock of the channel can skip the time.
+  const clock = due === null ? null : clockIn(zone, due);
+  const otherDay = clock !== null && clock.date !== offer.date;
   const there = channel?.there ?? null;
   const onItsWay = there?.status === "waiting";
   const scheduling = planned && reasons.length === 0;
@@ -99,7 +102,7 @@ function PostForm({ offer, target, onClose, onSent }: Props & { offer: PostOffer
     if (!channel || channel.problem || onItsWay || send.isPending) return;
     // The dialog may have been open for a while.
     const sent = new Date();
-    if (scheduling && (due === null || isPast(due, sent))) {
+    if (scheduling && (due === null || otherDay || isPast(due, sent))) {
       setTime(at);
       setNow(sent);
       return;
@@ -157,7 +160,16 @@ function PostForm({ offer, target, onClose, onSent }: Props & { offer: PostOffer
                 }}
                 zone={zone}
                 due={due}
-                error={at === "" ? "Enter a time." : past ? "This time has passed." : undefined}
+                clock={clock?.time ?? null}
+                error={
+                  at === ""
+                    ? "Enter a time."
+                    : otherDay
+                      ? "The clock of the channel skips this time on that day. Choose another one."
+                      : past
+                        ? "This time has passed."
+                        : undefined
+                }
               />
             )}
           </fieldset>
@@ -274,12 +286,15 @@ function Time({
   onChange,
   zone,
   due,
+  clock,
   error,
 }: {
   value: string;
   onChange: (time: string) => void;
   zone: string;
   due: Date | null;
+  /** What the clock of the channel says then. It is another time if the clock skips this one. */
+  clock: string | null;
   error: string | undefined;
 }) {
   const id = useId();
@@ -292,6 +307,9 @@ function Time({
       hint={
         <>
           In the time zone of the channel, {zone.replaceAll("_", " ")}.
+          {clock !== null &&
+            clock !== value &&
+            ` The clocks change there on that day and skip ${value}, so Buffer publishes it at ${clock}.`}
           {zone !== here && due && ` For you that is ${moment(due.toISOString())}.`}
         </>
       }

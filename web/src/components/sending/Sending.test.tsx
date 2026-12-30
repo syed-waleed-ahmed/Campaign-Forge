@@ -151,6 +151,23 @@ it("schedules a post for its day on the clock of the channel", async () => {
   });
 });
 
+it("says so when the clock of the channel skips the time", async () => {
+  // In Rome the clocks go from 2:00 to 3:00 on the last Sunday of March.
+  answers[`GET ${POST}?version=1`] = [200, { ...OFFER, date: "2099-03-29" }];
+  const { user, sent, answers: server } = openText();
+  server[`POST ${POST}`] = [202, { ...DELIVERY, status: "waiting" }];
+  const dialog = await dialogOf(user);
+  await user.click(await within(dialog).findByRole("radio", { name: /^A post for .*29.*2099/ }));
+  const time = within(dialog).getByLabelText<HTMLInputElement>("Time");
+  expect(within(dialog).queryByText(/The clocks change there/)).toBeNull();
+  await user.clear(time);
+  await user.type(time, "02:30");
+  within(dialog).getByText(/skip 02:30, so Buffer publishes it at 03:30\./);
+  await user.click(within(dialog).getByRole("button", { name: "Schedule in Buffer" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.[1]).toMatchObject({ due_at: "2099-03-29T01:30:00.000Z" });
+});
+
 it("says why a channel takes a draft only", async () => {
   const { user } = openText();
   const dialog = await dialogOf(user);

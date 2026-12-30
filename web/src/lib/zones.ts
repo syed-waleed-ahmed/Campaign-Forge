@@ -18,16 +18,30 @@ export function clockIn(zone: string, at: Date): { date: string; time: string } 
   };
 }
 
-/** The moment at which the clock says this in a time zone. */
+const DAY = 86_400_000;
+
+/** How far the clock of a time zone is ahead of UTC at a moment, in milliseconds. */
+function ahead(zone: string, at: number): number {
+  const clock = clockIn(zone, new Date(at));
+  return Date.parse(`${clock.date}T${clock.time}:00Z`) - at;
+}
+
+/**
+ * The moment at which the clock says this in a time zone.
+ *
+ * On a day on which the clocks change, a time is missing or comes twice. A time that the clock
+ * skips becomes as much later as the clock jumps: 2:30 is 3:30 then, on the same day. Of a time
+ * that comes twice, it is the first.
+ */
 export function instantOf(date: string, time: string, zone: string): Date {
   const wanted = Date.parse(`${date}T${time}:00Z`);
-  let instant = wanted;
-  // The first round can be off by an hour on a day on which the clocks change.
-  for (let round = 0; round < 2; round++) {
-    const clock = clockIn(zone, new Date(instant));
-    instant += wanted - Date.parse(`${clock.date}T${clock.time}:00Z`);
-  }
-  return new Date(instant);
+  // No clock is a day away from UTC, so one of these is from before a change and one from after.
+  const before = ahead(zone, wanted - DAY);
+  const after = ahead(zone, wanted + DAY);
+  const exact = [wanted - before, wanted - after].filter(
+    (instant) => ahead(zone, instant) === wanted - instant,
+  );
+  return new Date(exact.length > 0 ? Math.min(...exact) : wanted - before);
 }
 
 /** The zone, or the one of this browser if it has none or one that nobody knows. */
