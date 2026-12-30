@@ -5,7 +5,6 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 export type Strategy = Schemas["StrategyInfo"];
-export type StrategyPart = Schemas["StrategyPartInfo"];
 
 /** Asked for again whenever the campaign has something new that the answer depends on. */
 export function useStrategy({ id, revision, run, content }: Campaign) {

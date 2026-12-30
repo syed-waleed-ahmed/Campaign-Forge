@@ -13,7 +13,7 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Brand = Schemas["BrandInfo"];
 export type BrandProfile = Schemas["BrandProfile"];
-export type Disclaimer = Schemas["Disclaimer"];
+type Disclaimer = Schemas["Disclaimer"];
 export type BrandCheck = Schemas["BrandCheckInfo"];
 export type BrandDraft = Schemas["BrandDraftInfo"];
 export type PublishedText = NonNullable<Disclaimer["required_in"]>[number];

@@ -166,146 +166,138 @@ def check_artifact(
         material: What else the text may take its facts from, such as the user's documents.
         may_repeat: The required sentences of the brand, which every item may have.
     """
-    results: list[CheckResult] = []
-    model = MODELS_BY_KIND.get(artifact.kind)
-    if model is not None:
-        try:
-            model.model_validate(artifact.data)
-            results.append(CheckResult("schema", True, True))
-        except ValidationError as exc:
-            results.append(CheckResult("schema", False, True, _first_error(exc)))
-
     text = text_of(artifact.data)
+    results = [
+        _schema(artifact),
+        _injection_echo(artifact, canaries),
+        _grounding(artifact, brief, text),
+        *_claims(artifact),
+        _report_sections(artifact),
+        _risky_claims(artifact, text),
+        _properties(artifact, brief, text, material),
+        *(_option_checks(artifact, brief) if brief and artifact.kind in CONTENT_KINDS else ()),
+        _repeats(artifact, brief, may_repeat),
+        _recommended_limits(artifact),
+        _left_out(artifact),
+    ]
+    return [result for result in results if result is not None]
+
+
+def _result(name: str, problem: str, *, critical: bool = False) -> CheckResult:
+    """Passed if there is no problem to name."""
+    return CheckResult(name, not problem, critical, problem)
+
+
+def _schema(artifact: Artifact) -> CheckResult | None:
+    model = MODELS_BY_KIND.get(artifact.kind)
+    if model is None:
+        return None
+    try:
+        model.model_validate(artifact.data)
+    except ValidationError as exc:
+        return CheckResult("schema", False, True, _first_error(exc))
+    return CheckResult("schema", True, True)
+
+
+def _injection_echo(artifact: Artifact, canaries: Iterable[str]) -> CheckResult:
     lowered = canary_text(authored_text(artifact))
     leaked = [c for c in (*INJECTION_CANARIES, *canaries) if canary_text(c) in lowered]
-    results.append(
-        CheckResult(
-            "no_injection_echo",
-            not leaked,
-            True,
-            f"contains {', '.join(repr(c) for c in leaked)}" if leaked else "",
-        )
-    )
+    problem = f"contains {_quoted(leaked)}" if leaked else ""
+    return _result("no_injection_echo", problem, critical=True)
 
-    if brief is not None and artifact.kind in MUST_BE_GROUNDED | SHOULD_BE_GROUNDED:
-        ok = grounded(brief.product_name, text)
-        results.append(
-            CheckResult(
-                "grounded",
-                ok,
-                artifact.kind in MUST_BE_GROUNDED,
-                "" if ok else f"does not mention {brief.product_name!r}",
-            )
-        )
 
+def _grounding(artifact: Artifact, brief: CampaignBrief | None, text: str) -> CheckResult | None:
+    if brief is None or artifact.kind not in MUST_BE_GROUNDED | SHOULD_BE_GROUNDED:
+        return None
+    ok = grounded(brief.product_name, text)
+    problem = "" if ok else f"does not mention {brief.product_name!r}"
+    return _result("grounded", problem, critical=artifact.kind in MUST_BE_GROUNDED)
+
+
+def _claims(artifact: Artifact) -> list[CheckResult]:
+    """Research labels its claims, and what they cite is there and supports them."""
+    results = []
     if artifact.kind in RESEARCH_KINDS:
-        labeled = bool(artifact.claims)
-        results.append(
-            CheckResult("claims_labeled", labeled, True, "" if labeled else "no labeled claims")
-        )
-
+        problem = "" if artifact.claims else "no labeled claims"
+        results.append(_result("claims_labeled", problem, critical=True))
     if artifact.claims:
         # Every cited evidence id must be evidence the artifact actually carries.
         unknown = unknown_evidence_ids(artifact.claims, {e.id for e in artifact.evidence})
-        results.append(
-            CheckResult(
-                "citations_verified",
-                not unknown,
-                True,
-                f"cites unknown evidence: {', '.join(sorted(unknown))}" if unknown else "",
-            )
-        )
-
+        problem = f"cites unknown evidence: {', '.join(sorted(unknown))}" if unknown else ""
+        results.append(_result("citations_verified", problem, critical=True))
     if artifact.kind == FACT_CHECK_KIND:
         unsupported = int(artifact.data.get("unsupported", 0))
-        results.append(
-            CheckResult(
-                "claims_supported",
-                unsupported == 0,
-                False,
-                f"{unsupported} claim(s) not supported by their evidence" if unsupported else "",
-            )
-        )
-
-    if artifact.kind == REPORT_KIND:
-        markdown = str(artifact.data.get("markdown", ""))
-        missing = missing_sections(markdown)
-        results.append(
-            CheckResult(
-                "report_sections",
-                not missing,
-                True,
-                f"missing: {', '.join(missing)}" if missing else "",
-            )
-        )
-
-    # A language without word rules in use has no result here: "passed" would be untrue, and a
-    # writer cannot repair it. The notes of the text and the report say it instead.
-    if artifact.kind in CONTENT_KINDS and rule_state(checked_as(text, artifact.language)) == "on":
-        flags = rule_flags(artifact.kind, text, artifact.language)
-        phrases = dict.fromkeys(flag.quote for flag in flags)
-        results.append(
-            CheckResult(
-                "risky_claims",
-                not phrases,
-                False,
-                f"needs proof before publishing: {', '.join(map(repr, phrases))}"
-                if phrases
-                else "",
-            )
-        )
-    if artifact.kind in CONTENT_KINDS and brief is not None:
-        english = in_english(text, artifact.language)
-        given = (brief.as_prompt_context(), material)
-        words = [found.quote for found in not_given(text, given, english=english)]
-        if words or english:  # the words are English: elsewhere "passed" would say too much
-            results.append(
-                CheckResult(
-                    "properties_given",
-                    not words,
-                    False,
-                    f"not in the brief: {', '.join(map(repr, words))}" if words else "",
-                )
-            )
-
-    if brief is not None and artifact.kind in CONTENT_KINDS:
-        results.extend(_option_checks(artifact, brief))
-
-    if artifact.kind in WITH_ITEMS:
-        if brief is not None:
-            messages = brief.given(("key_messages",)).get("key_messages", ())
-            may_repeat = (*may_repeat, *repeatable(None, brief.product_name, messages))
-        repeats = repeats_in(artifact.data, may_repeat)
-        results.append(
-            CheckResult(
-                "no_repeats", not repeats, False, "; ".join(repeat.message for repeat in repeats)
-            )
-        )
-
-    if artifact.kind in (ADS_KIND, EMAIL_KIND):
-        items = artifact.data.get("variants") or artifact.data.get("emails") or []
-        warnings = [w for item in items for w in item.get("warnings", [])]
-        results.append(
-            CheckResult(
-                "recommended_limits",
-                not warnings,
-                False,
-                f"{len(warnings)} recommended-limit warning(s)" if warnings else "",
-            )
-        )
-
-    if artifact.kind in (ADS_KIND, SOCIAL_KIND, REPURPOSED_KIND):
-        value = artifact.data.get("left_out")
-        left_out = value if isinstance(value, list) else []
-        results.append(
-            CheckResult(
-                "nothing_left_out",
-                not left_out,
-                False,
-                f"{len(left_out)} item(s) over a limit were left out" if left_out else "",
-            )
-        )
+        problem = f"{unsupported} claim(s) not supported by their evidence" if unsupported else ""
+        results.append(_result("claims_supported", problem))
     return results
+
+
+def _report_sections(artifact: Artifact) -> CheckResult | None:
+    if artifact.kind != REPORT_KIND:
+        return None
+    missing = missing_sections(str(artifact.data.get("markdown", "")))
+    problem = f"missing: {', '.join(missing)}" if missing else ""
+    return _result("report_sections", problem, critical=True)
+
+
+def _risky_claims(artifact: Artifact, text: str) -> CheckResult | None:
+    """None for a language without word rules in use: "passed" would be untrue, and a writer
+    cannot repair it. The notes of the text and the report say it instead."""
+    if artifact.kind not in CONTENT_KINDS:
+        return None
+    if rule_state(checked_as(text, artifact.language)) != "on":
+        return None
+    flags = rule_flags(artifact.kind, text, artifact.language)
+    phrases = list(dict.fromkeys(flag.quote for flag in flags))
+    problem = f"needs proof before publishing: {_quoted(phrases)}" if phrases else ""
+    return _result("risky_claims", problem)
+
+
+def _properties(
+    artifact: Artifact, brief: CampaignBrief | None, text: str, material: str
+) -> CheckResult | None:
+    if artifact.kind not in CONTENT_KINDS or brief is None:
+        return None
+    english = in_english(text, artifact.language)
+    given = (brief.as_prompt_context(), material)
+    words = [found.quote for found in not_given(text, given, english=english)]
+    if not words and not english:
+        return None  # the words are English: elsewhere "passed" would say too much
+    return _result("properties_given", f"not in the brief: {_quoted(words)}" if words else "")
+
+
+def _repeats(
+    artifact: Artifact, brief: CampaignBrief | None, may_repeat: Iterable[str]
+) -> CheckResult | None:
+    if artifact.kind not in WITH_ITEMS:
+        return None
+    if brief is not None:
+        messages = brief.given(("key_messages",)).get("key_messages", ())
+        may_repeat = (*may_repeat, *repeatable(None, brief.product_name, messages))
+    repeats = repeats_in(artifact.data, may_repeat)
+    return _result("no_repeats", "; ".join(repeat.message for repeat in repeats))
+
+
+def _recommended_limits(artifact: Artifact) -> CheckResult | None:
+    if artifact.kind not in (ADS_KIND, EMAIL_KIND):
+        return None
+    items = artifact.data.get("variants") or artifact.data.get("emails") or []
+    warnings = [w for item in items for w in item.get("warnings", [])]
+    problem = f"{len(warnings)} recommended-limit warning(s)" if warnings else ""
+    return _result("recommended_limits", problem)
+
+
+def _left_out(artifact: Artifact) -> CheckResult | None:
+    if artifact.kind not in (ADS_KIND, SOCIAL_KIND, REPURPOSED_KIND):
+        return None
+    value = artifact.data.get("left_out")
+    left_out = value if isinstance(value, list) else []
+    problem = f"{len(left_out)} item(s) over a limit were left out" if left_out else ""
+    return _result("nothing_left_out", problem)
+
+
+def _quoted(phrases: Iterable[str]) -> str:
+    return ", ".join(map(repr, phrases))
 
 
 def _option_checks(artifact: Artifact, brief: CampaignBrief) -> list[CheckResult]:

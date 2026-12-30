@@ -1,6 +1,6 @@
 """How well the fact sheet marks wrong figures: precision and recall on labelled texts.
 
-Each text in ``datasets/facts.json`` lists the exact words that should be marked. Nothing here
+Each text in ``data/facts.json`` lists the exact words that should be marked. Nothing here
 calls a model, so the result is the same every time and a test holds it.
 """
 
@@ -10,12 +10,14 @@ import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from importlib import resources
+from pathlib import Path
 from typing import Any
 
-from ..domain.campaign import BriefDraft, CampaignDates
-from ..domain.facts import Fact
-from .facts import FactSheet
+from campaign_forge.domain.campaign import BriefDraft, CampaignDates
+from campaign_forge.domain.facts import Fact
+from campaign_forge.evaluation.facts import FactSheet
+
+TEXTS = Path(__file__).parent / "data" / "facts.json"
 
 
 @dataclass(frozen=True)
@@ -56,8 +58,7 @@ class Score:
 
 def mark_all() -> list[MarkedText]:
     """Every text of the dataset with what was expected and what is marked."""
-    source = resources.files("campaign_forge.evaluation").joinpath("datasets/facts.json")
-    data = json.loads(source.read_text(encoding="utf-8"))
+    data = json.loads(TEXTS.read_text(encoding="utf-8"))
     sheets = {name: _sheet(value) for name, value in data["sheets"].items()}
     return [
         MarkedText(

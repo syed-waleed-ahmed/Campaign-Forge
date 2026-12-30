@@ -10,7 +10,7 @@ import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 
 /** The id in the address of a campaign that is not saved yet. */
-export const NEW = "new";
+const NEW = "new";
 
 /** The frame of a campaign's pages: its name and the way between brief, plan and content. */
 export function CampaignFrame() {

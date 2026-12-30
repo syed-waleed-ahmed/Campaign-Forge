@@ -9,10 +9,11 @@ import pytest
 from campaign_forge.agents.schemas import CONTENT_KINDS, MODELS_BY_KIND
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates
 from campaign_forge.domain.facts import Fact, FactKind
-from campaign_forge.evaluation.fact_marks import MarkedText, mark_all, score
 from campaign_forge.evaluation.facts import FactSheet, OldValue, published_fields, value_problem
 from campaign_forge.evaluation.figures import find_figures
 from campaign_forge.evaluation.placeholders import find_placeholders, placeholders_in
+
+from .fact_marks import MarkedText, mark_all, score
 
 EURO = "\u20ac"
 NOW = datetime(2026, 12, 29, tzinfo=timezone.utc)

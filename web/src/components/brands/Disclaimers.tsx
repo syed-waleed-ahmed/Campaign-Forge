@@ -2,7 +2,7 @@ import { DISCLAIMERS_LIMIT, DISCLAIMER_LIMIT, type PublishedText } from "../../a
 import type { BrandForm } from "../../lib/brand";
 import { Field } from "../ui";
 
-export const TEXT_KINDS: Record<PublishedText, string> = {
+const TEXT_KINDS: Record<PublishedText, string> = {
   ads: "Ads",
   social: "Social posts",
   email: "Emails",

@@ -123,7 +123,7 @@ const ITEM = "/campaigns/cmp-1/content/itm-1";
 export const SAVE = `POST ${ITEM}/versions`;
 export const CHECK = `POST ${ITEM}/check`;
 export const CAMPAIGN = "GET /campaigns/cmp-1";
-export const VERSIONS = `GET ${ITEM}/versions`;
+const VERSIONS = `GET ${ITEM}/versions`;
 export const loadOf = (version: number) => `GET ${ITEM}?version=${version}`;
 
 export interface Server {

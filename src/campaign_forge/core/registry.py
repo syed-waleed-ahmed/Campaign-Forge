@@ -67,12 +67,6 @@ class AgentRegistry:
             self._agents[spec.id] = agent_cls
         return agent_cls
 
-    def unregister(self, agent_id: str) -> None:
-        with self._lock:
-            self._require(agent_id)
-            del self._agents[agent_id]
-            self._disabled.discard(agent_id)
-
     def load_entry_points(
         self,
         group: str = ENTRY_POINT_GROUP,
