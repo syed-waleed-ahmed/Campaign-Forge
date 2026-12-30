@@ -408,6 +408,14 @@ class Job:
         result = score_run(
             self.cases[begun.brief], record, record.status is RunStatus.COMPLETED, seconds
         )
+        if not result.tokens and result.models_used:
+            # It stays begun: a new one would use its requests and end in the same way.
+            self.say(
+                f"\nNOT COUNTED: {self.engine.router.global_provider} answered, but it reported "
+                "no tokens, so what a campaign costs cannot be measured with it. Every campaign "
+                "would end like this one, so the series stops here."
+            )
+            return False
         if not result.tokens:
             # No model said anything: a wrong key or a wrong model id.
             with self.ledger.change():

@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from campaign_forge.config import Settings
+from campaign_forge.domain import TokenUsage
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
     ProviderAuthError,
@@ -22,7 +23,7 @@ from campaign_forge.exceptions import (
     RateLimitedError,
 )
 from campaign_forge.orchestration import JsonFileRunStore, RunRecord
-from campaign_forge.providers import CompletionRequest
+from campaign_forge.providers import CompletionRequest, CompletionResponse, FakeProvider
 
 from .sdk_http import http as httpx
 
@@ -436,6 +437,25 @@ def test_a_start_without_any_answer_measures_nothing(
     assert code == 1 and "NOT COUNTED" in said and "The key was refused." in said
     series = _state(tmp_path)["series"][0]
     assert (series["campaigns"], series["begun"]) == ([], None)
+
+
+def test_a_provider_that_reports_no_tokens_stops_the_series(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its campaigns would all be lost, each after it has used its requests."""
+
+    class Silent(FakeProvider):
+        def complete(self, request: CompletionRequest) -> CompletionResponse:
+            return super().complete(request).model_copy(update={"usage": TokenUsage.unreported()})
+
+    monkeypatch.setattr(script, "FakeProvider", Silent)
+    for _ in range(2):  # the second start says it again and asks nothing
+        code, said = start("--max-calls", "200")
+        assert code == 1 and "NOT COUNTED: fake answered, but it reported no tokens" in said
+        assert "no request got an answer" not in said
+        series = _state(tmp_path)["series"][0]
+        assert (series["campaigns"], series["begun"]["brief"]) == ([], "baseline-ecommerce")
+        assert _state(tmp_path)["calls"] == {"2027-03-01": CALLS}
 
 
 def test_another_setup_begins_a_series_of_its_own(
