@@ -18,7 +18,13 @@ from campaign_forge.domain.delivery import Destination
 from campaign_forge.services import Platform
 from campaign_forge.services.results_sources import Questions, Quota
 from tests import campaign_data
-from tests.fake_services import FakeServices, Trouble, fake_services
+from tests.fake_services import (
+    BREVO_KEY,
+    BUFFER_KEY,
+    FakeServices,
+    Trouble,
+    fake_services,
+)
 from tests.test_connectors import _until
 
 ALPHA = "key-alpha-0123456789"
@@ -240,6 +246,24 @@ def test_no_answer_and_too_many_requests(
     answer = client.post(preview, json={}, headers=A)
     assert "Buffer got 2 requests from you" in _error(answer, 429, "rate_limited")
     assert 3590 < int(answer.headers["retry-after"]) <= 3600
+
+
+@pytest.mark.parametrize(("service", "key"), [("buffer", BUFFER_KEY), ("brevo", BREVO_KEY)])
+def test_the_words_of_a_service_come_without_the_key_and_an_address(
+    client: TestClient,
+    results: str,
+    fake: FakeServices,
+    caplog: pytest.LogCaptureFixture,
+    service: str,
+    key: str,
+) -> None:
+    words = {"message": f"{key} is not known at 192.0.2.17"}
+    fake.asked_trouble.append(Trouble(401, words))
+    answer = client.post(f"{results}/sources/{service}/preview", json={}, headers=A)
+    message = _error(answer, 502, "source_failed")
+    assert message.endswith(" says: [REDACTED] is not known at [address]")
+    assert "gave no results" in caplog.text
+    assert "is not known" not in caplog.text and key not in caplog.text
 
 
 def test_a_key_that_cannot_be_one_is_a_problem_of_the_source(tmp_path: Path) -> None:
