@@ -101,6 +101,10 @@ it("waits for a complete brief", async () => {
   expect(screen.getByText("A model can suggest one when the brief is complete.")).toBeTruthy();
   await user.type(screen.getByLabelText("Goal"), "Visits");
   expect(await button()).toHaveProperty("disabled", false);
+  // What it can cost is said before the click.
+  expect(
+    screen.getByText(/usually one call, and a second one if its first answer cannot be read/),
+  ).toBeTruthy();
   expect(asked(server)).toEqual([]);
 });
 
@@ -110,7 +114,11 @@ it("does not show a suggestion for an earlier brief as current", async () => {
   await screen.findByText("Suggested: Full campaign");
   await user.type(screen.getByLabelText("Goal"), "!");
   expect(screen.queryByText("Suggested: Full campaign")).toBeNull();
-  expect(screen.getByText(/The brief has changed since the last suggestion\./)).toBeTruthy();
+  expect(
+    screen.getByText(
+      "The brief has changed since the last suggestion. A new one is usually one call.",
+    ),
+  ).toBeTruthy();
   await user.type(screen.getByLabelText("Goal"), "{Backspace}");
   expect(screen.getByText("Suggested: Full campaign")).toBeTruthy();
 });

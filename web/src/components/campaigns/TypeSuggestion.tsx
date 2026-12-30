@@ -48,8 +48,8 @@ export function TypeSuggestion({
           {!complete
             ? "A model can suggest one when the brief is complete."
             : old
-              ? "The brief has changed since the last suggestion. A new one is one call."
-              : "A model reads the brief, with one call."}
+              ? "The brief has changed since the last suggestion. A new one is usually one call."
+              : "A model reads the brief. That is usually one call, and a second one if its first answer cannot be read."}
         </span>
       </div>
       {current && ask.error && (

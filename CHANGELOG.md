@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It costs one call and changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
+- A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It usually costs one call, and a second one if the first answer cannot be read. It changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
 - `evals/repeat_campaigns.py` writes the same campaigns several times with a real model and reports the median and the range of the scores, checks, calls, tokens and time. It goes on over several days within a free quota, and a changed model, prompt or program begins a new series ([evals/README.md](evals/README.md#repeating-whole-campaigns)).
 
 ### Changed

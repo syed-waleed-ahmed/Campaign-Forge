@@ -61,7 +61,10 @@ def add_routes(
     def suggest_type(
         body: SuggestionRequest, scope: Scope = Depends(run_starter)
     ) -> TypeSuggestionInfo:
-        """Let a model suggest a type for a brief. One model call. Poll until `running` is false."""
+        """Let a model suggest a type for a brief. Poll until `running` is false.
+
+        Usually one model call, and a second one if the first answer cannot be read.
+        """
         return _info(advice.start(scope, body.brief))
 
     @router.get(f"{path}/{{suggestion_id}}", response_model=TypeSuggestionInfo, tags=["campaigns"])

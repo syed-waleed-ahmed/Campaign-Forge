@@ -643,7 +643,9 @@ export interface paths {
         put?: never;
         /**
          * Suggest Type
-         * @description Let a model suggest a type for a brief. One model call. Poll until `running` is false.
+         * @description Let a model suggest a type for a brief. Poll until `running` is false.
+         *
+         *     Usually one model call, and a second one if the first answer cannot be read.
          */
         post: operations["suggest_type_api_v2_campaign_types_suggestions_post"];
         delete?: never;
