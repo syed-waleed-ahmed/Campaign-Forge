@@ -556,6 +556,7 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         for path in (
             "/",
             "/login",
+            "/join",
             "/campaigns/new",
             "/campaigns/cmp-1/content/itm-1",
             "/brands",
@@ -578,6 +579,16 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         _error(client.get("/nothing"), 404, "not_found")
         assert client.get("/health").json()["status"] == "ok"
         assert "/login" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_every_page_of_the_app_opens_by_its_address(platform: Platform, built: Path) -> None:
+    """A page that only works after a click is missing for everybody who has its link."""
+    app = Path(__file__).resolve().parents[1] / "web" / "src" / "app.tsx"
+    pages = re.findall(r'path: "(/[^"]*)"', app.read_text(encoding="utf-8"))
+    assert len(pages) > 10
+    with _client(platform, web_root=built) as client:
+        for page in pages:
+            assert client.get(re.sub(r":\w+", "x", page)).status_code == 200, page
 
 
 def test_the_files_of_the_app_are_compressed_and_the_data_is_not(

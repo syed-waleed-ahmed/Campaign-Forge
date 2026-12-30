@@ -19,6 +19,7 @@ WEB_ROOT = Path(__file__).resolve().parents[1] / "web_dist"
 _PAGES = (
     "/",
     "/login",
+    "/join",
     "/campaigns/{rest:path}",
     "/audiences",
     "/audiences/{rest:path}",
