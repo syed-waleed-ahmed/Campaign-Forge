@@ -23,6 +23,7 @@ LEFT_OUT = {
     "/api/v2/sessions",
     "/api/v2/settings",
     "/api/v2/brands/drafts/{draft_id}",
+    "/api/v2/campaign-types/suggestions/{suggestion_id}",
     "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer",
     "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo",
 }

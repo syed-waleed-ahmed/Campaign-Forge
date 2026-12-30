@@ -25,6 +25,7 @@ from ..agents.schemas import BRIEF_KIND, MODELS_BY_KIND
 from ..config import AgentRoute
 from ..core.agent import AgentSpec, visible
 from ..domain.artifacts import Artifact
+from ..domain.sources import SOURCES_INPUT
 from ..exceptions import ConfigurationError
 from ..providers.profiles import FAKE
 from ..providers.router import ProviderRouter
@@ -41,13 +42,13 @@ def fingerprint(
 ) -> str:
     """A key for "this agent and this critic, with inputs that say this"."""
     payload: dict[str, Any] = {
-        "agent": _identity(spec),
+        "agent": [spec.id, spec.version, _prompt_version(spec, inputs)],
         "inputs": _contents(visible(spec, inputs)),
         "approval": step.approval,
     }
     if step.review is not None and critic is not None:
         payload["review"] = {
-            "critic": _identity(critic),
+            "critic": [critic.id, critic.version, critic.prompt_version],
             "inputs": _contents(visible(critic, inputs, within=spec)),
             "threshold": step.review.threshold,
             "max_revisions": step.review.max_revisions,
@@ -70,9 +71,29 @@ SAME_WORK_AS: Mapping[tuple[str, str], str] = {
 }
 
 
+#: Prompts that changed only in what they say about the user's sources (ADR-071), each with the
+#: version before it. Without a source the request is word for word the same, so a finished step
+#: still holds. An entry is of no use any more when its prompt gets another version.
+SAME_WITHOUT_SOURCES: Mapping[tuple[str, str], str] = {
+    ("audience_research", "4"): "3",
+    ("market_research", "4"): "3",
+    ("competitor_research", "3"): "2",
+    ("keyword_research", "3"): "2",
+    ("blog_writer", "3"): "2",
+}
+
+
+def _prompt_version(spec: AgentSpec, inputs: Mapping[str, Artifact]) -> str:
+    """The version of the prompt that these inputs give."""
+    if SOURCES_INPUT in inputs:
+        return spec.prompt_version
+    return SAME_WITHOUT_SOURCES.get((spec.id, spec.prompt_version), spec.prompt_version)
+
+
 def fingerprint_by_id(step: StepDefinition, spec: AgentSpec, inputs: Mapping[str, Artifact]) -> str:
     """The key of runs saved up to version 2.1, which are resumed with it (format 1)."""
-    prompt = SAME_WORK_AS.get((spec.id, spec.prompt_version), spec.prompt_version)
+    version = _prompt_version(spec, inputs)
+    prompt = SAME_WORK_AS.get((spec.id, version), version)
     return _hash(
         {
             "step": step.model_dump(mode="json"),
@@ -128,10 +149,6 @@ def reuse_key(
             ]
         )
     return _hash({"result": result, "settings": settings})
-
-
-def _identity(spec: AgentSpec) -> list[str]:
-    return [spec.id, spec.version, spec.prompt_version]
 
 
 def _contents(inputs: Mapping[str, Artifact]) -> dict[str, Any]:

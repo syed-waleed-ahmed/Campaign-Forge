@@ -3,18 +3,47 @@
 from __future__ import annotations
 
 import json
+import re
 
 from ...providers.base import CompletionRequest
 from .request import Responder, channels_of, evidence_ids_of, product_of, prompt_of
 from .search import OFFLINE_COMPETITOR
 
+#: A source of the user as the research reads it: its id, its name and its first line.
+_USER_SOURCE_RE = re.compile(r"^\[(ev-[0-9a-f]{12})\] \(user source\) (.+)\n(.+)$", re.MULTILINE)
+_MAX_QUOTED_SOURCES = 3
+_QUOTE_CHARS = 100
+
 
 def _cited(request: CompletionRequest, text: str) -> dict[str, object]:
-    """A finding that cites the first evidence id in the prompt, if any."""
-    ids = evidence_ids_of(request)
+    """A finding that cites the first search result in the prompt, if any."""
+    given = {found[0] for found in _USER_SOURCE_RE.findall(prompt_of(request))}
+    ids = [evidence_id for evidence_id in evidence_ids_of(request) if evidence_id not in given]
     if ids:
         return {"statement": text, "basis": "external_source", "evidence_ids": ids[:1]}
     return {"statement": text, "basis": "model_assumption"}
+
+
+def _researched(request: CompletionRequest, text: str) -> list[dict[str, object]]:
+    """What the user's sources say, or else :func:`_cited`.
+
+    A model would draw something from a source. This only repeats how it begins, which is true
+    whatever it says, and shows where the finding comes from.
+    """
+    quoted: list[dict[str, object]] = []
+    for evidence_id, name, line in _USER_SOURCE_RE.findall(prompt_of(request)):
+        title = name.partition(" - user:")[0] if " - user:" in name else name.rpartition(" - ")[0]
+        start = line.strip()
+        if len(start) > _QUOTE_CHARS:
+            start = f"{start[:_QUOTE_CHARS].rstrip()}..."
+        quoted.append(
+            {
+                "statement": f'Your source "{title}" begins: "{start}"',
+                "basis": "user_provided",
+                "evidence_ids": [evidence_id],
+            }
+        )
+    return quoted[:_MAX_QUOTED_SOURCES] or [_cited(request, text)]
 
 
 def _finding(text: str, basis: str = "model_assumption") -> dict[str, str]:
@@ -38,7 +67,7 @@ def _audience(request: CompletionRequest) -> str:
             ],
             "insights": [
                 _finding(f"The brief positions {product} for this audience.", "user_provided"),
-                _cited(request, "Buyers in this category value durability and convenience."),
+                *_researched(request, "Buyers in this category value durability and convenience."),
                 _finding("Buyers in this category respond to proof of durability."),
             ],
         }
@@ -51,7 +80,9 @@ def _market(request: CompletionRequest) -> str:
         {
             "category_summary": f"{product} competes in a crowded, quality-led category.",
             "trends": [
-                _cited(request, "Shoppers in this category value durability and convenience."),
+                *_researched(
+                    request, "Shoppers in this category value durability and convenience."
+                ),
                 _finding("Shoppers increasingly favour products that last longer."),
             ],
             "competitor_angles": [_finding("Competitors tend to lead with price promotions.")],

@@ -8,6 +8,7 @@ import {
   NAME_LIMIT,
   OPTION_LIMITS,
   REASON_LIMIT,
+  SOURCE_LIMITS,
 } from "./limits";
 
 interface Schema {
@@ -30,6 +31,7 @@ it("uses the lengths that the server enforces", () => {
   const brief = components.schemas["BriefDraft"]?.properties ?? {};
   expect(lengths("BriefDraft", BRIEF_LIMITS)).toEqual(BRIEF_LIMITS);
   expect(lengths("FactUpdate", FACT_LIMITS)).toEqual(FACT_LIMITS);
+  expect(lengths("SourceUpdate", SOURCE_LIMITS)).toEqual(SOURCE_LIMITS);
   expect(lengths("StatusRequest", { reason: REASON_LIMIT })).toEqual({ reason: REASON_LIMIT });
   expect(brief["channels"]?.maxItems).toBe(CHANNELS_LIMIT);
   expect(brief["channels"]?.items?.maxLength).toBe(CHANNEL_LIMIT);

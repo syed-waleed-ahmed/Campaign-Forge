@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
 import type { Limits } from "../api/client";
 import { TEXTS } from "../test-content";
-import { BLANK, cutAt, findProblems, lengthOf, paragraphs, readProblems, roomAt } from "./limits";
+import {
+  BLANK,
+  bytesOf,
+  cutAt,
+  findProblems,
+  lengthOf,
+  paragraphs,
+  readProblems,
+  roomAt,
+} from "./limits";
 import { type Data, put } from "./places";
 
 function textOf(kind: string): { data: Data; limits: Limits } {
@@ -38,6 +47,10 @@ it("counts the characters as the server does", () => {
   expect(cutAt("\u{1f6b2}\u{1f6b2}\u{1f6b2}", 2)).toEqual(["\u{1f6b2}\u{1f6b2}", "\u{1f6b2}"]);
   expect(cutAt("short", 5)).toEqual(["short", ""]);
   expect(cutAt("any", null)).toEqual(["any", ""]);
+});
+
+it("counts the room of a text in a request as the server does, in bytes", () => {
+  expect(["", "cold", "caf\u00e9", "\u3042", "\u{1f6b2}"].map(bytesOf)).toEqual([0, 4, 5, 3, 4]);
 });
 
 it("follows the platform of an ad, however its name is written", () => {

@@ -11,6 +11,7 @@ import pytest
 
 from campaign_forge.agents.library import LIBRARY_AGENTS, CriticAgent
 from campaign_forge.agents.schemas import BRIEF_KIND, CORE_COPY_KIND
+from campaign_forge.agents.schemas.planning import WORKFLOW_OPTIONS_KIND, WorkflowOptions
 from campaign_forge.config import AgentRoute, isolated_settings
 from campaign_forge.core import AgentOutput, AgentSpec, InputSpec
 from campaign_forge.core.agent import visible
@@ -32,11 +33,11 @@ from campaign_forge.orchestration import (
     fingerprint,
     get_template,
 )
-from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key
+from campaign_forge.orchestration.reuse import SAME_WITHOUT_SOURCES, SAME_WORK_AS, reuse_key
 from campaign_forge.providers import BUILTIN_PROFILES, FakeProvider, ModelClass, ProviderRouter
 from campaign_forge.tools import ToolBox
 
-from .agent_helpers import artifact, offline_answer, run_context
+from .agent_helpers import artifact, offline_answer, run_context, sources_of
 from .orchestration_helpers import (
     INPUT_KIND,
     TEXT_KIND,
@@ -48,6 +49,7 @@ from .orchestration_helpers import (
     topic,
     workflow,
 )
+from .prompt_digests import prompts
 from .test_library_agents import NEEDS_DATA, _inputs_for
 
 #: One value per field of the brief that can be found in a prompt.
@@ -95,8 +97,18 @@ NOT_READ: dict[str, set[str]] = {
     "critic": _FOR_THE_PLAN,
     "cro_advisor": set(MARKED),
     "option_writer": {"budget"},
+    "planner": {"tone"} | _OPTIONS - {"objective"},
 }
 BRIEF_READERS = [a for a in LIBRARY_AGENTS if any(i.name == "brief" for i in a.spec.inputs)]
+#: What each prompt of ``SAME_WITHOUT_SOURCES`` asked without a source in the version before it,
+#: as digests of ``tests/prompt_digests.py``: ``plain`` has no tool, ``search`` has a search.
+ASKED_WITHOUT_A_SOURCE: dict[str, dict[str, str]] = {
+    "audience_research": {"plain": "99dad2ba32dc5475", "search": "361089505f97ee3f"},
+    "market_research": {"plain": "94ad6e7e0b7c29f4", "search": "02fa0fa281453aa3"},
+    "competitor_research": {"plain": "822a5bc30136ec8e", "search": "35b316aeb4d23598"},
+    "keyword_research": {"plain": "37340f7f41f11a8e"},
+    "blog_writer": {"plain": "4299d709427e9dcb"},
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -147,6 +159,8 @@ def _data_for(spec: AgentSpec) -> dict[str, Artifact]:
         return {"subject": artifact(CORE_COPY_KIND, offline_answer("copywriter"))}
     if spec.id == "performance_analyst":
         return {"sources": sources_of(("ads.csv", PERFORMANCE_CSV))}
+    if spec.id == "planner":
+        return {"options": artifact(WORKFLOW_OPTIONS_KIND, WorkflowOptions())}
     return {}
 
 
@@ -269,9 +283,39 @@ def test_a_run_saved_with_the_old_fingerprint_repeats_nothing() -> None:
 def test_the_list_of_same_work_is_about_the_prompts_of_today() -> None:
     """Its reason is gone when a prompt changes again: then remove the entry."""
     registry = default_registry()
-    assert {(name, registry.spec(name).prompt_version) for name, _ in SAME_WORK_AS} == set(
-        SAME_WORK_AS
-    )
+
+    def today(name: str) -> str:
+        """The version that a run without sources gets. An old run of a campaign had none."""
+        version = registry.spec(name).prompt_version
+        return SAME_WITHOUT_SOURCES.get((name, version), version)
+
+    assert {(name, today(name)) for name, _ in SAME_WORK_AS} == set(SAME_WORK_AS)
+
+
+def test_a_prompt_that_changed_only_for_sources_holds_without_one() -> None:
+    """An entry is about the prompt of today: remove it when the prompt changes again."""
+    registry = default_registry()
+    given = {"brief": artifact(BRIEF_KIND, CAMPAIGN)}
+    with_source = {**given, "sources": sources_of(("notes", "Cold water."))}
+    for (name, version), before in SAME_WITHOUT_SOURCES.items():
+        spec = registry.spec(name)
+        assert spec.prompt_version == version, name
+        older = spec.model_copy(update={"prompt_version": before})
+        work = step("work", name)
+        assert fingerprint(work, spec, given) == fingerprint(work, older, given), name
+        assert fingerprint(work, spec, with_source) != fingerprint(work, older, with_source), name
+
+
+def test_a_prompt_that_changed_only_for_sources_asks_the_same_without_one() -> None:
+    """Its request without a source is the one of the version before, to the letter.
+
+    A digest that differs says that the prompt changed again. Its version can still be the
+    same (``--unreleased``), so nothing else notices: remove its entry from the list, and here.
+    """
+    assert set(ASKED_WITHOUT_A_SOURCE) == {name for name, _ in SAME_WITHOUT_SOURCES}
+    for name, before in ASKED_WITHOUT_A_SOURCE.items():
+        digests = json.loads(prompts()[name].as_file())["digests"]
+        assert {scenario: digests.get(scenario) for scenario in before} == before, name
 
 
 def test_an_old_run_does_repeat_what_changed() -> None:

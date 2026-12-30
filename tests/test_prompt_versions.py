@@ -24,7 +24,6 @@ WRITERS = {
     "campaign_forge/agents/legacy.py",
     "campaign_forge/core/context.py",  # the note after an answer that was cut off
     "campaign_forge/llm.py",  # passes on the prompts of the 1.x agents
-    "campaign_forge/orchestration/planner.py",
     "campaign_forge/providers/base.py",
     "campaign_forge/providers/structured.py",  # the question after a wrong answer
 }
@@ -79,6 +78,7 @@ def test_the_samples_fill_every_field(kind: str, model: type[CampaignBrief]) -> 
         (common, "JSON_ONLY", "marketing_strategist"),
         (critic, "CUT_NOTICE", "critic"),
         (evidence, "EVIDENCE_RULES", "market_research"),
+        (evidence, "SOURCE_RULES", "market_research"),
         (evidence, "ASSUMPTIONS_RULES", "market_research"),
         (untrusted, "UNTRUSTED_DATA_POLICY", "copywriter"),
     ],

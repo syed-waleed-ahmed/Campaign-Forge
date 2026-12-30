@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
+from ...domain.sources import Room
 from ...exceptions import AgentError, OutputParsingError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, CompletionResponse, StructuredResult
@@ -62,13 +63,15 @@ from .common import (
     make_spec,
     named,
     product_rule,
+    shared_sources,
     source_notes,
     with_options,
 )
 
 _SEO_PLAN = InputSpec(name="plan", kind=SEO_PLAN_KIND, required=False)
-#: Characters of the user's sources in every request for an article: they are sent each time.
-_ARTICLE_SOURCE_CHARS = 3000
+#: What every request for an article has of the user's sources: they are sent each time.
+_ARTICLE_ROOM = Room(limit=3000)
+_ARTICLE_SOURCES = OPTIONAL_SOURCES.model_copy(update={"room": _ARTICLE_ROOM})
 #: The length asked for, in words, and the length below which an answer is refused.
 _SECTION_WORDS = (150, 260)
 _MIN_SECTION_WORDS = 40
@@ -231,7 +234,7 @@ class BlogWriterAgent:
             with_options(BRIEF_WITH_TONE, *WRITING),
             OPTIONAL_KEYWORDS,
             _SEO_PLAN,
-            OPTIONAL_SOURCES,
+            _ARTICLE_SOURCES,
             OPTIONAL_BRAND,
         ),
         output_kind=ARTICLE_KIND,
@@ -240,16 +243,14 @@ class BlogWriterAgent:
         max_tokens=700,
         # An outline and up to 6 sections, each with one rewrite.
         max_calls=14,
-        prompt_version="2",
+        prompt_version="3",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:
         keyword, topic = _assignment(inputs)
         focus = f" Target keyword: {keyword!r}; use it naturally." if keyword else ""
-        material = (
-            f"Campaign brief:\n{framed_brief(inputs)}\n\n"
-            f"{framed_brand(inputs)}{framed_sources(inputs, _ARTICLE_SOURCE_CHARS)}"
-        )
+        sources, cuts = shared_sources(inputs, _ARTICLE_ROOM)
+        material = f"Campaign brief:\n{framed_brief(inputs)}\n\n{framed_brand(inputs)}{sources}"
         brief = brief_of(inputs)
         focus = f"{focus}{brand_rule(inputs)}{writing_rules(brief)}"
         refused = {BANNED_TERMS: banned_terms(inputs), **brief.given()}
@@ -267,7 +268,7 @@ class BlogWriterAgent:
             target_keyword=keyword,
             sections=sections,
         )
-        notes = (*source_notes(inputs, _ARTICLE_SOURCE_CHARS), article.digest())
+        notes = (*cuts, article.digest())
         return agent_output(self.spec, article, responses, notes=notes, language=brief.language)
 
     def _outline(

@@ -41,7 +41,7 @@ Campaign Forge turns a product brief into a marketing campaign that you can work
 
 Campaign Forge is a web app that runs on your computer or your server. The same engine also works as a CLI, an HTTP API and a Python package, and there are two [live demos](#live-demos): a preview of the web app, and a smaller Streamlit app that runs the agents.
 
-**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and, on the command line, in the API and in the Streamlit app, your own notes or files.
+**What you give it:** a brief (product, audience, goal, tone, channels; if you like also an objective, a budget, a duration, key messages, exclusions and the language of the texts), plus optionally a brand profile and your own sources, such as a customer interview, survey notes or a study.
 
 **How it works:**
 - You pick the type of campaign, or a planner picks a workflow for the brief.
@@ -68,7 +68,7 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 
 | Area | What is there |
 | --- | --- |
-| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, and a plan with its model calls to approve before anything is generated. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
+| **Campaigns** | A brief that saves itself, brands (also drafted from a website), saved audiences, your own sources as evidence for the research, and a plan with its model calls to approve before anything is generated. A model can suggest the type of campaign for a brief. A new run repeats only what is out of date. Two windows cannot overwrite each other. |
 | **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
 | **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
 | **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
@@ -233,7 +233,7 @@ Step-by-step deployment, secrets and free-plan limits: [`docs/DEPLOYMENT.md`](do
 | Group | Agents |
 | --- | --- |
 | Research | `audience_research`, `market_research`, `competitor_research` (named competitors only, cited) |
-| Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist` |
+| Strategy | `positioning`, `marketing_strategist`, `brand_strategist`, `funnel_strategist`, `growth_strategist`, `planner` |
 | Content | `copywriter`, `ad_copy`, `social_media`, `email_marketing`, `landing_page`, `product_description`, `blog_writer`, `repurposer`, `option_writer` |
 | SEO | `keyword_research`, `seo_content_planner`, `seo_optimizer` |
 | Creative | `art_director` |
@@ -430,7 +430,7 @@ CF_PROVIDER=fake campaign-forge serve                     # the same with simula
 
 Then, in the browser:
 
-1. **Create a campaign.** Fill in the brief, which saves itself, and choose a brand or a saved audience.
+1. **Create a campaign.** Fill in the brief, which saves itself, and choose a brand or a saved audience. Below the brief you can add sources: paste an interview, notes or a page, or choose a `.txt` or `.md` file. The research cites them, and the page says how much of a long one is read.
 2. **Approve the plan.** It lists the steps and the model calls. Nothing is generated before you approve it.
 3. **Work on the texts.** Edit them, ask for a change of one, or pick from several options, and compare the versions. A note marks each price, date or word such as "leak-proof" that nobody gave.
 4. **Change a fact in one place.** A new price in the fact sheet lists every text with the old one, and one click corrects them and the brief.
@@ -599,7 +599,7 @@ campaign-forge bench --dataset revision                          # live: one tex
   - Live-mode counters reset when the app restarts.
   - The app sleeps after about 12 idle hours, so the first visit after that waits for a cold start.
   - The demo's own key allows a few live runs per day for everyone; a reboot resets that count.
-- **Campaign app.** It does not use your own sources; the command line, the API and the Streamlit app do. Results come from CSV files that you import, and from Google Analytics, Buffer and Brevo if you set them up. These three were tested against stand-ins: no real property, published post or sent email has been read yet. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
+- **Campaign app.** Sources are text only, up to 10 of 20,000 characters, and a step reads 6,000 bytes of all of them together, with their titles and addresses: 6,000 characters of English, 2,000 of Japanese ([ADR-071](docs/DECISIONS.md)). It opens no address and reads no PDF. A text does not say which source it rests on; the findings on the page Strategy do. Results come from CSV files that you import, and from Google Analytics, Buffer and Brevo if you set them up. These three were tested against stand-ins: no real property, published post or sent email has been read yet. The fact sheet compares values, not meaning, and does not read numbers written as words ([measured](docs/BENCHMARKS.md#checks-by-code)).
 - **Single node.** The API runs workflows in background threads in one process; scaling out would need a shared store and queue. Postgres memory (ADR-031) and OpenTelemetry (ADR-037) are not implemented.
 - **The simulated responder is generic.** Demo-mode text says little on purpose: it exercises the contracts, not creativity.
 
@@ -608,8 +608,7 @@ campaign-forge bench --dataset revision                          # live: one tex
 Ideas, not commitments:
 - a Postgres or Supabase memory store, for multi-user deployments (ADR-031);
 - OpenTelemetry export, mapped from the existing event stream;
-- the planner as an option for a new campaign;
-- more datasets, and repeated live benchmarks when a larger free quota allows.
+- more datasets.
 
 ## Documentation
 

@@ -56,12 +56,11 @@ from campaign_forge.domain.review import (
     REVIEW_KIND,
     REVIEW_SUBJECT_INPUT,
 )
+from campaign_forge.domain.sources import SOURCES_INPUT
 from campaign_forge.evaluation.checklists import CHECKLISTS
 from campaign_forge.exceptions import AgentError
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import default_registry
-from campaign_forge.orchestration.planner import LLMPlanner
-from campaign_forge.orchestration.templates import TemplateInfo, classic_campaign
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
 from campaign_forge.providers.structured import repair_instruction
 from campaign_forge.tools import ToolBox
@@ -262,6 +261,10 @@ def _of_agent(agent: Any) -> Prompt:
     scenarios = _scenarios(spec)
     for name, inputs in scenarios.items():
         texts[name] = _render(agent, inputs, bad=False, tools=name != "plain")
+    if spec.allowed_tools and SOURCES_INPUT in scenarios["full"]:
+        # What it finds itself comes with rules of its own when the user gave no source.
+        found = {n: a for n, a in scenarios["full"].items() if n != SOURCES_INPUT}
+        texts["search"] = _render(agent, found, bad=False, tools=True)
     if "full" in scenarios:
         texts["refused"] = _render(agent, scenarios["full"], bad=True, tools=True)
     different = {n: t for n, t in texts.items() if t and t not in _before(texts, n)}
@@ -295,18 +298,6 @@ def _changes() -> Prompt:
     return Prompt(refine.PROMPT_VERSION, "src/campaign_forge/agents/library/refine.py", texts)
 
 
-def _planner() -> Prompt:
-    """The planner on a catalog of its own: a new template does not change what it is told."""
-    template = TemplateInfo("sample", "Sample", "A sample template.", classic_campaign)
-    brief = sample(BRIEF_KIND)
-    texts = {}
-    for name, given in {"full": _without_options(brief), "options": brief}.items():
-        fake = FakeProvider(_answers(first_is_bad=False))
-        LLMPlanner(_router(fake), {"sample": template}).plan(CampaignBrief(**given.data))
-        texts[name] = _text(fake)
-    return Prompt(NO_VERSION, "src/campaign_forge/orchestration/planner.py", texts)
-
-
 def _second_questions() -> Prompt:
     """What every agent adds after a wrong answer, and after one that was cut off."""
     request = CompletionRequest.from_prompts("", "")
@@ -319,7 +310,6 @@ def _second_questions() -> Prompt:
 OTHERS: dict[str, Callable[[], Prompt]] = {
     "campaign_assistant": lambda: _of_agent(CampaignAssistantAgent),
     "changes": _changes,
-    "planner": _planner,
     "second_questions": _second_questions,
 }
 

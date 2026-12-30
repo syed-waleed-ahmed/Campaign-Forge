@@ -8,15 +8,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It usually costs one call, and a second one if the first answer cannot be read. It changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
+- `evals/repeat_campaigns.py` writes the same campaigns several times with a real model and reports the median and the range of the scores, checks, calls, tokens and time. It goes on over several days within a free quota, and a changed model, prompt or program begins a new series ([evals/README.md](evals/README.md#repeating-whole-campaigns)).
+- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source, with the part of it that the research read. The page says beforehand how much of a long source is read: all sources of a campaign share 6,000 bytes of a request, with their titles and addresses, which is 6,000 characters of English and 2,000 of Japanese. After a change of a source, a new run repeats every step of today's campaign types, because each one reads the sources or is built on a step that does ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
+- The strategy in the API says in `outdated_by` what has changed since, for the findings and for the plan.
 - The page Results can get the numbers of the posts and emails that a campaign sent to Buffer and Brevo ([docs/RESULTS.md](docs/RESULTS.md#buffer-and-brevo), [ADR-075](docs/DECISIONS.md)): impressions and clicks of each post, and the clicks in each email, as totals since it went out. You see each one with its numbers, or why it has none, and then save them. What is a draft, waits or is gone never becomes a 0. It needs only the keys that you have set for sending. It was tested against servers that behave as the documents of both say. No published post and no sent email of a real account has been read yet.
 - If a file and a service have numbers for the same channel or text, the page says that they may count twice. They never replace each other.
 
 ### Changed
 
+- The model planner of `plan` and `execute auto` reads clearer instructions and the names of the workflows. It no longer proposes a workflow that needs more than a brief, such as `content-repurpose`, which could not start. It can leave out only the steps that it was offered: a proposal that names another one, such as the emails, which the workflow leaves out by itself, is refused, and the rule-based plan is used.
+- Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 bytes of a request, with their names and the first 200 characters of an address, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
+- Of a long source, the fact checker reads the part that fits the claim, and not always the first 500 characters.
 - In `/api/v2`, a source of results and its preview say what they count: `visits` or `totals`. A question to Google Analytics without days gets 400 `bad_request`, not 422. In the OpenAPI document, the preview of visits is now called `VisitsPreviewInfo`.
 
 ### Fixed
 
+- With two servers on the same data, the one that had not started a brand draft said "The server stopped before the draft was finished" while the other one was still writing it, and the page stopped waiting. It now shows the draft as running. A draft or a brand check that was resumed and then lost its server gave the word "resumed" as its problem. It now says that the server stopped.
 - A day without neighbours in the chart of the results was a dot that one could hardly see. It is larger now.
 - The tag of a text was not recognised in results if the name of the text had more than 41 characters.
 

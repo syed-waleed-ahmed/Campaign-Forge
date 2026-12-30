@@ -15,7 +15,7 @@ from typing import Any, ClassVar
 from ...core.agent import AgentCategory, AgentOutput, InputSpec
 from ...core.context import RunContext
 from ...domain.artifacts import Artifact
-from ...domain.sources import SourceBundle
+from ...domain.sources import Room, SourceBundle
 from ...exceptions import AgentError
 from ...models import CampaignBrief
 from ...providers.base import CompletionRequest, ModelClass
@@ -42,13 +42,14 @@ from .common import (
     agent_output,
     context,
     framed_brief,
-    framed_sources,
     make_spec,
-    source_notes,
+    shared_sources,
     with_options,
 )
 
 _ARTICLE = InputSpec(name="article", kind=ARTICLE_KIND, required=False)
+_KEYWORD_ROOM = Room(limit=3000)
+_KEYWORD_SOURCES = OPTIONAL_SOURCES.model_copy(update={"room": _KEYWORD_ROOM})
 
 
 class KeywordResearchAgent(StructuredAgent):
@@ -58,12 +59,12 @@ class KeywordResearchAgent(StructuredAgent):
         "Seed keywords, search intent and topic clusters. Volumes only from your CSV, never "
         "invented.",
         category=AgentCategory.SEO,
-        inputs=(with_options(BRIEF_WITHOUT_STYLE, "language"), OPTIONAL_SOURCES),
+        inputs=(with_options(BRIEF_WITHOUT_STYLE, "language"), _KEYWORD_SOURCES),
         output_kind=KEYWORDS_KIND,
         capabilities=("keyword_research", "keyword_clustering", "search_intent"),
         rubric=("on_brief", "relevance", "coverage"),
         max_tokens=900,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[KeywordPlan]] = KeywordPlan
     role = (
@@ -78,7 +79,7 @@ class KeywordResearchAgent(StructuredAgent):
     def task(self, inputs: Mapping[str, Artifact]) -> str:
         return (
             f"Campaign brief:\n{framed_brief(inputs)}\n\n"
-            f"{framed_sources(inputs, 3000)}"
+            f"{shared_sources(inputs, _KEYWORD_ROOM)[0]}"
             "Task: propose 2-5 seed keywords and 3-6 topic clusters of 3-8 related keywords "
             "each, with the search intent of each cluster (informational, commercial, "
             "transactional or navigational). Put the most important cluster first and its "
@@ -107,7 +108,7 @@ class KeywordResearchAgent(StructuredAgent):
             inputs,
             ctx,
             validation_context={"keyword_volumes": volumes, "volume_source": source},
-            notes=[*note, *source_notes(inputs, 3000)],
+            notes=[*note, *shared_sources(inputs, _KEYWORD_ROOM)[1]],
         )
 
     def notes(self, value: Any) -> tuple[str, ...]:

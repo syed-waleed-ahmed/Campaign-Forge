@@ -25,6 +25,7 @@ export class Server {
     /** The port of the Buffer and the Brevo of this test. 0: it has none. */
     readonly services = 0,
     private readonly visits: Visit[] | null = null,
+    private readonly planner: object | null = null,
   ) {
     this.url = `http://127.0.0.1:${port}`;
   }
@@ -39,6 +40,7 @@ export class Server {
         env: {
           ...process.env,
           PYTHONPATH: SOURCE,
+          E2E_PLANNER: this.planner ? JSON.stringify(this.planner) : "",
           ...(this.visits && { E2E_VISITS: JSON.stringify(this.visits) }),
         },
       },
@@ -97,6 +99,7 @@ interface Fixtures {
   webhook: string | null;
   services: boolean;
   visits: { all: Visit[] } | null;
+  planner: object | null;
   blocked: string[];
 }
 
@@ -107,6 +110,8 @@ export const test = base.extend<Fixtures>({
   services: [false, { option: true }],
   /** What the stand-in for Google Analytics has counted. Without it, no such service is set up. */
   visits: [null, { option: true }],
+  /** What the planner answers. The demo then passes for a real provider. */
+  planner: [null, { option: true }],
   /** What the Content-Security-Policy stopped. The app itself must never run into it. */
   blocked: [
     async ({ context }, provide) => {
@@ -119,9 +124,9 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-  server: async ({ webhook, services, visits }, provide) => {
+  server: async ({ webhook, services, visits, planner }, provide) => {
     const port = services ? await freePort() : 0;
-    const server = new Server(await freePort(), webhook, port, visits?.all);
+    const server = new Server(await freePort(), webhook, port, visits?.all, planner);
     try {
       await server.start();
       await provide(server);

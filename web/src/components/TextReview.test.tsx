@@ -48,6 +48,8 @@ it("says that a newer version was saved instead of approving the wrong one", asy
 it.each([
   [["brief"], "an older brief", "The brief"],
   [["brief", "brand"], "an older brief and brand", "The brief and the brand"],
+  [["sources"], "older sources", "The sources"],
+  [["brief", "sources"], "an older brief and older sources", "The brief and the sources"],
 ])("lets a text be approved again after %j changed", async (outdated_by, older, names) => {
   serve({ [LOAD]: [200, { ...APPROVED, outdated: true, outdated_by }] });
   open("content/itm-1");

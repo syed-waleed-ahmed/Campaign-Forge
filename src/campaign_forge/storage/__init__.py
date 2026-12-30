@@ -20,6 +20,7 @@ from .options import OptionStore
 from .performance import PerformanceStore
 from .reviews import ReviewStore
 from .sessions import SessionStore
+from .sources import SourceStore
 from .workflows import WorkflowStore
 
 __all__ = [
@@ -44,5 +45,6 @@ __all__ = [
     "PerformanceStore",
     "ReviewStore",
     "SessionStore",
+    "SourceStore",
     "WorkflowStore",
 ]

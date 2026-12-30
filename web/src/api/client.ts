@@ -30,11 +30,13 @@ export type Version = Schemas["VersionInfo"];
 export type NewCampaign = Pick<Campaign, "name" | "workflow" | "brief"> & {
   brand_id?: string | null;
   audience?: Campaign["audience"];
+  /** Without it, a saved campaign keeps its own. Another type starts with every step. */
+  skip_steps?: string[] | undefined;
 };
 /** What a text can be older than. */
 export type Setting = Content["outdated_by"][number];
 export type CampaignChange = { revision: number } & Partial<
-  NewCampaign & Pick<Campaign, "skip_steps" | "dates">
+  NewCampaign & Pick<Campaign, "dates">
 >;
 
 /** What a run writes: by default only what is out of date. */
@@ -62,6 +64,10 @@ export class ApiError extends Error {
 
 export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
+}
+
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
 }
 
 export function isSignedOut(error: unknown): boolean {

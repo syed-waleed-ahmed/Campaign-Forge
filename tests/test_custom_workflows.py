@@ -21,6 +21,7 @@ from campaign_forge.cli import main as cli_main
 from campaign_forge.domain import Scope
 from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.campaign_sources import SourceDraft
 from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.domain.performance import SiteRow
 from campaign_forge.exceptions import CapacityError
@@ -177,6 +178,7 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         assert platform.runs.wait(30)
         price = FactDraft(label="Price", kind=FactKind.PRICE, value="29 EUR")
         platform.facts.add(scope, campaign.id, price)
+        platform.sources.add(scope, campaign.id, SourceDraft(title="Survey", text="Cold water."))
         text = platform.campaigns.view(scope, campaign.id).content[0]
         platform.launch.approve(scope, campaign.id, text.item.id, version=text.newest)
         platform.facts.accept(scope, campaign.id, text.item.id, "29 EUR")

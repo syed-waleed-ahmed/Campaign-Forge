@@ -19,3 +19,4 @@ export const OPTION_LIMITS = {
 } as const;
 export const FACT_LIMITS = { label: 120, value: 500, source: 500 } as const;
 export const REASON_LIMIT = 500;
+export const SOURCE_LIMITS = { title: 200, text: 20_000, url: 2000 } as const;

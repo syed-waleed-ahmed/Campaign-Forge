@@ -41,7 +41,7 @@ The library registers its agents in `campaign_forge/agents/library/__init__.py`.
 
 ### Research
 
-These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
+These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources: all of them together have 6,000 bytes of a request, with their titles and the first 200 characters of an address, and a note of the step says what was cut (ADR-071). Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
 
 | Agent | Output | What it does |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the
 | `positioning` | `strategy.positioning@1` | Positioning statement, value propositions, messaging pillars, a ladder from feature to benefit, proof points needed |
 | `marketing_strategist` | `strategy.plan@1` | Objectives, KPIs, channel mix and phases. Code turns the proposed weights into effort shares that add up to 100%. |
 | `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. It works from a brief, or from the text of the brand's website. Saved to memory with `memory brand save --run`. |
+| `planner` | `plan.workflow@1` | One workflow for a brief, the optional steps that it does not need, and the reason. Code accepts only a workflow and steps that the model was offered. A step with a condition is not among them: the workflow leaves it out by itself. It answers for the button "Suggest a type", `plan` and `execute auto`; no template has it as a step (ADR-072). |
 | `funnel_strategist` | `strategy.funnel@1` | Funnel stages with content, conversion points and metrics, and lead-magnet ideas |
 | `growth_strategist` | `strategy.growth@1` | A backlog of growth experiments. Code computes the ICE scores and the ranking. |
 
@@ -104,7 +105,7 @@ The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`).
 | Agent | Output | What it does |
 | --- | --- | --- |
 | `critic` | `quality.review@1` | Reads the deliverable, up to 6,000 characters; a note says when it was cut. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
-| `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
+| `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported. Of a long source it reads the part that fits the claim. |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
 
@@ -127,7 +128,7 @@ See ADR-026 and ADR-027 for the reasons.
 - **One bad item does not lose the others.** If a repair does not correct an ad, a post or a repurposed piece that is over a hard limit or uses a banned term, the ones that fit are kept and the rest are listed with the reason (ADR-039).
 - **Brand profile.** Every content template accepts a brand and hands it to every agent that writes or draws. The writers use its voice, their contracts reject its banned terms, the art director follows its visual style, and the critic judges against it.
 
-The planner, scheduler and state machine are parts of the engine, not agents ([ARCHITECTURE.md](ARCHITECTURE.md)).
+The rule-based planner, the scheduler and the state machine are parts of the engine, not agents ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Built-in workflow templates
 
@@ -167,4 +168,4 @@ The brief this project started from named more agents than the library has. Name
 | A/BTestingAgent | `experiment_designer` |
 | ConversionOptimizationAgent | `cro_advisor` |
 | ContentQualityAgent, CreativeReviewAgent, Reviewer Agent | `critic` |
-| Planner Agent | The engine's planner, not an agent of the library |
+| Planner Agent | `planner` |

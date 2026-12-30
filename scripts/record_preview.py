@@ -46,13 +46,26 @@ PREVIEW = ROOT / "web" / "preview"
 API = "/api/v2"
 KEY = "preview-recording-key"
 
+#: Made up for the preview, and its title says so.
+SOURCE = {
+    "title": "Sample interview with a customer",
+    "text": (
+        "I go by train, 50 minutes each way. I used to buy a plastic bottle at the station every "
+        "morning, and half of it was warm before lunch. Now I fill mine at the tap in the office. "
+        "It has to stand up to a day in a full backpack."
+    ),
+    "dated": "2026-10-20",
+}
+
 #: Not in the preview: they are about a server and who is signed in, what a model makes of a
-#: website, or what Buffer and Brevo answer. The preview is connected to neither of them.
+#: website or a brief, or what Buffer and Brevo answer. The preview is connected to neither of
+#: them.
 LEFT_OUT = {
     "/session",
     "/sessions",
     "/settings",
     "/brands/drafts/{draft_id}",
+    "/campaign-types/suggestions/{suggestion_id}",
     "/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer",
     "/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo",
 }
@@ -210,6 +223,8 @@ class Recorder:
         at(1, 9, 20)
         for label, kind, value, source in FACTS:
             self.ask("POST", f"{base}/facts", label=label, kind=kind, value=value, source=source)
+        at(1, 9, 30)
+        self.ask("POST", f"{base}/sources", **SOURCE)
         at(1, 9, 40)
         self._change(base, dates={"start": "2026-12-07", "end": "2027-01-17"})
         self._generate(base)

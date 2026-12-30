@@ -22,6 +22,7 @@ from ..domain.assistant import (
     StoredProposal,
     TurnState,
 )
+from ..domain.campaign import Setting
 from ..domain.performance import (
     MEASURES,
     METRICS,
@@ -223,7 +224,7 @@ def _overview(
         if published(content.item):
             facts.append("approved" if content.approval else "not approved")
         if content.outdated:
-            facts.append(f"written from an older {' and '.join(content.outdated_by)}")
+            facts.append(f"written from {_older(content.outdated_by)}")
         if notes := len(content.notes()):
             facts.append(f"{notes} notes to check")
         if f"{TEXT_LABEL}{content.item.name}" not in shown:
@@ -233,6 +234,13 @@ def _overview(
     if missing := [d.name for d in deliverables if d.name not in there]:
         lines.append(f"Can be written, not there yet: {', '.join(missing)}")
     return "\n".join(lines)
+
+
+def _older(settings: Sequence[Setting]) -> str:
+    """``an older brief and brand``. The sources are more than one."""
+    one = " and ".join(setting for setting in settings if setting != "sources")
+    parts = [f"an older {one}"] if one else []
+    return " and ".join([*parts, "older sources"] if "sources" in settings else parts)
 
 
 def _facts(question: str, lines: Sequence[FactLine]) -> str:
