@@ -15,7 +15,11 @@ from campaign_forge.core import AgentRegistry, InputSpec
 from campaign_forge.domain import Basis
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import Campaign, VersionOrigin, changed_settings
-from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS, SourceDraft
+from campaign_forge.domain.campaign_sources import (
+    MAX_SOURCE_URL_CHARS,
+    MAX_TITLE_CHARS,
+    SourceDraft,
+)
 from campaign_forge.domain.sources import (
     MAX_ORIGIN_CHARS,
     MAX_SOURCE_CHARS,
@@ -30,6 +34,7 @@ from campaign_forge.domain.sources import (
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
     CapacityError,
+    ConfigurationError,
     ConflictError,
     InvalidAddressError,
     NotFoundError,
@@ -173,10 +178,35 @@ def test_a_key_in_a_source_is_not_stored(tmp_path: Path) -> None:
     with contextlib.closing(Database(tmp_path / "a.db", secrets=[key, "k-0123456"])) as database:
         campaign = CampaignStore(database).create(ME, name="A", workflow="ad-pack", brief=BRIEF)
         store = SourceStore(database)
-        full = f"k-0123456 {'x' * (MAX_SOURCE_CHARS - 10)}"  # the mark is longer than the key
-        source = store.add(ME, campaign.id, SourceDraft(title=f"The {key}", text=full))
-        assert key not in source.title and "k-0123456" not in source.text
+        rest = "x" * (MAX_SOURCE_CHARS - 11)  # the mark is longer than the key
+        draft = SourceDraft(title=f"The {key}", text=f"k-0123456 {rest}")
+        source = store.add(ME, campaign.id, draft)
+        assert (source.title, source.text) == ("The [REDACTED]", f"[REDACTED] {rest}")
         assert len(source.text) == MAX_SOURCE_CHARS
+
+
+def test_a_source_that_a_removed_key_makes_too_long_is_refused(tmp_path: Path) -> None:
+    """The mark can be longer than the key was. Nothing is cut for it: as with a brief, the
+    person is told, and what is stored is never over a limit."""
+    with contextlib.closing(Database(tmp_path / "a.db", secrets=["k-0123456"])) as database:
+        campaign = CampaignStore(database).create(ME, name="A", workflow="ad-pack", brief=BRIEF)
+        store = SourceStore(database)
+        long = {
+            "title": f"k-0123456 {'t' * (MAX_TITLE_CHARS - 10)}",
+            "text": f"k-0123456 {'x' * (MAX_SOURCE_CHARS - 10)}",
+            "url": f"https://example.org/k-0123456/{'u' * (MAX_SOURCE_URL_CHARS - 30)}",
+        }
+        for field, value in long.items():
+            draft = SourceDraft.model_validate({**NOTES.model_dump(), field: value})
+            with pytest.raises(ConfigurationError, match="too long"):
+                store.add(ME, campaign.id, draft)
+        assert store.all(ME, campaign.id) == []
+        saved = store.add(ME, campaign.id, NOTES)
+        longer = NOTES.model_copy(update={"text": long["text"]})
+        with pytest.raises(ConfigurationError, match="too long"):
+            store.update(ME, campaign.id, saved.id, longer, revision=1)
+        assert store.all(ME, campaign.id) == [saved]
+        assert CampaignStore(database).get(ME, campaign.id).revision == 2
 
 
 # --------------------------------------------------------------------------- #

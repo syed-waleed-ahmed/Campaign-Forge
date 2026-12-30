@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,7 +16,19 @@ from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS
 from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES
 from campaign_forge.services import Platform
 
-from .test_api_v2 import BRIEF, SOURCE, A, B, _create, _error, client, platform
+from .test_api_v2 import (
+    ALPHA,
+    BRIEF,
+    SOURCE,
+    A,
+    B,
+    _client,
+    _create,
+    _error,
+    _settings,
+    client,
+    platform,
+)
 
 __all__ = ["client", "platform"]
 
@@ -92,6 +105,25 @@ def test_what_is_too_long_is_refused_and_not_cut(client: TestClient, url: str) -
     for _ in range(MAX_SOURCES):
         _sent(client, "POST", f"{url}/sources", json=SOURCE)
     _error(client.post(f"{url}/sources", json=SOURCE, headers=A), 503, "at_capacity")
+
+
+def test_a_key_that_makes_a_source_too_long_is_no_reason_to_cut_it(tmp_path: Path) -> None:
+    """A key of the server in a source is replaced by a mark, which can be longer than the key."""
+    short = "k-0123456"
+    built = Platform(_settings(tmp_path, api_keys=f"{ALPHA},{short}"))
+    try:
+        with _client(built) as client:
+            campaign = _create(client, workflow="full-campaign", brief=BRIEF)
+            url = f"/api/v2/campaigns/{campaign['id']}/sources"
+            text = f"{short} {'x' * (MAX_SOURCE_CHARS - 10)}"
+            answer = client.post(url, json={**SOURCE, "text": text}, headers=A)
+            message = _error(answer, 400, "bad_request")["message"]
+            assert "too long" in message and short not in answer.text
+            assert _sent(client, "GET", url)["sources"] == []
+            (source,) = _sent(client, "POST", url, json={**SOURCE, "text": text[:-1]})["sources"]
+            assert source["text"] == f"[REDACTED] {'x' * (MAX_SOURCE_CHARS - 11)}"
+    finally:
+        built.close()
 
 
 def test_a_source_is_only_for_its_owner(client: TestClient, url: str) -> None:

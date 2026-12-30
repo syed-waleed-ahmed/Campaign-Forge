@@ -10,11 +10,13 @@ from __future__ import annotations
 import sqlite3
 import uuid
 
+from pydantic import ValidationError
+
 from ..domain.activity import ActivityEntry, ActivityKind
 from ..domain.campaign_sources import CampaignSource, SourceDraft, digest_of
 from ..domain.scope import Scope
-from ..domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES
-from ..exceptions import CapacityError, ConflictError, NotFoundError
+from ..domain.sources import MAX_SOURCES
+from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
 from .activity import log
 from .database import Database, now
 from .scoped import check_campaign, owner
@@ -34,6 +36,7 @@ class SourceStore:
         """
         Raises:
             CapacityError: if the campaign has as many sources as a run can read.
+            ConfigurationError: if a field has a key in it and is too long without it.
         """
         source_id, moment = _new_id(), now()
         with self._database.write() as conn:
@@ -61,6 +64,7 @@ class SourceStore:
 
         Raises:
             ConflictError: if ``revision`` is not the current one.
+            ConfigurationError: if a field has a key in it and is too long without it.
         """
         with self._database.write(deletes=True) as conn:
             old = _source(conn, scope, campaign_id, source_id)
@@ -93,13 +97,20 @@ class SourceStore:
 
     def _values(self, draft: SourceDraft) -> tuple[str, str, str, str | None]:
         """What is stored of a draft. In the place of a key it has "[REDACTED]", which can be
-        longer than the key was."""
-        return (
-            self._database.clean(draft.title),
-            self._database.clean(draft.text)[:MAX_SOURCE_CHARS],
-            self._database.clean(draft.url),
-            draft.dated.isoformat() if draft.dated else None,
-        )
+        longer than the key was. Nothing is cut for it.
+
+        Raises:
+            ConfigurationError: if a field is over its limit with that mark.
+        """
+        clean = self._database.clean(draft.model_dump(mode="json"))
+        try:
+            stored = SourceDraft.model_validate(clean)
+        except ValidationError:
+            raise ConfigurationError(
+                "A field with a key or password in it is too long. Remove the key."
+            ) from None
+        dated = stored.dated.isoformat() if stored.dated else None
+        return stored.title, stored.text, stored.url, dated
 
     def _changed(
         self,
