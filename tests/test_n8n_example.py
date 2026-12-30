@@ -20,7 +20,10 @@ PLACEHOLDER = "whsec_PUT_YOUR_SECRET_HERE"
 KEY = b"a key of thirty-two bytes, not less"
 SECRET = "whsec_" + base64.b64encode(KEY).decode()
 BODY = json.dumps(
-    {"type": "text.approved", "data": {"title": "Grüße aus Köln, perché no? 日本語 🚲"}},
+    {
+        "type": "text.approved",
+        "data": {"title": "Gr\xfc\xdfe aus K\xf6ln, perch\xe9 no? \u65e5\u672c\u8a9e \U0001f6b2"},
+    },
     ensure_ascii=False,
 ).encode()
 
@@ -121,7 +124,7 @@ def test_the_check_takes_what_the_server_signs() -> None:
 
 
 def test_the_check_refuses_everything_else() -> None:
-    other = BODY.replace("ü".encode(), b"u")
+    other = BODY.replace("\xfc".encode(), b"u")
     answers = _run(
         [
             (_headers(), other),
