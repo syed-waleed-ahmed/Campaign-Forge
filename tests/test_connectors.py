@@ -687,10 +687,22 @@ def test_a_server_that_stops_in_the_middle_of_a_request(world: World, fake: Fake
     assert fake.emails == []
 
 
+@pytest.mark.parametrize(
+    ("look", "logged"),
+    [
+        (1, "its result (failed) was not noted"),  # before Buffer is asked for its channels
+        (2, "was not sent: its turn was over"),  # the last look, right before the request
+    ],
+)
 def test_an_attempt_that_lost_its_turn_sends_nothing(
-    world: World, fake: FakeServices, monkeypatch: pytest.MonkeyPatch, caplog: Any
+    world: World,
+    fake: FakeServices,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: Any,
+    look: int,
+    logged: str,
 ) -> None:
-    """The campaign is deleted after the last look at it, right before the request."""
+    """The campaign is deleted in the middle of an attempt, after one of its two looks at it."""
     world.post()
     entry = PublishingService.entry
     looks: list[object] = []
@@ -698,13 +710,14 @@ def test_an_attempt_that_lost_its_turn_sends_nothing(
     def and_delete(self: PublishingService, *args: Any) -> Any:
         found = entry(self, *args)
         looks.append(found)
-        if len(looks) == 2:  # before Buffer is asked, and again before the post leaves
+        if len(looks) == look:
             world.platform.manager.delete(ME, world.campaign)
         return found
 
     monkeypatch.setattr(PublishingService, "entry", and_delete)
     assert world.service.send_next()
-    assert fake.posts == [] and "was not sent: its turn was over" in caplog.text
+    assert fake.posts == [] and logged in caplog.text
+    assert "delivered" not in caplog.text
 
 
 def test_a_result_that_comes_too_late_changes_nothing(world: World, fake: FakeServices) -> None:
