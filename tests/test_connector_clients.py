@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from campaign_forge.exceptions import ConfigurationError, ServiceError
-from campaign_forge.tools import outgoing
+from campaign_forge.tools import buffer, outgoing
 from campaign_forge.tools.brevo import BREVO, BrevoClient, NewEmail
 from campaign_forge.tools.buffer import (
     BUFFER,
@@ -24,9 +24,11 @@ from campaign_forge.tools.outgoing import InDoubtError, NotSentError, RefusedErr
 from tests.fake_services import (
     BREVO_KEY,
     BUFFER_KEY,
+    MAY_ASK,
     NEW_ADDRESS,
     FakeServices,
     Trouble,
+    asked_for,
     fake_services,
     refused,
 )
@@ -92,8 +94,12 @@ def test_some_networks_need_a_kind_and_some_channels_a_person(fake: FakeServices
 
 def test_a_post_with_its_numbers(fake: FakeServices) -> None:
     _post(fake)
-    post = fake.buffer().post("post-1")
-    assert (post.status, post.sent_at, post.metrics) == ("draft", None, None)
+    _post(fake, due_at=SOON)
+    # Buffer gives a post that is not out every number as 0. Nobody counted that.
+    assert {number["value"] for post in fake.posts for number in post["metrics"]} == {0}
+    for name, status in (("post-1", "draft"), ("post-2", "scheduled")):
+        post = fake.buffer().post(name)
+        assert (post.status, post.sent_at, post.metrics) == (status, None, None)
     fake.posts[0] |= {
         "status": "sent",
         "sentAt": "2026-12-30T08:00:00.000Z",
@@ -113,6 +119,26 @@ def test_a_post_with_its_numbers(fake: FakeServices) -> None:
     ]
     with pytest.raises(RefusedError, match="Buffer says: Post not found"):
         fake.buffer().post("post-9")
+
+
+def test_the_fake_judges_a_document_by_what_it_asks_for() -> None:
+    """Not by the name that the client gave it, which could say anything."""
+    documents = (buffer._ORGANIZATIONS, buffer._CHANNELS, buffer._POST, buffer._CREATE_POST)
+    asked = [asked_for(document) for document in documents]
+    assert asked == ["account", "channels", "post", "mutation createPost"]
+    assert all(MAY_ASK.fullmatch(fields) for fields in asked)
+    for document, fields in (
+        ("mutation CreatePost { deletePost(input: {id: 1}) { id } }", "mutation deletePost"),
+        ("mutation Post($i: I!) { publishPostNow(input: $i) { id } }", "mutation publishPostNow"),
+        ("query Post { post(input: {id: 1}) { id } channels { id } }", "post channels"),
+        ("query Post { mine: post(input: {id: 1}) { id } }", "mine post"),
+        ("{ account { id } }", "nothing that can be read"),
+    ):
+        assert asked_for(document) == fields and not MAY_ASK.fullmatch(fields)
+    # Such a request is refused, and the test around it does not end well.
+    with pytest.raises(AssertionError), fake_services() as fake, pytest.raises(ServiceError):
+        fake.buffer()._ask("deletePost", "mutation CreatePost { deletePost { id } }")
+    assert fake.asked == ["mutation deletePost"] and fake.posts == []
 
 
 def test_an_email_is_always_a_draft(fake: FakeServices) -> None:

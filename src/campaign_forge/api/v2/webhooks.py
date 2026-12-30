@@ -59,7 +59,7 @@ class DeliveryList(BaseModel):
 
 
 def delivery_info(delivery: Delivery) -> DeliveryInfo:
-    fields = delivery.model_dump(exclude={"item_id", "queued_at", "target"})
+    fields = delivery.model_dump(exclude={"item_id", "queued_at", "target", "digest"})
     return DeliveryInfo(content_id=delivery.item_id, **fields)
 
 

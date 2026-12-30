@@ -373,6 +373,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             # What was made there.
             "ALTER TABLE webhook_deliveries ADD COLUMN remote_id TEXT",
             "ALTER TABLE webhook_deliveries ADD COLUMN remote_url TEXT",
+            # What stands for the words of the post or the email as they were sent off.
+            "ALTER TABLE webhook_deliveries ADD COLUMN digest TEXT",
         ),
     ),
 )

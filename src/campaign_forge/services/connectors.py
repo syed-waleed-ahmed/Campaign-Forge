@@ -4,11 +4,13 @@ A person sends every single one, and sees before what will go. Both arrive as dr
 can also be planned for its day. Neither is published or sent from here.
 
 Buffer and Brevo cannot tell a repeat, so nothing is sent twice by itself: see
-:mod:`.deliveries`. The approval is read again right before a request leaves.
+:mod:`.deliveries`. The approval is read again right before a request leaves, and the words
+have to be the ones that the person sent off.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
 from collections.abc import Callable
@@ -70,6 +72,13 @@ _LIMITS = {
 _X_LINK_CHARS = 23
 #: What Facebook and Instagram treat as another kind of post, which a person sets in Buffer.
 _OTHER_KINDS = ("reel", "story", "stories")
+#: What Buffer calls a post that goes out without a person.
+_GOES_OUT = frozenset({"scheduled", "sending", "sent"})
+#: The link of a campaign is not a part of what is approved, and it can change at any time.
+_CHANGED = (
+    "Not sent: its words or its link are no longer the ones that were sent off. Open it and "
+    "send it again."
+)
 
 logger = logging.getLogger(__name__)
 
@@ -319,6 +328,7 @@ class ConnectorService:
                 target_name=choice.name,
                 mode=DeliveryMode.SCHEDULED if due_at else DeliveryMode.DRAFT,
                 due_at=due_at,
+                digest=_digest(post_text(entry)),
             ),
             after,
         )
@@ -339,7 +349,7 @@ class ConnectorService:
         Raises:
             ConflictError, NotFoundError, ServiceError: as in :meth:`send_post`.
         """
-        text, _ = self._approved(Destination.BREVO, scope, campaign_id, item_id, version, part)
+        text, entry = self._approved(Destination.BREVO, scope, campaign_id, item_id, version, part)
         assert self._senders is not None  # _approved
         for sender in self._ask(self._senders):
             if sender.id == sender_id and sender.active:
@@ -351,7 +361,11 @@ class ConnectorService:
             scope,
             text,
             Handover(
-                destination=Destination.BREVO, part=part, target=str(sender.id), target_name=name
+                destination=Destination.BREVO,
+                part=part,
+                target=str(sender.id),
+                target_name=name,
+                digest=_email_digest(_new_email(text, entry, sender.id)),
             ),
             after,
         )
@@ -382,15 +396,10 @@ class ConnectorService:
         return bool(self._destinations) and self._queue.send_next()
 
     def _attempt(self, scope: Scope, delivery: Delivery, now: datetime, depart: Depart) -> Attempt:
-        text = approved_now(self._find_approved, scope, delivery)
-        if isinstance(text, Attempt):
-            return text
-        assert delivery.part is not None  # the webhook alone takes whole texts
         try:
-            entry = self._publishing.entry(scope, text.campaign, text.content, delivery.part)
             if delivery.destination is Destination.BUFFER:
-                return self._make_post(delivery, text, entry, depart)
-            return self._make_email(delivery, text, entry, depart)
+                return self._make_post(scope, delivery, depart)
+            return self._make_email(scope, delivery, depart)
         except NotFoundError:
             return Attempt(DeliveryStatus.FAILED, "The text does not exist any more.")
         except NotSentError as exc:
@@ -402,24 +411,53 @@ class ConnectorService:
         except ServiceError as exc:
             return _failed(DeliveryStatus.FAILED, exc)
 
-    def _make_post(
-        self, delivery: Delivery, text: ApprovedText, entry: Entry, depart: Depart
-    ) -> Attempt:
+    def _text_now(self, scope: Scope, delivery: Delivery) -> tuple[ApprovedText, Entry] | Attempt:
+        """The text of a delivery and its place in the calendar, if it may go out at this
+        moment. If not, how the attempt ends."""
+        text = approved_now(self._find_approved, scope, delivery)
+        if isinstance(text, Attempt):
+            return text
+        assert delivery.part is not None  # the webhook alone takes whole texts
+        return text, self._publishing.entry(scope, text.campaign, text.content, delivery.part)
+
+    def _make_post(self, scope: Scope, delivery: Delivery, depart: Depart) -> Attempt:
         assert self._buffer is not None  # its destination is connected
+        found = self._text_now(scope, delivery)
+        if isinstance(found, Attempt):
+            return found  # Buffer is not even asked
         try:
             channel = self._channel(delivery.target)
         except InDoubtError as exc:  # a question makes nothing, so it may be asked again
             return _failed(DeliveryStatus.WAITING, exc)
         if channel is None:
             return Attempt(DeliveryStatus.FAILED, "Buffer does not have this channel any more.")
+        # Buffer may have taken its time with that answer. From here to the request only this
+        # server is read, so the approval is the one of this moment.
+        found = self._text_now(scope, delivery)
+        if isinstance(found, Attempt):
+            return found
+        text, entry = found
         choice = self._choice(text, entry, channel, [])
         problem = choice.problem
         if delivery.due_at is not None:
             problem = problem or self._not_then(choice, entry, delivery.due_at)
         if problem:
             return Attempt(DeliveryStatus.FAILED, f"Not sent: {problem}")
+        words = post_text(entry)
+        if delivery.digest != _digest(words):
+            return Attempt(DeliveryStatus.FAILED, _CHANGED)
         depart()
-        made = self._buffer.create_post(NewPost(channel, post_text(entry), delivery.due_at))
+        made = self._buffer.create_post(NewPost(channel, words, delivery.due_at))
+        if delivery.due_at is None and made.status in _GOES_OUT:
+            # It was to be a draft. Whatever Buffer made of it, a person has to see it now.
+            return Attempt(
+                DeliveryStatus.UNKNOWN,
+                f"Buffer made this post, but calls it {made.status} and not a draft. "
+                "Look in Buffer now.",
+                http_status=200,
+                remote_id=made.id,
+                remote_url=made.external_link,
+            )
         return Attempt(
             DeliveryStatus.DELIVERED,
             http_status=200,
@@ -427,22 +465,17 @@ class ConnectorService:
             remote_url=made.external_link,
         )
 
-    def _make_email(
-        self, delivery: Delivery, text: ApprovedText, entry: Entry, depart: Depart
-    ) -> Attempt:
+    def _make_email(self, scope: Scope, delivery: Delivery, depart: Depart) -> Attempt:
         assert self._brevo is not None  # its destination is connected
-        email = email_of(entry)
+        found = self._text_now(scope, delivery)
+        if isinstance(found, Attempt):
+            return found
+        text, entry = found
+        email = _new_email(text, entry, int(delivery.target))
+        if delivery.digest != _email_digest(email):
+            return Attempt(DeliveryStatus.FAILED, _CHANGED)
         depart()
-        made = self._brevo.create_draft(
-            NewEmail(
-                # A person finds it by its name, and the tag is the one in its link.
-                name=f"{text.campaign.name}: {email.subject} ({entry.tag})",
-                subject=email.subject,
-                preview_text=email.preview_text,
-                html=email_html(email, entry.link, entry.content.version, with_preview=False),
-                sender_id=int(delivery.target),
-            )
-        )
+        made = self._brevo.create_draft(email)
         return Attempt(DeliveryStatus.DELIVERED, http_status=201, remote_id=str(made))
 
     # ------------------------------------------------------------------ #
@@ -556,6 +589,28 @@ def _midnight(day: date) -> datetime:
 
 def _failed(status: DeliveryStatus, exc: ServiceError, pause: timedelta = timedelta()) -> Attempt:
     return Attempt(status, exc.message, exc.said, exc.http_status, pause)
+
+
+def _digest(*words: str) -> str:
+    """What stands for the words of a post or an email as they go out."""
+    return hashlib.sha256("\x1f".join(words).encode()).hexdigest()
+
+
+def _new_email(text: ApprovedText, entry: Entry, sender_id: int) -> NewEmail:
+    """The email of an entry as Brevo gets it."""
+    email = email_of(entry)
+    return NewEmail(
+        # A person finds it by its name, and the tag is the one in its link.
+        name=f"{text.campaign.name}: {email.subject} ({entry.tag})",
+        subject=email.subject,
+        preview_text=email.preview_text,
+        html=email_html(email, entry.link, entry.content.version, with_preview=False),
+        sender_id=sender_id,
+    )
+
+
+def _email_digest(email: NewEmail) -> str:
+    return _digest(email.name, email.subject, email.preview_text, email.html)
 
 
 def _length(entry: Entry, service: str) -> int:

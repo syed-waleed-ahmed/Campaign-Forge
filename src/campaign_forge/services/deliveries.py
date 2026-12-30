@@ -30,7 +30,9 @@ RETRY_AFTER = (
 )
 #: What waited longer, because no server ran, is not sent: by then nobody expects it.
 MAX_WAIT = timedelta(hours=24)
-#: Longer than any attempt takes. A delivery whose server died meanwhile is due after that.
+#: Longer than an attempt usually takes. A delivery whose server died meanwhile is due after
+#: that. An attempt that takes longer has lost its turn to the next one: it may neither send
+#: what must not be repeated nor note its result.
 _CLAIM = timedelta(minutes=2)
 #: How often the sender looks for deliveries that another process has added.
 _POLL_S = 30.0
@@ -174,9 +176,9 @@ class DeliveryQueue:
             again = self._next_attempt(delivery, attempt.pause)
             if again is None:
                 status = DeliveryStatus.FAILED
-        self._store.finish(
+        noted = self._store.finish(
             scope,
-            delivery.id,
+            delivery,
             status,
             http_status=attempt.http_status,
             error=" ".join(filter(None, (attempt.error, attempt.said))),
@@ -184,6 +186,15 @@ class DeliveryQueue:
             remote_id=attempt.remote_id,
             remote_url=attempt.remote_url,
         )
+        if not noted:
+            logger.warning(
+                "Delivery %s, attempt %d: its result (%s) was not noted. Its text is gone, or "
+                "its turn was over and another attempt has begun.",
+                delivery.id,
+                delivery.attempts,
+                status.value,
+            )
+            return
         logger.info(
             "Delivery %s to the %s, attempt %d: %s. %s",
             delivery.id,

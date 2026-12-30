@@ -618,7 +618,7 @@ def test_the_log_is_read_in_pages_and_has_an_end(
 
         def finish(n: int) -> None:
             store.finish(
-                ME, added[n - 1].id, FAILED, http_status=None, error="x", next_attempt_at=None
+                ME, added[n - 1], FAILED, http_status=None, error="x", next_attempt_at=None
             )
 
         added = [add(n) for n in range(1, 5)]
@@ -636,8 +636,9 @@ def test_the_log_is_read_in_pages_and_has_an_end(
         with pytest.raises(NotFoundError):
             store.page(OTHER, limit=9, before=first[-1].id)
         # Neither another user nor a late answer changes a delivery.
-        store.finish(OTHER, added[3].id, FAILED, http_status=1, error="", next_attempt_at=None)
-        store.finish(ME, added[2].id, DELIVERED, http_status=2, error="", next_attempt_at=None)
+        late = {"error": "", "next_attempt_at": None}
+        assert not store.finish(OTHER, added[3], FAILED, http_status=1, **late)
+        assert not store.finish(ME, added[2], DELIVERED, http_status=2, **late)
         assert store.get(ME, added[3].id).status is WAITING
         assert store.get(ME, added[2].id).status is FAILED
 

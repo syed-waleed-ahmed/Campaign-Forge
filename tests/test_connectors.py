@@ -249,10 +249,10 @@ def test_channels_and_senders_are_asked_for_once_in_two_minutes(
         world.choices()
         world.service.email_offer(ME, world.campaign, world.email, 1, 1)
     world.post()
-    assert fake.asked == ["Organizations", "Channels", "GET /senders"]
+    assert fake.asked == ["account", "channels", "GET /senders"]
     world.now += timedelta(minutes=2)
     world.choices()
-    assert fake.asked[3:] == ["Organizations", "Channels"]
+    assert fake.asked[3:] == ["account", "channels"]
 
 
 def test_the_offer_of_an_email(tmp_path: Path, fake: FakeServices) -> None:
@@ -387,6 +387,81 @@ def test_only_what_a_person_approved_is_sent(world: World, fake: FakeServices) -
     world.platform.campaigns.update(ME, world.campaign, revision=revision, brief=brief)
     assert "no longer approved" in world.sent().error
     assert fake.posts == []
+
+
+def test_an_approval_that_goes_while_buffer_answers_stops_the_post(
+    world: World, fake: FakeServices
+) -> None:
+    world.post()
+    world.now += timedelta(minutes=2)  # so the sender asks Buffer for its channels again
+
+    def withdraw(operation: str) -> None:
+        if operation == "channels":
+            fake.before = None
+            world.platform.launch.withdraw(ME, world.campaign, world.social, version=1)
+
+    fake.before = withdraw
+    failed = world.sent()
+    assert fake.before is None  # Buffer was asked, and the approval went meanwhile
+    assert failed.status is FAILED and "no longer approved" in failed.error
+    assert fake.posts == []
+
+
+def test_what_changed_after_it_was_sent_off_does_not_leave(
+    world: World, fake: FakeServices
+) -> None:
+    """The link of a campaign is not a part of what is approved, and it can change."""
+    world.post(due_at=world.at(1))
+    world.mail()
+    world.platform.results.set_landing_url(ME, world.campaign, f"{LANDING}-2")
+    assert world.service.send_next() and world.service.send_next()
+    assert fake.posts == [] and fake.emails == []
+    for delivery in world.store.page(ME, limit=2):
+        assert delivery.status is FAILED
+        assert delivery.error.startswith("Not sent: its words or its link are no longer")
+    # The person opens them again, sees the other link, and sends them.
+    world.now += timedelta(seconds=1)
+    world.post(due_at=world.at(1))
+    world.mail()
+    assert world.service.send_next() and world.service.send_next()
+    assert "/bottle-2?" in fake.posts[0]["asked"]["text"]
+    assert "/bottle-2?" in fake.emails[0]["asked"]["htmlContent"]
+
+
+@pytest.mark.parametrize("what", ["post", "mail"])
+def test_the_departure_is_noted_before_the_request_arrives(
+    world: World, fake: FakeServices, what: str
+) -> None:
+    """Else a server that stops in the middle of it would send it a second time."""
+    getattr(world, what)()
+    seen: list[tuple[str, int]] = []
+
+    def look(operation: str) -> None:
+        if operation in ("mutation createPost", "POST /emailCampaigns"):
+            with world.platform._database.read() as conn:
+                rows = conn.execute("SELECT status, sending FROM webhook_deliveries")
+                seen.extend((row[0], row[1]) for row in rows)
+
+    fake.before = look
+    assert world.sent().status is DELIVERED
+    assert seen == [("waiting", 1)]
+
+
+def test_a_draft_that_buffer_does_not_keep_as_one_is_shown(
+    world: World, fake: FakeServices
+) -> None:
+    """A real account kept it as a draft on 2026-12-30. If Buffer ever does not, a person
+    has to know at once."""
+    world.post()
+    made = {"__typename": "PostActionSuccess", "post": {"id": "post-7", "status": "scheduled"}}
+    fake.trouble.append(Trouble(200, {"data": {"createPost": made}}))
+    unknown = world.sent()
+    assert (unknown.status, unknown.remote_id) == (UNKNOWN, "post-7")
+    assert unknown.error == (
+        "Buffer made this post, but calls it scheduled and not a draft. Look in Buffer now."
+    )
+    with pytest.raises(ConflictError, match="may be there already"):
+        world.post()
 
 
 def test_a_newer_version_does_not_change_what_was_approved(
@@ -615,18 +690,45 @@ def test_a_server_that_stops_in_the_middle_of_a_request(world: World, fake: Fake
 def test_an_attempt_that_lost_its_turn_sends_nothing(
     world: World, fake: FakeServices, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
-    """The campaign is deleted while Buffer is asked for its channels."""
+    """The campaign is deleted after the last look at it, right before the request."""
     world.post()
     entry = PublishingService.entry
+    looks: list[object] = []
 
     def and_delete(self: PublishingService, *args: Any) -> Any:
         found = entry(self, *args)
-        world.platform.manager.delete(ME, world.campaign)
+        looks.append(found)
+        if len(looks) == 2:  # before Buffer is asked, and again before the post leaves
+            world.platform.manager.delete(ME, world.campaign)
         return found
 
     monkeypatch.setattr(PublishingService, "entry", and_delete)
     assert world.service.send_next()
-    assert fake.posts == [] and "its turn was over" in caplog.text
+    assert fake.posts == [] and "was not sent: its turn was over" in caplog.text
+
+
+def test_a_result_that_comes_too_late_changes_nothing(world: World, fake: FakeServices) -> None:
+    """Two servers on one database. The first takes longer than its turn, the second sends."""
+    world.post()
+    turn = timedelta(minutes=2)
+    slow = world.store.claim(BOTH, at=world.now, until=world.now + turn)
+    world.now += turn
+    quick = world.store.claim(BOTH, at=world.now, until=world.now + turn)
+    assert slow is not None and quick is not None and quick[1].attempts == 2
+    assert world.store.departs(*quick, until=world.now + turn)
+    # The first one ends without a post. It can neither make the delivery fail, after which
+    # a person would send a second post, nor make it due again while the request is on its way.
+    for status, again in ((FAILED, None), (WAITING, world.now)):
+        late = world.store.finish(
+            *slow, status, http_status=None, error="late", next_attempt_at=again
+        )
+        assert not late and not world.restarted().send_next()
+    assert (world.last().status, world.last().error) == (WAITING, "")
+    assert world.store.finish(
+        *quick, DELIVERED, http_status=200, error="", next_attempt_at=None, remote_id="post-1"
+    )
+    assert (world.last().status, world.last().remote_id) == (DELIVERED, "post-1")
+    assert fake.posts == []
 
 
 def test_what_waited_for_a_day_is_not_sent(world: World, fake: FakeServices) -> None:
@@ -824,9 +926,39 @@ def test_the_log_of_the_webhook_does_not_push_out_what_is_in_buffer(
     for number in range(4):
         at = world.now + timedelta(minutes=number)
         added = world.store.add(*ids, 1, campaign_name="S", title="T", at=at)
-        world.store.finish(ME, added.id, DELIVERED, http_status=200, error="", next_attempt_at=None)
+        world.store.finish(ME, added, DELIVERED, http_status=200, error="", next_attempt_at=None)
     assert len(world.store.page(ME, limit=9, destination=Destination.WEBHOOK)) == 2
     assert len(world.service.sent(ME, world.campaign)) == 1
+
+
+def test_a_full_log_keeps_what_says_that_something_is_there(
+    world: World, fake: FakeServices, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(deliveries, "MAX_DELIVERIES_PER_SCOPE", 3)
+
+    def sent(send: Callable[[], object]) -> Delivery:
+        world.now += timedelta(seconds=1)
+        send()
+        return world.sent()
+
+    assert sent(lambda: world.post("fb", 4)).status is DELIVERED  # the oldest of all
+    fake.trouble.append(Trouble(200, {"data": {"createPost": LIMIT_REACHED}}))
+    assert sent(lambda: world.post("x", 3)).status is FAILED
+    first = sent(world.post)
+    assert first.status is DELIVERED
+    # The log is full. A failed try goes before anything that is there.
+    assert sent(world.mail).status is DELIVERED
+    with pytest.raises(ConflictError, match="is there already"):
+        world.post("fb", 4)
+    # And so does a row that a later one for the same post in the same channel replaced.
+    monkeypatch.setattr(deliveries, "MAX_DELIVERIES_PER_SCOPE", 4)
+    assert sent(lambda: world.post(after=first.id)).status is DELIVERED
+    assert sent(lambda: world.post("x", 3)).status is DELIVERED
+    kept = world.store.page(ME, limit=9)
+    assert len(kept) == 4 and first.id not in [delivery.id for delivery in kept]
+    for again in (lambda: world.post("fb", 4), world.post, world.mail):
+        with pytest.raises(ConflictError, match="is there already"):
+            again()
 
 
 # --------------------------------------------------------------------------- #

@@ -1,7 +1,8 @@
 """Buffer and Brevo on this computer, as their documents describe them (read on 2026-12-30).
 
 They check what they get, keep what is made, and can be told to misbehave: see :class:`Trouble`.
-Nothing here has been compared with a real account.
+A real account got one draft post and one draft email on 2026-12-30. Where it answered in
+another way than its documents say, a note here says so.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -21,11 +22,24 @@ from campaign_forge.services.connectors import Clients
 from campaign_forge.tools.brevo import BREVO, BrevoClient
 from campaign_forge.tools.buffer import BUFFER, BufferClient
 
-#: All that this app may ever ask for. No test ends well if it asked for anything else.
+#: All that this app may ever ask for: of Buffer the fields at the top of a document, of Brevo
+#: the method and the path. Anything else is refused, and no test ends well after it.
 MAY_ASK = re.compile(
-    r"Organizations|Channels|CreatePost|Post"
+    r"account|channels|post|mutation createPost"
     r"|GET /senders|GET /emailCampaigns/\d+|POST /emailCampaigns"
 )
+#: What a real account gave for a draft on 2026-12-30: every number, with the value 0.
+NOT_COUNTED = [
+    {"type": kind, "name": name, "value": 0, "unit": unit}
+    for kind, name, unit in (
+        ("reactions", "Reactions", "count"),
+        ("comments", "Comments", "count"),
+        ("engagementRate", "Eng. Rate", "percentage"),
+        ("reposts", "Reposts", "count"),
+        ("impressions", "Impressions", "count"),
+        ("clicks", "Clicks", "count"),
+    )
+]
 BUFFER_KEY = "buffer-key-of-the-fake-server"
 BREVO_KEY = "brevo-key-of-the-fake-server"
 
@@ -65,6 +79,25 @@ NEW_ADDRESS = {
 }
 
 
+def asked_for(document: str) -> str:
+    """What a document of GraphQL asks for: the fields at its top, after ``mutation`` if it is
+    one. The name that a client gives its operation could say anything, so it does not count.
+    """
+    kind = re.match(r"\s*(\w+)", document)
+    start = document.find("{")
+    if kind is None or start < 0:
+        return "nothing that can be read"
+    fields, depth, brackets = [], 0, 0
+    for token in re.findall(r"[{}()]|\.\.\.\s*on\s+\w+|[@$]?\w+", document[start:]):
+        if token in ("{", "}"):
+            depth += 1 if token == "{" else -1
+        elif token in ("(", ")"):
+            brackets += 1 if token == "(" else -1
+        elif depth == 1 and not brackets:
+            fields.append(token)
+    return " ".join(([] if kind[1] == "query" else [kind[1]]) + fields)
+
+
 def refused(code: str, message: str = "No.", **extensions: Any) -> dict[str, Any]:
     """How Buffer reports an error of the whole request."""
     return {"errors": [{"message": message, "extensions": {"code": code, **extensions}}]}
@@ -91,8 +124,10 @@ class FakeServices:
         #: What was made, as it was asked for, with its id.
         self.posts: list[dict[str, Any]] = []
         self.emails: list[dict[str, Any]] = []
-        #: Every request: the operation of Buffer, or the method and the path of Brevo.
+        #: Every request: what its document asks of Buffer, or the method and the path of Brevo.
         self.asked: list[str] = []
+        #: Called with each of them when it arrives, before anything is done.
+        self.before: Callable[[str], None] | None = None
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -151,12 +186,20 @@ class FakeServices:
             return _send(request, 200, {})
         buffer = path == "/buffer"
         operation = (
-            str(re.findall(r"(?:query|mutation) (\w+)", body["query"])[0])
+            asked_for(str(body.get("query", "")))
             if buffer
             else f"{request.command} {path.removeprefix('/brevo')}"
         )
         self.asked.append(operation)
-        makes = operation in ("CreatePost", "POST /emailCampaigns")
+        if not MAY_ASK.fullmatch(operation):  # the tests in a browser have no other check
+            no = "This app must not ask for that."
+            answer = (
+                refused("BAD_REQUEST", no) if buffer else {"code": "bad_request", "message": no}
+            )
+            return _send(request, 400, answer)
+        if self.before is not None:
+            self.before(operation)
+        makes = operation in ("mutation createPost", "POST /emailCampaigns")
         waiting = self.trouble if makes else self.asked_trouble
         trouble = waiting.pop(0) if waiting else None
         if trouble and not (trouble.cut or trouble.delay_s):
@@ -178,11 +221,11 @@ class FakeServices:
         if not known:
             return 200, refused("UNAUTHORIZED", "Not authorized")
         given = variables.get("input", {})
-        if operation == "Organizations":
+        if operation == "account":
             return _data(account={"organizations": [{"id": "org", "name": "EcoSip"}]})
-        if operation == "Channels":
+        if operation == "channels":
             return _data(channels=self.channels if given == {"organizationId": "org"} else [])
-        if operation == "Post":
+        if operation == "post":
             for post in self.posts:
                 if post["id"] == given["id"]:
                     return _data(post=post)
@@ -194,6 +237,7 @@ class FakeServices:
             "status": "draft" if given.get("saveToDraft") else "scheduled",
             "dueAt": given.get("dueAt"),
             "externalLink": None,
+            "metrics": NOT_COUNTED,
             "asked": given,
         }
         self.posts.append(made)

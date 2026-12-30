@@ -107,7 +107,10 @@ class BufferPost(_Model):
     sent_at: datetime | None = Field(default=None, alias="sentAt")
     #: The post at the network, once it is published.
     external_link: str | None = Field(default=None, alias="externalLink")
-    #: ``None`` before it is published, and for networks without numbers.
+    #: What the network counted. ``None`` before it is published, and for networks without
+    #: numbers. Buffer itself gives a draft every number with the value 0, as a real account
+    #: showed on 2026-12-30: :meth:`BufferClient.post` leaves those out, because nobody
+    #: counted them.
     metrics: tuple[BufferMetric, ...] | None = None
     metrics_updated_at: datetime | None = Field(default=None, alias="metricsUpdatedAt")
 
@@ -195,7 +198,9 @@ class BufferClient:
         answer = self._ask("post", _POST, {"input": {"id": post_id}})
         if answer is None:
             raise RefusedError("Buffer does not have this post any more.")
-        return self._service.read(BufferPost, answer)
+        post = self._service.read(BufferPost, answer)
+        # Only a post that is out has numbers. An unknown number must never read as zero.
+        return post if post.status == "sent" else post.model_copy(update={"metrics": None})
 
     def _ask(self, field: str, query: str, variables: Mapping[str, Any] | None = None) -> Any:
         """The value of the one field that ``query`` asks for."""

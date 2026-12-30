@@ -58,6 +58,9 @@ class Handover(BaseModel):
     mode: DeliveryMode = DeliveryMode.DRAFT
     #: When Buffer publishes a scheduled post.
     due_at: datetime | None = None
+    #: What stands for the words as they were when the person sent them off. If they are
+    #: others when the request is about to leave, it does not leave.
+    digest: str = Field(min_length=1)
 
 
 class Delivery(BaseModel):
@@ -98,3 +101,5 @@ class Delivery(BaseModel):
     #: What was made there: its id, and its address if the service told one.
     remote_id: str | None = None
     remote_url: str | None = None
+    #: See :class:`Handover`. ``None`` for the webhook, which gets the text as it is then.
+    digest: str | None = None

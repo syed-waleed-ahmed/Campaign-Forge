@@ -20,6 +20,17 @@ from .scoped import check_campaign
 #: How many deliveries of a user are kept, of the webhook and of the other services each. The
 #: oldest finished ones go first.
 MAX_DELIVERIES_PER_SCOPE = 1000
+#: Of Buffer and Brevo, a row can be all that says that a post or an email is there, or may be,
+#: and that is what stops a second one. Such a row goes last: after every failed try, and
+#: after every row that a later one for the same post or email in the same place has replaced.
+_SAYS_IT_IS_THERE = (
+    f"(d.status <> '{DeliveryStatus.FAILED.value}' AND NOT EXISTS ("
+    "SELECT 1 FROM webhook_deliveries AS later "
+    "WHERE later.item_id = d.item_id AND later.number = d.number "
+    "AND later.destination = d.destination AND later.part = d.part "
+    f"AND later.target = d.target AND later.status <> '{DeliveryStatus.FAILED.value}' "
+    "AND (later.created_at, later.id) > (d.created_at, d.id)))"
+)
 #: How the log of the campaign names the end of a delivery.
 _LOGGED_AS = {
     DeliveryStatus.DELIVERED: ActivityKind.TEXT_DELIVERED,
@@ -124,6 +135,7 @@ class DeliveryStore:
                 target_name=self._database.clean(handover.target_name),
                 mode=handover.mode.value,
                 due_at=_text(due) if due else None,
+                digest=handover.digest,
             )
 
     def of_part(
@@ -290,7 +302,7 @@ class DeliveryStore:
     def finish(
         self,
         scope: Scope,
-        delivery_id: str,
+        delivery: Delivery,
         status: DeliveryStatus,
         *,
         http_status: int | None,
@@ -298,8 +310,13 @@ class DeliveryStore:
         next_attempt_at: datetime | None,
         remote_id: str | None = None,
         remote_url: str | None = None,
-    ) -> None:
-        """Note the result of an attempt. ``next_attempt_at`` is for one that still waits.
+    ) -> bool:
+        """Note the result of the attempt that ``delivery`` was taken for. ``next_attempt_at``
+        is for one that still waits.
+
+        False if nothing was noted. Then the campaign was deleted meanwhile, or the attempt took
+        longer than its claim and another one has begun: the result of that one counts, and
+        this one must not write over it.
 
         The log of the campaign gets the last one.
         """
@@ -307,7 +324,8 @@ class DeliveryStore:
             rows = conn.execute(
                 "UPDATE webhook_deliveries SET status = ?, http_status = ?, error = ?, "
                 "next_attempt_at = ?, sending = 0, remote_id = ?, remote_url = ? "
-                "WHERE id = ? AND status = ? AND org_id = ? AND user_id = ? RETURNING *",
+                "WHERE id = ? AND status = ? AND attempts = ? AND org_id = ? AND user_id = ? "
+                "RETURNING *",
                 (
                     status.value,
                     http_status,
@@ -315,13 +333,14 @@ class DeliveryStore:
                     _text(next_attempt_at) if next_attempt_at else None,
                     remote_id,
                     remote_url,
-                    delivery_id,
+                    delivery.id,
                     DeliveryStatus.WAITING.value,
+                    delivery.attempts,
                     scope.org_id,
                     scope.user_id,
                 ),
             ).fetchall()
-            for row in rows:  # none if the campaign was deleted meanwhile
+            for row in rows:
                 if kind := _LOGGED_AS.get(status):
                     to_webhook = row["destination"] == _WEBHOOK
                     entry = ActivityEntry(
@@ -335,6 +354,7 @@ class DeliveryStore:
                         status=row["mode"],
                     )
                     log(conn, self._database, scope, row["campaign_id"], entry)
+        return bool(rows)
 
 
 def _names(destinations: Collection[Destination]) -> tuple[list[str], str]:
@@ -393,17 +413,19 @@ def _insert(
     """A new row that is due at once. If the log is full, the oldest finished ones make room."""
     owner = (scope.org_id, scope.user_id)
     # The log of the webhook, which can send every text, never pushes out what is in Buffer.
-    group = "=" if values["destination"] == _WEBHOOK else "<>"
+    to_webhook = values["destination"] == _WEBHOOK
+    group = "=" if to_webhook else "<>"
     (count,) = conn.execute(
         "SELECT count(*) FROM webhook_deliveries WHERE org_id = ? AND user_id = ? "
         f"AND destination {group} ?",
         (*owner, _WEBHOOK),
     ).fetchone()
     if count >= MAX_DELIVERIES_PER_SCOPE:
+        first = "" if to_webhook else f"{_SAYS_IT_IS_THERE}, "
         removed = conn.execute(
-            "DELETE FROM webhook_deliveries WHERE id IN (SELECT id FROM webhook_deliveries "
+            "DELETE FROM webhook_deliveries WHERE id IN (SELECT id FROM webhook_deliveries AS d "
             f"WHERE org_id = ? AND user_id = ? AND destination {group} ? AND status <> ? "
-            "ORDER BY created_at, id LIMIT ?)",
+            f"ORDER BY {first}created_at, id LIMIT ?)",
             (
                 *owner,
                 _WEBHOOK,
@@ -470,6 +492,7 @@ def _delivery(row: sqlite3.Row) -> Delivery:
         due_at=row["due_at"],
         remote_id=row["remote_id"],
         remote_url=row["remote_url"],
+        digest=row["digest"],
     )
 
 
