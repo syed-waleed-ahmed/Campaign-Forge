@@ -5,9 +5,10 @@ from __future__ import annotations
 from types import ModuleType
 from typing import Any
 
+import httpx
 import pytest
 
-from campaign_forge.config import isolated_settings
+from campaign_forge.config import Settings, isolated_settings
 from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.providers import FakeProvider, ProviderRouter
 
@@ -26,6 +27,57 @@ def test_without_live_nothing_is_sent(
     planned = script.LEAST * script.ROUNDS * len(script.WAYS)
     assert f"{planned} calls when nothing is repaired" in printed and planned <= 30
     assert "Nothing was sent" in printed
+
+
+def test_a_route_in_the_environment_sends_no_step_to_another_provider(
+    script: ModuleType, scripts: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two providers in one comparison would not measure the same thing, and the pace is that
+    of the one that was chosen. Of the environment, only its key counts."""
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(401, json={"error": {"message": "This key is none."}})
+
+    live = scripts("live")
+    transport = httpx.MockTransport(answer)
+    monkeypatch.setattr(
+        script,
+        "live_router",
+        lambda *a, **options: live.live_router(*a, **options, transport=transport),
+    )
+    monkeypatch.setattr(script, "Gate", lambda pace: live.Gate(pace, sleep=lambda _: None))
+    # What Settings() reads when the environment or the .env file has a route and a fallback.
+    environment = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        provider="groq",
+        gemini_api_key="g" * 24,
+        groq_api_key="q" * 24,
+        fallback_providers="groq",
+        agent_overrides={"audience_research": {"provider": "groq"}},
+        free_only=False,
+    )
+    monkeypatch.setattr(script, "Settings", lambda: environment)
+    assert script.main(["--live", "--provider", "gemini"]) == 1
+    assert asked and set(asked) == {"generativelanguage.googleapis.com"}
+
+
+def test_only_the_chosen_provider_and_its_key_count(script: ModuleType) -> None:
+    environment = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        provider="groq",
+        gemini_api_key="g" * 24,
+        groq_api_key="q" * 24,
+        fallback_providers="groq",
+        agent_overrides={"critic": {"provider": "openai"}},
+        free_only=False,
+    )
+    chosen = script.settings_for(environment, "gemini")
+    assert (chosen.provider, chosen.secret("gemini_api_key")) == ("gemini", "g" * 24)
+    assert chosen.secret("groq_api_key") is None
+    assert (chosen.fallback_providers, chosen.agent_overrides) == ("", {})
+    assert chosen.free_only
 
 
 def test_the_two_ways_differ_only_in_the_sources(script: ModuleType) -> None:

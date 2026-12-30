@@ -12,7 +12,8 @@ reader, so they are printed too.
     python evals/compare_sources.py --live --provider gemini   # about 2 minutes
 
 An overloaded provider and a rate limit are waited out. The script stops after 40 requests,
-retries included, and its last line says whether every run is complete.
+retries included, and its last line says whether every run is complete. Of the environment only
+the key of the provider counts: every step goes to that provider, with the defaults of the app.
 """
 
 from __future__ import annotations
@@ -30,13 +31,14 @@ from compare_language import WAITS, problems, waiting_time
 from live import MAX_REQUESTS, PER_MINUTE, Gate, live_router
 
 from campaign_forge.agents.fields import fields_for_readers
-from campaign_forge.config import Settings
+from campaign_forge.config import Settings, isolated_settings
 from campaign_forge.core import BudgetLimits
 from campaign_forge.domain import Artifact
 from campaign_forge.domain.sources import SourceBundle, SourceDocument
 from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration import WorkflowEngine, default_registry, get_template
 from campaign_forge.providers import ProviderRouter
+from campaign_forge.providers.profiles import get_profile
 
 TEMPLATE = "email-sequence"
 WAYS = ("without", "with")
@@ -114,6 +116,17 @@ class Outcome:
     @property
     def complete(self) -> bool:
         return not self.problems and "email" in self.parts
+
+
+def settings_for(settings: Settings, provider: str) -> Settings:
+    """The defaults of the app with the key of one provider.
+
+    Nothing else counts from the environment: a route for one agent or a fallback there would
+    send a step to another provider, at the pace of the wrong one.
+    """
+    profile = get_profile(provider)
+    names = [name for name in (profile.api_key_field, profile.account_id_field) if name]
+    return isolated_settings(provider=provider, **{name: getattr(settings, name) for name in names})
 
 
 def write(
@@ -225,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):  # a model may write what the console cannot
         sys.stdout.reconfigure(encoding="utf-8")
     gate = Gate(PER_MINUTE[args.provider])
-    router = live_router(Settings(), args.provider, gate)
+    router = live_router(settings_for(Settings(), args.provider), args.provider, gate)
     outcomes = [write(way, router) for way in runs]
     print(f"\n{summary(outcomes)}\n")
     print("\n\n".join(map(emails, outcomes)))
