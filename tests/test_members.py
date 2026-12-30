@@ -39,6 +39,17 @@ KEY = "key-alpha-0123456789"
 #: campaign with a run, an edited and approved text, a fact, a brand, an audience, a question to
 #: the assistant, and an open session.
 FILE_2_2_1 = Path(__file__).parent / "data" / "campaign_forge-2.2.1.db"
+#: The same from 2.4.0, with what is new there: posts and emails that went to Buffer and Brevo
+#: or wait for it, a text that waits for the webhook, and visits from Google Analytics.
+FILE_2_4_0 = FILE_2_2_1.with_name("campaign_forge-2.4.0.db")
+#: Destination, part and state of its deliveries, newest first.
+DELIVERIES_2_4_0 = [
+    ("webhook", None, "waiting"),
+    ("buffer", 3, "waiting"),
+    ("brevo", 1, "unknown"),
+    ("buffer", 2, "failed"),
+    ("buffer", 1, "delivered"),
+]
 NEW_PASSWORD = "another sentence with words"
 
 
@@ -413,8 +424,9 @@ def test_the_person_is_in_no_run_and_in_no_comparison() -> None:
 # --------------------------------------------------------------------------- #
 # A database from before
 # --------------------------------------------------------------------------- #
-def _people_see(platform: Platform, scope: Scope, name: str) -> None:
-    """Everything that version 2.2.1 has written for this scope."""
+def _people_see(platform: Platform, scope: Scope, name: str, *, services: bool) -> None:
+    """Everything that a released version has written for this scope. ``services``: also what
+    went to Buffer, Brevo and the webhook, and what came from Google Analytics."""
     ((row,), _) = platform.campaigns.page(scope, limit=5)
     assert row.campaign.name == name
     view = platform.campaigns.view(scope, row.campaign.id)
@@ -426,21 +438,35 @@ def _people_see(platform: Platform, scope: Scope, name: str) -> None:
     assert [entry.brand.profile.name for entry in platform.brands.all(scope)] == ["EcoSip"]
     assert [a.audience.profile.name for a in platform.audiences.all(scope)] == ["Commuters"]
     entries, _ = platform.reviews.activity(scope, row.campaign.id, limit=50)
-    assert len(entries) == 7 and all(entry.person is None for entry in entries)
+    assert len(entries) == (13 if services else 7)
+    assert all(entry.person is None for entry in entries)
+    sent, _ = platform.deliveries(scope, limit=10)
+    found = [(one.destination.value, one.part, one.status.value) for one in sent]
+    assert found == (DELIVERIES_2_4_0 if services else [])
+    assert all(one.sent_by is None for one in sent)
+    results = platform.results.view(scope, row.campaign.id)
+    assert [entry.source for entry in results.imports] == (["ga4"] if services else [])
+    assert (results.total.visits if results.total else None) == (40 if services else None)
     (run,) = platform.executions(scope).runs
     assert platform.execution(scope, run.run_id).record is not None
 
 
-def test_a_file_of_2_2_1_shows_everything_before_and_after_the_first_owner(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("file", "number"), [(FILE_2_2_1, 8), (FILE_2_4_0, 10)], ids=["2.2.1", "2.4.0"]
+)
+def test_a_file_of_an_older_version_shows_everything_before_and_after_the_first_owner(
+    tmp_path: Path, file: Path, number: int
+) -> None:
     pytest.importorskip("fastapi")
     from campaign_forge.api.gate import scope_for
 
-    path = Path(shutil.copy(FILE_2_2_1, tmp_path / "memory.db"))
+    path = Path(shutil.copy(file, tmp_path / "memory.db"))
+    services = file is FILE_2_4_0
     settings = _settings(tmp_path, run_store="sqlite", api_keys=KEY)
     platform = quick(Platform(settings))
     try:
         for scope, name in ((HERE, "Of the computer"), (scope_for(KEY), "Of the key")):
-            _people_see(platform, scope, name)
+            _people_see(platform, scope, name, services=services)
             # A browser that was signed in stays so.
             session = platform.sessions.find(f"session-of-{scope.org_id}")
             assert session is not None and session.scope == scope and session.member is None
@@ -450,11 +476,11 @@ def test_a_file_of_2_2_1_shows_everything_before_and_after_the_first_owner(tmp_p
             ("Bea", scope_for(KEY), "Of the key"),
         ):
             owner, _ = join(platform, person, scope=scope)
-            _people_see(platform, owner.scope, name)
-            _people_see(platform, scope, name)
+            _people_see(platform, owner.scope, name, services=services)
+            _people_see(platform, scope, name, services=services)
     finally:
         platform.close()
-    assert list(tmp_path.glob("*.v8-*.bak")) and path.exists()
+    assert list(tmp_path.glob(f"*.v{number}-*.bak")) and path.exists()
 
 
 # --------------------------------------------------------------------------- #
