@@ -14,7 +14,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "campaign-forge",
-        "responseMode": "onReceived",
+        "responseMode": "responseNode",
         "options": {
           "rawBody": true
         }
@@ -29,8 +29,57 @@
         260,
         0
       ],
+      "onError": "continueErrorOutput",
       "parameters": {
-        "jsCode": "// Checks that a message comes from your Campaign Forge, and leaves out repeats.\n// The secret is the value of CF_WEBHOOK_SECRET on the server.\nconst secret = 'whsec_PUT_YOUR_SECRET_HERE';\nconst crypto = require('crypto');\n\nconst headers = $input.first().json.headers;\nconst id = headers['webhook-id'];\nconst time = headers['webhook-timestamp'];\nconst body = await this.helpers.getBinaryDataBuffer(0, 'data');\n\nconst key = Buffer.from(secret.replace('whsec_', ''), 'base64');\nconst signed = Buffer.concat([Buffer.from(`${id}.${time}.`), body]);\nconst expected = crypto.createHmac('sha256', key).update(signed).digest();\nconst given = Buffer.from(String(headers['webhook-signature']).replace('v1,', ''), 'base64');\nconst recent = Math.abs(Date.now() / 1000 - Number(time)) < 300;\nif (!recent || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {\n  throw new Error('This message is not from your Campaign Forge, or it is old.');\n}\n\n// The same message comes again if an answer got lost.\nconst memory = $getWorkflowStaticData('global');\nconst seen = memory.ids || [];\nif (seen.includes(id)) {\n  return [];\n}\nmemory.ids = [...seen, id].slice(-500);\n\nreturn [{ json: JSON.parse(body.toString('utf8')).data }];\n"
+        "jsCode": "// Checks that a message comes from your Campaign Forge.\n// The secret is the value of CF_WEBHOOK_SECRET on the server.\nconst secret = 'whsec_PUT_YOUR_SECRET_HERE';\n\nconst { headers } = $input.first().json;\nconst id = headers['webhook-id'];\nconst time = headers['webhook-timestamp'];\nconst body = await this.helpers.getBinaryDataBuffer(0, 'data'); // the bytes as they came\n\n// SHA-256 as in FIPS 180-4, because this node has no crypto module unless you allow it.\nconst primes = [];\nfor (let n = 2; primes.length < 64; n++) {\n  if (primes.every((prime) => n % prime)) primes.push(n);\n}\nconst fraction = (root) => ((root % 1) * 2 ** 32) | 0;\nconst constants = primes.map((prime) => fraction(Math.cbrt(prime)));\nconst start = primes.slice(0, 8).map((prime) => fraction(Math.sqrt(prime)));\nconst turn = (x, n) => (x >>> n) | (x << (32 - n));\n\nfunction sha256(bytes) {\n  const padded = Buffer.alloc((((bytes.length + 8) >> 6) + 1) * 64);\n  bytes.copy(padded);\n  padded[bytes.length] = 0x80;\n  padded.writeUIntBE(bytes.length * 8, padded.length - 6, 6);\n  const hash = [...start];\n  const w = new Int32Array(64);\n  for (let at = 0; at < padded.length; at += 64) {\n    let [a, b, c, d, e, f, g, h] = hash;\n    for (let i = 0; i < 64; i++) {\n      if (i < 16) {\n        w[i] = padded.readInt32BE(at + 4 * i);\n      } else {\n        const [x, y] = [w[i - 15], w[i - 2]];\n        const s0 = turn(x, 7) ^ turn(x, 18) ^ (x >>> 3);\n        const s1 = turn(y, 17) ^ turn(y, 19) ^ (y >>> 10);\n        w[i] = w[i - 16] + s0 + w[i - 7] + s1;\n      }\n      const s1 = turn(e, 6) ^ turn(e, 11) ^ turn(e, 25);\n      const s0 = turn(a, 2) ^ turn(a, 13) ^ turn(a, 22);\n      const t1 = h + s1 + ((e & f) ^ (~e & g)) + constants[i] + w[i];\n      const t2 = s0 + ((a & b) ^ (a & c) ^ (b & c));\n      [a, b, c, d, e, f, g, h] = [(t1 + t2) | 0, a, b, c, (d + t1) | 0, e, f, g];\n    }\n    [a, b, c, d, e, f, g, h].forEach((x, i) => { hash[i] = (hash[i] + x) | 0; });\n  }\n  const digest = Buffer.alloc(32);\n  hash.forEach((x, i) => digest.writeInt32BE(x, 4 * i));\n  return digest;\n}\n\nconst key = Buffer.from(secret.replace('whsec_', ''), 'base64');\nif (key.length < 24 || key.length > 64) {\n  throw new Error('Put the value of CF_WEBHOOK_SECRET into this node.');\n}\nconst block = Buffer.alloc(64);\nkey.copy(block);\nconst pad = (byte) => block.map((x) => x ^ byte);\nconst signed = Buffer.concat([pad(0x36), Buffer.from(`${id}.${time}.`), body]);\nconst expected = sha256(Buffer.concat([pad(0x5c), sha256(signed)]));\n\n// Looks at every byte, so that the time says nothing about the signature.\nconst given = Buffer.from(String(headers['webhook-signature']).replace('v1,', ''), 'base64');\nlet difference = given.length ^ expected.length;\nexpected.forEach((x, i) => { difference |= x ^ given[i]; });\n\nconst recent = Math.abs(Date.now() / 1000 - Number(time)) < 300;\nif (difference || !recent) {\n  throw new Error('This message is not from your Campaign Forge, or it is old.');\n}\nreturn [{ json: JSON.parse(body.toString('utf8')).data }];\n"
+      }
+    },
+    {
+      "id": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a04",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 204
+        }
+      }
+    },
+    {
+      "id": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a05",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        100
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "7d1f6d0e-0d5c-4a52-9f0c-3f1f3f1c0a06",
+      "name": "Leave out repeats",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        780,
+        -100
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $('Webhook').first().json.headers['webhook-id'] }}",
+        "options": {}
       }
     }
   ],
@@ -40,6 +89,35 @@
         [
           {
             "node": "Check the signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the signature": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Leave out repeats",
             "type": "main",
             "index": 0
           }
