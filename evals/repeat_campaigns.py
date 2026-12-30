@@ -14,7 +14,8 @@ State, runs and report are in ``outputs/benchmarks``, which is not in git. Only 
 time works in a folder. A campaign that fails counts as failed, but not if the provider was
 unavailable: then the next start goes on with it. If the setup changes, that is the models, the
 prompts or the program, a new series begins and the old one stays as it is. So let the program
-alone until a series is complete, or run this in a worktree of its own.
+alone until a series is complete, or run this in a worktree of its own, with ``--folder`` for a
+place that stays when the worktree goes.
 
 It never changes to another provider, and it uses only providers with a free tier. A key from an
 account without billing cannot cost anything (docs/FREE_TIER_POLICY.md).
@@ -102,8 +103,12 @@ class Allowance:
     reset: int | None
 
 
-#: docs/FREE_TIER_POLICY.md has the sources. Midnight in California is 7:00 UTC in summer and
-#: 8:00 in winter; the later hour is right all year.
+#: docs/FREE_TIER_POLICY.md has the quotas of Gemini and Groq with their sources, and the
+#: numbers here stay below them. Cloudflare counts Neurons and not requests, and how many
+#: requests its Neurons of a day are depends on the model: 12 a minute and 100 a day are caps
+#: of this script. Midnight in California is 7:00 UTC in summer and 8:00 in winter. The day of
+#: Gemini begins at 8:00 here all year, so in summer an hour after the one of Google: requests
+#: of that hour count for the new day there and for the old one here.
 ALLOWANCES = {
     "gemini": Allowance(PER_MINUTE["gemini"], 400, 8),
     "cloudflare": Allowance(12.0, 100, 0),

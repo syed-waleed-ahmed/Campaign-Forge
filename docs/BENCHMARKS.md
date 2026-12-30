@@ -24,6 +24,8 @@ Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the en
 Before a series:
 
 - The research steps also ask Wikipedia, as they do in the app. `--max-calls` counts only the requests to the model.
+- The state of a series is in `outputs/benchmarks` of the checkout, which is not in git. A series that runs in a git worktree needs `--folder` with a place that stays, or its results go with the worktree.
+- The script takes 8:00 UTC for the beginning of Gemini's day all year. That is midnight in California in winter. In summer the day of Google begins at 7:00 UTC, so requests between 7:00 and 8:00 UTC count for the new day there and for the old one in the script, and its count of the new day is too low by them. Do not start a series in that hour in summer.
 
 ## Provider and tier
 
