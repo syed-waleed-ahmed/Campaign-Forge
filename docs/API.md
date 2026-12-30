@@ -75,7 +75,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
 | `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
-| `POST /campaign-types/suggestions`, `GET /campaign-types/suggestions/{id}` | A type that a model suggests for a complete `brief`, and the reason. One call, and nothing is saved. | 202, 200 |
+| `POST /campaign-types/suggestions`, `GET /campaign-types/suggestions/{id}` | A type that a model suggests for a complete `brief`, and the reason. One call, and no campaign changes. | 202, 200 |
 | `GET /brief-options` | The objectives, currencies and languages that a brief can name | 200 |
 | `GET /campaigns` | A page of your campaigns. `search`, `status`, `workflow` and `archived` filter; `sort` is `updated`, `name` or `created`. `next` in the answer is the `cursor` of the next page. | 200 |
 | `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
