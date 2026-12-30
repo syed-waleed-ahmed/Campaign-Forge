@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The page Results can get the numbers of the posts and emails that a campaign sent to Buffer and Brevo ([docs/RESULTS.md](docs/RESULTS.md#buffer-and-brevo), [ADR-075](docs/DECISIONS.md)): impressions and clicks of each post, and the clicks in each email, as totals since it went out. You see each one with its numbers, or why it has none, and then save them. What is a draft, waits or is gone never becomes a 0. It needs only the keys that you have set for sending. It was tested against servers that behave as the documents of both say. No published post and no sent email of a real account has been read yet.
+- If a file and a service have numbers for the same channel or text, the page says that they may count twice. They never replace each other.
+
+### Changed
+
+- In `/api/v2`, a source of results and its preview say what they count: `visits` or `totals`. A question to Google Analytics without days gets 400 `bad_request`, not 422. In the OpenAPI document, the preview of visits is now called `VisitsPreviewInfo`.
+
+### Fixed
+
+- A day without neighbours in the chart of the results was a dot that one could hardly see. It is larger now.
+- The tag of a text was not recognised in results if the name of the text had more than 41 characters.
+
 ## [2.4.0] - 2026-12-30
 
 ### Added
