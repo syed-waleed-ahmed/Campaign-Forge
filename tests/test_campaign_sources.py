@@ -12,7 +12,7 @@ import pytest
 
 from campaign_forge.domain import Basis
 from campaign_forge.domain.activity import ActivityKind
-from campaign_forge.domain.campaign import changed_settings
+from campaign_forge.domain.campaign import VersionOrigin, changed_settings
 from campaign_forge.domain.campaign_sources import MAX_TITLE_CHARS, SourceDraft
 from campaign_forge.domain.sources import MAX_SOURCE_CHARS, MAX_SOURCES, SourceBundle, shares
 from campaign_forge.exceptions import (
@@ -357,6 +357,77 @@ def test_a_source_that_comes_back_brings_its_texts_back(platform: Platform) -> N
     assert platform.campaigns.plan(ME, campaign_id).up_to_date
     view = _view(platform, campaign_id)
     assert _versions(view) == before and not any(t.outdated for t in view.content)
+
+
+def test_the_texts_are_right_again_after_a_source_is_removed(platform: Platform) -> None:
+    """For every campaign type: generate, add a source, generate, remove it, generate.
+
+    The demo writes the same copy with and without a source. So the last run takes some texts
+    over from the run that read the source, and they are the newest version already.
+    """
+    for kind in platform.campaigns.types():
+        campaign_id = _new(platform, workflow=kind.id)
+        _generate(platform, campaign_id)
+        platform.sources.add(ME, campaign_id, INTERVIEW)
+        _generate(platform, campaign_id)
+        (line,) = platform.sources.view(ME, campaign_id).lines
+        platform.sources.remove(ME, campaign_id, line.source.id, revision=1)
+        plan = platform.campaigns.plan(ME, campaign_id)
+        assert (plan.expected_calls, plan.up_to_date) == (0, False), kind.id
+        assert {text.change for text in plan.deliverables} == {"returns"}, kind.id
+        view = _generate(platform, campaign_id, expected_calls=0)
+        assert view.run is not None
+        for text in view.content:
+            made = (text.version.origin, text.version.run_id, text.version.brief_digest)
+            assert made == (VersionOrigin.RESTORED, view.run.run.run_id, view.run.run.brief_digest)
+            assert not text.outdated, (kind.id, text.item.name)
+        lines, _ = platform.campaigns.page(ME, limit=20)
+        assert [row.outdated for row in lines if row.campaign.id == campaign_id] == [0], kind.id
+        assert platform.campaigns.plan(ME, campaign_id).up_to_date, kind.id
+        with pytest.raises(ConflictError, match="nothing to write"):
+            _generate(platform, campaign_id)
+
+
+def test_a_text_that_was_approved_since_does_not_come_back(platform: Platform) -> None:
+    """An approval says that the text is right for the campaign as it is now (ADR-049)."""
+    campaign_id = _new(platform, workflow="ad-pack")
+    _generate(platform, campaign_id)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    view = _generate(platform, campaign_id)
+    (line,) = platform.sources.view(ME, campaign_id).lines
+    platform.sources.remove(ME, campaign_id, line.source.id, revision=1)
+    ads = next(text for text in view.content if text.item.name == "ads")
+    assert not platform.launch.approve(ME, campaign_id, ads.item.id, version=2).outdated
+    plan = platform.campaigns.plan(ME, campaign_id)
+    assert {text.name: text.change for text in plan.deliverables} == {
+        "ads": "kept",
+        "copy": "returns",
+    }
+    view = _generate(platform, campaign_id, expected_calls=0)
+    assert _versions(view) == {"ads": 2, "copy": 3}
+    assert not any(text.outdated for text in view.content)
+
+
+def test_a_text_that_a_run_brings_back_is_right_for_what_that_run_was_started_with(
+    platform: Platform,
+) -> None:
+    """An older version comes back from a run that read a source which is gone since."""
+    campaign_id = _new(platform, workflow="full-campaign")
+    _generate(platform, campaign_id)
+    platform.sources.add(ME, campaign_id, INTERVIEW)
+    # A run with the source, then one in another tone, then the first tone without the source.
+    for brief in (BRIEF.model_copy(update={"tone": "calm"}), BRIEF):
+        _generate(platform, campaign_id)
+        revision = _revision(platform, campaign_id)
+        platform.campaigns.update(ME, campaign_id, revision=revision, brief=brief)
+    (line,) = platform.sources.view(ME, campaign_id).lines
+    platform.sources.remove(ME, campaign_id, line.source.id, revision=1)
+    view = _generate(platform, campaign_id, expected_calls=0)
+    ads = next(text for text in view.content if text.item.name == "ads")
+    # The ads of the run with the source: the copy that they were made from says the same.
+    assert (ads.version.number, ads.version.restored_from) == (4, 2)
+    assert not any(text.outdated for text in view.content)
+    assert platform.campaigns.plan(ME, campaign_id).up_to_date
 
 
 def test_a_plan_from_before_a_source_is_not_started(platform: Platform) -> None:

@@ -7,7 +7,7 @@ It also says which texts are behind, by the same measure: what the steps before 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -44,12 +44,20 @@ _log = get_logger("campaigns")
 
 @dataclass(frozen=True)
 class Return:
-    """An older version of a text that is right again: the settings are as they were."""
+    """A version of a text that is right again: the settings are as they were.
+
+    It can be the newest version already, written for other settings: two runs make the same
+    text when what its step reads says the same in both.
+    """
 
     item: ContentItem
     version: ContentVersion
     #: The version that is the newest now.
     newest: int
+
+
+#: Whether a version of a text is behind the settings of its campaign.
+IsBehind = Callable[[ContentItem, ContentVersion], bool]
 
 
 @dataclass(frozen=True)
@@ -84,10 +92,14 @@ class EarlierRuns:
         campaign: Campaign,
         definition: WorkflowDefinition,
         *,
+        behind: IsBehind,
         fresh: bool = False,
         only: str | None = None,
     ) -> Draft:
         """The next run. ``fresh``: nothing is taken over. ``only``: the name of one text.
+
+        ``behind`` is the measure of the campaign's pages. A text that the run takes over is
+        right for the settings of now, so the run also brings back one that they call outdated.
 
         Raises:
             NotFoundError: if the workflow has no text of that name.
@@ -127,11 +139,15 @@ class EarlierRuns:
                     "the steps you skip."
                 )
             used = definition.ancestors({step})
-        returns = tuple(_returns(record, history, used))
+        returns = tuple(_returns(record, history, used, behind))
         return Draft(record, inputs, brands, reuse, returns, edited)
 
     def bring_back(self, scope: Scope, returns: Iterable[Return], run_id: str) -> None:
-        """Make each text the newest version again, on behalf of the run that needs it."""
+        """Make each text the newest version again, on behalf of the run that needs it.
+
+        The new version is right for what that run was started with, like a text that it writes.
+        """
+        run = self._store.run(scope, run_id)
         for text in returns:
             try:
                 self._store.add_version(
@@ -141,6 +157,7 @@ class EarlierRuns:
                     base=text.newest,
                     origin=VersionOrigin.RESTORED,
                     source=text.version,
+                    settings=run.brief_digest if run is not None else None,
                     run_id=run_id,
                     by="program",
                 )
@@ -198,8 +215,10 @@ def _returns(
     record: RunRecord,
     history: Iterable[tuple[ContentItem, Sequence[ContentVersion]]],
     used: set[str],
+    behind: IsBehind,
 ) -> Iterable[Return]:
-    """The taken-over texts of the ``used`` steps that are not the newest version any more."""
+    """The taken-over texts of the ``used`` steps that are not the newest version any more, or
+    are it for other settings."""
     outputs = record.outputs()
     for item, versions in history:
         artifact = outputs.get(item.name)
@@ -209,7 +228,7 @@ def _returns(
         if step is None or step.step_id not in used:
             continue
         newest = versions[0]
-        if newest.artifact.id == artifact.id:
+        if newest.artifact.id == artifact.id and not behind(item, newest):
             continue
         source = next((v for v in versions if v.artifact.id == artifact.id), None)
         if source is not None:

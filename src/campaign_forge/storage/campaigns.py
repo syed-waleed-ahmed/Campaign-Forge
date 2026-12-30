@@ -683,6 +683,7 @@ class CampaignStore:
         origin: VersionOrigin,
         source: ContentVersion,
         note: str = "",
+        settings: str | None = None,
         run_id: str | None = None,
         output: Artifact | None = None,
         by: Literal["person", "program"] = "person",
@@ -691,8 +692,10 @@ class CampaignStore:
 
         It keeps what holds for the source: the brief it answers, and whether it is simulated.
         ``run_id`` is set if a run did it and not a person alone: it brought ``source`` back, or
-        wrote ``output``. An output becomes a version only once, so repeating the call returns
-        that version. ``by`` is ``program`` if the version came at the end of a run.
+        wrote ``output``. A run that brings a text back gives its own ``settings``, the digest
+        of what it was started with: it took the text over because it is right for them. An
+        output becomes a version only once, so repeating the call returns that version. ``by``
+        is ``program`` if the version came at the end of a run.
 
         Raises:
             ConflictError: if ``base`` is not the newest version any more.
@@ -716,7 +719,7 @@ class CampaignStore:
                 item.id,
                 artifact,
                 origin=origin,
-                brief_digest=source.brief_digest,
+                brief_digest=settings or source.brief_digest,
                 simulated=source.simulated or (output is not None and is_simulated(output)),
                 run_id=run_id,
                 output_id=output.id if output is not None else None,

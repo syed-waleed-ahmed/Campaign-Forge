@@ -4607,7 +4607,7 @@ export interface components {
             title: string;
             /**
              * Change
-             * @description `returns`: an older version is right again and becomes the newest.
+             * @description `returns`: a version that is right again becomes the newest. It is an older one, or the newest itself if that was written for other settings.
              * @enum {string}
              */
             change: "written" | "kept" | "returns";
