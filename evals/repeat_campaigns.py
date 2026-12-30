@@ -1,0 +1,499 @@
+"""Write the same campaigns several times with a real model, over several days if need be.
+
+One run says little about a model: the next one can be better or worse. This script runs a
+workflow on three briefs, three times each, and reports the median and the range of what the
+Evaluation Lab measures. A free quota is too small for that in one go, so every start goes on
+where the last one stopped.
+
+    python evals/repeat_campaigns.py --provider gemini          # what it would do, no call
+    python evals/repeat_campaigns.py --provider gemini --live   # at most 40 requests
+    python evals/repeat_campaigns.py --provider cloudflare --model @cf/openai/gpt-oss-120b --live
+    python evals/repeat_campaigns.py --report                   # the report again, no call
+
+State, runs and report are in ``outputs/benchmarks``, which is not in git. Use one start at a
+time for each provider. A campaign that fails counts as failed. If the setup changes, that is
+the models, the prompts or the program, a new series begins and the old one stays as it is.
+
+It never changes to another provider, and it uses only providers with a free tier. A key from an
+account without billing cannot cost anything (docs/FREE_TIER_POLICY.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from math import ceil
+from pathlib import Path
+from statistics import median
+from typing import Any
+
+from live import MAX_REQUESTS, PER_MINUTE, Gate, RequestLimitReached, live_router
+from repeat_state import Begun, Campaign, Ledger, Series, State, differences, read, report
+
+import campaign_forge
+from campaign_forge.config import Settings, isolated_settings
+from campaign_forge.evaluation.offline import OfflineSearch, offline_responder
+from campaign_forge.exceptions import (
+    CampaignForgeError,
+    QuotaExhaustedError,
+    RunNotFoundError,
+)
+from campaign_forge.orchestration import (
+    JsonFileRunStore,
+    RunRecord,
+    RunResult,
+    RunStatus,
+    WorkflowDefinition,
+    WorkflowEngine,
+    default_registry,
+    get_template,
+    new_run_id,
+)
+from campaign_forge.orchestration.factory import simulated_engine
+from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
+from campaign_forge.providers.profiles import get_profile
+from campaign_forge.services.lab import (
+    LabCase,
+    case_inputs,
+    class_models,
+    load_dataset,
+    run_case,
+    score_run,
+)
+from campaign_forge.tools import ToolBox, build_toolbox
+
+PACKAGE = Path(campaign_forge.__file__).parent
+FOLDER = Path(__file__).resolve().parents[1] / "outputs" / "benchmarks"
+WORKFLOW = "full-campaign"
+#: Two ordinary briefs of the corpus and a long one, with three or four channels each.
+BRIEFS = ("baseline-ecommerce", "baseline-b2b-saas", "long-description")
+REPETITIONS = 3
+#: How often a campaign waits for a limit of one minute and goes on.
+WAITS = 5
+#: Requests of a real campaign for each one of a simulated one, which needs no repair and no
+#: revision. The recorded campaigns took 18 to 21, the simulated ones take 14.
+REPAIRS = 4 / 3
+
+
+@dataclass(frozen=True)
+class Allowance:
+    """What a free plan gives, with room left for other work on the same account."""
+
+    per_minute: float
+    per_day: int
+    #: The hour in UTC at which the quota of a day starts again. ``None``: it covers the last
+    #: 24 hours instead.
+    reset: int | None
+
+
+#: docs/FREE_TIER_POLICY.md has the sources. Midnight in California is 7:00 UTC in summer and
+#: 8:00 in winter; the later hour is right all year.
+ALLOWANCES = {
+    "gemini": Allowance(PER_MINUTE["gemini"], 400, 8),
+    "cloudflare": Allowance(12.0, 100, 0),
+    "groq": Allowance(PER_MINUTE["groq"], 40, None),
+    # Nothing is sent: to try out this script, and for its tests.
+    "fake": Allowance(1e9, 1_000, 0),
+}
+
+
+class Calls:
+    """Runs before every request: keeps the pace and the limit, and notes the request."""
+
+    def __init__(
+        self, limit: int, allowance: Allowance, ledger: Ledger, now: Callable[[], datetime]
+    ) -> None:
+        self._gate = Gate(allowance.per_minute, limit)
+        self._limit, self._allowance, self._ledger, self._now = limit, allowance, ledger, now
+        #: A request was not sent, because the limit of this start was reached.
+        self.refused = False
+
+    @property
+    def left(self) -> int:
+        return self._limit - self._gate.sent
+
+    def __call__(self, request: Any = None) -> None:
+        try:
+            self._gate(request)
+        except RequestLimitReached:
+            self.refused = True
+            raise
+        with self._ledger.change() as state:
+            day = day_of(self._allowance, self._now())
+            state.calls[day] = state.calls.get(day, 0) + 1
+
+
+class Pausing:
+    """The router. At the limit of this start the campaign pauses, as it does without quota."""
+
+    def __init__(self, router: ProviderRouter) -> None:
+        self._router = router
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._router, name)
+
+    def complete(self, *args: Any, **options: Any) -> Any:
+        try:
+            return self._router.complete(*args, **options)
+        except RequestLimitReached as exc:
+            raise QuotaExhaustedError(str(exc), provider=self._router.global_provider) from exc
+
+
+# --------------------------------------------------------------------------- #
+# Days
+# --------------------------------------------------------------------------- #
+def day_of(allowance: Allowance, now: datetime) -> str:
+    """The day of the provider that ``now`` belongs to."""
+    return (now - timedelta(hours=allowance.reset or 0)).date().isoformat()
+
+
+def next_day(allowance: Allowance, now: datetime) -> datetime:
+    """When :func:`day_of` changes."""
+    start = now.replace(hour=allowance.reset or 0, minute=0, second=0, microsecond=0)
+    return start if start > now else start + timedelta(days=1)
+
+
+def free_again(allowance: Allowance, now: datetime, hint: float | None) -> datetime:
+    """When a quota that is used up is there again.
+
+    A provider may ask to wait for a minute only: that frees room for one call, and a
+    campaign would stop again (ADR-032).
+    """
+    whole = now + timedelta(days=1) if allowance.reset is None else next_day(allowance, now)
+    return max(whole, now + timedelta(seconds=hint or 0))
+
+
+def when(moment: datetime) -> str:
+    return f"{moment:%Y-%m-%d %H:%M} UTC ({moment.astimezone():%H:%M} on this computer)"
+
+
+# --------------------------------------------------------------------------- #
+# The setup
+# --------------------------------------------------------------------------- #
+def settings_for(settings: Settings, provider: str, model: str | None) -> Settings:
+    """The defaults of the app with the key of one provider.
+
+    Nothing else counts from the environment: an override or a fallback there could send a step
+    to another provider, and two starts with different ones would not measure the same.
+    """
+    profile = get_profile(provider)
+    names = [name for name in (profile.api_key_field, profile.account_id_field) if name]
+    chosen: dict[str, Any] = {name: getattr(settings, name) for name in names}
+    if model:
+        chosen["model"] = model
+    return isolated_settings(provider=provider, **chosen)
+
+
+def engine_for(provider: str, model: str | None, calls: Calls, folder: Path) -> WorkflowEngine:
+    if provider == "fake":
+
+        def respond(request: CompletionRequest) -> str:
+            calls()
+            return offline_responder(request)
+
+        router = ProviderRouter(isolated_settings(provider="fake"))
+        router.add_provider("fake", FakeProvider(respond))
+        tools = ToolBox([OfflineSearch()])
+    else:
+        settings = settings_for(Settings(), provider, model)
+        router = live_router(settings, provider, calls, retries=4)  # as many as in the app
+        tools = build_toolbox(settings)
+    store = JsonFileRunStore(folder / "runs")
+    return WorkflowEngine(default_registry(), Pausing(router), store=store, tools=tools)  # type: ignore[arg-type]
+
+
+def commit() -> str:
+    """The commit that last changed the program. A change of a document is no other setup."""
+    command = ["git", "log", "-1", "--format=%h", "--", "."]
+    try:
+        found = subprocess.run(command, cwd=PACKAGE, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return found.stdout.strip() or "unknown"
+
+
+def digest_of_program() -> str:
+    """Of the files of the package, so a change that is not committed counts too."""
+    digest = hashlib.sha256()
+    for path in sorted(PACKAGE.rglob("*")):
+        place = path.relative_to(PACKAGE)
+        if path.suffix in (".py", ".json") and place.parts[0] != "web_dist":
+            digest.update(place.as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()[:12]
+
+
+def setup_of(engine: WorkflowEngine, definition: WorkflowDefinition) -> dict[str, str]:
+    """Everything that must be the same in all campaigns of a series."""
+    agents = {step.agent for step in definition.steps}
+    agents |= {step.review.critic for step in definition.steps if step.review}
+    prompts = {agent: engine.registry.spec(agent).prompt_version for agent in sorted(agents)}
+    return {
+        "provider": engine.router.global_provider,
+        "workflow": f"{definition.id}@{definition.version}",
+        **{f"model ({name})": model for name, model in class_models(engine).items()},
+        "commit": commit(),
+        "files": digest_of_program(),
+        "prompts": ", ".join(f"{agent} {version}" for agent, version in prompts.items()),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Running
+# --------------------------------------------------------------------------- #
+@dataclass
+class Job:
+    """One start of the script."""
+
+    engine: WorkflowEngine
+    definition: WorkflowDefinition
+    cases: Mapping[str, LabCase]
+    series: Series
+    ledger: Ledger
+    calls: Calls
+    allowance: Allowance
+    #: Why a campaign cannot begin when the limit is reached, and what helps.
+    limit: str
+    now: Callable[[], datetime]
+    say: Callable[[str], None] = print
+
+    def run(self) -> bool:
+        """Write what is missing until it is done or a limit is reached. Whether it is done."""
+        while (begun := self.series.begun) or self.series.missing():
+            if begun is None:
+                brief, repetition = self.series.missing()[0]
+                needed = expected_calls(self.series, self.definition, self.cases[brief])
+                if self.calls.left < needed:
+                    self.say(
+                        f"\nThe next campaign takes about {needed} requests, and this start has "
+                        f"{self.calls.left} left. {self.limit}"
+                    )
+                    return False
+                begun = Begun(brief=brief, repetition=repetition, run_id=new_run_id())
+            if not self._write(begun):
+                return False
+        self.say("\nCOMPLETE: every campaign of the plan is there.")
+        return True
+
+    def _write(self, begun: Begun) -> bool:
+        """Write or go on with one campaign. ``False`` if it is not finished."""
+        with self.ledger.change():
+            begun.starts += 1
+            self.series.begun = begun
+        name = f"{begun.brief} {begun.repetition}"
+        self.say(f"{name}: {'goes on' if begun.starts > 1 else 'begins'} ({begun.run_id})")
+        started = time.perf_counter()
+        record = self._settle(begun)
+        seconds = time.perf_counter() - started
+        budget = (record.status_reason or "").startswith("budget")
+        if record.status is RunStatus.PAUSED and not budget:
+            self._explain(record)
+            return False
+        result = score_run(
+            self.cases[begun.brief], record, record.status is RunStatus.COMPLETED, seconds
+        )
+        if not result.tokens:
+            # No model said anything: a wrong key, a wrong model id, or no network.
+            with self.ledger.change():
+                self.series.begun = None
+            why = next((s.error for s in record.steps.values() if s.error), result.problem())
+            self.say(f"\nNOT COUNTED: no request got an answer, so this measures nothing. {why}")
+            return False
+        with self.ledger.change():
+            self.series.begun = None
+            self.series.campaigns.append(
+                Campaign(
+                    brief=begun.brief,
+                    repetition=begun.repetition,
+                    run_id=begun.run_id,
+                    finished=self.now(),
+                    in_one_go=begun.starts == 1,
+                    result=result,
+                )
+            )
+        self.say(
+            f"{name}: {'pass' if result.passed else 'FAIL'}, {result.llm_calls} calls, "
+            f"{result.tokens:,} tokens, {seconds:.0f} s"
+            + (f". {result.problem()}" if not result.passed else "")
+        )
+        return True
+
+    def _settle(self, begun: Begun) -> RunRecord:
+        """Run it until it is over or has to wait for longer than some minutes."""
+        try:
+            record = self.engine.get(begun.run_id)
+        except RunNotFoundError:
+            inputs = case_inputs(self.definition, self.cases[begun.brief])
+            result = self.engine.start(self.definition, inputs, run_id=begun.run_id)
+        else:
+            if record.status in (RunStatus.COMPLETED, RunStatus.FAILED):
+                return record  # It was over, and the script was killed before it noted that.
+            result = self.engine.resume(begun.run_id)
+        settled: RunResult = self.engine.run_until_settled(result, max_resumes=WAITS)
+        return settled.record
+
+    def _explain(self, record: RunRecord) -> None:
+        self.say("The campaign is not finished. The next start goes on with it.")
+        if self.calls.refused:
+            self.say(f"\nThe limit of this start is reached. {self.limit}")
+            return
+        provider, now = self.engine.router.global_provider, self.now()
+        answer = next((s.detail for s in record.steps.values() if s.detail), "")
+        if record.status_reason == "quota exhausted":
+            again = free_again(self.allowance, now, record.resume_after)
+            self.say(f"\nQUOTA USED UP at {provider}. Go on after {when(again)}. {answer}")
+        else:
+            again = now + timedelta(seconds=record.resume_after or 3600)
+            self.say(f"\n{provider} asks to wait. Go on after {when(again)}. {answer}")
+
+
+def expected_calls(series: Series, definition: WorkflowDefinition, case: LabCase) -> int:
+    """The median so far for this brief, or an estimate from the simulated campaign."""
+    known = [
+        c.result.llm_calls + c.result.retries
+        for c in series.campaigns
+        if c.brief == case.id and c.in_one_go and c.result.completed
+    ]
+    if known:
+        return ceil(median(known))
+    return ceil(run_case(simulated_engine(), definition, case).llm_calls * REPAIRS)
+
+
+# --------------------------------------------------------------------------- #
+# The command
+# --------------------------------------------------------------------------- #
+def write_report(folder: Path, now: datetime) -> str:
+    text = report([read(path) for path in sorted(folder.glob("*.json"))], now)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "report.md").write_text(text, encoding="utf-8")
+    return text
+
+
+def positive(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number from 1")
+    return int(text)
+
+
+def arguments(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Write the same campaigns several times.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Only say what it would do (default)")
+    mode.add_argument("--live", action="store_true", help="Send the requests")
+    mode.add_argument("--report", action="store_true", help="Write the report again, no request")
+    parser.add_argument("--provider", choices=sorted(ALLOWANCES), default="gemini")
+    parser.add_argument("--model", help="One model for every step, not the defaults of the app")
+    parser.add_argument("--workflow", default=WORKFLOW)
+    parser.add_argument("--only", nargs="+", metavar="BRIEF", help="Ids of briefs of the corpus")
+    parser.add_argument("--repetitions", type=positive, default=REPETITIONS)
+    parser.add_argument(
+        "--max-calls", type=positive, default=MAX_REQUESTS, help="Requests of this start"
+    )
+    parser.add_argument("--max-calls-per-day", type=positive, help="Of all starts of a day")
+    parser.add_argument("--folder", type=Path, default=FOLDER)
+    args = parser.parse_args(argv)
+    args.only = list(dict.fromkeys(args.only or BRIEFS))
+    if not args.report and args.provider != "fake" and not args.model:
+        if get_profile(args.provider).default_model is None:
+            parser.error(f"{args.provider} has no default model: name one with --model")
+    return args
+
+
+def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = None) -> int:
+    args = arguments(argv)
+    clock = now or (lambda: datetime.now(timezone.utc))
+    if isinstance(sys.stdout, io.TextIOWrapper):  # an answer may have what the console cannot show
+        sys.stdout.reconfigure(encoding="utf-8")
+    if args.report:
+        print(write_report(args.folder, clock()))
+        return 0
+    try:
+        return _start(args, clock)
+    except CampaignForgeError as exc:
+        raise SystemExit(str(exc)) from exc
+    except KeyboardInterrupt:
+        print("\nInterrupted. The next start goes on from here.")
+        return 130
+
+
+def _start(args: argparse.Namespace, now: Callable[[], datetime]) -> int:
+    cases = {case.id: case for case in load_dataset("corpus")[1]}
+    if unknown := [brief for brief in args.only if brief not in cases]:
+        raise SystemExit(f"No such brief: {', '.join(unknown)}. There are {', '.join(cases)}.")
+    definition = get_template(args.workflow)
+    allowance = ALLOWANCES[args.provider]
+    per_day = args.max_calls_per_day or allowance.per_day
+    ledger = Ledger(args.folder / f"{args.provider}.json")
+    used = ledger.state.calls.get(day_of(allowance, now()), 0)
+    budget = max(0, min(args.max_calls, per_day - used))
+    calls = Calls(budget, allowance, ledger, now)
+    engine = engine_for(args.provider, args.model, calls, args.folder)
+    setup = setup_of(engine, definition)
+    series, news = _series(ledger.state, setup, args, now(), engine.router.simulated)
+
+    missing = series.missing()
+    needed = sum(expected_calls(series, definition, cases[brief]) for brief, _ in missing)
+    whole_days = per_day - used <= args.max_calls
+    limit = (
+        f"The limit of a day is {per_day} (--max-calls-per-day). "
+        f"Go on after {when(next_day(allowance, now()))}."
+        if whole_days
+        else f"The limit of a start is {args.max_calls} (--max-calls). Go on at any time."
+    )
+    print(
+        f"{setup['workflow']} at {args.provider}: {len(series.briefs)} briefs x "
+        f"{series.repetitions} repetitions. {len(series.campaigns)} campaigns are there, "
+        f"{len(missing)} are missing, which takes about {needed} requests."
+    )
+    print("; ".join(f"{name}: {value}" for name, value in setup.items() if "model" in name))
+    if news:
+        print(news)
+    print(
+        f"This start may send {budget} requests: --max-calls is {args.max_calls}, and today "
+        f"{used} of {per_day} are used. State: {ledger.path}"
+    )
+    if not args.live:
+        print("Nothing was sent. Add --live to run it.")
+        return 0
+    engine.router.provider(args.provider)  # a missing key is an error now, not a failed campaign
+    with ledger.change() as state:
+        if series not in state.series:
+            state.series.append(series)
+    job = Job(engine, definition, cases, series, ledger, calls, allowance, limit, now)
+    try:
+        done = job.run()
+    finally:
+        write_report(args.folder, now())
+    print(f"Report: {args.folder / 'report.md'}")
+    return 0 if done else 1
+
+
+def _series(
+    state: State, setup: dict[str, str], args: argparse.Namespace, now: datetime, simulated: bool
+) -> tuple[Series, str]:
+    """The series that this start goes on with, and what is to be said about it."""
+    series = next((one for one in reversed(state.series) if one.setup == setup), None)
+    if series is not None:
+        series.briefs, series.repetitions = args.only, args.repetitions
+        return series, ""
+    fresh = Series(
+        started=now,
+        setup=setup,
+        simulated=simulated,
+        briefs=args.only,
+        repetitions=args.repetitions,
+    )
+    if not state.series:
+        return fresh, ""
+    changed = differences(state.series[-1].setup, setup)
+    return fresh, f"NEW SERIES, the old results stay apart. The setup has changed: {changed}."
+
+
+if __name__ == "__main__":
+    sys.exit(main())
