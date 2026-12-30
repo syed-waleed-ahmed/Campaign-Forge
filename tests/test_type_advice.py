@@ -265,6 +265,17 @@ def test_the_planner_offers_only_what_a_brief_can_start() -> None:
     assert "- competitor-report (" in offered and "- content-repurpose (" not in offered
 
 
+def test_the_planner_refuses_a_workflow_that_it_did_not_offer() -> None:
+    """A model can name what it knows from elsewhere. It could not start with a brief alone."""
+    fake = FakeProvider(json.dumps({"template": "content-repurpose", "rationale": "Repurpose."}))
+    settings = Settings(_env_file=None, provider="fake")  # type: ignore[call-arg]
+    plan = LLMPlanner(ProviderRouter(settings, providers={"fake": fake})).plan(
+        CampaignBrief(**BRIEF)
+    )
+    assert (plan.definition.id, plan.planner) == ("full-campaign", "rules (fallback)")
+    assert "'content-repurpose'" in plan.rationale[-1] and "not offered" in plan.rationale[-1]
+
+
 def test_a_step_with_a_condition_is_not_offered() -> None:
     (full,) = workflow_options([get_template("full-campaign")]).workflows
     assert full.optional_steps == ("ads", "social", "visuals")  # not the emails, nor the brand

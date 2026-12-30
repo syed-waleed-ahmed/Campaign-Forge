@@ -56,7 +56,7 @@ These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the
 | `positioning` | `strategy.positioning@1` | Positioning statement, value propositions, messaging pillars, a ladder from feature to benefit, proof points needed |
 | `marketing_strategist` | `strategy.plan@1` | Objectives, KPIs, channel mix and phases. Code turns the proposed weights into effort shares that add up to 100%. |
 | `brand_strategist` | `brand.profile@1` | Voice, tone words, values, always and never lists, preferred and banned terms, visual style. It works from a brief, or from the text of the brand's website. Saved to memory with `memory brand save --run`. |
-| `planner` | `plan.workflow@1` | One workflow for a brief, the optional steps that it does not need, and the reason. Code accepts only workflows and steps that exist. It answers for the button "Suggest a type", `plan` and `execute auto`; no template has it as a step (ADR-072). |
+| `planner` | `plan.workflow@1` | One workflow for a brief, the optional steps that it does not need, and the reason. Code accepts only a workflow that the model was offered, and only steps that can be left out. It answers for the button "Suggest a type", `plan` and `execute auto`; no template has it as a step (ADR-072). |
 | `funnel_strategist` | `strategy.funnel@1` | Funnel stages with content, conversion points and metrics, and lead-magnet ideas |
 | `growth_strategist` | `strategy.growth@1` | A backlog of growth experiments. Code computes the ICE scores and the ranking. |
 

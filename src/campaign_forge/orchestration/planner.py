@@ -9,7 +9,7 @@ It can never invent steps, agents or loops.
 
 * :class:`RuleBasedPlanner` is deterministic and works offline. It is the default.
 * :class:`LLMPlanner` asks a model for a structured proposal, validates it against
-  the catalog, and falls back to the rule-based plan on any problem. The fallback
+  what it offered, and falls back to the rule-based plan on any problem. The fallback
   is always recorded in the plan's rationale.
 """
 
@@ -121,10 +121,16 @@ class LLMPlanner:
 
     def plan(self, brief: CampaignBrief) -> ExecutionPlan:
         try:
-            proposal = self._propose(brief)
-            info = self._templates.get(proposal.template)
-            if info is None:
-                raise ConfigurationError(f"proposed unknown template {proposal.template!r}")
+            # Only a brief is known here, so a template that needs more could not start.
+            built = {name: info.build() for name, info in self._templates.items()}
+            offered = {name: d for name, d in built.items() if set(d.inputs) <= {"brief"}}
+            proposal = self._propose(brief, offered.values())
+            # A model can also name a template that it knows from elsewhere.
+            if proposal.template not in offered:
+                raise ConfigurationError(
+                    f"proposed a template that was not offered: {proposal.template!r}"
+                )
+            info = self._templates[proposal.template]
             rationale = [f"{info.id}: chosen by planner model"]
             if proposal.rationale:
                 rationale.append(proposal.rationale)
@@ -138,10 +144,8 @@ class LLMPlanner:
                 planner="rules (fallback)",
             )
 
-    def _propose(self, brief: CampaignBrief) -> PlanProposal:
-        # Only a brief is known here, so a template that needs more could not start.
-        built = [info.build() for info in self._templates.values()]
-        options = workflow_options(d for d in built if set(d.inputs) <= {"brief"})
+    def _propose(self, brief: CampaignBrief, offered: Iterable[WorkflowDefinition]) -> PlanProposal:
+        options = workflow_options(offered)
         user = ProducedBy(agent_id="user")
         inputs = {
             "brief": Artifact.from_model(BRIEF_KIND, brief, produced_by=user),

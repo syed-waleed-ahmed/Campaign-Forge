@@ -1175,7 +1175,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The planner is an agent of the library now. The command line and the app use the same prompt, with a version like every other. It is told which workflows there are and which of their steps are optional. A step with a condition is not offered, because the workflow leaves it out itself, for example the emails of a campaign without that channel.
   - A suggestion is a run with one step, like a brand draft (ADR-055). So it is counted, has the limits of every start of work, survives a closed page, and is in the list of runs.
   - The brief must be complete, by the rule of the plan. Half a brief would cost a call and give a guess.
-  - Code looks up what the model names. A type that does not exist is no suggestion, and the answer says so; nothing is put in its place. A step that does not exist or is not optional is left out of the answer. The command line does fall back to the rules, because it has to run something, and the plan says so.
+  - Code looks up what the model names in what it was offered. A type that is not there is no suggestion, and the answer says so; nothing is put in its place. A step that does not exist or is not optional is left out of the answer. The command line does fall back to the rules, because it has to run something, and the plan says so.
   - A suggestion belongs to the words it was made from. After a change of the brief the page does not show it any more.
   - The offline demo does not read the brief. A type from it would look like advice, also with a label, so the API gives none and the page has no button.
 - **Rejected.**
