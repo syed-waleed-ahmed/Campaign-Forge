@@ -80,6 +80,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
+| 073 | A small team shares one workspace, with roles and a password for each person | Accepted | 2026-12-30 |
 
 ---
 
@@ -1165,3 +1166,47 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Every colour is defined once for light and once for dark. Text holds at least 4.5:1 and the borders of controls at least 3:1 in both. The browser tests measure it with axe on every page.
   - A page of the preview (ADR-068) can hide what needs a server only by the names of its parts. A new part needs a look at `web/preview/preview.css`. The calendar works there now, because its views need no server.
   - The build writes the licences of the packages in it to `licenses.md`.
+
+## ADR-073 A small team shares one workspace, with roles and a password for each person
+
+- **Context.** Everything stored has two columns that say whose it is, `org_id` and `user_id`: `local`/`local` for the user of this computer, `api`/`key-...` for each API key. A team could only pass one key around, so nobody knew who approved a text, and everybody could send it.
+- **Decision, what a workspace is.** A workspace is the data of one scope, as it was. The columns keep their meaning, and no stored row, file or query changes. A person is something new beside it: the table `members` (migration 11) says which workspace somebody belongs to, and with which role.
+  - The first owner is made for the data that is there, so the owner sees all of it. The user of the computer, the command line and the API key go on working on the same data.
+  - `Scope` got a third field, `member_id`: who acts. It says nothing about whose data it is, so it takes no part in a comparison and is not in a stored run. Everything that logs a change has a scope already, so an entry cannot forget the name.
+  - Shared: campaigns, texts, facts, brands, audiences, results, runs, deliveries, custom workflows, and the conversation with the assistant, which belongs to the campaign. Personal: the password and the sessions.
+- **Decision, roles.** Each role can do what the one before it can.
+
+  | Role | Can also |
+  | --- | --- |
+  | Viewer | read everything, and download it |
+  | Editor | write, generate, import, ask the assistant, archive |
+  | Approver | approve a text or a waiting step, set a campaign live, send a text |
+  | Owner | delete a campaign for good, manage the members |
+
+  - The user of the computer can do everything: whoever starts the server can also read the file. An API key can do what it could before, which is everything except managing members. A person who leaves should not have been able to make a second account with the team's key.
+- **Decision, one place for permissions.** `api/permissions.py` has a table with every endpoint of `/api/v1` and `/api/v2` and what it needs. One dependency on both routers reads it, by the route that really answers. An endpoint without a line is refused for everybody, and a test names it. The gate reads from the same table which endpoints are open to somebody who is not signed in.
+  - The role is read from the database with every request, so a change or a removal counts at once, also for a page that is open.
+- **Decision, signing in.**
+  - `campaign-forge members add-owner NAME EMAIL` prints a link. The link opens a page where the person chooses a password. An owner makes the links for the others in the settings, and passes them on. The app sends no email.
+  - A forgotten password is the same link again. A link works once and for three days. Only its hash is stored, and a new link ends the one before.
+  - The password has at least 15 characters, and nothing else is asked of it: this is what OWASP and NIST say for a password without a second factor. It is stored with scrypt (N=2^15, r=8, p=3, 32 MiB), which OWASP lists as equal to its first choice of 128 MiB, and which a small server can afford. The parameters are in the hash. Two are computed at a time, so many attempts cannot fill the memory.
+  - A wrong password and an unknown address get the same answer after the same work. There are at most 10 attempts for one address of a person in 15 minutes, whether it exists or not, and 20 a minute from one address of a client.
+  - Every sign-in opens a new session and ends the one that the browser had. A new password and a removal end all sessions of the person.
+  - The session is the one of ADR-043, with the same cookie, header and lifetime.
+- **Decision, people.**
+  - The last owner who can sign in cannot be removed or get another role. Who has the computer can always make another owner.
+  - A removed person keeps only the name, because the log and the approvals show it. The address, the password, the links and the sessions are deleted.
+  - An approval, an entry of the log and a version that somebody saved say who it was. What the program does by itself has no name.
+  - Two people on one text are handled as two browsers were: a save names the version that it started from, and the second one gets a conflict that shows both. It now says who saved.
+- **Without members nothing changes.** There is no sign-in form for people, no page for members and no name anywhere, until the first link was made. `campaign-forge serve` prints its link as before, also after that.
+- **Rejected.**
+  - *`org_id` for the workspace and `user_id` for the author.* It reads well, but `user_id` is part of the primary keys of brands and workflows, of the folders of the runs, and of every query. All released tables would have to be written again, and one query that still limits by the author would hide a colleague's work, or show a stranger's.
+  - *A table of workspaces.* It would hold a name and nothing else.
+  - *One person in several workspaces.* The sign-in would have to ask which one. An address belongs to one member on a server.
+  - *A permission in the code of each endpoint.* A forgotten line would be an open door, and nobody could read the rules in one place.
+  - *A switch in the settings.* The first owner is the switch. A setting without an owner would lock everybody out.
+- **Consequences.**
+  - An owner of another workspace on the same server learns that an address is taken when he invites it.
+  - Somebody who knows a person's address can use up the attempts, so that this person cannot sign in for 15 minutes. Sessions that are open go on, and a new link works.
+  - A backup has the members, but no passwords and no links. After a restore, everybody needs a new link.
+  - A version before this one refuses the file, as with every migration. The copy from before the upgrade opens there.
