@@ -317,7 +317,9 @@ def test_no_answer_and_no_line_of_the_log_has_a_secret(
             assert secret not in answer.text and secret not in caplog.text
 
 
-def test_an_editor_cannot_go_past_a_step_that_waits(client: TestClient, platform: Platform) -> None:
+def test_only_an_approver_goes_past_a_step_that_waits(
+    client: TestClient, platform: Platform
+) -> None:
     definition = get_template("ad-pack")
     steps = [s.model_copy(update={"approval": s.id == "ads"}) for s in definition.steps]
     gated = definition.model_copy(update={"steps": tuple(steps)})
@@ -330,6 +332,13 @@ def test_an_editor_cannot_go_past_a_step_that_waits(client: TestClient, platform
     _error(client.post(f"{run}/steps/ads/reject", json={}, headers=headers), 403, "forbidden")
     _error(client.post(f"{run}/resume", headers=headers), 409, "conflict")
     assert client.get(run, headers=headers).json()["status"] == "waiting_for_approval"
+
+    _, approver = join(platform, "Cleo", Role.APPROVER)
+    body = {"comment": "Fits the brief"}
+    client.post(f"{run}/steps/ads/approve", json=body, headers=as_member(approver))
+    assert platform.runs.wait()
+    step = next(s for s in client.get(run, headers=headers).json()["steps"] if s["id"] == "ads")
+    assert step["detail"] == "approved by Cleo: Fits the brief"
 
 
 # --------------------------------------------------------------------------- #
