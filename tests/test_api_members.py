@@ -107,6 +107,8 @@ def test_the_user_of_the_computer_can_still_come_in_and_help(
 def test_from_the_invitation_to_the_first_text(client: TestClient, platform: Platform) -> None:
     _, token = join(platform, "Ada")
     owner = as_member(token)
+    # The data is that of this computer. Its folders are for the user of the computer only.
+    assert client.get("/api/v2/settings", headers=owner).json()["location"] is None
     invitation = {"name": "Bea Blum", "email": "Bea@Example.com", "role": "editor"}
     invited = client.post("/api/v2/members", json=invitation, headers=owner)
     assert invited.status_code == 201, invited.text
