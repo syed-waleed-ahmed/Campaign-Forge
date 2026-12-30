@@ -79,6 +79,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 066 | Deleted text is written over at once | Accepted | 2026-12-29 |
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
+| 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
 
 ---
 
@@ -1141,3 +1142,26 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A change of the API can make the recording out of date. CI says so, and one command records it again.
   - The recording is about 500 KB of JSON in the repository and in the script of the preview, which has about 200 KB when it is compressed.
   - Publishing is a workflow that only a person starts.
+
+## ADR-069 The campaign app has a navigation at the side, sheets and icons, still in plain CSS
+
+- **Context.** The campaign app of 2.2 worked, but it was hard to scan. Everything that could be opened was an underlined blue link, also each row of a table and its actions. The header, the title and the tabs took 185 px before the content began. All parts were on one white page between black lines, a status looked like a button, every date was written out in full, and the calendar was a list with a third of the screen empty.
+- **Where the ideas come from.** The structure was compared with open products and design systems: the grouped navigation and the row menus of [shadcn-admin](https://github.com/satnaing/shadcn-admin), the steps of colour and space of [Radix Themes](https://github.com/radix-ui/themes) and [Primer](https://github.com/primer/css), the dense tables of [Twenty](https://github.com/twentyhq/twenty), and the preview beside the editor of [Mixpost](https://github.com/inovector/mixpost). No code of them is in the app. The last two are under the AGPL, so they were only looked at. The colours and the font stay those of Campaign Forge.
+- **Decision.**
+  - The main pages are in a column at the side, with an icon and a name. Below 64 rem, and while the assistant is open below 100 rem, only the icons are left. Below 40 rem the pages are in a menu behind a button. The name, the status and the actions of a campaign are in one line above its tabs, and the content begins at 108 px.
+  - What belongs together is on a sheet: a tinted page, white panels, thin borders. Only a menu or a dialog has a shadow, because only these are above the page.
+  - A row of a table opens with a click anywhere on it. It is one real link that covers the row, so the keyboard, a new tab and a screen reader treat it as before. Links in a sentence stay underlined. What is done rarely is in the menu of the row.
+  - A status has an icon and a word. A date says "2 days ago" for a week; the exact time is in its title and in the text for screen readers.
+  - The calendar shows weeks, or a list. A phone starts with the list.
+  - A person can choose light, dark, or what the system says. The choice is kept in the browser, and nowhere else.
+  - The styles stay plain CSS with one set of variables in `web/src/styles.css`. Menus and dialogs are those of the browser (`popover`, `dialog`).
+  - One package is new: `lucide-react` (ISC) for the icons. Only the icons that are used are in the build.
+- **Rejected.**
+  - *Tailwind or a component library.* About 12,000 lines of tested components would have been written again. What was wrong was the layout, which a library does not decide.
+  - *Tiles with numbers on the first page.* It says what waits for a person instead, and that comes from the same data.
+  - *A command palette.* There are five main pages.
+- **Consequences.**
+  - The script and the styles together are about 4% bigger.
+  - Every colour is defined once for light and once for dark. Text holds at least 4.5:1 and the borders of controls at least 3:1 in both. The browser tests measure it with axe on every page.
+  - A page of the preview (ADR-068) can hide what needs a server only by the names of its parts. A new part needs a look at `web/preview/preview.css`. The calendar works there now, because its views need no server.
+  - The build writes the licences of the packages in it to `licenses.md`.

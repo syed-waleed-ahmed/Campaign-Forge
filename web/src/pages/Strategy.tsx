@@ -44,7 +44,7 @@ export function StrategyPage() {
         </nav>
       )}
       {parts.map((part) => (
-        <section key={part.step_id} className="finding" aria-labelledby={`found-${part.step_id}`}>
+        <section key={part.step_id} className="finding panel" aria-labelledby={`found-${part.step_id}`}>
           <h2 id={`found-${part.step_id}`} tabIndex={-1}>
             {part.title} {part.edited && <Tag>Edited</Tag>}
           </h2>
@@ -58,7 +58,7 @@ export function StrategyPage() {
         </section>
       ))}
       {plan && (
-        <section className="finding" aria-labelledby="marketing-plan">
+        <section className="finding panel" aria-labelledby="marketing-plan">
           <div className="heading">
             <h2 id="marketing-plan" tabIndex={-1}>
               Marketing plan {plan.outdated && <Tag kind="warning">Older brief</Tag>}

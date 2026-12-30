@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   type MouseEvent,
   type MouseEventHandler,
@@ -140,7 +141,7 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
         </table>
       )}
       {draft && !edited ? (
-        form
+        <div className="panel">{form}</div>
       ) : (
         <button
           type="button"
@@ -149,6 +150,7 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
           disabled={dirty}
           onClick={open(newDraft())}
         >
+          <Plus />
           Add a fact
         </button>
       )}
@@ -230,11 +232,26 @@ function Row({
       </td>
       <td>{fact.source}</td>
       <td className="actions">
-        <button type="button" id={`edit-${fact.id}`} disabled={locked} onClick={onEdit}>
-          Edit <span className="hidden">{fact.label}</span>
+        <button
+          type="button"
+          className="icon quiet"
+          id={`edit-${fact.id}`}
+          title={`Edit ${fact.label}`}
+          disabled={locked}
+          onClick={onEdit}
+        >
+          <Pencil />
+          <span className="hidden">Edit {fact.label}</span>
         </button>
-        <button type="button" disabled={locked} onClick={onRemove}>
-          Remove <span className="hidden">{fact.label}</span>
+        <button
+          type="button"
+          className="icon quiet"
+          title={`Remove ${fact.label}`}
+          disabled={locked}
+          onClick={onRemove}
+        >
+          <Trash2 />
+          <span className="hidden">Remove {fact.label}</span>
         </button>
       </td>
     </tr>

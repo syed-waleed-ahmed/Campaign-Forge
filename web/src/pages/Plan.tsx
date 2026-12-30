@@ -299,7 +299,7 @@ function Approval({
   const { expected_calls, all_calls, max_calls } = plan;
   const replaced = plan.deliverables.filter((text) => text.change === "written" && text.edited);
   return (
-    <section className="signoff" aria-labelledby="approve">
+    <section className="signoff panel" aria-labelledby="approve">
       <h2 id="approve">Approve</h2>
       <dl>
         {campaign.brand && (

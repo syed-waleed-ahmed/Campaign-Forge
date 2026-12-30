@@ -2,8 +2,15 @@
   display: grid;
   gap: 0.5rem;
 }
-main > :is(.dates, .check, .signoff) {
-  margin-top: 1.5rem;
+.launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  align-items: start;
+  gap: 1rem;
+}
+.launch > div {
+  display: grid;
+  gap: 1rem;
 }
 .dates > * + *,
 .signoff form > * + * {
@@ -29,8 +36,11 @@ main > :is(.dates, .check, .signoff) {
   margin-top: 0.5rem;
 }
 .rules > li {
-  padding: 0.625rem 0;
+  padding: 0.5rem 0;
   border-top: 1px solid var(--rule);
+}
+.rules > li:last-child {
+  padding-bottom: 0;
 }
 .rules h3 {
   font-weight: 550;
@@ -39,7 +49,7 @@ main > :is(.dates, .check, .signoff) {
   font-weight: 400;
 }
 .rules > li > :is(p, ul) {
-  margin-inline-start: 1.125rem;
+  margin-inline-start: 1.375rem;
 }
 .rules ul li {
   margin-top: 0.25rem;
@@ -53,4 +63,10 @@ main > :is(.dates, .check, .signoff) {
 }
 .signoff form > button {
   justify-self: start;
+}
+
+@media (width < 75rem) {
+  .launch {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

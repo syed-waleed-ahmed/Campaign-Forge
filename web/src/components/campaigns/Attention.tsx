@@ -10,7 +10,7 @@ const MARKS: Record<Attention["reason"], Mark> = {
   paused: "waiting",
   interrupted: "waiting",
   failed: "failed",
-  outdated: "open",
+  outdated: "warning",
 };
 
 /** The campaigns that wait for the person, one line each. Nothing at all if none does. */
@@ -26,7 +26,9 @@ export function NeedsYou() {
           <li key={entry.campaign_id}>
             <State mark={MARKS[entry.reason]}>
               <span>
-                <Link to={`/campaigns/${entry.campaign_id}/content`}>{entry.name}</Link>{" "}
+                <Link className="open" to={`/campaigns/${entry.campaign_id}/content`}>
+                  {entry.name}
+                </Link>{" "}
                 {reason(entry)}
               </span>
             </State>

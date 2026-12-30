@@ -50,11 +50,13 @@ export function Launch() {
       )}
       {check?.digest === null && <NoTexts campaign={campaign} />}
       {check?.digest && (
-        <>
-          <DatesForm campaign={campaign} tell={tell} />
+        <div className="launch">
           <Rules campaign={campaign} check={check} />
-          <Status key={check.status} campaign={campaign.id} check={check} tell={tell} />
-        </>
+          <div>
+            <DatesForm campaign={campaign} tell={tell} />
+            <Status key={check.status} campaign={campaign.id} check={check} tell={tell} />
+          </div>
+        </div>
       )}
     </>
   );
@@ -74,13 +76,13 @@ function NoTexts({ campaign }: { campaign: Campaign }) {
 
 const RESULTS: Record<LaunchRule["status"], Mark> = {
   passed: "done",
-  findings: "waiting",
+  findings: "warning",
   not_checked: "skipped",
 };
 
 function Rules({ campaign, check }: { campaign: Campaign; check: LaunchCheck }) {
   return (
-    <section className="check" aria-labelledby="rules">
+    <section className="check panel" aria-labelledby="rules">
       <h2 id="rules">
         {check.open_points > 0 ? count(check.open_points, "open point") : "No open points"}
       </h2>
@@ -179,7 +181,7 @@ function Status({
     else change.mutate("active");
   };
   return (
-    <section className="signoff" aria-labelledby="status">
+    <section className="signoff panel" aria-labelledby="status">
       <h2 id="status">{TITLES[check.status]}</h2>
       <LastChange check={check} />
       {change.error && <Problem title="The status was not changed" error={change.error} />}

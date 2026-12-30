@@ -49,6 +49,7 @@ const PAGES: Record<string, Page> = {
     note: "These numbers are sample data, made up for the preview. No real campaign had them.",
     install: "Install Campaign Forge to import your own.",
   },
+  "/campaigns/:id/calendar": { works: true },
   "/campaigns/:id/history": { works: true },
   "/runs": { works: true },
   "/runs/:id": { works: true },

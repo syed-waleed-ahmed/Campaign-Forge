@@ -1,3 +1,11 @@
+import {
+  Archive,
+  ArchiveRestore,
+  Copy,
+  Ellipsis,
+  type LucideIcon,
+  Trash2,
+} from "lucide-react";
 import { useId, useRef } from "react";
 
 export type Action = "duplicate" | "archive" | "unarchive" | "delete";
@@ -15,10 +23,10 @@ export function RowMenu({
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const actions: [Action, string][] = [
-    ["duplicate", "Duplicate..."],
-    archived ? ["unarchive", "Bring back"] : ["archive", "Archive"],
-    ["delete", "Delete..."],
+  const actions: [Action, string, LucideIcon][] = [
+    ["duplicate", "Duplicate...", Copy],
+    archived ? ["unarchive", "Bring back", ArchiveRestore] : ["archive", "Archive", Archive],
+    ["delete", "Delete...", Trash2],
   ];
   // The browser opens it above the page, at no place in particular: this puts it at the button.
   const place = () => {
@@ -34,12 +42,12 @@ export function RowMenu({
   };
   return (
     <>
-      <button ref={button} type="button" className="row-menu-button" popoverTarget={id}>
-        <span aria-hidden="true">...</span>
+      <button ref={button} type="button" className="icon quiet" popoverTarget={id}>
+        <Ellipsis />
         <span className="hidden">Actions for {name}</span>
       </button>
       <div ref={menu} id={id} popover="auto" className="row-menu" onToggle={(event) => event.newState === "open" && place()}>
-        {actions.map(([action, label]) => (
+        {actions.map(([action, label, Icon]) => (
           <button
             key={action}
             type="button"
@@ -47,6 +55,7 @@ export function RowMenu({
             popoverTargetAction="hide"
             onClick={() => onChoose(action)}
           >
+            <Icon />
             {label}
           </button>
         ))}

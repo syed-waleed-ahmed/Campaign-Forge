@@ -1,15 +1,52 @@
+import {
+  ArrowLeft,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleMinus,
+  CirclePause,
+  CircleX,
+  type LucideIcon,
+  TriangleAlert,
+} from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from "react";
+import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { type Room, measured, overLimit } from "../lib/limits";
-import type { Mark } from "../lib/text";
+import { type Mark, ago, moment } from "../lib/text";
 
-/** A small drawn state with its name. The drawing is never the only sign. */
+/** Each has a shape of its own: the colour is never the only sign. */
+const MARKS: Record<Mark, LucideIcon> = {
+  draft: CircleDashed,
+  open: Circle,
+  active: CircleDot,
+  waiting: CirclePause,
+  warning: TriangleAlert,
+  done: CircleCheck,
+  failed: CircleX,
+  skipped: CircleMinus,
+};
+
+/** A state as a sign and a word. */
 export function State({ mark, children }: { mark: Mark; children: ReactNode }) {
+  const Icon = MARKS[mark];
   return (
     <span className="state">
-      <span className={`mark mark-${mark}`} aria-hidden="true" />
+      <Icon className={`mark mark-${mark}`} />
       {children}
     </span>
+  );
+}
+
+/** When something was, as people say it. The exact time is in the title and for screen readers. */
+export function When({ at }: { at: string }) {
+  const exact = moment(at);
+  return (
+    <time dateTime={at} title={exact}>
+      <span aria-hidden="true">{ago(at)}</span>
+      <span className="hidden">{exact}</span>
+    </time>
   );
 }
 
@@ -88,6 +125,16 @@ export function PageTitle({ children }: { children: string }) {
     document.title = `${children} - Campaign Forge`;
   }, [children]);
   return <h1>{children}</h1>;
+}
+
+/** The way back to the list that a page belongs to, in front of its title. */
+export function Back({ to, children }: { to: string; children: string }) {
+  return (
+    <Link className="button quiet icon back" to={to} title={children}>
+      <ArrowLeft />
+      <span className="hidden">{children}</span>
+    </Link>
+  );
 }
 
 interface FrameProps {

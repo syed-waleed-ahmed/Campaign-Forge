@@ -14,7 +14,7 @@ import type { Check } from "../../lib/check";
 import { type Part, placeLabel } from "../../lib/forms";
 import { BLANK, findProblems, readProblems } from "../../lib/limits";
 import { type Data, followed, listAt, put, same } from "../../lib/places";
-import { count, moment, originLabel } from "../../lib/text";
+import { count } from "../../lib/text";
 import { Confirm, Field, Notice, focusProblem } from "../ui";
 import "./editor.css";
 import { Form, type Removed, focusFirst, focusOn, placeOf } from "./form";
@@ -155,9 +155,6 @@ export function Editor({
       }}
       noValidate
     >
-      <p className="hint">
-        Version {saved.version.number}. {originLabel(saved.version)}, {moment(saved.version.created_at)}.
-      </p>
       {outrun && (
         <Notice
           kind="error"
@@ -189,6 +186,7 @@ export function Editor({
           saved: saved.data,
           limits: saved.limits,
           lang: saved.language ?? undefined,
+          from: campaign.brand?.name || campaign.brief.product_name || undefined,
           problems,
           notes: check.notes,
           tried,

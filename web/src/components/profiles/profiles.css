@@ -1,5 +1,8 @@
 /* The lists of brands and audiences, and the parts of their forms that can be repeated. */
 
+.profiles td + td {
+  color: var(--ink-soft);
+}
 .profiles .sub {
   display: -webkit-box;
   max-width: 44rem;
@@ -18,6 +21,7 @@
 .repeated {
   padding: 0.75rem 1rem;
   border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 .repeated > * + * {
   margin-top: 0.5rem;

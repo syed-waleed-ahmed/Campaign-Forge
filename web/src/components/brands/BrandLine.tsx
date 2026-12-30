@@ -11,8 +11,8 @@ export function BrandLine({ campaign, brand }: { campaign: Campaign; brand: stri
   if (!check.data) return null; // the page of the check says what is wrong
   const broken = brokenRules(check.data);
   return (
-    <p>
-      <State mark={broken > 0 ? "waiting" : "done"}>
+    <p className="panel">
+      <State mark={broken > 0 ? "warning" : "done"}>
         {broken > 0
           ? `${count(broken, "rule")} of ${brand} ${broken === 1 ? "is" : "are"} not kept.`
           : `No rule of ${brand} is known to be broken.`}

@@ -44,6 +44,7 @@ export function TextForm({
           saved,
           limits,
           lang,
+          from: undefined,
           problems: { ...problems, ...findProblems(data, limits) },
           notes: [],
           tried,

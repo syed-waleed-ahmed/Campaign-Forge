@@ -1,10 +1,23 @@
 import type { BriefDraft, Run, RunStatus, Setting, Version } from "../api/client";
 
 const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const NUMBER = new Intl.NumberFormat("en");
 
 export function moment(iso: string): string {
   return MOMENT.format(new Date(iso));
+}
+
+/** "3 hours ago", "yesterday" or "in 5 days", and a date for what is further away than a week. */
+export function ago(iso: string, now = Date.now()): string {
+  const seconds = (new Date(iso).getTime() - now) / 1000;
+  const far = Math.abs(seconds);
+  if (far < 60) return "just now";
+  if (far < 3600) return RELATIVE.format(Math.trunc(seconds / 60), "minute");
+  if (far < 86_400) return RELATIVE.format(Math.trunc(seconds / 3600), "hour");
+  if (far < 7 * 86_400) return RELATIVE.format(Math.trunc(seconds / 86_400), "day");
+  return DAY.format(new Date(iso));
 }
 
 export function count(value: number, one: string, many = `${one}s`): string {
@@ -50,8 +63,8 @@ export const BRIEF_LABELS: Record<keyof BriefDraft, string> = {
   language: "Language of the texts",
 };
 
-/** How a state is drawn: see `.mark` in styles.css. */
-export type Mark = "open" | "active" | "waiting" | "done" | "failed" | "skipped";
+/** How a state is drawn: see `State`. */
+export type Mark = "draft" | "open" | "active" | "waiting" | "warning" | "done" | "failed" | "skipped";
 
 const RUNS: Record<RunStatus, [label: string, mark: Mark]> = {
   starting: ["Starting", "active"],

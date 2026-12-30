@@ -1,15 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Campaign, CampaignSummary } from "../api/client";
 import { SORTS, type Sort, type TableQuery, manageApi, merge, useTable } from "../api/manage";
 import { keys, useCampaignTypes, useStoreCampaign } from "../api/queries";
+import { STATUSES } from "../components/CampaignStatus";
 import { NeedsYou } from "../components/campaigns/Attention";
 import { Filters } from "../components/campaigns/Filters";
 import { type Action, RowMenu } from "../components/campaigns/RowMenu";
 import { Delete, Duplicate } from "../components/campaigns/questions";
-import { Loading, Notice, PageTitle, Problem, State } from "../components/ui";
-import { capital, count, moment, runLabel, runMark } from "../lib/text";
+import { Loading, Notice, PageTitle, Problem, State, When } from "../components/ui";
+import { count, runLabel, runMark } from "../lib/text";
 import "../components/campaigns/campaigns.css";
 
 export function Campaigns() {
@@ -24,6 +26,7 @@ export function Campaigns() {
   const { message, asked, choose, close, open, deleted } = useActions();
   const create = (
     <Link className="button primary" to="/campaigns/new/brief">
+      <Plus />
       New campaign
     </Link>
   );
@@ -142,14 +145,16 @@ function Row({
   return (
     <tr>
       <td>
-        <Link to={`/campaigns/${campaign.id}/${page}`}>{campaign.name}</Link>
+        <Link className="open" to={`/campaigns/${campaign.id}/${page}`}>
+          {campaign.name}
+        </Link>
         <span className="sub">
           {type}
           {product && product !== campaign.name && ` for ${product}`}
         </span>
       </td>
       <td>
-        {capital(status)}
+        <State mark={STATUSES[status].mark}>{STATUSES[status].name}</State>
         {run && (
           <span className="sub">
             <State mark={runMark(run)}>
@@ -168,8 +173,12 @@ function Row({
           </span>
         )}
       </td>
-      <td className="when">{moment(campaign.created_at)}</td>
-      <td className="when">{moment(campaign.updated_at)}</td>
+      <td className="when">
+        <When at={campaign.created_at} />
+      </td>
+      <td className="when">
+        <When at={campaign.updated_at} />
+      </td>
       <td className="actions-cell">
         <RowMenu
           name={campaign.name}

@@ -55,7 +55,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
   );
   return (
     <div className="results">
-      <section aria-labelledby="results">
+      <section className="panel" aria-labelledby="results">
         <h2 id="results" ref={top} tabIndex={-1}>
           {hasData ? "By channel" : "No results yet"}
         </h2>
@@ -101,7 +101,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
 function Part({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id}>
+    <section className="panel" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {about && <p className="lead">{about}</p>}
       {children}

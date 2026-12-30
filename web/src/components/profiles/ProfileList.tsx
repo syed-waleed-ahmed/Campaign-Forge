@@ -1,8 +1,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { capital, count, moment } from "../../lib/text";
-import { Loading, PageTitle, Problem } from "../ui";
+import { capital, count } from "../../lib/text";
+import { Loading, PageTitle, Problem, When } from "../ui";
 import "./profiles.css";
 
 /** The page with every brand, or with every audience. */
@@ -25,6 +26,7 @@ export function ProfileList<Saved extends { id: string; campaigns: number; updat
   const saved = query.data ?? [];
   const create = (
     <Link className="button primary" to={`${path}/new`}>
+      <Plus />
       New {word}
     </Link>
   );
@@ -65,11 +67,15 @@ export function ProfileList<Saved extends { id: string; campaigns: number; updat
               return (
                 <tr key={one.id}>
                   <td>
-                    <Link to={`${path}/${one.id}`}>{name}</Link>
+                    <Link className="open" to={`${path}/${one.id}`}>
+                      {name}
+                    </Link>
                     <span className="sub">{about}</span>
                   </td>
                   <td>{one.campaigns > 0 ? count(one.campaigns, "campaign") : "No campaign"}</td>
-                  <td>{moment(one.updated_at)}</td>
+                  <td>
+                    <When at={one.updated_at} />
+                  </td>
                 </tr>
               );
             })}

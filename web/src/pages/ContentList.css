@@ -1,0 +1,55 @@
+/* The texts of a campaign, with what is about all of them at the side. */
+
+.content-page {
+  display: grid;
+  grid-template: "texts run" auto "texts more" 1fr / minmax(0, 1fr) 17rem;
+  gap: 1rem;
+}
+.content-page.going {
+  grid-template: "run run" auto "texts more" 1fr / minmax(0, 1fr) 17rem;
+}
+.content-page > div {
+  grid-area: texts;
+}
+.content-page > .run {
+  grid-area: run;
+}
+.content-page > .more {
+  display: grid;
+  grid-area: more;
+  align-content: start;
+  gap: 1rem;
+}
+.content-page > div > .notice {
+  margin-bottom: 1rem;
+}
+.texts .open {
+  margin-inline-end: 0.25rem;
+}
+.texts td:first-child {
+  width: 45%;
+}
+.texts td {
+  vertical-align: middle;
+}
+.texts .when {
+  color: var(--ink-soft);
+}
+.texts .actions-cell {
+  width: 0;
+  padding-block: 0.375rem;
+}
+
+@media (width < 75rem) {
+  .content-page {
+    grid-template: "texts" "run" "more" / minmax(0, 1fr);
+  }
+  .content-page.going {
+    grid-template: "run" "texts" "more" / minmax(0, 1fr);
+  }
+}
+@media (width < 40rem) {
+  .texts td:first-child {
+    width: auto;
+  }
+}

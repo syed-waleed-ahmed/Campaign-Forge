@@ -3,8 +3,8 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Content } from "../api/client";
 import { factsApi, useStoreText } from "../api/facts";
 import { launchApi } from "../api/launch";
-import { list, moment, settingNames } from "../lib/text";
-import { Problem, State } from "./ui";
+import { list, settingNames } from "../lib/text";
+import { Problem, State, When } from "./ui";
 import "./text-review.css";
 
 type Accepted = Content["accepted"];
@@ -53,12 +53,16 @@ export function TextReview({
         Approval
       </h2>
       <p role="status">
-        <State mark={current ? "done" : approved ? "waiting" : "open"}>
+        <State mark={current ? "done" : approved ? "warning" : "open"}>
           Version {number} is {approved ? "approved" : "not approved"}
           {approved && !current && `, for an older ${list(content.outdated_by)}`}
         </State>
       </p>
-      {approved && content.approved_at && <p className="sub">{moment(content.approved_at)}</p>}
+      {approved && content.approved_at && (
+        <p className="sub">
+          <When at={content.approved_at} />
+        </p>
+      )}
       {newest && content.outdated && (
         <p className="sub caution">
           {settingNames(content.outdated_by)} changed after this text was written. Approve it if it is
@@ -71,7 +75,12 @@ export function TextReview({
       {newest && (
         <div className="actions">
           {!unsaved && !current && (
-            <button type="button" disabled={approve.isPending} onClick={() => approve.mutate(true)}>
+            <button
+              type="button"
+              className="primary"
+              disabled={approve.isPending}
+              onClick={() => approve.mutate(true)}
+            >
               Approve version {number}
             </button>
           )}

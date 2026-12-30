@@ -108,6 +108,7 @@ function show(props: { campaign?: Campaign; blocked?: boolean } = {}) {
     <QueryClientProvider client={createQueryClient()}>
       <MemoryRouter>
         <Refine
+          tools={document.body}
           campaign={props.campaign ?? CAMPAIGN}
           item={ITEM}
           data={DATA}

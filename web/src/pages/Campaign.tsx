@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { ClipboardCheck, MessageSquare } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Campaign } from "../api/client";
@@ -49,20 +50,32 @@ export function CampaignFrame() {
   return (
     <>
       <div className="heading campaign-title">
-        <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+        <div className="titleline">
+          <PageTitle>{campaign?.name ?? "New campaign"}</PageTitle>
+          {campaign && <CampaignStatus campaign={campaign} />}
+        </div>
         {campaign && (
-          <button
-            ref={opener}
-            type="button"
-            aria-expanded={asking}
-            aria-controls={asking ? "assistant" : undefined}
-            onClick={() => setAsking(!asking)}
-          >
-            Assistant
-          </button>
+          <div className="actions">
+            {campaign.content.length > 0 && (
+              // It leads to the status, too: a campaign goes live after its check.
+              <NavLink className="button" to={`/campaigns/${id}/launch`}>
+                <ClipboardCheck />
+                Launch check
+              </NavLink>
+            )}
+            <button
+              ref={opener}
+              type="button"
+              aria-expanded={asking}
+              aria-controls={asking ? "assistant" : undefined}
+              onClick={() => setAsking(!asking)}
+            >
+              <MessageSquare />
+              Assistant
+            </button>
+          </div>
         )}
       </div>
-      {campaign && <CampaignStatus campaign={campaign} />}
       <nav className="tabs" aria-label="Campaign">
         <NavLink to={`/campaigns/${id}/brief`}>Brief</NavLink>
         {campaign && <NavLink to={`/campaigns/${id}/plan`}>Plan</NavLink>}

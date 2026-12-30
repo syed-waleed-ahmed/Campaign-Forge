@@ -1,5 +1,17 @@
 .exports {
   display: grid;
+  gap: 0.5rem;
+}
+.exports h2 {
+  font-size: 1rem;
+}
+.exports ul {
   gap: 0.375rem;
-  margin-top: 2rem;
+  padding: 0;
+  list-style: none;
+}
+.exports .button {
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  font-size: var(--small);
 }

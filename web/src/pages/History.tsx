@@ -28,7 +28,7 @@ export function History() {
         <p>Nothing is recorded yet. The history starts with the next change of this campaign.</p>
       )}
       {entries.length > 0 && (
-        <ol className="history" aria-label="History, newest first">
+        <ol className="history panel" aria-label="History, newest first">
           {entries.map((entry) => (
             <li key={entry.id}>
               <time dateTime={entry.at}>{moment(entry.at)}</time>

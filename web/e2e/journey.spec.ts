@@ -162,7 +162,7 @@ test("an email is edited, compared, restored and exported", async ({ page, serve
   await expect(page.getByText("Shorter subject")).toBeVisible();
 
   await page.getByRole("link", { name: "Compare version 1 with 2" }).click();
-  await expect(page.locator("ins")).toContainText(["blue and underlined", /Cold water/]);
+  await expect(page.locator("ins")).toContainText(["green and underlined", /Cold water/]);
   await expect(page.getByRole("heading", { name: "Email 1, subject" })).toBeVisible();
   await check(page);
   await page.getByRole("link", { name: "Close" }).click();

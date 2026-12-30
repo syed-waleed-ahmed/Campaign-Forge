@@ -18,6 +18,7 @@ import { Reading } from "../components/Reading";
 import { ResultForm } from "../components/ResultForm";
 import { RunLink } from "../components/RunLink";
 import {
+  Back,
   Confirm,
   Field,
   Loading,
@@ -79,10 +80,10 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
   const text = step.result?.text;
   return (
     <>
-      <p>
-        <Link to={`/runs/${run_id}`}>Run: {detail.workflow}</Link>
-      </p>
-      <PageTitle>{step.result?.title ?? step.name}</PageTitle>
+      <div className="titleline">
+        <Back to={`/runs/${run_id}`}>{`Run: ${detail.workflow}`}</Back>
+        <PageTitle>{step.result?.title ?? step.name}</PageTitle>
+      </div>
       <p className="sub">
         <State mark={mark}>
           {step.name}, {label}
@@ -115,13 +116,17 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
       {detail.can_decide || draft ? (
         <Decide detail={detail} draft={draft} setDraft={setDraft} reload={reload} />
       ) : (
-        <Reading html={detail.html} lang={detail.language ?? undefined} />
+        <div className="panel">
+          <Reading html={detail.html} lang={detail.language ?? undefined} />
+        </div>
       )}
       <Findings claims={detail.claims} sources={detail.sources} />
       {detail.review_html && (
         <section aria-labelledby="review">
           <h2 id="review">Review</h2>
-          <Reading html={detail.review_html} />
+          <div className="panel">
+            <Reading html={detail.review_html} />
+          </div>
         </section>
       )}
       {step.notes.length > 0 && (
@@ -218,7 +223,6 @@ function Decide({
   return (
     <form
       ref={form}
-      className="decision"
       onSubmit={(event) => {
         event.preventDefault();
         if (!blocked) approve();
@@ -243,7 +247,9 @@ function Decide({
           onChange={(path, value) => change(withValue(draft.data, path, value), path.join("."))}
         />
       ) : (
-        <Reading html={detail.html} lang={detail.language ?? undefined} />
+        <div className="panel">
+          <Reading html={detail.html} lang={detail.language ?? undefined} />
+        </div>
       )}
       {detail.can_decide ? (
         decide.error && <Refusal error={decide.error} reload={reload} />
@@ -340,7 +346,7 @@ function Calls({ calls }: { calls: Call[] }) {
   return (
     <details>
       <summary>{count(calls.length, "model call")}</summary>
-      <table>
+      <table className="model-calls">
         <caption className="hidden">Model calls of this step</caption>
         <thead>
           <tr>
