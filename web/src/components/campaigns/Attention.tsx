@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Attention, useAttention } from "../../api/manage";
+import { useMay } from "../../lib/may";
 import { type Mark, count } from "../../lib/text";
 import { State } from "../ui";
 
@@ -15,7 +16,12 @@ const MARKS: Record<Attention["reason"], Mark> = {
 
 /** The campaigns that wait for the person, one line each. Nothing at all if none does. */
 export function NeedsYou() {
-  const { data = [] } = useAttention();
+  const attention = useAttention();
+  const mayEdit = useMay("edit");
+  const mayApprove = useMay("approve");
+  const data = (attention.data ?? []).filter(({ reason }) =>
+    reason === "approval" ? mayApprove : mayEdit,
+  );
   const [all, setAll] = useState(false);
   if (data.length === 0) return null;
   return (

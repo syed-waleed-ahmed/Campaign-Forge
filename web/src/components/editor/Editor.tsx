@@ -9,7 +9,7 @@ import {
   api,
   isConflict,
 } from "../../api/client";
-import { keys } from "../../api/queries";
+import { keys, useVersions } from "../../api/queries";
 import type { Check } from "../../lib/check";
 import { type Part, placeLabel } from "../../lib/forms";
 import { BLANK, findProblems, readProblems } from "../../lib/limits";
@@ -60,6 +60,8 @@ export function Editor({
   const data = draft?.data ?? saved.data;
   const newest = item.version;
   const outrun = draft !== null && draft.base < newest;
+  const versions = useVersions(campaign.id, item.id, newest).data ?? [];
+  const other = versions.find(({ number }) => number === newest)?.saved_by;
   const found = draft ? findProblems(draft.data, saved.limits) : {};
   const problems = { ...check.problems, ...found };
 
@@ -158,7 +160,7 @@ export function Editor({
       {outrun && (
         <Notice
           kind="error"
-          title={`Version ${newest} was saved after you started`}
+          title={`Version ${newest} was saved${other ? ` by ${other}` : ""} after you started`}
           actions={
             <>
               <button type="button" disabled={save.isPending} onClick={() => submit(newest)}>

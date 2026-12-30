@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useParams } from "react-router";
 import type { Note } from "../api/client";
 import { factsApi, useStoreText } from "../api/facts";
+import { useMay } from "../lib/may";
 import { focusOn } from "./editor/form";
 
 const RIGHT: Partial<Record<Note["source"], string>> = {
@@ -18,6 +19,7 @@ export function NoteAction({ note }: { note: Note }) {
   const { id = "", itemId = "" } = useParams();
   const store = useStoreText(id);
   const button = useRef<HTMLButtonElement>(null);
+  const mayEdit = useMay("edit");
   const accept = useMutation({
     mutationFn: () => factsApi.accept(id, itemId, note.quote),
     onSuccess: (content) => {
@@ -27,7 +29,7 @@ export function NoteAction({ note }: { note: Note }) {
       if (focused === button.current || focused === document.body) focusOn(note.path);
     },
   });
-  if (!note.can_accept) return null;
+  if (!note.can_accept || !mayEdit) return null;
   return (
     <>
       {" "}

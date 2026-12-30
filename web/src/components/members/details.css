@@ -1,0 +1,28 @@
+/* A brief, a brand or an audience for reading. */
+
+.details > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 44rem);
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+}
+.details > div + div {
+  border-top: 1px solid var(--rule);
+}
+.details :is(dt, dd) {
+  margin: 0;
+  padding: 0;
+}
+.details dd {
+  overflow-wrap: anywhere;
+  /* The lines of a long text, as they were typed. */
+  white-space: pre-line;
+}
+.details ul {
+  padding-inline-start: 1.25rem;
+}
+@media (width < 40rem) {
+  .details > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

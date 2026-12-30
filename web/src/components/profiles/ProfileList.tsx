@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useMay } from "../../lib/may";
 import { capital, count } from "../../lib/text";
 import { Loading, PageTitle, Problem, When } from "../ui";
 import "./profiles.css";
@@ -24,7 +25,8 @@ export function ProfileList<Saved extends { id: string; campaigns: number; updat
 }) {
   const words = `${word}s`;
   const saved = query.data ?? [];
-  const create = (
+  const mayEdit = useMay("edit");
+  const create = mayEdit && (
     <Link className="button primary" to={`${path}/new`}>
       <Plus />
       New {word}
@@ -48,6 +50,7 @@ export function ProfileList<Saved extends { id: string; campaigns: number; updat
         <div className="empty">
           <h2>No {words} yet</h2>
           <p>{empty}</p>
+          {!mayEdit && <p>An editor can make the first one.</p>}
           {create}
         </div>
       )}

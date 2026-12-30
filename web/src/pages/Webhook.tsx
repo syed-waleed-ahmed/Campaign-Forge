@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { type Delivery, useDeliveries, useRepeatDelivery, useWebhook } from "../api/webhook";
 import { DeliveryState } from "../components/Delivery";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 import { moment } from "../lib/text";
 
 /** Where approved texts are sent, and what became of each. */
@@ -101,6 +102,7 @@ function Line({
   onRepeat: () => void;
 }) {
   const { campaign_id, content_id, campaign_name, title, version, created_at } = delivery;
+  const maySend = useMay("send");
   return (
     <tr>
       <th scope="row">
@@ -112,9 +114,12 @@ function Line({
       <td>
         <DeliveryState delivery={delivery} />
       </td>
-      <td>{moment(created_at)}</td>
       <td>
-        {delivery.status !== "waiting" && (
+        {moment(created_at)}
+        {delivery.sent_by && <span className="sub">{delivery.sent_by}</span>}
+      </td>
+      <td>
+        {maySend && delivery.status !== "waiting" && (
           <button type="button" disabled={busy} onClick={onRepeat}>
             Send again<span className="hidden">: {`${title}, version ${version}`}</span>
           </button>

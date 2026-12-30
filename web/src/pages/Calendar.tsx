@@ -6,6 +6,7 @@ import { type CalendarEntry, resultsApi, useCalendar } from "../api/results";
 import { Wide } from "../components/MetricsTable";
 import { Loading, Problem } from "../components/ui";
 import { weeksOf } from "../lib/calendar";
+import { useMay } from "../lib/may";
 import { shortDay, weekdayText } from "../lib/metrics";
 import { capital } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
@@ -42,6 +43,7 @@ const VIEWS = [
 ] as const;
 
 function Plan({ campaign, start, entries }: Shown) {
+  const mayEdit = useMay("edit");
   // Seven columns do not fit on a phone.
   const [view, setView] = useState<(typeof VIEWS)[number]["name"]>(() =>
     window.innerWidth < 768 ? "List" : "Weeks",
@@ -55,9 +57,11 @@ function Plan({ campaign, start, entries }: Shown) {
             : `The campaign starts on ${weekdayText(start)}.`}
           {entries.some((entry) => entry.kind === "email") &&
             " An email sent on day 0 of its sequence goes out on day 1."}{" "}
-          <Link to={`/campaigns/${campaign}/launch`}>
-            {start === null ? "Enter the dates" : "Change the dates"}
-          </Link>
+          {mayEdit && (
+            <Link to={`/campaigns/${campaign}/launch`}>
+              {start === null ? "Enter the dates" : "Change the dates"}
+            </Link>
+          )}
         </p>
         <div className="actions">
           <div className="views" role="group" aria-label="View">

@@ -166,7 +166,7 @@ it("asks about the text that is open, and says that it works", async () => {
   expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
 
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
-  await screen.findByText(/You stopped it/);
+  await screen.findByText(/It was stopped/);
   screen.getByRole("button", { name: "Ask again" });
   expect(message()).toHaveProperty("value", "Next");
 });

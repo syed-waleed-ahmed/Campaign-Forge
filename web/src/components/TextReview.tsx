@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Content } from "../api/client";
 import { factsApi, useStoreText } from "../api/facts";
 import { launchApi } from "../api/launch";
+import { useMay } from "../lib/may";
 import { list, settingNames } from "../lib/text";
 import { Problem, State, When } from "./ui";
 import "./text-review.css";
@@ -21,6 +22,8 @@ export function TextReview({
   unsaved: boolean;
 }) {
   const store = useStoreText(campaign);
+  const mayEdit = useMay("edit");
+  const mayApprove = useMay("approve");
   const heading = useRef<HTMLHeadingElement>(null);
   const news = useAcceptedNews(content.accepted, heading);
   const approve = useMutation({
@@ -60,19 +63,23 @@ export function TextReview({
       </p>
       {approved && content.approved_at && (
         <p className="sub">
+          {content.approved_by && `By ${content.approved_by}, `}
           <When at={content.approved_at} />
         </p>
       )}
       {newest && content.outdated && (
         <p className="sub caution">
-          {settingNames(content.outdated_by)} changed after this text was written. Approve it if it is
-          still right.
+          {settingNames(content.outdated_by)} changed after this text was written.
+          {mayApprove && " Approve it if it is still right."}
         </p>
       )}
-      {newest && unsaved && !current && (
+      {mayApprove && newest && unsaved && !current && (
         <p className="sub">Save your changes first, then approve the new version.</p>
       )}
-      {newest && (
+      {!mayApprove && newest && !current && (
+        <p className="sub">An approver has to approve this.</p>
+      )}
+      {mayApprove && newest && (
         <div className="actions">
           {!unsaved && !current && (
             <button
@@ -110,13 +117,15 @@ export function TextReview({
                   <q>{mark.quote}</q>
                   {mark.everywhere && <span className="sub"> in every text</span>}
                 </span>
-                <button
-                  type="button"
-                  disabled={undo.isPending}
-                  onClick={() => undo.mutate(mark.id)}
-                >
-                  Undo <span className="hidden">{mark.quote}</span>
-                </button>
+                {mayEdit && (
+                  <button
+                    type="button"
+                    disabled={undo.isPending}
+                    onClick={() => undo.mutate(mark.id)}
+                  >
+                    Undo <span className="hidden">{mark.quote}</span>
+                  </button>
+                )}
               </li>
             ))}
           </ul>

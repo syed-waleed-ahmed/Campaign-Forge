@@ -9,6 +9,7 @@ import {
   resultsApi,
   useChangeResults,
 } from "../api/results";
+import { useMay } from "../lib/may";
 import { METRICS, dayText, daysText } from "../lib/metrics";
 import { count, list, moment } from "../lib/text";
 import { MetricsTable } from "./MetricsTable";
@@ -256,6 +257,7 @@ export function Imports({
   onDeleted: (said: string) => void;
 }) {
   const [asked, setAsked] = useState<Import | null>(null);
+  const mayEdit = useMay("edit");
   const remove = useChangeResults(campaign.id, (entry: Import) =>
     resultsApi.deleteImport(campaign.id, entry.id),
   );
@@ -274,9 +276,11 @@ export function Imports({
                 {moment(entry.created_at)}.
               </p>
             </div>
-            <button type="button" disabled={remove.isPending} onClick={() => setAsked(entry)}>
-              Delete <span className="hidden">{entry.name}</span>
-            </button>
+            {mayEdit && (
+              <button type="button" disabled={remove.isPending} onClick={() => setAsked(entry)}>
+                Delete <span className="hidden">{entry.name}</span>
+              </button>
+            )}
           </li>
         ))}
       </ul>

@@ -9,6 +9,7 @@ import { Targets } from "../components/Targets";
 import { TestSizes, TextResults } from "../components/TextResults";
 import { Loading, Problem } from "../components/ui";
 import { daysText } from "../lib/metrics";
+import { useMay } from "../lib/may";
 import { count, list } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Results.css";
@@ -39,10 +40,11 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
   };
   const { texts, tests } = results;
   const hasData = results.imports.length > 0;
-  const files = (
+  const mayEdit = useMay("edit");
+  const files = (hasData || mayEdit) && (
     <Part title={hasData ? "Imported files" : "Import a file"}>
       {hasData && <Imports campaign={campaign} results={results} onDeleted={changed} />}
-      <ImportForm campaign={campaign} onSaved={changed} />
+      {mayEdit && <ImportForm campaign={campaign} onSaved={changed} />}
     </Part>
   );
   const links = (
@@ -62,7 +64,16 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         <p role="status" className={said ? "said" : "hidden"}>
           {said}
         </p>
-        {hasData ? <Channels results={results} /> : <WhatToImport />}
+        {hasData ? (
+          <Channels results={results} />
+        ) : mayEdit ? (
+          <WhatToImport />
+        ) : (
+          <p className="lead">
+            This page shows what your campaign did, from the reports of your ad, mail and analytics
+            tools. An editor can import them.
+          </p>
+        )}
       </section>
       {!hasData && files}
       {!hasData && links}

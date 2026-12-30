@@ -12,6 +12,7 @@ import { useMatch } from "react-router";
 import { type Assistant as Conversation, type Campaign, type Turn, api } from "../../api/client";
 import { keys, useAssistant } from "../../api/queries";
 import { overLimit } from "../../lib/limits";
+import { useMay } from "../../lib/may";
 import { count, duration, list } from "../../lib/text";
 import { Confirm, Field, Loading, Notice, Problem, State, Tag } from "../ui";
 import { ProposalCard } from "./Proposal";
@@ -41,6 +42,7 @@ export function Assistant({
   const itemId = campaign.content.find((item) => item.id === open)?.id ?? null;
   const client = useQueryClient();
   const talk = useAssistant(campaign.id);
+  const mayEdit = useMay("edit");
   const [clearing, setClearing] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -102,7 +104,7 @@ export function Assistant({
       <div className="heading">
         <h2 id="assistant-title">Assistant</h2>
         <div className="actions">
-          {turns.length > 0 && (
+          {mayEdit && turns.length > 0 && (
             <button type="button" disabled={act.isPending} onClick={() => setClearing(true)}>
               Delete messages
             </button>
@@ -121,7 +123,7 @@ export function Assistant({
             retry={() => void talk.refetch()}
           />
         )}
-        {talk.data && turns.length === 0 && <Empty />}
+        {talk.data && turns.length === 0 && (mayEdit ? <Empty /> : <p>Nobody has asked yet.</p>)}
         {(talk.data?.older ?? 0) > 0 && (
           <p className="hint">{count(talk.data?.older ?? 0, "older message")} not shown.</p>
         )}
@@ -130,12 +132,14 @@ export function Assistant({
             {turn === last && turn.state === "working" && (
               <div className="actions">
                 <State mark="active">Working...</State>
-                <button type="button" disabled={act.isPending} onClick={stop}>
-                  Stop
-                </button>
+                {mayEdit && (
+                  <button type="button" disabled={act.isPending} onClick={stop}>
+                    Stop
+                  </button>
+                )}
               </div>
             )}
-            {turn === last && (turn.state === "failed" || turn.state === "stopped") && (
+            {mayEdit && turn === last && (turn.state === "failed" || turn.state === "stopped") && (
               <button type="button" disabled={act.isPending} onClick={askAgain}>
                 Ask again
               </button>
@@ -217,7 +221,11 @@ function Message({
   return (
     <article className="message">
       <h3>
-        <span className="hidden">You asked: </span>
+        {turn.asked_by ? (
+          <span className="sub">{turn.asked_by} asked: </span>
+        ) : (
+          <span className="hidden">You asked: </span>
+        )}
         {turn.question}
       </h3>
       {about && <p className="sub">Asked at: {about.title}</p>}
@@ -253,7 +261,7 @@ function Message({
         </Notice>
       )}
       {turn.state === "stopped" && (
-        <p className="sub">You stopped it before there was an answer.</p>
+        <p className="sub">It was stopped before there was an answer.</p>
       )}
       {children}
     </article>

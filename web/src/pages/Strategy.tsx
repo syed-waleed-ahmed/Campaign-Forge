@@ -5,6 +5,7 @@ import { Findings } from "../components/Findings";
 import { Reading } from "../components/Reading";
 import { RunLink } from "../components/RunLink";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
+import { useMay } from "../lib/may";
 import { count } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Strategy.css";
@@ -84,7 +85,9 @@ function commonMaker({ parts }: Strategy) {
 function Origin({ campaign, strategy }: { campaign: Campaign; strategy: Strategy }) {
   const { run, lost, has_run } = strategy;
   const common = commonMaker(strategy);
-  const again = <Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>;
+  const again = useMay("edit") && (
+    <Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>
+  );
   if (!run) {
     return (
       has_run && (

@@ -14,10 +14,12 @@ import { BriefOptions } from "../components/BriefOptions";
 import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
 import { AudienceChoice } from "../components/audiences/AudienceChoice";
 import { BrandChoice } from "../components/brands/BrandChoice";
+import { BriefDetails, OnlyEditors } from "../components/members/Details";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { optionsFit } from "../lib/brief";
 import { lengthOf } from "../lib/limits";
+import { useMay } from "../lib/may";
 import { BRIEF_LABELS as LABELS, count, list } from "../lib/text";
 
 /** What the brief says, and how the name is written. Any other channel can be typed in. */
@@ -60,6 +62,7 @@ export const SAVE = ["save-brief"];
 export function Brief() {
   const campaign = useOutletContext<Campaign | null>();
   const types = useCampaignTypes();
+  const mayEdit = useMay("edit");
   // "Use the saved one" starts the form again from what the server has.
   const [copy, setCopy] = useState(0);
   // The form was left and opened again before its last save was through: that save comes first,
@@ -74,6 +77,16 @@ export function Brief() {
         title="The campaign types could not be loaded"
         error={types.error}
         retry={() => void types.refetch()}
+      />
+    );
+  }
+  if (!mayEdit) {
+    if (!campaign) return <OnlyEditors what="a campaign" />;
+    return (
+      <BriefDetails
+        campaign={campaign}
+        type={types.data.find(({ id }) => id === campaign.workflow)?.name ?? campaign.workflow}
+        channels={campaign.brief.channels.map((name) => CHANNELS[name.toLowerCase()] ?? name)}
       />
     );
   }
@@ -188,7 +201,7 @@ function BriefForm({
       {state.status === "conflict" && (
         <Notice
           kind="error"
-          title="This campaign was changed in another window"
+          title="This campaign was changed after you opened it"
           actions={
             <>
               <button type="button" disabled={settle.isPending} onClick={() => settle.mutate("saved")}>
@@ -200,7 +213,7 @@ function BriefForm({
             </>
           }
         >
-          Your last changes are on this page only. {settle.error?.message}
+          {state.message} It is on this page only. {settle.error?.message}
         </Notice>
       )}
       {(saved?.content.length ?? 0) > 0 && (
@@ -211,7 +224,7 @@ function BriefForm({
       )}
       <Field
         label="Campaign name"
-        hint="Only you see it. Without a name, the product name is used."
+        hint="No text uses it. Without a name, the product name is used."
         value={form.name}
         onText={(name) => update({ name })}
         max={NAME_LIMIT}

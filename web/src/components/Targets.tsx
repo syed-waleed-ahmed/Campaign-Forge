@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
+import { useMay } from "../lib/may";
 import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
 import { count, list } from "../lib/text";
 import { Value } from "./MetricsTable";
@@ -32,6 +33,7 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
   const remove = useChangeResults(campaign.id, (metric: Metric) =>
     resultsApi.deleteTarget(campaign.id, metric),
   );
+  const mayEdit = useMay("edit");
   return (
     <>
       {targets.length > 0 && (
@@ -71,16 +73,18 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
                 </td>
                 <td>{stateOf(target)}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="icon quiet"
-                    title={`Remove ${METRICS[target.metric].label}`}
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(target.metric)}
-                  >
-                    <Trash2 />
-                    <span className="hidden">Remove {METRICS[target.metric].label}</span>
-                  </button>
+                  {mayEdit && (
+                    <button
+                      type="button"
+                      className="icon quiet"
+                      title={`Remove ${METRICS[target.metric].label}`}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(target.metric)}
+                    >
+                      <Trash2 />
+                      <span className="hidden">Remove {METRICS[target.metric].label}</span>
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -88,7 +92,11 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
         </table>
       )}
       {remove.error && <Problem title="The target was not removed" error={remove.error} />}
-      <TargetForm campaign={campaign} />
+      {mayEdit ? (
+        <TargetForm campaign={campaign} />
+      ) : (
+        targets.length === 0 && <p>There are none. An editor can set them.</p>
+      )}
     </>
   );
 }
