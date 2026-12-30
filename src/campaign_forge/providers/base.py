@@ -145,10 +145,7 @@ class StructuredResult(Generic[ModelT]):
 
     @property
     def usage(self) -> TokenUsage:
-        total = TokenUsage()
-        for response in self.responses:
-            total = total + response.usage
-        return total
+        return sum((response.usage for response in self.responses), TokenUsage())
 
 
 @runtime_checkable

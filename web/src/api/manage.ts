@@ -7,7 +7,6 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 export type Attention = Schemas["AttentionInfo"];
 export type Extent = Schemas["CampaignExtentInfo"];
-export type CampaignStatus = CampaignSummary["status"];
 
 export const SORTS = { updated: "Last change", name: "Name", created: "Start" } as const;
 export type Sort = keyof typeof SORTS;
@@ -15,7 +14,7 @@ export type Sort = keyof typeof SORTS;
 /** What the table shows. An empty string filters nothing. */
 export interface TableQuery {
   search: string;
-  status: CampaignStatus | "archived" | "";
+  status: CampaignSummary["status"] | "archived" | "";
   type: string;
   sort: Sort;
 }

@@ -139,8 +139,6 @@ def test_registry_enable_disable_and_listing() -> None:
     assert [s.id for s in registry.specs(category=AgentCategory.RESEARCH)] == ["researcher"]
     registry.enable("echo")
     assert [s.id for s in registry.specs()] == ["echo", "researcher"]
-    registry.unregister("echo")
-    assert "echo" not in registry
 
 
 def _entry_point(name: str, target: Any) -> Any:

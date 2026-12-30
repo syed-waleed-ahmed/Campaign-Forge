@@ -47,7 +47,7 @@ Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's out
 
 ## Checks by code
 
-The notes about figures (ADR-048) come from code, so their quality can be measured exactly and does not depend on a provider. The set has 90 short marketing texts with a fact sheet and a brief for each: `src/campaign_forge/evaluation/datasets/facts.json`. In each text, the words that should get a note are labelled. A test holds the result, so CI fails when it gets worse.
+The notes about figures (ADR-048) come from code, so their quality can be measured exactly and does not depend on a provider. The set has 90 short marketing texts with a fact sheet and a brief for each: `tests/data/facts.json`. In each text, the words that should get a note are labelled. A test holds the result, so CI fails when it gets worse.
 
 Measured on 2026-12-29:
 

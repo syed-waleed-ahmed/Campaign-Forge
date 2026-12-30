@@ -136,7 +136,7 @@ function daysWithFewer(days: Day[], all: number): string | null {
 }
 
 /** The next round number: 1, 2 or 5 with zeros. */
-export function ceiling(value: number): number {
+function ceiling(value: number): number {
   if (value <= 0) return 1;
   const size = 10 ** Math.floor(Math.log10(value));
   return ([1, 2, 5].find((step) => step * size >= value) ?? 10) * size;

@@ -55,7 +55,7 @@ export function RunPage() {
   );
 }
 
-export function NoRun() {
+function NoRun() {
   return (
     <>
       <PageTitle>Run not found</PageTitle>
