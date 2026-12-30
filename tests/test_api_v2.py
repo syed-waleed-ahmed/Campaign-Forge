@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api import web as web_module
 from campaign_forge.api.__main__ import serve_local
+from campaign_forge.api.gate import scope_for
 from campaign_forge.api.permissions import ENDPOINTS, OPEN
 from campaign_forge.cli import main as cli_main
 from campaign_forge.config import Settings
@@ -28,6 +29,7 @@ from campaign_forge.domain import Scope
 from campaign_forge.exceptions import StorageError
 from campaign_forge.services import LoginLinks, Platform, SessionService
 from campaign_forge.ui.views import EXAMPLE_BRIEF
+from tests.member_helpers import as_member, join, quick
 
 ALPHA = "key-alpha-0123456789"
 BETA = "key-beta-0123456789"
@@ -56,7 +58,8 @@ def _settings(tmp_path: Path, **overrides: Any) -> Settings:
 def platform(tmp_path: Path) -> Iterator[Platform]:
     # Google Analytics is set up without its key file: whoever gets as far as asking it is told
     # so with 400, and nobody is asked.
-    built = Platform(_settings(tmp_path, ga4_property_id="1", ga4_key_file="no-such-key.json"))
+    google = {"ga4_property_id": "1", "ga4_key_file": "no-such-key.json"}
+    built = Platform(_settings(tmp_path, **google, api_run_limit=100))
     yield built
     built.close()
 
@@ -385,6 +388,8 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     ids = {"fact_id": sheet["facts"][0]["id"], "accepted_id": accepted.json()["accepted"][0]["id"]}
     ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv", "source": "ga4"}
     campaign = client.get(url, headers=A).json()
+    # The key of another tenant, and the owner of a team on the data of that key.
+    owner = as_member(join(quick(platform), "Eve", scope=scope_for(BETA))[1])
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
@@ -393,8 +398,9 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         params = {"old": 1, "new": 1, "first": "ads-1-v1", "second": "ads-2-v1"}
         params |= {"revision": 1, "version": 1}
         body = bodies.get(f"{method} {path}")
-        answer = client.request(method, url, params=params, json=body, headers=B)
-        _error(answer, 404, "not_found")
+        for headers in (B, owner):
+            answer = client.request(method, url, params=params, json=body, headers=headers)
+            _error(answer, 404, "not_found")
         checked += 1
     assert checked >= 24
     assert client.get("/api/v2/campaigns", headers=B).json()["campaigns"] == []

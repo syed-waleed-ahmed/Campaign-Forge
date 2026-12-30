@@ -35,6 +35,7 @@ from campaign_forge.services import Platform
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from campaign_forge.ui.views import EXAMPLE_BRIEF
 from tests.fake_google import PROPERTY, FakeGoogle, account
+from tests.member_helpers import as_member, join, quick
 
 KEY, OTHER_KEY = "key-alpha-0123456789", "key-beta-0123456789"
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["instagram", "email"]}
@@ -446,14 +447,22 @@ def _rows(platform: Platform, key: str) -> dict[str, list[Any]]:
         }
 
 
+@pytest.mark.parametrize("who", ["a key", "an owner"])
 def test_no_address_answers_for_the_id_of_someone_else(
-    client: TestClient, platform: Platform
+    client: TestClient, platform: Platform, who: str
 ) -> None:
     """Every route of the API, also a new one: its body is then missing in ``BODIES``, and it
-    answers 422 as long as nobody adds it."""
+    answers 422 as long as nobody adds it. The owner of a team may do everything on the data of
+    the team, so there it is never the role that refuses."""
     theirs = _filled(client, platform)
     client.headers["X-API-Key"] = OTHER_KEY
     mine = _filled(client, platform)
+    if who == "an owner":
+        theirs["member_id"] = join(quick(platform), "Ada", scope=scope_for(KEY))[0].id
+        me, token = join(platform, "Eve", scope=scope_for(OTHER_KEY))
+        mine["member_id"] = me.id
+        del client.headers["X-API-Key"]
+        client.headers.update(as_member(token))
     before = _rows(platform, KEY)
     assert len(before["content_versions"]) >= 2 and before["brand_checks"] == []
     paths = client.app.openapi()["paths"]  # type: ignore[attr-defined]
@@ -461,6 +470,8 @@ def test_no_address_answers_for_the_id_of_someone_else(
     for path, methods in paths.items():
         names = re.findall(r"{(\w+)}", path)
         if not names or "agent_id" in names:  # the agents are the same for everybody
+            continue
+        if who == "an owner" and path.startswith("/api/v1/"):  # for keys only
             continue
         # With all of their ids, and with one of them in my own campaign.
         sets = [theirs, *({**mine, name: theirs[name]} for name in names if name in theirs)]
