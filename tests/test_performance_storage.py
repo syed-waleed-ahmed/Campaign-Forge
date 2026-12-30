@@ -144,6 +144,29 @@ def test_the_same_numbers_are_not_saved_twice(store: PerformanceStore, campaign:
     _add(store, other, *rows)
 
 
+def test_a_file_that_comes_back_after_a_newer_one_counts_again(
+    database: Database, store: PerformanceStore, campaign: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = [_row(1, clicks=10), _row(2, clicks=20)]
+    _add(store, campaign, *file)
+    _add(store, campaign, _row(1, clicks=1), name="b.csv")
+    assert _clicks(store, campaign) == {"Email": 21}
+    # It has the numbers of the first import, but these are not the ones that count.
+    assert store.same(ME, campaign, file) is None
+    # It takes the place of its older copy, so it needs no room of its own, and only the row of
+    # b.csv is there to count again.
+    assert store.replaced(ME, campaign, file) == 1
+    monkeypatch.setattr(performance_module, "MAX_IMPORTS_PER_CAMPAIGN", 2)
+    _add(store, campaign, *file, name="again.csv")
+    assert _clicks(store, campaign) == {"Email": 30}
+    imports = store.imports(ME, campaign)
+    assert [(i.name, i.rows, i.counted) for i in imports] == [("again.csv", 2, 2), ("b.csv", 1, 0)]
+    with database.read() as conn:
+        assert conn.execute("SELECT count(*) FROM performance_rows").fetchone()[0] == 3
+    store.delete(ME, campaign, imports[0].id)
+    assert _clicks(store, campaign) == {"Email": 1}
+
+
 def test_a_newer_import_replaces_the_same_day_and_channel(
     store: PerformanceStore, campaign: str
 ) -> None:

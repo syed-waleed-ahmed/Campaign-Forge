@@ -2,53 +2,36 @@
 
 Off until ``CF_WEBHOOK_URL`` is set. A person asks for every delivery, or turns on
 ``CF_WEBHOOK_ON_APPROVAL``. The approval is read again before every attempt, so a text whose
-approval was taken back is not sent later.
-
-A delivery is a row in the database, and one thread of the server sends what is due. Nothing
-waits for it, and what is not sent when the server stops is sent after the next start.
+approval was taken back is not sent later. :mod:`.deliveries` has the queue.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from ..config import Settings
-from ..domain.delivery import Delivery, DeliveryStatus
+from ..domain.campaign import Campaign
+from ..domain.delivery import Delivery, DeliveryStatus, Destination
 from ..domain.scope import Scope
 from ..exceptions import CampaignForgeError, ConfigurationError, ConflictError, NotFoundError
 from ..exports import artifact_markdown
 from ..storage import DeliveryStore
 from ..tools.webhook import Answer, Webhook
 from .campaigns import Content
-
-#: The pause after each failed attempt. After the last one the delivery has failed.
-RETRY_AFTER = (
-    timedelta(seconds=15),
-    timedelta(minutes=2),
-    timedelta(minutes=10),
-    timedelta(hours=1),
-    timedelta(hours=5),
-)
-#: What waited longer, because no server ran, is not sent: by then nobody expects it.
-MAX_WAIT = timedelta(hours=24)
-#: Longer than any attempt takes. A delivery whose server died meanwhile is due after that.
-_CLAIM = timedelta(minutes=2)
-#: How often the sender looks for deliveries that another process has added.
-_POLL_S = 30.0
+from .deliveries import Attempt, DeliveryQueue, Depart, delivery_page, utc_now
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class ApprovedText:
-    """What this module has to know about a text that a person approved."""
+    """A text that a person approved, and the campaign that it belongs to."""
 
-    campaign_name: str
+    campaign: Campaign
     content: Content
     approved_at: datetime
 
@@ -57,6 +40,29 @@ class ApprovedText:
 #: the brief or the brand has changed since.
 #: It raises ``NotFoundError`` if the caller has no such text.
 FindApproved = Callable[[Scope, str, str, int], ApprovedText | None]
+
+
+def approved_now(
+    find_approved: FindApproved, scope: Scope, delivery: Delivery
+) -> ApprovedText | Attempt:
+    """The text of a delivery, if it may still go out. If not, how the attempt ends."""
+    try:
+        text = find_approved(scope, delivery.campaign_id, delivery.item_id, delivery.version)
+    except NotFoundError:
+        return Attempt(DeliveryStatus.FAILED, "The text does not exist any more.")
+    except CampaignForgeError:
+        logger.exception("The text of delivery %s could not be read.", delivery.id)
+        return Attempt(DeliveryStatus.WAITING, "The text could not be read.")
+    if text is None:
+        error = "Not sent: it is no longer approved for the campaign as it is."
+        return Attempt(DeliveryStatus.FAILED, error)
+    return text
+
+
+def not_approved(version: int) -> ConflictError:
+    return ConflictError(
+        f"Version {version} is not approved for the campaign as it is now. Approve it first."
+    )
 
 
 @dataclass(frozen=True)
@@ -68,10 +74,6 @@ class WebhookState:
     on_approval: bool
 
 
-def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 class WebhookService:
     def __init__(
         self,
@@ -79,9 +81,12 @@ class WebhookService:
         settings: Settings,
         find_approved: FindApproved,
         *,
-        clock: Callable[[], datetime] = _utc_now,
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._store = store
+        self._queue = DeliveryQueue(
+            store, "webhook", (Destination.WEBHOOK,), self._attempt, clock=clock
+        )
         self._find_approved = find_approved
         self._clock = clock
         self._webhook: Webhook | None = None
@@ -97,9 +102,6 @@ class WebhookService:
             except ConfigurationError as exc:
                 self._problem = str(exc)
                 logger.warning("The webhook is off: %s", exc)
-        self._wake = threading.Event()
-        self._stop = False
-        self._thread: threading.Thread | None = None
 
     @property
     def state(self) -> WebhookState:
@@ -120,20 +122,17 @@ class WebhookService:
         if self._webhook is None:
             raise ConflictError(self._problem or "No webhook is set up on this server.")
         if text is None:
-            raise ConflictError(
-                f"Version {version} is not approved for the campaign as it is now. "
-                "Approve it first."
-            )
+            raise not_approved(version)
         delivery = self._store.add(
             scope,
             campaign_id,
             item_id,
             version,
-            campaign_name=text.campaign_name,
+            campaign_name=text.campaign.name,
             title=text.content.title,
             at=self._clock(),
         )
-        self._wake.set()
+        self._queue.wake()
         return delivery
 
     def repeat(self, scope: Scope, delivery_id: str) -> Delivery:
@@ -141,14 +140,22 @@ class WebhookService:
 
         A failed delivery keeps its id: a receiver that has it already can see that. One that
         was delivered becomes a new delivery. One that is still waiting stays as it is.
+
+        Raises:
+            ConflictError: for a delivery to another service. A person looks there first, and
+                then sends the post or the email again from its page.
         """
         found = self._store.get(scope, delivery_id)
+        if found.destination is not Destination.WEBHOOK:
+            raise ConflictError(
+                f"This went to {found.destination.label}. Open its text to send it again."
+            )
         if found.status is DeliveryStatus.WAITING:
             return found
         if found.status is DeliveryStatus.DELIVERED or self._webhook is None:
             return self.send(scope, found.campaign_id, found.item_id, found.version)
         repeated = self._store.requeue(scope, delivery_id, at=self._clock())
-        self._wake.set()
+        self._queue.wake()
         return repeated
 
     def page(
@@ -160,11 +167,16 @@ class WebhookService:
         campaign_id: str | None = None,
         item_id: str | None = None,
     ) -> tuple[list[Delivery], str | None]:
-        """Deliveries, newest first, and where the next page starts."""
-        found = self._store.page(
-            scope, limit=limit + 1, before=before, campaign_id=campaign_id, item_id=item_id
+        """Deliveries to the webhook, newest first, and where the next page starts."""
+        return delivery_page(
+            self._store,
+            scope,
+            limit=limit,
+            before=before,
+            campaign_id=campaign_id,
+            item_id=item_id,
+            destination=Destination.WEBHOOK,
         )
-        return found[:limit], found[limit - 1].id if len(found) > limit else None
 
     def approved(self, scope: Scope, campaign_id: str, item_id: str, version: int) -> None:
         """A person has just approved this version. Whatever goes wrong here, that stands."""
@@ -180,79 +192,31 @@ class WebhookService:
     # ------------------------------------------------------------------ #
     def start(self) -> None:
         """Send in the background from now on, first what an earlier server left."""
-        if self._webhook is not None and self._thread is None:
-            self._thread = threading.Thread(target=self._run, name="webhook", daemon=True)
-            self._thread.start()
+        if self._webhook is not None:
+            self._queue.start()
 
     def close(self, timeout: float = 5.0) -> None:
         """Stop. An attempt that is still on its way counts as failed, and is made again."""
-        self._stop = True
-        self._wake.set()
-        if self._thread is not None:
-            self._thread.join(timeout)
-
-    def _run(self) -> None:
-        while not self._stop:
-            self._wake.clear()
-            wait = _POLL_S
-            try:
-                if self.send_next():
-                    continue
-                if due := self._store.next_due():
-                    wait = min(wait, max(0.0, (due - self._clock()).total_seconds()))
-            except Exception:  # such as a database that is locked: try again later
-                if not self._stop:
-                    logger.exception("The webhook could not send.")
-            self._wake.wait(wait)
+        self._queue.close(timeout)
 
     def send_next(self) -> bool:
         """Make one attempt for the delivery that is due first. False if none is."""
-        webhook, now = self._webhook, self._clock()
-        if webhook is None:
-            return False
-        claimed = self._store.claim(at=now, until=now + _CLAIM)
-        if claimed is None:
-            return False
-        scope, delivery = claimed
-        answer = self._attempt(webhook, scope, delivery, now)
-        status, again = DeliveryStatus.FAILED, None
-        if not answer.error:
-            status = DeliveryStatus.DELIVERED
-        elif answer.temporary and delivery.attempts <= len(RETRY_AFTER):
-            status = DeliveryStatus.WAITING
-            again = self._clock() + RETRY_AFTER[delivery.attempts - 1]
-        self._store.finish(
-            scope,
-            delivery.id,
-            status,
-            http_status=answer.http_status,
-            error=answer.error,
-            next_attempt_at=again,
-        )
-        logger.info(
-            "Webhook delivery %s, attempt %d: %s. %s",
-            delivery.id,
-            delivery.attempts,
-            status.value,
-            answer.error,
-        )
-        return True
+        return self._webhook is not None and self._queue.send_next()
 
-    def _attempt(self, webhook: Webhook, scope: Scope, delivery: Delivery, now: datetime) -> Answer:
-        if now - delivery.queued_at > MAX_WAIT:
-            return Answer(error="It waited for more than a day, so it was not sent.")
-        try:
-            text = self._find_approved(
-                scope, delivery.campaign_id, delivery.item_id, delivery.version
-            )
-        except NotFoundError:
-            return Answer(error="The text does not exist any more.")
-        except CampaignForgeError:
-            logger.exception("Webhook delivery %s could not be read.", delivery.id)
-            return Answer(error="The text could not be read.", temporary=True)
-        if text is None:
-            return Answer(error="Not sent: it is no longer approved for the campaign as it is.")
-        return webhook.send(delivery.id, int(now.timestamp()), _message(text))
+    def _attempt(self, scope: Scope, delivery: Delivery, now: datetime, depart: Depart) -> Attempt:
+        assert self._webhook is not None  # send_next
+        text = approved_now(self._find_approved, scope, delivery)
+        if isinstance(text, Attempt):
+            return text
+        # The receiver can tell a repeat by its id, so ``depart`` is not needed.
+        return _attempt(self._webhook.send(delivery.id, int(now.timestamp()), _message(text)))
+
+
+def _attempt(answer: Answer) -> Attempt:
+    status = DeliveryStatus.DELIVERED
+    if answer.error:
+        status = DeliveryStatus.WAITING if answer.temporary else DeliveryStatus.FAILED
+    return Attempt(status, answer.error, http_status=answer.http_status)
 
 
 def _message(text: ApprovedText) -> bytes:
@@ -263,7 +227,7 @@ def _message(text: ApprovedText) -> bytes:
         "timestamp": text.approved_at.astimezone(timezone.utc).isoformat(),
         "data": {
             "campaign_id": item.campaign_id,
-            "campaign_name": text.campaign_name,
+            "campaign_name": text.campaign.name,
             "content_id": item.id,
             "kind": item.kind,
             "title": text.content.title,

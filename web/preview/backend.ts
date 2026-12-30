@@ -234,7 +234,10 @@ class Desk {
     this.update<{ entries: Activity[] }>(`${text.campaign}/activity`, (page) => {
       const [last] = page.entries;
       const nothing = { run_id: null, status: null, open_points: null, fields: [] };
-      const none = { fact: null, before: null, after: null, copy_of: null };
+      const none = {
+        ...{ fact: null, before: null, after: null, copy_of: null },
+        ...{ destination: null, part: null },
+      };
       const entry = { ...nothing, ...none, by: "person" as const };
       const now = { ...entry, id: (last?.id ?? 0) + 1, at, kind, item_id: text.id, version, note };
       return { ...page, entries: [now, ...page.entries] };

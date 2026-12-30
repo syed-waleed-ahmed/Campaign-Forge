@@ -54,9 +54,26 @@ def tagged_link(landing: str, campaign: str, tag: Tag, part: Part) -> str:
         if piece and unquote_plus(piece.partition("=")[0]) not in _TAGS
     ]
     source = "email" if part.kind == "email" else _name(part.channel) or "other"
-    values = (source, _MEDIUM[part.kind], _name(campaign) or "campaign", str(tag))
+    values = (source, _MEDIUM[part.kind], link_name(campaign), str(tag))
     query += [f"{name}={quote(value)}" for name, value in zip(_TAGS, values, strict=True)]
     return urlunsplit(parts._replace(query="&".join(query)))
+
+
+def link_name(campaign: str) -> str:
+    """The name of a campaign in its links: ``utm_campaign``."""
+    return _name(campaign) or "campaign"
+
+
+def typed_link_name(text: str) -> str:
+    """A name that a person typed, as this program writes it in links. What a tool shows for
+    links without a name, such as "(not set)", becomes a name like any other.
+
+    Raises:
+        ValueError: if nothing is left of it.
+    """
+    if not (name := _name(text)):
+        raise ValueError("A name in links needs a letter or a digit.")
+    return name
 
 
 def _name(text: str) -> str:

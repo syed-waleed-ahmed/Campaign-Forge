@@ -7,6 +7,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -21,10 +22,16 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.facts import FactDraft, FactKind
+from campaign_forge.domain.performance import SiteRow
 from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.services import Platform, WorkflowCatalog
-from campaign_forge.storage import BrandCheckStore, LearningStore, WorkflowStore
+from campaign_forge.storage import (
+    BrandCheckStore,
+    LearningStore,
+    PerformanceStore,
+    WorkflowStore,
+)
 from campaign_forge.storage.ownership import CAMPAIGN_TABLES, TENANT_TABLES
 
 from .test_api import _custom
@@ -184,6 +191,17 @@ def test_forget_leaves_nothing_of_the_user_in_any_table(
         platform.webhooks.send(scope, campaign.id, text.item.id, text.newest)
         report = b"Day,Channel,Clicks\n2026-12-31,Facebook,3"
         platform.results.add(scope, campaign.id, report, name="week.csv")
+        visits = SiteRow(
+            day=date(2026, 1, 5), channel="Facebook", tag="ads-1-v1", visits=5, key_events=1
+        )
+        PerformanceStore(platform._database).add_visits(
+            scope,
+            campaign.id,
+            source="ga4",
+            name="Google Analytics",
+            rows=[visits],
+            days=(visits.day, visits.day),
+        )
         platform.results.set_target(scope, campaign.id, "clicks", 100)
         LearningStore(platform._database).answer(scope, "ecosip", ["groundbreaking"])
     platform.close()

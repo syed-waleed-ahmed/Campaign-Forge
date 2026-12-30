@@ -1,4 +1,4 @@
-"""What a campaign achieved, as far as the user has imported it (ADR-056).
+"""What a campaign achieved, as far as the user has imported it (ADR-056, ADR-074).
 
 A number that a file does not have is ``None`` everywhere, never 0: nobody measured it.
 """
@@ -14,6 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field
 #: What is counted. Everything else is computed from these.
 Measure = Literal["impressions", "clicks", "conversions", "spend", "revenue"]
 MEASURES: tuple[Measure, ...] = get_args(Measure)
+#: What web analytics counts on the website. It stands beside what a channel reports about
+#: itself, and the two are never added up: they count the same people.
+SiteMeasure = Literal["visits", "key_events"]
+SITE_MEASURES: tuple[SiteMeasure, ...] = get_args(SiteMeasure)
 #: What a target can be set for.
 Metric = Literal[
     "impressions",
@@ -26,10 +30,16 @@ Metric = Literal[
     "cpc",
     "cpa",
     "roas",
+    "visits",
+    "key_events",
+    "key_events_per_visit",
 ]
 METRICS: tuple[Metric, ...] = get_args(Metric)
 #: Targets that are met by staying at or below them.
 COSTS: frozenset[Metric] = frozenset({"spend", "cpc", "cpa"})
+
+#: Where the rows of an import are from: a file of the user, or a service that was asked.
+Source = Literal["file", "ga4"]
 
 
 @dataclass(frozen=True)
@@ -54,6 +64,29 @@ class PerformanceRow(Counts):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SiteRow:
+    """What the link of one text brought to the website on one day."""
+
+    day: date
+    #: The channel of the text, as in the campaign.
+    channel: str
+    tag: str
+    visits: int
+    #: Web analytics can give a part of one to each of several visits.
+    key_events: float
+
+
+@dataclass(frozen=True, kw_only=True)
+class SiteSum:
+    """The website rows of one channel, day or text together. Each row has both numbers."""
+
+    name: str
+    rows: int
+    visits: int
+    key_events: float
+
+
+@dataclass(frozen=True, kw_only=True)
 class Summed(Counts):
     """The rows of one channel, day or text together.
 
@@ -69,8 +102,26 @@ class Summed(Counts):
     known: Counts
 
 
+class Limit(BaseModel):
+    """What limits the trust in the numbers of a service, as that service says it.
+
+    * ``sampled``: they are an estimate from ``share`` of the data.
+    * ``withheld``: small numbers are left out to protect the visitors.
+    * ``other_row``: rare values are together in one row, so some of them are missing here.
+    * ``cut``: nothing from before ``day`` is in them.
+    * ``unfinished``: from ``day`` on the service was still counting.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["sampled", "withheld", "other_row", "cut", "unfinished"]
+    share: float | None = None
+    day: date | None = None
+
+
 class PerformanceImport(BaseModel):
-    """One imported file. Its rows cannot be changed; the import can only be deleted."""
+    """One imported file, or one answer of a service. Its rows cannot be changed; the import
+    can only be deleted."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -78,14 +129,19 @@ class PerformanceImport(BaseModel):
     campaign_id: str
     #: Counts up in a campaign. For the same day and channel, the highest number counts.
     number: int = Field(ge=1)
+    source: Source
     name: str
     rows: int
     #: How many of the rows no newer import replaces.
     counted: int
     #: Rows of the file that could not be read and are not in the numbers.
     skipped: int
+    #: The days of the rows. For a service: the days it was asked for, also those without one.
     first_day: date
     last_day: date
+    limits: tuple[Limit, ...]
+    #: The names of the campaign in links that a service was asked for.
+    link_names: tuple[str, ...]
     created_at: datetime
 
 

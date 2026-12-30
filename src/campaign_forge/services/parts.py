@@ -90,7 +90,9 @@ class Tag:
         return f"{self.item}-{self.part}-v{self.version}"
 
 
-_TAG_RE = re.compile(r"([a-z][a-z0-9_]{0,40})-([1-9]\d{0,3})-v([1-9]\d{0,3})", re.ASCII)
+#: What a tag looks like, also for a service that filters by it.
+TAG_PATTERN = r"([a-z][a-z0-9_]{0,40})-([1-9][0-9]{0,3})-v([1-9][0-9]{0,3})"
+_TAG_RE = re.compile(TAG_PATTERN, re.ASCII)
 
 
 def read_tag(text: str) -> Tag | None:

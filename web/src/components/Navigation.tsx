@@ -32,7 +32,7 @@ const PAGES: Page[][] = [
   ],
   [
     { to: "/runs", name: "Runs", below: "/runs/", icon: Play },
-    { to: "/settings", name: "Settings", below: "/webhook", icon: Settings },
+    { to: "/settings", name: "Settings", below: "/deliveries", icon: Settings },
   ],
 ];
 

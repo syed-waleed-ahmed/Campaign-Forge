@@ -1,4 +1,4 @@
-import type { Metric } from "../api/results";
+import type { Metric, Metrics } from "../api/results";
 
 export const METRICS: Record<Metric, { label: string; unit: "count" | "money" | "share" | "ratio" }> =
   {
@@ -12,10 +12,29 @@ export const METRICS: Record<Metric, { label: string; unit: "count" | "money" | 
     cpa: { label: "Cost per conversion", unit: "money" },
     revenue: { label: "Revenue", unit: "money" },
     roas: { label: "Return on ad spend", unit: "ratio" },
+    visits: { label: "Visits", unit: "count" },
+    key_events: { label: "Key events", unit: "count" },
+    key_events_per_visit: { label: "Key events per visit", unit: "ratio" },
   };
 
 /** In the order of the tables. */
 export const METRIC_NAMES = Object.keys(METRICS) as Metric[];
+
+/** What web analytics counted on the website. The others are what a channel says about itself. */
+export const SITE_METRICS = ["visits", "key_events", "key_events_per_visit"] as const;
+export const CHANNEL_METRICS = METRIC_NAMES.filter((name) => !isOfSite(name));
+
+export function isOfSite(metric: Metric): boolean {
+  return (SITE_METRICS as readonly Metric[]).includes(metric);
+}
+
+/** A row of a file says nothing about visits. */
+export type Numbers = Metrics & Partial<Record<(typeof SITE_METRICS)[number], number | null>>;
+
+/** Whether one of the rows has one of these numbers. */
+export function hasSome(rows: Numbers[], metrics: readonly Metric[]): boolean {
+  return rows.some((row) => metrics.some((metric) => (row[metric] ?? null) !== null));
+}
 
 /** The counts of a file. Everything else is computed from them. */
 export const MEASURES = ["impressions", "clicks", "conversions", "spend", "revenue"] as const;

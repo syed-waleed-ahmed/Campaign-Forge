@@ -55,6 +55,7 @@ const SESSIONS: OpenSession[] = [
 const ANSWERS: Answers = {
   "GET /settings": [200, SETTINGS],
   "GET /sessions": [200, SESSIONS],
+  "GET /results/sources": [200, []],
 };
 
 it("says what is set and what is missing", async () => {
@@ -92,11 +93,54 @@ it.each([
   });
   const part = await screen.findByRole("region", { name: "Webhook" });
   await within(part).findByText(text);
-  await user.click(within(part).getByRole("link", { name: "Webhook and deliveries" }));
-  await screen.findByRole("heading", { name: "Webhook", level: 1 });
+  await user.click(within(part).getByRole("link", { name: "All deliveries" }));
+  await screen.findByRole("heading", { name: "Deliveries", level: 1 });
   // The navigation is a menu on a phone, and here no style says that the screen is wider.
   const settings = screen.getByRole("link", { name: "Settings", hidden: true });
   expect(settings.getAttribute("aria-current")).toBe("true");
+});
+
+it("says whether Buffer and Brevo are connected, and how to connect them", async () => {
+  const problem = "CF_BREVO_API_KEY has a character that no key has.";
+  openPage("/settings", {
+    ...ANSWERS,
+    "GET /connectors": [
+      200,
+      { buffer: { connected: true, problem: null }, brevo: { connected: false, problem } },
+    ],
+  });
+  const part = await screen.findByRole("region", { name: "Buffer and Brevo" });
+  await within(part).findByText("Key is set");
+  within(part).getByText(problem);
+  // Only for the one that is missing.
+  const [link, ...more] = within(part).getAllByRole("link");
+  expect(link?.getAttribute("href")).toBe("https://app.brevo.com/settings/keys/api");
+  expect(link?.textContent).toMatch(/opens in a new tab/);
+  expect(more).toEqual([]);
+});
+
+it("says how results can come from a service when none is set up", async () => {
+  openPage("/settings", ANSWERS);
+  const part = await screen.findByRole("region", { name: "Results from services" });
+  expect(await within(part).findByText("CF_GA4_PROPERTY_ID")).toBeTruthy();
+  expect(within(part).getByText("docs/RESULTS.md")).toBeTruthy();
+});
+
+it("says which service gives results, and what is wrong with it", async () => {
+  const source = { id: "ga4", name: "Google Analytics", problem: null };
+  const { unmount } = openPage("/settings", {
+    ...ANSWERS,
+    "GET /results/sources": [200, [source]],
+  });
+  expect(await screen.findByText("Google Analytics is set up")).toBeTruthy();
+  expect(screen.queryByText("CF_GA4_PROPERTY_ID")).toBeNull();
+  unmount();
+  openPage("/settings", {
+    ...ANSWERS,
+    "GET /results/sources": [200, [{ ...source, problem: "There is no file." }]],
+  });
+  expect(await screen.findByText("Google Analytics cannot be asked")).toBeTruthy();
+  expect(screen.getByText("There is no file.")).toBeTruthy();
 });
 
 it("signs out everywhere after a question", async () => {

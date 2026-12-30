@@ -24,6 +24,8 @@ LEFT_OUT = {
     "/api/v2/settings",
     "/api/v2/brands/drafts/{draft_id}",
     "/api/v2/campaign-types/suggestions/{suggestion_id}",
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/buffer",
+    "/api/v2/campaigns/{campaign_id}/content/{content_id}/parts/{part}/brevo",
 }
 
 SAMPLE: dict[str, Any] = json.loads((PREVIEW / "sample.json").read_text(encoding="utf-8"))

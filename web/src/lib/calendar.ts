@@ -11,7 +11,7 @@ export interface CalendarDay {
 }
 
 /** The day `days` later. A date has no time and no zone here. */
-function later(date: string, days: number): string {
+export function later(date: string, days: number): string {
   return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
