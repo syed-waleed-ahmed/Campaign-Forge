@@ -61,6 +61,6 @@ function reason({ reason, detail, outdated }: Attention): string {
     case "interrupted":
       return "The server stopped during the run.";
     case "outdated":
-      return `${count(outdated, "text was", "texts were")} written for an older brief or brand.`;
+      return `${count(outdated, "text was", "texts were")} written for an older brief, brand or source.`;
   }
 }

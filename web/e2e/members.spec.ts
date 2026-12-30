@@ -212,6 +212,7 @@ test("a viewer sees every page and nothing that cannot be used", async ({
       personas: [{ name: "Kim", description: "Buys a coffee before the train." }],
     },
   });
+  await send("POST", `/campaigns/${id}/sources`, { title: "Interview", text: "The old one leaks." });
   await send("POST", `/campaigns/${id}/facts`, { label: "Price", kind: "price", value: "29 euros" });
   await send("PUT", `/campaigns/${id}/landing-page`, { url: "https://ecosip.example/bottle" });
   await send("PUT", `/campaigns/${id}/results/targets/clicks`, { value: 100 });
@@ -234,6 +235,8 @@ test("a viewer sees every page and nothing that cannot be used", async ({
   const refused = await readsOnly(bea, pages);
   await bea.goto(`/campaigns/${id}/brief`);
   await expect(bea.getByText("EcoSip", { exact: true })).toBeVisible();
+  await bea.getByText("Read it").click();
+  await expect(bea.getByText("The old one leaks.")).toBeVisible();
   await bea.getByRole("button", { name: "Assistant" }).click();
   await expect(bea.getByText("Nobody has asked yet.")).toBeVisible();
   await expect(bea.getByLabel("Your message")).toHaveCount(0);

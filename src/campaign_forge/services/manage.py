@@ -52,7 +52,8 @@ class CampaignManager:
     def duplicate(
         self, scope: Scope, campaign_id: str, *, name: str | None = None, texts: bool = False
     ) -> Campaign:
-        """A new draft with the same settings and facts and, if asked for, the newest texts."""
+        """A new draft with the same settings, facts and sources and, if asked for, the newest
+        texts."""
         name = name or _copy_name(self._store.get(scope, campaign_id).name)
         if not texts:
             return self._store.duplicate(scope, campaign_id, name=name)

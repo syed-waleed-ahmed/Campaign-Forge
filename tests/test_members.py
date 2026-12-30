@@ -18,6 +18,7 @@ from campaign_forge.config import Settings, get_settings
 from campaign_forge.domain import Role, Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.campaign_sources import SourceDraft
 from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
@@ -30,7 +31,9 @@ from campaign_forge.exceptions import (
 from campaign_forge.services import MemberService, Platform
 from campaign_forge.services import members as members_module
 from campaign_forge.services.backup import create_backup, restore_backup
+from campaign_forge.storage import Database, SourceStore
 from campaign_forge.storage import members as store_module
+from campaign_forge.storage.migrations import MIGRATIONS
 from tests.member_helpers import PASSWORD, join, quick
 
 HERE = Scope.local()
@@ -481,6 +484,35 @@ def test_a_file_of_an_older_version_shows_everything_before_and_after_the_first_
     finally:
         platform.close()
     assert list(tmp_path.glob(f"*.v{number}-*.bak")) and path.exists()
+
+
+def test_a_file_that_has_the_sources_of_a_campaign_gets_the_members(tmp_path: Path) -> None:
+    """They came one migration before the members."""
+    path = Path(shutil.copy(FILE_2_4_0, tmp_path / "memory.db"))
+    earlier = tuple(migration for migration in MIGRATIONS if migration.number < 12)
+    interview = SourceDraft(title="Interview", text="The old one leaks.")
+    with contextlib.closing(Database(path, migrations=earlier)) as database:
+        with database.read() as conn:
+            (campaign,) = conn.execute(
+                "SELECT id FROM campaigns WHERE user_id = ?", (HERE.user_id,)
+            ).fetchone()
+        SourceStore(database).add(HERE, campaign, interview)
+    platform = quick(Platform(_settings(tmp_path)))
+    try:
+        before = platform.sources.view(HERE, campaign)
+        assert [line.source.title for line in before.lines] == ["Interview"]
+        ada, _ = join(platform, "Ada")
+        assert platform.sources.view(ada.scope, campaign) == before
+        survey = SourceDraft(title="Survey", text="Cold water.")
+        platform.sources.add(ada.scope, campaign, survey)
+        entries, _ = platform.reviews.activity(HERE, campaign, limit=2)
+        assert [(entry.note, entry.person) for entry in entries] == [
+            ("Survey", "Ada"),
+            ("Interview", None),
+        ]
+    finally:
+        platform.close()
+    assert list(tmp_path.glob("*.v11-*.bak"))
 
 
 # --------------------------------------------------------------------------- #

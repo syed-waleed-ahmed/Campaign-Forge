@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { CampaignType } from "../../api/client";
+import type { Sources } from "../../api/sources";
 import type { TypeSuggestion } from "../../api/type-advice";
 import { CAMPAIGN, type Server, open, refusal, serve } from "../../test-campaign";
 import { SESSION } from "../../test-content";
@@ -28,6 +29,16 @@ const FOUND: TypeSuggestion = {
   simulated: false,
 };
 const ASK = "POST /campaign-types/suggestions";
+/** The page of the brief also shows the sources. Without an answer that part has a
+ *  problem of its own, with a second "Try again". */
+const NO_SOURCES: Sources = {
+  campaign_revision: 4,
+  sources: [],
+  max_sources: 10,
+  read_by: [],
+  read_limit: 6000,
+  read_url_limit: 200,
+};
 const NOTHING = { ...FOUND, workflow: null, leave_out: [], reason: "" };
 
 function start(answers: Server["answers"] = {}, saved = SAVED) {
@@ -35,6 +46,7 @@ function start(answers: Server["answers"] = {}, saved = SAVED) {
     "GET /campaigns/cmp-1": [200, saved],
     "GET /campaign-types": [200, TYPES],
     "GET /brief-options": [200, { objectives: [], currencies: [], languages: [] }],
+    "GET /campaigns/cmp-1/sources": [200, NO_SOURCES],
     "PATCH /campaigns/cmp-1": [200, { ...saved, revision: 5 }],
     [ASK]: [202, FOUND],
     ...answers,

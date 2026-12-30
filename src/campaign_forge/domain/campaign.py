@@ -11,7 +11,7 @@ import hashlib
 from collections.abc import Mapping
 from datetime import date, datetime
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -79,7 +79,7 @@ class VersionOrigin(str, Enum):
 
 
 #: What a text is written from. A change to one of them makes the text outdated.
-Setting = Literal["brief", "brand"]
+Setting = Literal["brief", "brand", "sources"]
 
 
 class Keep(Enum):
@@ -150,13 +150,9 @@ class BriefDraft(BaseModel):
 
 def changed_settings(before: str, now: str) -> tuple[Setting, ...]:
     """What differs between two results of :meth:`Campaign.settings_digest`."""
-    (brief, _, brand), (current_brief, _, current_brand) = before.partition("+"), now.partition("+")
-    changed: list[Setting] = []
-    if brief != current_brief:
-        changed.append("brief")
-    if brand != current_brand:
-        changed.append("brand")
-    return tuple(changed)
+    settings: tuple[Setting, ...] = get_args(Setting)
+    parts = ((digest.split("+") + ["", ""])[: len(settings)] for digest in (before, now))
+    return tuple(s for s, old, new in zip(settings, *parts, strict=True) if old != new)
 
 
 class CampaignDates(BaseModel):
@@ -191,6 +187,8 @@ class Campaign(BaseModel):
     #: Where the audience in the brief comes from. The brief has its own copy of the text.
     audience: AudienceUse | None = None
     dates: CampaignDates = CampaignDates()
+    #: Identifies what its sources say (ADR-071). ``None``: it has none.
+    sources_digest: str | None = None
     revision: int = Field(default=1, ge=1)
     created_at: datetime
     updated_at: datetime
@@ -198,13 +196,15 @@ class Campaign(BaseModel):
     archived_at: datetime | None = None
 
     def settings_digest(self, brands: Mapping[str, str]) -> str:
-        """Identifies what its texts are written from now: the brief, and the brand if any.
+        """Identifies what its texts are written from now: the brief, and the brand and the
+        sources if any, as ``brief+brand+sources``.
 
-        ``brands`` has the digest of every stored brand by its key. The result of a campaign
-        without a brand is the digest of its brief alone, as in the versions before brands.
+        ``brands`` has the digest of every stored brand by its key. What is not there at the end
+        is left out, so a campaign with a brief alone has the digest of its brief, as in the
+        versions before brands and sources.
         """
         brand = brands.get(self.brand_id or "", "")
-        return self.brief.digest() + (f"+{brand}" if brand else "")
+        return "+".join((self.brief.digest(), brand, self.sources_digest or "")).rstrip("+")
 
 
 class CampaignRun(BaseModel):

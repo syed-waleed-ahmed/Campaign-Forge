@@ -41,7 +41,7 @@ The library registers its agents in `campaign_forge/agents/library/__init__.py`.
 
 ### Research
 
-These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources. Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
+These agents search Wikipedia, Tavily or both (`CF_RESEARCH_TOOLS`) and read the user's own sources: all of them together have 6,000 bytes of a request, with their titles and the first 200 characters of an address, and a note of the step says what was cut (ADR-071). Every claim carries its basis, and a cited claim must point at evidence that was really retrieved (ADR-029).
 
 | Agent | Output | What it does |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ The campaign app has one more agent, `campaign_assistant` (`assistant.reply@1`).
 | Agent | Output | What it does |
 | --- | --- | --- |
 | `critic` | `quality.review@1` | Reads the deliverable, up to 6,000 characters; a note says when it was cut. Runs the deterministic checks first; a critical failure caps the score at 0.40. The model then answers yes/no questions about that kind of text, each with a quote, and code computes the score from the answers. The critic uses another model than the writer if the provider has one (ADR-059). |
-| `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported |
+| `fact_checker` | `quality.fact_check@1` | Compares each cited claim with its evidence: supported, partly supported or unsupported. Of a long source it reads the part that fits the claim. |
 | `brand_consistency` | `quality.brand_check@1` | Code counts banned and preferred terms in every content field and looks for the required sentences. One model call scores the tone and judges each "always" and "never" rule with a reason. The check passes with no banned term, no missing sentence, no broken rule and a tone score of at least 0.5. |
 | `safety_reviewer` | `quality.safety@1` | Flags risky claims (health, finance, environment, superlatives, price reductions, time and stock, reviews, targeting) for a person to check. A model's flag is kept only if its quote appears in the deliverable. The rule-based flags also run without this agent, on every content deliverable, in the languages that have [word rules](CLAIM_RULES.md). For any other language the review says that only the model read the texts. Flags are not legal advice. |
 

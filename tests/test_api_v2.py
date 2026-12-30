@@ -40,6 +40,7 @@ WEB = {"X-CF-Client": "web"}
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["instagram", "email"]}
 
 FACT = {"label": "Price", "kind": "price", "value": "29 EUR"}
+SOURCE = {"title": "Survey", "text": "40 of 60 people drink coffee on the way to work."}
 
 
 def _settings(tmp_path: Path, **overrides: Any) -> Settings:
@@ -377,6 +378,8 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
             "revision": 1,
             "campaign_revision": 1,
         },
+        "POST /api/v2/campaigns/{campaign_id}/sources": {**SOURCE},
+        "PUT /api/v2/campaigns/{campaign_id}/sources/{source_id}": {**SOURCE, "revision": 1},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/accepted": {"quote": "9 EUR"},
         "POST /api/v2/campaigns/{campaign_id}/content/{content_id}/approval": {"version": 1},
         "POST /api/v2/campaigns/{campaign_id}/status": {"status": "active", "revision": 1},
@@ -386,6 +389,8 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     sheet = client.post(f"{url}/facts", json=FACT, headers=A).json()
     accepted = client.post(f"{url}/content/{email}/accepted", json={"quote": "9 EUR"}, headers=A)
     ids = {"fact_id": sheet["facts"][0]["id"], "accepted_id": accepted.json()["accepted"][0]["id"]}
+    given = client.post(f"{url}/sources", json=SOURCE, headers=A).json()
+    ids["source_id"] = given["sources"][0]["id"]
     ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv", "source": "ga4"}
     campaign = client.get(url, headers=A).json()
     # The key of another tenant, and the owner of a team on the data of that key.

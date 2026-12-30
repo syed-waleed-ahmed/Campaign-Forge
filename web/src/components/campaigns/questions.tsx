@@ -39,8 +39,8 @@ export function Duplicate({
           error={name.trim() ? undefined : "The copy needs a name"}
         />
         <p>
-          The copy is a new draft with the same brief, settings and facts. It has no dates, no
-          approvals, no targets and no results.
+          The copy is a new draft with the same brief, sources, settings and facts. It has no
+          dates, no approvals, no targets and no results.
         </p>
         {campaign.items > 0 && (
           <label className="choice">

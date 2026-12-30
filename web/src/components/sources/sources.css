@@ -1,0 +1,53 @@
+.given-sources {
+  max-width: 46rem;
+}
+.given-sources > * + * {
+  margin-top: 0.75rem;
+}
+.shelf {
+  padding: 0;
+  list-style: none;
+}
+.shelf > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--rule);
+}
+.shelf > li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.shelf > li > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shelf > li > .actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.shelf .words {
+  white-space: pre-wrap;
+}
+.sourceform {
+  display: grid;
+  flex: 1;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.sourceform > * + * {
+  margin-top: 0;
+}
+/* A source can have 20,000 characters: it is read in its own window. */
+.sourceform textarea {
+  max-height: 24rem;
+}
+.sourceform input[type="file"] {
+  max-width: 100%;
+}
+.sourceform .cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem 1rem;
+}

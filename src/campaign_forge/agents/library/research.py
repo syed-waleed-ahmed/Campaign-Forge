@@ -25,16 +25,15 @@ from ..schemas import (
 )
 from .common import (
     BRIEF_WITHOUT_STYLE,
-    OPTIONAL_SOURCES,
     brief_of,
     framed_brief,
     make_spec,
 )
-from .evidence import RESEARCH_TOOLS, EvidenceResearchAgent
+from .evidence import RESEARCH_TOOLS, SOURCES, EvidenceResearchAgent
 
 
 def _basis_notes(findings: list[Any]) -> tuple[str, ...]:
-    external = sum(1 for f in findings if f.basis == "external_source")
+    external = sum(1 for f in findings if f.evidence_ids)
     assumed = sum(1 for f in findings if f.basis == "model_assumption")
     return (f"{len(findings)} findings: {external} cite evidence, {assumed} are model assumptions",)
 
@@ -45,14 +44,14 @@ class AudienceResearchAgent(EvidenceResearchAgent):
         "Audience research",
         "Segments, personas, pain points and objections; evidence-cited or labeled assumptions.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, SOURCES),
         output_kind=AUDIENCE_KIND,
         capabilities=("audience", "personas", "insights"),
         rubric=("specificity", "on_brief", "labeled_claims"),
         max_tokens=1000,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="3",
+        prompt_version="4",
     )
     output_model: ClassVar[type[AudienceResearch]] = AudienceResearch
     role = (
@@ -84,14 +83,14 @@ class MarketResearchAgent(EvidenceResearchAgent):
         "Market research",
         "Category dynamics, trends and positioning angles; evidence-cited or labeled assumptions.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, SOURCES),
         output_kind=MARKET_KIND,
         capabilities=("market", "trends", "angles"),
         rubric=("relevance", "on_brief", "labeled_claims"),
         max_tokens=900,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="3",
+        prompt_version="4",
     )
     output_model: ClassVar[type[MarketResearch]] = MarketResearch
     role = (
@@ -123,14 +122,14 @@ class CompetitorResearchAgent(EvidenceResearchAgent):
         "Competitor research",
         "Profiles of named competitors only (from the brief, sources or evidence), with gaps.",
         category=AgentCategory.RESEARCH,
-        inputs=(BRIEF_WITHOUT_STYLE, OPTIONAL_SOURCES),
+        inputs=(BRIEF_WITHOUT_STYLE, SOURCES),
         output_kind=COMPETITORS_KIND,
         capabilities=("competitors", "comparison", "opportunities"),
         rubric=("accuracy", "on_brief", "labeled_claims"),
         max_tokens=1200,
         allowed_tools=RESEARCH_TOOLS,
         max_calls=5,
-        prompt_version="2",
+        prompt_version="3",
     )
     output_model: ClassVar[type[CompetitorResearch]] = CompetitorResearch
     role = (

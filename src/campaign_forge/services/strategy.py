@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import get_args
 
 from ..agents.schemas import (
     AUDIENCE_KIND,
@@ -19,7 +20,7 @@ from ..agents.schemas import (
     POSITIONING_KIND,
 )
 from ..domain.artifacts import Artifact
-from ..domain.campaign import CampaignRun
+from ..domain.campaign import CampaignRun, Setting
 from ..domain.scope import Scope
 from ..exceptions import RunStoreError
 from ..exports import is_simulated
@@ -60,8 +61,8 @@ class StrategySource:
     run_id: str
     started_at: datetime
     simulated: bool
-    #: The brief has changed since, in a field that the findings depend on.
-    outdated: bool
+    #: What has changed since that one of the findings depends on.
+    outdated_by: tuple[Setting, ...]
     #: False: there is a newer run, but it has no research, or not yet.
     newest: bool
 
@@ -107,24 +108,28 @@ class StrategyService:
                     run_id=run.run_id,
                     started_at=run.started_at,
                     simulated=is_simulated(record),
-                    outdated=self._outdated(scope, view, run, parts),
+                    outdated_by=self._outdated_by(scope, view, run, parts),
                     newest=run is runs[0],
                 )
                 return Strategy(source, parts, lost, True, plan)
         return Strategy(None, (), lost, bool(runs), plan)
 
-    def _outdated(
+    def _outdated_by(
         self, scope: Scope, view: CampaignView, run: CampaignRun, parts: tuple[StrategyPart, ...]
-    ) -> bool:
-        """Whether something has changed that one of the parts depends on, as for a text."""
+    ) -> tuple[Setting, ...]:
+        """What has changed that one of the parts depends on, as for a text."""
         campaign, brands = view.campaign, digests_of(view.brand)
         briefs = self._store.briefs(scope, campaign.id)
         registry = self._runs.engine.registry
         behind = what_is_behind_steps(get_template(campaign.workflow), registry)
-        return any(
-            outdated_by(campaign, (run.brief_digest,), brands, behind.get(part.step_id), briefs)
+        changed = {
+            setting
             for part in parts
-        )
+            for setting in outdated_by(
+                campaign, (run.brief_digest,), brands, behind.get(part.step_id), briefs
+            )
+        }
+        return tuple(setting for setting in get_args(Setting) if setting in changed)
 
     def _record(self, scope: Scope, run: CampaignRun) -> tuple[RunRecord | None, bool]:
         """The record of a run, and whether there was one that is gone."""

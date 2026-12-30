@@ -71,7 +71,7 @@ from ..orchestration.factory import simulated_engine
 from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord, RunStatus, SkipReason, StepState
 from ..orchestration.templates import BUILTIN_TEMPLATES, get_template
-from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output
+from ..storage import CampaignRow, CampaignStore, CriticVerdict, Output, SourceStore
 from ..storage.campaigns import stale_version
 from .brands import brand_digests, brand_of, digests_of
 from .channel_plan import channel_note, platforms_for
@@ -165,7 +165,8 @@ class PlannedStep:
 
 @dataclass(frozen=True)
 class PlannedText(Deliverable):
-    """``returns``: an older version is right again and becomes the newest one."""
+    """``returns``: a version that is right again becomes the newest one. It is an older one, or
+    the newest itself where that was written for other settings."""
 
     change: Literal["written", "kept", "returns"] = "written"
     #: The newest version is a person's. A new text is written on top and does not delete it.
@@ -357,12 +358,14 @@ Taker = Callable[[RunRecord, CampaignRun], None]
 
 
 class CampaignService:
-    def __init__(self, store: CampaignStore, runs: RunService, reviews: ReviewService) -> None:
+    def __init__(
+        self, store: CampaignStore, runs: RunService, reviews: ReviewService, sources: SourceStore
+    ) -> None:
         self._store = store
         self._runs = runs
         self._takers: dict[str, Taker] = {}
         self._reviews = reviews
-        self._earlier = EarlierRuns(store, runs)
+        self._earlier = EarlierRuns(store, sources, runs)
         self._what_is_behind: dict[str, dict[str, Behind]] = {}
         runs.when_executed(self._adopt)
 
@@ -489,8 +492,31 @@ class CampaignService:
         """
         campaign = self._store.get(scope, campaign_id)
         definition = self._definition(campaign)
-        draft = self._earlier.draft(scope, campaign, definition, fresh=fresh, only=only)
+        draft = self._draft(scope, campaign, definition, fresh=fresh, only=only)
         return self._plan(scope, campaign, definition, draft)
+
+    def _draft(
+        self,
+        scope: Scope,
+        campaign: Campaign,
+        definition: WorkflowDefinition,
+        *,
+        fresh: bool,
+        only: str | None,
+    ) -> Draft:
+        """The next run. It brings back every text that it takes over and that :meth:`view`
+        calls outdated, so that a plan which says "up to date" leaves no text behind."""
+        brand = self._brand(scope, campaign)
+        review = self._reviews.of(scope, campaign)
+        briefs = self._store.briefs(scope, campaign.id)
+
+        def behind(item: ContentItem, version: ContentVersion) -> bool:
+            text = self._content(campaign, brand, item, version, version.number, review, briefs)
+            return text.outdated
+
+        return self._earlier.draft(
+            scope, campaign, definition, behind=behind, fresh=fresh, only=only
+        )
 
     def _plan(
         self, scope: Scope, campaign: Campaign, definition: WorkflowDefinition, draft: Draft
@@ -632,7 +658,7 @@ class CampaignService:
             raise ConflictError(
                 f"The last run is {state.status}. Finish or cancel it before you start another."
             )
-        draft = self._earlier.draft(scope, campaign, definition, fresh=fresh, only=only)
+        draft = self._draft(scope, campaign, definition, fresh=fresh, only=only)
         if draft.changes_nothing:
             raise ConflictError(
                 "Every text is up to date, so there is nothing to write. "

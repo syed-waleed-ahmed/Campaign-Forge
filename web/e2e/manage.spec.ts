@@ -157,7 +157,7 @@ test("a text of a campaign with a brand is checked against its rules", async ({ 
   await page.getByRole("button", { name: "Save the brand" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto("/");
-  await expect(page.getByText(/2 texts were written for an older brief or brand/)).toBeVisible();
+  await expect(page.getByText(/2 texts were written for an older brief, brand or source/)).toBeVisible();
   await page.goto("/brands/ecosip");
   await page.getByRole("button", { name: "Delete..." }).click();
   await check(page);

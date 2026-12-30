@@ -1,12 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import {
-  type MouseEvent,
-  type MouseEventHandler,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type MouseEventHandler, useState } from "react";
 import { Link } from "react-router";
 import type { Campaign } from "../api/client";
 import {
@@ -24,6 +18,7 @@ import { OldTexts, holding } from "../components/OldTexts";
 import { Confirm, Loading, Problem } from "../components/ui";
 import { useMay } from "../lib/may";
 import { useNews } from "../lib/news";
+import { useFormFocus } from "../lib/opener";
 import { BRIEF_LABELS } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./facts.css";
@@ -185,20 +180,6 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
       <LeaveGuard active={dirty}>The fact that you entered is not saved.</LeaveGuard>
     </>
   );
-}
-
-/** Opens a form from a button, and goes back to that button when the form is closed. */
-function useFormFocus(draft: Draft | null, setDraft: (draft: Draft) => void) {
-  const opener = useRef("");
-  useEffect(() => {
-    if (draft === null && document.activeElement === document.body) {
-      document.getElementById(opener.current)?.focus();
-    }
-  }, [draft]);
-  return (next: Draft) => (event: MouseEvent) => {
-    opener.current = event.currentTarget.id;
-    setDraft(next);
-  };
 }
 
 function newDraft(given?: Given): Draft {

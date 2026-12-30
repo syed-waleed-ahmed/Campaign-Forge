@@ -172,7 +172,7 @@ function Row({
         {campaign.items || "None"}
         {campaign.outdated > 0 && (
           <span className="sub caution">
-            {campaign.outdated} written for an older brief or brand
+            {campaign.outdated} written for an older brief, brand or source
           </span>
         )}
       </td>

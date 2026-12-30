@@ -8,7 +8,7 @@ The command line and the dashboard read files with the same function,
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from ..domain.provenance import Evidence
@@ -19,6 +19,8 @@ from ..loaders import decode_text, json_text
 from .fetch import PageReader, SafeFetcher
 
 MAX_FILE_BYTES = 1_000_000
+#: What an evidence record keeps of a document when no step says what it read of it.
+_MAX_EXCERPT = 8000
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown"}
 
 
@@ -135,13 +137,22 @@ def load_sources(items: Iterable[str], fetcher: SafeFetcher | None = None) -> So
     return SourceBundle(documents=tuple(documents))
 
 
-def bundle_evidence(bundle: SourceBundle) -> list[Evidence]:
-    """Evidence records for every document in a bundle (deterministic ids)."""
+def bundle_evidence(bundle: SourceBundle, read: Sequence[str] | None = None) -> list[Evidence]:
+    """Evidence records for every document in a bundle (deterministic ids).
+
+    ``read`` is what a step read of each document, with its note where the text is cut. A
+    record keeps that and no more, so whoever looks a finding up sees the words that the model
+    had. Without it, a record keeps the document from its start.
+    """
+    texts = [_excerpt(doc.content) for doc in bundle.documents] if read is None else read
     return [
-        Evidence.create(
-            source=doc.origin if doc.origin.startswith("http") else f"user:{doc.name}",
-            title=doc.name,
-            excerpt=doc.content[:8000],
-        )
-        for doc in bundle.documents
+        Evidence.create(source=doc.source, title=doc.heading, excerpt=text)
+        for doc, text in zip(bundle.documents, texts, strict=True)
     ]
+
+
+def _excerpt(text: str) -> str:
+    if len(text) <= _MAX_EXCERPT:
+        return text
+    kept = _MAX_EXCERPT - 100
+    return f"{text[:kept]}\n[cut here: the first {kept:,} of {len(text):,} characters]"

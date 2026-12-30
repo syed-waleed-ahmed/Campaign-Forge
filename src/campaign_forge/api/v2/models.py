@@ -274,7 +274,8 @@ class PlanStep(BaseModel):
 
 class PlannedTextInfo(DeliverableInfo):
     change: Literal["written", "kept", "returns"] = Field(
-        description="`returns`: an older version is right again and becomes the newest."
+        description="`returns`: a version that is right again becomes the newest. It is an older "
+        "one, or the newest itself if that was written for other settings."
     )
     edited: bool = Field(description="The newest version is a person's. It is never deleted.")
 

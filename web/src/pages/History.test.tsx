@@ -169,6 +169,17 @@ it("names the file of an import once", async () => {
   ).toEqual(["Results imported: week 1.csv", "Import deleted: <b>.csv"]);
 });
 
+it("names a source once", async () => {
+  const note = "Interview";
+  expect(
+    await told(
+      entry("source_added", { note }),
+      entry("source_changed", { note }),
+      entry("source_removed", { note }),
+    ),
+  ).toEqual(["Source added: Interview", "Source changed: Interview", "Source removed: Interview"]);
+});
+
 it("tells what a run brought back from what a person restored", async () => {
   const text = { item_id: "itm-1", version: 3 };
   expect(

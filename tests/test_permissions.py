@@ -28,6 +28,7 @@ from campaign_forge.api.v2 import create_router
 from campaign_forge.domain import Member, Permission, Role, Scope
 from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.campaign_sources import SourceDraft
 from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.security.limits import SlidingWindowLimiter
@@ -223,7 +224,9 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
     platform.save_workflow(scope, WorkflowDefinition.model_validate(_custom()))
     brief = BriefDraft.model_validate({**BRIEF, "product_name": SECRET})
     campaign = platform.campaigns.create(scope, name=SECRET, workflow="ad-pack", brief=brief)
-    platform.campaigns.generate(scope, campaign.id, revision=1)
+    platform.sources.add(scope, campaign.id, SourceDraft(title=SECRET, text=f"{SECRET} leaks."))
+    (given,) = platform.sources.view(scope, campaign.id).lines
+    platform.campaigns.generate(scope, campaign.id, revision=2)
     assert platform.runs.wait(30)
     text = platform.campaigns.view(scope, campaign.id).content[0]
     price = FactDraft(label=SECRET, kind=FactKind.PRICE, value="29 EUR")
@@ -262,6 +265,7 @@ def _fill(platform: Platform, scope: Scope) -> dict[str, str]:
         "campaign_id": campaign.id,
         "content_id": text.item.id,
         "fact_id": fact.id,
+        "source_id": given.source.id,
         "accepted_id": accepted.review.accepted[0].id,
         "import_id": imported.id,
         "metric": "clicks",

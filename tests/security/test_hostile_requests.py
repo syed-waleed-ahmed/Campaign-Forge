@@ -272,7 +272,8 @@ def test_a_name_is_only_text_wherever_it_appears(
         },
     )
     url = f"/campaigns/{campaign['id']}"
-    _made(_send(client, "POST", f"{url}/generate", {"revision": 1}))
+    given = _made(_send(client, "POST", f"{url}/sources", {"title": name, "text": name}))
+    _made(_send(client, "POST", f"{url}/generate", {"revision": given["campaign_revision"]}))
     assert platform.runs.wait(30)
     _made(_send(client, "POST", f"{url}/brand-check"))
     assert platform.runs.wait(30)
@@ -371,6 +372,8 @@ BODIES: dict[str, dict[str, Any]] = {
     "ReplaceRequest": {"revision": 1, "content_id": "itm-1", "base_version": 1},
     "RestoreRequest": {"base_version": 1},
     "RunRequest": {"brief": BRIEF},
+    "SourceCreate": {"title": "Survey", "text": "Cold water."},
+    "SourceUpdate": {"revision": 1, "title": "Survey", "text": "Warm water."},
     "SourceImport": {"first_day": "2026-01-01", "last_day": "2026-01-31", "fingerprint": "x"},
     "SourceQuestion": {"first_day": "2026-01-01", "last_day": "2026-01-31"},
     "StatusRequest": {"status": "active", "revision": 1},
@@ -400,6 +403,7 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
     assert platform.runs.wait(30)
     offers = _made(_send(client, "GET", f"{url}/content/{text}/refine"))["offers"]
     fact = _made(_send(client, "POST", f"{url}/facts", BODIES["FactCreate"]))
+    given = _made(_send(client, "POST", f"{url}/sources", BODIES["SourceCreate"]))
     file = {"content": FILE, "headers": {"Content-Type": "text/csv"}}
     _made(client.post(f"{V2}{url}/results/imports", params={"name": "a.csv"}, **file))
     google, days = f"{url}/results/sources/ga4", BODIES["SourceQuestion"]
@@ -421,6 +425,7 @@ def _filled(client: TestClient, platform: Platform) -> dict[str, str]:
         "step_id": view["run"]["steps"][0]["id"],
         "options_id": offers[0]["id"],
         "fact_id": str(fact.get("id") or fact["facts"][0]["id"]),
+        "source_id": given["sources"][0]["id"],
         "import_id": results["imports"][0]["id"],
         "number": "1",
         "metric": "clicks",
@@ -493,13 +498,13 @@ def test_no_address_answers_for_the_id_of_someone_else(
     assert refused > 100
     assert _rows(platform, KEY) == before
     # The same ids in a body.
+    path = f"/campaigns/{mine['campaign_id']}"
+    revision = _made(_send(client, "GET", path))["revision"]
     for part in (
         {"brand_id": theirs["brand_id"] + "x"},
         {"audience": {"id": theirs["audience_id"], "revision": 1}},
     ):
         values = {"name": "Mine", "workflow": "email-sequence", "brief": BRIEF, **part}
         assert _send(client, "POST", "/campaigns", values).status_code == 400
-        change = {"revision": 1, **part}
-        assert (
-            _send(client, "PATCH", f"/campaigns/{mine['campaign_id']}", change).status_code == 400
-        )
+        change = {"revision": revision, **part}
+        assert _send(client, "PATCH", path, change).status_code == 400
