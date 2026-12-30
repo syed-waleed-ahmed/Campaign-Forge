@@ -68,7 +68,14 @@ class RefusedError(ServiceError):
 
 
 class InDoubtError(ServiceError):
-    """The request left, and no answer says what became of it."""
+    """The request left, and no answer says what became of it.
+
+    Attributes:
+        unreadable: There was an answer, and this version cannot read it. The next one would be
+            the same.
+    """
+
+    unreadable = False
 
 
 @dataclass(frozen=True)
@@ -230,7 +237,9 @@ class Service:
         )
 
     def unreadable(self) -> InDoubtError:
-        return InDoubtError(f"{self.name} gave an answer that this version cannot read.")
+        error = InDoubtError(f"{self.name} gave an answer that this version cannot read.")
+        error.unreadable = True
+        return error
 
     def says(self, data: Any) -> str:
         """The message in an answer, in one line and without the key. Empty if it has none.
