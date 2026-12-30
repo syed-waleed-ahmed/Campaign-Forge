@@ -103,6 +103,12 @@ npm run e2e             # the whole path in a browser, on the real server with t
 it, `npm run dev` reloads on every change and sends API calls to a server on port 8000. After a
 change of the API, run `python scripts/export_openapi.py` and `npm run api`.
 
+Its look is plain CSS ([ADR-069](docs/DECISIONS.md)). The colours, sizes and shared parts, such as
+`.panel` for a sheet and `.open` for the link of a row, are in `web/src/styles.css`; a page adds
+only what is its own. Icons come from `lucide-react`, and an icon without a word beside it needs a
+hidden one. Look at a change at 360 and 1280 px, in light and in dark: the browser tests measure
+contrast and width, but not whether it reads well.
+
 **The preview** is the campaign app without a server, for a static host. In `web/preview/`, a
 recorded campaign answers in the place of the API ([ADR-068](docs/DECISIONS.md)):
 

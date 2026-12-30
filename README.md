@@ -72,8 +72,9 @@ Campaign Forge is a web app that runs on your computer or your server. The same 
 | **Texts** | A form for every text with the limits of its platform. Every version is kept, with a word-by-word comparison and restore. Ask for a change of one text, or of one email or headline in it, or pick from several options. |
 | **Checks before you publish** | A fact sheet that finds prices, dates, figures and words such as "leak-proof" that nobody gave. Rules of the brand one by one, phrases that need proof, texts that repeat each other, and a launch check with what is still open. |
 | **Assistant** | Answers questions about the campaign from its own data, and proposes changes. It changes nothing until you press Apply. |
-| **Results** | The posts and emails on a calendar, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
+| **Results** | The posts and emails by week or as a list, tagged links, and the reports that you import as CSV, compared with your targets. What you keep of the texts, for each agent and prompt. |
 | **Handing over** | CSV for ads and posts, HTML emails, iCalendar, Markdown, HTML and JSON, and a signed webhook for approved texts. Nothing is sent or posted on its own. `backup` and `restore` keep everything in one file. |
+| **Screens** | The campaign app works from a phone to a wide screen, in light or dark, and with the keyboard alone. It aims at WCAG 2.2 AA ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)). |
 | **Agents** | Agents for research, strategy, content, SEO, creative work, analytics, quality and synthesis, plus the four of the classic pipeline ([`docs/AGENT_CATALOG.md`](docs/AGENT_CATALOG.md)) |
 | **Workflows** | Built-in templates, from a full campaign to a landing page, an SEO content pack or a performance review. Custom workflows are JSON DAGs, validated before they run. |
 | **Engine** | Parallel DAG execution, declarative conditions, bounded critic review and revision, human approval gates, budgets (calls, tokens, time), checkpoints, pause and resume on rate limits and quotas, cancellation |
@@ -351,7 +352,7 @@ sequenceDiagram
 | Model provider | Groq's free tier by default (`qwen/qwen3.8-27b`, and `openai/gpt-oss-120b` for long answers), or Gemini's (`gemini-3.5-flash-lite`) | No card. Groq is fast and has no regional restriction that was found (ADR-019); Gemini allows more requests a day (ADR-046) |
 | Research | Wikipedia API (Tavily optional), `httpx` | Free, citable evidence |
 | Persistence | SQLite with FTS5; JSON run checkpoints | No server to run; Postgres deferred (ADR-031) |
-| Campaign app | React, TypeScript, Vite (`web/`), served by FastAPI | An editor with versions needs state in the browser (ADR-044) |
+| Campaign app | React, TypeScript, Vite and plain CSS (`web/`), served by FastAPI | An editor with versions needs state in the browser (ADR-044) |
 | Public demo | Streamlit (`[ui]` extra) | Free public hosting on Streamlit Community Cloud |
 | API | FastAPI and Uvicorn (`[api]` extra), Docker | Typed endpoints and a published OpenAPI schema |
 | CLI output | `rich` | Readable progress, tables and Markdown in the terminal |
@@ -434,7 +435,7 @@ Then, in the browser:
 5. **Read the launch check.** It lists what is still open before the campaign goes live.
 6. **Hand it over.** Download the texts for your ad, mail and calendar tools, or send the approved ones to a webhook. Later, import the results and compare them with your targets.
 
-The **assistant** answers questions about the campaign on the way, and proposes changes that you apply. **Strategy** shows what the research found and on what basis, and **History** what was changed, approved and generated. Outside a campaign, **Runs** lists every run, also those of the command line and the API: what each step did, took and used, and the results that wait for your approval. **Settings** shows the provider, the models, the limits and who is signed in.
+The **assistant** answers questions about the campaign on the way, and proposes changes that you apply. **Strategy** shows what the research found and on what basis, **Calendar** the day of each post and email, and **History** what was changed, approved and generated. At the side, **Runs** lists every run, also those of the command line and the API: what each step did, took and used, and the results that wait for your approval. **Settings** shows the provider, the models, the limits and who is signed in. At the foot of the navigation you choose light or dark.
 
 More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
 
