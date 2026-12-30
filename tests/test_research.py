@@ -61,6 +61,8 @@ from campaign_forge.tools import (
 from campaign_forge.tools.base import EvidenceStore
 from campaign_forge.tools.fetch import SafeFetcher
 
+from .agent_helpers import sources_of
+
 BRIEF = CampaignBrief(
     product_name="EcoSip Bottle",
     product_description="Insulated bottle. Main rival: BrightFlask.",
@@ -324,6 +326,30 @@ def test_user_sources_alone_enable_evidence_mode() -> None:
     assert [e.source for e in output.artifact.evidence] == ["user:notes.md"]
 
 
+def test_every_source_of_the_user_is_read_before_the_web() -> None:
+    """Ten sources and a search: none is left out, and the long ones share what there is."""
+    documents = [(f"S{n}", f"Source {n}. " + "word " * (900 if n < 2 else 1)) for n in range(10)]
+    ctx, fake = _ctx(tools=ToolBox([OfflineSearch()]))
+    inputs = {"brief": _brief_artifact(), "sources": sources_of(*documents)}
+    output = AudienceResearchAgent().run(inputs, ctx)
+    prompt = fake.requests[1].messages[1].content
+    assert all(f"(user source) {name} - user:{name}" in prompt for name, _ in documents)
+    assert prompt.count("] (web) ") == len(OfflineSearch().search("bottle"))
+    assert prompt.index("(user source) S9") < prompt.index("] (web) ")
+    cut = [note for note in output.notes if note.startswith("read the first")]
+    assert [note.rpartition(" ")[2] for note in cut] == ["'S0'", "'S1'"]
+    assert "[cut here: the first" in prompt
+    assert prompt.count("word ") * len("word ") < 6000
+
+
+def test_a_line_break_in_a_source_stays() -> None:
+    """In a table or an interview, the lines say which words belong together."""
+    ctx, fake = _ctx()
+    sources = sources_of(("notes", "Anna: It leaks.\n\nBen: Mine too."))
+    AudienceResearchAgent().run({"brief": _brief_artifact(), "sources": sources}, ctx)
+    assert "Anna: It leaks.\n\nBen: Mine too." in fake.requests[0].messages[1].content
+
+
 def test_competitors_must_be_named_in_reference_material() -> None:
     calls = {"n": 0}
 
@@ -406,6 +432,22 @@ def test_fact_checker_maps_verdicts_by_index() -> None:
         )
     )
     assert any(r.name == "claims_supported" and not r.passed and not r.critical for r in advisory)
+
+
+def test_the_fact_checker_reads_the_part_that_the_claim_is_about() -> None:
+    """A claim can come from the end of a long source."""
+    text = f"{'Nothing of interest here. ' * 200}Every bottle survived the dishwasher."
+    ev = Evidence.create(source="user:Report", excerpt=text)
+    claim = Claim(
+        statement="Bottles survived the dishwasher.",
+        basis=Basis.USER_PROVIDED,
+        evidence_ids=(ev.id,),
+    )
+    ctx, fake = _ctx(json.dumps({"verdicts": [{"index": 0, "verdict": "supported"}]}))
+    output = FactCheckerAgent().run({"market": _research_with_claims(claim, evidence=(ev,))}, ctx)
+    asked = fake.requests[0].messages[1].content
+    assert "Every bottle survived the dishwasher." in asked and len(asked) < 2500
+    assert output.artifact.as_model(FactCheck).supported == 1
 
 
 def test_fabricated_citations_are_critical_check_failures() -> None:

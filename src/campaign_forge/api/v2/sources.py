@@ -39,7 +39,7 @@ class SourceUpdate(SourceCreate):
     revision: int = Field(ge=1, description="The revision you read. An older one gets 409.")
 
 
-class SourceInfo(BaseModel):
+class CampaignSourceInfo(BaseModel):
     id: str
     title: str
     text: str
@@ -58,7 +58,7 @@ class SourcesInfo(BaseModel):
     campaign_revision: int = Field(
         description="A change of a source is a change of the campaign: it raises this number."
     )
-    sources: list[SourceInfo]
+    sources: list[CampaignSourceInfo]
     max_sources: int
     read_by: list[str] = Field(description="The steps of this campaign type that read them.")
     read_limit: int = Field(
@@ -71,7 +71,7 @@ def _info(view: SourcesView) -> SourcesInfo:
     return SourcesInfo(
         campaign_revision=view.campaign.revision,
         sources=[
-            SourceInfo(
+            CampaignSourceInfo(
                 id=line.source.id,
                 title=line.source.title,
                 text=line.source.text,

@@ -44,7 +44,7 @@ class AttentionInfo(BaseModel):
     campaign_id: str
     name: str
     reason: AttentionReason = Field(
-        description="`outdated`: texts were written with an older brief or brand."
+        description="`outdated`: texts were written with an older brief, brand or source."
     )
     detail: str | None = Field(description="What the run says about it.")
     outdated: int = Field(description="How many texts were written with older settings.")

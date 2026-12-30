@@ -85,12 +85,12 @@ def evidence_block(found: Gathered) -> str:
     lines = []
     for item in found.evidence:
         if item.id in found.user_texts:
-            origin = "user source"
-            excerpt = _ENTRY_ID_RE.sub(r"(\1)", found.user_texts[item.id])
+            entry = f"{item.title} - {item.source}\n{found.user_texts[item.id]}"
+            entry = _ENTRY_ID_RE.sub(r"(\1)", entry)
+            lines.append(f"[{item.id}] (user source) {entry}")
         else:
-            origin = "web"
             excerpt = " ".join(item.excerpt.split())[:EXCERPT_CHARS]
-        lines.append(f"[{item.id}] ({origin}) {item.title} - {item.source}\n{excerpt}")
+            lines.append(f"[{item.id}] (web) {item.title} - {item.source}\n{excerpt}")
     return frame_untrusted("\n\n".join(lines), label="research evidence")
 
 

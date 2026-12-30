@@ -98,6 +98,7 @@ class FactCheckerAgent:
         rubric=("accuracy",),
         max_tokens=900,
         model_class=ModelClass.SMALL,
+        prompt_version="2",
     )
 
     def run(self, inputs: Mapping[str, Artifact], ctx: RunContext) -> AgentOutput:

@@ -32,11 +32,11 @@ from campaign_forge.orchestration import (
     fingerprint,
     get_template,
 )
-from campaign_forge.orchestration.reuse import SAME_WORK_AS, reuse_key
+from campaign_forge.orchestration.reuse import SAME_WITHOUT_SOURCES, SAME_WORK_AS, reuse_key
 from campaign_forge.providers import BUILTIN_PROFILES, FakeProvider, ModelClass, ProviderRouter
 from campaign_forge.tools import ToolBox
 
-from .agent_helpers import artifact, offline_answer, run_context
+from .agent_helpers import artifact, offline_answer, run_context, sources_of
 from .orchestration_helpers import (
     INPUT_KIND,
     TEXT_KIND,
@@ -269,9 +269,27 @@ def test_a_run_saved_with_the_old_fingerprint_repeats_nothing() -> None:
 def test_the_list_of_same_work_is_about_the_prompts_of_today() -> None:
     """Its reason is gone when a prompt changes again: then remove the entry."""
     registry = default_registry()
-    assert {(name, registry.spec(name).prompt_version) for name, _ in SAME_WORK_AS} == set(
-        SAME_WORK_AS
-    )
+
+    def today(name: str) -> str:
+        """The version that a run without sources gets. An old run of a campaign had none."""
+        version = registry.spec(name).prompt_version
+        return SAME_WITHOUT_SOURCES.get((name, version), version)
+
+    assert {(name, today(name)) for name, _ in SAME_WORK_AS} == set(SAME_WORK_AS)
+
+
+def test_a_prompt_that_changed_only_for_sources_holds_without_one() -> None:
+    """An entry is about the prompt of today: remove it when the prompt changes again."""
+    registry = default_registry()
+    given = {"brief": artifact(BRIEF_KIND, CAMPAIGN)}
+    with_source = {**given, "sources": sources_of(("notes", "Cold water."))}
+    for (name, version), before in SAME_WITHOUT_SOURCES.items():
+        spec = registry.spec(name)
+        assert spec.prompt_version == version, name
+        older = spec.model_copy(update={"prompt_version": before})
+        work = step("work", name)
+        assert fingerprint(work, spec, given) == fingerprint(work, older, given), name
+        assert fingerprint(work, spec, with_source) != fingerprint(work, older, with_source), name
 
 
 def test_an_old_run_does_repeat_what_changed() -> None:

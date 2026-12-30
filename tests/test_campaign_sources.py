@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from campaign_forge.backup import create_backup, restore_backup
 from campaign_forge.domain import Basis
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import changed_settings
@@ -25,6 +24,7 @@ from campaign_forge.exceptions import (
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import Platform
+from campaign_forge.services.backup import create_backup, restore_backup
 from campaign_forge.services.campaigns import CampaignView
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, SourceStore
 
@@ -92,7 +92,7 @@ def test_sources_are_added_changed_and_removed(platform: Platform) -> None:
 
     sources.remove(ME, campaign_id, first.id, revision=1)
     assert _drafts(platform, campaign_id) == [changed]
-    log = platform.launch.activity(ME, campaign_id, limit=10)
+    log, _ = platform.reviews.activity(ME, campaign_id, limit=10)
     assert [(entry.kind, entry.note) for entry in log if entry.kind.value.startswith("source")] == [
         (ActivityKind.SOURCE_REMOVED, INTERVIEW.title),
         (ActivityKind.SOURCE_CHANGED, NOTES.title),
@@ -383,6 +383,10 @@ def test_a_finding_shows_which_source_it_is_from(platform: Platform) -> None:
         'begins: "I carry two bottles, because the old one leaks in my bag."'
     )
     assert strategy.source is not None and strategy.source.simulated
+    assert strategy.source.outdated_by == ()
+    platform.sources.add(ME, campaign_id, NOTES)
+    after = platform.strategy.read(ME, campaign_id).source
+    assert after is not None and after.outdated_by == ("sources",)
 
 
 # --------------------------------------------------------------------------- #

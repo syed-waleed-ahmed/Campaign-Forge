@@ -27,6 +27,7 @@ from campaign_forge.domain.assistant import (
 )
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft, CampaignDates, VersionOrigin
+from campaign_forge.domain.campaign_sources import SourceDraft
 from campaign_forge.domain.facts import Fact, FactDraft, FactKind
 from campaign_forge.domain.performance import Metric
 from campaign_forge.domain.refine import ProposalState
@@ -920,6 +921,19 @@ def test_a_text_is_called_approved_only_in_the_version_that_a_person_approved(
     assert "- email: Email sequence, version 2, refined, not approved\n" in _prompt(provider)
 
 
+def test_the_assistant_knows_that_the_sources_changed(platform: Platform) -> None:
+    view = _generated(platform)
+    interview = SourceDraft(title="Interview", text="The old one leaks.")
+    platform.sources.add(ME, view.campaign.id, interview)
+    provider = _script(platform)
+    _ask(platform, view, "How far are the emails?")
+    assert "not approved, written from older sources\n" in _prompt(provider)
+    calm = BRIEF.model_copy(update={"tone": "calm"})
+    platform.campaigns.update(ME, view.campaign.id, revision=2, brief=calm)
+    _ask(platform, view, "How far are the emails?")
+    assert "not approved, written from an older brief and older sources\n" in _prompt(provider)
+
+
 def test_the_assistant_knows_the_brand_and_what_a_text_is_behind(platform: Platform) -> None:
     brand = platform.brands.create(ME, BrandProfile(name="Eco\nTexts:", voice="Calm")).brand
     view = _generated(platform)
@@ -1315,20 +1329,25 @@ def test_forgetting_a_tenant_deletes_its_conversations(platform: Platform) -> No
 def test_a_database_from_before_the_assistant_is_upgraded(tmp_path: Path) -> None:
     before = tuple(migration for migration in MIGRATIONS if migration.number < 6)
     path = tmp_path / "memory.db"
-    with closing(Database(path, migrations=before)) as database:
-        old = CampaignStore(database).create(
-            ME, name="Old one", workflow="email-sequence", brief=BRIEF
+    # In plain SQL: the store of today knows columns that this database does not have.
+    with closing(Database(path, migrations=before)) as database, database.write() as conn:
+        conn.execute(
+            "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+            "skip_steps_json, revision, created_at, updated_at) VALUES "
+            "('cmp-old', 'local', 'local', 'Old one', 'email-sequence', 'draft', ?, '[]', 1, "
+            "'2026-07-01T10:00:00.000000+00:00', '2026-07-01T10:00:00.000000+00:00')",
+            (BRIEF.model_dump_json(),),
         )
-        with database.write() as conn:
-            conn.execute(
-                "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
-                "status, settled, started_at) "
-                "VALUES ('run-old', 'local', 'local', ?, ?, 'completed', 1, ?)",
-                (old.id, BRIEF.digest(), old.created_at.isoformat()),
-            )
+        conn.execute(
+            "INSERT INTO campaign_runs (run_id, org_id, user_id, campaign_id, brief_digest, "
+            "status, settled, started_at) VALUES ('run-old', 'local', 'local', 'cmp-old', ?, "
+            "'completed', 1, '2026-07-01T10:00:00.000000+00:00')",
+            (BRIEF.digest(),),
+        )
     platform = _platform(tmp_path)
     try:
-        assert platform.campaigns.view(ME, old.id).campaign == old
+        old = platform.campaigns.view(ME, "cmp-old").campaign
+        assert (old.name, old.brief, old.revision) == ("Old one", BRIEF, 1)
         store = CampaignStore(platform._database)
         # A run from before is one that wrote the texts.
         assert [run.run_id for run in store.runs(ME, old.id, one_text=False)] == ["run-old"]

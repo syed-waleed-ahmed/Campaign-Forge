@@ -8,6 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ...domain.campaign import Setting
 from ...domain.scope import Scope
 from ...exports import markdown_to_html
 from ...services import Platform
@@ -32,9 +33,8 @@ class StrategyRun(BaseModel):
     id: str
     started_at: datetime
     simulated: bool
-    outdated: bool = Field(
-        description="The brief has changed since, in a field that the findings depend on."
-    )
+    outdated: bool = Field(description="Something has changed that the findings depend on.")
+    outdated_by: list[Setting] = Field(description="What has changed.")
     newest: bool = Field(description="False: a later run has no findings, or not yet.")
 
 
@@ -44,6 +44,7 @@ class StrategyPlan(BaseModel):
     id: str
     version: int
     outdated: bool
+    outdated_by: list[Setting]
     updated_at: datetime
     html: str
 
@@ -79,7 +80,8 @@ def _strategy(found: Strategy) -> StrategyInfo:
             id=source.run_id,
             started_at=source.started_at,
             simulated=source.simulated,
-            outdated=source.outdated,
+            outdated=bool(source.outdated_by),
+            outdated_by=list(source.outdated_by),
             newest=source.newest,
         ),
         parts=[_part(part) for part in found.parts],
@@ -90,6 +92,7 @@ def _strategy(found: Strategy) -> StrategyInfo:
             id=plan.item.id,
             version=plan.version.number,
             outdated=plan.outdated,
+            outdated_by=list(plan.outdated_by),
             updated_at=plan.version.created_at,
             html=markdown_to_html(readable(plan.version.artifact)),
         ),
