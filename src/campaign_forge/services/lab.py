@@ -195,7 +195,8 @@ def load_dataset(source: str | Path) -> tuple[str, list[LabCase]]:
     return name, cases
 
 
-def _inputs(definition: WorkflowDefinition, case: LabCase) -> dict[str, BaseModel]:
+def case_inputs(definition: WorkflowDefinition, case: LabCase) -> dict[str, BaseModel]:
+    """What a run of ``definition`` on this case starts from."""
     inputs: dict[str, BaseModel] = {"brief": case.brief}
     accepts = set(definition.inputs) | set(definition.optional_inputs)
     documents = list(case.sources)
@@ -232,7 +233,8 @@ def _revision_checks(revision: Revision, record: RunRecord) -> list[CheckView]:
     ]
 
 
-def _score(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseResult:
+def score_run(case: LabCase, record: RunRecord, ok: bool, duration: float) -> CaseResult:
+    """The checks, the scores and the cost of a run that is over."""
     checks = [
         CheckView(
             name="completed",
@@ -314,9 +316,9 @@ def run_case(
             extra = revision_inputs(case.revision, engine.registry)
         if definition is None:
             raise ConfigurationError("this case needs a workflow")
-        result = engine.start(definition, {**_inputs(definition, case), **extra})
+        result = engine.start(definition, {**case_inputs(definition, case), **extra})
         result = engine.run_until_settled(result, max_resumes=max_resumes)
-        scored = _score(case, result.record, result.ok, clock() - start)
+        scored = score_run(case, result.record, result.ok, clock() - start)
         # The simulated answers are always the same, so they cannot follow an instruction.
         if case.revision is not None and not engine.router.simulated:
             checks = [*scored.checks, *_revision_checks(case.revision, result.record)]
@@ -336,7 +338,8 @@ def run_case(
         )
 
 
-def _models(engine: WorkflowEngine) -> dict[str, str]:
+def class_models(engine: WorkflowEngine) -> dict[str, str]:
+    """The model that answers for each model class by default."""
     models = {}
     for model_class in ModelClass:
         try:
@@ -398,7 +401,7 @@ def run_benchmark(
         dataset=dataset,
         mode="simulated" if engine.router.simulated else "live",
         provider=provider,
-        models=_models(engine),
+        models=class_models(engine),
         version=version,
         started_at=started,
         finished_at=datetime.now(timezone.utc),

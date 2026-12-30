@@ -19,6 +19,14 @@ The dataset `revision` needs no workflow: `campaign-forge bench --dataset revisi
 
 Commit the JSON report in [`docs/benchmarks/`](benchmarks/) together with the entry.
 
+**To get a range instead of one number**, run `python evals/repeat_campaigns.py --provider gemini --live` again until it says that every campaign is there. It writes three briefs three times each, goes on over several days within a free quota, counts failed campaigns, and reports the median and the range of the scores, checks, calls, tokens and time ([how it works](../evals/README.md#repeating-whole-campaigns)). An entry from it names the number of campaigns and the commit.
+
+Before a series:
+
+- The research steps also ask Wikipedia, as they do in the app. `--max-calls` counts only the requests to the model.
+- The state of a series is in `outputs/benchmarks` of the checkout, which is not in git. A series that runs in a git worktree needs `--folder` with a place that stays, or its results go with the worktree.
+- The script takes 8:00 UTC for the beginning of Gemini's day all year. That is midnight in California in winter. In summer the day of Google begins at 7:00 UTC, so requests between 7:00 and 8:00 UTC count for the new day there and for the old one in the script, and its count of the new day is too low by them. Do not start a series in that hour in summer.
+
 ## Provider and tier
 
 Every run used a free tier, with no billing attached.

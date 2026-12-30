@@ -75,6 +75,7 @@ from .run_views import RunViews
 from .runs import RunService
 from .sessions import SessionService
 from .strategy import StrategyService
+from .type_advice import TypeAdvisor
 from .webhooks import ApprovedText, WebhookService
 
 
@@ -161,6 +162,7 @@ class Platform:
         store = self._campaign_store = CampaignStore(self._database)
         self.reviews = ReviewService(self._database)
         self.campaigns = CampaignService(store, self.runs, self.reviews)
+        self.type_advice = TypeAdvisor(self.campaigns, self.runs)
         self.facts = FactService(self.campaigns, self.reviews)
         self._deliveries = DeliveryStore(self._database)
         self.webhooks = WebhookService(self._deliveries, settings, self._approved_text)

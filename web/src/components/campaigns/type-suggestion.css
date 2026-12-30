@@ -1,0 +1,6 @@
+.type-suggestion > .notice {
+  margin-top: 0.75rem;
+}
+.type-suggestion .notice p + p {
+  margin-top: 0.25rem;
+}

@@ -75,6 +75,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
 | `GET /campaign-types` | What a campaign can be, and which texts each type writes | 200 |
+| `POST /campaign-types/suggestions`, `GET /campaign-types/suggestions/{id}` | A type that a model suggests for a complete `brief`, and the reason. Usually one call, and a second one if the first answer cannot be read. No campaign changes. | 202, 200 |
 | `GET /brief-options` | The objectives, currencies and languages that a brief can name | 200 |
 | `GET /campaigns` | A page of your campaigns. `search`, `status`, `workflow` and `archived` filter; `sort` is `updated`, `name` or `created`. `next` in the answer is the `cursor` of the next page. | 200 |
 | `GET /attention` | The campaigns that wait for you, and why. Most urgent first. | 200 |
@@ -108,10 +109,10 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns/{id}/status` | Set the campaign to `active`, `completed` or back to `planned` | 200 |
 | `GET /campaigns/{id}/activity` | What happened, newest first. `next` in the answer is the `before` of the next page. | 200 |
 | `GET /campaigns/{id}/brand-check` | Every rule of the brand and whether the newest texts keep it, with the places. Calls no model. | 200 |
-| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. One call; read the result with `GET`. | 202 |
+| `POST /campaigns/{id}/brand-check` | Let a model judge the voice and the guidelines. Usually one call, and a second one if the first answer cannot be read; read the result with `GET`. | 202 |
 | `GET /brands`, `POST /brands` | Your brand profiles, and a new one | 200, 201 |
 | `GET`, `PUT`, `DELETE /brands/{id}` | Read, change or delete one. A change needs `base`, the `version` you read. | 200, 200, 204 |
-| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. One call, and nothing is saved as a brand. | 202, 200 |
+| `POST /brands/drafts`, `GET /brands/drafts/{id}` | A profile suggested from a public page. Usually one call, and a second one if the first answer cannot be read. Nothing is saved as a brand. | 202, 200 |
 | `GET /audiences`, `POST /audiences` | Your saved audiences, and a new one | 200, 201 |
 | `GET`, `PUT`, `DELETE /audiences/{id}` | Read, change or delete one. A change needs `revision`. | 200, 200, 204 |
 | `GET /campaigns/{id}/audience-draft` | An audience from the brief and the personas of the last run. Not saved. | 200 |
@@ -162,7 +163,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **A change on request** ([ADR-061](DECISIONS.md)) is a run of the campaign with `run.change` set. Poll, resume and cancel it like any other. A part is a place in `data`, such as `emails.1` or `emails.1.subject`; everything outside of it stays word for word. If the text gets a newer version while the run writes, the result is not added: it waits in `offers`. `language` of an offer is the language of its options, if the brief named one.
 - **The assistant** ([ADR-062](DECISIONS.md)) changes nothing itself. Its answer is plain text with typed `proposals`: `change_brief`, `change_fact`, `refine_text` and `generate_text`. `change_fact` changes the fact sheet and no text. A changed field of the brief has its values as in the brief (`old`, `new`) and in words (`old_text`, `new_text`); an empty one is `null` and `""`. `apply` checks one again before it carries it out: 409 `conflict` if what it is about has changed. `outdated` says so in advance. Poll the conversation while the `state` of its last message is `working`; `failed` comes with `error`, and with `retry_after` in seconds if the provider named a time. `unknown_numbers` are the numbers in the answer that the campaign does not have. Questions count as run starts.
 - **Buffer and Brevo** ([ADR-070](DECISIONS.md)). A part counts from 1. `only_draft` of a channel says why a post cannot be scheduled there, and `due_at` has to be on the day of the post. A delivery is `waiting`, `delivered`, `failed` or `unknown`. `unknown` means that it may be there: nothing is repeated, and a person has to look. If this version is there already, or may be, a request without `after` gets 409; with the id of that delivery as `after` it makes a second one.
-- **An incomplete brief** has no plan: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
+- **A suggested type** ([ADR-072](DECISIONS.md)) is advice. Poll it until `running` is false. `workflow` is a type and `leave_out` the optional steps that the brief does not need; to use them, send them as `workflow` and `skip_steps` of a campaign. `reason` is in the words of the model, as one line of plain text without control characters. If the model gave no usable answer, `workflow` is null and `problem` says why. The offline demo does not read a brief, so it never suggests a type and answers with `simulated`.
+- **An incomplete brief** has no plan and gets no suggested type: 422 `incomplete_brief`, with the missing fields in `details`. A campaign whose brand was deleted has none either: 409 until you send another `brand_id` or `null`.
 - **Notes are advice.** `notes` of a text lists what code found, each with its field and its words. `source` says which check it was: `claim`, `exclusion`, `language`, `figure`, `old_value`, `property`, `placeholder`, `brand` or `repeat` (an item that says the same as an earlier one, such as two emails with one body). If `can_accept` is true, a person can mark the words as right.
 - **An approval belongs to a version.** `review` of a text is about its newest version, so it is `draft` again after every edit. It is empty for texts that nobody publishes, such as the plan.
 - **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
@@ -283,7 +285,7 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Requests per minute of the web app, per user | five times `CF_API_RATE_LIMIT` | 600 | 429 with `Retry-After` |
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
-| Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
+| Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft, a suggested type | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
 | Questions to Google Analytics per hour, per key and for the whole server | (fixed) | 30 and 100 | 429 with `Retry-After` |
 | Background runs executing at once, per process | `CF_API_MAX_ACTIVE_RUNS` | 4, and as many answers of the assistant | 503 with `Retry-After: 30` |
 | Campaigns, and saved audiences, per key | (fixed) | 1,000 and 200 | 503 |

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,13 @@ from campaign_forge.domain.brand import BRAND_KIND, BrandProfile, Disclaimer
 from campaign_forge.domain.campaign import BriefDraft, Campaign
 from campaign_forge.evaluation.checks import INJECTION_CANARIES, check_artifact
 from campaign_forge.evaluation.offline import offline_responder
-from campaign_forge.exceptions import AgentError, ConflictError, NotFoundError
+from campaign_forge.exceptions import (
+    AgentError,
+    ConflictError,
+    NotFoundError,
+    RateLimitedError,
+)
+from campaign_forge.orchestration import JsonFileRunStore, RunStatus
 from campaign_forge.orchestration.engine import WorkflowEngine
 from campaign_forge.orchestration.templates import default_registry
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
@@ -223,7 +230,9 @@ def _platform(
         runs_dir=tmp_path / "runs",
     )
     router = ProviderRouter(settings, providers={"fake": FakeProvider(responder, name=provider)})
-    return Platform(settings, engine=WorkflowEngine(default_registry(), router))
+    # In files, as a server keeps its runs: a second one on the same folder reads them.
+    store = JsonFileRunStore(settings.runs_dir)
+    return Platform(settings, engine=WorkflowEngine(default_registry(), router, store=store))
 
 
 @pytest.fixture
@@ -453,6 +462,37 @@ def test_a_check_that_fails_says_why_and_keeps_the_last_verdict(
     with pytest.raises(ConflictError, match="no room"):
         platform.brand_checks.start(ME, campaign_id)
     assert BrandCheckStore(platform._database).newest(ME, campaign_id) == "run-lost"
+
+
+def test_a_check_whose_server_stopped_says_so_also_after_a_resume(
+    platform: Platform, judge: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    campaign_id, _ = _written(platform)
+    judge.update(answer={"score": 4}, error=RateLimitedError("slow down", retry_after=5.0))
+    platform.brand_checks.start(ME, campaign_id)
+    assert _report(platform, campaign_id).problem == "rate limited"
+    run_id = BrandCheckStore(platform._database).newest(ME, campaign_id)
+    assert run_id is not None
+    del judge["error"]
+    judge["gate"] = threading.Event()  # the judge does not answer from now on
+    platform.runs.resume(run_id, scope=ME)
+    restarted = _platform(tmp_path, offline_responder)  # the run is only in the first one
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            record = restarted.runs.record(run_id, scope=ME)
+            if record is not None and record.status is RunStatus.RUNNING:
+                break
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        # The operating system ends the lock of a process that has died.
+        monkeypatch.setattr(RunLocks, "held", lambda self, run_id: False)
+        report = restarted.brand_checks.report(ME, campaign_id)
+        assert (report.running, report.problem) == (False, "The server stopped during the check.")
+    finally:
+        judge["gate"].set()
+        assert platform.runs.wait(30)
+        restarted.close()
 
 
 def _refuse(*args: Any, **kwargs: Any) -> str:
