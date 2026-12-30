@@ -27,6 +27,7 @@ from .common import (
     agent_output,
     make_spec,
 )
+from .evidence import no_entry_ids
 
 #: Score ceiling when a deterministic critical check fails.
 CRITICAL_FAILURE_CAP = 0.4
@@ -125,7 +126,7 @@ class FactCheckerAgent:
         for index, (statement, ids) in enumerate(claims):
             cited = (
                 "\n".join(
-                    f"[{eid}] {_passage(evidence[eid].excerpt, statement)}"
+                    f"[{eid}] {no_entry_ids(_passage(evidence[eid].excerpt, statement))}"
                     for eid in ids
                     if eid in evidence
                 )

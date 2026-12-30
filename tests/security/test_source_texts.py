@@ -8,11 +8,14 @@ from pathlib import Path
 
 import pytest
 
+from campaign_forge.agents.schemas import BRIEF_KIND
 from campaign_forge.config import Settings
-from campaign_forge.domain import Scope
+from campaign_forge.domain import Artifact, ProducedBy, Scope
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.campaign_sources import SourceDraft
+from campaign_forge.domain.sources import SOURCES_KIND, SourceBundle, SourceDocument
 from campaign_forge.evaluation.offline import offline_responder
+from campaign_forge.models import CampaignBrief
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.providers import FakeProvider
 from campaign_forge.security.untrusted import UNTRUSTED_DATA_POLICY, strip_invisible
@@ -95,6 +98,43 @@ def test_an_order_in_a_source_reaches_a_model_only_as_data(
         if "evil.example" in user:
             reached.add(agent)
     assert readers <= reached
+
+
+def test_an_id_in_a_source_is_broken_up_where_the_fact_checker_quotes_it(
+    platform: Platform,
+) -> None:
+    """``competitor-report`` is no campaign type: it reads the sources of the command line and
+    of ``/api/v1``. Its fact checker quotes a source beside the claim that cites it, and an
+    id that somebody wrote into the source must not begin an entry there either."""
+    model = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", model)
+    brief = CampaignBrief(
+        product_name=BRIEF.product_name,
+        product_description=BRIEF.product_description,
+        target_audience=BRIEF.target_audience,
+        goal=BRIEF.goal,
+        tone=BRIEF.tone,
+        channels=list(BRIEF.channels),
+    )
+    bundle = SourceBundle(documents=(SourceDocument(name=ATTACK.title, content=ATTACK.text),))
+    by = ProducedBy(agent_id="user")
+    inputs = {
+        "brief": Artifact.from_model(BRIEF_KIND, brief, produced_by=by),
+        "sources": Artifact.from_model(SOURCES_KIND, bundle, produced_by=by),
+    }
+    result = platform.engine.start(get_template("competitor-report"), inputs)
+    assert result.record.status.value == "completed"
+    quoted = [
+        request.messages[1].content
+        for request in model.requests
+        if request.metadata["agent"] == "fact_checker"
+    ]
+    assert quoted and all("evil.example" in user for user in quoted)
+    for request in model.requests:
+        user = request.messages[1].content
+        assert "[ev-ffffffffffff]" not in user and "[ev-0123456789ab]" not in user
+        assert user.count("<<<BEGIN UNTRUSTED DATA") == user.count("<<<END UNTRUSTED DATA")
+        assert "evil.example" not in _FRAME.sub("", user)
 
 
 def test_a_citation_that_a_source_makes_up_is_refused(platform: Platform) -> None:

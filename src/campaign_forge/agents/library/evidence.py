@@ -74,6 +74,12 @@ SOURCE_RULES = (
 _ENTRY_ID_RE = re.compile(r"\[(ev-[0-9a-f]{12})\]")
 
 
+def no_entry_ids(text: str) -> str:
+    """``text`` of a source for a request that lists evidence by id: an id in it is put in
+    round brackets, so that it cannot pass for the start of another entry."""
+    return _ENTRY_ID_RE.sub(r"(\1)", text)
+
+
 @dataclass(frozen=True)
 class Gathered:
     """What the research reads."""
@@ -91,8 +97,7 @@ def evidence_block(found: Gathered) -> str:
     lines = []
     for item in found.evidence:
         if item.id in found.user_texts:
-            entry = _ENTRY_ID_RE.sub(r"(\1)", found.user_texts[item.id])
-            lines.append(f"[{item.id}] (user source) {entry}")
+            lines.append(f"[{item.id}] (user source) {no_entry_ids(found.user_texts[item.id])}")
         else:
             excerpt = " ".join(item.excerpt.split())[:EXCERPT_CHARS]
             lines.append(f"[{item.id}] (web) {item.title} - {item.source}\n{excerpt}")
