@@ -6326,7 +6326,10 @@ export interface components {
              * @description The target is a ceiling.
              */
             at_most: boolean;
-            /** Measured */
+            /**
+             * Measured
+             * @description Empty: not measured, or not complete.
+             */
             measured: number | null;
             /**
              * State
@@ -6335,12 +6338,12 @@ export interface components {
             state: "met" | "not_met" | "no_data";
             /**
              * Known
-             * @description Only for a count or an amount that some rows lack: what the others add up to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal.
+             * @description Only for a count or an amount that is not complete: what is there of it, because some rows lack the number, or because a service says that there can be more visits or key events. It is a lower limit and not the total. It gives a state if it is over a ceiling, or if it reaches a goal.
              */
             known: number | null;
             /**
              * Missing
-             * @description The channels of the rows without the number.
+             * @description The channels of the rows without the number. Empty for visits and key events.
              */
             missing: string[];
         };

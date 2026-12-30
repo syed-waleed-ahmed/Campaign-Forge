@@ -80,6 +80,8 @@ These sentences stand next to the numbers, before and after you save them:
 | Rare links were counted together in one row | A day had too many different links, and Google put the rest into [(other)](https://support.google.com/analytics/answer/13331684). |
 | Everything from before a day was cut off | Google does not give out the older days of the property any more, for example because the time is over for which it keeps them. |
 
+- **A day without a visit** is a 0 only if nothing can be missing there. Otherwise it has no number: a day that Google was still counting, a day that was cut off, and every day if small numbers or rare links can be missing.
+- **A goal** for visits or key events can be reached by numbers that can still be higher, but it cannot be missed by them. If they are below the goal, the page says **At least** and **Undecided**.
 - Visits are the **sessions** of Google Analytics. Google [estimates their number](https://developers.google.com/analytics/blog/2022/hll), so another report can show a slightly different one.
 - Visitors whose browser blocks Google Analytics are missing, as in every report of it.
 - A day begins where the time zone of the property says so. The preview names it.

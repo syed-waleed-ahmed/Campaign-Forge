@@ -10,8 +10,13 @@ import { Problem, State } from "./ui";
 /** Targets that are met by staying under them. The server knows them too. */
 const CEILINGS: Metric[] = ["spend", "cpc", "cpa"];
 
+/** A service counted something, and says that there can be more. */
+const canBeMore = ({ known, missing }: Target) => known !== null && missing.length === 0;
+
 function stateOf(target: Target) {
-  if (target.state === "no_data") return <State mark="open">No data</State>;
+  if (target.state === "no_data") {
+    return <State mark="open">{canBeMore(target) ? "Undecided" : "No data"}</State>;
+  }
   if (target.state === "met") {
     return <State mark="done">{target.at_most ? "Within" : "Reached"}</State>;
   }
@@ -22,10 +27,13 @@ function stateOf(target: Target) {
   );
 }
 
-/** What was measured. A part of it is a lower limit, and is shown only if it decides. */
-function measuredText({ metric, measured, known, state }: Target): string | null {
+/** What was measured. What only some channels report is a lower limit too, but without the
+ * others it says little, so it is shown only if it decides. */
+function measuredText(target: Target): string | null {
+  const { metric, measured, known, state } = target;
   if (measured !== null) return metricText(metric, measured);
-  return state !== "no_data" && known !== null ? `At least ${metricText(metric, known)}` : null;
+  const shown = state !== "no_data" || canBeMore(target);
+  return shown && known !== null ? `At least ${metricText(metric, known)}` : null;
 }
 
 export function Targets({
@@ -68,6 +76,7 @@ export function Targets({
                 </th>
                 <td>
                   <Value>{measuredText(target)}</Value>
+                  {canBeMore(target) && <span className="sub">Some can be missing</span>}
                   {target.missing.length > 0 && (
                     <span className="sub">
                       {METRICS[target.metric].label}{" "}

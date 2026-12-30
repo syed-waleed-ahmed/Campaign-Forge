@@ -302,7 +302,8 @@ def _target(result: TargetResult) -> str:
         parts.append(f"measured {_amount(result.metric, result.measured)}")
     elif result.known is not None:
         without = ", ".join(_one_line(name) for name in result.missing)
-        parts.append(f"at least {_amount(result.metric, result.known)} (unknown for {without})")
+        why = f"unknown for {without}" if without else "there can be more"
+        parts.append(f"at least {_amount(result.metric, result.known)} ({why})")
     said = {"met": "met", "not_met": "not met", "no_data": "unknown whether it is met"}
     return f"{_METRIC_NAMES[result.metric]}: {', '.join(parts)}, {said[result.state]}"
 

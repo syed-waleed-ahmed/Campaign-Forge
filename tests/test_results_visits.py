@@ -125,6 +125,9 @@ def test_a_day_without_a_visit_is_0_if_it_was_asked_for(
         Limit(kind="withheld"),
         Limit(kind="other_row"),
         Limit(kind="cut", day=date(2026, 12, 2)),
+        Limit(kind="cut"),
+        Limit(kind="unfinished", day=date(2026, 12, 1)),
+        Limit(kind="unfinished"),
     ],
 )
 def test_a_day_is_not_0_if_something_may_be_held_back(
@@ -132,6 +135,23 @@ def test_a_day_is_not_0_if_something_may_be_held_back(
 ) -> None:
     _visits(results, campaign, (2, "Facebook", "ads-1-v1", 7, 1), days=(1, 2), limits=(limit,))
     assert [d.metrics.name for d in results.view(ME, campaign).days] == ["2026-12-02"]
+
+
+@pytest.mark.parametrize(
+    ("limit", "days"),
+    [
+        (Limit(kind="unfinished", day=date(2026, 12, 3)), {"01": 0, "02": 7}),
+        (Limit(kind="cut", day=date(2026, 12, 2)), {"02": 7, "03": 0, "04": 0}),
+        # The numbers of a sample are an estimate, also a 0.
+        (Limit(kind="sampled", share=0.5), {"01": 0, "02": 7, "03": 0, "04": 0}),
+    ],
+)
+def test_the_days_that_a_limit_is_not_about_are_known(
+    results: ResultsService, campaign: str, limit: Limit, days: dict[str, int]
+) -> None:
+    _visits(results, campaign, (2, "Facebook", "ads-1-v1", 7, 1), days=(1, 4), limits=(limit,))
+    shown = results.view(ME, campaign).days
+    assert {day.metrics.name[-2:]: day.metrics.visits for day in shown} == days
 
 
 def test_a_newer_answer_decides_what_silence_means(results: ResultsService, campaign: str) -> None:
@@ -157,6 +177,44 @@ def test_targets_and_tests_know_visits(results: ResultsService, campaign: str) -
     ]
     (plan,) = view.tests
     assert (plan.name, plan.rate, plan.hits, plan.base) == ("Facebook", "key_event", 5, 50)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        Limit(kind="withheld"),
+        Limit(kind="other_row"),
+        Limit(kind="cut", day=date(2026, 12, 2)),
+        Limit(kind="unfinished", day=date(2026, 12, 3)),
+    ],
+)
+def test_a_goal_is_not_missed_by_a_number_that_can_be_higher(
+    results: ResultsService, campaign: str, limit: Limit
+) -> None:
+    results.set_target(ME, campaign, "visits", 40)
+    results.set_target(ME, campaign, "key_events", 100)
+
+    def goals() -> dict[str, tuple[str, float | None, float | None, tuple[str, ...]]]:
+        view = results.view(ME, campaign)
+        return {t.metric: (t.state, t.measured, t.known, t.missing) for t in view.targets}
+
+    _visits(results, campaign, (2, "Facebook", "ads-1-v1", 50, 5), limits=(limit,))
+    # What is reached stays reached.
+    assert goals() == {"visits": ("met", None, 50, ()), "key_events": ("no_data", None, 5, ())}
+    said = _results("How is it going?", results.view(ME, campaign))
+    assert "- visits: target 40, at least 50 (there can be more), met" in said
+    assert "- key events: target 100, at least 5 (there can be more), unknown whether" in said
+    # A newer answer without such a limit is the whole number.
+    _visits(results, campaign, (2, "Facebook", "ads-1-v1", 51, 6))
+    assert goals() == {"visits": ("met", 51, None, ()), "key_events": ("not_met", 6, None, ())}
+
+
+def test_a_sample_is_no_lower_limit(results: ResultsService, campaign: str) -> None:
+    results.set_target(ME, campaign, "visits", 60)
+    sampled = (Limit(kind="sampled", share=0.5),)
+    _visits(results, campaign, (2, "Facebook", "ads-1-v1", 50, 5), limits=sampled)
+    (goal,) = results.view(ME, campaign).targets
+    assert (goal.state, goal.measured, goal.known) == ("not_met", 50, None)
 
 
 def test_two_texts_are_compared_by_key_events(results: ResultsService, campaign: str) -> None:
@@ -225,3 +283,7 @@ def test_limits_stand_until_a_newer_answer_is_about_their_days(
     }
     _visits(results, campaign, (2, *row[1:]), days=(1, 20))
     assert limits() == {}
+    # An unknown share says less than any other.
+    _visits(results, campaign, row, days=(1, 21), limits=(Limit(kind="sampled"),))
+    _visits(results, campaign, row, days=(1, 9), limits=(Limit(kind="sampled", share=0.5),))
+    assert limits() == {"sampled": (None, None)}

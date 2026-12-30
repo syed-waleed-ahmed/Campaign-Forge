@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Campaign } from "../api/client";
-import type { ResultMetrics, Results, TextComparison, TextResult } from "../api/results";
+import type { Metric, ResultMetrics, Results, Target, TextComparison, TextResult } from "../api/results";
 import type { Source, SourcePreview } from "../api/resultSources";
 import { type Answers, openPage, refusal } from "../pages/open-page";
 import { EMAILS, campaignWith, contentOf } from "../test-content";
@@ -266,6 +266,27 @@ it("keeps what limits the numbers beside them, and compares texts by key events"
   // Every answer has the same name, so the button to delete one names its days.
   await user.click(screen.getByRole("button", { name: /^Delete Google Analytics, .*2026/ }));
   expect(screen.getByRole("heading", { name: /^Delete Google Analytics, .*2026.*\?$/ })).toBeTruthy();
+});
+
+it("does not call a goal missed while there can be more", async () => {
+  const goal = (metric: Metric, target: number, known: number, state: Target["state"]): Target => ({
+    metric,
+    target,
+    at_most: false,
+    measured: null,
+    state,
+    known,
+    missing: [],
+  });
+  const targets = [goal("visits", 5000, 1039, "no_data"), goal("key_events", 40, 48, "met")];
+  openPage(PAGE, { ...ANSWERS, "GET /campaigns/cmp-1/results": [200, { ...SAVED, targets }] });
+  const visits = await screen.findByRole("row", { name: /^Visits at least 5,000/ });
+  expect(within(visits).getByText("Undecided")).toBeTruthy();
+  expect(within(visits).getByText("At least 1,039")).toBeTruthy();
+  expect(within(visits).getByText("Some can be missing")).toBeTruthy();
+  const events = screen.getByRole("row", { name: /^Key events at least 40/ });
+  expect(within(events).getByText("Reached")).toBeTruthy();
+  expect(within(events).getByText("At least 48")).toBeTruthy();
 });
 
 it("draws the visits, and says nothing about channels on days that have only visits", async () => {

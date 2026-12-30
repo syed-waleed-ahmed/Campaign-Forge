@@ -33,6 +33,7 @@ from ..domain.performance import (
     COSTS,
     MEASURES,
     METRICS,
+    SITE_MEASURES,
     Counts,
     Limit,
     Measurement,
@@ -65,6 +66,9 @@ RATES: tuple[Rate, ...] = get_args(Rate)
 LIFTS = (0.1, 0.2, 0.3, 0.5)
 #: How many unknown tags are named. The rest is counted.
 MAX_NAMED_TAGS = 10
+#: Limits that say that something is missing, so the real number can be higher. A sample can be
+#: wrong in both directions: all of its numbers are an estimate, also a 0.
+_INCOMPLETE = frozenset({"withheld", "other_row", "cut", "unfinished"})
 _MESSAGE_CHARS = 300
 
 
@@ -133,10 +137,11 @@ class TargetResult:
     target: float
     measured: float | None
     state: Literal["met", "not_met", "no_data"]
-    #: Only for a count or an amount that some rows lack: what the others add up to. It is
-    #: never the total, but the total cannot be lower. That can be enough for a state.
+    #: Only for a count or an amount that is not complete: what is there of it. It is never
+    #: the total, but the total cannot be lower. That can be enough for a state.
     known: float | None
-    #: The channels of those rows.
+    #: The channels of the rows without the number. None if it is a service that did not count
+    #: everything.
     missing: tuple[str, ...]
 
     @property
@@ -310,9 +315,10 @@ class ResultsService:
         unknown = sorted(set(tags) - {text.tag for text in texts})
         named = [_metrics(group) for _, group in sorted(_paired(reported, visits).items())]
         total = _total(reported, visits)
+        limits = _standing_limits(imports)
         return Results(
             imports=imports,
-            limits=_standing_limits(imports),
+            limits=limits,
             channels=tuple(named),
             reporting=len(reported),
             total=total,
@@ -320,7 +326,7 @@ class ResultsService:
             texts=texts,
             unknown_tags=tuple(unknown[:MAX_NAMED_TAGS]),
             unknown_rows=sum(tags[tag].rows for tag in unknown),
-            targets=_against_targets(measurement, total, reported),
+            targets=_against_targets(measurement, total, reported, limits),
             tests=_test_plans([*named, *([total] if total and len(named) > 1 else [])]),
         )
 
@@ -392,7 +398,7 @@ class ResultsService:
         self, scope: Scope, campaign_id: str, imports: Sequence[PerformanceImport]
     ) -> tuple[DayResult, ...]:
         """Every day with a number. A service that was asked for a day and counted nothing says
-        0 with that, unless it held something back."""
+        0 with that, unless it held something back or was not done with the day."""
         groups = _paired(
             self._store.sums(scope, campaign_id, "day"),
             self._store.visits(scope, campaign_id, "day"),
@@ -567,12 +573,9 @@ def _asked_days(imports: Sequence[PerformanceImport]) -> dict[str, bool]:
     for entry in reversed(imports):  # the newest answer about a day counts
         if entry.source == "file":
             continue
-        withheld = any(limit.kind in ("withheld", "other_row") for limit in entry.limits)
-        cut = max(
-            (limit.day for limit in entry.limits if limit.kind == "cut" and limit.day), default=None
-        )
+        gaps = [limit for limit in entry.limits if limit.kind in _INCOMPLETE]
         for day in _days_of(entry):
-            days[day.isoformat()] = not withheld and (cut is None or day >= cut)
+            days[day.isoformat()] = not any(_is_about(limit, day) for limit in gaps)
     return days
 
 
@@ -613,9 +616,10 @@ def _is_about(limit: Limit, day: date) -> bool:
 
 
 def _harder(one: Limit, other: Limit) -> Limit:
-    """Which of two limits of one kind leaves less to trust."""
-    if one.share is not None and other.share is not None:
-        return min(one, other, key=lambda limit: limit.share or 0)
+    """Which of two limits of one kind leaves less to trust: the one that does not say how
+    much it is about, or else the one that is about more."""
+    if one.kind == "sampled":
+        return min(one, other, key=lambda limit: -1 if limit.share is None else limit.share)
     if one.day is not None and other.day is not None:
         by_day = sorted((one, other), key=lambda limit: limit.day or date.min)
         return by_day[0] if one.kind == "unfinished" else by_day[1]
@@ -627,8 +631,12 @@ def _text_result(tag: str, text: KnownText, group: _Group) -> TextResult:
 
 
 def _against_targets(
-    measurement: Measurement, total: CampaignMetrics | None, channels: Sequence[Summed]
+    measurement: Measurement,
+    total: CampaignMetrics | None,
+    channels: Sequence[Summed],
+    limits: Sequence[SourceLimits],
 ) -> tuple[TargetResult, ...]:
+    can_be_more = any(limit.kind in _INCOMPLETE for group in limits for limit in group.limits)
     results = []
     for metric in METRICS:
         if (target := measurement.targets.get(metric)) is None:
@@ -639,6 +647,8 @@ def _against_targets(
         if measured is None and metric in MEASURES:
             known = _known(metric, channels)
             missing = tuple(c.name for c in channels if getattr(c, metric) is None)
+        elif can_be_more and metric in SITE_MEASURES:
+            measured, known = None, measured
         state: Literal["met", "not_met", "no_data"] = "no_data"
         value = known if measured is None else measured
         if value is not None:

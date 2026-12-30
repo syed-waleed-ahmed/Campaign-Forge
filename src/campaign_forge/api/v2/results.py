@@ -130,14 +130,17 @@ class TargetInfo(BaseModel):
     metric: Metric
     target: float
     at_most: bool = Field(description="The target is a ceiling.")
-    measured: float | None
+    measured: float | None = Field(description="Empty: not measured, or not complete.")
     state: Literal["met", "not_met", "no_data"]
     known: float | None = Field(
-        description="Only for a count or an amount that some rows lack: what the others add up "
-        "to. It is a lower limit and not the total. It gives a state if it is over a ceiling, or "
-        "if it reaches a goal."
+        description="Only for a count or an amount that is not complete: what is there of it, "
+        "because some rows lack the number, or because a service says that there can be more "
+        "visits or key events. It is a lower limit and not the total. It gives a state if it is "
+        "over a ceiling, or if it reaches a goal."
     )
-    missing: list[str] = Field(description="The channels of the rows without the number.")
+    missing: list[str] = Field(
+        description="The channels of the rows without the number. Empty for visits and key events."
+    )
 
 
 class SampleSizeInfo(BaseModel):
