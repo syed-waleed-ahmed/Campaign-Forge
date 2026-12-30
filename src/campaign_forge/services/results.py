@@ -10,10 +10,10 @@ What was not measured is ``None``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Literal, get_args
+from typing import Literal, NamedTuple, get_args
 
 from ..agents.schemas import (
     ChannelMetrics,
@@ -37,6 +37,7 @@ from ..domain.performance import (
     Metric,
     PerformanceImport,
     PerformanceRow,
+    SiteRow,
     SiteSum,
     Summed,
 )
@@ -95,6 +96,14 @@ class Preview:
     matched: int
     #: What the other rows with something in this column name.
     unknown_tags: tuple[str, ...]
+
+
+class KnownText(NamedTuple):
+    """The text that a tag names."""
+
+    item: ContentItem
+    version: int
+    part: Part
 
 
 @dataclass(frozen=True)
@@ -228,7 +237,7 @@ class ResultsService:
         for row in rows:
             if row.tag:
                 tagged.setdefault(row.tag.casefold(), []).append(row)
-        known = self._texts(scope, campaign_id, tagged)
+        known = self.texts_named(scope, campaign_id, tagged)
         return Preview(
             columns=table.columns,
             missing=tuple(m for m in MEASURES if m not in table.columns),
@@ -283,9 +292,8 @@ class ResultsService:
         reported = self._store.sums(scope, campaign_id, "channel")
         visits = self._store.visits(scope, campaign_id, "channel")
         tags = self._tags(scope, campaign_id)
-        texts = self._texts(scope, campaign_id, tags)
-        order = [item.id for item, _ in self._campaigns.items(scope, campaign_id)]
-        unknown = sorted(set(tags) - set(texts))
+        texts = self._text_results(scope, campaign_id, tags)
+        unknown = sorted(set(tags) - {text.tag for text in texts})
         named = [_metrics(group) for _, group in sorted(_paired(reported, visits).items())]
         total = _total(reported, visits)
         return Results(
@@ -294,16 +302,37 @@ class ResultsService:
             reporting=len(reported),
             total=total,
             days=self._days(scope, campaign_id, imports),
-            texts=tuple(
-                sorted(
-                    (_text_result(tag, texts[tag], tags[tag]) for tag in texts),
-                    key=lambda t: (order.index(t.item.id), t.part.number, t.version),
-                )
-            ),
+            texts=texts,
             unknown_tags=tuple(unknown[:MAX_NAMED_TAGS]),
             unknown_rows=sum(tags[tag].rows for tag in unknown),
             targets=_against_targets(measurement, total, reported),
             tests=_test_plans([*named, *([total] if total and len(named) > 1 else [])]),
+        )
+
+    def of_visits(
+        self, rows: Sequence[SiteRow]
+    ) -> tuple[tuple[CampaignMetrics, ...], CampaignMetrics | None]:
+        """Website rows that are not saved yet, by channel and together."""
+        channels = _added(rows, lambda row: row.channel)
+        named = [_metrics(group) for _, group in sorted(_paired((), channels).items())]
+        return tuple(named), _total((), channels)
+
+    def texts_of_visits(
+        self, scope: Scope, campaign_id: str, rows: Sequence[SiteRow]
+    ) -> tuple[TextResult, ...]:
+        """The same by the text that a link names."""
+        groups = _paired((), _added(rows, lambda row: row.tag))
+        return self._text_results(scope, campaign_id, groups)
+
+    def _text_results(
+        self, scope: Scope, campaign_id: str, tags: Mapping[str, _Group]
+    ) -> tuple[TextResult, ...]:
+        """The groups that name a text, in the order of the campaign."""
+        texts = self.texts_named(scope, campaign_id, tags)
+        order = [item.id for item, _ in self._campaigns.items(scope, campaign_id)]
+        results = [_text_result(tag, text, tags[tag]) for tag, text in texts.items()]
+        return tuple(
+            sorted(results, key=lambda t: (order.index(t.item.id), t.part.number, t.version))
         )
 
     def compare(
@@ -326,7 +355,7 @@ class ResultsService:
             raise ConfigurationError("Choose two different texts to compare.")
         self._campaigns.get(scope, campaign_id)
         tags = self._tags(scope, campaign_id)
-        texts = self._texts(scope, campaign_id, tags)
+        texts = self.texts_named(scope, campaign_id, tags)
         sides = []
         for tag in (first.casefold(), second.casefold()):
             if tag not in texts:
@@ -362,9 +391,9 @@ class ResultsService:
             for _, group in sorted(groups.items())
         )
 
-    def _texts(
-        self, scope: Scope, campaign_id: str, tags: Mapping[str, object]
-    ) -> dict[str, tuple[ContentItem, int, Part]]:
+    def texts_named(
+        self, scope: Scope, campaign_id: str, tags: Iterable[str]
+    ) -> dict[str, KnownText]:
         """The texts of this campaign that the tags name. Other tags are left out."""
         items = {
             item.name: (item, newest) for item, newest in self._campaigns.items(scope, campaign_id)
@@ -387,7 +416,7 @@ class ResultsService:
                 )
                 parts[key] = parts_of(version.artifact)
             if tag.part <= len(parts[key]):
-                found[text] = (item, tag.version, parts[key][tag.part - 1])
+                found[text] = KnownText(item, tag.version, parts[key][tag.part - 1])
         return found
 
     # ------------------------------------------------------------------ #
@@ -471,6 +500,21 @@ def _paired(reported: Iterable[Summed], visits: Iterable[SiteSum]) -> dict[str, 
     return groups
 
 
+def _added(rows: Iterable[SiteRow], name: Callable[[SiteRow], str]) -> list[SiteSum]:
+    groups: dict[str, list[SiteRow]] = {}
+    for row in rows:
+        groups.setdefault(name(row).casefold(), []).append(row)
+    return [
+        SiteSum(
+            name=name(group[0]),
+            rows=len(group),
+            visits=sum(row.visits for row in group),
+            key_events=sum(row.key_events for row in group),
+        )
+        for group in groups.values()
+    ]
+
+
 def _metrics(group: _Group, name: str | None = None) -> CampaignMetrics:
     shown = group.name if name is None else name
     return _beside(metrics_of(shown, group.reported or Counts()), group.visits)
@@ -518,9 +562,8 @@ def _asked_days(imports: Sequence[PerformanceImport]) -> dict[str, bool]:
     return days
 
 
-def _text_result(tag: str, text: tuple[ContentItem, int, Part], group: _Group) -> TextResult:
-    item, version, part = text
-    return TextResult(tag, item, version, part, _metrics(group, part.label))
+def _text_result(tag: str, text: KnownText, group: _Group) -> TextResult:
+    return TextResult(tag, *text, _metrics(group, text.part.label))
 
 
 def _against_targets(

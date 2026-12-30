@@ -29,6 +29,7 @@ from . import (
     progress,
     publishing,
     results,
+    results_sources,
 )
 from .assistant import add_assistant_routes
 from .refine import add_refine_routes
@@ -49,6 +50,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
         413: "The request body is too large",
         422: "Invalid request, incomplete brief, invalid edit or unreadable file",
         429: "Rate limited",
+        502: "Another service that was asked gave no answer. Nothing was saved",
         503: "At capacity",
     }.items()
 }
@@ -95,6 +97,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
     brands.add_routes(router, platform, caller, run_starter)
     brand_check.add_routes(router, platform, caller, run_starter)
     results.add_routes(router, platform, caller)
+    results_sources.add_routes(router, platform, caller)
     publishing.add_routes(router, platform, caller)
     add_run_routes(router, platform, caller, run_starter)
     add_strategy_routes(router, platform, caller)

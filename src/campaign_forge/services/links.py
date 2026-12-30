@@ -54,9 +54,14 @@ def tagged_link(landing: str, campaign: str, tag: Tag, part: Part) -> str:
         if piece and unquote_plus(piece.partition("=")[0]) not in _TAGS
     ]
     source = "email" if part.kind == "email" else _name(part.channel) or "other"
-    values = (source, _MEDIUM[part.kind], _name(campaign) or "campaign", str(tag))
+    values = (source, _MEDIUM[part.kind], link_name(campaign), str(tag))
     query += [f"{name}={quote(value)}" for name, value in zip(_TAGS, values, strict=True)]
     return urlunsplit(parts._replace(query="&".join(query)))
+
+
+def link_name(campaign: str) -> str:
+    """The name of a campaign in its links: ``utm_campaign``."""
+    return _name(campaign) or "campaign"
 
 
 def _name(text: str) -> str:

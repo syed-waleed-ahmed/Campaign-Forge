@@ -214,11 +214,11 @@ def _preview_info(preview: Preview) -> PreviewInfo:
     )
 
 
-def _metrics_info(row: CampaignMetrics) -> ResultMetricsInfo:
+def metrics_info(row: CampaignMetrics) -> ResultMetricsInfo:
     return ResultMetricsInfo(**row.model_dump())
 
 
-def _text_info(result: TextResult) -> TextResultInfo:
+def text_info(result: TextResult) -> TextResultInfo:
     return TextResultInfo(
         tag=result.tag,
         content_id=result.item.id,
@@ -227,17 +227,17 @@ def _text_info(result: TextResult) -> TextResultInfo:
         kind=result.part.kind,
         channel=result.part.channel,
         label=result.part.label,
-        metrics=_metrics_info(result.metrics),
+        metrics=metrics_info(result.metrics),
     )
 
 
 def results_info(results: Results) -> ResultsInfo:
     return ResultsInfo(
         imports=list(results.imports),
-        channels=[_metrics_info(row) for row in results.channels],
-        total=_metrics_info(results.total) if results.total else None,
+        channels=[metrics_info(row) for row in results.channels],
+        total=metrics_info(results.total) if results.total else None,
         days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],
-        texts=[_text_info(text) for text in results.texts],
+        texts=[text_info(text) for text in results.texts],
         unknown_tags=list(results.unknown_tags),
         unknown_rows=results.unknown_rows,
         targets=[
@@ -266,7 +266,7 @@ def results_info(results: Results) -> ResultsInfo:
 
 
 def _side_info(side: Side) -> SideInfo:
-    return SideInfo(text=_text_info(side.text), hits=side.hits, base=side.base, share=side.share)
+    return SideInfo(text=text_info(side.text), hits=side.hits, base=side.base, share=side.share)
 
 
 def _comparison_info(compared: TextComparison) -> TextComparisonInfo:
