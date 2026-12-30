@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It costs one call and changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
+
+### Changed
+
+- The model planner of `plan` and `execute auto` reads clearer instructions and the names of the workflows. It no longer proposes a workflow that needs more than a brief, such as `content-repurpose`, which could not start.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

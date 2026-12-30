@@ -80,6 +80,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 067 | What people change in the texts is counted, and only a person draws a conclusion | Accepted | 2026-12-29 |
 | 068 | The preview is the app itself on a recording, without a server | Accepted | 2026-12-29 |
 | 069 | The campaign app has a navigation at the side, sheets and icons, still in plain CSS | Accepted | 2026-12-30 |
+| 072 | A model suggests the type of a campaign, and a person chooses it | Accepted | 2026-12-30 |
 
 ---
 
@@ -1165,3 +1166,22 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Every colour is defined once for light and once for dark. Text holds at least 4.5:1 and the borders of controls at least 3:1 in both. The browser tests measure it with axe on every page.
   - A page of the preview (ADR-068) can hide what needs a server only by the names of its parts. A new part needs a look at `web/preview/preview.css`. The calendar works there now, because its views need no server.
   - The build writes the licences of the packages in it to `licenses.md`.
+
+## ADR-072 A model suggests the type of a campaign, and a person chooses it
+
+- **Context.** The first question of a new campaign is its type, and there are ten. The model planner (ADR-002) can propose one from a brief, but only the command line used it. The rule-based planner cannot help here: it does not read the brief.
+- **Decision.**
+  - The page of the brief has the button "Suggest a type". The answer is a type, the optional steps that the brief does not need, and the reason in the words of the model. It changes nothing until a person presses "Use this", and the steps can be switched on again in the plan.
+  - The planner is an agent of the library now. The command line and the app use the same prompt, with a version like every other. It is told which workflows there are and which of their steps are optional. A step with a condition is not offered, because the workflow leaves it out itself, for example the emails of a campaign without that channel.
+  - A suggestion is a run with one step, like a brand draft (ADR-055). So it is counted, has the limits of every start of work, survives a closed page, and is in the list of runs.
+  - The brief must be complete, by the rule of the plan. Half a brief would cost a call and give a guess.
+  - Code looks up what the model names. A type that does not exist is no suggestion, and the answer says so; nothing is put in its place. A step that does not exist or is not optional is left out of the answer. The command line does fall back to the rules, because it has to run something, and the plan says so.
+  - A suggestion belongs to the words it was made from. After a change of the brief the page does not show it any more.
+  - The offline demo does not read the brief. A type from it would look like advice, also with a label, so the API gives none and the page has no button.
+- **Rejected.**
+  - *A suggestion that comes by itself when the brief is complete.* It would use a call of the free allowance that nobody asked for.
+  - *Choosing the type for the person.* A wrong type costs about 18 calls, and only the person knows which texts they need.
+  - *A rule in code, for example by channel.* Channels do not say if someone needs a landing page or a full campaign.
+- **Consequences.**
+  - `campaign-forge plan` and `execute auto` do not propose a workflow any more that needs more than a brief, such as `content-repurpose`. It could not have started.
+  - How often the suggestion is good was not measured. That needs briefs with a type that a person chose.
