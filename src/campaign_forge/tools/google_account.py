@@ -29,6 +29,8 @@ _MARGIN_S = 60
 #: A key file has less than 3 KB.
 _MAX_FILE_BYTES = 64 * 1024
 _MAX_ANSWER_BYTES = 64 * 1024
+#: For a whole answer. What the client of a request limits is only the wait for its next piece.
+_DEADLINE_S = 20.0
 
 #: Signs the claims of a request for a token.
 Sign = Callable[[dict[str, object]], bytes]
@@ -94,16 +96,19 @@ class BodyTooLargeError(Exception):
 
 
 def read_body(response: httpx.Response, most: int) -> bytes:
-    """The body of a streamed answer, so that it cannot fill the memory.
+    """The body of a streamed answer, so that it can neither fill the memory nor go on for ever.
 
     Raises:
         BodyTooLargeError: as soon as it is longer than ``most``.
+        httpx.ReadTimeout: if it has no end after :data:`_DEADLINE_S`.
     """
-    body = bytearray()
+    body, end = bytearray(), time.monotonic() + _DEADLINE_S
     for part in response.iter_bytes():
         body.extend(part)
         if len(body) > most:
             raise BodyTooLargeError
+        if time.monotonic() > end:
+            raise httpx.ReadTimeout("the answer does not end")
     return bytes(body)
 
 

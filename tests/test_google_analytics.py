@@ -7,8 +7,10 @@ import json
 import logging
 import sys
 import zoneinfo
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -17,7 +19,7 @@ import pytest
 from campaign_forge.domain.performance import Limit
 from campaign_forge.exceptions import ConfigurationError, ResultSourceError
 from campaign_forge.security.url_safety import UnresolvedHostError, UnsafeURLError
-from campaign_forge.tools import google_analytics
+from campaign_forge.tools import google_account, google_analytics
 from campaign_forge.tools.google_account import TOKEN_URL, read_key_file
 from campaign_forge.tools.google_analytics import SCOPE, GoogleAnalytics, LinkVisits
 from tests.fake_google import (
@@ -157,6 +159,15 @@ def test_what_limits_the_numbers_is_said() -> None:
     )
 
 
+@pytest.mark.parametrize("sample", [{}, {"samplesReadCount": "250"}, {"samplingSpaceSize": "0"}])
+def test_a_sample_without_its_sizes_is_still_a_sample(sample: dict[str, str]) -> None:
+    google = FakeGoogle([(DAY, "a", "ads-1-v1", 1, 0)])
+    for samples in ([sample], [{"samplesReadCount": "1", "samplingSpaceSize": "2"}, sample]):
+        google.metadata["samplingMetadatas"] = samples
+        limits = _client(google).visits(FIRST, LAST, ["a"]).limits
+        assert limits == (Limit(kind="sampled", share=None),)
+
+
 @pytest.mark.parametrize(
     ("last", "unfinished"),
     [(27, None), (28, 28), (29, 28), (30, 28)],
@@ -169,13 +180,23 @@ def test_the_last_two_days_are_not_final(last: int, unfinished: int | None) -> N
 
 def test_the_time_zone_of_the_property_decides_which_days_those_are() -> None:
     google = FakeGoogle()
-    google.metadata["timeZone"] = "Nowhere/Land"  # as good as UTC
-    assert _client(google).visits(FIRST, date(2026, 12, 27), ["a"]).limits == ()
     # At 1:00 in UTC it is still the day before in New York.
     google.metadata["timeZone"] = "America/New_York"
     if not zoneinfo.available_timezones():
         pytest.skip("This computer knows no time zones.")
     client = _client(google, clock=lambda: NOW - 9 * 3600)
+    assert client.visits(FIRST, date(2026, 12, 27), ["a"]).limits == (
+        Limit(kind="unfinished", day=date(2026, 12, 27)),
+    )
+
+
+@pytest.mark.parametrize("zone", ["Nowhere/Land", ""])
+def test_no_day_is_called_final_too_early_if_the_time_zone_is_unknown(zone: str) -> None:
+    """Where a day ends last, it is still 22:00 of the day before."""
+    google = FakeGoogle()
+    google.metadata["timeZone"] = zone
+    client = _client(google)
+    assert client.visits(FIRST, date(2026, 12, 26), ["a"]).limits == ()
     assert client.visits(FIRST, date(2026, 12, 27), ["a"]).limits == (
         Limit(kind="unfinished", day=date(2026, 12, 27)),
     )
@@ -260,6 +281,40 @@ def test_a_temporary_failure_is_tried_again(failure: Any, words: str) -> None:
     assert not google.instead
 
 
+@pytest.mark.parametrize("what", ["instead", "tokens_instead"])
+def test_an_answer_that_does_not_end_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, what: str
+) -> None:
+    """Every piece comes in time, so only a limit for the whole answer helps."""
+    now = [0.0]
+    monkeypatch.setattr(google_account, "time", SimpleNamespace(monotonic=lambda: now[0]))
+
+    def drop_by_drop() -> Iterator[bytes]:
+        for _ in range(100):
+            now[0] += 1
+            yield b" "
+        yield json.dumps({**HEADERS, "access_token": "t", "expires_in": 3599}).encode()
+
+    google = FakeGoogle()
+    getattr(google, what).extend([(200, drop_by_drop()) for _ in range(3)])
+    assert "did not answer within 20 seconds" in _fails(google)
+    assert now[0] < 100
+
+
+def test_the_words_of_google_are_shown_without_an_address() -> None:
+    google = FakeGoogle()
+    google.instead.append(
+        refusal(400, "Not from 203.0.113.7,\nnor from 2001:db8::17.", "INVALID_ARGUMENT")
+    )
+    with pytest.raises(ResultSourceError) as caught:
+        _client(google).visits(FIRST, LAST, ["a"])
+    assert caught.value.message == "Google Analytics refused the question (HTTP 400)."
+    assert str(caught.value) == (
+        "Google Analytics refused the question (HTTP 400). "
+        "Google says: Not from [address], nor from [address]."
+    )
+
+
 def test_a_sign_in_that_fails_for_now_is_tried_again() -> None:
     google, pauses = FakeGoogle(), Pauses()
     google.tokens_instead.append((503, b""))
@@ -287,12 +342,48 @@ def test_a_private_address_is_not_asked() -> None:
         {**HEADERS, "rowCount": 1, "rows": [_row(sessions="-1")]},
         {**HEADERS, "rowCount": 1, "rows": [{"dimensionValues": [], "metricValues": []}]},
         {**HEADERS, "metricHeaders": [{"name": "users"}], "rowCount": 1, "rows": [_row()]},
+        # Is this all? And which of two rows about the same link is right?
+        {**HEADERS, "rows": [_row()]},
+        {**HEADERS, "rowCount": 1, "rows": [_row(), _row("20261206")]},
+        {**HEADERS, "rowCount": 2, "rows": [_row(), _row()]},
     ],
 )
 def test_a_broken_answer_gives_no_numbers(body: Any) -> None:
     google = FakeGoogle()
     google.instead.append((200, body))
     assert "cannot be read" in _fails(google)
+
+
+@pytest.mark.parametrize("one_goes", [False, True])
+def test_pages_that_moved_meanwhile_give_no_numbers(
+    monkeypatch: pytest.MonkeyPatch, one_goes: bool
+) -> None:
+    """A new row before the others moves the last one of a page to the next page as well."""
+    monkeypatch.setattr(google_analytics, "PAGE_ROWS", 2)
+    google = FakeGoogle([(f"2026-12-{day:02}", "a", "ads-1-v1", day, 0) for day in range(2, 7)])
+    report = google._report
+
+    def and_then_somebody_comes(question: dict[str, Any]) -> dict[str, Any]:
+        page = report(question)
+        if len(google.questions) == 1:
+            google.visits.append(("2026-12-01", "a", "ads-1-v1", 1, 0))
+            if one_goes:  # so that the number of rows says nothing
+                google.visits.remove(("2026-12-06", "a", "ads-1-v1", 6, 0))
+        return page
+
+    monkeypatch.setattr(google, "_report", and_then_somebody_comes)
+    with pytest.raises(ResultSourceError, match="cannot be read"):
+        _client(google).visits(FIRST, LAST, ["a"])
+    assert len(google.questions) == 2
+
+
+def test_an_empty_name_and_no_name_are_two_rows() -> None:
+    rows = [_row(), _row()]
+    for row, name in zip(rows, ("", "(not set)"), strict=True):
+        row["dimensionValues"][2]["value"] = name
+    google = FakeGoogle()
+    google.instead.append((200, {**HEADERS, "rowCount": 2, "rows": rows}))
+    assert [row.content for row in _client(google).visits(FIRST, LAST, ["a"]).rows] == ["", ""]
 
 
 def test_an_answer_cannot_fill_the_memory(monkeypatch: pytest.MonkeyPatch) -> None:

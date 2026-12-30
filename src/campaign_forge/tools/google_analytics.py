@@ -32,6 +32,7 @@ from .google_account import (
     read_body,
     read_key_file,
 )
+from .outgoing import shown_words
 from .pinned import PinnedTransport
 
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
@@ -55,7 +56,8 @@ _RETRY_AFTER_S = (1.0, 3.0)
 #: Google: "Data processing can take 24-48 hours. During that time, data in your reports may
 #: change." https://support.google.com/analytics/answer/11198161
 _STILL_COUNTING = timedelta(hours=48)
-_MESSAGE_CHARS = 300
+#: Where a day ends last.
+_LAST_ZONE = timezone(timedelta(hours=-12))
 
 logger = logging.getLogger(__name__)
 
@@ -140,8 +142,10 @@ class GoogleAnalytics:
         """
         question = _question(first, last, campaigns, content)
         rows: list[LinkVisits] = []
+        links: set[tuple[str, ...]] = set()
         limits: dict[str, Limit] = {}
         zone, seen = "", 0
+        count: int | None = None
         with httpx.Client(transport=self._transport(), timeout=_TIMEOUT_S) as client:
             while True:
                 page = self._page(client, {**question, "offset": str(seen)})
@@ -153,6 +157,13 @@ class GoogleAnalytics:
                 found, lost = _rows(page)
                 rows += found
                 seen += len(page.rows)
+                links.update(tuple(v.value for v in row.dimensionValues) for row in page.rows)
+                # A visit that comes in between two pages moves the rows after it. Then one of
+                # them is there twice, or another one never.
+                moved = count not in (None, page.rowCount) or len(links) < seen
+                if moved or seen > page.rowCount:
+                    raise ResultSourceError(_UNREADABLE)
+                count = page.rowCount
                 zone = page.metadata.timeZone or zone
                 limits |= {limit.kind: limit for limit in _limits(page.metadata, lost)}
                 if seen >= page.rowCount:
@@ -205,7 +216,7 @@ class GoogleAnalytics:
                 f"Google Analytics has a problem of its own (HTTP {status}). Try again later."
             )
         if status != 200:
-            raise ResultSourceError(_why_refused(status, body))
+            raise _refused(status, body)
         try:
             return _Report.model_validate_json(body)
         except ValidationError:
@@ -288,7 +299,8 @@ class _Report(BaseModel):
 
 
 _UNREADABLE = (
-    "Google Analytics answered with something that cannot be read, so nothing was taken from it."
+    "Google Analytics answered with something that cannot be read, so nothing was taken from it. "
+    "Try again later."
 )
 
 
@@ -331,9 +343,12 @@ def _number(text: str) -> float:
 
 def _limits(metadata: _Metadata, lost: bool) -> list[Limit]:
     limits = []
-    if space := sum(sample.samplingSpaceSize for sample in metadata.samplingMetadatas):
-        read = sum(sample.samplesReadCount for sample in metadata.samplingMetadatas)
-        limits.append(Limit(kind="sampled", share=round(min(read / space, 1), 4)))
+    if samples := metadata.samplingMetadatas:  # only a report from a sample has it
+        share = None
+        if all(sample.samplingSpaceSize for sample in samples):
+            read = sum(sample.samplesReadCount for sample in samples)
+            share = round(min(read / sum(sample.samplingSpaceSize for sample in samples), 1), 4)
+        limits.append(Limit(kind="sampled", share=share))
     if metadata.subjectToThresholding:
         limits.append(Limit(kind="withheld"))
     if metadata.dataLossFromOtherRow or lost:
@@ -352,11 +367,11 @@ def _day(text: str) -> date | None:
 
 
 def _unfinished(first: date, last: date, now: float, zone: str) -> Limit | None:
-    """From which day on the numbers can still grow."""
+    """From which day on the numbers can still grow. Rather one day too many than too few."""
     try:
         place: tzinfo = ZoneInfo(zone)
     except (ValueError, OSError, ZoneInfoNotFoundError):  # not every computer knows the zones
-        place = timezone.utc
+        place = _LAST_ZONE
     since = (datetime.fromtimestamp(now, place) - _STILL_COUNTING).date()
     return Limit(kind="unfinished", day=max(first, since)) if last >= since else None
 
@@ -377,26 +392,29 @@ class _Refusal(BaseModel):
     error: _Error = _Error()
 
 
-def _why_refused(status: int, body: bytes) -> str:
+def _refused(status: int, body: bytes) -> ResultSourceError:
     try:
         error = _Refusal.model_validate_json(body).error
     except ValidationError:
         error = _Error()
-    # The words of Google end up on a page: one line, and not a long one.
-    said = " ".join("".join(c if c.isprintable() else " " for c in error.message).split())
-    said = f" Google says: {said[:_MESSAGE_CHARS]}" if said else ""
     if status == 403 and any(d.reason == "SERVICE_DISABLED" for d in error.details):
-        return (
+        return ResultSourceError(
             "The Google Analytics Data API is not enabled in the Google Cloud project of the "
             "service account. Enable it there, wait a few minutes, and try again."
         )
     if status == 403:
-        return (
+        return ResultSourceError(
             "The service account may not read this property. In Google Analytics, give its email "
             "address the role Viewer, and check the number in CF_GA4_PROPERTY_ID."
         )
     if status == 401:
-        return "Google Analytics does not accept the sign-in of the service account."
+        return ResultSourceError(
+            "Google Analytics does not accept the sign-in of the service account."
+        )
+    words = shown_words(error.message)
+    said = f"Google says: {words}" if words else ""
     if status == 429:
-        return f"The free quota of this Google Analytics property is used up for now.{said}"
-    return f"Google Analytics refused the question (HTTP {status}).{said}"
+        return ResultSourceError(
+            "The free quota of this Google Analytics property is used up for now.", said=said
+        )
+    return ResultSourceError(f"Google Analytics refused the question (HTTP {status}).", said=said)

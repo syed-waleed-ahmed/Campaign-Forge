@@ -133,8 +133,13 @@ def test_no_answer_says_why_and_saves_nothing(
     assert "Data API is not enabled" in message
     # The log of the server says the same, and nobody learns the account or the key.
     assert "Google Analytics gave no results: The Google Analytics Data API" in caplog.text
-    google.instead.append(refusal(429, "Exhausted.", "RESOURCE_EXHAUSTED"))
-    assert "used up" in _error(client.post(preview, json=DAYS, headers=A), 502, "source_failed")
+    google.instead.append(refusal(429, "Exhausted by 203.0.113.7.", "RESOURCE_EXHAUSTED"))
+    with caplog.at_level(logging.DEBUG):
+        message = _error(client.post(preview, json=DAYS, headers=A), 502, "source_failed")
+    assert message.endswith("is used up for now. Google says: Exhausted by [address].")
+    # The words of Google are for the person who asked. The log has the reason without them.
+    assert "gave no results: The free quota of this Google Analytics property" in caplog.text
+    assert "Exhausted" not in caplog.text
     google.instead.extend([httpx.ReadTimeout("slow")] * 3)
     assert "20 seconds" in _error(client.post(preview, json=DAYS, headers=A), 502, "source_failed")
     google.instead.append((200, b"<html>"))

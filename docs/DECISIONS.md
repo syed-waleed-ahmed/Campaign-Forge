@@ -1221,6 +1221,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - `sessionKeyEventRate` is not asked for. The documentation does not say whether it is a share or a percentage, and it cannot be added up over days. The page divides key events by visits instead. That can be above 1, so it is called "Key events per visit" and not a rate.
   - **A service account with the role Viewer**, from the optional package `google-auth`. It signs, and nothing else: the two requests go through the app's own client to two fixed hosts, with the checks of ADR-064.
   - The settings have the number of the property and the path of the key file. The key is read when it is needed, and is in no table, answer, message or log.
+  - **Numbers are taken from a whole answer only.** A long one comes in pages. If the number of rows differs between two of them, or a link is there twice for a day, the pages do not belong together and the answer is refused. If the time zone of the property is unknown, a day ends where it ends last (UTC-12), so that no day is called final too early.
   - The property belongs to the server and not to one user. The names of other campaigns in it are shown to the local user only.
 - **Rejected.**
   - *The client library `google-analytics-data`.* It brings gRPC and Protocol Buffers for one request with a JSON body.

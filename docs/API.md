@@ -205,7 +205,7 @@ curl -X POST "http://localhost:8000/api/v2/campaigns/$ID/results/sources/ga4/pre
 Send the same body with the `fingerprint` of the answer to `.../sources/ga4/imports` to save it.
 
 - **`visits` and `key_events`** come from the website, and all other measures from the channels. They stand next to each other and are never added up. `key_events_per_visit` can be above 1.
-- **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`).
+- **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`). A `share` or a `day` that the service did not say is `null`.
 - **`link_names`** are the values of `utm_campaign` to look for. Without them it is the name of the campaign now, and the names of the last import from this service.
 - **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
 - **409** when saving: the service says something else by now, or the same numbers are saved already. **502** `source_failed`: the service gave no answer. Nothing was saved in either case.

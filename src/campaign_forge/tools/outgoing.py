@@ -244,11 +244,7 @@ class Service:
             return ""
         if self.key:
             text = text.replace(self.key, REDACTED)
-        words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
-        if not self.shows_addresses:
-            words = without_addresses(words[:_MAX_READ_CHARS])
-        if len(words) > _MAX_SAID_CHARS:
-            words = f"{words[:_MAX_SAID_CHARS]}..."
+        words = shown_words(text, addresses=self.shows_addresses)
         return f"{self.name} says: {words}" if words else ""
 
 
@@ -259,6 +255,17 @@ def pause_of(headers: Mapping[str, str]) -> float | None:
     # Of Brevo. Its documents do not name the unit, so only what can be a pause counts.
     reset = _positive(headers.get("x-sib-ratelimit-reset"))
     return reset if reset is not None and reset <= _DAY_S else None
+
+
+def shown_words(text: str, *, addresses: bool = False) -> str:
+    """The words of a service in one line, and not in a long one.
+
+    ``addresses``: with the IP addresses in them, which can be the one of this server.
+    """
+    words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    if not addresses:
+        words = without_addresses(words[:_MAX_READ_CHARS])
+    return f"{words[:_MAX_SAID_CHARS]}..." if len(words) > _MAX_SAID_CHARS else words
 
 
 def without_addresses(text: str) -> str:

@@ -279,8 +279,17 @@ class UnclearDatesFileError(UnreadableFileError):
 
 
 class ResultSourceError(CampaignForgeError):
-    """Raised when a service that was asked for results gives none. The message says why and
-    what to do. Nothing was saved."""
+    """Raised when a service that was asked for results gives none. Nothing was saved.
+
+    Attributes:
+        message: Why, and what to do.
+        said: The words of the service. They are for the person who asked, so no log gets them.
+    """
+
+    def __init__(self, message: str, *, said: str = "") -> None:
+        self.message = message
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
 
 
 class InvalidAddressError(CampaignForgeError):

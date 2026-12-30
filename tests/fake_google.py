@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qs
@@ -159,7 +159,7 @@ def _planned(planned: tuple[int, Any] | Exception, request: httpx.Request) -> ht
     if isinstance(planned, Exception):
         raise planned
     status, body = planned
-    if isinstance(body, bytes):
+    if isinstance(body, (bytes, Iterator)):  # the pieces of one come one by one
         return httpx.Response(status, content=body)
     return httpx.Response(status, json=body)
 

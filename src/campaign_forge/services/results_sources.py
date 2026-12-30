@@ -250,7 +250,7 @@ class ResultSources:
         try:
             return source.find(scope, campaign, asked)
         except ResultSourceError as exc:
-            logger.warning("%s gave no results: %s", source.name, exc)
+            logger.warning("%s gave no results: %s", source.name, exc.message)
             raise
 
     def _check_days(self, asked: Asked) -> None:
