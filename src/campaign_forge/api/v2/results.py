@@ -12,7 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...domain.performance import Measure, Metric, PerformanceImport
 from ...domain.scope import Scope
 from ...services import Platform
-from ...services.results import Preview, Rate, Results, Side, TextComparison, TextResult
+from ...services.results import (
+    CampaignMetrics,
+    Preview,
+    Rate,
+    Results,
+    Side,
+    TextComparison,
+    TextResult,
+)
 
 #: How many skipped rows are listed. The rest is counted.
 MAX_LISTED_ROWS = 50
@@ -56,10 +64,23 @@ class MetricsInfo(BaseModel):
     roas: float | None = Field(description="Revenue for each unit of spend.")
 
 
-class DayInfo(MetricsInfo):
+class ResultMetricsInfo(MetricsInfo):
+    """The same, and beside it what web analytics counted on the website.
+
+    `clicks` and `visits` count the same people in two ways, so nothing adds them up.
+    """
+
+    visits: int | None = Field(description="Sessions that a link of the campaign started.")
+    key_events: float | None
+    key_events_per_visit: float | None = Field(
+        description="Not a rate: one visit can have several key events."
+    )
+
+
+class DayInfo(ResultMetricsInfo):
     channels: int = Field(
-        description="How many channels have a row for this day. With fewer than on other days, "
-        "its numbers can be lower for that reason alone."
+        description="How many channels report something about themselves for this day. With "
+        "fewer than on other days, their numbers can be lower for that reason alone."
     )
 
 
@@ -102,7 +123,7 @@ class TextResultInfo(BaseModel):
     kind: Literal["ad", "post", "email"]
     channel: str
     label: str
-    metrics: MetricsInfo
+    metrics: ResultMetricsInfo
 
 
 class TargetInfo(BaseModel):
@@ -136,11 +157,11 @@ class TestPlanInfo(BaseModel):
 
 class ResultsInfo(BaseModel):
     imports: list[PerformanceImport]
-    channels: list[MetricsInfo]
-    total: MetricsInfo | None
+    channels: list[ResultMetricsInfo]
+    total: ResultMetricsInfo | None
     days: list[DayInfo]
     texts: list[TextResultInfo]
-    unknown_tags: list[str] = Field(description="Names in the file that fit no text. At most 10.")
+    unknown_tags: list[str] = Field(description="Names in the files that fit no text. At most 10.")
     unknown_rows: int
     targets: list[TargetInfo]
     tests: list[TestPlanInfo]
@@ -193,6 +214,10 @@ def _preview_info(preview: Preview) -> PreviewInfo:
     )
 
 
+def _metrics_info(row: CampaignMetrics) -> ResultMetricsInfo:
+    return ResultMetricsInfo(**row.model_dump())
+
+
 def _text_info(result: TextResult) -> TextResultInfo:
     return TextResultInfo(
         tag=result.tag,
@@ -202,15 +227,15 @@ def _text_info(result: TextResult) -> TextResultInfo:
         kind=result.part.kind,
         channel=result.part.channel,
         label=result.part.label,
-        metrics=MetricsInfo(**result.metrics.model_dump()),
+        metrics=_metrics_info(result.metrics),
     )
 
 
-def _results_info(results: Results) -> ResultsInfo:
+def results_info(results: Results) -> ResultsInfo:
     return ResultsInfo(
         imports=list(results.imports),
-        channels=[MetricsInfo(**row.model_dump()) for row in results.channels],
-        total=MetricsInfo(**results.total.model_dump()) if results.total else None,
+        channels=[_metrics_info(row) for row in results.channels],
+        total=_metrics_info(results.total) if results.total else None,
         days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],
         texts=[_text_info(text) for text in results.texts],
         unknown_tags=list(results.unknown_tags),
@@ -266,7 +291,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
 
         Only imported numbers and what follows from them. Nothing is estimated.
         """
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.post(f"{path}/preview", response_model=PreviewInfo, tags=["results"])
     def preview_import(
@@ -297,7 +322,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
         earlier import has too, only the newer rows count.
         """
         results.add(scope, campaign_id, data, name=name, day_first=day_first)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.delete(f"{path}/imports/{{import_id}}", response_model=ResultsInfo, tags=["results"])
     def delete_import(
@@ -305,7 +330,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Delete an import and its rows. What it replaced counts again."""
         results.delete(scope, campaign_id, import_id)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.put(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
     def set_target(
@@ -313,14 +338,14 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> ResultsInfo:
         """Set what you want to reach. For `spend`, `cpc` and `cpa` it is a ceiling."""
         results.set_target(scope, campaign_id, metric, body.value)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.delete(f"{path}/targets/{{metric}}", response_model=ResultsInfo, tags=["results"])
     def delete_target(
         campaign_id: str, metric: Metric, scope: Scope = Depends(caller)
     ) -> ResultsInfo:
         results.set_target(scope, campaign_id, metric, None)
-        return _results_info(results.view(scope, campaign_id))
+        return results_info(results.view(scope, campaign_id))
 
     @router.get(f"{path}/compare", response_model=TextComparisonInfo, tags=["results"])
     def compare_texts(

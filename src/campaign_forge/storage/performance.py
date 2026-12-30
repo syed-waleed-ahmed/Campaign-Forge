@@ -143,11 +143,13 @@ class PerformanceStore:
         rows: Sequence[SiteRow],
         days: tuple[date, date],
         limits: Sequence[Limit] = (),
+        link_names: Sequence[str] = (),
     ) -> PerformanceImport:
         """Save what a service counted on the website, at least one row.
 
         Args:
             days: the first and the last day it was asked for.
+            link_names: the names of the campaign in links that it was asked for.
 
         Raises:
             NotFoundError: if the campaign is not in the scope.
@@ -177,6 +179,7 @@ class PerformanceStore:
                 skipped=0,
                 days=days,
                 limits=limits,
+                link_names=link_names,
             )
             conn.executemany(
                 "INSERT INTO website_rows (import_id, org_id, user_id, campaign_id, number, "
@@ -213,6 +216,7 @@ class PerformanceStore:
         skipped: int,
         days: tuple[date, date],
         limits: Sequence[Limit] = (),
+        link_names: Sequence[str] = (),
     ) -> tuple[str, int]:
         """The id and the number of a new import, whose rows come next."""
         check_campaign(conn, scope, campaign_id)
@@ -234,7 +238,7 @@ class PerformanceStore:
         conn.execute(
             "INSERT INTO performance_imports (id, org_id, user_id, campaign_id, number, "
             "source, name, digest, row_count, skipped, first_day, last_day, limits_json, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "names_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 import_id,
                 *_owner(scope, campaign_id),
@@ -246,6 +250,7 @@ class PerformanceStore:
                 skipped,
                 *(day.isoformat() for day in days),
                 json.dumps([limit.model_dump(mode="json") for limit in limits]),
+                json.dumps([self._database.clean(name) for name in link_names]),
                 now(),
             ),
         )
@@ -526,5 +531,6 @@ def _import(row: sqlite3.Row, counted: int) -> PerformanceImport:
         first_day=row["first_day"],
         last_day=row["last_day"],
         limits=json.loads(row["limits_json"]),
+        link_names=json.loads(row["names_json"]),
         created_at=row["created_at"],
     )

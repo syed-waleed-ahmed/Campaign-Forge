@@ -361,6 +361,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         (
             "ALTER TABLE performance_imports ADD COLUMN source TEXT NOT NULL DEFAULT 'file'",
             "ALTER TABLE performance_imports ADD COLUMN limits_json TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE performance_imports ADD COLUMN names_json TEXT NOT NULL DEFAULT '[]'",
             # Not columns of performance_rows: the two are replaced by different rules, and
             # the queries on files stay as fast as they are.
             """CREATE TABLE website_rows (

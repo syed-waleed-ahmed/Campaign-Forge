@@ -32,13 +32,11 @@ Metric = Literal[
     "roas",
     "visits",
     "key_events",
-    "key_event_rate",
+    "key_events_per_visit",
 ]
 METRICS: tuple[Metric, ...] = get_args(Metric)
 #: Targets that are met by staying at or below them.
 COSTS: frozenset[Metric] = frozenset({"spend", "cpc", "cpa"})
-#: Targets that are a share, where 1 stands for all.
-SHARES: frozenset[Metric] = frozenset({"ctr", "cvr", "key_event_rate"})
 
 #: Where the rows of an import are from: a file of the user, or a service that was asked.
 Source = Literal["file", "ga4"]
@@ -142,6 +140,8 @@ class PerformanceImport(BaseModel):
     first_day: date
     last_day: date
     limits: tuple[Limit, ...]
+    #: The names of the campaign in links that a service was asked for.
+    link_names: tuple[str, ...]
     created_at: datetime
 
 
