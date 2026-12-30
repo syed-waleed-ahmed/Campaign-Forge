@@ -118,7 +118,7 @@ it("sends a post as a draft unless the person asks for more", async () => {
   expect(channel.value).toBe("ch-1");
   // Exactly the text that goes there, and what is not in it.
   within(dialog).getByText(/Day 4: the bottle\.\s+#launch/);
-  within(dialog).getByText("40 of 3000 characters on LinkedIn");
+  within(dialog).getByText("40 of 3,000 characters on LinkedIn");
   within(dialog).getByText(/^Without a picture\. .*A bottle on a desk$/);
   server[`POST ${POST}`] = [202, { ...DELIVERY, status: "waiting", attempts: 0 }];
   server[SENT] = [200, [DELIVERY]];
@@ -126,7 +126,7 @@ it("sends a post as a draft unless the person asks for more", async () => {
   await screen.findByRole("button", { name: "Draft in Buffer: post 2" });
   expect(sent).toEqual([[`POST ${POST}`, { version: 1, channel_id: "ch-1" }]]);
   expect(screen.queryByRole("dialog")).toBeNull();
-  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("post 2: Draft in Buffer"));
+  expect((await screen.findByText("post 2: Draft in Buffer")).getAttribute("role")).toBe("status");
 });
 
 it("schedules a post for its day on the clock of the channel", async () => {
@@ -345,6 +345,6 @@ it("says in the calendar which text has to be approved first", async () => {
   openPage("/campaigns/cmp-1/calendar", answers);
   const hint = await screen.findByText(/^Before you can send them to Buffer, approve/);
   expect(within(hint).getByRole("link").getAttribute("href")).toBe(ITEM);
-  screen.getByText("Draft in Buffer, version 1");
+  await screen.findByText("Draft in Buffer, version 1");
   expect(screen.queryByRole("button", { name: /to Buffer/ })).toBeNull();
 });
