@@ -29,12 +29,14 @@ export function DaysChart({ days }: { days: Day[] }) {
   const y = (value: number) => 100 - (value / top) * 100;
 
   let line = "";
+  // A day on its own is no line, but a dot: the round ends of a line to itself.
+  let alone = "";
   points.forEach((point, index) => {
     const follows = points[index - 1]?.at === point.at - 1;
-    // A day on its own is a line to itself. Its round ends make it a dot.
     const next = points[index + 1]?.at === point.at + 1;
-    line += `${follows ? "L" : "M"}${x(point.at)} ${y(point.value)}`;
-    if (!follows && !next) line += "h0";
+    const place = `${x(point.at)} ${y(point.value)}`;
+    if (follows || next) line += `${follows ? "L" : "M"}${place}`;
+    else alone += `M${place}h0`;
   });
 
   // A day that has only visits says nothing about the channels.
@@ -80,6 +82,7 @@ export function DaysChart({ days }: { days: Day[] }) {
           >
             <path className="grid" d="M0 0H1000M0 50H1000M0 100H1000" />
             <path className="line" d={line} />
+            <path className="alone" d={alone} />
             {at && <path className="dot" d={`M${x(at.at)} ${y(at.value)}h0`} />}
           </svg>
           {at && (

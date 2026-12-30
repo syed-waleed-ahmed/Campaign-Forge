@@ -1,9 +1,14 @@
 """Imported results, and what the user wants to reach with a campaign (ADR-056).
 
-The rows of an import are never changed. For the same day and channel only the newest import
-counts, so a file that overlaps an older one corrects it instead of counting a second time,
+The rows of an import are never changed. Of the files, only the newest counts for the same day
+and channel, so a file that overlaps an older one corrects it instead of counting a second time,
 and deleting the newer one brings the older numbers back. The same numbers are in the list once:
 if they come back after a newer import took their place, they take the place of the older copy.
+
+A service that posts or emails were sent to gives each its total since it went out (ADR-075). Of
+its answers, only the newest counts for the same text in the same channel, whatever the day. One
+without a row that counts is deleted. A file and a service never replace each other: only a
+person knows if both are about the same posts.
 
 What web analytics counted on the website is in rows of its own (ADR-074). An answer covers
 whole days, so for each day the newest answer that was asked for it counts, also if a channel
@@ -21,17 +26,21 @@ import sqlite3
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from ..domain.activity import ActivityEntry, ActivityKind
 from ..domain.performance import (
     MEASURES,
+    TOTAL_SOURCES,
+    VISIT_SOURCES,
     Counts,
+    FileSum,
     Limit,
     Measurement,
     Metric,
     PerformanceImport,
     PerformanceRow,
+    ServiceRow,
     SiteRow,
     SiteSum,
     Source,
@@ -47,13 +56,26 @@ MAX_IMPORTS_PER_CAMPAIGN = 50
 MAX_ROWS_PER_IMPORT = 20_000
 
 _OWNED = "org_id = ? AND user_id = ? AND campaign_id = ?"
-#: The rows that count: those of the newest import with their day and channel.
+_VISITS, _TOTALS = (
+    ", ".join(f"'{source}'" for source in sources) for sources in (VISIT_SOURCES, TOTAL_SOURCES)
+)
+#: The rows that count: of the files, those of the newest one with their day and channel, and of
+#: the answers of a service, those of the newest one with their text and channel. It needs the
+#: owner three times.
 _COUNTED = (
-    f"WITH newest AS (SELECT day, channel_key, max(number) AS number FROM performance_rows "
-    f"WHERE {_OWNED} GROUP BY day, channel_key), "
-    "counted AS (SELECT r.* FROM performance_rows AS r JOIN newest AS n ON r.day = n.day "
+    "WITH answers AS (SELECT id, source, name, number FROM performance_imports "
+    f"WHERE {_OWNED} AND source IN ({_TOTALS})), "
+    "by_day AS (SELECT day, channel_key, max(number) AS number FROM performance_rows "
+    f"WHERE {_OWNED} AND number NOT IN (SELECT number FROM answers) GROUP BY day, channel_key), "
+    "by_text AS (SELECT a.source, r.tag, r.channel_key, max(a.number) AS number "
+    "FROM answers AS a JOIN performance_rows AS r ON r.import_id = a.id "
+    "GROUP BY a.source, r.tag, r.channel_key), "
+    "counted AS (SELECT r.* FROM performance_rows AS r JOIN by_day AS n ON r.day = n.day "
     "AND r.channel_key = n.channel_key AND r.number = n.number "
-    "WHERE r.org_id = ? AND r.user_id = ? AND r.campaign_id = ?) "
+    "WHERE r.org_id = ? AND r.user_id = ? AND r.campaign_id = ? "
+    "UNION ALL SELECT r.* FROM by_text AS n JOIN answers AS a ON a.number = n.number "
+    "JOIN performance_rows AS r ON r.import_id = a.id AND r.tag = n.tag "
+    "AND r.channel_key = n.channel_key) "
 )
 #: A number that one of the rows does not have is NULL.
 _SUMS = ", ".join(
@@ -66,7 +88,7 @@ _GROUPS = {"channel": "channel_key", "day": "day", "tag": "tag"}
 _SITE_COUNTED = (
     f"WITH counted AS (SELECT * FROM website_rows AS r WHERE {_OWNED} AND NOT EXISTS ("
     "SELECT 1 FROM performance_imports AS i WHERE i.org_id = r.org_id "
-    "AND i.user_id = r.user_id AND i.campaign_id = r.campaign_id AND i.source = 'ga4' "
+    f"AND i.user_id = r.user_id AND i.campaign_id = r.campaign_id AND i.source IN ({_VISITS}) "
     "AND i.number > r.number AND r.day BETWEEN i.first_day AND i.last_day)) "
 )
 #: Every table with something of an import, and its column with the id.
@@ -100,40 +122,45 @@ class PerformanceStore:
             ConflictError: if the same rows are here already, and all of them count.
             CapacityError: if the campaign has too many imports.
         """
-        clean = _once(self._database.clean)
         digest = _digest(rows)
         with self._database.write(deletes=True) as conn:
             self._refuse_same(conn, scope, campaign_id, digest)
             _delete_imports(conn, scope, campaign_id, "digest = ?", (digest,))
-            import_id, number = self._new_import(
+            _refuse_full(conn, scope, campaign_id)
+            self._insert(conn, scope, campaign_id, "file", name, digest, rows, skipped)
+            self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
+            return self._imports(conn, scope, campaign_id)[0]
+
+    def add_totals(
+        self,
+        scope: Scope,
+        campaign_id: str,
+        *,
+        source: Source,
+        name: str,
+        rows: Sequence[PerformanceRow],
+    ) -> PerformanceImport:
+        """Save what a service gave as the totals of posts or emails, at least one row. Its
+        older answers without a row that still counts are deleted.
+
+        Raises:
+            NotFoundError: if the campaign is not in the scope.
+            ConflictError: if the same numbers are here already, and all of them count.
+            CapacityError: if the campaign has too many imports.
+        """
+        digest = totals_digest(source, rows)
+        with self._database.write(deletes=True) as conn:
+            self._refuse_same(conn, scope, campaign_id, digest)
+            _delete_imports(conn, scope, campaign_id, "digest = ?", (digest,))
+            self._insert(conn, scope, campaign_id, source, name, digest, rows)
+            _delete_imports(
                 conn,
                 scope,
                 campaign_id,
-                source="file",
-                name=name,
-                digest=digest,
-                rows=len(rows),
-                skipped=skipped,
-                days=(min(row.day for row in rows), max(row.day for row in rows)),
+                f"source = ? AND id NOT IN ({_COUNTED} SELECT import_id FROM counted)",
+                (source, *_owner(scope, campaign_id) * 3),
             )
-            conn.executemany(
-                "INSERT INTO performance_rows (import_id, org_id, user_id, campaign_id, number, "
-                "day, channel, channel_key, tag, impressions, clicks, conversions, spend, "
-                "revenue) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    (
-                        import_id,
-                        *_owner(scope, campaign_id),
-                        number,
-                        row.day.isoformat(),
-                        clean(row.channel),
-                        clean(row.channel).casefold(),
-                        clean(row.tag).casefold(),
-                        *(getattr(row, measure) for measure in MEASURES),
-                    )
-                    for row in rows
-                ),
-            )
+            _refuse_full(conn, scope, campaign_id, new=0)  # it is here already
             self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
             return self._imports(conn, scope, campaign_id)[0]
 
@@ -171,6 +198,7 @@ class PerformanceStore:
                 "source = ? AND first_day >= ? AND last_day <= ?",
                 (source, *(day.isoformat() for day in days)),
             )
+            _refuse_full(conn, scope, campaign_id)
             import_id, number = self._new_import(
                 conn,
                 scope,
@@ -206,6 +234,49 @@ class PerformanceStore:
             self._log(conn, scope, campaign_id, ActivityKind.RESULTS_IMPORTED, name)
             return self._imports(conn, scope, campaign_id)[0]
 
+    def _insert(
+        self,
+        conn: sqlite3.Connection,
+        scope: Scope,
+        campaign_id: str,
+        source: Source,
+        name: str,
+        digest: str,
+        rows: Sequence[PerformanceRow],
+        skipped: int = 0,
+    ) -> None:
+        """A new import with its rows, whatever is there already."""
+        clean = _once(self._database.clean)
+        import_id, number = self._new_import(
+            conn,
+            scope,
+            campaign_id,
+            source=source,
+            name=name,
+            digest=digest,
+            rows=len(rows),
+            skipped=skipped,
+            days=(min(row.day for row in rows), max(row.day for row in rows)),
+        )
+        conn.executemany(
+            "INSERT INTO performance_rows (import_id, org_id, user_id, campaign_id, number, "
+            "day, channel, channel_key, tag, impressions, clicks, conversions, spend, "
+            "revenue) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                (
+                    import_id,
+                    *_owner(scope, campaign_id),
+                    number,
+                    row.day.isoformat(),
+                    clean(row.channel),
+                    clean(row.channel).casefold(),
+                    clean(row.tag).casefold(),
+                    *(getattr(row, measure) for measure in MEASURES),
+                )
+                for row in rows
+            ),
+        )
+
     def _new_import(
         self,
         conn: sqlite3.Connection,
@@ -222,15 +293,10 @@ class PerformanceStore:
         link_names: Sequence[str] = (),
     ) -> tuple[str, int]:
         """The id and the number of a new import, whose rows come next."""
-        count, last = conn.execute(
-            f"SELECT count(*), coalesce(max(number), 0) FROM performance_imports WHERE {_OWNED}",
+        (last,) = conn.execute(
+            f"SELECT coalesce(max(number), 0) FROM performance_imports WHERE {_OWNED}",
             _owner(scope, campaign_id),
         ).fetchone()
-        if count >= MAX_IMPORTS_PER_CAMPAIGN:
-            raise CapacityError(
-                f"This campaign already has {count} imports, which is the limit. "
-                "Delete one that a newer one replaces."
-            )
         import_id = f"imp-{uuid.uuid4().hex[:12]}"
         conn.execute(
             "INSERT INTO performance_imports (id, org_id, user_id, campaign_id, number, "
@@ -268,6 +334,12 @@ class PerformanceStore:
             check_campaign(conn, scope, campaign_id)
             return self._same(conn, scope, campaign_id, _digest(rows))
 
+    def same_totals(self, scope: Scope, campaign_id: str, digest: str) -> PerformanceImport | None:
+        """The import with this :func:`totals_digest`, if all of its rows count."""
+        with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
+            return self._same(conn, scope, campaign_id, digest)
+
     def same_visits(
         self,
         scope: Scope,
@@ -288,7 +360,7 @@ class PerformanceStore:
         with self._database.read() as conn:
             rows = conn.execute(
                 "SELECT campaign_id, names_json FROM performance_imports "
-                "WHERE org_id = ? AND user_id = ? AND source != 'file'",
+                f"WHERE org_id = ? AND user_id = ? AND source IN ({_VISITS})",
                 (scope.org_id, scope.user_id),
             ).fetchall()
         names: dict[str, set[str]] = {}
@@ -297,17 +369,17 @@ class PerformanceStore:
         return names
 
     def replaced(self, scope: Scope, campaign_id: str, rows: Sequence[PerformanceRow]) -> int:
-        """How many rows that count now would not count beside these, but again without them. So
-        the rows of an older copy are not among them: it would be gone."""
+        """How many rows of files that count now would not count beside a file with these, but
+        again without it. So the rows of an older copy are not among them: it would be gone."""
         clean = _once(self._database.clean)
         new = {(row.day.isoformat(), clean(row.channel).casefold()) for row in rows}
         owner = _owner(scope, campaign_id)
         with self._database.read() as conn:
             found = conn.execute(
-                f"{_COUNTED} SELECT day, channel_key, count(*) FROM counted WHERE import_id NOT "
-                f"IN (SELECT id FROM performance_imports WHERE {_OWNED} AND digest = ?) "
-                "GROUP BY day, channel_key",
-                (*owner * 3, _digest(rows)),
+                f"{_COUNTED} SELECT day, channel_key, count(*) FROM counted WHERE import_id IN "
+                f"(SELECT id FROM performance_imports WHERE {_OWNED} AND source = 'file' "
+                "AND digest != ?) GROUP BY day, channel_key",
+                (*owner * 4, _digest(rows)),
             ).fetchall()
         return sum(count for day, channel, count in found if (day, channel) in new)
 
@@ -349,7 +421,7 @@ class PerformanceStore:
     ) -> list[PerformanceImport]:
         by_import = "SELECT import_id, count(*) FROM counted GROUP BY import_id"
         owner = _owner(scope, campaign_id)
-        counted = dict(conn.execute(f"{_COUNTED} {by_import}", owner * 2).fetchall())
+        counted = dict(conn.execute(f"{_COUNTED} {by_import}", owner * 3).fetchall())
         counted |= dict(conn.execute(f"{_SITE_COUNTED} {by_import}", owner).fetchall())
         rows = conn.execute(
             f"SELECT * FROM performance_imports WHERE {_OWNED} ORDER BY number DESC", owner
@@ -409,14 +481,41 @@ class PerformanceStore:
                 f"{_COUNTED} SELECT max({by}) AS name, count(*) AS row_count, "
                 f"count(DISTINCT channel_key) AS channels, {_SUMS} "
                 f"FROM counted GROUP BY {group} ORDER BY {group}",
-                _owner(scope, campaign_id) * 2,
+                _owner(scope, campaign_id) * 3,
+            ).fetchall()
+        return [Summed(channels=row["channels"], **_sums(row)) for row in rows]
+
+    def file_sums(self, scope: Scope, campaign_id: str) -> list[FileSum]:
+        """The rows of files that count, added up by channel and text."""
+        owner = _owner(scope, campaign_id)
+        with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
+            rows = conn.execute(
+                f"{_COUNTED} SELECT max(channel) AS name, tag, count(*) AS row_count, {_SUMS} "
+                "FROM counted WHERE import_id IN (SELECT id FROM performance_imports "
+                f"WHERE {_OWNED} AND source = 'file') "
+                "GROUP BY channel_key, tag ORDER BY channel_key, tag",
+                owner * 4,
+            ).fetchall()
+        return [FileSum(tag=row["tag"], channels=1, **_sums(row)) for row in rows]
+
+    def service_rows(self, scope: Scope, campaign_id: str) -> list[ServiceRow]:
+        """The totals of posts and emails that count, those of the oldest answer first."""
+        with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
+            rows = conn.execute(
+                f"{_COUNTED} SELECT r.*, a.source, a.name AS service FROM counted AS r "
+                "JOIN answers AS a ON a.id = r.import_id "
+                "ORDER BY r.number, r.day, r.channel_key, r.tag",
+                _owner(scope, campaign_id) * 3,
             ).fetchall()
         return [
-            Summed(
-                name=row["name"],
-                rows=row["row_count"],
-                channels=row["channels"],
-                known=Counts(**{measure: row[f"known_{measure}"] for measure in MEASURES}),
+            ServiceRow(
+                source=row["source"],
+                service=row["service"],
+                day=date.fromisoformat(row["day"]),
+                channel=row["channel"],
+                tag=row["tag"],
                 **{measure: row[measure] for measure in MEASURES},
             )
             for row in rows
@@ -532,7 +631,7 @@ def _once(clean: Callable[[str], str]) -> Callable[[str], str]:
     return remembered
 
 
-def _digest(rows: Sequence[PerformanceRow]) -> str:
+def _digest(rows: Sequence[PerformanceRow], source: Source = "file") -> str:
     """The same for the same numbers, also in another order or saved in another format."""
     lines = sorted(
         json.dumps(
@@ -545,7 +644,14 @@ def _digest(rows: Sequence[PerformanceRow]) -> str:
         )
         for row in rows
     )
-    return hashlib.sha256("\n".join(lines).encode("ascii")).hexdigest()
+    # The digests of files are older than the services, so they do not name their source.
+    named = [] if source == "file" else [json.dumps(source)]
+    return hashlib.sha256("\n".join([*named, *lines]).encode("ascii")).hexdigest()
+
+
+def totals_digest(source: Source, rows: Sequence[PerformanceRow]) -> str:
+    """The same for the same numbers of one service. A file with them is something else."""
+    return _digest(rows, source)
 
 
 def visits_digest(source: Source, days: tuple[date, date], rows: Sequence[SiteRow]) -> str:
@@ -563,10 +669,10 @@ def visits_digest(source: Source, days: tuple[date, date], rows: Sequence[SiteRo
 
 
 def _still_counts(entry: PerformanceImport, newer: Sequence[PerformanceImport]) -> bool:
-    """If the page has all that is in this import. An answer of a service is also about days on
+    """If the page has all that is in this import. An answer about visits is also about days on
     which nobody came. They have no row, so a newer answer about them does not show in
     ``counted``."""
-    if entry.source == "file":
+    if entry.source not in VISIT_SOURCES:
         return entry.counted == entry.rows
     return not any(
         other.source == entry.source
@@ -574,6 +680,18 @@ def _still_counts(entry: PerformanceImport, newer: Sequence[PerformanceImport]) 
         and entry.first_day <= other.last_day
         for other in newer
     )
+
+
+def _refuse_full(conn: sqlite3.Connection, scope: Scope, campaign_id: str, *, new: int = 1) -> None:
+    """Refuse ``new`` imports more than a campaign can have."""
+    (count,) = conn.execute(
+        f"SELECT count(*) FROM performance_imports WHERE {_OWNED}", _owner(scope, campaign_id)
+    ).fetchone()
+    if count + new > MAX_IMPORTS_PER_CAMPAIGN:
+        raise CapacityError(
+            f"This campaign already has {MAX_IMPORTS_PER_CAMPAIGN} imports, which is the limit. "
+            "Delete one that a newer one replaces."
+        )
 
 
 def _delete_imports(
@@ -594,6 +712,16 @@ def _delete(conn: sqlite3.Connection, scope: Scope, campaign_id: str, import_id:
             f"DELETE FROM {table} WHERE {key} = ? AND {_OWNED}",
             (import_id, *_owner(scope, campaign_id)),
         )
+
+
+def _sums(row: sqlite3.Row) -> dict[str, Any]:
+    """What :class:`Summed` needs of a row with :data:`_SUMS`."""
+    return {
+        "name": row["name"],
+        "rows": row["row_count"],
+        "known": Counts(**{measure: row[f"known_{measure}"] for measure in MEASURES}),
+        **{measure: row[measure] for measure in MEASURES},
+    }
 
 
 def _import(row: sqlite3.Row, counted: int) -> PerformanceImport:

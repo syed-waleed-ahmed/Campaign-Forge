@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -81,9 +81,9 @@ class MemberService:
         """The members of every workspace, for whoever has this computer."""
         return self._store.everybody()
 
-    def elsewhere(self) -> bool:
-        """Whether a team works on other data than the user of this computer."""
-        return any(member.workspace != Scope.local() for member in self._store.everybody())
+    def workspaces(self) -> frozenset[Scope]:
+        """The data that the teams here work on."""
+        return frozenset(member.workspace for member in self._store.everybody())
 
     def exist(self) -> bool:
         """Whether anyone can sign in with a password here."""
@@ -225,3 +225,28 @@ class MemberService:
 def normal_email(email: str) -> str:
     """People write their own address in different ways."""
     return email.strip().casefold()
+
+
+class Tenants:
+    """Who has campaigns on this server: every API key and every team (ADR-073).
+
+    A team and the key of the same campaigns are one of them. A team can begin while the server
+    runs, so the answers are not kept.
+    """
+
+    def __init__(self, keys: Iterable[str], members: MemberService) -> None:
+        self._keys = frozenset(Scope.of_key(key) for key in keys)
+        self._members = members
+
+    def _all(self) -> frozenset[Scope]:
+        return self._keys | self._members.workspaces()
+
+    def alone(self) -> bool:
+        """Whether one of them has the server to itself. The user of this computer is not
+        counted beside it, because a single key or team is theirs."""
+        return len(self._all()) <= 1
+
+    def shared(self) -> bool:
+        """Whether there can be campaigns that the user of this computer, and the team of that
+        user, do not know."""
+        return bool(self._all() - {Scope.local()})

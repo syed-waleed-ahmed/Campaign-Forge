@@ -6,12 +6,14 @@ import { DaysChart } from "../components/DaysChart";
 import { ImportForm, Imports } from "../components/ImportResults";
 import { MetricsTable } from "../components/MetricsTable";
 import { Limits, SourceForm } from "../components/SourceResults";
+import { Overlaps } from "../components/SourceTotals";
 import { TaggedLinks } from "../components/TaggedLinks";
 import { Targets } from "../components/Targets";
 import { TestSizes, TextResults } from "../components/TextResults";
 import { Loading, Problem } from "../components/ui";
 import { useMay } from "../lib/may";
 import { CHANNEL_METRICS, SITE_METRICS, daysText, hasSome } from "../lib/metrics";
+import { aboutText, isTotal } from "../lib/sources";
 import { count, list } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Results.css";
@@ -60,11 +62,7 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
   const services =
     mayEdit &&
     sources.data?.map((source) => (
-      <Part
-        key={source.id}
-        title={source.name}
-        about="How many visits the links of your texts brought, and how many key events followed. You see the numbers before anything is saved."
-      >
+      <Part key={source.id} title={source.name} about={aboutText(source)}>
         <SourceForm campaign={campaign} source={source} onSaved={changed} />
       </Part>
     ));
@@ -103,7 +101,9 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         <Targets
           campaign={campaign}
           targets={results.targets}
-          website={hasVisits(results) || (sources.data ?? []).length > 0}
+          website={
+            hasVisits(results) || (sources.data ?? []).some(({ counts }) => counts === "visits")
+          }
         />
       </Part>
       {hasData && (
@@ -160,7 +160,8 @@ function originOf({ imports }: ResultsData): string {
 }
 
 function Channels({ results }: { results: ResultsData }) {
-  const { channels, days, limits, total } = results;
+  const { channels, days, imports, limits, overlaps, total } = results;
+  const totals = [...new Set(imports.filter((one) => isTotal(one.source)).map(({ name }) => name))];
   const reported = hasSome(channels, CHANNEL_METRICS);
   const first = days[0]?.name;
   const last = days[days.length - 1]?.name;
@@ -180,9 +181,18 @@ function Channels({ results }: { results: ResultsData }) {
         A dash means that nothing you imported says it, or that it would be a division by zero.
         {reported &&
           channels.length > 1 &&
-          " A total needs the number of every channel: write 0 in the file where there was none."}
+          " A total needs the number of every row. In a file, write 0 where there was none."}
+        {totals.length > 0 &&
+          ` ${list(totals)} ${totals.length > 1 ? "do" : "does"} not report every number, so some totals stay empty.`}
         {reported && " Money is in the currency of your files."}
       </p>
+      {totals.length > 0 && (
+        <p className="hint">
+          The numbers of {list(totals)} are totals since a post or an email went out. They stand on
+          that day, in UTC.
+        </p>
+      )}
+      <Overlaps overlaps={overlaps} />
       {hasVisits(results) && (
         <p className="hint">
           Visits and key events were counted on your website

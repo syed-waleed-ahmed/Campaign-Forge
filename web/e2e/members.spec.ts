@@ -299,8 +299,19 @@ test.describe("on a server with Buffer, Brevo and Google Analytics", () => {
     await expect(page.getByRole("dialog").getByText(/^Bea Klein sent it\./)).toBeVisible();
     await check(page);
 
+    // The post of Bea is out, and Ada gets its numbers.
+    const results = `/campaigns/${id}/results`;
+    const out = { post_id: "post-1", at: new Date(Date.now() - 86_400_000).toISOString() };
+    await page.request.post(`http://127.0.0.1:${server.services}/post-is-out`, {
+      data: { ...out, impressions: 1500, clicks: 12 },
+    });
+    await page.goto(results);
+    await page.getByRole("button", { name: "Get results from Buffer" }).click();
+    await page.getByRole("button", { name: "Save 1 row" }).click();
+    await expect(page.getByText("1 row of Buffer saved.")).toBeVisible();
+
     await setRole(page, "Viewer");
-    const pages = [calendar, textOf("social"), textOf("email"), `/campaigns/${id}/results`];
+    const pages = [calendar, textOf("social"), textOf("email"), results];
     expect(await readsOnly(bea, [...pages, "/deliveries", "/settings"])).toEqual([]);
     await bea.goto(calendar);
     await expect(bea.getByText("Draft in Buffer")).toBeVisible();
@@ -308,5 +319,8 @@ test.describe("on a server with Buffer, Brevo and Google Analytics", () => {
     const panel = bea.getByRole("complementary", { name: "Buffer" });
     await expect(panel).toContainText("1 post of version 1 is there.");
     await expect(panel).toContainText("An approver can send the posts.");
+    await bea.goto(results);
+    await expect(bea.getByRole("region", { name: "Results by channel" })).toContainText("1,500");
+    await expect(bea.getByRole("region", { name: /^(Buffer|Brevo|Google Analytics)$/ })).toHaveCount(0);
   });
 });

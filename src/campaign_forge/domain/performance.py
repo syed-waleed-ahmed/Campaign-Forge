@@ -1,4 +1,4 @@
-"""What a campaign achieved, as far as the user has imported it (ADR-056, ADR-074).
+"""What a campaign achieved, as far as the user has imported it (ADR-056, ADR-074, ADR-075).
 
 A number that a file does not have is ``None`` everywhere, never 0: nobody measured it.
 """
@@ -39,7 +39,11 @@ METRICS: tuple[Metric, ...] = get_args(Metric)
 COSTS: frozenset[Metric] = frozenset({"spend", "cpc", "cpa"})
 
 #: Where the rows of an import are from: a file of the user, or a service that was asked.
-Source = Literal["file", "ga4"]
+Source = Literal["file", "ga4", "buffer", "brevo"]
+#: Services that count the visits of a website, day by day (ADR-074).
+VISIT_SOURCES: tuple[Source, ...] = ("ga4",)
+#: Services that give each post or email its total since it went out (ADR-075).
+TOTAL_SOURCES: tuple[Source, ...] = ("buffer", "brevo")
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,15 @@ class PerformanceRow(Counts):
     channel: str
     #: The ``utm_content`` of the link, which names a text and its version. Empty without one.
     tag: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class ServiceRow(PerformanceRow):
+    """The total of one post or email, on the day it went out."""
+
+    source: Source
+    #: The name of the service.
+    service: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -102,6 +115,13 @@ class Summed(Counts):
     known: Counts
 
 
+@dataclass(frozen=True, kw_only=True)
+class FileSum(Summed):
+    """The rows of files with one channel and one text together. ``name`` is the channel."""
+
+    tag: str
+
+
 class Limit(BaseModel):
     """What limits the trust in the numbers of a service, as that service says it.
 
@@ -127,7 +147,7 @@ class PerformanceImport(BaseModel):
 
     id: str
     campaign_id: str
-    #: Counts up in a campaign. For the same day and channel, the highest number counts.
+    #: Counts up in a campaign. Where a newer import replaces an older one, the higher counts.
     number: int = Field(ge=1)
     source: Source
     name: str
@@ -136,7 +156,7 @@ class PerformanceImport(BaseModel):
     counted: int
     #: Rows of the file that could not be read and are not in the numbers.
     skipped: int
-    #: The days of the rows. For a service: the days it was asked for, also those without one.
+    #: The days of the rows. For visits: the days that were asked for, also those without one.
     first_day: date
     last_day: date
     limits: tuple[Limit, ...]

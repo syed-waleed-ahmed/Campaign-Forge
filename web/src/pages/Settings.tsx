@@ -424,9 +424,10 @@ function ResultServices() {
           {source.problem && <p>{source.problem}</p>}
         </div>
       ))}
-      {data?.length === 0 && (
+      {data && !data.some(({ counts }) => counts === "visits") && (
         <p>
-          None. With Google Analytics, a campaign can take in the visits of its links without a file.{" "}
+          {data.length === 0 && "None. "}
+          With Google Analytics, a campaign can take in the visits of its links without a file.{" "}
           <Name>CF_GA4_PROPERTY_ID</Name> <Name>CF_GA4_KEY_FILE</Name>
         </p>
       )}

@@ -14887,7 +14887,7 @@
           "results"
         ],
         "summary": "Preview Answer",
-        "description": "Ask a service what the tagged links of this campaign did. Saves nothing.\n\n429 if this key or team, or the whole server, asked it too often within an hour.",
+        "description": "Ask a service for the results of this campaign. Saves nothing.\n\n429 if the service got too many requests from this key or team, or from the whole server.",
         "operationId": "preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post",
         "security": [
           {
@@ -14933,7 +14933,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SourcePreviewInfo"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/VisitsPreviewInfo"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TotalsPreviewInfo"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "counts",
+                    "mapping": {
+                      "visits": "#/components/schemas/VisitsPreviewInfo",
+                      "totals": "#/components/schemas/TotalsPreviewInfo"
+                    }
+                  },
+                  "title": "Response Preview Answer Api V2 Campaigns  Campaign Id  Results Sources  Source  Preview Post"
                 }
               }
             }
@@ -15047,7 +15062,7 @@
           "results"
         ],
         "summary": "Add Answer",
-        "description": "Save the numbers of a preview, asked for with the same days and names.\n\n409 if the service has other numbers by now, or if they are saved already. An answer is\nheld for 15 minutes at most; after that the service is asked again, which counts like a\npreview. For a day that an earlier import from this service has too, only the newer rows\ncount.",
+        "description": "Save the numbers of a preview, asked for in the same way.\n\n409 if the service has other numbers by now, or if they are saved already. An answer is\nheld for 15 minutes at most; after that the service is asked again, which counts like a\npreview. The newest answer of a service counts: of visits for a day, and of totals for a\ntext in a channel.",
         "operationId": "add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post",
         "security": [
           {
@@ -22597,6 +22612,95 @@
         ],
         "title": "ContentSummary"
       },
+      "CountedInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "Its `utm_content`, such as `social-2-v1`."
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its place in the text, from 1."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "post",
+              "email"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "Where it went: the network of a post, or `Email`."
+          },
+          "account": {
+            "type": "string",
+            "title": "Account",
+            "description": "The account in Buffer or the sender in Brevo, as it was called at that time."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "The day it went out, in UTC."
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "content_id",
+          "version",
+          "number",
+          "kind",
+          "label",
+          "channel",
+          "account",
+          "day",
+          "impressions",
+          "clicks"
+        ],
+        "title": "CountedInfo",
+        "description": "One row: the total since it went out, as the service has it now."
+      },
       "CriticInfo": {
         "properties": {
           "kind": {
@@ -23202,6 +23306,36 @@
         "type": "object",
         "title": "Dropped",
         "description": "How many of the options that a model wrote were left out by code, by reason."
+      },
+      "DroppedInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "label",
+          "channel",
+          "day"
+        ],
+        "title": "DroppedInfo",
+        "description": "A saved number without a newer one."
       },
       "DuplicateRequest": {
         "properties": {
@@ -25145,6 +25279,92 @@
         ],
         "title": "ModelUseInfo"
       },
+      "NotCountedInfo": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "Its `utm_content`, such as `social-2-v1`."
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its place in the text, from 1."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ad",
+              "post",
+              "email"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "Where it went: the network of a post, or `Email`."
+          },
+          "account": {
+            "type": "string",
+            "title": "Account",
+            "description": "The account in Buffer or the sender in Brevo, as it was called at that time."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_out",
+              "no_date",
+              "reminder",
+              "not_counted",
+              "no_numbers",
+              "gone",
+              "hidden",
+              "account_gone",
+              "unknown"
+            ],
+            "title": "Reason",
+            "description": "`not_out`: it is a draft, or it waits. `no_date`: it went out, or it is in the archive of the service, which does not say when it went out. `reminder`: Buffer reminded a person to publish it, and does not know if that was done. `not_counted`: it is out, and the service has not counted anything yet. `no_numbers`: nobody reports impressions or clicks above 0. `gone`: the service does not have it any more. `hidden`: Buffer does not show it to the key. `account_gone`: its account is not in Buffer any more. `unknown`: it may be there, but no answer said so when it was sent."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "Only for `not_out` and `no_date`: what the service calls that."
+          },
+          "stays": {
+            "type": "boolean",
+            "title": "Stays",
+            "description": "A number of this text in this channel was saved before, and stays."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "content_id",
+          "version",
+          "number",
+          "kind",
+          "label",
+          "channel",
+          "account",
+          "reason",
+          "state",
+          "stays"
+        ],
+        "title": "NotCountedInfo"
+      },
       "NoteInfo": {
         "properties": {
           "source": {
@@ -25493,6 +25713,53 @@
         ],
         "title": "OptionsRequest"
       },
+      "OverlapInfo": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4",
+              "buffer",
+              "brevo"
+            ],
+            "title": "Source"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service",
+            "description": "The name of the service."
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "What the service calls the channel."
+          },
+          "in_file": {
+            "type": "string",
+            "title": "In File",
+            "description": "What the file calls it. Another name: one text is in both."
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags",
+            "description": "The texts that both name in this channel."
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "service",
+          "channel",
+          "in_file",
+          "tags"
+        ],
+        "title": "OverlapInfo",
+        "description": "A channel with impressions or clicks from a file and from a service.\n\nBoth count. Only a person knows if they are about the same posts, or if the file has other\nones, such as ads."
+      },
       "PasswordChange": {
         "properties": {
           "current": {
@@ -25556,7 +25823,9 @@
             "type": "string",
             "enum": [
               "file",
-              "ga4"
+              "ga4",
+              "buffer",
+              "brevo"
             ],
             "title": "Source"
           },
@@ -26111,6 +26380,14 @@
             ],
             "description": "The import that has the same rows, if all of them count."
           },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/OverlapInfo"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "description": "Where a service has numbers that can be about the same posts."
+          },
           "matched": {
             "type": "integer",
             "title": "Matched",
@@ -26139,6 +26416,7 @@
           "skipped_rows",
           "replaced",
           "same_as",
+          "overlaps",
           "matched",
           "unknown_tags"
         ],
@@ -26797,13 +27075,24 @@
             "type": "string",
             "enum": [
               "file",
-              "ga4"
+              "ga4",
+              "buffer",
+              "brevo"
             ],
             "title": "Id"
           },
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "counts": {
+            "type": "string",
+            "enum": [
+              "visits",
+              "totals"
+            ],
+            "title": "Counts",
+            "description": "`visits`: the visits of a website, for the days that you ask for. `totals`: the total of each post or email that was sent there, without days."
           },
           "problem": {
             "anyOf": [
@@ -26822,6 +27111,7 @@
         "required": [
           "id",
           "name",
+          "counts",
           "problem"
         ],
         "title": "ResultSourceInfo"
@@ -26842,6 +27132,14 @@
             "type": "array",
             "title": "Limits",
             "description": "Only of services. What was said of a day does not count any more after a newer answer about that day."
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/OverlapInfo"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "description": "Where a file and a service have numbers that can be about the same posts."
           },
           "channels": {
             "items": {
@@ -26905,6 +27203,7 @@
         "required": [
           "imports",
           "limits",
+          "overlaps",
           "channels",
           "total",
           "days",
@@ -28555,13 +28854,27 @@
       "SourceImport": {
         "properties": {
           "first_day": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "First Day"
           },
           "last_day": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Last Day",
             "description": "At most two years after the first. What a service says about today and yesterday can still grow."
           },
@@ -28587,8 +28900,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "first_day",
-          "last_day",
           "fingerprint"
         ],
         "title": "SourceImport"
@@ -28646,7 +28957,9 @@
             "type": "string",
             "enum": [
               "file",
-              "ga4"
+              "ga4",
+              "buffer",
+              "brevo"
             ],
             "title": "Source"
           },
@@ -28671,141 +28984,30 @@
         "title": "SourceLimitsInfo",
         "description": "What limits the trust in the numbers of one service that count now."
       },
-      "SourcePreviewInfo": {
+      "SourceQuestion": {
         "properties": {
           "first_day": {
-            "type": "string",
-            "format": "date",
-            "title": "First Day"
-          },
-          "last_day": {
-            "type": "string",
-            "format": "date",
-            "title": "Last Day"
-          },
-          "time_zone": {
-            "type": "string",
-            "title": "Time Zone",
-            "description": "Where a day begins at the service. Empty: it did not say."
-          },
-          "link_names": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Link Names",
-            "description": "The names in links that it was asked for."
-          },
-          "rows": {
-            "type": "integer",
-            "title": "Rows"
-          },
-          "channels": {
-            "items": {
-              "$ref": "#/components/schemas/ResultMetricsInfo"
-            },
-            "type": "array",
-            "title": "Channels"
-          },
-          "total": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ResultMetricsInfo"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "texts": {
-            "items": {
-              "$ref": "#/components/schemas/TextResultInfo"
-            },
-            "type": "array",
-            "title": "Texts"
-          },
-          "left_out": {
-            "items": {
-              "$ref": "#/components/schemas/LeftOutInfo"
-            },
-            "type": "array",
-            "title": "Left Out",
-            "description": "Visits that are not in the rows, and why."
-          },
-          "limits": {
-            "items": {
-              "$ref": "#/components/schemas/Limit"
-            },
-            "type": "array",
-            "title": "Limits",
-            "description": "What limits the trust in the numbers."
-          },
-          "replaced": {
-            "type": "integer",
-            "title": "Replaced",
-            "description": "Rows of earlier imports that would not count any more."
-          },
-          "same_as": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PerformanceImport"
+                "type": "string",
+                "format": "date"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The import that has the same answer, if no newer one is about its days."
-          },
-          "namesakes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Namesakes",
-            "description": "Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one."
-          },
-          "shared": {
-            "type": "boolean",
-            "title": "Shared",
-            "description": "If others than you and your team can use this server. All of them read the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart."
-          },
-          "fingerprint": {
-            "type": "string",
-            "title": "Fingerprint",
-            "description": "Send it back to save exactly these numbers."
-          }
-        },
-        "type": "object",
-        "required": [
-          "first_day",
-          "last_day",
-          "time_zone",
-          "link_names",
-          "rows",
-          "channels",
-          "total",
-          "texts",
-          "left_out",
-          "limits",
-          "replaced",
-          "same_as",
-          "namesakes",
-          "shared",
-          "fingerprint"
-        ],
-        "title": "SourcePreviewInfo",
-        "description": "What a service says, and what saving it would change. Nothing is saved."
-      },
-      "SourceQuestion": {
-        "properties": {
-          "first_day": {
-            "type": "string",
-            "format": "date",
             "title": "First Day"
           },
           "last_day": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Last Day",
             "description": "At most two years after the first. What a service says about today and yesterday can still grow."
           },
@@ -28824,11 +29026,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "first_day",
-          "last_day"
-        ],
-        "title": "SourceQuestion"
+        "title": "SourceQuestion",
+        "description": "What a service that counts visits needs. For any other it is `{}`: this server knows which\nposts and emails it sent there."
       },
       "SourceUpdate": {
         "properties": {
@@ -29900,6 +30099,124 @@
         ],
         "title": "TextSegment"
       },
+      "TotalsPreviewInfo": {
+        "properties": {
+          "counts": {
+            "type": "string",
+            "const": "totals",
+            "title": "Counts"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "counted": {
+            "items": {
+              "$ref": "#/components/schemas/CountedInfo"
+            },
+            "type": "array",
+            "title": "Counted"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/NotCountedInfo"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Without a row, and why. Never a 0."
+          },
+          "more": {
+            "type": "integer",
+            "title": "More",
+            "description": "How many older ones the service was not asked about. An answer is about the newest 60 posts or 20 emails."
+          },
+          "replaced": {
+            "type": "integer",
+            "title": "Replaced",
+            "description": "Rows of earlier answers that would not count any more."
+          },
+          "same_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformanceImport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The import that has the same rows, if all of them count."
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedInfo"
+            },
+            "type": "array",
+            "title": "Dropped",
+            "description": "Saved numbers that would go, although nothing newer is known about their posts: another post of the same text in the same channel takes the place of all of them."
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/OverlapInfo"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "description": "Where a file has numbers that can be about the same posts. Both would count."
+          },
+          "file_channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "File Channels",
+            "description": "The channels of files with impressions or clicks. The same posts can be there under another name."
+          },
+          "incomplete": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "impressions",
+                "clicks",
+                "conversions",
+                "spend",
+                "revenue",
+                "ctr",
+                "cvr",
+                "cpc",
+                "cpa",
+                "roas",
+                "visits",
+                "key_events",
+                "key_events_per_visit"
+              ]
+            },
+            "type": "array",
+            "title": "Incomplete",
+            "description": "Totals of the campaign that would be empty, because the service does not report these numbers."
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Send it back to save exactly these numbers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "rows",
+          "counted",
+          "left_out",
+          "more",
+          "replaced",
+          "same_as",
+          "dropped",
+          "overlaps",
+          "file_channels",
+          "incomplete",
+          "fingerprint"
+        ],
+        "title": "TotalsPreviewInfo",
+        "description": "What a service says about the posts or emails of this campaign, and what saving it would\nchange. Nothing is saved. The newest are first."
+      },
       "TurnInfo": {
         "properties": {
           "id": {
@@ -30234,6 +30551,137 @@
         ],
         "title": "VersionOrigin",
         "description": "Who wrote a version."
+      },
+      "VisitsPreviewInfo": {
+        "properties": {
+          "counts": {
+            "type": "string",
+            "const": "visits",
+            "title": "Counts"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "description": "Where a day begins at the service. Empty: it did not say."
+          },
+          "link_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Link Names",
+            "description": "The names in links that it was asked for."
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ResultMetricsInfo"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultMetricsInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextResultInfo"
+            },
+            "type": "array",
+            "title": "Texts"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutInfo"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Visits that are not in the rows, and why."
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Limits",
+            "description": "What limits the trust in the numbers."
+          },
+          "replaced": {
+            "type": "integer",
+            "title": "Replaced",
+            "description": "Rows of earlier imports that would not count any more."
+          },
+          "same_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformanceImport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The import that has the same answer, if no newer one is about its days."
+          },
+          "namesakes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Namesakes",
+            "description": "Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one."
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "If others than you and your team can use this server. All of them read the same property, so visits through links of somebody else with the same campaign name are in the numbers too, and cannot be told apart."
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Send it back to save exactly these numbers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "first_day",
+          "last_day",
+          "time_zone",
+          "link_names",
+          "rows",
+          "channels",
+          "total",
+          "texts",
+          "left_out",
+          "limits",
+          "replaced",
+          "same_as",
+          "namesakes",
+          "shared",
+          "fingerprint"
+        ],
+        "title": "VisitsPreviewInfo",
+        "description": "The visits that a service counted, and what saving them would change. Nothing is saved."
       },
       "WebhookInfo": {
         "properties": {

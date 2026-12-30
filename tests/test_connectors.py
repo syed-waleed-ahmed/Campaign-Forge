@@ -762,7 +762,7 @@ def test_the_log_has_no_key_and_no_words_of_a_service(
         assert secret not in caplog.text and secret not in repr(vars(world.service))
 
     world.now += timedelta(minutes=1)
-    world.service = world.restarted(Clients(brevo=fake.brevo(shows_addresses=True)))
+    world.service = world.restarted(Clients(brevo=fake.brevo(shows_addresses=lambda: True)))
     fake.asked_trouble.append(Trouble(401, NEW_ADDRESS))
     with pytest.raises(ServiceError, match=r"192\.0\.2\.17"):
         world.mail()
@@ -830,22 +830,25 @@ def _settings(**values: Any) -> Settings:
 
 @pytest.mark.parametrize("empty", [None, "", "  "])
 def test_an_empty_key_is_no_key(empty: str | None) -> None:
-    clients = Clients.configured(_settings(buffer_api_key=empty, brevo_api_key=empty))
+    settings = _settings(buffer_api_key=empty, brevo_api_key=empty)
+    clients = Clients.configured(settings, alone=lambda: True)
     assert clients == Clients(None, None, ())
 
 
-def test_only_the_one_user_of_a_server_sees_its_address() -> None:
-    for keys, shown in (("", True), ("key-one-0123456789", True), ("key-one-01,key-two-02", False)):
-        clients = Clients.configured(
-            _settings(buffer_api_key=BUFFER_KEY, brevo_api_key=BREVO_KEY, api_keys=keys)
-        )
+def test_only_who_has_a_server_alone_sees_its_address() -> None:
+    settings = _settings(buffer_api_key=BUFFER_KEY, brevo_api_key=BREVO_KEY)
+    alone = [True]
+    clients = Clients.configured(settings, alone=lambda: alone[0])
+    for alone[0] in (True, False):  # somebody else can come while the server runs
         for client in (clients.buffer, clients.brevo):
-            assert client is not None and client._service.shows_addresses is shown
+            assert client is not None
+            said = client._service.says({"message": "192.0.2.17 is new here."})
+            assert ("192.0.2.17" in said) is alone[0]
 
 
 def test_a_key_that_cannot_be_one_turns_it_off(world: World, caplog: Any) -> None:
     values = {"buffer_api_key": "two words", "brevo_api_key": "k\u00e9y"}
-    service = world.restarted(Clients.configured(_settings(**values)))
+    service = world.restarted(Clients.configured(_settings(**values), alone=lambda: True))
     for destination, setting in zip(BOTH, ("CF_BUFFER_API_KEY", "CF_BREVO_API_KEY"), strict=True):
         connection = service.connection(destination)
         assert not connection.connected and str(connection.problem).startswith(setting)

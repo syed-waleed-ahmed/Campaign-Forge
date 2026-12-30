@@ -18,6 +18,7 @@ from campaign_forge.tools.buffer import (
     BufferChannel,
     BufferClient,
     BufferPost,
+    MissingPostsError,
     NewPost,
 )
 from campaign_forge.tools.outgoing import InDoubtError, NotSentError, RefusedError
@@ -121,17 +122,110 @@ def test_a_post_with_its_numbers(fake: FakeServices) -> None:
         fake.buffer().post("post-9")
 
 
+def test_many_posts_are_read_with_one_request(fake: FakeServices) -> None:
+    for _ in range(3):
+        _post(fake)
+    fake.posts[1] |= {
+        "status": "sent",
+        "sentAt": "2026-12-30T08:00:00.000Z",
+        "metrics": [{"type": "clicks", "name": "Clicks", "value": 12, "unit": "count"}],
+    }
+    fake.asked.clear()
+    posts = fake.buffer().posts(["post-3", "post-2", "post-1"])
+    assert fake.asked == ["p0 post p1 post p2 post"]
+    assert {post_id: post.status for post_id, post in posts.items()} == {
+        "post-3": "draft",
+        "post-2": "sent",
+        "post-1": "draft",
+    }
+    assert posts["post-2"].metrics is not None and posts["post-1"].metrics is None
+    assert posts["post-2"].service == "linkedin"
+    assert fake.buffer().posts([]) == {} and len(fake.asked) == 1  # nothing to ask
+    with pytest.raises(ValueError, match="30"):
+        fake.buffer().posts([f"post-{number}" for number in range(31)])
+
+
+def test_a_missing_post_is_named_and_empties_the_whole_answer(fake: FakeServices) -> None:
+    for _ in range(3):
+        _post(fake)
+    with pytest.raises(MissingPostsError, match="Buffer says: Post not found") as missing:
+        fake.buffer().posts(["post-1", "post-8", "post-2", "post-9"])
+    assert (missing.value.gone, missing.value.hidden) == ({"post-8"}, set())
+    fake.hidden.add("post-2")
+    with pytest.raises(MissingPostsError) as missing:
+        fake.buffer().posts(["post-1", "post-2"])
+    assert (missing.value.gone, missing.value.hidden) == (set(), {"post-2"})
+
+
+@pytest.mark.parametrize(
+    ("errors", "error", "says"),
+    [
+        # Nobody says which post it is about.
+        ([("NOT_FOUND", None)], RefusedError, "refused it. Buffer says: No"),
+        ([("NOT_FOUND", ["p7"])], RefusedError, "refused it"),
+        ([("NOT_FOUND", [["p0"]])], RefusedError, "refused it"),
+        # It is about a part of a post. Without this one, the numbers would only seem to be missing.
+        ([("FORBIDDEN", ["p0", "metrics"])], RefusedError, "insights:read"),
+        ([("UNEXPECTED", ["p0", "metrics"])], InDoubtError, "an error. Buffer says: No"),
+        # A post is missing, and something else is wrong too.
+        ([("NOT_FOUND", ["p0"]), ("UNEXPECTED", ["p1"])], InDoubtError, "an error"),
+        ([("RATE_LIMIT_EXCEEDED", ["p0"])], NotSentError, "no more requests"),
+        ([("UNAUTHORIZED", None)], RefusedError, "It may have expired"),
+    ],
+)
+def test_a_part_of_an_answer_about_posts_is_none(
+    fake: FakeServices, errors: list[tuple[str, Any]], error: type[ServiceError], says: str
+) -> None:
+    """The numbers of a post can be empty for two reasons: there are none, or they failed. Only
+    the errors beside the answer tell the two apart."""
+    answer = {
+        "data": {"p0": {"id": "post-1", "status": "sent", "metrics": None}},
+        "errors": [
+            {"message": "No", "path": path, "extensions": {"code": code}} for code, path in errors
+        ],
+    }
+    fake.asked_trouble.append(Trouble(200, answer))
+    with pytest.raises(error, match=says) as raised:
+        fake.buffer().posts(["post-1", "post-2"])
+    assert not isinstance(raised.value, MissingPostsError)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        None,
+        {"p0": {"id": "post-1", "status": "sent"}},
+        {"p0": {"id": "post-2"}, "p1": {"id": "post-1"}},
+        {"p0": {"id": "post-1"}, "p1": None},
+    ],
+)
+def test_an_answer_that_is_not_about_the_posts_that_were_asked_for(
+    fake: FakeServices, data: Any
+) -> None:
+    fake.asked_trouble.append(Trouble(200, {"data": data}))
+    with pytest.raises(InDoubtError, match="cannot read") as raised:
+        fake.buffer().posts(["post-1", "post-2"])
+    assert raised.value.unreadable
+    fake.asked_trouble.append(Trouble(503, "busy"))
+    with pytest.raises(InDoubtError, match="HTTP 503") as raised:
+        fake.buffer().posts(["post-1", "post-2"])
+    assert not raised.value.unreadable
+
+
 def test_the_fake_judges_a_document_by_what_it_asks_for() -> None:
     """Not by the name that the client gave it, which could say anything."""
-    documents = (buffer._ORGANIZATIONS, buffer._CHANNELS, buffer._POST, buffer._CREATE_POST)
+    posts = buffer._posts_document(["p0", "p1"])
+    documents = (buffer._ORGANIZATIONS, buffer._CHANNELS, posts, buffer._CREATE_POST)
     asked = [asked_for(document) for document in documents]
-    assert asked == ["account", "channels", "post", "mutation createPost"]
+    assert asked == ["account", "channels", "p0 post p1 post", "mutation createPost"]
     assert all(MAY_ASK.fullmatch(fields) for fields in asked)
     for document, fields in (
         ("mutation CreatePost { deletePost(input: {id: 1}) { id } }", "mutation deletePost"),
         ("mutation Post($i: I!) { publishPostNow(input: $i) { id } }", "mutation publishPostNow"),
         ("query Post { post(input: {id: 1}) { id } channels { id } }", "post channels"),
         ("query Post { mine: post(input: {id: 1}) { id } }", "mine post"),
+        ("query P { p0: post(input: 1) { id } channels { id } }", "p0 post channels"),
+        ("mutation P { p0: post(input: 1) { id } }", "mutation p0 post"),
         ("{ account { id } }", "nothing that can be read"),
     ):
         assert asked_for(document) == fields and not MAY_ASK.fullmatch(fields)
@@ -349,7 +443,7 @@ def test_an_address_that_brevo_does_not_know_is_not_the_fault_of_the_key(
 ) -> None:
     fake.asked_trouble += [Trouble(401, NEW_ADDRESS)] * 2 + [Trouble(403, NEW_ADDRESS)]
     with pytest.raises(RefusedError) as raised:
-        fake.brevo(shows_addresses=True).senders()
+        fake.brevo(shows_addresses=lambda: True).senders()
     assert raised.value.message.startswith("Brevo does not know the address of this server yet.")
     assert "https://app.brevo.com/security/authorised_ips" in raised.value.message
     assert "expired" not in str(raised.value) and "192.0.2.17" in raised.value.said

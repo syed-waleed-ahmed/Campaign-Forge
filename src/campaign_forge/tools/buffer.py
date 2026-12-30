@@ -6,13 +6,14 @@ body says what happened. A post is made as a draft or for a fixed time, and neve
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from ..exceptions import ServiceError
 from .outgoing import InDoubtError, NotSentError, RefusedError, Service
 
 KEY_SETTING = "CF_BUFFER_API_KEY"
@@ -42,12 +43,15 @@ _CREATE_POST = """mutation CreatePost($input: CreatePostInput!) {
     ... on MutationError { message }
   }
 }"""
-_POST = """query Post($input: PostInput!) {
-  post(input: $input) {
-    id status dueAt sentAt externalLink metricsUpdatedAt
+#: What is read of each post.
+_POST_FIELDS = """
+    id status dueAt sentAt externalLink channelService notificationStatus metricsUpdatedAt
     metrics { type name value unit }
-  }
-}"""
+"""
+#: "A query is capped at 30 aliases": https://developers.buffer.com/guides/efficient-api-usage.md
+MAX_POSTS = 30
+#: A post is not there for this key. Of any other kind, an error is about more than one post.
+_NO_POST = frozenset({"NOT_FOUND", "FORBIDDEN"})
 
 #: Kinds of errors after which there is certainly no post. Any other kind may have made one.
 _NOT_MADE = frozenset(
@@ -92,7 +96,8 @@ class BufferMetric(_Model):
     #: ``clicks``, ``impressions``, ``likes`` and so on.
     type: str
     name: str = ""
-    value: float
+    #: "Defaults to 0 when the network did not report the metric."
+    value: float = Field(allow_inf_nan=False)
     #: ``count`` or ``percentage``.
     unit: str
 
@@ -107,11 +112,16 @@ class BufferPost(_Model):
     sent_at: datetime | None = Field(default=None, alias="sentAt")
     #: The post at the network, once it is published.
     external_link: str | None = Field(default=None, alias="externalLink")
+    #: The network that it is for, such as ``linkedin``.
+    service: str = Field(default="", alias="channelService")
+    #: Where Buffer only reminds a person: ``notified``, and then ``markedAsPublished``.
+    notification: str | None = Field(default=None, alias="notificationStatus")
     #: What the network counted. ``None`` before it is published, and for networks without
     #: numbers. Buffer itself gives a draft every number with the value 0, as a real account
-    #: showed on 2026-12-30: :meth:`BufferClient.post` leaves those out, because nobody
+    #: showed on 2026-12-30: :meth:`BufferClient.posts` leaves those out, because nobody
     #: counted them.
     metrics: tuple[BufferMetric, ...] | None = None
+    #: "Null until the daily ingestion job has processed the post."
     metrics_updated_at: datetime | None = Field(default=None, alias="metricsUpdatedAt")
 
     @field_validator("external_link")
@@ -131,6 +141,19 @@ class NewPost:
     due_at: datetime | None = None
 
 
+class MissingPostsError(RefusedError):
+    """Some of the posts are not there. One is enough, and Buffer gives none of the others.
+
+    Attributes:
+        gone: The ids of those that Buffer does not have. It may not name all of them.
+        hidden: The same for those that it does not show to this key.
+    """
+
+    def __init__(self, gone: Collection[str], hidden: Collection[str], *, said: str) -> None:
+        self.gone, self.hidden = frozenset(gone), frozenset(hidden)
+        super().__init__("Buffer does not have this post any more.", said=said)
+
+
 class BufferClient:
     """
     Raises:
@@ -141,16 +164,19 @@ class BufferClient:
         self._service = service.with_key(key)
         self._headers = {"Authorization": f"Bearer {self._service.key}"}
 
-    def channels(self) -> tuple[BufferChannel, ...]:
-        """Every channel of every organization that the key may use.
+    def channels(self, before: Callable[[], None] = lambda: None) -> tuple[BufferChannel, ...]:
+        """Every channel of every organization that the key may use. That takes a request for
+        the organizations and one for each of them; ``before`` is called before every one.
 
         Raises:
             ServiceError: if Buffer does not say.
         """
+        before()
         account = _dict(self._ask("account", _ORGANIZATIONS))
         found: list[BufferChannel] = []
         for organization in _list(account.get("organizations")):
             values = {"input": {"organizationId": _dict(organization).get("id")}}
+            before()
             for channel in _list(self._ask("channels", _CHANNELS, values)):
                 found.append(self._service.read(BufferChannel, channel))
         return tuple(found)
@@ -190,17 +216,57 @@ class BufferClient:
         raise InDoubtError("Buffer reported an error.", said=words)
 
     def post(self, post_id: str) -> BufferPost:
-        """A post with its state and its numbers.
+        """A post with its state and its numbers. See :meth:`posts`."""
+        return self.posts([post_id])[post_id]
+
+    def posts(self, post_ids: Sequence[str]) -> dict[str, BufferPost]:
+        """At most :data:`MAX_POSTS` posts with their state and their numbers, by their id. They
+        take one request.
 
         Raises:
-            ServiceError: if Buffer does not say, or no longer has it.
+            MissingPostsError: if Buffer does not have all of them.
+            ServiceError: if Buffer does not say. An answer of which a part failed is none: what
+                failed would look like a number that nobody counted.
         """
-        answer = self._ask("post", _POST, {"input": {"id": post_id}})
-        if answer is None:
-            raise RefusedError("Buffer does not have this post any more.")
-        post = self._service.read(BufferPost, answer)
-        # Only a post that is out has numbers. An unknown number must never read as zero.
-        return post if post.status == "sent" else post.model_copy(update={"metrics": None})
+        if len(post_ids) > MAX_POSTS:
+            raise ValueError(f"Buffer takes {MAX_POSTS} posts in one request")
+        if not post_ids:
+            return {}
+        asked = {f"p{number}": post_id for number, post_id in enumerate(post_ids)}
+        body = {
+            "query": _posts_document(asked),
+            "variables": {name: {"id": post_id} for name, post_id in asked.items()},
+        }
+        reply = self._service.request("POST", headers=self._headers, body=body)
+        answer = _dict(reply.data)
+        if errors := _list(answer.get("errors")):
+            raise self._no_posts(errors, asked, reply.status)
+        found = _dict(answer.get("data"))
+        posts = {}
+        for name, post_id in asked.items():
+            post = self._service.read(BufferPost, found.get(name))
+            if post.id != post_id:
+                raise self._service.unreadable()
+            # Only a post that is out has numbers. An unknown number must never read as zero.
+            sent = post.status == "sent"
+            posts[post_id] = post if sent else post.model_copy(update={"metrics": None})
+        return posts
+
+    def _no_posts(
+        self, errors: Sequence[Any], asked: Mapping[str, str], status: int
+    ) -> ServiceError:
+        """What the errors beside an answer about posts say. That a post is missing is only
+        clear if the error names the place of the whole post, and is the only kind there."""
+        missing: dict[str, set[str]] = {code: set() for code in _NO_POST}
+        for error in map(_dict, errors):
+            details, path = _dict(error.get("extensions")), _list(error.get("path"))
+            code = details.get("code")
+            name = path[0] if len(path) == 1 and isinstance(path[0], str) else ""
+            if code not in _NO_POST or name not in asked:
+                return self._error(details, self._service.says(error), status)
+            missing[code].add(asked[name])
+        words = self._service.says({"errors": errors})
+        return MissingPostsError(missing["NOT_FOUND"], missing["FORBIDDEN"], said=words)
 
     def _ask(self, field: str, query: str, variables: Mapping[str, Any] | None = None) -> Any:
         """The value of the one field that ``query`` asks for."""
@@ -231,6 +297,13 @@ class BufferClient:
         if code == "NOT_FOUND":
             return RefusedError("Buffer refused it.", http_status=status, said=words)
         return InDoubtError("Buffer reported an error.", http_status=status, said=words)
+
+
+def _posts_document(names: Collection[str]) -> str:
+    """One question about several posts, each under a name of its own."""
+    given = ", ".join(f"${name}: PostInput!" for name in names)
+    fields = "".join(f"  {name}: post(input: ${name}) {{{_POST_FIELDS}  }}\n" for name in names)
+    return f"query Posts({given}) {{\n{fields}}}"
 
 
 def _dict(value: object) -> dict[str, Any]:

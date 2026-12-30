@@ -10,6 +10,7 @@ export type Import = Schemas["PerformanceImport"];
 export type Link = Schemas["LinkInfo"];
 export type Links = Schemas["LinksInfo"];
 export type Metrics = Schemas["MetricsInfo"];
+export type Overlap = Schemas["OverlapInfo"];
 export type Preview = Schemas["PreviewInfo"];
 export type ResultMetrics = Schemas["ResultMetricsInfo"];
 export type Results = Schemas["ResultsInfo"];

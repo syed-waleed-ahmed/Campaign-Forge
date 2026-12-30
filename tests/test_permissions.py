@@ -333,11 +333,15 @@ TEXTS = {
     "quote": "29 EUR",
     "first": "ads-1-v1",
     "second": "ads-2-v1",
-    "first_day": "2026-01-01",
-    "last_day": "2026-01-31",
 }
+JANUARY = {"first_day": "2026-01-01", "last_day": "2026-01-31"}
 BODIES = {
     "PUT /api/v2/campaigns/{campaign_id}/results/targets/{metric}": {"value": 100},
+    "POST /api/v2/campaigns/{campaign_id}/results/sources/{source}/preview": JANUARY,
+    "POST /api/v2/campaigns/{campaign_id}/results/sources/{source}/imports": {
+        **JANUARY,
+        "fingerprint": "f" * 64,
+    },
 }
 
 

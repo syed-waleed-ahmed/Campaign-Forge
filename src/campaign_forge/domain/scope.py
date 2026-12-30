@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -41,3 +42,9 @@ class Scope(BaseModel):
     def local(cls) -> Scope:
         """The single-user scope used by the CLI and local library use."""
         return cls(org_id="local", user_id="local")
+
+    @classmethod
+    def of_key(cls, key: str) -> Scope:
+        """The tenant of an API key: always the same one, and it does not give the key away."""
+        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+        return cls(org_id="api", user_id=f"key-{digest}")

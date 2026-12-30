@@ -38,11 +38,15 @@
   stroke: var(--rule);
 }
 .line,
+.alone,
 .dot {
   stroke: var(--link);
   stroke-width: 2px;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.alone {
+  stroke-width: 6px;
 }
 .dot {
   stroke-width: 9px;

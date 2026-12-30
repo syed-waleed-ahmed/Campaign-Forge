@@ -19,19 +19,20 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api.gate import scope_for
 from campaign_forge.domain import Role, Scope
-from campaign_forge.exceptions import CapacityError, ToolError
+from campaign_forge.exceptions import CapacityError, ToolError, TooManyQuestionsError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.brand_draft import MAX_READING
-from campaign_forge.services.results_sources import Questions
+from campaign_forge.services.results_sources import Questions, Quota
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.fake_google import PROPERTY, FakeGoogle, account
 from tests.fake_services import BREVO_KEY, BUFFER_KEY, FakeServices, Trouble, fake_services
 from tests.member_helpers import PASSWORD, as_member, join, quick
-from tests.test_api_v2 import BETA, _error, _settings
+from tests.test_api_v2 import ALPHA, BETA, _error, _settings
 
 HERE = Scope.local()
 DAYS = {"first_day": "2026-01-01", "last_day": "2026-01-31"}
+OUT = "2026-01-05T09:00:00.000Z"
 #: "Summer sale" is the campaign of these tests, and the winter sale is not in the app.
 VISITS = [
     ("2026-01-05", "summer-sale", "ads-1-v1", 40, 3.0),
@@ -191,20 +192,74 @@ def test_one_member_looks_and_another_one_saves(
 def test_the_questions_of_a_team_count_together(
     platform: Platform, client: TestClient, google: FakeGoogle
 ) -> None:
-    platform.result_sources._questions = Questions(tenant=2, server=9)
+    questions = Questions("Google Analytics", Quota(tenant=2, server=9))
+    platform.result_sources._questions["ga4"] = questions
     ada, bea = (as_member(join(platform, *who)[1]) for who in (("Ada",), ("Bea", Role.EDITOR)))
     here = as_member(platform.sessions.open(HERE)[0])
     path = f"{Texts(platform, client).url}/results/sources/ga4/preview"
     for headers in (ada, bea):
         assert client.post(path, json=DAYS, headers=headers).status_code == 200
-    for headers, who in ((ada, "Your team has"), (bea, "Your team has"), (here, "You have")):
+    for headers, who in ((ada, "your team"), (bea, "your team"), (here, "you")):
         answer = client.post(path, json=DAYS, headers=headers)
         message = _error(answer, 429, "rate_limited")["message"]
-        assert message.startswith(f"{who} asked Google Analytics 2 times within an hour")
+        assert message.startswith(f"Google Analytics got 2 requests from {who} within an hour")
     assert len(google.questions) == 2
     eve = as_member(join(platform, "Eve", scope=scope_for(BETA))[1])
     theirs = f"{Texts(platform, client, scope_for(BETA)).url}/results/sources/ga4/preview"
     assert client.post(theirs, json=DAYS, headers=eve).status_code == 200
+
+
+def test_a_member_hears_how_many_requests_the_team_has_left(
+    platform: Platform, client: TestClient
+) -> None:
+    platform.result_sources._questions["brevo"] = Questions("Brevo", Quota(tenant=3, server=9))
+    texts, ada = Texts(platform, client), as_member(join(platform, "Ada")[1])
+    for part in (1, 2):
+        texts.send("brevo", ada, part)
+        assert platform.connectors.send_next()
+    path = f"{texts.url}/results/sources/brevo/preview"
+    assert client.post(path, json={}, headers=ada).status_code == 200  # a request for each email
+    message = _error(client.post(path, json={}, headers=ada), 429, "rate_limited")["message"]
+    assert message.startswith(
+        "This takes 2 requests to Brevo, and your team has 1 left within an hour. Ask again in "
+    )
+
+
+def test_a_member_gets_the_numbers_of_what_the_team_sent(
+    platform: Platform, client: TestClient, fake: FakeServices
+) -> None:
+    """Whoever of the team sent it. All teams here use the same accounts, and none of them sees
+    the numbers of another."""
+    ours, theirs = Texts(platform, client), Texts(platform, client, scope_for(BETA))
+    ada, bea = (as_member(join(platform, *who)[1]) for who in (("Ada",), ("Bea", Role.EDITOR)))
+    dan = as_member(join(platform, "Dan", Role.VIEWER)[1])
+    eve = as_member(join(platform, "Eve", scope=scope_for(BETA))[1])
+    for texts, sender in ((ours, ada), (theirs, eve)):
+        for service in ("buffer", "brevo"):
+            texts.send(service, sender)
+            assert platform.connectors.send_next()
+    fake.post_is_out("post-1", OUT, impressions=500, clicks=10)
+    fake.post_is_out("post-2", OUT, impressions=900, clicks=90)
+    fake.email_is_out(11, OUT, sent=100, clickers=12)
+    fake.email_is_out(12, OUT, sent=100, clickers=34)
+
+    def numbers(texts: Texts, service: str, headers: dict[str, str]) -> list[Any]:
+        path = f"{texts.url}/results/sources/{service}"
+        seen = client.post(f"{path}/preview", json={}, headers=headers).json()
+        assert (seen["left_out"], seen["more"]) == ([], 0)
+        body = {"fingerprint": seen["fingerprint"]}
+        assert client.post(f"{path}/imports", json=body, headers=headers).status_code == 201
+        return [(row["tag"], row["impressions"], row["clicks"]) for row in seen["counted"]]
+
+    assert numbers(ours, "buffer", bea) == [("social-1-v1", 500, 10)]
+    assert numbers(ours, "brevo", bea) == [("email-1-v1", None, 12)]
+    assert numbers(theirs, "buffer", eve) == [("social-1-v1", 900, 90)]
+    assert numbers(theirs, "brevo", eve) == [("email-1-v1", None, 34)]
+    told = [(entry["kind"], entry["person"]) for entry in ours.entries(dan)[:2]]
+    assert told == [("results_imported", "Bea")] * 2
+    for service in ("buffer", "brevo"):
+        path = f"{ours.url}/results/sources/{service}/preview"
+        _error(client.post(path, json={}, headers=dan), 403, "forbidden")
 
 
 def test_the_websites_of_a_team_count_together(platform: Platform) -> None:
@@ -237,6 +292,57 @@ def test_the_websites_of_a_team_count_together(platform: Platform) -> None:
     answer.set()
     for thread in asking:
         thread.join(30)
+
+
+# --------------------------------------------------------------------------- #
+# Who has the server alone
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("keys", "teams", "alone"),
+    [
+        ("", (), True),
+        (ALPHA, (), True),  # a single key is of the user of this computer
+        (f"{ALPHA},{BETA}", (), False),
+        ("", (HERE,), True),
+        (BETA, (scope_for(BETA),), True),  # a program and a team on the same campaigns
+        (BETA, (HERE,), False),
+        ("", (HERE, scope_for(BETA)), False),  # its key is gone, but the team can sign in
+    ],
+)
+def test_one_rule_says_who_has_a_server_alone(
+    tmp_path: Path, keys: str, teams: tuple[Scope, ...], alone: bool
+) -> None:
+    """It decides who sees the address of the server in the words of a service, and who may use
+    all of its requests of a day. A team can begin while the server runs."""
+    services = {"buffer_api_key": BUFFER_KEY, "brevo_api_key": BREVO_KEY}
+    platform = quick(Platform(_settings(tmp_path, api_keys=keys, **services)))
+    for number, scope in enumerate(teams):
+        join(platform, f"Owner{number}", scope=scope)
+    clients = (platform.connectors._buffer, platform.connectors._brevo)
+    assert [client and client._service.shows_addresses() for client in clients] == [alone] * 2
+    questions = platform.result_sources._questions
+    assert {name: asked._alone() for name, asked in questions.items()} == {
+        "buffer": alone,
+        "brevo": alone,
+    }
+    platform.close()
+
+
+def test_what_was_asked_before_the_others_came_counts_too() -> None:
+    """Who has a server alone can use the whole day of Buffer. When there are others, half of it
+    is left for them, whatever happened before."""
+    now, others = [0.0], [False]
+    quota = Quota(tenant=4, server=12, server_s=86_400, tenant_long=6)
+    questions = Questions("Buffer", quota, alone=lambda: not others[0], clock=lambda: now[0])
+    for _ in range(2):
+        for _ in range(4):
+            questions.count(HERE)
+        now[0] += 3600
+    others[0] = True
+    with pytest.raises(TooManyQuestionsError, match="6 requests from you within 24 hours"):
+        questions.count(HERE)
+    for _ in range(4):
+        questions.count(scope_for(BETA))
 
 
 # --------------------------------------------------------------------------- #

@@ -12,7 +12,7 @@ import ipaddress
 import json
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
@@ -68,7 +68,14 @@ class RefusedError(ServiceError):
 
 
 class InDoubtError(ServiceError):
-    """The request left, and no answer says what became of it."""
+    """The request left, and no answer says what became of it.
+
+    Attributes:
+        unreadable: There was an answer, and this version cannot read it. The next one would be
+            the same.
+    """
+
+    unreadable = False
 
 
 @dataclass(frozen=True)
@@ -94,8 +101,9 @@ class Service:
     #: Refusals that have a better explanation: the status, a part of the message in small
     #: letters, and what to say.
     known: tuple[tuple[int, str, str], ...] = ()
-    #: Show an IP address in the words of the service, which can be the one of this server.
-    shows_addresses: bool = False
+    #: Whether to show an IP address in the words of the service, which can be the one of this
+    #: server.
+    shows_addresses: Callable[[], bool] = field(default=lambda: False, repr=False)
     private_hosts: frozenset[str] = frozenset()
     resolver: Resolver | None = None
     key: str = field(default="", repr=False)
@@ -230,7 +238,9 @@ class Service:
         )
 
     def unreadable(self) -> InDoubtError:
-        return InDoubtError(f"{self.name} gave an answer that this version cannot read.")
+        error = InDoubtError(f"{self.name} gave an answer that this version cannot read.")
+        error.unreadable = True
+        return error
 
     def says(self, data: Any) -> str:
         """The message in an answer, in one line and without the key. Empty if it has none.
@@ -244,7 +254,7 @@ class Service:
             return ""
         if self.key:
             text = text.replace(self.key, REDACTED)
-        words = shown_words(text, addresses=self.shows_addresses)
+        words = shown_words(text, addresses=self.shows_addresses())
         return f"{self.name} says: {words}" if words else ""
 
 

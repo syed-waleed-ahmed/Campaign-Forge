@@ -239,7 +239,7 @@ The server can hand approved texts to another program, such as a CMS or n8n. It 
 
 ## Buffer and Brevo
 
-With `CF_BUFFER_API_KEY` and `CF_BREVO_API_KEY`, people can hand approved posts to Buffer and approved emails to Brevo, as drafts or, for a post, scheduled for its day: [CONNECTORS.md](CONNECTORS.md). Every tenant of the server uses the same two accounts, so set a key only if all of them may. The server needs a way out to `api.buffer.com` and `api.brevo.com`, and it connects directly, not through a proxy. Brevo has to allow its address, and asks again when the address changes. Both keys end on a day that you choose when you make them.
+With `CF_BUFFER_API_KEY` and `CF_BREVO_API_KEY`, people can hand approved posts to Buffer and approved emails to Brevo, as drafts or, for a post, scheduled for its day: [CONNECTORS.md](CONNECTORS.md). Every tenant of the server uses the same two accounts, so set a key only if all of them may. The server needs a way out to `api.buffer.com` and `api.brevo.com`, and it connects directly, not through a proxy. Brevo has to allow its address, and asks again when the address changes. Both keys end on a day that you choose when you make them. The page Results can ask both how the posts and emails did, within [limits for all tenants](FREE_TIER_POLICY.md#requests-for-results).
 
 ## Google Analytics
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Literal
 
@@ -21,6 +21,7 @@ from ...services.results import (
     TextComparison,
     TextResult,
 )
+from ...services.results_overlaps import Overlap
 
 #: How many skipped rows are listed. The rest is counted.
 MAX_LISTED_ROWS = 50
@@ -94,6 +95,20 @@ class SkippedInfo(BaseModel):
     reason: str
 
 
+class OverlapInfo(BaseModel):
+    """A channel with impressions or clicks from a file and from a service.
+
+    Both count. Only a person knows if they are about the same posts, or if the file has other
+    ones, such as ads.
+    """
+
+    source: Source
+    service: str = Field(description="The name of the service.")
+    channel: str = Field(description="What the service calls the channel.")
+    in_file: str = Field(description="What the file calls it. Another name: one text is in both.")
+    tags: list[str] = Field(description="The texts that both name in this channel.")
+
+
 class PreviewInfo(BaseModel):
     """What a file says, and what saving it would change. Nothing is saved."""
 
@@ -113,6 +128,9 @@ class PreviewInfo(BaseModel):
     )
     same_as: PerformanceImport | None = Field(
         description="The import that has the same rows, if all of them count."
+    )
+    overlaps: list[OverlapInfo] = Field(
+        description="Where a service has numbers that can be about the same posts."
     )
     matched: int = Field(description="Rows that name a text of this campaign.")
     unknown_tags: list[str] = Field(description="Other names in that column.")
@@ -177,6 +195,9 @@ class ResultsInfo(BaseModel):
         description="Only of services. What was said of a day does not count any more after a "
         "newer answer about that day."
     )
+    overlaps: list[OverlapInfo] = Field(
+        description="Where a file and a service have numbers that can be about the same posts."
+    )
     channels: list[ResultMetricsInfo]
     total: ResultMetricsInfo | None
     days: list[DayInfo]
@@ -229,9 +250,14 @@ def _preview_info(preview: Preview) -> PreviewInfo:
         ],
         replaced=preview.replaced,
         same_as=preview.same,
+        overlaps=overlap_infos(preview.overlaps),
         matched=preview.matched,
         unknown_tags=list(preview.unknown_tags),
     )
+
+
+def overlap_infos(overlaps: Iterable[Overlap]) -> list[OverlapInfo]:
+    return [OverlapInfo.model_validate(one, from_attributes=True) for one in overlaps]
 
 
 def metrics_info(row: CampaignMetrics) -> ResultMetricsInfo:
@@ -258,6 +284,7 @@ def results_info(results: Results) -> ResultsInfo:
             SourceLimitsInfo(source=group.source, name=group.name, limits=list(group.limits))
             for group in results.limits
         ],
+        overlaps=overlap_infos(results.overlaps),
         channels=[metrics_info(row) for row in results.channels],
         total=metrics_info(results.total) if results.total else None,
         days=[DayInfo(**day.metrics.model_dump(), channels=day.channels) for day in results.days],

@@ -21,14 +21,8 @@ from campaign_forge.exceptions import (
 )
 from campaign_forge.services import Platform
 from campaign_forge.services import results_sources as sources_module
-from campaign_forge.services.results_ga4 import GoogleAnalyticsSource
-from campaign_forge.services.results_sources import (
-    Asked,
-    LeftOut,
-    Questions,
-    ResultSources,
-    SourcePreview,
-)
+from campaign_forge.services.results_ga4 import LeftOut, VisitsPreview
+from campaign_forge.services.results_sources import Asked, Questions, Quota, ResultSources
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.campaign_data import ME, OTHER
@@ -77,7 +71,8 @@ def clock() -> Clock:
 @pytest.fixture
 def platform(tmp_path: Path, google: FakeGoogle, clock: Clock) -> Iterator[Platform]:
     built = campaign_data.platform(tmp_path, google_analytics=_client(google, clock))
-    built.result_sources._clock = built.result_sources._held.clock = clock
+    source = built.result_sources._sources["ga4"]
+    source._clock = built.result_sources._held.clock = clock
     yield built
     built.close()
 
@@ -94,8 +89,16 @@ def campaign(platform: Platform) -> str:
 
 def _look(
     sources: ResultSources, campaign: str, asked: Asked = DECEMBER, scope: Scope = ME
-) -> SourcePreview:
-    return sources.look(scope, campaign, "ga4", asked)
+) -> VisitsPreview:
+    seen = sources.look(scope, campaign, "ga4", asked)
+    assert isinstance(seen, VisitsPreview)
+    return seen
+
+
+def _count(sources: ResultSources, clock: Clock, *, tenant: int, server: int) -> None:
+    """Count the requests from now on, with these limits."""
+    quota = Quota(tenant, server)
+    sources._questions["ga4"] = Questions("Google Analytics", quota, clock=clock)
 
 
 def _save(sources: ResultSources, campaign: str, asked: Asked = DECEMBER) -> str:
@@ -121,7 +124,7 @@ def test_only_visits_of_a_text_of_this_campaign_are_taken(
         LeftOut("no_text", 8),
         LeftOut("other_campaign", 71, ("winter-sale",)),
     )
-    assert seen.found.link_names == ("summer-sale",)
+    assert seen.found.asked.link_names == ("summer-sale",)
     assert [(c.name, c.visits) for c in seen.channels] == [
         ("Email", 5),
         ("Facebook", 42),
@@ -169,7 +172,7 @@ def test_a_name_is_asked_for_as_this_program_writes_it_in_links(
 ) -> None:
     google.visits.append(("2026-12-03", typed, "ads-1-v1", 300, 0))
     seen = _look(sources, campaign, Asked(*DECEMBER.days, (typed, "Winter sale")))
-    assert seen.found.link_names == (asked, "winter-sale")
+    assert seen.found.asked.link_names == (asked, "winter-sale")
     assert f'"{asked}"' in json.dumps(google.questions)
     assert typed not in json.dumps(google.questions)
     assert seen.total is not None
@@ -192,7 +195,7 @@ def test_a_campaign_with_another_name_in_its_links(
     assert [(c.name, c.visits) for c in view.channels] == [("Facebook", 70)]
     # The next question asks for the name of the campaign and for the one of last time.
     seen = _look(sources, campaign)
-    assert seen.found.link_names == ("summer-sale", "winter-sale")
+    assert seen.found.asked.link_names == ("summer-sale", "winter-sale")
     assert seen.total is not None
     assert seen.total.visits == 57 + 70
     # The rows of the winter sale without a text of this campaign are told as well.
@@ -346,7 +349,8 @@ def test_a_name_that_brings_no_visit_is_kept_for_the_next_time(
 ) -> None:
     _save(sources, campaign)
     _save(sources, campaign, Asked(*DECEMBER.days, ("summer-sale", "spring-sale")))
-    assert _look(sources, campaign).found.link_names == ("summer-sale", "spring-sale")
+    names = _look(sources, campaign).found.asked.link_names
+    assert names == ("summer-sale", "spring-sale")
 
 
 def test_an_answer_that_is_not_held_any_more_is_asked_for_again(
@@ -396,23 +400,30 @@ def test_no_visit_is_nothing_to_save(
 def test_one_tenant_cannot_use_up_the_quota_of_all(
     platform: Platform, google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
 ) -> None:
-    sources._questions = Questions(tenant=2, server=3, clock=clock)
+    _count(sources, clock, tenant=2, server=3)
     seen = _look(sources, campaign)
     clock.now += 10 * 60
     # Google is not asked again for an answer that is held.
     sources.save(ME, campaign, "ga4", DECEMBER, seen.fingerprint)
     _look(sources, campaign)
-    with pytest.raises(TooManyQuestionsError, match="^You have asked .* 2 times") as refused:
+    with pytest.raises(TooManyQuestionsError) as refused:
         _look(sources, campaign)
-    assert str(refused.value).endswith("Ask again in 50 minutes.")
+    assert str(refused.value) == (
+        "Google Analytics got 2 requests from you within an hour, which is the limit. "
+        "Ask again in 50 minutes."
+    )
     assert refused.value.retry_after == 50 * 60
     assert len(google.questions) == 2
     # Somebody else can still ask, until it is enough for the whole server.
     theirs = campaign_data.campaign(platform, scope=OTHER)
     clock.now += 60
     _look(sources, theirs, scope=OTHER)
-    with pytest.raises(TooManyQuestionsError, match="^This server has asked .* 3 times"):
+    with pytest.raises(TooManyQuestionsError) as refused:
         _look(sources, theirs, scope=OTHER)
+    assert str(refused.value) == (
+        "Google Analytics got 3 requests from this server within an hour, which is the limit "
+        "for all who use it. Ask again in 49 minutes."
+    )
     assert len(google.questions) == 3
     clock.now += 49 * 60
     _look(sources, campaign)
@@ -422,7 +433,7 @@ def test_one_tenant_cannot_use_up_the_quota_of_all(
 def test_an_answer_that_is_asked_for_again_to_save_it_counts(
     platform: Platform, google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
 ) -> None:
-    sources._questions = Questions(tenant=1, server=9, clock=clock)
+    _count(sources, clock, tenant=1, server=9)
     seen = _look(sources, campaign)
     clock.now += 16 * 60
     with pytest.raises(TooManyQuestionsError, match="Ask again in 44 minutes"):
@@ -433,15 +444,15 @@ def test_an_answer_that_is_asked_for_again_to_save_it_counts(
 def test_only_what_the_service_is_asked_counts(
     google: FakeGoogle, clock: Clock, sources: ResultSources, campaign: str
 ) -> None:
-    sources._questions = Questions(tenant=1, server=1, clock=clock)
+    _count(sources, clock, tenant=1, server=1)
     for asked in (Asked(*DECEMBER.days[::-1]), Asked(*DECEMBER.days, ("???",))):
         with pytest.raises(ConfigurationError):
             _look(sources, campaign, asked)
-    service = sources._sources["ga4"]
-    sources._sources["ga4"] = GoogleAnalyticsSource(None, sources._results, "No key.")
+    source = sources._sources["ga4"]
+    client, source._client, source._problem = source._client, None, "No key."
     with pytest.raises(ConfigurationError, match="No key"):
         _look(sources, campaign)
-    sources._sources["ga4"] = service
+    source._client = client
     _look(sources, campaign)
     assert len(google.questions) == 1
 

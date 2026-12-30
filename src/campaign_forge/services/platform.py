@@ -66,12 +66,13 @@ from .launch import LaunchService
 from .learning import LearningService
 from .locks import RunLocks
 from .manage import CampaignManager
-from .members import MemberService
+from .members import MemberService, Tenants
 from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
 from .results import ResultsService
 from .results_ga4 import GoogleAnalyticsSource
+from .results_posts import sent_sources
 from .results_sources import ResultSources
 from .reviews import ReviewService
 from .run_views import RunViews
@@ -179,24 +180,25 @@ class Platform:
         )
         performance = PerformanceStore(self._database)
         self.results = ResultsService(performance, store)
-        ga4 = (
-            GoogleAnalyticsSource(google_analytics, self.results)
-            if google_analytics
-            else GoogleAnalyticsSource.configured(settings, self.results)
+        self.publishing = PublishingService(self.campaigns, self.results)
+        tenants = Tenants(settings.api_key_values, self.members)
+        clients = clients or Clients.configured(settings, alone=tenants.alone)
+        self.connectors = ConnectorService(
+            self._deliveries, clients, self._approved_text, self.publishing
         )
-        self.result_sources = ResultSources(
-            [ga4] if ga4 else [],
+        ga4 = GoogleAnalyticsSource.configured(
+            settings,
             performance,
             store,
             self.results,
-            shared=bool(settings.api_key_values) or self.members.elsewhere(),
+            google_analytics,
+            shared=tenants.shared,
         )
-        self.publishing = PublishingService(self.campaigns, self.results)
-        self.connectors = ConnectorService(
-            self._deliveries,
-            clients or Clients.configured(settings),
-            self._approved_text,
-            self.publishing,
+        sent = sent_sources(
+            clients, self.connectors.channels, self._deliveries, performance, store, self.results
+        )
+        self.result_sources = ResultSources(
+            [*([ga4] if ga4 else []), *sent], store, alone=tenants.alone
         )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)

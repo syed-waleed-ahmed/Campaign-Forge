@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Campaign } from "../api/client";
 import type { Metric, ResultMetrics, Results, Target, TextComparison, TextResult } from "../api/results";
-import type { Source, SourcePreview } from "../api/resultSources";
+import type { Source, VisitsPreview } from "../api/resultSources";
 import { type Answers, openPage, refusal } from "../pages/open-page";
 import { EMAILS, SESSION, campaignWith, contentOf } from "../test-content";
 
@@ -10,7 +10,12 @@ const CAMPAIGN: Campaign = {
   ...campaignWith(contentOf(EMAILS)),
   dates: { start: "2026-12-01", end: null },
 };
-const GOOGLE: Source = { id: "ga4", name: "Google Analytics", problem: null };
+const GOOGLE: Source = {
+  id: "ga4",
+  name: "Google Analytics",
+  counts: "visits",
+  problem: null,
+};
 const NONE = {
   impressions: null,
   clicks: null,
@@ -40,7 +45,8 @@ const text = (number: number, visits: number, events: number): TextResult => ({
   label: `Headline ${number}`,
   metrics: site(`Headline ${number}`, visits, events),
 });
-const SEEN: SourcePreview = {
+const SEEN: VisitsPreview = {
+  counts: "visits",
   first_day: "2026-12-01",
   last_day: "2026-12-29",
   time_zone: "Europe/Rome",
@@ -67,6 +73,7 @@ const EMPTY: Results = {
   imports: [],
   channels: [],
   total: null,
+  overlaps: [],
   days: [],
   texts: [],
   unknown_tags: [],
@@ -121,7 +128,7 @@ afterEach(() => {
 /** Opens the page and asks for the usual days. */
 async function ask(answer: [number, unknown], changes: Answers = {}) {
   const page = openPage(PAGE, { ...ANSWERS, [PREVIEW]: answer, ...changes });
-  await page.user.click(await screen.findByRole("button", { name: "Get results" }));
+  await page.user.click(await screen.findByRole("button", { name: "Get results from Google Analytics" }));
   return page;
 }
 const checked = () => screen.findByRole("region", { name: "Check Google Analytics" });
@@ -129,7 +136,7 @@ const checked = () => screen.findByRole("region", { name: "Check Google Analytic
 it("shows nothing of a service that is not set up", async () => {
   openPage(PAGE, { ...ANSWERS, "GET /results/sources": [200, []] });
   await screen.findByLabelText("CSV file");
-  expect(screen.queryByRole("button", { name: "Get results" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Get results/ })).toBeNull();
   expect(screen.queryByText(/Google/)).toBeNull();
   const numbers = within(screen.getByLabelText("Number")).getAllByRole("option");
   expect(numbers.map((option) => option.textContent)).not.toContain("Visits");
@@ -141,7 +148,7 @@ it("keeps the numbers, but asks for no new ones, once the role only reads", asyn
     "GET /campaigns/cmp-1/results": [200, SAVED],
     [PREVIEW]: [403, refusal("forbidden", "A viewer can read everything, but not change it.")],
   });
-  const button = await screen.findByRole("button", { name: "Get results" });
+  const button = await screen.findByRole("button", { name: /^Get results/ });
   answers["GET /session"] = [200, { ...SESSION, permissions: ["read"] }];
   await user.click(button);
   await waitFor(() =>
@@ -186,7 +193,7 @@ it("does not ask for days in the wrong order", async () => {
   const last = await screen.findByLabelText("To");
   await user.clear(last);
   await user.type(last, "2026-11-01");
-  await user.click(screen.getByRole("button", { name: "Get results" }));
+  await user.click(screen.getByRole("button", { name: /^Get results/ }));
   expect(screen.getByText("This is before the first day")).toBeTruthy();
   expect(sent).toEqual([]);
 });
@@ -255,7 +262,7 @@ it("says what is wrong with the settings instead of asking", async () => {
   openPage(PAGE, { ...ANSWERS, "GET /results/sources": [200, [broken]] });
   expect(await screen.findByText("Google Analytics cannot be asked")).toBeTruthy();
   expect(screen.getByText("CF_GA4_KEY_FILE is missing.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Get results" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Get results/ })).toBeNull();
 });
 
 it("keeps what limits the numbers beside them, and compares texts by key events", async () => {

@@ -7,6 +7,7 @@ another way than its documents say, a note here says so.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import threading
@@ -23,11 +24,14 @@ from campaign_forge.tools.brevo import BREVO, BrevoClient
 from campaign_forge.tools.buffer import BUFFER, BufferClient
 
 #: All that this app may ever ask for: of Buffer the fields at the top of a document, of Brevo
-#: the method and the path. Anything else is refused, and no test ends well after it.
+#: the method and the path. Anything else is refused, and no test ends well after it. Posts are
+#: read several at once, each under a name of its own: "p0 post p1 post".
 MAY_ASK = re.compile(
-    r"account|channels|post|mutation createPost"
+    r"account|channels|p\d+ post(?: p\d+ post)*|mutation createPost"
     r"|GET /senders|GET /emailCampaigns/\d+|POST /emailCampaigns"
 )
+#: Of Buffer: "A query is capped at 30 aliases" (its guide "Efficient API Usage").
+MOST_AT_ONCE = 30
 #: What a real account gave for a draft on 2026-12-30: every number, with the value 0.
 NOT_COUNTED = [
     {"type": kind, "name": name, "value": 0, "unit": unit}
@@ -40,6 +44,8 @@ NOT_COUNTED = [
         ("clicks", "Clicks", "count"),
     )
 ]
+#: The same of Brevo: a draft had each of its numbers, all of them 0, and no sent date.
+NOTHING_SENT = ("sent", "delivered", "viewed", "uniqueViews", "clickers", "uniqueClicks")
 BUFFER_KEY = "buffer-key-of-the-fake-server"
 BREVO_KEY = "brevo-key-of-the-fake-server"
 
@@ -124,6 +130,10 @@ class FakeServices:
         #: What was made, as it was asked for, with its id.
         self.posts: list[dict[str, Any]] = []
         self.emails: list[dict[str, Any]] = []
+        #: No id is given twice, also if somebody deletes what had it.
+        self._post_ids, self._email_ids = itertools.count(1), itertools.count(11)
+        #: Posts that Buffer does not show to the key.
+        self.hidden: set[str] = set()
         #: Every request: what its document asks of Buffer, or the method and the path of Brevo.
         self.asked: list[str] = []
         #: Called with each of them when it arrives, before anything is done.
@@ -152,6 +162,26 @@ class FakeServices:
         self._server.shutdown()
         self._server.server_close()
         self._thread.join()
+
+    # ------------------------------------------------------------------ #
+    # What happens there without the app
+    # ------------------------------------------------------------------ #
+    def post_is_out(self, post_id: str, at: str, *, counted: bool = True, **numbers: int) -> None:
+        """Buffer published a post, and its network counted this since then. Of a number that the
+        network left out, Buffer gives a 0. Not ``counted``: Buffer has not asked it yet."""
+        post = next(post for post in self.posts if post["id"] == post_id)
+        post |= {"status": "sent", "sentAt": at, "metrics": None, "metricsUpdatedAt": None}
+        if counted:
+            post["metrics"] = [
+                {**metric, "value": numbers.get(str(metric["type"]), 0)} for metric in NOT_COUNTED
+            ]
+            post["metricsUpdatedAt"] = _text(_now())
+
+    def email_is_out(self, email_id: int, at: str, **numbers: int) -> None:
+        """Somebody sent an email in Brevo, and Brevo counted this since then."""
+        email = next(email for email in self.emails if email["id"] == email_id)
+        email |= {"status": "sent", "sentDate": at}
+        email["statistics"] = {"globalStats": {**dict.fromkeys(NOTHING_SENT, 0), **numbers}}
 
     # ------------------------------------------------------------------ #
     # The clients of the app, for this server
@@ -183,6 +213,15 @@ class FakeServices:
             return _send(request, 200, {"posts": self.posts, "emails": self.emails})
         if path == "/trouble":
             self.trouble.append(Trouble(**body))
+            return _send(request, 200, {})
+        if path == "/post-is-out":
+            self.post_is_out(**body)
+            return _send(request, 200, {})
+        if path == "/email-is-out":
+            self.email_is_out(**body)
+            return _send(request, 200, {})
+        if path == "/delete-post":
+            self.posts = [post for post in self.posts if post["id"] != body["post_id"]]
             return _send(request, 200, {})
         buffer = path == "/buffer"
         operation = (
@@ -225,15 +264,12 @@ class FakeServices:
             return _data(account={"organizations": [{"id": "org", "name": "EcoSip"}]})
         if operation == "channels":
             return _data(channels=self.channels if given == {"organizationId": "org"} else [])
-        if operation == "post":
-            for post in self.posts:
-                if post["id"] == given["id"]:
-                    return _data(post=post)
-            return 200, {"data": {"post": None}, **refused("NOT_FOUND", "Post not found")}
+        if operation.endswith(" post"):
+            return self._posts(operation.split()[::2], variables)
         if problem := self._invalid(given):
             return _data(createPost={"__typename": "InvalidInputError", "message": problem})
         made = {
-            "id": f"post-{len(self.posts) + 1}",
+            "id": f"post-{next(self._post_ids)}",
             "status": "draft" if given.get("saveToDraft") else "scheduled",
             "dueAt": given.get("dueAt"),
             "externalLink": None,
@@ -242,6 +278,28 @@ class FakeServices:
         }
         self.posts.append(made)
         return _data(createPost={"__typename": "PostActionSuccess", "post": made})
+
+    def _posts(self, names: list[str], variables: Any) -> tuple[int, Any]:
+        """The field ``post`` cannot be empty, so one error empties the whole answer. That is what
+        the specification of GraphQL says, and that the error names the field. The usual server
+        stops at the first one, so only that is named."""
+        if len(names) > MOST_AT_ONCE:
+            return 200, {"errors": [{"message": "Query exceeds maximum allowed aliases."}]}
+        there = {post["id"]: post for post in self.posts}
+        found = {}
+        for name in names:
+            post_id = variables[name]["id"]
+            if post_id in self.hidden:
+                return 200, _no_post(name, "FORBIDDEN", "Not allowed")
+            if post_id not in there:
+                return 200, _no_post(name, "NOT_FOUND", "Post not found")
+            channel = next(
+                (c for c in self.channels if c["id"] == there[post_id]["asked"]["channelId"]), None
+            )
+            if channel is None:  # nobody has seen yet what Buffer says here
+                return 200, _no_post(name, "NOT_FOUND", "Post not found")
+            found[name] = {"channelService": channel["service"], **there[post_id]}
+        return _data(**found)
 
     def _invalid(self, given: Any) -> str | None:
         channel = next((c for c in self.channels if c["id"] == given.get("channelId")), None)
@@ -285,13 +343,30 @@ class FakeServices:
             return 400, {"code": "invalid_parameter", "message": "Sender is invalid / inactive"}
         if not body.get("name") or not body.get("subject") or len(body["htmlContent"]) <= 10:
             return 400, {"code": "missing_parameter", "message": "Something is missing"}
-        email = {"id": len(self.emails) + 11, "status": "draft", "asked": body}
+        email = {
+            "id": next(self._email_ids),
+            "status": "draft",
+            "createdAt": _text(_now()),
+            "statistics": {"globalStats": dict.fromkeys(NOTHING_SENT, 0)},
+            "asked": body,
+        }
         self.emails.append(email)
         return 201, {"id": email["id"]}
 
 
+def _no_post(name: str, code: str, message: str) -> dict[str, Any]:
+    """How an answer about several posts fails because of one."""
+    error = {"message": message, "path": [name], "extensions": {"code": code}}
+    return {"data": None, "errors": [error]}
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _text(moment: datetime) -> str:
+    """As both services write a moment."""
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _data(**fields: Any) -> tuple[int, Any]:

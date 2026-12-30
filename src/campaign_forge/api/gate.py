@@ -20,7 +20,6 @@ open (:mod:`~campaign_forge.api.permissions`): they have no tenant, and a limit 
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 from collections.abc import Callable, Iterable, Mapping
 
@@ -58,8 +57,7 @@ _log = get_logger("api")
 
 def scope_for(key: str) -> Scope:
     """A stable, non-reversible tenant id for an API key."""
-    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-    return Scope(org_id="api", user_id=f"key-{digest}")
+    return Scope.of_key(key)
 
 
 def check_keys(keys: Iterable[str]) -> None:

@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api.gate import scope_for
 from campaign_forge.services import Platform
-from campaign_forge.services.results_sources import Questions
+from campaign_forge.services.results_sources import Questions, Quota
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
 from tests.fake_google import (
@@ -82,10 +82,11 @@ def _error(response: Any, status: int, kind: str) -> str:
 
 def test_look_and_save(client: TestClient, results: str) -> None:
     assert client.get("/api/v2/results/sources", headers=A).json() == [
-        {"id": "ga4", "name": "Google Analytics", "problem": None}
+        {"id": "ga4", "name": "Google Analytics", "counts": "visits", "problem": None}
     ]
     seen = client.post(f"{results}/sources/ga4/preview", json=DAYS, headers=A).json()
-    assert (seen["rows"], seen["total"]["visits"], seen["total"]["clicks"]) == (1, 40, None)
+    assert (seen["counts"], seen["rows"]) == ("visits", 1)
+    assert (seen["total"]["visits"], seen["total"]["clicks"]) == (40, None)
     assert seen["texts"][0]["tag"] == "ads-1-v1"
     assert seen["left_out"] == [{"reason": "unknown_text", "visits": 6, "names": ["banner"]}]
     assert (seen["time_zone"], seen["link_names"], seen["limits"]) == (
@@ -112,7 +113,8 @@ def test_look_and_save(client: TestClient, results: str) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {},
+        {"first_day": DAYS["first_day"]},
+        {"link_names": ["summer-sale"]},
         {**DAYS, "last_day": "soon"},
         {**DAYS, "link_names": [" "]},
         {**DAYS, "link_names": ["summer-sale", "???"]},
@@ -125,6 +127,15 @@ def test_a_question_that_makes_no_sense(
 ) -> None:
     answer = client.post(f"{results}/sources/ga4/preview", json=body, headers=A)
     _error(answer, 422, "invalid_request")
+    assert google.hosts == set()
+
+
+def test_a_service_that_counts_visits_needs_days(
+    client: TestClient, results: str, google: FakeGoogle
+) -> None:
+    for path, more in (("preview", {}), ("imports", {"fingerprint": "f" * 64})):
+        answer = client.post(f"{results}/sources/ga4/{path}", json=more, headers=A)
+        assert "for which days to ask Google Analytics" in _error(answer, 400, "bad_request")
     assert google.hosts == set()
 
 
@@ -169,7 +180,8 @@ def test_no_answer_says_why_and_saves_nothing(
 def test_too_many_questions_are_refused_with_the_time_to_wait(
     client: TestClient, platform: Platform, results: str, google: FakeGoogle
 ) -> None:
-    platform.result_sources._questions = Questions(tenant=1, server=9)
+    questions = Questions("Google Analytics", Quota(tenant=1, server=9))
+    platform.result_sources._questions["ga4"] = questions
     preview = f"{results}/sources/ga4/preview"
     assert client.post(preview, json=DAYS, headers=A).status_code == 200
     body = {**DAYS, "fingerprint": "f" * 64}
