@@ -20,7 +20,7 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import CampaignDates
 from campaign_forge.domain.delivery import Delivery, DeliveryMode, DeliveryStatus, Destination
-from campaign_forge.exceptions import ConflictError, NotFoundError, ServiceError
+from campaign_forge.exceptions import ConflictError, NotFoundError, ServiceError, StorageError
 from campaign_forge.services import Platform
 from campaign_forge.services.connectors import Clients, ConnectorService
 from campaign_forge.services.deliveries import RETRY_AFTER
@@ -748,6 +748,25 @@ def test_what_waited_for_a_day_is_not_sent(world: World, fake: FakeServices) -> 
     world.post()
     world.now += timedelta(hours=25)
     assert "more than a day" in world.sent().error and fake.posts == []
+
+
+def test_an_answer_that_cannot_be_read_out_is_in_doubt_and_not_repeated(
+    world: World, fake: FakeServices
+) -> None:
+    """For the words of a service, the database says who else uses the server. It can be locked
+    just then, and the request has left."""
+
+    def locked() -> bool:
+        raise StorageError("The database is locked.")
+
+    world.service = world.restarted(Clients(fake.buffer(shows_addresses=locked)))
+    world.post()
+    fake.trouble.append(Trouble(429, {"message": "Too many requests."}))
+    with pytest.raises(StorageError):
+        world.service.send_next()
+    world.now += timedelta(minutes=3)  # the turn of this attempt is over
+    assert not world.service.send_next()
+    assert (world.last().status, fake.posts) == (UNKNOWN, [])
 
 
 def test_the_log_has_no_key_and_no_words_of_a_service(
