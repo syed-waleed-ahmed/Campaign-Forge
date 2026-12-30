@@ -429,11 +429,11 @@ def test_another_user_sees_and_sends_nothing(world: World, fake: FakeServices) -
         lambda: world.mail(scope=OTHER),
         lambda: world.store.of_part(*ids, world.social, 1, Destination.BUFFER, 1),
         lambda: world.store.page(OTHER, limit=1, before=delivery.id),
+        lambda: world.service.sent(*ids),
     ]
     for call in calls:
         with pytest.raises(NotFoundError):
             call()
-    assert world.service.sent(*ids) == []
     assert world.platform.deliveries(OTHER, limit=5) == ([], None)
     assert not world.store.departs(OTHER, delivery, until=world.now)
     assert len(fake.asked) == asked  # Buffer was not even asked
@@ -757,6 +757,12 @@ def test_the_deliveries_of_an_older_database_are_those_of_the_webhook(tmp_path: 
     earlier = tuple(migration for migration in MIGRATIONS if migration.number < 9)
     moment = "2026-12-29T10:00:00.000000+00:00"
     with closing(Database(path, migrations=earlier)) as database, database.write() as conn:
+        conn.execute(
+            "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+            "skip_steps_json, revision, created_at, updated_at) "
+            "VALUES ('cmp-1', ?, ?, 'Summer', 'email-sequence', 'draft', '{}', '[]', 1, ?, ?)",
+            (ME.org_id, ME.user_id, moment, moment),
+        )
         for number, status in enumerate(("delivered", "failed", "waiting"), 1):
             row = {
                 "id": f"msg_{number}",
@@ -912,7 +918,7 @@ def test_the_endpoints(tmp_path: Path, fake: FakeServices) -> None:
         ]
         for method, path, body in calls:
             assert ask(method, path, headers=theirs, **body).status_code == 404
-        assert ask("GET", listing, headers=theirs).json() == []
+        assert ask("GET", listing, headers=theirs).status_code == 404
         assert ask("GET", "/deliveries", headers=theirs).json()["items"] == []
 
         listed = ask("GET", "/deliveries?limit=2").json()

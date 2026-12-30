@@ -15,6 +15,7 @@ from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConflictError, NotFoundError
 from .activity import log
 from .database import Database
+from .scoped import check_campaign
 
 #: How many deliveries of a user are kept, of the webhook and of the other services each. The
 #: oldest finished ones go first.
@@ -141,8 +142,13 @@ class DeliveryStore:
 
     def parts_of(self, scope: Scope, campaign_id: str) -> list[Delivery]:
         """Where the posts and emails of a campaign stand, newest first: the last delivery of
-        each, for every version and every channel."""
+        each, for every version and every channel.
+
+        Raises:
+            NotFoundError: if the caller has no such campaign.
+        """
         with self._database.read() as conn:
+            check_campaign(conn, scope, campaign_id)
             rows = conn.execute(
                 "SELECT * FROM webhook_deliveries AS d WHERE org_id = ? AND user_id = ? "
                 "AND campaign_id = ? AND destination <> ? AND NOT EXISTS ("

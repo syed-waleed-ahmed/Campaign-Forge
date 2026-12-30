@@ -358,7 +358,11 @@ class ConnectorService:
 
     def sent(self, scope: Scope, campaign_id: str) -> list[Delivery]:
         """Where the posts and emails of a campaign stand: the last delivery of each, for every
-        version and every channel."""
+        version and every channel.
+
+        Raises:
+            NotFoundError: if the caller has no such campaign.
+        """
         return self._store.parts_of(scope, campaign_id)
 
     # ------------------------------------------------------------------ #
