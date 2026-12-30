@@ -62,9 +62,23 @@ const PART = {
   claims: [],
   sources: [],
 };
-const PLAN = { id: "itm-1", version: 3, outdated: false, updated_at: NOW, html: "<p>Weeks</p>" };
+const PLAN = {
+  id: "itm-1",
+  version: 3,
+  outdated: false,
+  outdated_by: [],
+  updated_at: NOW,
+  html: "<p>Weeks</p>",
+};
 const FOUND: Strategy = {
-  run: { id: "run-2", started_at: NOW, simulated: false, outdated: false, newest: true },
+  run: {
+    id: "run-2",
+    started_at: NOW,
+    simulated: false,
+    outdated: false,
+    outdated_by: [],
+    newest: true,
+  },
   parts: [PART],
   lost: 0,
   has_run: true,
@@ -111,8 +125,14 @@ it("names the earlier run that found something out", async () => {
 });
 
 it("says when the findings answer an older brief", async () => {
-  open({ run: { ...FOUND.run, outdated: true } as Strategy["run"] });
+  open({ run: { ...FOUND.run, outdated: true, outdated_by: ["brief"] } as Strategy["run"] });
   await screen.findByText("These findings answer an older brief");
+  expect(screen.getByText(/^The brief changed after this run, /)).toBeTruthy();
+});
+
+it("says when the findings are from before the sources changed", async () => {
+  open({ run: { ...FOUND.run, outdated: true, outdated_by: ["sources"] } as Strategy["run"] });
+  await screen.findByText("These findings answer older sources");
 });
 
 it("says when the record of a later run is gone", async () => {

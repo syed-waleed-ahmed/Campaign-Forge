@@ -25,6 +25,11 @@ export function lengthOf(text: string): number {
   return /[\ud800-\udfff]/.test(text) ? Array.from(text).length : text.length;
 }
 
+/** How much room a text takes in a request to a model: its bytes in UTF-8, as the server counts. */
+export function bytesOf(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
 /** The part of a text that people see, and what is cut off behind it. */
 export function cutAt(text: string, length: number | null): [shown: string, rest: string] {
   if (length === null || lengthOf(text) <= length) return [text, ""];

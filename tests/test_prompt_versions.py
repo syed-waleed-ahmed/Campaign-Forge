@@ -78,6 +78,7 @@ def test_the_samples_fill_every_field(kind: str, model: type[CampaignBrief]) -> 
         (common, "JSON_ONLY", "marketing_strategist"),
         (critic, "CUT_NOTICE", "critic"),
         (evidence, "EVIDENCE_RULES", "market_research"),
+        (evidence, "SOURCE_RULES", "market_research"),
         (evidence, "ASSUMPTIONS_RULES", "market_research"),
         (untrusted, "UNTRUSTED_DATA_POLICY", "copywriter"),
     ],

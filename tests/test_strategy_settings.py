@@ -146,8 +146,10 @@ def test_the_strategy_says_that_it_answers_an_older_brief(
     _change(client, campaign, goal="Something else")
     found = _strategy(client, campaign)
     assert found["run"]["outdated"] and found["plan"]["outdated"]
+    assert (found["run"]["outdated_by"], found["plan"]["outdated_by"]) == (["brief"], ["brief"])
     _generate(client, platform, campaign)
-    assert not _strategy(client, campaign)["run"]["outdated"]
+    found = _strategy(client, campaign)
+    assert not found["run"]["outdated"] and found["run"]["outdated_by"] == []
     # No research reads the tone, and the plan of the next run takes all of it over.
     _change(client, campaign, goal="Something else", tone="Dry")
     assert not _strategy(client, campaign)["run"]["outdated"]

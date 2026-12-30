@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Content } from "../api/client";
 import { factsApi, useStoreText } from "../api/facts";
 import { launchApi } from "../api/launch";
-import { list, settingNames } from "../lib/text";
+import { older, settingNames } from "../lib/text";
 import { Problem, State, When } from "./ui";
 import "./text-review.css";
 
@@ -55,7 +55,7 @@ export function TextReview({
       <p role="status">
         <State mark={current ? "done" : approved ? "warning" : "open"}>
           Version {number} is {approved ? "approved" : "not approved"}
-          {approved && !current && `, for an older ${list(content.outdated_by)}`}
+          {approved && !current && `, for ${older(content.outdated_by)}`}
         </State>
       </p>
       {approved && content.approved_at && (

@@ -153,7 +153,7 @@ it("names the reason and links to the campaign", async () => {
     "Waiting 1 The run is paused: rate limited.",
     "Waiting 2 The run failed.",
     "Waiting 3 The server stopped during the run.",
-    "Waiting 4 1 text was written for an older brief or brand.",
+    "Waiting 4 1 text was written for an older brief, brand or source.",
   ]);
   expect(list.getByRole("link", { name: "Waiting 1" }).getAttribute("href")).toBe(
     "/campaigns/cmp-1/content",

@@ -56,6 +56,7 @@ from campaign_forge.domain.review import (
     REVIEW_KIND,
     REVIEW_SUBJECT_INPUT,
 )
+from campaign_forge.domain.sources import SOURCES_INPUT
 from campaign_forge.evaluation.checklists import CHECKLISTS
 from campaign_forge.exceptions import AgentError
 from campaign_forge.models import CampaignBrief
@@ -260,6 +261,10 @@ def _of_agent(agent: Any) -> Prompt:
     scenarios = _scenarios(spec)
     for name, inputs in scenarios.items():
         texts[name] = _render(agent, inputs, bad=False, tools=name != "plain")
+    if spec.allowed_tools and SOURCES_INPUT in scenarios["full"]:
+        # What it finds itself comes with rules of its own when the user gave no source.
+        found = {n: a for n, a in scenarios["full"].items() if n != SOURCES_INPUT}
+        texts["search"] = _render(agent, found, bad=False, tools=True)
     if "full" in scenarios:
         texts["refused"] = _render(agent, scenarios["full"], bad=True, tools=True)
     different = {n: t for n, t in texts.items() if t and t not in _before(texts, n)}
