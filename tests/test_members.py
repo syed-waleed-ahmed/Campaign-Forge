@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from campaign_forge.cli import main as cli_main
-from campaign_forge.config import Settings
+from campaign_forge.config import Settings, get_settings
 from campaign_forge.domain import Role, Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.campaign import BriefDraft
@@ -424,7 +424,7 @@ def _people_see(platform: Platform, scope: Scope, name: str) -> None:
     assert len(platform.facts.view(scope, row.campaign.id).lines) == 1
     assert len(platform.assistant.conversation(scope, row.campaign.id).turns) == 1
     assert [entry.brand.profile.name for entry in platform.brands.all(scope)] == ["EcoSip"]
-    assert [a.audience.name for a in platform.audiences.all(scope)] == ["Commuters"]
+    assert [a.audience.profile.name for a in platform.audiences.all(scope)] == ["Commuters"]
     entries, _ = platform.reviews.activity(scope, row.campaign.id, limit=50)
     assert len(entries) == 7 and all(entry.person is None for entry in entries)
     (run,) = platform.executions(scope).runs
@@ -540,6 +540,7 @@ def test_it_asks_whose_campaigns_if_that_is_not_clear(
 
     # Without the key in the settings the member is still there, and can still get a link.
     monkeypatch.delenv("CF_API_KEYS")
+    get_settings.cache_clear()
     assert cli_main(["members", "link", "ada@example.com"]) == 0
     assert cli_main(["members", "list"]) == 0
     assert "not in CF_API_KEYS" in " ".join(capsys.readouterr().out.split())
