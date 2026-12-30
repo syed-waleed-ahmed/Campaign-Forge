@@ -4,7 +4,7 @@ Campaign Forge can hand an approved post to [Buffer](https://buffer.com) and an 
 
 Neither service is connected until you set its key. You can use one without the other.
 
-**How far this is tested:** the tests use a server of their own that behaves as the documents of Buffer and Brevo said on 2026-12-30. With real accounts, only the two requests that read the channels and the senders were tried, once. Nothing has been made in a real account yet, so look at your first draft in Buffer and in Brevo closely.
+**How far this is tested:** the tests use a server of their own that behaves as the documents of Buffer and Brevo said on 2026-12-30. On that day one draft was also made in a real account of each: a post for a channel on X in Buffer, and an email campaign in Brevo. Read back from the services, the post was a draft without a time, and the campaign a draft without recipients and without a time. A post with a time, and a channel on any other network, have not been tried with a real account, so look at your first one of those in Buffer closely.
 
 ## Connect Buffer
 
@@ -28,7 +28,7 @@ Neither service is connected until you set its key. You can use one without the 
    CF_BREVO_API_KEY=...
    ```
 
-4. The first request can be refused, because Brevo does not know the address of your server yet. Allow it under **Security, Authorized IPs** (https://app.brevo.com/security/authorised_ips). A home connection can get a new address, and then this comes back.
+4. The first request can be refused, because Brevo does not know the address of your server yet. Open **Security, Authorized IPs** (https://app.brevo.com/security/authorised_ips): the refused address is listed under **Unauthorized IP addresses**, and one click there allows it. A home connection or a phone can get a new address, and then this comes back.
 
 - **What the key could do.** Brevo has no access that allows a draft and nothing more: "All" also covers sending and deleting campaigns. This app has no request for either. It reads, and it makes a draft with `POST /emailCampaigns`. The tests fail if it ever asks for anything else.
 - A key also ends after 90 days without use, whatever its last day is.
@@ -68,8 +68,11 @@ Buffer and Brevo cannot recognise a repeat. The same request twice makes two pos
 | The service refuses the request | It has failed. The entry has the words of the service. |
 | The request left, and then no answer came, or an error of the service (HTTP 5xx), or the server stopped | **Unknown.** Nothing is sent again. Look in Buffer or Brevo first, and send it again only if it is not there. |
 | The approval was taken back, or the brief or the brand has changed, before the request left | Nothing is sent, and it has failed |
+| The link is another one than when you chose to send, because the landing page or the name of the campaign changed | Nothing is sent, and it has failed. Open the post or the email again: the dialog shows it as it is now. |
+| Buffer answers that a post that was to be a draft is scheduled or sent | **Unknown**, with those words. Look in Buffer at once. With a real account this has not happened. |
 
 - **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
+- The app knows what is there from its list of deliveries, which holds 1,000 for each API key. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more.
 - A newer version of a text is a new post. The app does not change or remove the older one in Buffer.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), posts and emails that were waiting in it are "Unknown", because the old server may have sent them.
 

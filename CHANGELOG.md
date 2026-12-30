@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Approved posts can go to Buffer and approved emails to Brevo, one at a time, from the calendar or from their text ([docs/CONNECTORS.md](docs/CONNECTORS.md), [ADR-070](docs/DECISIONS.md)). They arrive as drafts. A post can also be scheduled for its day, at a time that you choose. A dialog shows the exact text before it goes, and afterwards the post or the email says where it is. If nobody knows whether something arrived, it says so and sends nothing again. Set `CF_BUFFER_API_KEY` or `CF_BREVO_API_KEY` to connect them. This was tested against a server that behaves as the documents of both say; with real accounts only the channels and the senders were read.
+- Approved posts can go to Buffer and approved emails to Brevo, one at a time, from the calendar or from their text ([docs/CONNECTORS.md](docs/CONNECTORS.md), [ADR-070](docs/DECISIONS.md)). They arrive as drafts. A post can also be scheduled for its day, at a time that you choose. A dialog shows the exact text before it goes, and afterwards the post or the email says where it is. If nobody knows whether something arrived, it says so and sends nothing again. Set `CF_BUFFER_API_KEY` or `CF_BREVO_API_KEY` to connect them. A text whose approval was taken back, or whose link changed, before the request left is not sent. This is tested against a server that behaves as the documents of both say. In real accounts one draft post, for a channel on X, and one draft email were made and read back on 2026-12-30.
 - `GET /api/v2/deliveries` lists everything that was sent. The deliveries of `/api/v2` say where they went.
 
 ### Changed

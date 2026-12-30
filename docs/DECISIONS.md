@@ -1173,16 +1173,20 @@ This file is an append-only log of the significant decisions behind Campaign For
 - **Decision, what the app may do there.**
   - A post or an email arrives as a draft. A post can also be scheduled for its day in the calendar, if a person chooses that in the dialog. Nothing is published or sent at once, and there is no setting for it.
   - The clients can only do this. For Buffer there is one mutation, `createPost`. For Brevo there is `POST /emailCampaigns`, and everything else is a GET. The key for Brevo could also send and delete campaigns, because Brevo has no smaller access that allows a draft. A test fails if any other request leaves.
-  - A person sends each post and each email alone and sees the exact text before. The approval is read again right before the request leaves.
+  - A person sends each post and each email alone and sees the exact text before. The approval is read again right before the request leaves, after everything that Buffer had to be asked.
+  - The words have to be the ones of the moment the person sent them off. The link of a campaign is not a part of what is approved: if the landing page or the name of the campaign changed meanwhile, nothing leaves, and the person opens the dialog again.
 - **Decision, no repeat without knowing.**
   - Neither service has a key for idempotency, so the same request twice makes two posts. A webhook can be repeated without harm; this cannot.
   - The server tries again by itself only if certainly nothing was made: no connection, or "too many requests". It respects the pause that the service asks for.
   - The database notes that a request leaves before it does. If no answer comes, if the service answers with an error of its own, or if the process dies in between, the state is `unknown`, and a person looks there first.
+  - An attempt holds a delivery for two minutes. One that takes longer has lost its turn to the next attempt: it may neither send nor note its result. Else, with two servers on one database, the late one could mark as failed what the other one is just making, and a person would send it a second time.
   - What was sent before has to be named to send it again (`after`). A double click and a second tab do not know it and get 409.
+  - The list of deliveries is what knows it, and it keeps 1,000 for each API key. When it is full, failed tries and rows that a later one replaced go before a row that says that something is there.
 - **Decision, one queue.** The table of the webhook got a destination, a part and what was made there (migration 9), and `services/deliveries.py` sends for all. Buffer and Brevo have a thread of their own, so that a slow receiver of the webhook does not hold them up. Restoring a backup turns what waited for them into `unknown`, because the old server may have sent it.
 - **Decision, small things with a reason.**
   - The calendar gives the day, and the person only the time, on the clock of the channel. Another day would make the calendar wrong. The browser computes the moment, because Python on Windows knows no time zones without another package.
   - A draft in Buffer has no date: its documents do not say what one would do.
+  - If Buffer answers that a post that was to be a draft is scheduled, sending or sent, the delivery is `unknown` with those words. A real account kept its draft as one, so this is a guard and not something that was seen.
   - Texts of the offline demo can only be drafts.
   - The hosts are fixed in the code. Tests hand the service other clients, so no setting can lead a key elsewhere.
   - The words of a service are shown, but no log gets them, and the key is taken out. An IP address stays in only on a server with at most one API key, because Brevo names the address of the server.
@@ -1192,6 +1196,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - *Changing or deleting what is there.* It would need more rights, and the person may have worked on it.
   - *The packages of the services.* Each needs three requests, and `PinnedTransport` already checks the address.
 - **Consequences.**
-  - The tests use a server that behaves as the documents said on 2026-12-30. With real accounts only the reading of channels and senders was tried. What the documents leave open is treated as "unknown" or shown as it came.
+  - The tests use a server that behaves as the documents said on 2026-12-30. On that day one draft post, for a channel on X, and one draft email were made in real accounts and read back: both were drafts without a time, the email without recipients. A post with a time and the other networks were not tried there. What the documents leave open is treated as "unknown" or shown as it came.
+  - The real account showed one thing that the documents do not say: Buffer gives a post that is not out every number with the value 0. The client leaves those out, so that a number that nobody counted never reads as zero.
   - The keys belong to the server, so all its tenants share the two accounts, as with the webhook.
   - The app does not learn what becomes of a draft. The clients can already ask for the numbers of a published post and a sent campaign, but no page uses that yet.
