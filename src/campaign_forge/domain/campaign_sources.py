@@ -78,11 +78,30 @@ def in_order(sources: Iterable[CampaignSource]) -> list[CampaignSource]:
 def bundle_of(sources: Iterable[CampaignSource]) -> SourceBundle:
     """The sources as a run reads them, in the order of :func:`in_order`."""
     return SourceBundle(
-        documents=tuple(
-            SourceDocument(name=s.title, content=s.text, origin=s.url or "user", dated=s.dated)
-            for s in in_order(sources)
-        )
+        documents=tuple(_document(s.title, s.text, s.url, s.dated) for s in in_order(sources))
     )
+
+
+def twin_of(
+    title: str, text: str, url: str, sources: Iterable[CampaignSource]
+) -> CampaignSource | None:
+    """The one of ``sources`` that says the same from the same place as a source with this
+    title, text and address would, if there is one.
+
+    The research tells the entries of its evidence apart by the text and by where it is from:
+    the address, or the title where there is none. The day does not count. Two sources that are
+    the same in both are one entry of a request.
+    """
+    new = _document(title, text, url)
+    for source in sources:
+        old = _document(source.title, source.text, source.url)
+        if (old.source, old.content) == (new.source, new.content):
+            return source
+    return None
+
+
+def _document(title: str, text: str, url: str, dated: date | None = None) -> SourceDocument:
+    return SourceDocument(name=title, content=text, origin=url or "user", dated=dated)
 
 
 def digest_of(sources: Iterable[CampaignSource]) -> str | None:

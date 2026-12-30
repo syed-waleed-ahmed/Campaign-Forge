@@ -18,7 +18,9 @@ from campaign_forge.domain.campaign import Campaign, VersionOrigin, changed_sett
 from campaign_forge.domain.campaign_sources import (
     MAX_SOURCE_URL_CHARS,
     MAX_TITLE_CHARS,
+    CampaignSource,
     SourceDraft,
+    bundle_of,
 )
 from campaign_forge.domain.sources import (
     MAX_ORIGIN_CHARS,
@@ -52,6 +54,7 @@ from campaign_forge.services.reuse import (
     what_is_behind_steps,
 )
 from campaign_forge.storage import MIGRATIONS, CampaignStore, Database, SourceStore
+from campaign_forge.tools import bundle_evidence
 
 from .orchestration_helpers import TEXT_KIND, make_agent, workflow
 from .orchestration_helpers import step as a_step
@@ -207,6 +210,86 @@ def test_a_source_that_a_removed_key_makes_too_long_is_refused(tmp_path: Path) -
             store.update(ME, campaign.id, saved.id, longer, revision=1)
         assert store.all(ME, campaign.id) == [saved]
         assert CampaignStore(database).get(ME, campaign.id).revision == 2
+
+
+def _entries(*drafts: SourceDraft) -> int:
+    """How many entries the research makes of these sources when it reads them whole."""
+    now = datetime(2026, 5, 3, tzinfo=UTC)
+    sources = [
+        CampaignSource(
+            id=f"src-{number}",
+            campaign_id="c",
+            created_at=now,
+            updated_at=now,
+            **draft.model_dump(),
+        )
+        for number, draft in enumerate(drafts)
+    ]
+    return len({item.id for item in bundle_evidence(bundle_of(sources))})
+
+
+@pytest.mark.parametrize(
+    "first, change",
+    [
+        (INTERVIEW, {}),
+        (INTERVIEW, {"dated": None}),
+        (INTERVIEW, {"title": "A talk in May"}),
+        (NOTES, {}),
+        (NOTES, {"dated": date(2026, 5, 3)}),
+    ],
+)
+def test_a_text_that_is_there_already_from_the_same_place_is_refused(
+    platform: Platform, first: SourceDraft, change: dict[str, object]
+) -> None:
+    """The research tells the entries of its evidence apart by the text and by where it is
+    from: the address, or the title where there is none. Two sources that are the same in
+    both would be one entry of a request where the page lists two."""
+    twin = first.model_copy(update=change)
+    assert _entries(first, twin) == 1
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, first)
+    with pytest.raises(ConflictError, match=f"has this text already.*{first.title}"):
+        platform.sources.add(ME, campaign_id, twin)
+    other = SourceDraft(title="Another one", text="Tea, mostly.")
+    platform.sources.add(ME, campaign_id, other)
+    mine, theirs = (line.source for line in platform.sources.view(ME, campaign_id).lines)
+    with pytest.raises(ConflictError, match="has this text already"):
+        platform.sources.update(ME, campaign_id, theirs.id, twin, revision=1)
+    assert _drafts(platform, campaign_id) == [first, other]
+    assert _revision(platform, campaign_id) == 3
+    # It is no twin of itself: its day or its title can change.
+    platform.sources.update(ME, campaign_id, mine.id, twin, revision=1)
+    assert _drafts(platform, campaign_id) == [twin, other]
+
+
+@pytest.mark.parametrize(
+    "first, change",
+    [
+        (INTERVIEW, {"url": "https://example.org/another"}),
+        (INTERVIEW, {"url": ""}),
+        (INTERVIEW, {"text": "I carry one bottle."}),
+        (NOTES, {"title": "Survey of May"}),
+        (NOTES, {"url": "https://example.org/survey"}),
+    ],
+)
+def test_the_same_text_from_another_place_is_another_entry(
+    platform: Platform, first: SourceDraft, change: dict[str, object]
+) -> None:
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    second = first.model_copy(update=change)
+    assert _entries(first, second) == 2
+    campaign_id = _new(platform)
+    platform.sources.add(ME, campaign_id, first)
+    platform.sources.add(ME, campaign_id, second)
+    _generate(platform, campaign_id)
+    read = [
+        request.messages[-1].content.count("] (user source) ")
+        for request in asked.requests
+        if request.metadata["agent"] == "audience_research"
+        and request.metadata.get("phase") != "plan"
+    ]
+    assert read == [2]
 
 
 # --------------------------------------------------------------------------- #

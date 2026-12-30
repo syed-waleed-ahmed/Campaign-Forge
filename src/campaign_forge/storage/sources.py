@@ -13,7 +13,7 @@ import uuid
 from pydantic import ValidationError
 
 from ..domain.activity import ActivityEntry, ActivityKind
-from ..domain.campaign_sources import CampaignSource, SourceDraft, digest_of
+from ..domain.campaign_sources import CampaignSource, SourceDraft, digest_of, twin_of
 from ..domain.scope import Scope
 from ..domain.sources import MAX_SOURCES
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
@@ -37,17 +37,19 @@ class SourceStore:
         Raises:
             CapacityError: if the campaign has as many sources as a run can read.
             ConfigurationError: if a field has a key in it and is too long without it.
+            ConflictError: if the campaign has the same text from the same place already.
         """
         source_id, moment = _new_id(), now()
         with self._database.write() as conn:
             check_campaign(conn, scope, campaign_id)
-            count = len(_sources(conn, scope, campaign_id))
-            if count >= MAX_SOURCES:
+            others = _sources(conn, scope, campaign_id)
+            if len(others) >= MAX_SOURCES:
                 raise CapacityError(
-                    f"This campaign already has {count} sources, which is the limit. "
+                    f"This campaign already has {len(others)} sources, which is the limit. "
                     "Remove one first."
                 )
             values = self._values(draft)
+            _check_twin(values, others)
             conn.execute(
                 "INSERT INTO campaign_sources (id, org_id, user_id, campaign_id, title, content, "
                 "url, dated, revision, created_at, updated_at) "
@@ -63,7 +65,8 @@ class SourceStore:
         """Replace a source. Nothing is written if nothing differs.
 
         Raises:
-            ConflictError: if ``revision`` is not the current one.
+            ConflictError: if ``revision`` is not the current one, or if another source of the
+                campaign has the same text from the same place.
             ConfigurationError: if a field has a key in it and is too long without it.
         """
         with self._database.write(deletes=True) as conn:
@@ -72,6 +75,8 @@ class SourceStore:
             values = self._values(draft)
             if values == (old.title, old.text, old.url, old.dated and old.dated.isoformat()):
                 return old
+            others = _sources(conn, scope, campaign_id)
+            _check_twin(values, [other for other in others if other.id != source_id])
             conn.execute(
                 "UPDATE campaign_sources SET title = ?, content = ?, url = ?, dated = ?, "
                 "revision = revision + 1, updated_at = ? "
@@ -192,6 +197,14 @@ def _check_revision(source: CampaignSource, revision: int) -> None:
             f"The source {source.title!r} was changed after you opened it. "
             "Your change was not saved."
         )
+
+
+def _check_twin(values: tuple[str, str, str, str | None], others: list[CampaignSource]) -> None:
+    """The research would list the two as one entry, where the campaign lists two sources."""
+    title, text, url, _ = values
+    twin = twin_of(title, text, url, others)
+    if twin is not None:
+        raise ConflictError(f"The campaign has this text already, as the source {twin.title!r}.")
 
 
 def _new_id() -> str:

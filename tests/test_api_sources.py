@@ -102,9 +102,26 @@ def test_what_is_too_long_is_refused_and_not_cut(client: TestClient, url: str) -
     answer = client.post(f"{url}/sources", json={**SOURCE, "url": "example.org"}, headers=A)
     _error(answer, 422, "invalid_address")
     assert _sent(client, "GET", f"{url}/sources")["sources"] == []
-    for _ in range(MAX_SOURCES):
-        _sent(client, "POST", f"{url}/sources", json=SOURCE)
+    for number in range(MAX_SOURCES):
+        _sent(client, "POST", f"{url}/sources", json={**SOURCE, "title": f"Survey {number}"})
     _error(client.post(f"{url}/sources", json=SOURCE, headers=A), 503, "at_capacity")
+
+
+def test_the_same_source_a_second_time_is_refused(client: TestClient, url: str) -> None:
+    """The research would list the two as one."""
+    _sent(client, "POST", f"{url}/sources", json=SOURCE)
+    again = {**SOURCE, "dated": "2026-05-03"}
+    answer = client.post(f"{url}/sources", json=again, headers=A)
+    message = _error(answer, 409, "conflict")["message"]
+    assert message == "The campaign has this text already, as the source 'Survey'."
+    other = {**SOURCE, "title": "Notes"}
+    _, second = _sent(client, "POST", f"{url}/sources", json=other)["sources"]
+    path = f"{url}/sources/{second['id']}"
+    answer = client.put(path, json={**again, "revision": 1}, headers=A)
+    _error(answer, 409, "conflict")
+    listed = _sent(client, "GET", f"{url}/sources")
+    assert [source["title"] for source in listed["sources"]] == ["Survey", "Notes"]
+    assert listed["campaign_revision"] == 3
 
 
 def test_a_key_that_makes_a_source_too_long_is_no_reason_to_cut_it(tmp_path: Path) -> None:

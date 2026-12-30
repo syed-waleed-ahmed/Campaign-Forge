@@ -257,6 +257,22 @@ it("offers to add a source again that was removed meanwhile", async () => {
   expect(server.sent[1]).toEqual([ADD, expect.objectContaining({ title: "Interview 2" })]);
 });
 
+it("says that a text is there already, and keeps what was typed", async () => {
+  const said = "The campaign has this text already, as the source 'Interview'.";
+  const { user, part } = await openBrief(ONE, { [ADD]: [409, refusal("conflict", said)] });
+  await user.click(part.getByRole("button", { name: "Add a source" }));
+  await user.type(part.getByLabelText("Title"), "A talk");
+  await user.click(textOf(part));
+  await user.paste("The old one leaks.");
+  await user.click(part.getByRole("button", { name: "Save" }));
+  await part.findByText("The source was not saved");
+  expect(part.getByText(said)).toBeTruthy();
+  // No change of somebody else: the form goes on.
+  expect(part.queryByText(/after you opened it/)).toBeNull();
+  expect(part.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+  expect(textOf(part).value).toBe("The old one leaks.");
+});
+
 it("shows at its field that an address is none", async () => {
   const { user, part } = await openBrief(NONE, {
     [ADD]: [422, refusal("invalid_address", "The address has to start with https://.")],

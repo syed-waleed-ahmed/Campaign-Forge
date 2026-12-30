@@ -789,7 +789,9 @@ export interface paths {
         /**
          * Add Source
          * @description Add a source. The steps that read sources, and what depends on them, run again with
-         *     the next run. An address that is none gets 422 `invalid_address`.
+         *     the next run. An address that is none gets 422 `invalid_address`. A text that the
+         *     campaign has already from the same place gets 409: that is the same address, or the
+         *     same title where there is no address.
          */
         post: operations["add_source_api_v2_campaigns__campaign_id__sources_post"];
         delete?: never;
@@ -808,7 +810,8 @@ export interface paths {
         get?: never;
         /**
          * Update Source
-         * @description Change a source.
+         * @description Change a source. A text that another source of the campaign has from the same place
+         *     gets 409, like an older revision.
          */
         put: operations["update_source_api_v2_campaigns__campaign_id__sources__source_id__put"];
         post?: never;

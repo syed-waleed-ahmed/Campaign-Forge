@@ -113,7 +113,9 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
         campaign_id: str, body: SourceCreate, scope: Scope = Depends(caller)
     ) -> SourcesInfo:
         """Add a source. The steps that read sources, and what depends on them, run again with
-        the next run. An address that is none gets 422 `invalid_address`."""
+        the next run. An address that is none gets 422 `invalid_address`. A text that the
+        campaign has already from the same place gets 409: that is the same address, or the
+        same title where there is no address."""
         sources.add(scope, campaign_id, SourceDraft(**body.model_dump()))
         return _info(sources.view(scope, campaign_id))
 
@@ -121,7 +123,8 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     def update_source(
         campaign_id: str, source_id: str, body: SourceUpdate, scope: Scope = Depends(caller)
     ) -> SourcesInfo:
-        """Change a source."""
+        """Change a source. A text that another source of the campaign has from the same place
+        gets 409, like an older revision."""
         draft = SourceDraft(**body.model_dump(exclude={"revision"}))
         sources.update(scope, campaign_id, source_id, draft, revision=body.revision)
         return _info(sources.view(scope, campaign_id))

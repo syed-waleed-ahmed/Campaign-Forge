@@ -6182,7 +6182,7 @@
           "sources"
         ],
         "summary": "Add Source",
-        "description": "Add a source. The steps that read sources, and what depends on them, run again with\nthe next run. An address that is none gets 422 `invalid_address`.",
+        "description": "Add a source. The steps that read sources, and what depends on them, run again with\nthe next run. An address that is none gets 422 `invalid_address`. A text that the\ncampaign has already from the same place gets 409: that is the same address, or the\nsame title where there is no address.",
         "operationId": "add_source_api_v2_campaigns__campaign_id__sources_post",
         "security": [
           {
@@ -6323,7 +6323,7 @@
           "sources"
         ],
         "summary": "Update Source",
-        "description": "Change a source.",
+        "description": "Change a source. A text that another source of the campaign has from the same place\ngets 409, like an older revision.",
         "operationId": "update_source_api_v2_campaigns__campaign_id__sources__source_id__put",
         "security": [
           {
