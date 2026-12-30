@@ -128,7 +128,7 @@ afterEach(() => {
 /** Opens the page and asks for the usual days. */
 async function ask(answer: [number, unknown], changes: Answers = {}) {
   const page = openPage(PAGE, { ...ANSWERS, [PREVIEW]: answer, ...changes });
-  await page.user.click(await screen.findByRole("button", { name: "Get results" }));
+  await page.user.click(await screen.findByRole("button", { name: "Get results from Google Analytics" }));
   return page;
 }
 const checked = () => screen.findByRole("region", { name: "Check Google Analytics" });
@@ -136,7 +136,7 @@ const checked = () => screen.findByRole("region", { name: "Check Google Analytic
 it("shows nothing of a service that is not set up", async () => {
   openPage(PAGE, { ...ANSWERS, "GET /results/sources": [200, []] });
   await screen.findByLabelText("CSV file");
-  expect(screen.queryByRole("button", { name: "Get results" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Get results/ })).toBeNull();
   expect(screen.queryByText(/Google/)).toBeNull();
   const numbers = within(screen.getByLabelText("Number")).getAllByRole("option");
   expect(numbers.map((option) => option.textContent)).not.toContain("Visits");
@@ -177,7 +177,7 @@ it("does not ask for days in the wrong order", async () => {
   const last = await screen.findByLabelText("To");
   await user.clear(last);
   await user.type(last, "2026-11-01");
-  await user.click(screen.getByRole("button", { name: "Get results" }));
+  await user.click(screen.getByRole("button", { name: /^Get results/ }));
   expect(screen.getByText("This is before the first day")).toBeTruthy();
   expect(sent).toEqual([]);
 });
@@ -246,7 +246,7 @@ it("says what is wrong with the settings instead of asking", async () => {
   openPage(PAGE, { ...ANSWERS, "GET /results/sources": [200, [broken]] });
   expect(await screen.findByText("Google Analytics cannot be asked")).toBeTruthy();
   expect(screen.getByText("CF_GA4_KEY_FILE is missing.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Get results" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Get results/ })).toBeNull();
 });
 
 it("keeps what limits the numbers beside them, and compares texts by key events", async () => {

@@ -59,7 +59,7 @@
 .targets td .sub {
   overflow-wrap: anywhere;
 }
-.metrics th .sub {
+.metrics :is(th, td) .sub {
   display: block;
   font-weight: 400;
 }

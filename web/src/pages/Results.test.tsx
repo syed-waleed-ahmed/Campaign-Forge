@@ -185,6 +185,26 @@ function open(page: string) {
 const file = (name = "week.csv") => new File(["Day,Source\n"], name, { type: "text/csv" });
 const table = (name: string) => screen.findByRole("region", { name });
 
+it("says before a file is saved that a service has numbers for its channel", async () => {
+  const overlap = {
+    source: "brevo",
+    service: "Brevo",
+    channel: "Email",
+    in_file: "email",
+    tags: ["email-1-v1"],
+  };
+  answers["POST /campaigns/cmp-1/results/preview"] = [200, { ...PREVIEW, overlaps: [overlap] }];
+  const user = open("results");
+  await user.upload(await screen.findByLabelText("CSV file"), file());
+  const check = await screen.findByRole("region", { name: "Check week.csv" });
+  expect(within(check).getByText("Some numbers may count twice")).toBeTruthy();
+  expect(
+    within(check).getByText("Email: a file and Brevo both have numbers for email-1-v1."),
+  ).toBeTruthy();
+  // It is a notice. Only a person knows if the file has the same emails.
+  expect(within(check).getByRole("button", { name: "Save 2 rows" })).toBeTruthy();
+});
+
 it("says that there is no data and what to import", async () => {
   open("results");
   expect(await screen.findByRole("heading", { name: "No results yet" })).toBeTruthy();

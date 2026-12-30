@@ -15,6 +15,12 @@
   max-width: 6.5rem;
   vertical-align: bottom;
 }
+/* A column without numbers. */
+.metrics .words {
+  max-width: 16rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 /* The name stays while the numbers move under it. */
 .metrics :is(th, td):first-child {
   position: sticky;

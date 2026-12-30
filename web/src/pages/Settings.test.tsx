@@ -127,7 +127,7 @@ it("says how results can come from a service when none is set up", async () => {
 });
 
 it("says which service gives results, and what is wrong with it", async () => {
-  const source = { id: "ga4", name: "Google Analytics", problem: null };
+  const source = { id: "ga4", name: "Google Analytics", counts: "visits", problem: null };
   const { unmount } = openPage("/settings", {
     ...ANSWERS,
     "GET /results/sources": [200, [source]],
@@ -141,6 +141,15 @@ it("says which service gives results, and what is wrong with it", async () => {
   });
   expect(await screen.findByText("Google Analytics cannot be asked")).toBeTruthy();
   expect(screen.getByText("There is no file.")).toBeTruthy();
+});
+
+it("says how to get visits too when only posts and emails can be counted", async () => {
+  const buffer = { id: "buffer", name: "Buffer", counts: "totals", problem: null };
+  openPage("/settings", { ...ANSWERS, "GET /results/sources": [200, [buffer]] });
+  const part = await screen.findByRole("region", { name: "Results from services" });
+  expect(await within(part).findByText("Buffer is set up")).toBeTruthy();
+  expect(within(part).getByText("CF_GA4_PROPERTY_ID")).toBeTruthy();
+  expect(within(part).queryByText(/^None\./)).toBeNull();
 });
 
 it("signs out everywhere after a question", async () => {
