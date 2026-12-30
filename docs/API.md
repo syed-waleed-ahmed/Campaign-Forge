@@ -81,7 +81,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `POST /campaigns` | Save a new campaign. The brief may have gaps. | 201 |
 | `GET /campaigns/{id}` | Brief, last run and the newest version of each text | 200 |
 | `PATCH /campaigns/{id}` | Change the name, the type, the brief, the dates, the skipped steps, the brand or the audience. Needs `revision`. | 200 |
-| `POST /campaigns/{id}/duplicate` | A new draft with the same settings and facts and, with `texts`, the newest texts. The landing page comes along; dates, targets, results, approvals and the log do not. | 201 |
+| `POST /campaigns/{id}/duplicate` | A new draft with the same settings, sources and facts and, with `texts`, the newest texts. The landing page comes along; dates, targets, results, approvals and the log do not. | 201 |
 | `POST /campaigns/{id}/archive`, `/unarchive` | Hide the campaign from the table, or show it again | 200 |
 | `GET /campaigns/{id}/extent` | What a deletion would remove: texts, versions, runs, imported files and messages to the assistant | 200 |
 | `DELETE /campaigns/{id}` | Delete the campaign with all of that. 409 while a run is active. | 204 |
@@ -102,6 +102,9 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `PUT`, `DELETE /campaigns/{id}/facts/{fact}` | Change or remove a fact. Needs `revision`. | 200 |
 | `POST /campaigns/{id}/facts/{fact}/replace` | Put the new value into one text, as a new version. Needs `revision`, `content_id` and `base_version`. | 201 |
 | `POST /campaigns/{id}/facts/{fact}/replace-in-brief` | Put the new value into the brief. Needs `revision` and `campaign_revision`. The texts that depend on it are then `outdated`, until you approve them again. | 200 |
+| `GET /campaigns/{id}/sources` | The texts that the research reads as evidence, how much of each one it reads, and which steps do | 200 |
+| `POST /campaigns/{id}/sources` | Add one: `title` and `text`, and if you like `url` and `dated` | 201 |
+| `PUT`, `DELETE /campaigns/{id}/sources/{source}` | Change or remove one. Needs `revision`, which `DELETE` takes as a query. | 200 |
 | `POST /campaigns/{id}/content/{item}/accepted` | Mark the words of a note as right. `DELETE .../accepted/{mark}` takes it back. | 201, 200 |
 | `POST /campaigns/{id}/content/{item}/approval` | Approve the newest version. Needs `version`. `DELETE .../approval?version=N` takes it back. | 200 |
 | `GET /campaigns/{id}/launch` | The launch check, and what the status can be changed to | 200 |
@@ -144,7 +147,8 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Not every channel gets a text.** Posts are for social networks, ads for places that sell them, and the type of the campaign decides if there are emails. `channel_note` of the plan says in words which channels of the brief no text is for, and which texts are for no single channel. It is empty if there is nothing to say.
 - **A plan with a budget** has two numbers for each channel: `share_percent` is the share of the work, from `weight`, and `budget_amount` is money, from `budget_weight`.
 - **Send `expected_calls` of the plan you approve.** An edit or another model can change the plan without a new `revision`. If the number is different now, the answer is 409 and nothing starts.
-- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if something that it depends on has changed since: a field of the brief, or the brand. `outdated_by` says which of the two. It ends when someone approves the text for the brief and the brand as they are now. A text that is not outdated is not written again, unless a text it was made from was edited.
+- **Generating again adds versions.** Edits stay in the list of versions. A text has `"outdated": true` if something that it depends on has changed since: a field of the brief, the brand, or the sources. `outdated_by` says which of the three. It ends when someone approves the text for what the campaign says now. A text that is not outdated is not written again, unless a text it was made from was edited.
+- **Sources** ([ADR-071](DECISIONS.md)) are up to 10 texts of 20,000 characters; a longer one gets 422, and nothing is cut when it is saved. All of them together get `read_limit` characters of a request. `read_characters` of a source says how many of its `characters` that leaves, from the start. A change of a source raises the revision of the campaign: every answer has it as `campaign_revision`, for your next `PATCH` or `generate`. `url` is a note, and the server does not open it; one that is no `http` or `https` address gets 422 `invalid_address`.
 - **An edit is checked** against the contract of the text, like an edit at an approval. A refused one gets 422 `invalid_edit`, with the field in every problem: `emails.0.subject: String should have at most 150 characters`.
 - **The brief has six optional fields**: `objective`, `budget` (`{"amount": 5000, "currency": "EUR"}`), `duration_weeks`, `key_messages`, `exclusions` and `language` (a tag such as `it`). `GET /brief-options` lists what they can be, and `brief_options` of a campaign type which of them it uses. `duration_problem` of a campaign says when `duration_weeks` and `dates` differ by a week or more; nothing is changed or refused.
 - **What was not checked is said.** `notes` of a text are advice from code. `word_rules` says whether rules for risky claims exist in its language; if its `message` is not empty, no note does not mean no problem. `key_messages` has the fields that hold each key message word for word. The check of a draft answers with `notes` and `key_messages` too.
@@ -157,7 +161,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 - **Going live** needs `check`, the `digest` of the launch check that you read. If the check says something else by now, the answer is 409. With open points it also needs a `reason`, or the answer is 422 `invalid_edit`. The log keeps it.
 - **A brand is a link, an audience is a copy.** A changed brand counts at once for every campaign with its `brand_id`. For an audience, you put its `brief_text` into the brief and send `audience` with its `id` and `revision`; later changes of the audience do not reach the campaign.
 - A page of `GET /campaigns` begins with the campaigns that changed since the page before and that would otherwise be missed. So it can have more than `limit`, and a campaign can come twice: the later one is right. A cursor works only with the `sort` it was made for.
-- **The strategy has no store of its own.** It is read from the record of the run. `made_by` of a part is the run that found it out, which is an earlier one if `taken_over` is true. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated` says that the brief has changed since in a field that the research depends on.
+- **The strategy has no store of its own.** It is read from the record of the run. `made_by` of a part is the run that found it out, which is an earlier one if `taken_over` is true. `lost` counts later runs whose record was deleted or cannot be read, and `run.outdated_by` names what has changed since that the research depends on: the brief, or the sources.
 - **Follow a run** with `GET /campaigns/{id}/run`, every 2 seconds while `running` is true. When `texts` has grown or the run has stopped, read the campaign again. Every answer is the whole state ([ADR-052](DECISIONS.md)).
 
 ### Results

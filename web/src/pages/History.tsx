@@ -101,6 +101,12 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
       return <>Fact changed: {fact(entry)}</>;
     case "fact_removed":
       return <>Fact removed: {fact(entry)}</>;
+    case "source_added":
+      return `Source added: ${entry.note}`;
+    case "source_changed":
+      return `Source changed: ${entry.note}`;
+    case "source_removed":
+      return `Source removed: ${entry.note}`;
     case "status_changed":
       return `Status set to ${statusName(entry.status)}${openPoints(entry.open_points)}`;
     case "archived":
@@ -118,10 +124,18 @@ function What({ entry, campaign }: { entry: Activity; campaign: Campaign }): Rea
   }
 }
 
-/** The words of a person, or what the program says about its correction or a delivery. The note
- * of an import is the name of its file, which its line has already. */
+/** What has its name as its note: the line says it already. */
+const NAMED: Activity["kind"][] = [
+  "results_imported",
+  "import_deleted",
+  "source_added",
+  "source_changed",
+  "source_removed",
+];
+
+/** The words of a person, or what the program says about its correction or a delivery. */
 function Note({ entry: { kind, note } }: { entry: Activity }) {
-  if (!note || kind === "results_imported" || kind === "import_deleted") return null;
+  if (!note || NAMED.includes(kind)) return null;
   const ours = kind === "text_corrected" || kind === "delivery_failed";
   return ours ? <p className="sub">{note}</p> : <blockquote>{note}</blockquote>;
 }

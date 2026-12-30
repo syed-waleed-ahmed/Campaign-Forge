@@ -20,6 +20,11 @@ export function ago(iso: string, now = Date.now()): string {
   return DAY.format(new Date(iso));
 }
 
+/** "1,200" */
+export function number(value: number): string {
+  return NUMBER.format(value);
+}
+
 export function count(value: number, one: string, many = `${one}s`): string {
   return `${NUMBER.format(value)} ${value === 1 ? one : many}`;
 }
@@ -108,11 +113,18 @@ export function blocksNewRun(run: Run | null): boolean {
   return run !== null && (run.running || (run.can_cancel && run.status !== "failed"));
 }
 
-const SETTINGS: Setting[] = ["brief", "brand"];
+const SETTINGS: Setting[] = ["brief", "brand", "sources"];
 
 /** What has changed since any of these texts was written, each once. */
 export function changedSettings(texts: { outdated_by: Setting[] }[]): Setting[] {
   return SETTINGS.filter((setting) => texts.some((text) => text.outdated_by.includes(setting)));
+}
+
+/** What a text was written for: "an older brief and brand", or "older sources" */
+export function older(settings: Setting[]): string {
+  const one = settings.filter((setting) => setting !== "sources");
+  const parts = one.length > 0 ? [`an older ${list(one)}`] : [];
+  return list(settings.includes("sources") ? [...parts, "older sources"] : parts);
 }
 
 /** "The brief", or "The brief and the brand" */

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
-import { ApiError, isConflict } from "../api/client";
+import { ApiError, isConflict, isGone } from "../api/client";
 import {
   type Fact,
   type FactKind,
@@ -190,10 +190,6 @@ export function FactForm({
       </div>
     </form>
   );
-}
-
-function isGone(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
 }
 
 function fits(values: FactValues): boolean {

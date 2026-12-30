@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source. The page says beforehand how much of a long source is read. After a change, the plan repeats only the steps that depend on it ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.
+- The strategy in the API says in `outdated_by` what has changed since, for the findings and for the plan.
+
+### Changed
+
+- Research reads all of your sources, also those of `--sources` and `/api/v1`. They share 6,000 characters, and a note of the step says which one was cut. Before, each was cut after 700 characters without a word, and with ten sources two were left out. A finding that rests on a source now names it. Runs without a source ask a model for exactly the same as before.
+- Of a long source, the fact checker reads the part that fits the claim, and not always the first 500 characters.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

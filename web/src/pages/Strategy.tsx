@@ -5,7 +5,7 @@ import { Findings } from "../components/Findings";
 import { Reading } from "../components/Reading";
 import { RunLink } from "../components/RunLink";
 import { Loading, Notice, Problem, Tag } from "../components/ui";
-import { count } from "../lib/text";
+import { count, list, older, settingNames } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Strategy.css";
 
@@ -61,7 +61,7 @@ export function StrategyPage() {
         <section className="finding panel" aria-labelledby="marketing-plan">
           <div className="heading">
             <h2 id="marketing-plan" tabIndex={-1}>
-              Marketing plan {plan.outdated && <Tag kind="warning">Older brief</Tag>}
+              Marketing plan {plan.outdated && <Tag kind="warning">Older {list(plan.outdated_by)}</Tag>}
             </h2>
             <Link to={`/campaigns/${campaign.id}/content/${plan.id}`}>
               Version {plan.version} of this text
@@ -109,8 +109,12 @@ function Origin({ campaign, strategy }: { campaign: Campaign; strategy: Strategy
         {run.simulated && <Tag>Simulated</Tag>}
       </p>
       {run.outdated && (
-        <Notice kind="warning" title="These findings answer an older brief" actions={again}>
-          The brief has changed since this run, in a point that they depend on.
+        <Notice
+          kind="warning"
+          title={`These findings answer ${older(run.outdated_by)}`}
+          actions={again}
+        >
+          {settingNames(run.outdated_by)} changed after this run, in a point that they depend on.
         </Notice>
       )}
       {lost > 0 && (

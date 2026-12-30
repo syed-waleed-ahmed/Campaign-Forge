@@ -15,6 +15,7 @@ import {
   list,
   runLabel,
   runMark,
+  older,
   settingNames,
   stepState,
 } from "../lib/text";
@@ -40,7 +41,7 @@ export function ContentList() {
   const old = outdated > 0 && !run?.running && (
     <Notice
       kind="warning"
-      title={`${count(outdated, "text was", "texts were")} written for an older ${list(changed)}`}
+      title={`${count(outdated, "text was", "texts were")} written for ${older(changed)}`}
       actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
     >
       {settingNames(changed)} changed after that. Approve what still fits, or generate them again.

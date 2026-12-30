@@ -1,5 +1,12 @@
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import {
+  type Ref,
+  type SubmitEvent,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import {
   type BriefDraft,
@@ -10,10 +17,13 @@ import {
 } from "../api/client";
 import { BRIEF_LIMITS, CHANNELS_LIMIT, CHANNEL_LIMIT, NAME_LIMIT } from "../api/limits";
 import { useCampaignTypes, useStoreCampaign } from "../api/queries";
+import { TURNS } from "../api/sources";
 import { BriefOptions } from "../components/BriefOptions";
 import { LeaveGuard, SAME_PAGE } from "../components/LeaveGuard";
 import { AudienceChoice } from "../components/audiences/AudienceChoice";
 import { BrandChoice } from "../components/brands/BrandChoice";
+import { type SourceDraft, sameSource } from "../components/sources/SourceForm";
+import { Sources } from "../components/sources/Sources";
 import { Field, Loading, Notice, Problem, focusProblem } from "../components/ui";
 import { type SaveState, useAutosave } from "../lib/autosave";
 import { optionsFit } from "../lib/brief";
@@ -56,6 +66,12 @@ const NEEDED = [
 type Needed = (typeof NEEDED)[number];
 const UNNAMED = "Untitled campaign";
 export const SAVE = ["save-brief"];
+const FORM = "brief-form";
+
+interface Handle {
+  /** The campaign has this revision now, because one of its sources was changed here. */
+  follow: (revision: number) => void;
+}
 
 export function Brief() {
   const campaign = useOutletContext<Campaign | null>();
@@ -67,6 +83,9 @@ export function Brief() {
   const saving = useIsMutating({ mutationKey: SAVE });
   const [open, setOpen] = useState(saving === 0);
   if (!open && saving === 0) setOpen(true);
+  const form = useRef<Handle>(null);
+  // Not in the form of the brief, which can start again: that would drop what is typed here.
+  const [source, setSource] = useState<SourceDraft | null>(null);
   if (types.isPending || !open) return <Loading what="the brief" />;
   if (types.error) {
     return (
@@ -78,17 +97,43 @@ export function Brief() {
     );
   }
   return (
-    <BriefForm key={copy} saved={campaign} types={types.data} restart={() => setCopy(copy + 1)} />
+    <>
+      <BriefForm
+        key={copy}
+        ref={form}
+        saved={campaign}
+        types={types.data}
+        entering={source !== null && !sameSource(source)}
+        restart={() => setCopy(copy + 1)}
+      />
+      <Sources
+        campaign={campaign}
+        draft={source}
+        onDraft={setSource}
+        follow={(revision) => form.current?.follow(revision)}
+      />
+      <div className="actions">
+        <button type="submit" form={FORM} className="primary">
+          Review the plan
+        </button>
+        <span className="hint">Nothing is generated before you approve the plan.</span>
+      </div>
+    </>
   );
 }
 
 function BriefForm({
+  ref,
   saved,
   types,
+  entering,
   restart,
 }: {
+  ref: Ref<Handle>;
   saved: Campaign | null;
   types: CampaignType[];
+  /** A source has been typed in and is not saved. */
+  entering: boolean;
   restart: () => void;
 }) {
   const navigate = useNavigate();
@@ -108,9 +153,16 @@ function BriefForm({
   }, [attempts]);
   // What the next save builds on. It moves with every save of this form, and only then.
   const base = useRef(saved && { id: saved.id, revision: saved.revision });
+  useImperativeHandle(ref, () => ({
+    follow: (revision) => {
+      // A higher number says that the campaign was changed somewhere else too. That is a conflict.
+      if (base.current?.revision === revision - 1) base.current = { ...base.current, revision };
+    },
+  }));
 
   const save = useMutation({
     mutationKey: SAVE,
+    scope: TURNS,
     mutationFn: async (value: NewCampaign) => {
       const name = value.name.trim() || value.brief.product_name.trim() || UNNAMED;
       // The choice stays in the form, for the way back to a type that takes a brand.
@@ -179,8 +231,21 @@ function BriefForm({
   const kept = !fits(form) || state.status === "failed" || state.status === "conflict";
   const type = types.find((candidate) => candidate.id === form.workflow);
   return (
-    <form ref={element} className="brief panel" onSubmit={(event) => void review(event)} noValidate>
-      <LeaveGuard active={kept}>Your last changes to the brief are not saved.</LeaveGuard>
+    <form
+      ref={element}
+      id={FORM}
+      className="brief panel"
+      onSubmit={(event) => void review(event)}
+      noValidate
+    >
+      <LeaveGuard active={kept || entering}>
+        {[
+          kept && "Your last changes to the brief are not saved.",
+          entering && "The source that you entered is not saved.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </LeaveGuard>
       <SaveLine
         empty={saved === null && state.status === "saved" && fits(form)}
         state={fits(form) ? state : { status: "failed", message: REFUSED }}
@@ -205,8 +270,8 @@ function BriefForm({
       )}
       {(saved?.content.length ?? 0) > 0 && (
         <p className="hint">
-          Texts keep the version they have. If you change the brief or the brand, they are marked
-          until you generate again.
+          Texts keep the version they have. If you change the brief, the brand or a source, they are
+          marked until you generate again.
         </p>
       )}
       <Field
@@ -319,12 +384,6 @@ function BriefForm({
           Missing: {list(missing.map((name) => LABELS[name].toLowerCase()))}.
         </Notice>
       )}
-      <div className="actions">
-        <button type="submit" className="primary">
-          Review the plan
-        </button>
-        <span className="hint">Nothing is generated before you approve the plan.</span>
-      </div>
     </form>
   );
 }
