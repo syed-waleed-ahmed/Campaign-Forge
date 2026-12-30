@@ -9,8 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
-- The history, an approval, a version, a question to the assistant and a delivery say who it was, and so does the message when somebody else has changed a text or a brief first.
+- The history, an approval, a version, a question to the assistant and a delivery to the webhook, Buffer or Brevo say who it was, and so does the message when somebody else has changed a text or a brief first.
 - The campaign app offers only what the role allows, and says who can do the rest.
+- A team counts as one user for the limits on starts of runs and on questions to Google Analytics.
 - `GET /api/v2/session` has the name, the role and the `permissions` of its user.
 - A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It usually costs one call, and a second one if the first answer cannot be read. It changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
 - `evals/repeat_campaigns.py` writes the same campaigns several times with a real model and reports the median and the range of the scores, checks, calls, tokens and time. It goes on over several days within a free quota, and a changed model, prompt or program begins a new series ([evals/README.md](evals/README.md#repeating-whole-campaigns)).

@@ -28,7 +28,7 @@ The webhook is off until you set it up. Then you send each text from its page, o
 | `CF_WEBHOOK_PRIVATE_HOSTS` | (empty) | Comma-separated hosts that may be on this computer or in a private network, and may use another port than 80 and 443 |
 | `CF_WEBHOOK_ON_APPROVAL` | `false` | Send every text in the moment it is approved |
 
-- **One webhook per server.** Everyone with an API key of this server sends to the same address.
+- **One webhook per server.** Everyone with an API key of this server, and every team on it, sends to the same address.
 - **A receiver in your own network** has to be named in `CF_WEBHOOK_PRIVATE_HOSTS`, for example `n8n.lan`. It still needs HTTPS. Only a receiver on the same computer may use `http://localhost`, and `localhost` has to be named there too.
 - The server connects directly, not through a proxy.
 - With `CF_WEBHOOK_ON_APPROVAL=true` an approval is also the order to send. Leave it off if somebody still looks at the whole campaign after its texts are approved.
@@ -147,4 +147,4 @@ The import and the publishing were done with the command line of n8n (`import:wo
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), the server sends what was waiting in it, with the same ids, if that is less than a day old. On a second computer, leave `CF_WEBHOOK_URL` unset if you do not want this.
 - The archive only hides a campaign. Its approved texts can still be sent, and what waits is sent. Deleting a campaign deletes what waits too.
 - Every version is sent as it was approved. A newer version has to be approved and sent on its own.
-- The page **Deliveries** has the last 1,000 deliveries to the webhook of each API key. It shows the host of the address only, because the path often holds a token, and never the secret.
+- The page **Deliveries** has the last 1,000 deliveries to the webhook of each API key or team, and in a team who sent each one. It shows the host of the address only, because the path often holds a token, and never the secret.

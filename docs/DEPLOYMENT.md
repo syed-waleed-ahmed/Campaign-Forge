@@ -147,7 +147,7 @@ Several people can work on the same campaigns, each with a password and a role (
 | --- | --- |
 | Viewer | read everything and download it |
 | Editor | also write, generate, import and ask the assistant |
-| Approver | also approve texts, change the status of a campaign, and send texts |
+| Approver | also approve texts, change the status of a campaign, and send texts to the webhook, Buffer and Brevo |
 | Owner | also delete campaigns for good, and manage the members |
 
 1. **Run the server** where everybody can reach it: `python -m campaign_forge.api`, or [Docker](#docker), behind a [proxy with a certificate](#behind-a-proxy). `campaign-forge serve` is for one person on one computer. The members need no API key. `CF_API_KEYS` is for programs, and Compose asks for one in any case: choose a long one.
@@ -163,7 +163,7 @@ Several people can work on the same campaigns, each with a password and a role (
 
 - **Somebody forgot the password, or cannot sign in after too many attempts:** an owner makes a new link in **Settings**, **Members**. If it is the only owner: `campaign-forge members link ada@example.com --address ...`.
 - **Somebody leaves:** remove the member. Every browser of this person is signed out at once, and the history keeps the name. If the person knew an API key, take it out of `CF_API_KEYS` too. The members keep their campaigns, but a program with a new key begins with none.
-- **Two teams on one server** have an owner each, on the campaigns of two different keys. They see nothing of each other. One email address belongs to one team.
+- **Two teams on one server** have an owner each, on the campaigns of two different keys. They see nothing of each other. One email address belongs to one team. Both use the same webhook and the same accounts at Buffer, Brevo and Google Analytics, because these settings belong to the server.
 - `campaign-forge members list` shows everybody on this server.
 
 ## Back up and restore

@@ -209,9 +209,9 @@ Send the same body with the `fingerprint` of the answer to `.../sources/ga4/impo
 - **`visits` and `key_events`** come from the website, and all other measures from the channels. They stand next to each other and are never added up. `key_events_per_visit` can be above 1.
 - **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`). A `share` or a `day` that the service did not say is `null`.
 - **`link_names`** are the values of `utm_campaign` to look for. A name is taken in the form that links have, so `Spring Launch!` is `spring-launch`; one without a letter or a digit gets 422. Without `link_names` it is the name of the campaign now, and the names of the last import from this service.
-- **Whose visits.** `namesakes` are your other campaigns with such a name in their links: they have it now, or an import of theirs was asked for with it. `shared` is true if the server has API keys: everyone who uses it reads the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
+- **Whose visits.** `namesakes` are your other campaigns with such a name in their links: they have it now, or an import of theirs was asked for with it. `shared` is true if others than you and your team can use the server: all of them read the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
 - **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
-- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **429** `rate_limited`: the key or the whole server asked too often, so the service was not asked. **502** `source_failed`: it gave no answer. Nothing was saved in any of these cases.
+- **409** when saving: the service says something else by now, or the same answer is saved already. An answer is the same if it has the same visits, `limits` and `link_names`, and no newer one is about its days. **429** `rate_limited`: the key, the team or the whole server asked too often, so the service was not asked. **502** `source_failed`: it gave no answer. Nothing was saved in any of these cases.
 
 ### Links, calendar and files
 
@@ -292,7 +292,7 @@ Several people can work on the campaigns of one key or of one computer, each wit
   | `read` | Every other `GET`, and one's own sessions and password | `viewer` |
   | `edit` | Every other `POST`, `PUT`, `PATCH` and `DELETE` | `editor` |
   | `approve` | `POST` and `DELETE .../approval`, `POST .../status`, and the decision about a step that waits, also in `/api/v1` | `approver` |
-  | `send` | `POST .../deliveries` and `.../repeat` | `approver` |
+  | `send` | `POST .../deliveries`, `.../repeat`, `.../parts/{n}/buffer` and `.../parts/{n}/brevo` | `approver` |
   | `delete` | `DELETE /campaigns/{id}` | `owner` |
   | `members` | `/members` | `owner` |
 
@@ -332,6 +332,8 @@ Several people can work on the campaigns of one key or of one computer, each wit
 | Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
 | Different channels in one import | (fixed) | 1,000 | 422 |
 
+A team counts as one key, together with the key of the same campaigns. Only the requests of the web app are counted for each member.
+
 Limits live in process memory. They reset on restart and apply per process; the API is designed for a single node (ADR-009).
 
 ## Errors
@@ -360,7 +362,7 @@ Every error has the same shape:
 | 422 | `weak_password` | A new password that is too short or repeats a few characters. The message says what to change |
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
-| 429 | `rate_limited` | A limit of the key or of the whole server was hit, or the client sent too many wrong keys |
+| 429 | `rate_limited` | A limit of the key, the team or the whole server was hit, or the client sent too many wrong keys |
 | 502 | `service_error` | Buffer or Brevo refused a request or did not answer. The message says what to do |
 | 502 | `source_failed` | A service that was asked for results gave none. The message says why |
 | 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |

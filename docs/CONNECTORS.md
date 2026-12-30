@@ -56,7 +56,7 @@ On a personal Instagram profile and in a Facebook group, Buffer cannot publish b
 
 On a day on which the clocks change in the time zone of the channel, one hour is missing. A time in it becomes as much later as the clock jumps, so 2:30 is 3:30, and the dialog says which time Buffer gets.
 
-Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key, and the history of the campaign has a line for each. The app does not notice what you change, publish or delete in Buffer or Brevo later.
+Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key or team, and the history of the campaign has a line for each. The app does not notice what you change, publish or delete in Buffer or Brevo later.
 
 ## When something fails
 
@@ -72,7 +72,7 @@ Buffer and Brevo cannot recognise a repeat. The same request twice makes two pos
 | Buffer answers that a post that was to be a draft is scheduled or sent | **Unknown**, with those words. Look in Buffer at once. With a real account this has not happened. |
 
 - **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
-- The app knows what is there from its list of deliveries, which holds 1,000 for each API key. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more.
+- The app knows what is there from its list of deliveries, which holds 1,000 for each API key or team. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more.
 - A newer version of a text is a new post. The app does not change or remove the older one in Buffer.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), posts and emails that were waiting in it are "Unknown", because the old server may have sent them.
 
@@ -90,5 +90,7 @@ The app asks for the channels and the senders when you open the dialog, and keep
 ## Several people on one server
 
 A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. If the server has more than one API key, an IP address in the words of a service is left out, because it can be the one of the server.
+
+In a [team](DEPLOYMENT.md#a-team), an approver or an owner can send. Everybody else sees where a post or an email is. The page **Deliveries**, the history and the dialog say who sent it; Buffer and Brevo do not get the name.
 
 The keys are handled like every other key: from the environment only, never in a log, an answer or an export. Why it was built like this: [ADR-070](DECISIONS.md).

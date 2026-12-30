@@ -62,11 +62,11 @@ What is a key event is decided in Google Analytics, not here.
 | --- | --- |
 | The link names a text that is not in this campaign | Somebody changed `utm_content`, or the link is from another campaign with the same name |
 | The link names this campaign, but no text | It is a link that you made by hand. Use the links of the page. |
-| The link names another campaign | If this is an earlier name of the campaign, open **Name in the links** and add it after a comma. Only the user of this computer sees these names. |
+| The link names another campaign | If this is an earlier name of the campaign, open **Name in the links** and add it after a comma. Only the user of this computer sees these names, and a team on the same campaigns if nobody else can use the server. |
 
 - **You can get the same days again.** The newest answer that has a day counts for the whole day, and the rows of earlier ones are replaced. No visit counts twice.
 - **A new name for the campaign** changes its new links, but not those that are out. The names that you asked for are kept with the import and asked for again the next time. You can type a name as the campaign had it: `Spring Launch` is looked for as `spring-launch`.
-- **Two campaigns with the same name** cannot be told apart in Google Analytics, so each gets the visits of both. If the other one is yours, the preview names it, also if it has another name by now. If the server has API keys, it can be the campaign of somebody else who uses it. The preview then says only that this is possible. Give each campaign a name of its own before you publish its links.
+- **Two campaigns with the same name** cannot be told apart in Google Analytics, so each gets the visits of both. If the other one is yours, the preview names it, also if it has another name by now. If others than you and your team can use the server, it can be a campaign of theirs. The preview then says only that this is possible. Give each campaign a name of its own before you publish its links.
 
 ### What limits the numbers
 
@@ -95,7 +95,7 @@ These sentences stand next to the numbers, before and after you save them:
 | Google does not accept the key | It was deleted or the account is disabled: make a new one, step 4 |
 | The clock of the server is wrong | A sign-in is valid for a short time only: set the clock |
 | The free quota is used up | [It comes back](FREE_TIER_POLICY.md#google-analytics) within the hour or the day |
-| You have asked 30 times within an hour, or the whole server 100 times | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
+| You or your team have asked 30 times within an hour, or the whole server 100 times | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
 | Google Analytics answered with something that cannot be read | Get the results again. On a busy website, visits can come in while a long answer is read, and then its parts do not fit together. |
 
 If the console does not let you make a key, the rule `iam.disableServiceAccountKeyCreation` is on. It is on by default in organizations that were made [since 3 May 2024](https://docs.cloud.google.com/iam/docs/keys-create-delete). Whoever runs the organization can turn it off for this project. A project without an organization does not have it.
@@ -104,7 +104,7 @@ If the console does not let you make a key, the rule `iam.disableServiceAccountK
 
 - Google gets the period, the names in `utm_campaign` and the form of the tags. It gets no text, no brief and no other number.
 - The key stays in its file. The server reads it when it signs in, and it is never in the database, in an answer of the API, in the log or in a backup.
-- The property belongs to the whole server. Everyone with an API key can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
+- The property belongs to the whole server. Everyone with an API key, and everyone in a team who may edit, can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
 - To end the access, remove the service account in **Property access management**. What was saved stays until you delete the import.
 
 ## Visits and clicks side by side
