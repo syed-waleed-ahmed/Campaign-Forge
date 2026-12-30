@@ -65,16 +65,22 @@ class CampaignSource(BaseModel):
     updated_at: datetime
 
 
-def bundle_of(sources: Iterable[CampaignSource]) -> SourceBundle:
-    """The sources as a run reads them.
+def in_order(sources: Iterable[CampaignSource]) -> list[CampaignSource]:
+    """The sources in the order in which a run reads them.
 
-    Their order follows from what they say, so a source that is removed and added again gives
-    the same input, and no step runs for it.
+    It follows from what they say, so a source that is removed and added again gives the same
+    input, and no step runs for it. What a step reads of sources of one length depends on
+    their order, so whatever says beforehand how much is read counts in this order too.
     """
+    return sorted(sources, key=_said)
+
+
+def bundle_of(sources: Iterable[CampaignSource]) -> SourceBundle:
+    """The sources as a run reads them, in the order of :func:`in_order`."""
     return SourceBundle(
         documents=tuple(
             SourceDocument(name=s.title, content=s.text, origin=s.url or "user", dated=s.dated)
-            for s in sorted(sources, key=_said)
+            for s in in_order(sources)
         )
     )
 

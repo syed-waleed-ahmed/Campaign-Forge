@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from ..core.agent import InputSpec
 from ..core.registry import AgentRegistry
 from ..domain.campaign import Campaign
-from ..domain.campaign_sources import CampaignSource, SourceDraft
+from ..domain.campaign_sources import CampaignSource, SourceDraft, in_order
 from ..domain.scope import Scope
 from ..domain.sources import SOURCES_INPUT, shares
 from ..orchestration.templates import get_template
@@ -52,8 +52,11 @@ class SourceService:
         campaign = self._campaigns.get(scope, campaign_id)
         readers = dict(self._readers(campaign.workflow))
         limit = min((item.max_chars or 0 for item in readers.values()), default=0)
-        read = shares([len(source.text) for source in sources], limit)
-        lines = tuple(SourceLine(s, chars) for s, chars in zip(sources, read, strict=True))
+        # In the order of a run: which of two sources of one length gets more depends on it.
+        ordered = in_order(sources)
+        counted = shares([len(source.text) for source in ordered], limit)
+        read = {s.id: chars for s, chars in zip(ordered, counted, strict=True)}
+        lines = tuple(SourceLine(source, read[source.id]) for source in sources)
         return SourcesView(campaign, lines, tuple(readers), limit)
 
     def add(self, scope: Scope, campaign_id: str, draft: SourceDraft) -> None:

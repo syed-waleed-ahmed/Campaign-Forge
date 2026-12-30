@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ from campaign_forge.domain.sources import (
     SourceBundle,
     shares,
 )
+from campaign_forge.evaluation.offline import offline_responder
 from campaign_forge.exceptions import (
     CapacityError,
     ConflictError,
@@ -30,6 +32,7 @@ from campaign_forge.exceptions import (
 )
 from campaign_forge.orchestration.definition import WorkflowDefinition
 from campaign_forge.orchestration.templates import get_template
+from campaign_forge.providers import FakeProvider
 from campaign_forge.services import Platform
 from campaign_forge.services.backup import create_backup, restore_backup
 from campaign_forge.services.campaigns import CampaignView
@@ -557,6 +560,41 @@ def test_what_the_page_says_is_what_every_step_reads(platform: Platform) -> None
             assert not any("'S0'" in note for note in notes)
         bundle = record.record.inputs["sources"].as_model(SourceBundle)
         assert [len(d.content) for d in bundle.documents] == [900, 9000, 7000]
+
+
+@pytest.mark.parametrize("kind", ["full-campaign", "seo-content-pack"])
+def test_sources_of_one_length_get_on_the_page_what_a_request_has(
+    platform: Platform, kind: str
+) -> None:
+    """One of them gets the characters that are left over. Which one follows from the order of
+    a run, and not from the order in which they were added."""
+    asked = FakeProvider(offline_responder)
+    platform.engine.router.add_provider("fake", asked)
+    campaign_id = _new(platform, workflow=kind)
+    for digit in "6543210":
+        platform.sources.add(ME, campaign_id, SourceDraft(title=f"T{digit}", text=digit * 1000))
+    view = platform.sources.view(ME, campaign_id)
+    page = {line.source.text[0]: line.read for line in view.lines}
+    assert sum(page.values()) == view.limit and len(set(page.values())) == 2
+    run = _generate(platform, campaign_id).run
+    assert run is not None and run.record is not None
+    readers = [s for s in run.record.definition.steps if "input:sources" in s.inputs.values()]
+    for step in readers:
+        notes = run.record.steps[step.id].notes
+        for digit, read in page.items():
+            assert f"read the first {read:,} of 1,000 characters of the source 'T{digit}'" in notes
+    sent = [
+        {
+            run[0]: len(run)
+            for run in re.findall(r"0{99,}|1{99,}|2{99,}|3{99,}|4{99,}|5{99,}|6{99,}", text)
+        }
+        for request in asked.requests
+        if request.metadata["agent"] in {step.agent for step in readers}
+        for text in [request.messages[-1].content]
+    ]
+    with_sources = [found for found in sent if found]
+    assert len(with_sources) >= len(readers)
+    assert all(found == page for found in with_sources)
 
 
 def test_no_word_of_a_source_is_in_the_log_of_the_program(
