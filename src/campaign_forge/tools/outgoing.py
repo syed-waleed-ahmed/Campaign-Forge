@@ -1,0 +1,250 @@
+"""Requests to a service where something is made, such as Buffer or Brevo (ADR-070).
+
+These services cannot recognise a repeat, so what matters about a failure is whether
+something may have been made. Three errors say that: :class:`NotSentError` (nothing was, try
+later), :class:`RefusedError` (nothing was, a person has to change something) and
+:class:`InDoubtError` (nobody knows).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, TypeVar
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from ..exceptions import ConfigurationError, ToolError
+from ..security.url_safety import Resolver, UnresolvedHostError, UnsafeURLError
+from .pinned import PinnedTransport
+
+#: For one step, such as to connect, and for the whole answer.
+_TIMEOUT_S = 10.0
+_DEADLINE_S = 20.0
+_MAX_ANSWER_BYTES = 4_000_000
+_MAX_SAID_CHARS = 300
+_DAY_S = 86_400.0
+
+_M = TypeVar("_M", bound=BaseModel)
+
+
+class ServiceError(ToolError):
+    """Raised when another service did not do what it was asked.
+
+    Attributes:
+        said: The words of the service, for a person. They may quote what was sent, so they
+            do not belong into a log.
+    """
+
+    def __init__(self, message: str, *, http_status: int | None = None, said: str = "") -> None:
+        self.message = message
+        self.http_status = http_status
+        self.said = said
+        super().__init__(f"{message} {said}".strip())
+
+
+class NotSentError(ServiceError):
+    """Nothing was made, and the same request may succeed later.
+
+    Attributes:
+        pause_s: How long the service wants to be left alone, if it said so.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        http_status: int | None = None,
+        said: str = "",
+        pause_s: float | None = None,
+    ) -> None:
+        self.pause_s = pause_s
+        super().__init__(message, http_status=http_status, said=said)
+
+
+class RefusedError(ServiceError):
+    """The service said no. Nothing was made, and the same request would fail again."""
+
+
+class InDoubtError(ServiceError):
+    """The request left, and no answer says what became of it."""
+
+
+@dataclass(frozen=True)
+class Reply:
+    status: int
+    #: The answer as JSON. ``None`` if it is something else.
+    data: Any
+    #: With names in small letters.
+    headers: Mapping[str, str] = field(default_factory=dict, repr=False)
+
+
+@dataclass(frozen=True)
+class Service:
+    """A service at one fixed address. Only tests give it another one."""
+
+    name: str
+    url: str
+    #: The setting with its key, for the message that the key is wrong.
+    setting: str
+    private_hosts: frozenset[str] = frozenset()
+    resolver: Resolver | None = None
+
+    def request(
+        self,
+        method: str,
+        path: str = "",
+        *,
+        headers: Mapping[str, str],
+        params: Mapping[str, str | int] | None = None,
+        body: Mapping[str, Any] | None = None,
+    ) -> Reply:
+        """Send one request, once. The answer has a status of success, or an error is raised.
+
+        Raises:
+            NotSentError, RefusedError, InDoubtError: see there.
+        """
+        transport = PinnedTransport(resolver=self.resolver, private_hosts=self.private_hosts)
+        try:
+            with (
+                httpx.Client(transport=transport, timeout=_TIMEOUT_S) as client,
+                client.stream(
+                    method,
+                    self.url + path,
+                    headers={
+                        **headers,
+                        "User-Agent": "CampaignForge",
+                        "Accept": "application/json",
+                    },
+                    params=params,
+                    json=body,
+                ) as response,
+            ):
+                reply = Reply(
+                    response.status_code,
+                    self._json(response),
+                    {name.lower(): value for name, value in response.headers.items()},
+                )
+        except UnresolvedHostError:
+            raise NotSentError(f"{self.name} was not found. Is this computer online?") from None
+        except UnsafeURLError:
+            raise RefusedError(
+                f"The address of {self.name} leads into a private network from here, so nothing "
+                "was sent."
+            ) from None
+        # Without a connection nothing was sent. The text of an error can hold an address.
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise NotSentError(f"No connection to {self.name} ({type(exc).__name__}).") from None
+        except httpx.TimeoutException:
+            raise InDoubtError(f"{self.name} did not answer in time.") from None
+        except (httpx.HTTPError, httpx.StreamError) as exc:
+            raise InDoubtError(
+                f"The connection to {self.name} broke ({type(exc).__name__})."
+            ) from None
+        self._check(reply)
+        return reply
+
+    def read(self, model: type[_M], data: object) -> _M:
+        """
+        Raises:
+            InDoubtError: if the answer has another shape than the documents of the service say.
+        """
+        try:
+            return model.model_validate(data)
+        except ValidationError:
+            raise self.unreadable() from None
+
+    def _json(self, response: httpx.Response) -> Any:
+        raw, end = bytearray(), time.monotonic() + _DEADLINE_S
+        for chunk in response.iter_bytes():
+            raw += chunk
+            if len(raw) > _MAX_ANSWER_BYTES or time.monotonic() > end:
+                raise httpx.ReadTimeout("the answer does not end")
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
+    def _check(self, reply: Reply) -> None:
+        status = reply.status
+        if 200 <= status < 300:
+            return
+        words = said(reply.data)
+        if status == 429:
+            raise self.too_many(pause_of(reply.headers), http_status=status, words=words)
+        if status == 401:
+            raise self.wrong_key(http_status=status, words=words)
+        if 400 <= status < 500 and status != 408:
+            raise RefusedError(
+                f"{self.name} refused it (HTTP {status}).", http_status=status, said=words
+            )
+        # Also a redirect: nobody follows it, and nobody knows what it stands for.
+        raise InDoubtError(f"{self.name} answered HTTP {status}.", http_status=status)
+
+    def too_many(
+        self, pause_s: float | None, *, http_status: int | None = None, words: str = ""
+    ) -> NotSentError:
+        return NotSentError(
+            f"{self.name} takes no more requests at the moment.",
+            http_status=http_status,
+            said=words,
+            pause_s=pause_s,
+        )
+
+    def wrong_key(self, *, http_status: int | None = None, words: str = "") -> RefusedError:
+        return RefusedError(
+            f"{self.name} refused the key. Check {self.setting} on the server.",
+            http_status=http_status,
+            said=words,
+        )
+
+    def unreadable(self) -> InDoubtError:
+        return InDoubtError(f"{self.name} gave an answer that this version cannot read.")
+
+
+def usable_key(key: str, setting: str) -> str:
+    """The key without the space around it.
+
+    Raises:
+        ConfigurationError: if it cannot be a key. The message does not contain it.
+    """
+    key = key.strip()
+    if not key or not key.isascii() or not key.isprintable() or " " in key:
+        raise ConfigurationError(f"{setting} has a character that no key has.")
+    return key
+
+
+def said(data: Any) -> str:
+    """The words of a service about an error, in one line."""
+    if isinstance(data, dict):
+        errors = data.get("errors")
+        first = errors[0] if isinstance(errors, list) and errors else data
+        text = first.get("message") if isinstance(first, dict) else None
+        if isinstance(text, str):
+            return one_line(text)
+    return ""
+
+
+def one_line(text: str) -> str:
+    words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return words if len(words) <= _MAX_SAID_CHARS else f"{words[:_MAX_SAID_CHARS]}..."
+
+
+def pause_of(headers: Mapping[str, str]) -> float | None:
+    """The pause in seconds that an answer asks for."""
+    if (seconds := _positive(headers.get("retry-after"))) is not None:
+        return seconds
+    # Of Brevo. Its documents do not name the unit, so only what can be a pause counts.
+    reset = _positive(headers.get("x-sib-ratelimit-reset"))
+    return reset if reset is not None and reset <= _DAY_S else None
+
+
+def _positive(text: str | None) -> float | None:
+    try:
+        number = float(text or "")
+    except ValueError:
+        return None
+    return number if 0 < number < float("inf") else None

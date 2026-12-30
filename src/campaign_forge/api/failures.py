@@ -28,6 +28,7 @@ from ..exceptions import (
 )
 from ..logging_config import get_logger
 from ..security.redaction import redact
+from ..tools.outgoing import ServiceError
 from .errors import ApiError
 from .headers import DEFAULT_HEADERS
 from .models import ErrorResponse
@@ -63,6 +64,8 @@ def _status_for(exc: CampaignForgeError) -> tuple[int, str]:
         return status.HTTP_409_CONFLICT, "conflict"
     if isinstance(exc, CapacityError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, "at_capacity"
+    if isinstance(exc, ServiceError):
+        return status.HTTP_502_BAD_GATEWAY, "service_error"
     if isinstance(exc, RunStoreError):
         return status.HTTP_500_INTERNAL_SERVER_ERROR, "unreadable_run"
     if isinstance(exc, StorageError):

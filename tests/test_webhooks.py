@@ -23,7 +23,7 @@ from campaign_forge.domain import Scope
 from campaign_forge.domain.activity import ActivityKind
 from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
-from campaign_forge.domain.delivery import Delivery, DeliveryStatus
+from campaign_forge.domain.delivery import Delivery, DeliveryStatus, Destination
 from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
@@ -32,8 +32,9 @@ from campaign_forge.exceptions import (
     StorageError,
 )
 from campaign_forge.services import Platform
-from campaign_forge.services import webhooks as webhooks_module
-from campaign_forge.services.webhooks import RETRY_AFTER, WebhookService
+from campaign_forge.services import deliveries as queue_module
+from campaign_forge.services.deliveries import RETRY_AFTER
+from campaign_forge.services.webhooks import WebhookService
 from campaign_forge.storage import CampaignStore, Database, DeliveryStore, deliveries
 from campaign_forge.storage.database import applied_to
 from campaign_forge.storage.migrations import MIGRATIONS
@@ -43,7 +44,12 @@ ME = Scope.local()
 OTHER = Scope(org_id="api", user_id="key-of-somebody")
 SECRET = "whsec_" + base64.b64encode(b"a key of thirty-two bytes, not less").decode()
 NOW = datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc)
-WAITING, DELIVERED, FAILED = DeliveryStatus
+WAITING, DELIVERED, FAILED = (
+    DeliveryStatus.WAITING,
+    DeliveryStatus.DELIVERED,
+    DeliveryStatus.FAILED,
+)
+TO_WEBHOOK = (Destination.WEBHOOK,)
 
 
 # --------------------------------------------------------------------------- #
@@ -432,7 +438,8 @@ def test_a_restart_goes_on_where_the_last_server_stopped(world: World, receiver:
     receiver.status = 200
     world.now += RETRY_AFTER[0]
     store = DeliveryStore(world.platform._database)
-    assert store.claim(at=world.now, until=world.now + timedelta(minutes=2)) is not None
+    until = world.now + timedelta(minutes=2)
+    assert store.claim(TO_WEBHOOK, at=world.now, until=until) is not None
     logged = world.log()[0]  # on its way, and no longer waiting because of an error
     assert (logged.status, logged.error, logged.http_status) == (WAITING, "", None)
     assert not world.restarted().send_next()  # it may still be running
@@ -477,15 +484,15 @@ def test_the_server_sends_by_itself(world: World, receiver: Receiver) -> None:
 def test_a_problem_of_the_database_does_not_stop_the_sender(
     world: World, receiver: Receiver, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
-    monkeypatch.setattr(webhooks_module, "_POLL_S", 0.01)
+    monkeypatch.setattr(queue_module, "_POLL_S", 0.01)
     failed = threading.Event()
     claim = DeliveryStore.claim
 
-    def locked(self: DeliveryStore, **times: datetime) -> Any:
+    def locked(self: DeliveryStore, *destinations: Any, **times: datetime) -> Any:
         if not failed.is_set():
             failed.set()
             raise StorageError("database is locked")
-        return claim(self, **times)
+        return claim(self, *destinations, **times)
 
     monkeypatch.setattr(DeliveryStore, "claim", locked)
     world.send()
