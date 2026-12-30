@@ -64,8 +64,16 @@
   font-weight: 400;
 }
 
-/* Imports */
-.import,
+/* Imports. What was read is as wide as the page, so that its table fits. Its lines are not. */
+.import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.import > :not(.check),
+.import .check > p {
+  max-width: 48rem;
+}
 .import input[type="file"] {
   max-width: 28rem;
 }

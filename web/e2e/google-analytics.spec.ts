@@ -1,4 +1,4 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 import { check, generated } from "./page";
 import { type Visit, test } from "./server";
 
@@ -22,6 +22,12 @@ const VISITS: Visit[] = [
 ];
 
 test.use({ visits: { all: VISITS } });
+
+/** The table shows all of its columns. Both widths are rounded, so they can differ by one. */
+async function isWhole(table: Locator) {
+  const hidden = await table.evaluate((frame) => frame.scrollWidth - frame.clientWidth);
+  expect(hidden).toBeLessThanOrEqual(1);
+}
 
 /** The same page on a phone. */
 async function checkBoth(page: Page) {
@@ -53,14 +59,24 @@ test("visits of tagged links come in from Google Analytics after a look at them"
   await expect(google.getByText(/^3 visits: .* no text in utm_content\.$/)).toBeVisible();
   // Somebody with a key does not hear of the other names in the property.
   await expect(page.getByText(/spring-launch|black-friday/)).toHaveCount(0);
+  // The server has keys for the API, so it can have the links of somebody else in its numbers.
+  await expect(google.getByText(/^Everyone who uses this server reads the same/)).toBeVisible();
   await google.getByText("2 texts with visits").click();
+  await isWhole(google.getByRole("region", { name: "Texts in Google Analytics" }));
+  const seen = google.getByRole("region", { name: "Check Google Analytics" });
+  const gap = await seen.evaluate((shown) => {
+    const form = shown.previousElementSibling;
+    return form ? shown.getBoundingClientRect().top - form.getBoundingClientRect().bottom : 0;
+  });
+  expect(gap).toBeGreaterThanOrEqual(10);
   await checkBoth(page);
 
   // Links that were published under an earlier name of the campaign.
   await google.getByText("Name in the links: summer-launch").click();
-  await google.getByLabel("Names in utm_campaign").fill("summer-launch, spring-launch");
+  await google.getByLabel("Names in utm_campaign").fill("summer-launch, Spring Launch!");
   await google.getByRole("button", { name: "Get results for these names" }).click();
   await expect(google.getByText(/1,039 visits and 48 key events/)).toBeVisible();
+  await expect(google.getByText(/^Name in the links: .* and spring-launch$/)).toBeVisible();
   await google.getByRole("button", { name: "Save 3 rows" }).click();
   await expect(page.getByText("3 rows of Google Analytics saved.")).toBeVisible();
   const channels = page.getByRole("region", { name: "Results by channel" });
@@ -77,6 +93,7 @@ test("visits of tagged links come in from Google Analytics after a look at them"
     mimeType: "text/csv",
     buffer: Buffer.from(`Day,Channel,utm_content,Impressions,Clicks\n${day(2)},Facebook,ads-1-v1,2000,50`),
   });
+  await isWhole(page.getByRole("region", { name: "Channels in ads.csv" }));
   await page.getByRole("button", { name: "Save 1 row" }).click();
   await expect(page.getByText(/from 1 imported file and Google Analytics\./)).toBeVisible();
   await expect(facebook).toContainText("50");
