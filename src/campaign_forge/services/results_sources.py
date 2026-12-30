@@ -77,8 +77,8 @@ class Quota:
     #: From the whole server within ``server_s`` seconds.
     server: int
     server_s: float = _HOUR_S
-    #: From one tenant within ``server_s`` seconds, on a server that several share. Without it,
-    #: a tenant can use up a long window of all in a few hours.
+    #: From one tenant within ``server_s`` seconds, on a server that it does not have alone.
+    #: Without it, a tenant can use up a long window of all in a few hours.
     tenant_long: int | None = None
 
 
@@ -90,13 +90,13 @@ class Questions:
         service: str,
         quota: Quota,
         *,
-        shared: bool = False,
+        alone: bool = True,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """``shared``: more than one tenant asks from here. Who is alone has all of it."""
+        """``alone``: one tenant has the server to itself, and so all that the server may ask."""
         self._service = service
         own = [SlidingWindowLimiter(quota.tenant, _HOUR_S, clock=clock)]
-        if shared and quota.tenant_long is not None:
+        if not alone and quota.tenant_long is not None:
             own.append(SlidingWindowLimiter(quota.tenant_long, quota.server_s, clock=clock))
         self._tenant = tuple(own)
         self._server = SlidingWindowLimiter(quota.server, quota.server_s, clock=clock)
@@ -238,14 +238,14 @@ class ResultSources:
         sources: Sequence[ResultSource[Any]],
         campaigns: CampaignStore,
         *,
-        shared: bool = False,
+        alone: bool = True,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        """``shared``: more than one tenant uses this server, see :class:`Questions`."""
+        """``alone``: one tenant has the server to itself, see :class:`Questions`."""
         self._sources: dict[str, ResultSource[Any]] = {source.id: source for source in sources}
         #: Of each source.
         self._questions = {
-            key: Questions(s.name, s.quota, shared=shared) for key, s in self._sources.items()
+            key: Questions(s.name, s.quota, alone=alone) for key, s in self._sources.items()
         }
         self._campaigns = campaigns
         self._held = _Held(clock)

@@ -795,7 +795,7 @@ def test_on_a_shared_server_one_key_cannot_use_up_the_day_of_buffer(page: Page) 
     quota = page.sources._sources["buffer"].quota
     assert quota.tenant_long is not None and quota.tenant_long * 2 <= quota.server
     clock = Clock()
-    questions = Questions("Buffer", quota, shared=True, clock=clock)
+    questions = Questions("Buffer", quota, alone=False, clock=clock)
     for _ in range(10):
         questions.count(ME)
     clock.now += 3600
@@ -810,7 +810,7 @@ def test_on_a_shared_server_one_key_cannot_use_up_the_day_of_buffer(page: Page) 
     for _ in range(10):
         questions.count(OTHER)  # the other half of the day is left for the others
     # Whoever uses a computer alone has the whole day.
-    alone = Questions("Buffer", quota, shared=False, clock=clock)
+    alone = Questions("Buffer", quota, alone=True, clock=clock)
     for _ in range(3):
         for _ in range(10):
             alone.count(ME)

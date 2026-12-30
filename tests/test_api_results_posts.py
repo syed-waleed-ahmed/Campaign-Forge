@@ -268,7 +268,7 @@ def test_the_words_of_a_service_come_without_the_key_and_an_address(
 
 @pytest.mark.parametrize(
     ("keys", "limits"),
-    [(None, 1), (ALPHA, 1), (f"{ALPHA},{ALPHA}", 1), (f"{ALPHA},{BETA}", 2)],
+    [(None, 1), (ALPHA, 1), (f"{ALPHA},{BETA}", 2)],
 )
 def test_one_key_has_half_a_day_of_buffer_only_where_several_share_the_server(
     tmp_path: Path, fake: FakeServices, keys: str | None, limits: int

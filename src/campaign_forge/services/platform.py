@@ -187,8 +187,10 @@ class Platform:
         sent = sent_sources(
             clients, self.connectors.channels, self._deliveries, performance, store, self.results
         )
+        # Like the words of the services (:meth:`Clients.configured`): with at most one key,
+        # one tenant has the server alone.
         self.result_sources = ResultSources(
-            [*([ga4] if ga4 else []), *sent], store, shared=len(set(settings.api_key_values)) > 1
+            [*([ga4] if ga4 else []), *sent], store, alone=len(settings.api_key_values) <= 1
         )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
