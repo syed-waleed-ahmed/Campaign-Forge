@@ -214,6 +214,15 @@ class FakeServices:
         if path == "/trouble":
             self.trouble.append(Trouble(**body))
             return _send(request, 200, {})
+        if path == "/post-is-out":
+            self.post_is_out(**body)
+            return _send(request, 200, {})
+        if path == "/email-is-out":
+            self.email_is_out(**body)
+            return _send(request, 200, {})
+        if path == "/delete-post":
+            self.posts = [post for post in self.posts if post["id"] != body["post_id"]]
+            return _send(request, 200, {})
         buffer = path == "/buffer"
         operation = (
             asked_for(str(body.get("query", "")))
