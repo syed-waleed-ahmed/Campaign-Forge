@@ -102,6 +102,12 @@ class TypeAdvisor:
             return TypeSuggestion(suggestion_id, running, problem=error)
         if record.definition.id != TYPE_ADVICE_ID:
             raise NotFoundError(f"Suggestion {suggestion_id!r} not found.")
+        if not running:
+            # Not before: a lock has no scope, and an id from outside is no name for a file.
+            running = self._runs.runs_elsewhere(suggestion_id)
+            if not running and record.status is RunStatus.RUNNING:
+                # The other server may have finished it since the record was read.
+                record = self._runs.record(suggestion_id, scope=scope) or record
         answer = record.outputs().get("proposal")
         # An answer can still arrive while a person cancels. The run is cancelled all the same.
         if answer is not None and record.status is not RunStatus.CANCELLED:
@@ -147,6 +153,9 @@ def _problem(record: RunRecord) -> str:
         return _PAUSES[record.status_reason]
     if record.status is RunStatus.CANCELLED:
         return _CANCELLED
+    if record.status is RunStatus.RUNNING:
+        # No server asks any more. The reason of this status is a note such as "resumed".
+        return _STOPPED
     step = next(iter(record.steps.values()))
     if step.error_type == OutputParsingError.__name__:
         return _UNREADABLE

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -22,13 +23,14 @@ from campaign_forge.exceptions import (
     RateLimitedError,
 )
 from campaign_forge.models import CampaignBrief
-from campaign_forge.orchestration import RunStatus, default_registry
+from campaign_forge.orchestration import JsonFileRunStore, RunStatus, default_registry
 from campaign_forge.orchestration.engine import WorkflowEngine
 from campaign_forge.orchestration.planner import LLMPlanner, workflow_options
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.orchestration.type_advice import type_advice
 from campaign_forge.providers import FakeProvider, ProviderRouter
 from campaign_forge.services import Platform
+from campaign_forge.services.locks import RunLocks
 from campaign_forge.services.type_advice import LeftOutStep, TypeSuggestion
 
 ME = Scope.local()
@@ -67,7 +69,11 @@ class World:
         )
         self.model = FakeProvider(self._answer, name="groq")
         router = ProviderRouter(config, providers={"groq": self.model})
-        self.platform = Platform(config, engine=WorkflowEngine(default_registry(), router))
+        # In files, as a server keeps its runs: a second one on the same folder reads them.
+        store = JsonFileRunStore(config.runs_dir)
+        self.platform = Platform(
+            config, engine=WorkflowEngine(default_registry(), router, store=store)
+        )
 
     def _answer(self, _: object) -> str:
         assert self.hold.wait(30)
@@ -233,6 +239,71 @@ def test_a_cancelled_question_has_no_suggestion_when_the_answer_still_arrived(
     runs.engine.store.save(record)
     found = world.platform.type_advice.get(ME, found.id)
     assert (found.workflow, found.problem) == (None, "The request was cancelled.")
+
+
+def _status(world: World, run_id: str) -> RunStatus | None:
+    record = world.platform.runs.record(run_id, scope=ME)
+    return record.status if record is not None else None
+
+
+def _wait_for_running(world: World, run_id: str) -> None:
+    deadline = time.monotonic() + 30
+    while _status(world, run_id) is not RunStatus.RUNNING:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
+def test_a_question_that_another_server_asks_is_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = World(tmp_path), World(tmp_path)  # two servers on the same data
+    try:
+        first.hold.clear()
+        started = first.platform.type_advice.start(ME, BriefDraft(**BRIEF))
+        _wait_for_running(second, started.id)
+        found = second.platform.type_advice.get(ME, started.id)
+        assert (found.running, found.problem) == (True, None)
+        with pytest.raises(NotFoundError):  # the lock has no owner, so it tells nobody else
+            second.platform.type_advice.get(OTHER, started.id)
+
+        def ends(_: str) -> bool:
+            """The answer arrives there after the record was read here."""
+            first.hold.set()
+            assert first.platform.runs.wait(30)
+            return False
+
+        monkeypatch.setattr(second.platform.runs, "runs_elsewhere", ends)
+        found = second.platform.type_advice.get(ME, started.id)
+        assert (found.running, found.workflow) == (False, "ecommerce-campaign")
+        assert second.model.requests == []
+    finally:
+        first.hold.set()
+        first.platform.close()
+        second.platform.close()
+
+
+def test_a_question_whose_server_stopped_says_so_also_after_a_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = World(tmp_path)
+    second = World(tmp_path)  # as after a restart: the run is only in the first one
+    try:
+        first.answers = [RateLimitedError("slow down", retry_after=5.0), GOOD]
+        paused = first.suggest()
+        assert paused.retry_after == 5.0
+        first.hold.clear()  # the model does not answer from now on
+        first.platform.runs.resume(paused.id, scope=ME)
+        _wait_for_running(second, paused.id)
+        # The operating system ends the lock of a process that has died.
+        monkeypatch.setattr(RunLocks, "held", lambda self, run_id: False)
+        found = second.platform.type_advice.get(ME, paused.id)
+        assert (found.running, found.workflow) == (False, None)
+        assert found.problem == "The server stopped before there was an answer."
+    finally:
+        first.hold.set()
+        first.platform.runs.wait(30)
+        first.platform.close()
+        second.platform.close()
 
 
 def test_a_suggestion_belongs_to_the_one_who_asked(world: World) -> None:
