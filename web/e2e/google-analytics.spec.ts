@@ -64,7 +64,9 @@ test("visits of tagged links come in from Google Analytics after a look at them"
   await google.getByRole("button", { name: "Save 3 rows" }).click();
   await expect(page.getByText("3 rows of Google Analytics saved.")).toBeVisible();
   const channels = page.getByRole("region", { name: "Results by channel" });
-  await expect(channels.getByRole("row", { name: /^Facebook/ })).toContainText("39");
+  // The texts of the demo have the channel in small letters, and the file below has not.
+  const facebook = channels.getByRole("row", { name: /^facebook/i });
+  await expect(facebook).toContainText("39");
   await expect(channels.getByRole("row", { name: /^Email/ })).toContainText("1,000");
   await expect(channels.getByRole("columnheader", { name: "Impressions" })).toHaveCount(0);
   await expect(page.getByText(/was not final yet/)).toBeVisible();
@@ -77,7 +79,6 @@ test("visits of tagged links come in from Google Analytics after a look at them"
   });
   await page.getByRole("button", { name: "Save 1 row" }).click();
   await expect(page.getByText(/from 1 imported file and Google Analytics\./)).toBeVisible();
-  const facebook = channels.getByRole("row", { name: /^Facebook/ });
   await expect(facebook).toContainText("50");
   await expect(facebook).toContainText("39");
   await checkBoth(page);
