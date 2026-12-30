@@ -124,7 +124,7 @@ Both are optional ([CONNECTORS.md](CONNECTORS.md)). Read in the documents for de
 
 | Service | Free allowance | Role |
 | --- | --- | --- |
-| **Buffer** | 1 API key, 3 channels, 10 scheduled posts per channel; 150 requests in 15 minutes and 600 in 24 hours | Gets approved posts as drafts, or scheduled for their day |
+| **Buffer** | 1 API key, 3 channels, 10 scheduled posts per channel; 150 requests in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 | Gets approved posts as drafts, or scheduled for their day |
 | **Brevo** | 100 requests per hour for campaigns and senders | Gets approved emails as drafts |
 
 A request over the limit gets HTTP 429 and is made again after the pause that the service names. The app never changes a plan and buys nothing.

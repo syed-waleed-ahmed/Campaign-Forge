@@ -54,6 +54,8 @@ A post can only be a draft if
 
 On a personal Instagram profile and in a Facebook group, Buffer cannot publish by itself. It reminds you to do it by hand.
 
+On a day on which the clocks change in the time zone of the channel, one hour is missing. A time in it becomes as much later as the clock jumps, so 2:30 is 3:30, and the dialog says which time Buffer gets.
+
 Afterwards the post or the email shows where it is, such as "Draft in Buffer". **Settings, All deliveries** lists the last 1,000 posts and emails of each API key, and the history of the campaign has a line for each. The app does not notice what you change, publish or delete in Buffer or Brevo later.
 
 ## When something fails
@@ -77,7 +79,7 @@ Read on 2026-12-30. They can change ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md))
 
 | Service | Free limits that matter here |
 | --- | --- |
-| Buffer | 1 key, 3 channels, 10 scheduled posts per channel, 150 requests in 15 minutes and 600 in 24 hours |
+| Buffer | 1 key, 3 channels, 10 scheduled posts per channel. Requests: 150 in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 |
 | Brevo | 100 requests per hour for campaigns and senders |
 
 The app asks for the channels and the senders when you open the dialog, and keeps the answer for two minutes.
