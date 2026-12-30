@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "../api/queries";
+import { useSources } from "../api/resultSources";
 import {
   type ProviderUse,
   type Settings,
@@ -26,7 +27,7 @@ export function SettingsPage() {
       <div className="settings">
         <nav className="contents" aria-label="On this page">
           {Object.entries(PARTS)
-            .filter(([id]) => settings.data || id === "webhook" || id === "sessions")
+            .filter(([id]) => settings.data || OWN.includes(id))
             .filter(([id]) => settings.data?.location || id !== "data")
             .map(([id, title]) => (
               <a key={id} href={`#${id}`}>
@@ -45,6 +46,7 @@ export function SettingsPage() {
           )}
           {settings.data && <Values settings={settings.data} />}
           <Receiver />
+          <ResultServices />
           <Sessions />
           {settings.data && <p className="sub">Campaign Forge {settings.data.version}</p>}
         </div>
@@ -61,8 +63,11 @@ const PARTS = {
   limits: "Limits",
   data: "Your data",
   webhook: "Webhook",
+  results: "Results from services",
   sessions: "Signed in",
 };
+/** These have an answer of their own, and are there without the settings too. */
+const OWN = ["webhook", "results", "sessions"];
 
 function Part({ id, children }: { id: keyof typeof PARTS; children: ReactNode }) {
   return (
@@ -313,6 +318,41 @@ function Receiver() {
         </p>
       )}
       <Link to="/webhook">Webhook and deliveries</Link>
+    </Part>
+  );
+}
+
+/** Which services can say on the Results page what a campaign did. */
+function ResultServices() {
+  const { data, error, refetch } = useSources();
+  return (
+    <Part id="results">
+      {error && (
+        <Problem
+          title="The services could not be loaded"
+          error={error}
+          retry={() => void refetch()}
+        />
+      )}
+      {data?.map((source) => (
+        <div key={source.id}>
+          <State mark={source.problem ? "warning" : "done"}>
+            {source.name} {source.problem ? "cannot be asked" : "is set up"}
+          </State>
+          {source.problem && <p>{source.problem}</p>}
+        </div>
+      ))}
+      {data?.length === 0 && (
+        <p>
+          None. With Google Analytics, a campaign can take in the visits of its links without a file.{" "}
+          <Name>CF_GA4_PROPERTY_ID</Name> <Name>CF_GA4_KEY_FILE</Name>
+        </p>
+      )}
+      {data && (
+        <p className="hint">
+          The file <code>docs/RESULTS.md</code> has the steps.
+        </p>
+      )}
     </Part>
   );
 }

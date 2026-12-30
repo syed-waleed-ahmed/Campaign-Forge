@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
-import type { Metrics } from "../api/results";
-import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
+import type { Metric } from "../api/results";
+import {
+  CHANNEL_METRICS,
+  METRICS,
+  type Numbers,
+  SITE_METRICS,
+  hasSome,
+  metricText,
+} from "../lib/metrics";
 import "./MetricsTable.css";
 
 /** A number, or a dash that is read as "no data". A dash is never 0. */
@@ -24,6 +31,7 @@ export function Wide({ label, children }: { label: string; children: ReactNode }
   );
 }
 
+/** The numbers of channels, days or texts. A kind of number that no row has gets no columns. */
 export function MetricsTable({
   label,
   first,
@@ -33,16 +41,22 @@ export function MetricsTable({
   label: string;
   /** What the rows are, for the heading of the first column. */
   first: string;
-  rows: { key: string; name: ReactNode; metrics: Metrics }[];
-  total?: Metrics | null;
+  rows: { key: string; name: ReactNode; metrics: Numbers }[];
+  total?: Numbers | null;
 }) {
+  const numbers = [...rows.map((row) => row.metrics), ...(total ? [total] : [])];
+  const site = hasSome(numbers, SITE_METRICS);
+  const shown: Metric[] = [
+    ...(site && !hasSome(numbers, CHANNEL_METRICS) ? [] : CHANNEL_METRICS),
+    ...(site ? SITE_METRICS : []),
+  ];
   return (
     <Wide label={label}>
       <table className="metrics">
         <thead>
           <tr>
             <th scope="col">{first}</th>
-            {METRIC_NAMES.map((metric) => (
+            {shown.map((metric) => (
               <th key={metric} scope="col">
                 {METRICS[metric].label}
               </th>
@@ -51,12 +65,12 @@ export function MetricsTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <Row key={row.key} name={row.name} metrics={row.metrics} />
+            <Row key={row.key} name={row.name} shown={shown} metrics={row.metrics} />
           ))}
         </tbody>
         {total && (
           <tfoot>
-            <Row name={total.name} metrics={total} />
+            <Row name={total.name} shown={shown} metrics={total} />
           </tfoot>
         )}
       </table>
@@ -64,12 +78,12 @@ export function MetricsTable({
   );
 }
 
-function Row({ name, metrics }: { name: ReactNode; metrics: Metrics }) {
+function Row({ name, shown, metrics }: { name: ReactNode; shown: Metric[]; metrics: Numbers }) {
   return (
     <tr>
       <th scope="row">{name}</th>
-      {METRIC_NAMES.map((metric) => {
-        const value = metrics[metric];
+      {shown.map((metric) => {
+        const value = metrics[metric] ?? null;
         return (
           <td key={metric}>
             <Value>{value === null ? null : metricText(metric, value)}</Value>

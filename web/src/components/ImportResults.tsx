@@ -246,6 +246,13 @@ function Check({
   );
 }
 
+/** Every answer of a service has the same name, so its days say which one it is. */
+function nameOf(entry: Import): string {
+  return entry.source === "file"
+    ? entry.name
+    : `${entry.name}, ${daysText(entry.first_day, entry.last_day)}`;
+}
+
 export function Imports({
   campaign,
   results,
@@ -275,7 +282,7 @@ export function Imports({
               </p>
             </div>
             <button type="button" disabled={remove.isPending} onClick={() => setAsked(entry)}>
-              Delete <span className="hidden">{entry.name}</span>
+              Delete <span className="hidden">{nameOf(entry)}</span>
             </button>
           </li>
         ))}
@@ -283,17 +290,17 @@ export function Imports({
       {remove.error && <Problem title="Nothing was deleted" error={remove.error} />}
       {asked && (
         <Confirm
-          title={`Delete ${asked.name}?`}
+          title={`Delete ${nameOf(asked)}?`}
           confirm="Delete the import"
           cancel="Keep it"
           onCancel={() => setAsked(null)}
           onConfirm={() => {
             setAsked(null);
-            remove.mutate(asked, { onSuccess: () => onDeleted(`${asked.name} was deleted.`) });
+            remove.mutate(asked, { onSuccess: () => onDeleted(`${nameOf(asked)} was deleted.`) });
           }}
         >
           Its {count(asked.rows, "row")} will be gone from every number on this page. What it
-          replaced counts again.
+          replaced counts again{asked.source !== "file" && ", as far as it is still in the list"}.
         </Confirm>
       )}
     </>

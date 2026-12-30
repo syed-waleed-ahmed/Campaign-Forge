@@ -6,9 +6,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Campaign, Session } from "../api/client";
 import type {
   Calendar,
+  Import,
   Links,
-  Metrics,
   Preview,
+  ResultMetrics,
   Results,
   Target,
   TextComparison,
@@ -53,7 +54,7 @@ const SESSION: Session = {
   simulated: false,
   version: "0",
 };
-const metrics = (name: string, values: Partial<Metrics> = {}): Metrics => ({
+const metrics = (name: string, values: Partial<ResultMetrics> = {}): ResultMetrics => ({
   name,
   impressions: null,
   clicks: null,
@@ -65,6 +66,9 @@ const metrics = (name: string, values: Partial<Metrics> = {}): Metrics => ({
   cpc: null,
   cpa: null,
   roas: null,
+  visits: null,
+  key_events: null,
+  key_events_per_visit: null,
   ...values,
 });
 const EMPTY: Results = {
@@ -77,8 +81,9 @@ const EMPTY: Results = {
   unknown_rows: 0,
   targets: [],
   tests: [],
+  limits: [],
 };
-const IMPORT = {
+const IMPORT: Import = {
   id: "imp-1",
   campaign_id: "cmp-1",
   number: 1,
@@ -86,6 +91,9 @@ const IMPORT = {
   rows: 3,
   counted: 2,
   skipped: 1,
+  source: "file",
+  limits: [],
+  link_names: [],
   first_day: "2026-12-31",
   last_day: "2027-01-02",
   created_at: NOW,
@@ -150,6 +158,7 @@ beforeEach(() => {
     "GET /campaigns/cmp-1": [200, CAMPAIGN],
     "GET /campaigns/cmp-1/results": [200, EMPTY],
     "GET /campaigns/cmp-1/links": [200, LINKS],
+    "GET /results/sources": [200, []],
   };
   vi.stubGlobal(
     "fetch",

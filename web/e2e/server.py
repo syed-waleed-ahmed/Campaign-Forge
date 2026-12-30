@@ -4,11 +4,16 @@
 texts to the address ``WEBHOOK``, if there is one. While a file ``hold``
 exists there, every answer of the demo waits, so that a test can look at a run that is
 going on.
+
+``E2E_VISITS`` in the environment sets Google Analytics up, with a stand-in for Google that has
+these visits: a list of ``[day, utm_campaign, utm_content, sessions, key events]``.
 """
 
 from __future__ import annotations
 
 import base64
+import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -26,9 +31,20 @@ from campaign_forge.providers.fake import FakeProvider
 from campaign_forge.providers.router import ProviderRouter
 from campaign_forge.services import Platform
 from campaign_forge.tools import ToolBox
+from campaign_forge.tools.google_analytics import GoogleAnalytics
 
 KEY = "browser-test-key-0123456789"
 WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"the secret of the browser tests!").decode()
+
+
+def google_analytics() -> GoogleAnalytics | None:
+    if (visits := os.environ.get("E2E_VISITS")) is None:
+        return None
+    sys.path.append(str(Path(__file__).resolve().parents[2] / "tests"))
+    from fake_google import PROPERTY, FakeGoogle, account
+
+    google = FakeGoogle([tuple(visit) for visit in json.loads(visits)])
+    return GoogleAnalytics(PROPERTY, account, transport=google.transport)
 
 
 def main(port: int, folder: Path, webhook: str | None = None) -> None:
@@ -58,7 +74,8 @@ def main(port: int, folder: Path, webhook: str | None = None) -> None:
         store=JsonFileRunStore(settings.runs_dir),
         tools=ToolBox([OfflineSearch()]),
     )
-    app = create_app(settings, platform=Platform(settings, engine=engine))
+    platform = Platform(settings, engine=engine, google_analytics=google_analytics())
+    app = create_app(settings, platform=platform)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

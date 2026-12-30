@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react";
 import { type SubmitEvent, useId, useState } from "react";
 import type { Campaign } from "../api/client";
 import { type Metric, type Target, resultsApi, useChangeResults } from "../api/results";
-import { METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
+import { CHANNEL_METRICS, METRICS, METRIC_NAMES, metricText } from "../lib/metrics";
 import { count, list } from "../lib/text";
 import { Value } from "./MetricsTable";
 import { Problem, State } from "./ui";
@@ -28,7 +28,16 @@ function measuredText({ metric, measured, known, state }: Target): string | null
   return state !== "no_data" && known !== null ? `At least ${metricText(metric, known)}` : null;
 }
 
-export function Targets({ campaign, targets }: { campaign: Campaign; targets: Target[] }) {
+export function Targets({
+  campaign,
+  targets,
+  website,
+}: {
+  campaign: Campaign;
+  targets: Target[];
+  /** Whether there are visits, or a service that can tell them. */
+  website: boolean;
+}) {
   const remove = useChangeResults(campaign.id, (metric: Metric) =>
     resultsApi.deleteTarget(campaign.id, metric),
   );
@@ -88,12 +97,12 @@ export function Targets({ campaign, targets }: { campaign: Campaign; targets: Ta
         </table>
       )}
       {remove.error && <Problem title="The target was not removed" error={remove.error} />}
-      <TargetForm campaign={campaign} />
+      <TargetForm campaign={campaign} metrics={website ? METRIC_NAMES : CHANNEL_METRICS} />
     </>
   );
 }
 
-function TargetForm({ campaign }: { campaign: Campaign }) {
+function TargetForm({ campaign, metrics }: { campaign: Campaign; metrics: Metric[] }) {
   const id = useId();
   const [metric, setMetric] = useState<Metric>("clicks");
   const [value, setValue] = useState("");
@@ -121,7 +130,7 @@ function TargetForm({ campaign }: { campaign: Campaign }) {
           value={metric}
           onChange={(event) => setMetric(event.target.value as Metric)}
         >
-          {METRIC_NAMES.map((name) => (
+          {metrics.map((name) => (
             <option key={name} value={name}>
               {METRICS[name].label}
             </option>

@@ -12696,7 +12696,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/campaign_forge__api__v2__results_sources__SourceInfo"
+                    "$ref": "#/components/schemas/ResultSourceInfo"
                   },
                   "type": "array",
                   "title": "Response List Sources Api V2 Results Sources Get"
@@ -22820,6 +22820,41 @@
         "title": "ResultMetricsInfo",
         "description": "The same, and beside it what web analytics counted on the website.\n\n`clicks` and `visits` count the same people in two ways, so nothing adds them up."
       },
+      "ResultSourceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "file",
+              "ga4"
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it cannot be asked, although it is set up."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "problem"
+        ],
+        "title": "ResultSourceInfo"
+      },
       "ResultsInfo": {
         "properties": {
           "imports": {
@@ -23697,7 +23732,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/campaign_forge__api__v2__runs__SourceInfo"
+              "$ref": "#/components/schemas/SourceInfo"
             },
             "type": "array",
             "title": "Sources"
@@ -24366,6 +24401,53 @@
         ],
         "title": "SourceImport"
       },
+      "SourceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The address, if it is a page on the web."
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retrieved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "source",
+          "url",
+          "excerpt",
+          "retrieved_at"
+        ],
+        "title": "SourceInfo"
+      },
       "SourceLimitsInfo": {
         "properties": {
           "source": {
@@ -24882,7 +24964,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/campaign_forge__api__v2__runs__SourceInfo"
+              "$ref": "#/components/schemas/SourceInfo"
             },
             "type": "array",
             "title": "Sources"
@@ -26101,41 +26183,6 @@
         ],
         "title": "ApproveRequest"
       },
-      "campaign_forge__api__v2__results_sources__SourceInfo": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "enum": [
-              "file",
-              "ga4"
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem",
-            "description": "Why it cannot be asked, although it is set up."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "problem"
-        ],
-        "title": "SourceInfo"
-      },
       "campaign_forge__api__v2__runs__ApproveRequest": {
         "properties": {
           "comment": {
@@ -26161,53 +26208,6 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ApproveRequest"
-      },
-      "campaign_forge__api__v2__runs__SourceInfo": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "source": {
-            "type": "string",
-            "title": "Source"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url",
-            "description": "The address, if it is a page on the web."
-          },
-          "excerpt": {
-            "type": "string",
-            "title": "Excerpt"
-          },
-          "retrieved_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Retrieved At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "source",
-          "url",
-          "excerpt",
-          "retrieved_at"
-        ],
-        "title": "SourceInfo"
       }
     },
     "securitySchemes": {

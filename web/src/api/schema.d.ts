@@ -4992,6 +4992,21 @@ export interface components {
              */
             key_events_per_visit: number | null;
         };
+        /** ResultSourceInfo */
+        ResultSourceInfo: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "file" | "ga4";
+            /** Name */
+            name: string;
+            /**
+             * Problem
+             * @description Why it cannot be asked, although it is set up.
+             */
+            problem: string | null;
+        };
         /** ResultsInfo */
         ResultsInfo: {
             /** Imports */
@@ -5320,7 +5335,7 @@ export interface components {
             /** Claims */
             claims: components["schemas"]["ClaimInfo"][];
             /** Sources */
-            sources: components["schemas"]["campaign_forge__api__v2__runs__SourceInfo"][];
+            sources: components["schemas"]["SourceInfo"][];
             /** Run Id */
             run_id: string;
             /**
@@ -5572,6 +5587,27 @@ export interface components {
              */
             fingerprint: string;
         };
+        /** SourceInfo */
+        SourceInfo: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /**
+             * Url
+             * @description The address, if it is a page on the web.
+             */
+            url: string | null;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+        };
         /**
          * SourceLimitsInfo
          * @description What limits the trust in the numbers of one service that count now.
@@ -5785,7 +5821,7 @@ export interface components {
             /** Claims */
             claims: components["schemas"]["ClaimInfo"][];
             /** Sources */
-            sources: components["schemas"]["campaign_forge__api__v2__runs__SourceInfo"][];
+            sources: components["schemas"]["SourceInfo"][];
             /** Step Id */
             step_id: string;
             /** Kind */
@@ -6359,21 +6395,6 @@ export interface components {
              */
             version: number;
         };
-        /** SourceInfo */
-        campaign_forge__api__v2__results_sources__SourceInfo: {
-            /**
-             * Id
-             * @enum {string}
-             */
-            id: "file" | "ga4";
-            /** Name */
-            name: string;
-            /**
-             * Problem
-             * @description Why it cannot be asked, although it is set up.
-             */
-            problem: string | null;
-        };
         /** ApproveRequest */
         campaign_forge__api__v2__runs__ApproveRequest: {
             /**
@@ -6388,27 +6409,6 @@ export interface components {
             data?: {
                 [key: string]: unknown;
             } | null;
-        };
-        /** SourceInfo */
-        campaign_forge__api__v2__runs__SourceInfo: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /** Source */
-            source: string;
-            /**
-             * Url
-             * @description The address, if it is a page on the web.
-             */
-            url: string | null;
-            /** Excerpt */
-            excerpt: string;
-            /**
-             * Retrieved At
-             * Format: date-time
-             */
-            retrieved_at: string;
         };
     };
     responses: never;
@@ -16042,7 +16042,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["campaign_forge__api__v2__results_sources__SourceInfo"][];
+                    "application/json": components["schemas"]["ResultSourceInfo"][];
                 };
             };
             /** @description Bad request */

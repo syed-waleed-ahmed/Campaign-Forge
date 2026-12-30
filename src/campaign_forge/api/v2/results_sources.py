@@ -32,7 +32,7 @@ _NO_ANSWER: dict[int | str, dict[str, Any]] = {
 LinkName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-class SourceInfo(BaseModel):
+class ResultSourceInfo(BaseModel):
     id: Source
     name: str
     problem: str | None = Field(description="Why it cannot be asked, although it is set up.")
@@ -120,11 +120,12 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     sources = platform.result_sources
     path = "/campaigns/{campaign_id}/results/sources/{source}"
 
-    @router.get("/results/sources", response_model=list[SourceInfo], tags=["results"])
-    def list_sources(scope: Scope = Depends(caller)) -> list[SourceInfo]:
+    @router.get("/results/sources", response_model=list[ResultSourceInfo], tags=["results"])
+    def list_sources(scope: Scope = Depends(caller)) -> list[ResultSourceInfo]:
         """The services that this server can ask for results. Empty: none is set up."""
         return [
-            SourceInfo.model_validate(state, from_attributes=True) for state in sources.states()
+            ResultSourceInfo.model_validate(state, from_attributes=True)
+            for state in sources.states()
         ]
 
     @router.post(
