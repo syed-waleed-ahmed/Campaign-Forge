@@ -205,12 +205,18 @@ def test_a_file_that_has_this_migration_still_gets_the_ones_before_it(tmp_path: 
 def test_a_database_with_campaigns_gets_the_table_and_keeps_its_data(tmp_path: Path) -> None:
     path = tmp_path / "campaign_forge.db"
     earlier = tuple(migration for migration in MIGRATIONS if migration.number < 7)
-    with closing(Database(path, migrations=earlier)) as database:
-        campaign = CampaignStore(database).create(
-            ME, name="Summer", workflow="email-sequence", brief=BriefDraft(product_name="EcoSip")
+    brief = BriefDraft(product_name="EcoSip")
+    with closing(Database(path, migrations=earlier)) as database, database.write() as conn:
+        # As that version wrote it: the store of today knows columns that came later.
+        conn.execute(
+            "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
+            "skip_steps_json, revision, created_at, updated_at) "
+            "VALUES ('cmp-1', ?, ?, 'Summer', 'email-sequence', 'draft', ?, '[]', 1, ?, ?)",
+            (ME.org_id, ME.user_id, brief.model_dump_json(), *["2026-12-01T08:00:00+00:00"] * 2),
         )
     with closing(Database(path)) as database:
-        assert CampaignStore(database).get(ME, campaign.id) == campaign
+        campaign = CampaignStore(database).get(ME, "cmp-1")
+        assert (campaign.name, campaign.brief, campaign.revision) == ("Summer", brief, 1)
         assert DeliveryStore(database).page(ME, limit=1) == []
     (copy,) = tmp_path.glob("*.bak")
     assert copy.name.startswith(f"campaign_forge.db.v{earlier[-1].number}-")

@@ -62,7 +62,7 @@ test("a finding names the source that it rests on, and a changed source runs the
   await page.getByRole("link", { name: "Strategy", exact: true }).click();
   const audience = page.locator("section", { hasText: "Audience research" }).first();
   await audience.getByText(/^\d+ claims/).click();
-  await expect(audience.getByText(/^Your source "Interview with a customer/)).toBeVisible();
+  await expect(audience.getByText(/^Your source "Interview with a customer/).first()).toBeVisible();
   await audience.getByRole("link", { name: "Source 1" }).first().click();
   await expect(
     audience.getByRole("link", { name: "Interview with a customer (2026-05-03)" }),
@@ -156,5 +156,5 @@ test("a source that was changed in another window is not overwritten", async ({ 
   await expect(part.getByLabel("Text", { exact: true })).toHaveValue("Warm water.");
   await check(page);
   await part.getByRole("button", { name: "Drop mine" }).click();
-  await expect(part.getByText("Survey in May")).toBeVisible();
+  await expect(part.getByText("Survey in May", { exact: true })).toBeVisible();
 });
