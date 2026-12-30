@@ -147,31 +147,35 @@ export function Assistant({
           </Message>
         ))}
       </div>
-      <form onSubmit={send} noValidate>
-        {act.error && <Problem title="That did not work" error={act.error} />}
-        <div
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(event);
-          }}
-        >
-          <Field
-            label="Your message"
-            rows={3}
-            value={question}
-            onText={onQuestion}
-            max={LIMIT}
-          />
-        </div>
-        <div className="actions">
-          <button type="submit" className="primary" disabled={blocked}>
-            Send
-          </button>
-          <span className="hint">
-            {count(talk.data?.expected_calls ?? 1, "model call")}
-            <span className="keys">. Ctrl+Enter sends too.</span>
-          </span>
-        </div>
-      </form>
+      {mayEdit ? (
+        <form onSubmit={send} noValidate>
+          {act.error && <Problem title="That did not work" error={act.error} />}
+          <div
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(event);
+            }}
+          >
+            <Field
+              label="Your message"
+              rows={3}
+              value={question}
+              onText={onQuestion}
+              max={LIMIT}
+            />
+          </div>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={blocked}>
+              Send
+            </button>
+            <span className="hint">
+              {count(talk.data?.expected_calls ?? 1, "model call")}
+              <span className="keys">. Ctrl+Enter sends too.</span>
+            </span>
+          </div>
+        </form>
+      ) : (
+        <p className="hint">Only an editor can ask the assistant.</p>
+      )}
       {clearing && (
         <Confirm
           title="Delete the conversation?"

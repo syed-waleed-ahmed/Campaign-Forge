@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { Session } from "../api/client";
+import type { Session, Turn } from "../api/client";
 import { TEXT, open, refusal, serve } from "../test-campaign";
 import { SESSION } from "../test-content";
 import type { Permission, Role } from "./may";
@@ -52,6 +52,37 @@ it("shows the dates and the status of a campaign to somebody who cannot change t
   expect(await screen.findByText("Only an approver can change this.")).toBeTruthy();
   expect(screen.queryByLabelText("First day")).toBeNull();
   expect(screen.queryByRole("button", { name: /^(Save|Set)/ })).toBeNull();
+});
+
+it("shows a viewer the conversation with the assistant, and no way to ask", async () => {
+  const turn: Turn = {
+    id: "trn-1",
+    question: "What is the tone?",
+    asked_by: "Ada",
+    about: null,
+    state: "failed",
+    answer: "",
+    error: "The model did not answer.",
+    retry_after: null,
+    refused: [],
+    unknown_numbers: [],
+    proposals: [],
+    model: null,
+    simulated: false,
+    created_at: "2026-07-01T10:00:00Z",
+  };
+  serve({
+    "GET /session": VIEWER,
+    "GET /campaigns/cmp-1/assistant": [200, { turns: [turn], older: 0, expected_calls: 1 }],
+  });
+  const user = open("content/itm-1");
+  await user.click(await screen.findByRole("button", { name: "Assistant" }));
+  const panel = await screen.findByRole("region", { name: "Assistant" });
+  expect(await within(panel).findByText(turn.question)).toBeTruthy();
+  expect(within(panel).getByText("Only an editor can ask the assistant.")).toBeTruthy();
+  expect(within(panel).queryByRole("textbox")).toBeNull();
+  const buttons = within(panel).getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Close"]);
 });
 
 it("learns from a refusal that the role is another one now", async () => {
