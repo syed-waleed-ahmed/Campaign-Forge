@@ -93,7 +93,7 @@ def test_a_dry_run_says_what_it_would_cost_and_writes_nothing(start: Start, tmp_
 def test_every_start_goes_on_until_the_plan_is_done(start: Start, tmp_path: Path) -> None:
     code, said = start()
     assert code == 1
-    assert "takes about 19 requests, and this start has 12 left" in said
+    assert "may take 14 requests, and this start has 12 left" in said
     assert "The limit of a start is 40 (--max-calls). Go on at any time." in said
     # Every brief has its turn before one gets a second.
     first = [("baseline-ecommerce", 1, True, True), ("baseline-b2b-saas", 1, True, True)]
@@ -115,15 +115,15 @@ def test_every_start_goes_on_until_the_plan_is_done(start: Start, tmp_path: Path
 
 
 def test_the_limit_of_a_day_counts_every_start_of_it(start: Start, tmp_path: Path) -> None:
-    day = ["--max-calls", "30", "--max-calls-per-day", "35"]
-    assert "The limit of a start is 30" in start(*day)[1]
+    day = ["--max-calls", "25", "--max-calls-per-day", "35"]
+    assert "The limit of a start is 25" in start(*day)[1]
     said = start(*day)[1]
     assert "This start may send 21 requests" in said and "baseline-b2b-saas 1: pass" in said
     assert "The limit of a day is 35 (--max-calls-per-day)" in said
     assert "(2027-03-02 00:00 UTC)" in said
     assert len(_campaigns(tmp_path)) == 2
     assert "long-description 1: pass" in start(*day, now=NOON + timedelta(days=1))[1]
-    assert _state(tmp_path)["calls"] == {"2027-03-01": 2 * CALLS, "2027-03-02": 2 * CALLS}
+    assert _state(tmp_path)["calls"] == {"2027-03-01": 2 * CALLS, "2027-03-02": CALLS}
 
 
 def test_a_quota_of_the_last_24_hours_does_not_begin_again_at_midnight(
@@ -173,6 +173,28 @@ def test_a_quota_of_the_last_24_hours_comes_back_hour_by_hour(
 @pytest.mark.parametrize("name", ["--max-calls", "--max-calls-per-day"])
 def test_a_limit_below_one_campaign_is_not_worth_waiting_for(start: Start, name: str) -> None:
     assert f"Allow at least 19 with {name}." in start(name, "10")[1]
+
+
+def test_a_campaign_begins_only_if_the_most_expensive_one_so_far_fits(
+    script: Any, start: Start, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One that meets the limit of a start is left out of the costs in the report."""
+    monkeypatch.setattr(script, "REPAIRS", 1.0)  # the estimate is what the demo needs
+    first = True
+
+    def respond(request: CompletionRequest) -> str:
+        nonlocal first
+        if first and request.metadata.get("agent") == "copywriter":
+            first = False
+            return "no"  # the writer is asked again
+        return offline_responder(request)
+
+    monkeypatch.setattr(script, "offline_responder", respond)
+    code, said = start("--max-calls", str(2 * CALLS + 1))
+    assert code == 1
+    assert [c["requests"] for c in _state(tmp_path)["series"][0]["campaigns"]] == [CALLS + 1]
+    assert f"may take {CALLS + 1} requests, and this start has {CALLS} left" in said
+    assert "The limit of a start is 29 (--max-calls)." in said
 
 
 def test_a_campaign_that_meets_the_limit_goes_on_in_the_next_start(

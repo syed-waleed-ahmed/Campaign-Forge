@@ -331,10 +331,10 @@ class Job:
         while (begun := self.series.begun) or self.series.missing():
             if begun is None:
                 brief, repetition = self.series.missing()[0]
-                needed = expected_calls(self.series, self.definition, self.cases[brief])
+                needed = most_calls(self.series, self.definition, self.cases[brief])
                 if self.calls.left < needed:
                     self.say(
-                        f"\nThe next campaign takes about {needed} requests, and this start has "
+                        f"\nThe next campaign may take {needed} requests, and this start has "
                         f"{self.calls.left} left. {self._limit(needed)}"
                     )
                     return False
@@ -462,6 +462,16 @@ def expected_calls(series: Series, definition: WorkflowDefinition, case: LabCase
     if known:
         return ceil(median(known))
     return ceil(run_case(simulated_engine(), definition, case).llm_calls * REPAIRS)
+
+
+def most_calls(series: Series, definition: WorkflowDefinition, case: LabCase) -> int:
+    """What must be left for a campaign to begin: the most that one of the series has taken.
+
+    Before the first one it is the estimate. With the median, the expensive campaigns would
+    meet the limit of a start, and the report leaves the costs of those out.
+    """
+    known = [c.requests for c in series.campaigns if c.in_one_go and c.result.completed]
+    return max(known) if known else expected_calls(series, definition, case)
 
 
 # --------------------------------------------------------------------------- #
