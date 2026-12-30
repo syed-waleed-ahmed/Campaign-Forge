@@ -21,6 +21,11 @@ from campaign_forge.services.connectors import Clients
 from campaign_forge.tools.brevo import BREVO, BrevoClient
 from campaign_forge.tools.buffer import BUFFER, BufferClient
 
+#: All that this app may ever ask for. No test ends well if it asked for anything else.
+MAY_ASK = re.compile(
+    r"Organizations|Channels|CreatePost|Post"
+    r"|GET /senders|GET /emailCampaigns/\d+|POST /emailCampaigns"
+)
 BUFFER_KEY = "buffer-key-of-the-fake-server"
 BREVO_KEY = "brevo-key-of-the-fake-server"
 
@@ -49,6 +54,15 @@ class Trouble:
     delay_s: float = 0.0
     #: Do what was asked for, and then close the connection.
     cut: bool = False
+
+
+#: What Brevo answered on 2026-12-30 to a key from an address that it did not know.
+NEW_ADDRESS = {
+    "message": "We have detected you are using an unrecognised IP address 192.0.2.17. If you "
+    "performed this action make sure to add the new IP address in this link: "
+    "https://app.brevo.com/security/authorised_ips",
+    "code": "unauthorized",
+}
 
 
 def refused(code: str, message: str = "No.", **extensions: Any) -> dict[str, Any]:
@@ -87,6 +101,8 @@ class FakeServices:
 
             def do_GET(self) -> None:
                 fake._answer(self)
+
+            do_PUT = do_DELETE = do_PATCH = do_GET
 
             def log_message(self, *args: Any) -> None:
                 pass
@@ -263,3 +279,5 @@ def fake_services(port: int = 0) -> Iterator[FakeServices]:
         yield fake
     finally:
         fake.close()
+    others = [operation for operation in fake.asked if not MAY_ASK.fullmatch(operation)]
+    assert others == []

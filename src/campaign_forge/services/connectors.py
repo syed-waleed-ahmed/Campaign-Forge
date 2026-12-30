@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from datetime import time as clock_time
 from typing import Generic, TypeVar
@@ -28,8 +28,8 @@ from ..evaluation.placeholders import find_placeholders
 from ..exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError
 from ..exports import markdown_to_html
 from ..storage import DeliveryStore
-from ..tools.brevo import BrevoClient, BrevoSender, NewEmail
-from ..tools.buffer import BufferChannel, BufferClient, NewPost
+from ..tools.brevo import BREVO, BrevoClient, BrevoSender, NewEmail
+from ..tools.buffer import BUFFER, BufferChannel, BufferClient, NewPost
 from ..tools.outgoing import InDoubtError, NotSentError
 from .deliveries import Attempt, DeliveryQueue, Depart, utc_now
 from .parts import PartKind
@@ -94,17 +94,22 @@ class Clients:
 
     @classmethod
     def configured(cls, settings: Settings) -> Clients:
-        """An empty key is none: its service is not connected, which is no problem."""
+        """An empty key is none: its service is not connected, which is no problem.
+
+        The words of a service can have the address of this server in them. Only somebody who
+        has the server to themselves sees it.
+        """
+        alone = len(settings.api_key_values) <= 1
         buffer = brevo = None
         problems = []
         try:
             if key := (settings.secret("buffer_api_key") or "").strip():
-                buffer = BufferClient(key)
+                buffer = BufferClient(key, replace(BUFFER, shows_addresses=alone))
         except ConfigurationError as exc:
             problems.append((Destination.BUFFER, str(exc)))
         try:
             if key := (settings.secret("brevo_api_key") or "").strip():
-                brevo = BrevoClient(key)
+                brevo = BrevoClient(key, replace(BREVO, shows_addresses=alone))
         except ConfigurationError as exc:
             problems.append((Destination.BREVO, str(exc)))
         for destination, problem in problems:

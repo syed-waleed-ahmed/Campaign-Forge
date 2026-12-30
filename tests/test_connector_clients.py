@@ -18,6 +18,7 @@ from campaign_forge.tools.outgoing import InDoubtError, NotSentError, RefusedErr
 from tests.fake_services import (
     BREVO_KEY,
     BUFFER_KEY,
+    NEW_ADDRESS,
     FakeServices,
     Trouble,
     fake_services,
@@ -122,8 +123,17 @@ def test_an_email_is_always_a_draft(fake: FakeServices) -> None:
     assert [(s.id, s.active) for s in fake.brevo().senders()] == [(7, True), (8, False)]
     fake.senders.clear()
     assert fake.brevo().senders() == ()
-    # No request of this client can send a campaign.
-    assert set(fake.asked) == {"POST /emailCampaigns", "GET /senders"}
+
+
+def test_the_client_for_brevo_reads_and_makes_drafts_and_nothing_else(fake: FakeServices) -> None:
+    """Its key could also send and delete campaigns."""
+    client = fake.brevo()
+    client.create_draft(EMAIL)
+    client.senders()
+    client.campaign(11)
+    assert fake.asked == ["POST /emailCampaigns", "GET /senders", "GET /emailCampaigns/11"]
+    able = {name for name in vars(BrevoClient) if not name.startswith("_")}
+    assert able == {"create_draft", "senders", "campaign"}  # a new one belongs into this test
 
 
 def _asked_email(fake: FakeServices) -> dict[str, Any]:
@@ -178,8 +188,8 @@ def _create(fake: FakeServices) -> dict[str, Callable[[], object]]:
         ("buffer", Trouble(200, refused("FORBIDDEN")), RefusedError, "posts:write"),
         ("buffer", Trouble(403, {}), RefusedError, "posts:write"),
         ("buffer", Trouble(400, {}), RefusedError, "HTTP 400"),
-        ("brevo", Trouble(401, {"message": "Unknown IP"}), RefusedError, "Authorized IPs.*IP$"),
-        ("brevo", Trouble(403, {"message": "Unknown IP"}), RefusedError, "Authorized IPs.*IP$"),
+        ("brevo", Trouble(401, {"message": "Bad"}), RefusedError, r"expired.*\(All\).*says: Bad$"),
+        ("brevo", Trouble(403, {"message": "Bad"}), RefusedError, r"expired.*\(All\).*says: Bad$"),
         ("brevo", Trouble(402, {"message": "No credits"}), RefusedError, "says: No credits"),
         # Nobody knows.
         ("buffer", Trouble(500, "<html>"), InDoubtError, "HTTP 500"),
@@ -300,6 +310,37 @@ def test_a_wrong_key_is_named_and_not_shown(fake: FakeServices) -> None:
     assert BREVO_KEY not in str(raised.value) and "[REDACTED] is not known" in str(raised.value)
     assert BREVO_KEY not in repr(fake.brevo()._service)
     assert BUFFER_KEY not in repr(fake.buffer()._service)
+
+
+def test_an_address_that_brevo_does_not_know_is_not_the_fault_of_the_key(
+    fake: FakeServices,
+) -> None:
+    fake.asked_trouble += [Trouble(401, NEW_ADDRESS)] * 2 + [Trouble(403, NEW_ADDRESS)]
+    with pytest.raises(RefusedError) as raised:
+        fake.brevo(shows_addresses=True).senders()
+    assert raised.value.message.startswith("Brevo does not know the address of this server yet.")
+    assert "https://app.brevo.com/security/authorised_ips" in raised.value.message
+    assert "expired" not in str(raised.value) and "192.0.2.17" in raised.value.said
+    assert "192.0.2.17" not in raised.value.message
+    # Another user of the same server does not learn its address.
+    with pytest.raises(RefusedError) as raised:
+        fake.brevo().senders()
+    assert "unrecognised IP address [address]. If you" in raised.value.said
+    with pytest.raises(RefusedError, match="does not allow this"):  # only what was seen
+        fake.brevo().senders()
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("from 192.0.2.17.", "from [address]."),
+        ("(2001:db8::17), or ::1", "([address]), or [address]"),
+        ("::ffff:192.0.2.17 and 192.0.2.17:443", "[address] and [address]:443"),
+        ("https://a.example at 12:30, version 1.2.3", "https://a.example at 12:30, version 1.2.3"),
+    ],
+)
+def test_addresses_in_the_words_of_a_service(text: str, shown: str) -> None:
+    assert BREVO.says({"message": text}) == f"Brevo says: {shown}"
 
 
 @pytest.mark.parametrize("key", ["", "  ", "two words", "line\nbreak", "k\u00e9y"])

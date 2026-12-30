@@ -1,6 +1,8 @@
 """Brevo, which sends emails to a list of contacts (ADR-070): https://developers.brevo.com.
 
-A campaign is made as a draft and nothing else: this module has no request that sends one.
+A campaign is made as a draft and nothing else. The key that Brevo gives for that could also
+send and delete campaigns, but this module has no request for it: it only reads, and makes a
+draft with ``POST /emailCampaigns``.
 """
 
 from __future__ import annotations
@@ -13,16 +15,27 @@ from pydantic import BaseModel, ConfigDict, Field
 from .outgoing import Service
 
 KEY_SETTING = "CF_BREVO_API_KEY"
-_ADDRESSES = (
-    "If its account has a list of addresses that may use a key (Security, Authorized IPs), the "
-    "address of this server has to be on it."
+#: What Brevo answers to a key from an address that it has not seen before (seen on 2026-12-30).
+_NEW_ADDRESS = (
+    401,
+    "ip address",
+    "Brevo does not know the address of this server yet. The key is not the problem: allow the "
+    "address in Brevo under Security, Authorized IPs "
+    "(https://app.brevo.com/security/authorised_ips), and try again.",
+)
+#: Brevo does not document which status it answers for which of these.
+_HELP = (
+    "The key may have expired, which it also does after 90 days without use, or it may lack an "
+    "access: it needs Email campaigns (All) and Account (Read). A new key goes into "
+    f"{KEY_SETTING} on the server."
 )
 BREVO = Service(
     "Brevo",
     "https://api.brevo.com/v3",
     KEY_SETTING,
-    key_help=f"Check {KEY_SETTING} on the server. {_ADDRESSES}",
-    allowed_help=_ADDRESSES,
+    key_help=_HELP,
+    allowed_help=_HELP,
+    known=(_NEW_ADDRESS,),
 )
 
 

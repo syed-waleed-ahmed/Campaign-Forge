@@ -8,7 +8,9 @@ later), :class:`RefusedError` (nothing was, a person has to change something) an
 
 from __future__ import annotations
 
+import ipaddress
 import json
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -28,6 +30,9 @@ _DEADLINE_S = 20.0
 _MAX_ANSWER_BYTES = 4_000_000
 _MAX_SAID_CHARS = 300
 _DAY_S = 86_400.0
+_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+_MAYBE_IPV6 = re.compile(r"[0-9A-Fa-f]*:[0-9A-Fa-f:.]*")
+_HIDDEN = "[address]"
 
 _M = TypeVar("_M", bound=BaseModel)
 
@@ -79,6 +84,11 @@ class Service:
     #: What a person can do if the key is refused, or may not do something.
     key_help: str
     allowed_help: str
+    #: Refusals that have a better explanation: the status, a part of the message in small
+    #: letters, and what to say.
+    known: tuple[tuple[int, str, str], ...] = ()
+    #: Show an IP address in the words of the service, which can be the one of this server.
+    shows_addresses: bool = False
     private_hosts: frozenset[str] = frozenset()
     resolver: Resolver | None = None
     key: str = field(default="", repr=False)
@@ -174,6 +184,9 @@ class Service:
         if 200 <= status < 300:
             return
         words = self.says(reply.data)
+        for known, part, explanation in self.known:
+            if status == known and part in words.casefold():
+                raise RefusedError(explanation, http_status=status, said=words)
         if status == 429:
             raise self.too_many(pause_of(reply.headers), http_status=status, words=words)
         if status == 401:
@@ -213,7 +226,10 @@ class Service:
         return InDoubtError(f"{self.name} gave an answer that this version cannot read.")
 
     def says(self, data: Any) -> str:
-        """The message in an answer, in one line and without the key. Empty if it has none."""
+        """The message in an answer, in one line and without the key. Empty if it has none.
+
+        It is for a person and for no log.
+        """
         errors = data.get("errors") if isinstance(data, dict) else None
         first = errors[0] if isinstance(errors, list) and errors else data
         text = first.get("message") if isinstance(first, dict) else None
@@ -221,6 +237,8 @@ class Service:
             return ""
         if self.key:
             text = text.replace(self.key, REDACTED)
+        if not self.shows_addresses:
+            text = _IPV4.sub(_HIDDEN, _MAYBE_IPV6.sub(_without_ipv6, text))
         words = " ".join("".join(c if c.isprintable() else " " for c in text).split())
         if len(words) > _MAX_SAID_CHARS:
             words = f"{words[:_MAX_SAID_CHARS]}..."
@@ -234,6 +252,15 @@ def pause_of(headers: Mapping[str, str]) -> float | None:
     # Of Brevo. Its documents do not name the unit, so only what can be a pause counts.
     reset = _positive(headers.get("x-sib-ratelimit-reset"))
     return reset if reset is not None and reset <= _DAY_S else None
+
+
+def _without_ipv6(found: re.Match[str]) -> str:
+    address = found[0].rstrip(".")
+    try:
+        ipaddress.IPv6Address(address)
+    except ValueError:  # such as a time
+        return found[0]
+    return _HIDDEN + found[0][len(address) :]
 
 
 def _positive(text: str | None) -> float | None:
