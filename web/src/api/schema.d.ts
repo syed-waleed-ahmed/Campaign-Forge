@@ -1550,6 +1550,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/results/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sources
+         * @description The services that this server can ask for results. Empty: none is set up.
+         */
+        get: operations["list_sources_api_v2_results_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/sources/{source}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Answer
+         * @description Ask a service what the tagged links of this campaign did. Saves nothing.
+         */
+        post: operations["preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/campaigns/{campaign_id}/results/sources/{source}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Answer
+         * @description Save the numbers of a preview, asked for with the same days and names.
+         *
+         *     409 if the service has other numbers by now, or if they are saved already. For a day
+         *     that an earlier import from this service has too, only the newer rows count.
+         */
+        post: operations["add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/campaigns/{campaign_id}/links": {
         parameters: {
             query?: never;
@@ -3379,8 +3442,20 @@ export interface components {
              */
             roas: number | null;
             /**
+             * Visits
+             * @description Sessions that a link of the campaign started.
+             */
+            visits: number | null;
+            /** Key Events */
+            key_events: number | null;
+            /**
+             * Key Events Per Visit
+             * @description Not a rate: one visit can have several key events.
+             */
+            key_events_per_visit: number | null;
+            /**
              * Channels
-             * @description How many channels have a row for this day. With fewer than on other days, its numbers can be lower for that reason alone.
+             * @description How many channels report something about themselves for this day. With fewer than on other days, their numbers can be lower for that reason alone.
              */
             channels: number;
         };
@@ -4060,6 +4135,43 @@ export interface components {
             /** Critic */
             critic: components["schemas"]["CriticInfo"][];
         };
+        /** LeftOutInfo */
+        LeftOutInfo: {
+            /**
+             * Reason
+             * @description `unknown_text`: the link names a text that this campaign does not have. `no_text`: it names the campaign and no text. `other_campaign`: it has a tag of this program and names another campaign.
+             * @enum {string}
+             */
+            reason: "unknown_text" | "no_text" | "other_campaign";
+            /** Visits */
+            visits: number;
+            /**
+             * Names
+             * @description What the links name instead. At most 10.
+             */
+            names: string[];
+        };
+        /**
+         * Limit
+         * @description What limits the trust in the numbers of a service, as that service says it.
+         *
+         *     * ``sampled``: they are an estimate from ``share`` of the data.
+         *     * ``withheld``: small numbers are left out to protect the visitors.
+         *     * ``other_row``: rare values are together in one row, so some of them are missing here.
+         *     * ``cut``: nothing from before ``day`` is in them.
+         *     * ``unfinished``: from ``day`` on the service was still counting.
+         */
+        Limit: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sampled" | "withheld" | "other_row" | "cut" | "unfinished";
+            /** Share */
+            share?: number | null;
+            /** Day */
+            day?: string | null;
+        };
         /**
          * LimitsInfo
          * @description What the server accepts, read from the contract of the text.
@@ -4384,7 +4496,8 @@ export interface components {
         };
         /**
          * PerformanceImport
-         * @description One imported file. Its rows cannot be changed; the import can only be deleted.
+         * @description One imported file, or one answer of a service. Its rows cannot be changed; the import
+         *     can only be deleted.
          */
         PerformanceImport: {
             /** Id */
@@ -4393,6 +4506,11 @@ export interface components {
             campaign_id: string;
             /** Number */
             number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "file" | "ga4";
             /** Name */
             name: string;
             /** Rows */
@@ -4411,6 +4529,10 @@ export interface components {
              * Format: date
              */
             last_day: string;
+            /** Limits */
+            limits: components["schemas"]["Limit"][];
+            /** Link Names */
+            link_names: string[];
             /**
              * Created At
              * Format: date-time
@@ -4810,20 +4932,80 @@ export interface components {
              */
             base_version: number;
         };
+        /**
+         * ResultMetricsInfo
+         * @description The same, and beside it what web analytics counted on the website.
+         *
+         *     `clicks` and `visits` count the same people in two ways, so nothing adds them up.
+         */
+        ResultMetricsInfo: {
+            /** Name */
+            name: string;
+            /** Impressions */
+            impressions: number | null;
+            /** Clicks */
+            clicks: number | null;
+            /** Conversions */
+            conversions: number | null;
+            /**
+             * Spend
+             * @description In the currency of the file.
+             */
+            spend: number | null;
+            /** Revenue */
+            revenue: number | null;
+            /**
+             * Ctr
+             * @description Clicks for each impression.
+             */
+            ctr: number | null;
+            /**
+             * Cvr
+             * @description Conversions for each click.
+             */
+            cvr: number | null;
+            /**
+             * Cpc
+             * @description Spend for each click.
+             */
+            cpc: number | null;
+            /**
+             * Cpa
+             * @description Spend for each conversion.
+             */
+            cpa: number | null;
+            /**
+             * Roas
+             * @description Revenue for each unit of spend.
+             */
+            roas: number | null;
+            /**
+             * Visits
+             * @description Sessions that a link of the campaign started.
+             */
+            visits: number | null;
+            /** Key Events */
+            key_events: number | null;
+            /**
+             * Key Events Per Visit
+             * @description Not a rate: one visit can have several key events.
+             */
+            key_events_per_visit: number | null;
+        };
         /** ResultsInfo */
         ResultsInfo: {
             /** Imports */
             imports: components["schemas"]["PerformanceImport"][];
             /** Channels */
-            channels: components["schemas"]["MetricsInfo"][];
-            total: components["schemas"]["MetricsInfo"] | null;
+            channels: components["schemas"]["ResultMetricsInfo"][];
+            total: components["schemas"]["ResultMetricsInfo"] | null;
             /** Days */
             days: components["schemas"]["DayInfo"][];
             /** Texts */
             texts: components["schemas"]["TextResultInfo"][];
             /**
              * Unknown Tags
-             * @description Names in the file that fit no text. At most 10.
+             * @description Names in the files that fit no text. At most 10.
              */
             unknown_tags: string[];
             /** Unknown Rows */
@@ -5133,7 +5315,7 @@ export interface components {
             /** Claims */
             claims: components["schemas"]["ClaimInfo"][];
             /** Sources */
-            sources: components["schemas"]["SourceInfo"][];
+            sources: components["schemas"]["campaign_forge__api__v2__runs__SourceInfo"][];
             /** Run Id */
             run_id: string;
             /**
@@ -5360,26 +5542,110 @@ export interface components {
                 string
             ][];
         };
-        /** SourceInfo */
-        SourceInfo: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /** Source */
-            source: string;
+        /** SourceImport */
+        SourceImport: {
             /**
-             * Url
-             * @description The address, if it is a page on the web.
+             * First Day
+             * Format: date
              */
-            url: string | null;
-            /** Excerpt */
-            excerpt: string;
+            first_day: string;
             /**
-             * Retrieved At
-             * Format: date-time
+             * Last Day
+             * Format: date
+             * @description At most two years after the first. What a service says about today and yesterday can still grow.
              */
-            retrieved_at: string;
+            last_day: string;
+            /**
+             * Link Names
+             * @description `utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.
+             * @default []
+             */
+            link_names: string[];
+            /**
+             * Fingerprint
+             * @description Of the preview that you accept.
+             */
+            fingerprint: string;
+        };
+        /**
+         * SourcePreviewInfo
+         * @description What a service says, and what saving it would change. Nothing is saved.
+         */
+        SourcePreviewInfo: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Time Zone
+             * @description Where a day begins at the service. Empty: it did not say.
+             */
+            time_zone: string;
+            /**
+             * Link Names
+             * @description The names in links that it was asked for.
+             */
+            link_names: string[];
+            /** Rows */
+            rows: number;
+            /** Channels */
+            channels: components["schemas"]["ResultMetricsInfo"][];
+            total: components["schemas"]["ResultMetricsInfo"] | null;
+            /** Texts */
+            texts: components["schemas"]["TextResultInfo"][];
+            /**
+             * Left Out
+             * @description Visits that are not in the rows, and why.
+             */
+            left_out: components["schemas"]["LeftOutInfo"][];
+            /**
+             * Limits
+             * @description What limits the trust in the numbers.
+             */
+            limits: components["schemas"]["Limit"][];
+            /**
+             * Replaced
+             * @description Rows of earlier imports that would not count any more.
+             */
+            replaced: number;
+            /** @description The import that has the same answer. */
+            same_as: components["schemas"]["PerformanceImport"] | null;
+            /**
+             * Namesakes
+             * @description Other campaigns of yours with the same name in their links. Their visits cannot be told apart from those of this one.
+             */
+            namesakes: string[];
+            /**
+             * Fingerprint
+             * @description Send it back to save exactly these numbers.
+             */
+            fingerprint: string;
+        };
+        /** SourceQuestion */
+        SourceQuestion: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             * @description At most two years after the first. What a service says about today and yesterday can still grow.
+             */
+            last_day: string;
+            /**
+             * Link Names
+             * @description `utm_campaign` in the links of this campaign. Empty: its name now, and what the last import from this service asked for.
+             * @default []
+             */
+            link_names: string[];
         };
         /** StatusRequest */
         StatusRequest: {
@@ -5499,7 +5765,7 @@ export interface components {
             /** Claims */
             claims: components["schemas"]["ClaimInfo"][];
             /** Sources */
-            sources: components["schemas"]["SourceInfo"][];
+            sources: components["schemas"]["campaign_forge__api__v2__runs__SourceInfo"][];
             /** Step Id */
             step_id: string;
             /** Kind */
@@ -5649,7 +5915,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+            metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas" | "visits" | "key_events" | "key_events_per_visit";
             /** Target */
             target: number;
             /**
@@ -5694,7 +5960,7 @@ export interface components {
              * Rate
              * @enum {string}
              */
-            rate: "click" | "conversion";
+            rate: "click" | "conversion" | "key_event";
             /** Hits */
             hits: number;
             /** Base */
@@ -5713,7 +5979,7 @@ export interface components {
              * Rate
              * @enum {string}
              */
-            rate: "click" | "conversion";
+            rate: "click" | "conversion" | "key_event";
             /** Lift */
             lift: number;
             first: components["schemas"]["SideInfo"];
@@ -5769,7 +6035,7 @@ export interface components {
             channel: string;
             /** Label */
             label: string;
-            metrics: components["schemas"]["MetricsInfo"];
+            metrics: components["schemas"]["ResultMetricsInfo"];
         };
         /** TextSegment */
         TextSegment: {
@@ -6073,6 +6339,21 @@ export interface components {
              */
             version: number;
         };
+        /** SourceInfo */
+        campaign_forge__api__v2__results_sources__SourceInfo: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "file" | "ga4";
+            /** Name */
+            name: string;
+            /**
+             * Problem
+             * @description Why it cannot be asked, although it is set up.
+             */
+            problem: string | null;
+        };
         /** ApproveRequest */
         campaign_forge__api__v2__runs__ApproveRequest: {
             /**
@@ -6087,6 +6368,27 @@ export interface components {
             data?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** SourceInfo */
+        campaign_forge__api__v2__runs__SourceInfo: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /**
+             * Url
+             * @description The address, if it is a page on the web.
+             */
+            url: string | null;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
         };
     };
     responses: never;
@@ -15389,7 +15691,7 @@ export interface operations {
             header?: never;
             path: {
                 campaign_id: string;
-                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas" | "visits" | "key_events" | "key_events_per_visit";
             };
             cookie?: never;
         };
@@ -15497,7 +15799,7 @@ export interface operations {
             header?: never;
             path: {
                 campaign_id: string;
-                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas";
+                metric: "impressions" | "clicks" | "conversions" | "spend" | "revenue" | "ctr" | "cvr" | "cpc" | "cpa" | "roas" | "visits" | "key_events" | "key_events_per_visit";
             };
             cookie?: never;
         };
@@ -15601,7 +15903,7 @@ export interface operations {
                 /** @description A `tag` of the results. */
                 first: string;
                 second: string;
-                rate?: "click" | "conversion";
+                rate?: "click" | "conversion" | "key_event";
                 /** @description The smallest difference that matters to you, relative to the first rate: 0.2 is 20%. */
                 lift?: number;
             };
@@ -15687,6 +15989,341 @@ export interface operations {
             };
             /** @description Rate limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sources_api_v2_results_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["campaign_forge__api__v2__results_sources__SourceInfo"][];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_answer_api_v2_campaigns__campaign_id__results_sources__source__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreviewInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `source_failed`: the service gave no answer, and why. Nothing was saved */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_answer_api_v2_campaigns__campaign_id__results_sources__source__imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A change with the session cookie needs the X-CF-Client header */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `source_failed`: the service gave no answer, and why. Nothing was saved */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

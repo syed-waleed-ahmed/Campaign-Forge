@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -13,6 +13,7 @@ from ...domain.performance import Limit, PerformanceImport, Source
 from ...domain.scope import Scope
 from ...services import Platform
 from ...services.results_sources import Asked, SourcePreview
+from ..models import ErrorResponse
 from .results import (
     ResultMetricsInfo,
     ResultsInfo,
@@ -22,6 +23,12 @@ from .results import (
     text_info,
 )
 
+_NO_ANSWER: dict[int | str, dict[str, Any]] = {
+    502: {
+        "model": ErrorResponse,
+        "description": "`source_failed`: the service gave no answer, and why. Nothing was saved",
+    }
+}
 LinkName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
@@ -120,20 +127,23 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
             SourceInfo.model_validate(state, from_attributes=True) for state in sources.states()
         ]
 
-    @router.post(f"{path}/preview", response_model=SourcePreviewInfo, tags=["results"])
+    @router.post(
+        f"{path}/preview",
+        response_model=SourcePreviewInfo,
+        responses=_NO_ANSWER,
+        tags=["results"],
+    )
     def preview_answer(
         campaign_id: str, source: str, body: SourceQuestion, scope: Scope = Depends(caller)
     ) -> SourcePreviewInfo:
-        """Ask a service what the tagged links of this campaign did. Saves nothing.
-
-        502 `source_failed` says why there is no answer.
-        """
+        """Ask a service what the tagged links of this campaign did. Saves nothing."""
         return _info(sources.look(scope, campaign_id, source, body.asked()))
 
     @router.post(
         f"{path}/imports",
         response_model=ResultsInfo,
         status_code=status.HTTP_201_CREATED,
+        responses=_NO_ANSWER,
         tags=["results"],
     )
     def add_answer(

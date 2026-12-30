@@ -50,7 +50,6 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
         413: "The request body is too large",
         422: "Invalid request, incomplete brief, invalid edit or unreadable file",
         429: "Rate limited",
-        502: "Another service that was asked gave no answer. Nothing was saved",
         503: "At capacity",
     }.items()
 }
