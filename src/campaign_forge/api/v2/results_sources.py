@@ -160,14 +160,15 @@ class CountedInfo(SentInfo):
 
 class NotCountedInfo(SentInfo):
     reason: Reason = Field(
-        description="`not_out`: it is a draft, or it waits. `reminder`: Buffer reminded a person "
-        "to publish it, and does not know if that was done. `not_counted`: it is out, and the "
-        "service has not counted anything yet. `no_numbers`: nobody reports impressions or "
-        "clicks above 0. `gone`: the service does not have it any more. `hidden`: Buffer does "
-        "not show it to the key. `account_gone`: its account is not in Buffer any more. "
-        "`unknown`: it may be there, but no answer said so when it was sent."
+        description="`not_out`: it is a draft, or it waits. `no_date`: it went out, or it is in "
+        "the archive of the service, which does not say when it went out. `reminder`: Buffer "
+        "reminded a person to publish it, and does not know if that was done. `not_counted`: it "
+        "is out, and the service has not counted anything yet. `no_numbers`: nobody reports "
+        "impressions or clicks above 0. `gone`: the service does not have it any more. "
+        "`hidden`: Buffer does not show it to the key. `account_gone`: its account is not in "
+        "Buffer any more. `unknown`: it may be there, but no answer said so when it was sent."
     )
-    state: str = Field(description="Only for `not_out`: what the service calls that.")
+    state: str = Field(description="Only for `not_out` and `no_date`: what the service calls that.")
     stays: bool = Field(
         description="A number of this text in this channel was saved before, and stays."
     )

@@ -25,6 +25,7 @@ from ..tools.buffer import (
     BufferPost,
     MissingPostsError,
 )
+from ..tools.outgoing import shown_words
 from .connectors import network_name
 from .post_numbers import Asking, NoNumbers, Numbers, Reason, count_of
 from .results_sources import Quota
@@ -172,11 +173,12 @@ def _too_many(missing: Sequence[Reason], error: MissingPostsError) -> ResultSour
 
 def _said(delivery: Delivery, post: BufferPost) -> Numbers | NoNumbers:
     """What Buffer says about a post. A 0 can still stand for a number that is missing."""
-    channel = network_name(post.service) if post.service else _network(delivery)
+    channel = network_name(shown_words(post.service)) or _network(delivery)
     if post.notification == "notified":  # "Sent doesn't mean published"
         return NoNumbers("reminder", channel)
     if post.status != "sent" or post.sent_at is None:
-        return NoNumbers("not_out", channel, post.status)
+        reason: Reason = "no_date" if post.status == "sent" else "not_out"
+        return NoNumbers(reason, channel, shown_words(post.status))
     if post.metrics is None or post.metrics_updated_at is None:
         return NoNumbers("not_counted", channel)
     return Numbers(post.sent_at, channel, _count(post, "impressions"), _count(post, "clicks"))

@@ -14,13 +14,16 @@ from ..domain.delivery import Delivery, Destination
 from ..domain.performance import Source
 from ..exceptions import ServiceError
 from ..tools.brevo import BrevoCampaign, BrevoClient
-from .post_numbers import Asking, NoNumbers, Numbers, count_of, in_utc
+from ..tools.outgoing import shown_words
+from .post_numbers import Asking, NoNumbers, Numbers, Reason, count_of, in_utc
 from .results_sources import Quota
 
 _CHANNEL = "Email"
 #: The ids of Brevo are small numbers, so after a change of the account the same one can be
 #: another email. One of ours was made when it was sent from here, give or take a wrong clock.
 _MADE_WITHIN = timedelta(days=1)
+#: What Brevo calls an email that can have gone out. It gives the date only for the first.
+_CAN_BE_OUT = frozenset({"sent", "archive"})
 
 
 class BrevoEmails:
@@ -53,7 +56,8 @@ class BrevoEmails:
         if not _is_ours(email, delivery):
             return NoNumbers("gone", _CHANNEL)
         if email.sent_at is None:
-            return NoNumbers("not_out", _CHANNEL, email.status)
+            reason: Reason = "no_date" if email.status in _CAN_BE_OUT else "not_out"
+            return NoNumbers(reason, _CHANNEL, shown_words(email.status))
         if email.stats is None or not email.stats.sent:
             return NoNumbers("not_counted", _CHANNEL)
         # "Number of total clicks for the campaign". Its other one counts readers who clicked.

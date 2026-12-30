@@ -290,6 +290,34 @@ def test_an_email_without_a_number_is_named_too(page: Page, fake: FakeServices) 
     assert gone == 11
 
 
+def test_without_its_date_nothing_has_a_number(page: Page, fake: FakeServices) -> None:
+    """An email in the archive had one before: Brevo gives the date "only if 'status' of the
+    campaign is 'sent'"."""
+    (post,), (email,) = page.sends((1, "li")), page.mails(1)
+    fake.post_is_out(post, _day(3), **SEEN)
+    fake.email_is_out(email, _day(3), sent=70, clickers=5)
+    page.save("buffer")
+    page.save("brevo")
+    fake.posts[0]["sentAt"] = None
+    fake.emails[0] |= {"status": "archive", "sentDate": None}
+    states: list[tuple[Source, str]] = [("buffer", "sent"), ("brevo", "archive")]
+    for source, state in states:
+        seen = page.look(source)
+        ((part, why),) = seen.found.left_out
+        assert (why.reason, why.state, seen.stays(part)) == ("no_date", state, True)
+
+
+def test_the_words_of_a_service_are_shown_in_one_short_line(page: Page, fake: FakeServices) -> None:
+    out, _ = page.sends((1, "li"), (2, "li"))
+    fake.post_is_out(out, _day(3), **SEEN)
+    fake.posts[0]["channelService"] = "new\nnetwork"
+    fake.posts[1]["status"] = "lost " * 100
+    seen = page.look()
+    assert [row.channel for row in seen.found.rows] == ["new network"]
+    ((_, why),) = seen.found.left_out
+    assert why.state == "lost " * 60 + "..."
+
+
 def test_a_0_that_buffer_gives_for_a_missing_number_is_none(page: Page, fake: FakeServices) -> None:
     """ "When the network leaves a value out of its report, the metric is still in the array with
     a value of 0." So it takes another post of the same account to know."""

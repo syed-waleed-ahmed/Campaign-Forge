@@ -41,7 +41,9 @@ from .results_overlaps import Overlap, find_overlaps
 from .results_sources import Asked, Questions, Quota, SourcePreview
 
 #: For any other reason, a post or an email never had a number.
-_HAD_NUMBERS: frozenset[Reason] = frozenset({"gone", "hidden", "account_gone", "no_numbers"})
+_HAD_NUMBERS: frozenset[Reason] = frozenset(
+    {"no_date", "no_numbers", "gone", "hidden", "account_gone"}
+)
 #: What a total of the channels can have. Visits come from somewhere else.
 _REPORTED: tuple[Metric, ...] = tuple(m for m in METRICS if m in ChannelMetrics.model_fields)
 

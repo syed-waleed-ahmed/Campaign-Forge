@@ -33,6 +33,7 @@ _T = TypeVar("_T")
 
 Reason = Literal[
     "not_out",
+    "no_date",
     "reminder",
     "not_counted",
     "no_numbers",
@@ -65,6 +66,8 @@ class NoNumbers:
     """A post or an email that is left out, and why.
 
     * ``not_out``: it is a draft, or it waits. ``state`` is what the service calls that.
+    * ``no_date``: it went out, or it is in the archive of the service (``state``), which
+      does not say when it went out.
     * ``reminder``: Buffer reminded a person to publish it, and does not know if that was done.
     * ``not_counted``: it is out, and the service has not counted anything yet.
     * ``no_numbers``: it was counted, and nobody reports impressions or clicks above 0.
