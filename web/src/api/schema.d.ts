@@ -307,7 +307,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Session */
+        /**
+         * Get Session
+         * @description Who you are here, and what you may do.
+         */
         get: operations["get_session_api_v2_session_get"];
         put?: never;
         /**
@@ -316,6 +319,7 @@ export interface paths {
          *
          *     The answer sets an HttpOnly cookie that works for `/api/v2` only. Requests that
          *     change something also need the header `X-CF-Client` when they use the cookie.
+         *     A member of a workspace signs in at `POST /sign-in` instead.
          */
         post: operations["sign_in_api_v2_session_post"];
         /**
@@ -323,6 +327,168 @@ export interface paths {
          * @description End the session of the cookie. Other browsers stay signed in.
          */
         delete: operations["sign_out_api_v2_session_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sign In Options
+         * @description How somebody can sign in here. Needs no sign-in, like the other `/sign-in` paths.
+         */
+        get: operations["get_sign_in_options_api_v2_sign_in_get"];
+        put?: never;
+        /**
+         * Sign In With Password
+         * @description Open a browser session for a member of a workspace. Needs the header `X-CF-Client`.
+         *
+         *     403 `wrong_password` if the two do not belong together; it does not say if the address
+         *     exists. 429 after 10 attempts for one address in 15 minutes.
+         */
+        post: operations["sign_in_with_password_api_v2_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/sign-in/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Link
+         * @description Whom an invitation or a link for a new password is for. It does not use the link.
+         */
+        post: operations["read_link_api_v2_sign_in_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/sign-in/link/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Password
+         * @description Choose a password with a link, and sign in. The link works once.
+         *
+         *     Every other session of this person ends.
+         */
+        post: operations["choose_password_api_v2_sign_in_link_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/session/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Password
+         * @description Change your own password. Every session of yours ends, and this browser gets a new
+         *     one.
+         */
+        put: operations["change_password_api_v2_session_password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Members
+         * @description The members of your workspace, the first one first. For owners.
+         */
+        get: operations["list_members_api_v2_members_get"];
+        put?: never;
+        /**
+         * Invite
+         * @description Add a member. The answer has a link that works once and for three days. The app sends
+         *     no email: pass it on yourself.
+         */
+        post: operations["invite_api_v2_members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description Remove a member, who is signed out at once. The history keeps the name. 409 for the
+         *     last owner who can sign in.
+         */
+        delete: operations["remove_api_v2_members__member_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Role
+         * @description Give a member another role. It counts at once, also in pages that are open. 409 for
+         *     the last owner who can sign in.
+         */
+        patch: operations["change_role_api_v2_members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/v2/members/{member_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Link
+         * @description A new link for a member: the invitation has expired, or the password was forgotten.
+         *     The link before stops working. The password works until the link is used.
+         */
+        post: operations["make_link_api_v2_members__member_id__link_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1849,7 +2015,8 @@ export interface paths {
         };
         /**
          * List Sessions
-         * @description The browsers that are signed in with your key, or on this computer. Newest first.
+         * @description The browsers that are signed in as you: with your password, with your key, or on this
+         *     computer. Newest first.
          */
         get: operations["list_sessions_api_v2_sessions_get"];
         put?: never;
@@ -1989,6 +2156,8 @@ export interface components {
              * @enum {string}
              */
             by: "person" | "program";
+            /** Person */
+            person?: string | null;
             /** Item Id */
             item_id?: string | null;
             /** Version */
@@ -3229,6 +3398,11 @@ export interface components {
             review: components["schemas"]["ReviewStatus"] | null;
             /** Approved At */
             approved_at: string | null;
+            /**
+             * Approved By
+             * @description The name of the member, if it was one.
+             */
+            approved_by: string | null;
             version: components["schemas"]["VersionInfo"];
             /** Data */
             data: {
@@ -3428,6 +3602,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Sent By
+             * @description The member who sent it.
+             */
+            sent_by: string | null;
             /** Last Attempt At */
             last_attempt_at: string | null;
             /**
@@ -3914,6 +4093,20 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** InviteRequest */
+        InviteRequest: {
+            /**
+             * Name
+             * @description The history shows it.
+             */
+            name: string;
+            /**
+             * Email
+             * @description To sign in with. Nothing is sent there.
+             */
+            email: string;
+            role: components["schemas"]["Role"];
+        };
         /** JudgedRuleInfo */
         JudgedRuleInfo: {
             /**
@@ -4078,46 +4271,13 @@ export interface components {
              */
             cases: components["schemas"]["CaseInfo"][];
         };
-        /** LinkInfo */
-        LinkInfo: {
+        /** LinkRequest */
+        LinkRequest: {
             /**
-             * Tag
-             * @description `utm_content` of its link, such as `ads-2-v1`.
+             * Token
+             * @description What stands behind `#token=` in the link.
              */
-            tag: string;
-            /** Content Id */
-            content_id: string;
-            /**
-             * Title
-             * @description The text it is in.
-             */
-            title: string;
-            /** Version */
-            version: number;
-            /**
-             * Number
-             * @description Its place in the text, from 1.
-             */
-            number: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "ad" | "post" | "email";
-            /** Channel */
-            channel: string;
-            /**
-             * Format
-             * @description What it is in its channel, such as a reel.
-             */
-            format: string;
-            /**
-             * Label
-             * @description Its first words.
-             */
-            label: string;
-            /** Url */
-            url: string;
+            token: string;
         };
         /** LinksInfo */
         LinksInfo: {
@@ -4127,7 +4287,7 @@ export interface components {
              * Links
              * @description Empty as long as there is no landing page.
              */
-            links: components["schemas"]["LinkInfo"][];
+            links: components["schemas"]["campaign_forge__api__v2__publishing__LinkInfo"][];
         };
         /** LocationInfo */
         LocationInfo: {
@@ -4137,6 +4297,42 @@ export interface components {
             runs: string;
             /** Env File */
             env_file: string;
+        };
+        /** MemberInfo */
+        MemberInfo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Joined
+             * @description Has chosen a password, so can sign in.
+             */
+            joined: boolean;
+            /**
+             * Link Expires At
+             * @description Until when an unused link works.
+             */
+            link_expires_at: string | null;
+            /** You */
+            you: boolean;
+        };
+        /** MemberLinkInfo */
+        MemberLinkInfo: {
+            member: components["schemas"]["MemberInfo"];
+            /**
+             * Token
+             * @description Put it behind `/join#token=` at the address of this server, and give the link to this person only. It is not shown again.
+             */
+            token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /**
          * MetricsInfo
@@ -4382,6 +4578,26 @@ export interface components {
              */
             count: number;
         };
+        /** PasswordChange */
+        PasswordChange: {
+            /** Current */
+            current: string;
+            /** New */
+            new: string;
+        };
+        /** PasswordRequest */
+        PasswordRequest: {
+            /**
+             * Token
+             * @description What stands behind `#token=` in the link.
+             */
+            token: string;
+            /**
+             * Password
+             * @description The new one.
+             */
+            password: string;
+        };
         /**
          * PerformanceImport
          * @description One imported file. Its rows cannot be changed; the import can only be deleted.
@@ -4417,6 +4633,12 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * Permission
+         * @description What an endpoint can ask for.
+         * @enum {string}
+         */
+        Permission: "read" | "edit" | "approve" | "send" | "delete" | "members";
         /**
          * Persona
          * @description A typical person of the audience, and who wrote the lines about them.
@@ -4857,6 +5079,16 @@ export interface components {
          * @enum {string}
          */
         ReviewStatus: "draft" | "approved";
+        /**
+         * Role
+         * @description Each role can do what the one before it can.
+         * @enum {string}
+         */
+        Role: "viewer" | "editor" | "approver" | "owner";
+        /** RoleRequest */
+        RoleRequest: {
+            role: components["schemas"]["Role"];
+        };
         /** RulePlaceInfo */
         RulePlaceInfo: {
             /** Content Id */
@@ -5264,7 +5496,24 @@ export interface components {
              * User
              * @enum {string}
              */
-            user: "local" | "api_key";
+            user: "local" | "api_key" | "member";
+            /**
+             * Name
+             * @description Of a member.
+             */
+            name: string | null;
+            /** @description Of a member. */
+            role: components["schemas"]["Role"] | null;
+            /**
+             * Permissions
+             * @description What you may do. `approve`: also release a waiting step and set a campaign live. `delete`: a campaign for good. `members`: manage them.
+             */
+            permissions: components["schemas"]["Permission"][];
+            /**
+             * Has Members
+             * @description The workspace has members, so names can be seen.
+             */
+            has_members: boolean;
             /**
              * Expires At
              * @description Empty for a request with an API key.
@@ -5324,6 +5573,21 @@ export interface components {
             base: number | null;
             /** Share */
             share: number | null;
+        };
+        /** SignInOptions */
+        SignInOptions: {
+            /**
+             * Password
+             * @description Somebody can sign in here with a password.
+             */
+            password: boolean;
+        };
+        /** SignInRequest */
+        SignInRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /** SkippedInfo */
         SkippedInfo: {
@@ -5791,6 +6055,11 @@ export interface components {
             /** Question */
             question: string;
             /**
+             * Asked By
+             * @description The name of the member who asked, if it was one.
+             */
+            asked_by: string | null;
+            /**
              * About
              * @description The id of the content that was open.
              */
@@ -5869,6 +6138,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Saved By
+             * @description The name of the member who saved it. Empty if a run made it.
+             */
+            saved_by: string | null;
         };
         /**
          * VersionOrigin
@@ -6072,6 +6346,64 @@ export interface components {
              * @description The version you read. An older one gets 409.
              */
             version: number;
+        };
+        /** LinkInfo */
+        campaign_forge__api__v2__members__LinkInfo: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Joined
+             * @description True: the link is for a new password, not an invitation.
+             */
+            joined: boolean;
+            /** Min Password */
+            min_password: number;
+            /** Max Password */
+            max_password: number;
+        };
+        /** LinkInfo */
+        campaign_forge__api__v2__publishing__LinkInfo: {
+            /**
+             * Tag
+             * @description `utm_content` of its link, such as `ads-2-v1`.
+             */
+            tag: string;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Title
+             * @description The text it is in.
+             */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Number
+             * @description Its place in the text, from 1.
+             */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ad" | "post" | "email";
+            /** Channel */
+            channel: string;
+            /**
+             * Format
+             * @description What it is in its channel, such as a reel.
+             */
+            format: string;
+            /**
+             * Label
+             * @description Its first words.
+             */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** ApproveRequest */
         campaign_forge__api__v2__runs__ApproveRequest: {
@@ -7662,7 +7994,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7763,7 +8095,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7862,7 +8194,1045 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_sign_in_options_api_v2_sign_in_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in_with_password_api_v2_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_link_api_v2_sign_in_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["campaign_forge__api__v2__members__LinkInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    choose_password_api_v2_sign_in_link_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_password_api_v2_session_password_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_members_api_v2_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberInfo"][];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    invite_api_v2_members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberLinkInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_api_v2_members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_role_api_v2_members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    make_link_api_v2_members__member_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberLinkInfo"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7963,7 +9333,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8077,7 +9447,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8182,7 +9552,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8285,7 +9655,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8386,7 +9756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8493,7 +9863,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8601,7 +9971,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8708,7 +10078,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8811,7 +10181,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8914,7 +10284,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9019,7 +10389,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9126,7 +10496,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9230,7 +10600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9338,7 +10708,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9446,7 +10816,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9555,7 +10925,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9662,7 +11032,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9763,7 +11133,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9866,7 +11236,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9973,7 +11343,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10081,7 +11451,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10188,7 +11558,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10296,7 +11666,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10404,7 +11774,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10512,7 +11882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10617,7 +11987,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10725,7 +12095,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10831,7 +12201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10934,7 +12304,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11041,7 +12411,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11148,7 +12518,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11249,7 +12619,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11352,7 +12722,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11459,7 +12829,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11563,7 +12933,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11671,7 +13041,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11779,7 +13149,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11888,7 +13258,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11991,7 +13361,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12094,7 +13464,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12195,7 +13565,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12302,7 +13672,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12405,7 +13775,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12508,7 +13878,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12616,7 +13986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12718,7 +14088,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12821,7 +14191,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12922,7 +14292,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13029,7 +14399,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13132,7 +14502,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13235,7 +14605,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13338,7 +14708,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13439,7 +14809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13544,7 +14914,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13647,7 +15017,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13754,7 +15124,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13855,7 +15225,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13958,7 +15328,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14059,7 +15429,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14164,7 +15534,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14267,7 +15637,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14374,7 +15744,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14475,7 +15845,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14580,7 +15950,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14683,7 +16053,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14786,7 +16156,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14889,7 +16259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14992,7 +16362,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15102,7 +16472,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15214,7 +16584,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15318,7 +16688,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15426,7 +16796,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15530,7 +16900,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15640,7 +17010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15743,7 +17113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15850,7 +17220,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15953,7 +17323,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16057,7 +17427,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16164,7 +17534,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16267,7 +17637,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16371,7 +17741,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16479,7 +17849,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16587,7 +17957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16690,7 +18060,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16793,7 +18163,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16896,7 +18266,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16999,7 +18369,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17100,7 +18470,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17201,7 +18571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17300,7 +18670,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17401,7 +18771,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17509,7 +18879,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17615,7 +18985,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17718,7 +19088,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A change with the session cookie needs the X-CF-Client header */
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
             403: {
                 headers: {
                     [name: string]: unknown;
