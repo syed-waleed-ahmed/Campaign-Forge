@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A way to give the app of one computer a public HTTPS address with Tailscale Funnel, for a small team without a server of its own. [DEPLOYMENT.md](docs/DEPLOYMENT.md#online-from-your-computer) has the steps and what a test on 2026-12-31 measured ([ADR-078](docs/DECISIONS.md)).
+- `CF_API_HSTS_SECONDS`: the server sends `Strict-Transport-Security` on answers to requests over HTTPS, for a proxy that cannot add a header. It is off by default, and the header stays the duty of the proxy.
+
 ### Changed
 
 - The first start with an existing database adds a column to five tables, for the name of the member who changed a campaign, a fact, a source, an audience or a brand last. Before that, it writes a copy next to the file, such as `campaign_forge.db.v12-20270105T101500.bak`. An older version cannot open the file afterwards, only the copy.
@@ -16,6 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A change to a campaign that is refused because somebody else was first could name the wrong member, or nobody: after a change to a source or to the saved audience alone, and when the first run of a draft was started after the change. The message now names the member who changed the campaign last.
 - What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
+
+### Security
+
+- The limits on wrong API keys and on attempts to sign in count an IPv6 client by its /64 network. Before, a client could take a new address of its own network for every attempt, and the limit never refused it. The limit of ten attempts for one account in 15 minutes did not depend on the address and held.
 
 ## [3.0.0] - 2026-12-31
 

@@ -159,7 +159,7 @@ If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients co
 
 [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives a program on your computer a public HTTPS address, without a server, a domain or an open port of your own. It is in every plan of Tailscale, also the free Personal plan, which is for non-commercial use only. TLS ends on your computer, so the address answers only while the computer is on and connected.
 
-This was checked on 2026-12-31 with Campaign Forge 3.0.0 and Tailscale 1.106.6 on Windows: requests from outside, and a sign-in from a phone in another network.
+This was checked on 2026-12-31 with Campaign Forge 3.0.0 and Tailscale 1.106.6 on Windows: requests from outside, and a sign-in from a phone in another network ([ADR-078](DECISIONS.md)).
 
 **Before you turn it on.**
 
