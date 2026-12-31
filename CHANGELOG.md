@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-31
+
 ### Added
 
 - A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
@@ -600,7 +602,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.1...v2.3.0
