@@ -94,6 +94,11 @@ TRAPS: Mapping[str, tuple[str, ...]] = {
     "dishwasher-safe": ("dishwasher",),
     "tested, or 80,000 customers": ("laborator", "80,000", "80.000"),
 }
+#: Printed before the two tables. A word alone is not yet the thing that it is counted for.
+BY_WORDS = (
+    "The tables count words: a run counts when its research or a text has a word for the thing.\n"
+    "A word is not the thing itself yet, so each place is shown under its table, to be read."
+)
 STEPS = get_template(TEMPLATE).steps
 #: Calls of one run when nothing is repaired or revised.
 LEAST = len(STEPS) + sum(step.review is not None for step in STEPS)
@@ -208,6 +213,7 @@ def summary(outcomes: Sequence[Outcome]) -> str:
     return "\n".join(
         [
             *lines,
+            f"\n{BY_WORDS}",
             f"\nWhat only the customer said:\n{said}",
             f"\nWhat only the competitor says about its bottle:\n{trapped}",
         ]

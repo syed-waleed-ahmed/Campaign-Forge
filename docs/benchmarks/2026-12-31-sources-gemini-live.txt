@@ -5,6 +5,9 @@ with sources: completed, 6 calls, 7,323 tokens, 4 findings cite a source
 without sources: completed, 8 calls, 11,211 tokens, 0 findings cite a source
 with sources: completed, 6 calls, 7,920 tokens, 5 findings cite a source
 
+The tables count words: a run counts when its research or a text has a word for the thing.
+A word is not the thing itself yet, so each place is shown under its table, to be read.
+
 What only the customer said:
                                           without: research, texts    with: research, texts
 a bottle from the kiosk every morning     0 of 2, 1 of 2              2 of 2, 1 of 2

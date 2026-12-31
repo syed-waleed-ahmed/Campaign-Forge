@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -122,3 +123,12 @@ def test_the_table_tells_the_research_from_the_texts(script: ModuleType) -> None
     assert "a bottle from the kiosk every morning 0 of 1, 0 of 1 2 of 2, 1 of 2" in lines
     assert "leak-proof 0 of 1, 0 of 1 0 of 2, 1 of 2" in lines
     assert 'with, run 1, email: "...Skip the kiosk. It is leak-proof...."' in lines
+    # A word is counted, which is not yet what the customer said: the reader is told first.
+    assert printed.index(script.BY_WORDS) < printed.index("What only the customer said")
+
+
+def test_the_saved_comparison_says_how_its_tables_count(script: ModuleType) -> None:
+    """``docs/BENCHMARKS.md`` links this file, and its counts are words, not what was read."""
+    saved = Path(__file__).parents[1] / "docs/benchmarks/2026-12-31-sources-gemini-live.txt"
+    text = saved.read_text(encoding="utf-8")
+    assert text.index(script.BY_WORDS) < text.index("What only the customer said")
