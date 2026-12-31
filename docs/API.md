@@ -92,7 +92,7 @@ A campaign keeps its brief, its runs and every version of its texts. These endpo
 | `GET /campaigns/{id}/run` | The last run alone: its status, its steps, and the names of the texts that are finished | 200 |
 | `GET /campaigns/{id}/strategy` | Audience, market, competitors and positioning from the newest run that has them, each claim with its basis and sources, and the marketing plan | 200 |
 | `GET /campaigns/{id}/export?format=md` | The brief and the newest version of every text, as a `md`, `html` or `json` file | 200 |
-| `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. | 200 |
+| `GET /campaigns/{id}/content/{item}` | A text as `data` and as HTML, with its limits. `?version=N` for an older one. `critic` says whether the score of the critic of its run reached the limit, and where the review is. It is empty for a version that no critic read, such as one that a person wrote. | 200 |
 | `GET /campaigns/{id}/content/{item}/versions` | Every version, newest first | 200 |
 | `POST /campaigns/{id}/content/{item}/versions` | Save an edit as a new version. Needs `base_version` and the whole `data`. | 201 |
 | `POST /campaigns/{id}/content/{item}/check` | What to check in a `data` that is not saved, and why it would be refused. Stores nothing and calls no model. | 200 |
@@ -259,6 +259,7 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 | `POST /runs/{id}/steps/{step}/reject` | Reject a waiting step, which cancels the run | 200 |
 | `POST /runs/{id}/pause` | Stop after the steps that are running. The run can be resumed. | 202 |
 | `POST /runs/{id}/resume`, `/cancel` | Continue a run, or end it for good | 202, 200 |
+| `DELETE /runs/{id}` | Delete the record of a run for good, with its results and its numbers. Only for a run that belongs to no campaign, and not while it executes (409): `can_delete` says whether it can. The record of a campaign's run goes when the campaign is deleted. | 204 |
 
 - **`interrupted`** means that the record says "running", but no server executes the run. Usually the process that did has stopped. The command line does not say that it works on a run: if it still does, do not resume it here, because both would write the same record.
 - **`elsewhere`** means that another server on the same data executes the run. Only that one can pause or cancel it ([ADR-052](DECISIONS.md)).
@@ -318,7 +319,7 @@ Several people can work on the campaigns of one key or of one computer, each wit
   | `edit` | Every other `POST`, `PUT`, `PATCH` and `DELETE` | `editor` |
   | `approve` | `POST` and `DELETE .../approval`, `POST .../status`, and the decision about a step that waits, also in `/api/v1` | `approver` |
   | `send` | `POST .../deliveries`, `.../repeat`, `.../parts/{n}/buffer` and `.../parts/{n}/brevo` | `approver` |
-  | `delete` | `DELETE /campaigns/{id}` | `owner` |
+  | `delete` | `DELETE /campaigns/{id}` and `DELETE /runs/{id}` | `owner` |
   | `members` | `/members` | `owner` |
 
 - **An API key** has all of them except `members`.

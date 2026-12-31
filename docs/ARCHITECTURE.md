@@ -322,7 +322,7 @@ The database is in SQLite's write-ahead mode. The stores of the campaigns share 
 Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`services/webhooks.py`), and one to [Buffer and Brevo](CONNECTORS.md) (`services/connectors.py`). A thread runs only if its destination is set up. They take the deliveries from the database (`services/deliveries.py`), so a request never waits for a receiver, and a restart loses none ([ADR-064](DECISIONS.md)). Buffer and Brevo cannot recognise a repeat. A request to them is noted before it leaves, and is not repeated if nobody knows what became of it ([ADR-070](DECISIONS.md)).
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
-- `memory forget --yes --runs` deletes everything of the local user. A user with an API key deletes campaigns, brands and audiences one by one.
+- `memory forget --yes --runs` deletes everything of the local user. A user with an API key deletes campaigns, brands and audiences one by one, and the record of a run that no campaign has.
 - The public preview stores no visitor data on a server, because it has none: what a visitor changes stays in the memory of the browser tab (ADR-008, ADR-068).
 - A run is saved when a step, an event or its usage changed, not while it waits for a model.
 - A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.

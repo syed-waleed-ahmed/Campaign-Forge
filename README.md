@@ -392,6 +392,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_AGENT_OVERRIDES` | `{}` | Per-agent provider, model, temperature or `max_tokens` (JSON) |
 | `CF_TEMPERATURE` | `0.5` | For agents without a temperature of their own |
 | `CF_REQUEST_TIMEOUT`, `CF_MAX_RETRIES` | `60`, `4` | Seconds for one model request, and how often it is tried again after an error that may pass |
+| `CF_PROVIDER_REQUESTS_PER_MINUTE` | `{}` | Requests a minute to one model of a provider (JSON), e.g. `{"gemini": 150}` on a paid tier. A request over it waits for its turn. Unset: what the free tier takes, which is known for Gemini. `0`: no limit |
 | `CF_STRICT_SCHEMA` | `true` | Groq and Gemini enforce the shape of an answer while the model writes it |
 | `CF_RESEARCH_TOOLS` | `wikipedia` | Research tools: `wikipedia`, `tavily` (needs `TAVILY_API_KEY`), or empty |
 | `CF_RUNS_DIR`, `CF_RUN_STORE` | `outputs/runs`, `json` | Where runs are checkpointed (`json` files or `sqlite`) |
@@ -422,12 +423,12 @@ Then, in the browser:
 
 1. **Create a campaign.** Fill in the brief, which saves itself, and choose a brand or a saved audience. Below the brief you can add sources: paste an interview, notes or a page, or choose a `.txt` or `.md` file. The research cites them, and the page says how much of a long one is read.
 2. **Approve the plan.** It lists the steps and the model calls. Nothing is generated before you approve it.
-3. **Work on the texts.** Edit them, ask for a change of one, or pick from several options, and compare the versions. A note marks each price, date or word such as "leak-proof" that nobody gave.
+3. **Work on the texts.** Edit them, ask for a change of one, or pick from several options, and compare the versions. A note marks each price, date or word such as "leak-proof" that nobody gave. A text that the critic had doubts about says so where you approve it.
 4. **Change a fact in one place.** A new price in the fact sheet lists every text with the old one, and one click corrects them and the brief.
 5. **Read the launch check.** It lists what is still open before the campaign goes live.
 6. **Hand it over.** Download the texts for your ad, mail and calendar tools, or send the approved ones to Buffer, Brevo or a webhook. Later, import the results or get them from the services, and compare them with your targets.
 
-The **assistant** answers questions about the campaign on the way, and proposes changes that you apply. **Strategy** shows what the research found and on what basis, **Calendar** the day of each post and email, and **History** what was changed, approved and generated. At the side, **Runs** lists every run, also those of the command line and the API: what each step did, took and used, and the results that wait for your approval. **Settings** shows the provider, the models, the limits and who is signed in. At the foot of the navigation you choose light or dark.
+The **assistant** answers questions about the campaign on the way, and proposes changes that you apply. **Strategy** shows what the research found and on what basis, **Calendar** the day of each post and email, and **History** what was changed, approved and generated. At the side, **Runs** lists every run, also those of the command line and the API: what each step did, took and used, and the results that wait for your approval. An owner can delete the record of a run that no campaign has. **Settings** shows the provider, the models, the limits and who is signed in. At the foot of the navigation you choose light or dark.
 
 More in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#your-machine).
 

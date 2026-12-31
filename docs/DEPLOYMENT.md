@@ -70,7 +70,7 @@ Several people can work on the same campaigns, each with a password and a role (
 | Viewer | read everything and download it |
 | Editor | also write, generate, import and ask the assistant |
 | Approver | also approve texts, change the status of a campaign, and send texts to the webhook, Buffer and Brevo |
-| Owner | also delete campaigns for good, and manage the members |
+| Owner | also delete campaigns and records of runs for good, and manage the members |
 
 1. **Run the server** where everybody can reach it: `python -m campaign_forge.api`, or [Docker](#docker), behind a [proxy with a certificate](#behind-a-proxy). Without a server and a domain of your own, [Tailscale Funnel](#online-from-your-computer) gives your computer a public address. `campaign-forge serve` is for one person on one computer. The members need no API key. `CF_API_KEYS` is for programs, and Compose asks for one in any case: choose a long one.
 2. **Make the first owner** on that computer, with the address that people will open:
