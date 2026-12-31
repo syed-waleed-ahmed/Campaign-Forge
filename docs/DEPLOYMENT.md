@@ -164,7 +164,7 @@ This was checked on 2026-12-31 with Campaign Forge 3.0.0 and Tailscale 1.106.6 o
 **Before you turn it on.**
 
 - **The name becomes public, and stays so.** Funnel needs an HTTPS certificate, and every certificate is written to a public log with the name of the device in it. Give the device a name that says nothing private first.
-- **Strangers come at once.** In the test, about 225 requests from scanners arrived in the first minutes after the certificate, for files such as `/.env` and `/.git/config`. The server answered them with 404.
+- **Strangers come at once.** In the test, about 225 requests from scanners arrived in the first minutes after the certificate, for files such as `/.env` and `/.git/config`. Campaign Forge answers such addresses with 404.
 - **The passwords of the members are the only door.** Whoever signs in sees every campaign of the team, and their model calls use the provider keys of this computer. Leave `CF_API_KEYS` unset unless a program needs a key, and then choose a long random one.
 
 1. **Install Tailscale**, sign in, and name the device:
@@ -200,7 +200,7 @@ What Funnel does of the [three duties of a proxy](#behind-a-proxy), as measured:
 | Insist on HTTPS | It answers plain HTTP with a redirect, and accepts TLS 1.2 and 1.3 only. It sends no `Strict-Transport-Security` and cannot add a header, which is what `CF_API_HSTS_SECONDS` is for. |
 
 - **`CF_API_HSTS_SECONDS` binds the name.** A browser that has seen the header uses only HTTPS for this name, for as many seconds as you set. That holds for another program under the same name too, such as one that you serve inside the tailnet over plain HTTP. Leave the setting out if you have one.
-- **The limits count the real client.** Of 22 attempts to sign in from one address, each with another made-up `X-Forwarded-For`, the last two got 429. With the header, the cookie of a member is `Secure`.
+- **The limits count the real client.** Of 22 attempts to sign in from one address, each with another made-up `X-Forwarded-For`, the last two got 429. Because Funnel says that the request came over HTTPS, the cookie of a member is `Secure`.
 - **A client still chooses `Host` and `X-Real-IP`**: Funnel passes them on. Campaign Forge reads neither. The link for a member has the address of `--address`, or the address in the browser of the owner who invites.
 - **What Funnel limits.** It listens on the ports 443, 8443 and 10000 only. Its traffic has a bandwidth limit, for which Tailscale gives no number. It is in beta. One request took 0.5 to 1.1 seconds in the test, so the app feels slower than on a server.
 - **Keep Tailscale up to date.** It is the program that faces the internet here.
