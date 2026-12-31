@@ -65,13 +65,13 @@ Buffer and Brevo cannot recognise a repeat. The same request twice makes two pos
 | What happens | What the server does |
 | --- | --- |
 | No connection was made, or the service says that there were too many requests | It tries again after 15 seconds, 2 minutes, 10 minutes, 1 hour and 5 hours, or later if the service asks for that. What waited for a day has failed. |
-| The service refuses the request | It has failed. The entry has the words of the service. |
+| The service refuses the request | It has failed. The entry has the words of the service, with `[address]` in the place of an IP address. |
 | The request left, and then no answer came, or an error of the service (HTTP 5xx), or the server stopped | **Unknown.** Nothing is sent again. Look in Buffer or Brevo first, and send it again only if it is not there. |
 | The approval was taken back, or the brief or the brand has changed, before the request left | Nothing is sent, and it has failed |
 | The link is another one than when you chose to send, because the landing page or the name of the campaign changed | Nothing is sent, and it has failed. Open the post or the email again: the dialog shows it as it is now. |
 | Buffer answers that a post that was to be a draft is scheduled or sent | **Unknown**, with those words. Look in Buffer at once. With a real account this has not happened. |
 
-- **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
+- **Nothing goes twice by accident.** A double click or a second tab gets an answer that says what is there already, and in a team who sent it. To make a second one on purpose, open the post or the email again: the dialog says what is there and asks for a second one.
 - The app knows what is there from its list of deliveries, which holds 1,000 for each API key or team. When the list is full, failed tries go first, then entries that a newer one for the same post or email replaced, and only then the oldest of the others. For what has gone, the app does not warn any more, and it cannot ask for its numbers.
 - A newer version of a text is a new post. The app does not change or remove the older one in Buffer.
 - After you [restore a backup](DEPLOYMENT.md#back-up-and-restore), posts and emails that were waiting in it are "Unknown", because the old server may have sent them.
@@ -89,8 +89,8 @@ The app asks for the channels and the senders when you open the dialog, and keep
 
 ## Several people on one server
 
-A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. The page Results asks only for the posts and emails of the campaign that is open, so nobody gets the numbers of somebody else there. If more than one API key or team uses the server, an IP address in the words of a service is left out, because it can be the one of the server. A team and the key of the same campaigns count as one.
+A key belongs to the server. Everyone with an API key of this server can make drafts and scheduled posts in the same accounts, so set the keys only if all of them may. The page Results asks only for the posts and emails of the campaign that is open, so nobody gets the numbers of somebody else there. If more than one API key or team uses the server, an IP address in the words of a service is left out, because it can be the one of the server. A team and the key of the same campaigns count as one. What the list of deliveries and the history keep of these words has `[address]` in the place of every IP address, also for somebody who has the server alone: the server can be shared by the time somebody reads them.
 
-In a [team](DEPLOYMENT.md#a-team), an approver or an owner can send. Everybody else sees where a post or an email is. The page **Deliveries**, the history and the dialog say who sent it; Buffer and Brevo do not get the name.
+In a [team](DEPLOYMENT.md#a-team), an approver or an owner can send. Everybody else sees where a post or an email is. The page **Deliveries**, the history and the dialog say who sent it, and so does the answer to a colleague who sends the same one again; Buffer and Brevo do not get the name.
 
 The keys are handled like every other key: from the environment only, never in a log, an answer or an export. Why it was built like this: [ADR-070](DECISIONS.md).

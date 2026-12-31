@@ -22,6 +22,8 @@ from campaign_forge.domain import Role, Scope
 from campaign_forge.exceptions import CapacityError, ToolError, TooManyQuestionsError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.brand_draft import MAX_READING
+from campaign_forge.services.connectors import Clients
+from campaign_forge.services.members import Tenants
 from campaign_forge.services.results_sources import Questions, Quota
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
@@ -147,6 +149,43 @@ def test_every_delivery_says_who_sent_it(
     ]
     made = json.dumps([fake.posts, fake.emails])
     assert "Ada" not in made and "Bea" not in made  # the names stay here
+
+
+@pytest.mark.parametrize(("service", "what"), [("buffer", "Post"), ("brevo", "Email")])
+def test_who_sends_it_a_second_time_hears_who_sent_the_first(
+    platform: Platform, client: TestClient, fake: FakeServices, service: str, what: str
+) -> None:
+    """The name is in the row of the delivery, which only its own workspace reads."""
+    ours, theirs = Texts(platform, client), Texts(platform, client, scope_for(BETA))
+    ada, bea = (as_member(join(platform, *who)[1]) for who in (("Ada",), ("Bea", Role.APPROVER)))
+    eve = as_member(join(platform, "Eve", scope=scope_for(BETA))[1])
+    here, key = as_member(platform.sessions.open(HERE)[0]), {"X-API-Key": BETA}
+    end = "Nothing was sent a second time."
+
+    def refused(texts: Texts, headers: dict[str, str], part: int = 1) -> str:
+        message: str = _error(texts.send(service, headers, part), 409, "conflict")["message"]
+        return message
+
+    assert ours.send(service, ada).status_code == 202
+    on_its_way = f"{what} 1 of version 1 is on its way there. Ada sent it. {end}"
+    assert refused(ours, bea) == on_its_way
+    assert platform.connectors.send_next()
+    there = f"{what} 1 of version 1 is there already. Ada sent it. {end}"
+    assert [refused(ours, who) for who in (bea, ada, here)] == [there] * 3
+    fake.trouble.append(Trouble(cut=True))
+    ours.send(service, bea, part=2)
+    assert platform.connectors.send_next()
+    in_doubt = f"{what} 2 of version 1 may be there already. Bea sent it. {end}"
+    assert refused(ours, ada, part=2) == in_doubt
+    # Who has the computer, and a program with a key, are no members: there is no name.
+    assert ours.send(service, here, part=3).status_code == 202
+    assert refused(ours, ada, part=3) == f"{what} 3 of version 1 is on its way there. {end}"
+    assert theirs.send(service, key).status_code == 202
+    assert refused(theirs, eve) == f"{what} 1 of version 1 is on its way there. {end}"
+    # Somebody of another workspace does not get as far as the delivery.
+    for stranger in (eve, key):
+        answer = ours.send(service, stranger)
+        assert answer.status_code == 404 and "Ada" not in answer.text
 
 
 def test_who_only_writes_or_reads_sends_nothing(
@@ -326,6 +365,57 @@ def test_one_rule_says_who_has_a_server_alone(
         "brevo": alone,
     }
     platform.close()
+
+
+@pytest.fixture
+def lone_server(tmp_path: Path, fake: FakeServices) -> Iterator[Platform]:
+    """A server without a key. Its services ask the rule above who has it alone, as they do with
+    real keys."""
+    here: list[Platform] = []
+
+    def alone() -> bool:
+        (platform,) = here  # it has no key, so its teams are all who can have it
+        return Tenants((), platform.members).alone()
+
+    clients = Clients(fake.buffer(shows_addresses=alone), fake.brevo(shows_addresses=alone))
+    here.append(quick(Platform(_settings(tmp_path, api_keys=""), clients=clients)))
+    yield here[0]
+    here[0].close()
+
+
+@pytest.mark.parametrize(("service", "other"), [("buffer", "brevo"), ("brevo", "buffer")])
+def test_what_is_stored_of_the_words_of_a_service_has_no_address_for_later(
+    lone_server: Platform, fake: FakeServices, service: str, other: str
+) -> None:
+    """A team that has the server alone reads its address in an answer of a service. What the
+    sender in the background hears is stored and read later, when another team may be here."""
+    platform = lone_server
+    client = TestClient(create_app(platform.settings, platform=platform, links=LoginLinks()))
+    texts, ada = Texts(platform, client), as_member(join(platform, "Ada")[1])
+    refusal = Trouble(403, {"message": "192.0.2.17 is new here."})
+
+    def asked(headers: dict[str, str]) -> str:
+        """The words for somebody who asks now. An answer that failed is not kept."""
+        fake.asked_trouble.append(refusal)
+        answer = client.get(texts.address(other), params={"version": 1}, headers=headers)
+        message: str = _error(answer, 502, "service_error")["message"]
+        return message
+
+    assert asked(ada).endswith("says: 192.0.2.17 is new here.")
+    assert texts.send(service, ada).status_code == 202
+    fake.trouble.append(refusal)
+    assert platform.connectors.send_next()
+
+    join(platform, "Eve", scope=scope_for(BETA))  # another team begins on this server
+    bea = as_member(join(platform, "Bea", Role.VIEWER)[1])
+    assert asked(bea).endswith("says: [address] is new here.")
+    (failed,) = client.get("/api/v2/deliveries", headers=bea).json()["items"]
+    assert failed["status"] == "failed"
+    assert failed["error"].endswith("says: [address] is new here.")
+    offer = client.get(texts.address(service), params={"version": 1}, headers=bea).json()
+    stand = client.get(f"{texts.url}/deliveries", headers=bea).json()
+    read = json.dumps([failed, offer, stand, texts.entries(bea)])
+    assert "192.0.2.17" not in read and read.count("says: [address] is new here.") == 4
 
 
 def test_what_was_asked_before_the_others_came_counts_too() -> None:

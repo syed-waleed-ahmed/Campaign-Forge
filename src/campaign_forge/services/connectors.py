@@ -106,7 +106,8 @@ class Clients:
         """An empty key is none: its service is not connected, which is no problem.
 
         The words of a service can have the address of this server in them. Only somebody who
-        has the server to themselves (``alone``) sees it.
+        has the server to themselves (``alone``) sees it, and only in an answer: what is stored
+        of these words never has it.
         """
         buffer = brevo = None
         problems = []
@@ -407,6 +408,9 @@ class ConnectorService:
         return bool(self._destinations) and self._queue.send_next()
 
     def _attempt(self, scope: Scope, delivery: Delivery, now: datetime, depart: Depart) -> Attempt:
+        """One try to send. What a service says to it is stored with the delivery and in the
+        history, and who reads that later may share the server by then. So the sender asks with
+        clients that show no IP address, whoever uses the server at this moment."""
         try:
             if delivery.destination is Destination.BUFFER:
                 return self._make_post(scope, delivery, depart)
@@ -433,11 +437,12 @@ class ConnectorService:
 
     def _make_post(self, scope: Scope, delivery: Delivery, depart: Depart) -> Attempt:
         assert self._buffer is not None  # its destination is connected
+        buffer = self._buffer.hiding_addresses()  # see _attempt
         found = self._text_now(scope, delivery)
         if isinstance(found, Attempt):
             return found  # Buffer is not even asked
         try:
-            channel = self._channel(delivery.target)
+            channel = self._channel(delivery.target, buffer)
         except InDoubtError as exc:  # a question makes nothing, so it may be asked again
             return _failed(DeliveryStatus.WAITING, exc)
         if channel is None:
@@ -458,7 +463,7 @@ class ConnectorService:
         if delivery.digest != _digest(words):
             return Attempt(DeliveryStatus.FAILED, _CHANGED)
         depart()
-        made = self._buffer.create_post(NewPost(channel, words, delivery.due_at))
+        made = buffer.create_post(NewPost(channel, words, delivery.due_at))
         if delivery.due_at is None and made.status in _GOES_OUT:
             # It was to be a draft. Whatever Buffer made of it, a person has to see it now.
             return Attempt(
@@ -478,6 +483,7 @@ class ConnectorService:
 
     def _make_email(self, scope: Scope, delivery: Delivery, depart: Depart) -> Attempt:
         assert self._brevo is not None  # its destination is connected
+        brevo = self._brevo.hiding_addresses()  # see _attempt
         found = self._text_now(scope, delivery)
         if isinstance(found, Attempt):
             return found
@@ -486,7 +492,7 @@ class ConnectorService:
         if delivery.digest != _email_digest(email):
             return Attempt(DeliveryStatus.FAILED, _CHANGED)
         depart()
-        made = self._brevo.create_draft(email)
+        made = brevo.create_draft(email)
         return Attempt(DeliveryStatus.DELIVERED, http_status=201, remote_id=str(made))
 
     # ------------------------------------------------------------------ #
@@ -534,16 +540,21 @@ class ConnectorService:
         self._queue.wake()
         return delivery
 
-    def _ask(self, kept: _Kept[_T]) -> tuple[_T, ...]:
+    def _ask(
+        self, kept: _Kept[_T], ask: Callable[[], tuple[_T, ...]] | None = None
+    ) -> tuple[_T, ...]:
         try:
-            return kept.get()
+            return kept.get(ask)
         except ServiceError as exc:
             logger.warning("%s", exc.message)
             raise
 
-    def _channel(self, channel_id: str) -> BufferChannel | None:
+    def _channel(self, channel_id: str, asking: BufferClient | None = None) -> BufferChannel | None:
+        """``asking``: who asks Buffer if its last answer is too old, in the place of the client
+        that answers a person."""
         assert self._channels is not None  # its destination is connected
-        return next((c for c in self._ask(self._channels) if c.id == channel_id), None)
+        channels = self._ask(self._channels, asking.channels if asking else None)
+        return next((c for c in channels if c.id == channel_id), None)
 
     def _choice(
         self, text: ApprovedText, entry: Entry, channel: BufferChannel, past: list[Delivery]

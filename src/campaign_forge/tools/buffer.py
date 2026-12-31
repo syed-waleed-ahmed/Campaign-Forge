@@ -164,6 +164,10 @@ class BufferClient:
         self._service = service.with_key(key)
         self._headers = {"Authorization": f"Bearer {self._service.key}"}
 
+    def hiding_addresses(self) -> BufferClient:
+        """This client for answers that are stored: see :meth:`Service.hiding_addresses`."""
+        return BufferClient(self._service.key, self._service.hiding_addresses())
+
     def channels(self, before: Callable[[], None] = lambda: None) -> tuple[BufferChannel, ...]:
         """Every channel of every organization that the key may use. That takes a request for
         the organizations and one for each of them; ``before`` is called before every one.

@@ -1,7 +1,7 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, isConflict } from "../../api/client";
+import { ApiError, conflictWords, isConflict } from "../../api/client";
 import { LeaveGuard } from "../LeaveGuard";
 import { Confirm, Loading, Notice, PageTitle, Problem, focusProblem } from "../ui";
 import { capital } from "../../lib/text";
@@ -111,6 +111,8 @@ export function ProfileEditor<
   const [checked, setChecked] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [newer, setNewer] = useState<Saved | null>(null);
+  // What the server said about the newer one.
+  const [refusal, setRefusal] = useState<string>();
   const [done, setDone] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const element = useRef<HTMLFormElement>(null);
@@ -146,7 +148,10 @@ export function ProfileEditor<
       if (!base || !isConflict(error)) return;
       // Either someone changed it, or another one has the name.
       const current = await type.one(base.id).catch(() => null);
-      if (current && type.version(current) !== type.version(base)) setNewer(current);
+      if (current && type.version(current) !== type.version(base)) {
+        setNewer(current);
+        setRefusal(conflictWords(error));
+      }
     },
   });
   const remove = useMutation({
@@ -210,7 +215,7 @@ export function ProfileEditor<
               </>
             }
           >
-            Your changes are on this page only.
+            {refusal} Your changes are on this page only.
           </Notice>
         ) : (
           save.error && <Problem title={`The ${word} was not saved`} error={save.error} />

@@ -603,7 +603,8 @@ def _fact(view: CampaignView, change: FactProposal) -> Fact:
     if fact is None:
         raise ConflictError("This fact is not on the fact sheet any more.")
     if fact.revision != change.revision:
-        raise ConflictError(f"{fact.label} was changed since. It is {fact.value!r} now.")
+        by = f" by {fact.changed_by}" if fact.changed_by else ""
+        raise ConflictError(f"{fact.label} was changed{by} since. It is {fact.value!r} now.")
     return fact
 
 

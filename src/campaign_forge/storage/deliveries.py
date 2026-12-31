@@ -108,7 +108,8 @@ class DeliveryStore:
         second one. It has to be the last one, so two clicks cannot both be the second.
 
         Raises:
-            ConflictError: if it is there, or on its way, or may be there.
+            ConflictError: if it is there, or on its way, or may be there. The message names
+                the member who sent it, if a member did.
             NotFoundError: if the text was deleted meanwhile.
         """
         with self._database.write() as conn:
@@ -422,14 +423,19 @@ def _there(
 
 
 def _already(delivery: Delivery) -> str:
+    """Why a second one is refused, with the member who sent the first one, to ask about it.
+
+    The row is of the workspace that asks, so the name does not leave it.
+    """
     state = {
         DeliveryStatus.WAITING: "is on its way there",
         DeliveryStatus.UNKNOWN: "may be there already",
     }.get(delivery.status, "is there already")
     what = "Post" if delivery.destination is Destination.BUFFER else "Email"
+    by = f"{delivery.sent_by} sent it. " if delivery.sent_by else ""
     return (
         f"{what} {delivery.part} of version {delivery.version} {state}. "
-        "Nothing was sent a second time."
+        f"{by}Nothing was sent a second time."
     )
 
 

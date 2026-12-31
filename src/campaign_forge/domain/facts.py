@@ -56,3 +56,6 @@ class Fact(BaseModel):
     revision: int = Field(default=1, ge=1)
     created_at: datetime
     updated_at: datetime
+    #: The name of the member who made the last change. Empty for the user of the computer and
+    #: for an API key.
+    changed_by: str | None = None
