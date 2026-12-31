@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
-import { ApiError, isConflict, isGone } from "../api/client";
+import { ApiError, conflictWords, isConflict, isGone } from "../api/client";
 import {
   type Fact,
   type FactKind,
@@ -174,7 +174,8 @@ export function FactForm({
             </>
           }
         >
-          {current && `It is now ${current.label}: ${current.value}.`}
+          {conflictWords(save.error) ??
+            (current && `It is now ${current.label}: ${current.value}.`)}
         </Notice>
       )}
       {save.error && !outrun && !labelProblem && !valueProblem && (

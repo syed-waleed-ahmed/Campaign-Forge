@@ -32,10 +32,10 @@ const AUDIENCE: Audience = {
 };
 const NEWER: Audience = { ...AUDIENCE, revision: 2, brief_text: "People who take the bus." };
 const USE = { id: "aud-1", revision: 1 };
-const CONFLICT: [number, unknown] = [
-  409,
-  { error: { type: "conflict", message: "Your change was not saved." } },
-];
+const BY_ADA =
+  "The audience was changed by Ada Kern after you opened it (revision 2, yours is 1). " +
+  "Your change was not saved.";
+const CONFLICT: [number, unknown] = [409, { error: { type: "conflict", message: BY_ADA } }];
 
 it("uses the limits that the server enforces", () => {
   interface Schema {
@@ -114,6 +114,8 @@ it("says who wrote a persona, also after a change", async () => {
   server.answers["GET /audiences/aud-1"] = [200, NEWER];
   await user.click(screen.getByRole("button", { name: "Save the audience" }));
   await screen.findByText("This audience was changed after you opened it");
+  // In a team, the server says who it was.
+  expect(screen.getByText(`${BY_ADA} Your changes are on this page only.`)).toBeTruthy();
   server.answers["PUT /audiences/aud-1"] = [200, { ...NEWER, revision: 3 }];
   await user.click(screen.getByRole("button", { name: "Save what is on this page" }));
   expect(await screen.findByText("Saved.")).toBeTruthy();

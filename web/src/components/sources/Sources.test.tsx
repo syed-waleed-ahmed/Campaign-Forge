@@ -223,8 +223,12 @@ it("does not hide that the campaign was changed somewhere else too", async () =>
 
 it("keeps what was typed when the source was changed somewhere else", async () => {
   const change = "PUT /campaigns/cmp-1/sources/src-1";
+  // In a team, the server says who it was.
+  const by =
+    "The source 'Interview' was changed by Ada Kern after you opened it. " +
+    "Your change was not saved.";
   const { server, user, part } = await openBrief(ONE, {
-    [change]: [409, refusal("conflict", "It was changed.")],
+    [change]: [409, refusal("conflict", by)],
   });
   await user.click(part.getByRole("button", { name: "Edit Interview" }));
   await user.type(textOf(part), " And it is heavy.");
@@ -232,6 +236,7 @@ it("keeps what was typed when the source was changed somewhere else", async () =
   server.answers[PAGE] = [200, { ...ONE, sources: [newer] }];
   await user.click(part.getByRole("button", { name: "Save" }));
   await part.findByText("This source was changed after you opened it");
+  part.getByText(`${by} What you see here is on this page only.`);
   expect(part.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
   await user.click(part.getByRole("button", { name: "Go on with mine" }));
   server.answers[change] = [200, { ...ONE, campaign_revision: 5 }];

@@ -66,6 +66,14 @@ export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
 }
 
+/**
+ * What the server says about a save that it refused because somebody else was first.
+ * In a team, that names the member.
+ */
+export function conflictWords(error: unknown): string | undefined {
+  return error instanceof ApiError && error.status === 409 ? error.message : undefined;
+}
+
 export function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }

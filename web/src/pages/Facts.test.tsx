@@ -75,13 +75,17 @@ it("shows at the value why the server cannot read it", async () => {
 
 it("does not overwrite a fact that was changed in another window", async () => {
   const newer = { ...FACT, value: "39 EUR", revision: 3 };
+  // In a team, the server says who it was.
+  const BY_ADA =
+    "The fact 'Price' was changed by Ada Kern after you opened it. It is now '39 EUR'. " +
+    "Your change was not saved.";
   const server = serve({
     [`GET ${FACTS}`]: [
       [200, withFacts(FACT)],
       [200, withFacts(newer)],
     ],
     [`PUT ${FACTS}/fct-1`]: [
-      [409, refusal("conflict", "Changed meanwhile.")],
+      [409, refusal("conflict", BY_ADA)],
       [200, withFacts({ ...newer, value: "40 EUR", revision: 4 })],
     ],
   });
@@ -91,7 +95,7 @@ it("does not overwrite a fact that was changed in another window", async () => {
   await user.clear(value);
   await user.type(value, "40 EUR");
   await user.click(button("Save"));
-  await screen.findByText("It is now Price: 39 EUR.");
+  await screen.findByText(BY_ADA);
   expect(value.value).toBe("40 EUR");
   await user.click(button("Go on with mine"));
   await user.click(button("Save"));
