@@ -87,6 +87,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
 | 075 | Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074) | Accepted | 2026-12-30 |
 | 076 | One app: the campaign app stays, the Streamlit app goes (changes one rule of ADR-044) | Accepted | 2026-12-30 |
+| 077 | A refusal names the member who was first, and stored words of a service have no address (changes one rule each of ADR-070 and ADR-073) | Accepted | 2026-12-31 |
 
 ---
 
@@ -1420,3 +1421,24 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A test fails when anything in the package imports `streamlit`.
   - A release has no step for a demo. The preview changes when somebody starts its workflow.
   - The fonts of the campaign app were in the folder of the Streamlit app. They are in `web/src/fonts/`.
+
+## ADR-077 A refusal names the member who was first, and stored words of a service have no address (changes one rule each of ADR-070 and ADR-073)
+
+- **Context.**
+  - In a team (ADR-073), nothing is overwritten and nothing is sent twice by accident: the second person gets a refusal. Three of these refusals did not say who the first person was.
+    - A post or an email that a colleague had sent to Buffer or Brevo already was refused with "Nothing was sent a second time", without the name.
+    - A save of a fact, a source, an audience or a brand that a colleague had changed first was refused without the name.
+    - A save of a campaign took the name from the newest entry of the history about the brief or the status. That was the wrong member after a change to a source or to the saved audience alone, and nobody when the first run of a draft was started after the change.
+  - What Buffer or Brevo answer is stored with a failed delivery and in the history. ADR-070 leaves an IP address in these words on a server with at most one API key, because Brevo names the address of the server, and ADR-073 counts a team as a key. Whether somebody has the server alone was decided when the words were stored, and not when they were read. A key or a team that was added later could read the address there.
+- **Decision.**
+  - **Who changed it is on the row.** A campaign, a fact, a source, an audience and a brand have a column `changed_by` with the name of the member whose change gave them their revision. Every such change writes it in the transaction that checks the revision, and the refusal reads it from the same row. A change by an API key or by the user of the computer empties it, because they have no name. What the program does by itself, such as the status of a run, leaves it alone. A copy has the name of the member who made the copy.
+  - The four tables of the campaigns get the column with migration 13. The brands are a table of the memory store, which a file can have without the campaign tables. That store adds the column itself when it opens an older file, and keeps the version of its schema: an older version of the program reads and writes these brands as before.
+  - **Who sent it is on the delivery already** (`sent_by`, ADR-073). The refusal of a second post or email reads the delivery in the workspace of the person who asks, and says "<name> sent it".
+  - **The name is in the message of the refusal, and nowhere else.** No model of the API has a field for it. The app shows the message of the server in the notice of the form, as the page of a campaign did before.
+  - **What is stored of the words of a service has no IP address**, whoever uses the server at that moment: the sender asks with clients that put `[address]` in its place. An answer that is not stored still shows the address to somebody who has the server alone, such as the dialog that reads the channels or the senders. This changes one rule of ADR-070 and of ADR-073: there, the stored words kept the address too.
+- **Consequences.**
+  - The first start with an existing database writes a copy of the file and adds the columns (migration 13). An older version cannot open the file afterwards, only the copy. The memory store adds its column without a copy: nothing is rewritten, and no version of the program is locked out.
+  - A name stays on a row until the next change to it, also after the member was removed, like the names in the history (ADR-073). It goes to no model provider and to no other service.
+  - A row that an earlier version wrote has no name before its next change, and the refusal names nobody until then. Words of a service that an earlier version stored keep an address that they have.
+  - Other refusals still name nobody: a request to the model for a change to a text that got a newer version in the meantime, and a fact or a source that was removed in the meantime (404).
+  - `tests/test_members.py` and `tests/test_memory.py` cover the names, `tests/test_team_services.py` covers the stored words, and the component tests of the four forms cover the notice.
