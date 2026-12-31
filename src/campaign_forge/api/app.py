@@ -112,7 +112,7 @@ def create_app(
     # The last one added is the outermost, so the answers of the gate have an id too.
     app.add_middleware(RequestIds, log_requests=settings.log_format == "json")
 
-    add_error_handlers(app, render)
+    add_error_handlers(app, render, hsts_seconds=settings.api_hsts_seconds)
 
     @app.get("/health", response_model=Health, tags=["system"])
     def health() -> Health:

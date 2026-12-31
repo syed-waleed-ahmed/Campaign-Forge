@@ -227,12 +227,21 @@ def _get(port: int, path: str, *headers: str) -> str:
     return _raw(port, "\n".join(lines) + "\n\n").lower()
 
 
-def test_the_server_says_https_only_if_asked_and_only_over_https(tmp_path: Path) -> None:
+def test_the_server_says_https_only_if_asked_and_only_over_https(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """docs/DEPLOYMENT.md: for a proxy that cannot send the header, such as Tailscale Funnel."""
     year = 31_536_000
     platform = Platform(_settings(tmp_path, api_hsts_seconds=year))
     app = create_app(platform.settings, platform=platform, web_root=_web_root(tmp_path))
+    monkeypatch.setitem(ENDPOINTS, "GET /api/v2/broken", READ)
+
+    @app.get("/api/v2/broken")
+    def broken() -> None:
+        raise RuntimeError("a defect")
+
     https = "X-Forwarded-Proto: https"
+    key = f"X-API-Key: {KEY}"
     everything = ("/", "/assets/app-1a2b.js", "/api/v2/session", "/health", "/docs", "/nothing")
     try:
         with _served(app, forwarded_allow_ips="127.0.0.1") as port:
@@ -242,6 +251,11 @@ def test_the_server_says_https_only_if_asked_and_only_over_https(tmp_path: Path)
                 )
                 # Over HTTP a browser ignores the header, so there it would say nothing.
                 assert "strict-transport-security" not in _get(port, path)
+            # The answer to a defect passes no middleware, and says it all the same.
+            defect = _get(port, "/api/v2/broken", https, key)
+            assert defect.startswith("http/1.1 500"), defect
+            assert f"\r\nstrict-transport-security: max-age={year}\r\n" in defect
+            assert "strict-transport-security" not in _get(port, "/api/v2/broken", key)
         # A proxy that the server does not believe cannot say that the request came over HTTPS.
         with _served(app, forwarded_allow_ips="192.0.2.1") as port:
             assert "strict-transport-security" not in _get(port, "/", https)

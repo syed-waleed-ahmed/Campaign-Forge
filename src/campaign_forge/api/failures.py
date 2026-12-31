@@ -36,7 +36,7 @@ from ..exceptions import (
 from ..logging_config import get_logger
 from ..security.redaction import redact
 from .errors import ApiError
-from .headers import DEFAULT_HEADERS
+from .headers import DEFAULT_HEADERS, HSTS, https_only
 from .models import ErrorResponse
 from .request_log import REQUEST_ID_HEADER, request_id
 
@@ -115,7 +115,13 @@ def renderer(secrets: Sequence[str]) -> Render:
     return render
 
 
-def add_error_handlers(app: FastAPI, render: Render) -> None:
+def add_error_handlers(app: FastAPI, render: Render, *, hsts_seconds: int = 0) -> None:
+    """Answer every failure through ``render``.
+
+    ``hsts_seconds`` is that of the header middleware: the answer to an unexpected error
+    passes no middleware, so it gets the headers here.
+    """
+
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
         return render(exc)
@@ -158,4 +164,7 @@ def add_error_handlers(app: FastAPI, render: Render) -> None:
         _log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
         failure = ApiError(500, "internal_error", "Internal server error.")
         failure.headers.update(DEFAULT_HEADERS)  # this answer passes no middleware
+        hsts = https_only(request.scope.get("scheme"), hsts_seconds)
+        if hsts is not None:
+            failure.headers[HSTS] = hsts
         return render(failure)
