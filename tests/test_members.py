@@ -18,6 +18,7 @@ from campaign_forge.config import Settings, get_settings
 from campaign_forge.domain import Role, Scope
 from campaign_forge.domain.activity import ActivityEntry, ActivityKind
 from campaign_forge.domain.audience import AudienceText
+from campaign_forge.domain.brand import BrandProfile
 from campaign_forge.domain.campaign import BriefDraft
 from campaign_forge.domain.campaign_sources import (
     CampaignSource,
@@ -474,6 +475,10 @@ def _commuters(by: str) -> AudienceText:
     return AudienceText(name="Commuters", description=f"By {by}")
 
 
+def _voice(words: str) -> BrandProfile:
+    return BrandProfile(name="EcoSip", voice=words)
+
+
 def test_who_changes_a_fact_second_hears_who_was_first(platform: Platform) -> None:
     ada, bea, eve = _team(platform)
     facts, campaign = platform.facts, _summer(platform, ada)
@@ -551,6 +556,29 @@ def test_who_changes_an_audience_second_hears_who_was_first(platform: Platform) 
     audiences.change(HERE, audience, _commuters("ferry"), revision=2)
     said = _refused(lambda: late(ada))
     assert "was changed after you opened it (revision 3, yours is 1)." in said
+
+
+def test_who_changes_a_brand_second_hears_who_was_first(platform: Platform) -> None:
+    ada, bea, eve = _team(platform)
+    brands = platform.brands
+    brand = brands.create(ada, _voice("plain")).brand
+    opened = brand.profile.fingerprint()
+    newer = brands.change(bea, brand.id, _voice("plain and warm"), base=opened).brand
+
+    def late(scope: Scope) -> object:
+        return brands.change(scope, brand.id, _voice("dry"), base=opened)
+
+    not_saved = "after you opened it. Your change was not saved."
+    assert _refused(lambda: late(ada)) == f"The brand was changed by Bea {not_saved}"
+    _unknown(lambda: late(eve))
+    brands.change(HERE, brand.id, _voice("warm"), base=newer.profile.fingerprint())
+    assert _refused(lambda: late(ada)) == f"The brand was changed {not_saved}"
+    # One banned word more is a change too, and so is a new brand in the place of a deleted one.
+    brands.ban_term(bea, brand.id, "cheap")
+    assert _refused(lambda: late(ada)) == f"The brand was changed by Bea {not_saved}"
+    brands.delete(HERE, brand.id)
+    assert brands.create(ada, _voice("another one")).brand.id == brand.id
+    assert _refused(lambda: late(bea)) == f"The brand was changed by Ada {not_saved}"
 
 
 # --------------------------------------------------------------------------- #
@@ -673,8 +701,8 @@ def test_a_file_that_has_the_sources_of_a_campaign_gets_the_members(tmp_path: Pa
 
 
 def test_what_was_stored_before_names_nobody_until_a_member_changes_it(tmp_path: Path) -> None:
-    """A fact and an audience of 2.4.0 and a source of 2.5.0, in a file that has the members
-    already."""
+    """A fact, an audience and a brand of 2.4.0 and a source of 2.5.0, in a file that has the
+    members already."""
     path = Path(shutil.copy(FILE_2_4_0, tmp_path / "memory.db"))
     earlier = tuple(migration for migration in MIGRATIONS if migration.number < 13)
     with contextlib.closing(Database(path, migrations=earlier)) as database:
@@ -685,22 +713,26 @@ def test_what_was_stored_before_names_nobody_until_a_member_changes_it(tmp_path:
         (fact,) = (line.fact.id for line in platform.facts.view(HERE, campaign).lines)
         (source,) = (line.source.id for line in platform.sources.view(HERE, campaign).lines)
         (audience,) = (entry.audience.id for entry in platform.audiences.all(HERE))
+        (brand,) = (entry.brand for entry in platform.brands.all(HERE))
+        opened = brand.profile.fingerprint()
 
-        def late(revision: int) -> list[Callable[[], object]]:
+        def late(revision: int, base: str) -> list[Callable[[], object]]:
             """What Ada sends, who has read something else than is there."""
             draft, survey, people = _price("27 EUR"), _survey("Warm water."), _commuters("bike")
             return [
                 lambda: platform.facts.update(ada, campaign, fact, draft, revision=revision),
                 lambda: platform.sources.update(ada, campaign, source, survey, revision=revision),
                 lambda: platform.audiences.change(ada, audience, people, revision=revision),
+                lambda: platform.brands.change(ada, brand.id, _voice("dry"), base=base),
             ]
 
-        for change in late(2):
+        for change in late(2, "another one"):
             assert " was changed after you opened it" in _refused(change)
         platform.facts.update(bea, campaign, fact, _price("31 EUR"), revision=1)
         platform.sources.update(bea, campaign, source, _survey("Cold water."), revision=1)
         platform.audiences.change(bea, audience, _commuters("bus"), revision=1)
-        for change in late(1):
+        platform.brands.change(bea, brand.id, _voice("plain and warm"), base=opened)
+        for change in late(1, opened):
             assert " was changed by Bea after you opened it" in _refused(change)
     finally:
         platform.close()

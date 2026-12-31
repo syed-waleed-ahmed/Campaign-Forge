@@ -483,16 +483,18 @@ def test_two_members_do_not_overwrite_each_other(client: TestClient, platform: P
 def test_a_conflict_about_what_they_share_names_who_was_first(
     client: TestClient, platform: Platform
 ) -> None:
-    """A fact and a source of a campaign, and an audience."""
+    """A fact and a source of a campaign, an audience and a brand."""
     ada, bea = (as_member(join(platform, *who)[1]) for who in (("Ada",), ("Bea", Role.EDITOR)))
     created = client.post("/api/v2/campaigns", json={"name": "A"}, headers=ada).json()
     url = f"/api/v2/campaigns/{created['id']}"
     price = {"label": "Price", "kind": "price", "value": "29 EUR"}
     survey = {"title": "Survey", "text": "Cold water."}
     people = {"name": "Commuters", "description": "By train"}
+    voice = {"name": "EcoSip", "voice": "plain"}
     (fact,) = client.post(f"{url}/facts", json=price, headers=ada).json()["facts"]
     (source,) = client.post(f"{url}/sources", json=survey, headers=ada).json()["sources"]
     audience = client.post("/api/v2/audiences", json={"profile": people}, headers=ada).json()
+    brand = client.post("/api/v2/brands", json=voice, headers=ada).json()
 
     # Both have read what Ada made, and Bea is the first to save a change.
     changes = {
@@ -501,6 +503,10 @@ def test_a_conflict_about_what_they_share_names_who_was_first(
         f"/api/v2/audiences/{audience['id']}": {
             "profile": {**people, "description": "By bus"},
             "revision": 1,
+        },
+        f"/api/v2/brands/{brand['id']}": {
+            "profile": {**voice, "voice": "warm"},
+            "base": brand["version"],
         },
     }
     for address, body in changes.items():

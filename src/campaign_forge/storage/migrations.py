@@ -459,7 +459,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         "who changed a fact, a source and an audience",
         (
             # The member who gave the row its revision, by the name at that time. NULL if it was
-            # no member, and from before this change.
+            # no member, and from before this change. The brands are a table of the memory store,
+            # which gives them the same column (memory/sqlite.py).
             "ALTER TABLE facts ADD COLUMN changed_by TEXT",
             "ALTER TABLE campaign_sources ADD COLUMN changed_by TEXT",
             "ALTER TABLE audiences ADD COLUMN changed_by TEXT",

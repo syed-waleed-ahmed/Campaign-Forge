@@ -6,14 +6,16 @@ fallback, so both search paths keep the same contract.
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from campaign_forge.domain import BrandProfile, Scope
-from campaign_forge.exceptions import MemoryNotFoundError, MemoryStoreError
+from campaign_forge.exceptions import ConflictError, MemoryNotFoundError, MemoryStoreError
 from campaign_forge.memory import IN_MEMORY, SqliteMemoryStore, connect, fts5_available
 from campaign_forge.memory import sqlite as memory_sqlite
 from campaign_forge.memory.sqlite import query_tokens
@@ -22,7 +24,11 @@ from campaign_forge.security import REDACTED
 ALICE = Scope(org_id="acme", user_id="alice")
 BOB = Scope(org_id="acme", user_id="bob")
 OTHER_ORG = Scope(org_id="globex", user_id="alice")
+#: Who has the computer. The brand of the file below is theirs.
+ME = Scope.local()
 CONFIGURED_SECRET = "configured-secret-value-123"
+#: Written by the released version 2.1.7. Its brands do not say who changed them.
+FILE_2_1_7 = Path(__file__).parent / "data" / "campaign_forge-2.1.7.db"
 
 
 def _brand(name: str = "EcoSip", **fields: object) -> BrandProfile:
@@ -308,6 +314,100 @@ def test_newer_schema_is_refused(tmp_path: Path) -> None:
     conn.close()
     with pytest.raises(MemoryStoreError, match="schema 99"):
         SqliteMemoryStore(path)
+
+
+# --------------------------------------------------------------------------- #
+# Who changed a brand
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def old_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FILE_2_1_7, tmp_path / "memory.db"))
+
+
+def _brand_columns(path: Path) -> list[str]:
+    conn = sqlite3.connect(path)
+    try:
+        return [row[1] for row in conn.execute("PRAGMA table_info(brands)")]
+    finally:
+        conn.close()
+
+
+def test_a_change_that_comes_second_hears_who_was_first(store: SqliteMemoryStore) -> None:
+    bea, bob = (
+        Scope(org_id=scope.org_id, user_id=scope.user_id, person=name)
+        for scope, name in ((ALICE, "Bea"), (BOB, "Bob"))
+    )
+    brand = store.create_brand(ALICE, _brand())
+    opened = brand.profile.fingerprint()
+
+    def late() -> str:
+        with pytest.raises(ConflictError) as error:
+            store.change_brand(ALICE, brand.id, _brand(voice="Dry."), base=opened)
+        return str(error.value)
+
+    store.change_brand(bea, brand.id, _brand(voice="Warm."), base=opened)
+    assert late() == "The brand was changed by Bea after you opened it. Your change was not saved."
+    # Saving it by its name is a change by nobody with a name, and not by Bea any more.
+    store.save_brand(ALICE, _brand(voice="Plain."))
+    nameless = "The brand was changed after you opened it. Your change was not saved."
+    assert late() == nameless
+    # The same words again are no change, so they are nobody's.
+    plain = _brand(voice="Plain.")
+    store.change_brand(bea, brand.id, plain, base=plain.fingerprint())
+    assert late() == nameless
+    # Somebody else has a brand with this key, and it says nothing here.
+    store.create_brand(bob, _brand())
+    store.change_brand(bob, brand.id, _brand(voice="Loud."), base=opened)
+    assert late() == nameless
+
+
+def test_a_file_of_an_older_version_learns_who_changed_a_brand(old_file: Path) -> None:
+    before = _brand_columns(old_file)
+    bea = Scope(org_id=ME.org_id, user_id=ME.user_id, person="Bea")
+    with SqliteMemoryStore(old_file) as memory:
+        (brand,) = memory.stored_brands(ME)
+        opened = brand.profile.fingerprint()
+        assert brand.profile.voice == "plain and practical"
+        with pytest.raises(ConflictError, match="The brand was changed after you opened it"):
+            memory.change_brand(ME, brand.id, _brand(), base="another one")
+        memory.change_brand(bea, brand.id, _brand(), base=opened)
+        with pytest.raises(ConflictError, match="The brand was changed by Bea after you opened"):
+            memory.change_brand(ME, brand.id, _brand(voice="Dry."), base=opened)
+    assert _brand_columns(old_file) == [*before, "changed_by"]
+    with SqliteMemoryStore(old_file) as again:  # nothing is left to do
+        assert again.get_brand(ME, "EcoSip") == _brand()
+    assert _brand_columns(old_file) == [*before, "changed_by"]
+
+
+def test_programs_that_open_an_older_file_together_add_the_column_once(old_file: Path) -> None:
+    problems: list[Exception] = []
+    start = threading.Barrier(4)
+
+    def open_it() -> None:
+        start.wait()
+        try:
+            SqliteMemoryStore(old_file).close()
+        except Exception as exc:
+            problems.append(exc)
+
+    threads = [threading.Thread(target=open_it) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert problems == []
+    assert _brand_columns(old_file).count("changed_by") == 1
+
+
+def test_an_older_file_with_a_newer_schema_is_refused_as_it_is(old_file: Path) -> None:
+    conn = sqlite3.connect(old_file)
+    with conn:
+        conn.execute("UPDATE memory_meta SET value = '99' WHERE key = 'schema_version'")
+    conn.close()
+    before = _brand_columns(old_file)
+    with pytest.raises(MemoryStoreError, match="schema 99"):
+        SqliteMemoryStore(old_file)
+    assert _brand_columns(old_file) == before
 
 
 def test_in_memory_store_lives_only_as_long_as_the_object() -> None:
