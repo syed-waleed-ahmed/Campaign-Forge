@@ -127,7 +127,7 @@ Without members, nothing of this exists ([ADR-073](DECISIONS.md)). [DEPLOYMENT.m
 - **An address belongs to one member on the whole server.** So an owner who invites an address of another workspace reads that it is taken, and learns that it exists. Nothing else about it is said.
 - **Nobody is locked out for good.** The last owner cannot be removed, and whoever has the computer can make a link or another owner with `campaign-forge members`.
 - **An owner is trusted.** An owner can make a link for every member, and with it sign in as that person. It does not stay hidden: the person's own password stops working, and the log of the server has a line for every link.
-- **Names** are in the history, at approvals, versions, questions to the assistant and deliveries, also after somebody has left. A fact, a source, an audience and a brand have the name of the member who changed them last, until the next change. Names go to no model provider and to no other service: not to the receiver of the webhook, Buffer, Brevo or Google. The address and the password are deleted with the member.
+- **Names** are in the history, at approvals, versions, questions to the assistant and deliveries, also after somebody has left. A campaign, a fact, a source, an audience and a brand have the name of the member who changed them last, until the next change. Names go to no model provider and to no other service: not to the receiver of the webhook, Buffer, Brevo or Google. The address and the password are deleted with the member.
 
 ## Deleting for good
 
@@ -136,7 +136,7 @@ SQLite only marks the space of a deleted row as free, and its log and its search
 | What | When the text is gone |
 | --- | --- |
 | A deleted campaign with its texts, versions, conversation with the assistant, runs in the database and entries in the history, a deleted note, brand, saved audience or custom workflow, a source that was removed or changed, a deleted import of results (the history keeps the name of its file), a deleted conversation with the assistant, a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
-| A member who was removed, with the address, the password, the link and the sessions | The same. The name stays in the history, at approvals, versions, questions to the assistant and deliveries, and at a fact, a source, an audience or a brand that the member was the last to change. |
+| A member who was removed, with the address, the password, the link and the sessions | The same. The name stays in the history, at approvals, versions, questions to the assistant and deliveries, and at a campaign, a fact, a source, an audience or a brand that the member was the last to change. |
 | The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
 | What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief and the sources that it was started with. |
 | A value that was taken off the fact sheet | With its campaign, because the activity log keeps the old values |

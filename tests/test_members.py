@@ -19,7 +19,7 @@ from campaign_forge.domain import Role, Scope
 from campaign_forge.domain.activity import ActivityEntry, ActivityKind
 from campaign_forge.domain.audience import AudienceText
 from campaign_forge.domain.brand import BrandProfile
-from campaign_forge.domain.campaign import BriefDraft
+from campaign_forge.domain.campaign import AudienceUse, BriefDraft, CampaignStatus
 from campaign_forge.domain.campaign_sources import (
     CampaignSource,
     SourceDraft,
@@ -479,6 +479,60 @@ def _voice(words: str) -> BrandProfile:
     return BrandProfile(name="EcoSip", voice=words)
 
 
+def test_who_changes_a_campaign_second_hears_who_was_first(
+    platform: Platform, tmp_path: Path
+) -> None:
+    """The brief, the audience, the status and the sources give a campaign a new revision. What
+    the program does by itself gives none, so it is never the one that was first."""
+    ada, bea, eve = _team(platform)
+    campaigns = platform.campaigns
+    brief = BriefDraft(
+        product_name="EcoSip",
+        product_description="A steel bottle.",
+        target_audience="Commuters",
+        goal="Sell",
+        tone="plain",
+        channels=["Facebook"],
+    )
+    campaign = campaigns.create(ada, name="Summer", workflow="ad-pack", brief=brief).id
+
+    def late(revision: int, scope: Scope = ada) -> str:
+        mine = brief.model_copy(update={"goal": "Sell more"})
+        return _refused(lambda: campaigns.update(scope, campaign, revision=revision, brief=mine))
+
+    campaigns.update(bea, campaign, revision=1, brief=brief.model_copy(update={"tone": "warm"}))
+    campaigns.generate(bea, campaign, revision=2)  # the program notes that it is planned now
+    assert platform.runs.wait(30)
+    assert "was changed by Bea after you opened it (revision 2, yours is 1)." in late(1)
+    _unknown(lambda: campaigns.update(eve, campaign, revision=1, brief=brief))
+
+    campaigns.update(ada, campaign, revision=2, brief=brief)
+    platform.sources.add(bea, campaign, _survey("Cold water."))
+    assert "was changed by Bea after you opened it (revision 4, yours is 3)." in late(3)
+    (line,) = platform.sources.view(HERE, campaign).lines
+    platform.sources.remove(HERE, campaign, line.source.id, revision=1)
+    assert "was changed after you opened it (revision 5, yours is 4)." in late(4)
+
+    campaigns.update(ada, campaign, revision=5, brief=brief.model_copy(update={"tone": "dry"}))
+    saved = platform.audiences.create(bea, _commuters("train")).audience
+    # The same text for the audience that is saved now: the history has no entry for it.
+    use = AudienceUse(id=saved.id, revision=saved.revision)
+    campaigns.update(bea, campaign, revision=6, audience=use)
+    assert "was changed by Bea after you opened it (revision 7, yours is 6)." in late(6)
+
+    check = platform.launch.view(ada, campaign).check
+    assert check is not None
+    platform.launch.change(
+        ada, campaign, CampaignStatus.ACTIVE, revision=7, seen=check.digest(), reason="It is time."
+    )
+    assert "was changed by Ada after you opened it (revision 8, yours is 7)." in late(7, bea)
+    # A copy is the work of who made it.
+    copy = platform.manager.duplicate(bea, campaign).id
+    with contextlib.closing(sqlite3.connect(tmp_path / "memory.db")) as conn:
+        rows = conn.execute("SELECT id, revision, changed_by FROM campaigns ORDER BY rowid")
+        assert rows.fetchall() == [(campaign, 8, "Ada"), (copy, 1, "Bea")]
+
+
 def test_who_changes_a_fact_second_hears_who_was_first(platform: Platform) -> None:
     ada, bea, eve = _team(platform)
     facts, campaign = platform.facts, _summer(platform, ada)
@@ -701,8 +755,8 @@ def test_a_file_that_has_the_sources_of_a_campaign_gets_the_members(tmp_path: Pa
 
 
 def test_what_was_stored_before_names_nobody_until_a_member_changes_it(tmp_path: Path) -> None:
-    """A fact, an audience and a brand of 2.4.0 and a source of 2.5.0, in a file that has the
-    members already."""
+    """A campaign, a fact, an audience and a brand of 2.4.0 and a source of 2.5.0, in a file as
+    3.0.0 leaves it: it has the members, and migration 12 is its last one."""
     path = Path(shutil.copy(FILE_2_4_0, tmp_path / "memory.db"))
     earlier = tuple(migration for migration in MIGRATIONS if migration.number < 13)
     with contextlib.closing(Database(path, migrations=earlier)) as database:
@@ -720,6 +774,7 @@ def test_what_was_stored_before_names_nobody_until_a_member_changes_it(tmp_path:
             """What Ada sends, who has read something else than is there."""
             draft, survey, people = _price("27 EUR"), _survey("Warm water."), _commuters("bike")
             return [
+                lambda: platform.campaigns.update(ada, campaign, revision=99, brief=BriefDraft()),
                 lambda: platform.facts.update(ada, campaign, fact, draft, revision=revision),
                 lambda: platform.sources.update(ada, campaign, source, survey, revision=revision),
                 lambda: platform.audiences.change(ada, audience, people, revision=revision),

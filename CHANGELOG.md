@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A change to a campaign that is refused because somebody else was first could name the wrong member, or nobody: after a change to a source or to the saved audience alone, and when the first run of a draft was started after the change. The message now names the member who changed the campaign last.
 - What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
 
 ## [2.5.0] - 2026-12-30

@@ -72,21 +72,6 @@ def _just_changed(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> s
     return fields
 
 
-def last_editor(conn: sqlite3.Connection, scope: Scope, campaign_id: str) -> str | None:
-    """The member who made the last change that gave the campaign a new revision."""
-    row = conn.execute(
-        "SELECT entry_json FROM activity WHERE org_id = ? AND user_id = ? AND campaign_id = ? "
-        "AND kind IN (?, ?) ORDER BY id DESC LIMIT 1",
-        (
-            *owner(scope),
-            campaign_id,
-            ActivityKind.BRIEF_CHANGED.value,
-            ActivityKind.STATUS_CHANGED.value,
-        ),
-    ).fetchone()
-    return json.loads(row["entry_json"]).get("person") if row else None
-
-
 def forget_run(conn: sqlite3.Connection, scope: Scope, run_id: str) -> None:
     """Remove the entry of a run that could not start: it did not happen."""
     conn.execute(

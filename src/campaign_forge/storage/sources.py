@@ -125,11 +125,13 @@ class SourceStore:
         kind: ActivityKind,
         name: str,
     ) -> None:
-        """Note the change in the campaign: its digest, its revision and its log."""
+        """Note the change in the campaign: its digest, its revision with who it was, and its
+        log."""
+        digest = digest_of(_sources(conn, scope, campaign_id))
         conn.execute(
-            "UPDATE campaigns SET sources_digest = ?, revision = revision + 1, updated_at = ? "
-            "WHERE id = ? AND org_id = ? AND user_id = ?",
-            (digest_of(_sources(conn, scope, campaign_id)), now(), campaign_id, *owner(scope)),
+            "UPDATE campaigns SET sources_digest = ?, revision = revision + 1, updated_at = ?, "
+            "changed_by = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+            (digest, now(), scope.person, campaign_id, *owner(scope)),
         )
         log(conn, self._database, scope, campaign_id, ActivityEntry(kind=kind, note=name))
 
