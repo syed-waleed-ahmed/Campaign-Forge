@@ -72,7 +72,7 @@ Several people can work on the same campaigns, each with a password and a role (
 | Approver | also approve texts, change the status of a campaign, and send texts to the webhook, Buffer and Brevo |
 | Owner | also delete campaigns for good, and manage the members |
 
-1. **Run the server** where everybody can reach it: `python -m campaign_forge.api`, or [Docker](#docker), behind a [proxy with a certificate](#behind-a-proxy). `campaign-forge serve` is for one person on one computer. The members need no API key. `CF_API_KEYS` is for programs, and Compose asks for one in any case: choose a long one.
+1. **Run the server** where everybody can reach it: `python -m campaign_forge.api`, or [Docker](#docker), behind a [proxy with a certificate](#behind-a-proxy). Without a server and a domain of your own, [Tailscale Funnel](#online-from-your-computer) gives your computer a public address. `campaign-forge serve` is for one person on one computer. The members need no API key. `CF_API_KEYS` is for programs, and Compose asks for one in any case: choose a long one.
 2. **Make the first owner** on that computer, with the address that people will open:
 
    ```bash
@@ -132,7 +132,7 @@ The server speaks plain HTTP. For other people, put a proxy with a certificate i
    - The server in the container, the proxy on the host: the container sees the gateway of Docker's network, so `FORWARDED_ALLOW_IPS=172.16.0.0/12` in `.env`. This is safe because Compose opens the port on `127.0.0.1` only.
    - Started without Docker, the server does not take this variable from `.env`: set it in the environment.
    - Not `*`: then the server believes the first address in the header, which a client can make up.
-3. **Insist on HTTPS.** It redirects HTTP, and sends `Strict-Transport-Security`. The server does not send it, because the header binds the whole host name for months, other programs under that name included.
+3. **Insist on HTTPS.** It redirects HTTP, and sends `Strict-Transport-Security`. The server does not send it by itself, because the header binds the whole host name for months, other programs under that name included. For a proxy that cannot add a header, `CF_API_HSTS_SECONDS` makes the server send it, on answers to requests that came over HTTPS.
 
 ```
 # Caddyfile
@@ -153,7 +153,58 @@ location / {
 }
 ```
 
-If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys, or twenty attempts to sign in, from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
+If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys, or twenty attempts to sign in, from one of them lock out everybody for a minute. The limits count an IPv4 address as it is, and an IPv6 address by its /64 network, because a client chooses the other half of that address itself. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
+
+## Online from your computer
+
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives a program on your computer a public HTTPS address, without a server, a domain or an open port of your own. It is in every plan of Tailscale, also the free Personal plan, which is for non-commercial use only. TLS ends on your computer, so the address answers only while the computer is on and connected.
+
+This was checked on 2026-12-31 with Campaign Forge 3.0.0 and Tailscale 1.106.6 on Windows: requests from outside, and a sign-in from a phone in another network.
+
+**Before you turn it on.**
+
+- **The name becomes public, and stays so.** Funnel needs an HTTPS certificate, and every certificate is written to a public log with the name of the device in it. Give the device a name that says nothing private first.
+- **Strangers come at once.** In the test, about 225 requests from scanners arrived in the first minutes after the certificate, for files such as `/.env` and `/.git/config`. The server answered them with 404.
+- **The passwords of the members are the only door.** Whoever signs in sees every campaign of the team, and their model calls use the provider keys of this computer. Leave `CF_API_KEYS` unset unless a program needs a key, and then choose a long random one.
+
+1. **Install Tailscale**, sign in, and name the device:
+
+   ```bash
+   tailscale set --hostname=campaigns             # the address will be https://campaigns.<tailnet>.ts.net
+   ```
+
+2. **Start the server** as for [a team](#a-team), with `CF_API_HSTS_SECONDS=31536000` in `.env`. It keeps listening on 127.0.0.1: Funnel reaches it there.
+
+   ```bash
+   python -m campaign_forge.api
+   campaign-forge members add-owner "Ada Rossi" ada@example.com --address https://campaigns.<tailnet>.ts.net
+   ```
+
+3. **Open the funnel.** The first time, the command prints a link to a page of Tailscale that turns on HTTPS certificates and Funnel for your tailnet.
+
+   ```bash
+   tailscale funnel 8000                          # until you stop it with Ctrl+C
+   tailscale funnel --bg 8000                     # stays, also after the computer starts again
+   tailscale funnel status
+   tailscale funnel reset                         # closes it
+   ```
+
+   With `--bg`, the funnel comes back after a restart, but the server does not: start it again yourself.
+
+What Funnel does of the [three duties of a proxy](#behind-a-proxy), as measured:
+
+| Duty | Funnel |
+| --- | --- |
+| Say who the client is | It sets `X-Forwarded-For` to the one address of the client and `X-Forwarded-Proto` to `https`. What a client sends under these names is replaced. |
+| Be believed | It connects from 127.0.0.1 on the same computer, which the server believes. Nothing to set. |
+| Insist on HTTPS | It answers plain HTTP with a redirect, and accepts TLS 1.2 and 1.3 only. It sends no `Strict-Transport-Security` and cannot add a header, which is what `CF_API_HSTS_SECONDS` is for. |
+
+- **`CF_API_HSTS_SECONDS` binds the name.** A browser that has seen the header uses only HTTPS for this name, for as many seconds as you set. That holds for another program under the same name too, such as one that you serve inside the tailnet over plain HTTP. Leave the setting out if you have one.
+- **The limits count the real client.** Of 22 attempts to sign in from one address, each with another made-up `X-Forwarded-For`, the last two got 429. With the header, the cookie of a member is `Secure`.
+- **A client still chooses `Host` and `X-Real-IP`**: Funnel passes them on. Campaign Forge reads neither. The link for a member has the address of `--address`, or the address in the browser of the owner who invites.
+- **What Funnel limits.** It listens on the ports 443, 8443 and 10000 only. Its traffic has a bandwidth limit, for which Tailscale gives no number. It is in beta. One request took 0.5 to 1.1 seconds in the test, so the app feels slower than on a server.
+- **Keep Tailscale up to date.** It is the program that faces the internet here.
+- **For people in your tailnet only:** `tailscale serve 8000` gives the same address to the devices that are signed in to your tailnet, and to nobody else. No stranger reaches the server then.
 
 ## Webhook
 
