@@ -20,7 +20,7 @@ export function runName(status: RunStatus): string {
 
 /**
  * The state of one run. The servers know of each other. A run that no campaign started can also
- * be going on in the command line or in the Streamlit app, which do not say so.
+ * be going on in the command line, which does not say so.
  */
 export function runState({ status, campaign }: Pick<RunListItem, "status" | "campaign">): string {
   return status === "interrupted" && !campaign ? "Interrupted, or runs elsewhere" : runName(status);

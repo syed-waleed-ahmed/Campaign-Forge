@@ -88,7 +88,7 @@ class ProviderRouter:
 
         Args:
             settings: Resolved settings (keys, defaults, overrides, policy).
-            providers: Pre-built providers by profile name. Tests and demo mode use this.
+            providers: Pre-built providers by profile name. Tests use this.
             factory: Builds a provider for a profile on first use (defaults to
                 :class:`OpenAICompatibleProvider`).
         """

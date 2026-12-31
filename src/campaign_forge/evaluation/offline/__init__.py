@@ -1,6 +1,7 @@
 """A deterministic, offline responder that produces valid output for every built-in agent.
 
-It powers the offline eval (a key-free CI gate), the integration tests and the public demo.
+It powers the offline eval (a key-free CI gate), the integration tests and the offline demo
+(``CF_PROVIDER=fake``), with which the public preview is recorded.
 It routes on the ``agent`` metadata of each request, and grounds its output in the product
 name and channels it reads back from the framed brief, so the deterministic checks and the
 contract validators exercise real data.

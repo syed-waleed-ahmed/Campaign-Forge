@@ -1,4 +1,4 @@
-"""The engine every interface builds from settings (CLI, web app in local mode, API).
+"""The engine every interface builds from settings (the command line and the API).
 
 With ``CF_PROVIDER=fake`` every agent is answered by the deterministic offline
 responder and research uses the simulated search: a key-free, network-free
@@ -38,8 +38,8 @@ def build_engine(settings: Settings) -> WorkflowEngine:
 
 
 def live_engine(settings: Settings) -> WorkflowEngine:
-    """The public demo's live engine (ADR-037): the settings' provider and research tools,
-    built-in agents only (no plugins), and runs kept in memory (nothing on the server)."""
+    """An engine for a live evaluation: the settings' provider and research tools,
+    built-in agents only (no plugins), and runs kept in memory."""
     return WorkflowEngine(
         default_registry(),
         ProviderRouter(settings),
@@ -50,7 +50,7 @@ def live_engine(settings: Settings) -> WorkflowEngine:
 
 def simulated_engine() -> WorkflowEngine:
     """A key-free, network-free engine: the offline responder, simulated search, runs kept
-    in memory (the web app's demo mode and offline benchmarks)."""
+    in memory (offline benchmarks, and the count of the calls of a plan)."""
     # Isolated: an override in the environment (CF_AGENT_OVERRIDES) could route an agent
     # to a real provider, with the deployment's key.
     settings = isolated_settings(provider="fake")

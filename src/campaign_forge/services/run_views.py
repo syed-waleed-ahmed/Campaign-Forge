@@ -207,7 +207,7 @@ class RunViews:
     def _status(self, run: RunSummary | RunRecord, scope: Scope) -> str:
         """The status, or "interrupted" if no server executes the run.
 
-        The command line and the Streamlit app can: they do not say so (ADR-063).
+        The command line can: it does not say so (ADR-063).
         """
         if run.status in _EXECUTING:
             running = self._runs.is_running(run.run_id, scope=scope)

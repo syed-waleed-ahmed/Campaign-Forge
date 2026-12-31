@@ -1,8 +1,8 @@
 """Request limits: a thread-safe sliding-window counter per key.
 
 Held in process memory, so limits reset when the process restarts and apply per
-process (single node, ADR-009). That is the documented scope for the API and the
-public demo; a shared store would be needed to limit across replicas.
+process (single node, ADR-009). That is the documented scope for the API; a
+shared store would be needed to limit across replicas.
 """
 
 from __future__ import annotations

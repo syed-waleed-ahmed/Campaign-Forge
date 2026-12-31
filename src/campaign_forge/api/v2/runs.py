@@ -58,8 +58,8 @@ class RunListItem(BaseModel):
     id: str
     workflow: str
     status: RunStatusName = Field(
-        description="`interrupted`: no server executes it. The command line or the Streamlit "
-        "app may, for a run without a campaign."
+        description="`interrupted`: no server executes it. The command line may, for a run "
+        "without a campaign."
     )
     reason: str | None
     campaign: CampaignRef | None

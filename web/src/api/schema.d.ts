@@ -1413,7 +1413,7 @@ export interface paths {
         };
         /**
          * List Brands
-         * @description Your brand profiles, by name. The command line and the Streamlit app use the same.
+         * @description Your brand profiles, by name. The command line uses the same.
          */
         get: operations["list_brands_api_v2_brands_get"];
         put?: never;
@@ -5889,7 +5889,7 @@ export interface components {
             workflow: string;
             /**
              * Status
-             * @description `interrupted`: no server executes it. The command line or the Streamlit app may, for a run without a campaign.
+             * @description `interrupted`: no server executes it. The command line may, for a run without a campaign.
              * @enum {string}
              */
             status: "starting" | "pending" | "planning" | "running" | "waiting_for_approval" | "paused" | "failed" | "completed" | "cancelled" | "interrupted";
