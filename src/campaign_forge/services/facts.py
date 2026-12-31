@@ -198,8 +198,9 @@ class FactService:
     def _current(self, scope: Scope, campaign_id: str, fact_id: str, revision: int) -> Fact:
         fact = self._facts.get(scope, campaign_id, fact_id)
         if fact.revision != revision:
+            by = f" by {fact.changed_by}" if fact.changed_by else ""
             raise ConflictError(
-                f"The fact {fact.label!r} was changed after you opened it. It is now "
+                f"The fact {fact.label!r} was changed{by} after you opened it. It is now "
                 f"{fact.value!r}. Nothing was replaced."
             )
         return fact

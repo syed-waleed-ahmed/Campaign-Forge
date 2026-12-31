@@ -52,9 +52,9 @@ class SourceStore:
             _check_twin(values, others)
             conn.execute(
                 "INSERT INTO campaign_sources (id, org_id, user_id, campaign_id, title, content, "
-                "url, dated, revision, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
-                (source_id, *owner(scope), campaign_id, *values, moment, moment),
+                "url, dated, revision, created_at, updated_at, changed_by) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                (source_id, *owner(scope), campaign_id, *values, moment, moment, scope.person),
             )
             self._changed(conn, scope, campaign_id, ActivityKind.SOURCE_ADDED, values[0])
             return _source(conn, scope, campaign_id, source_id)
@@ -79,9 +79,9 @@ class SourceStore:
             _check_twin(values, [other for other in others if other.id != source_id])
             conn.execute(
                 "UPDATE campaign_sources SET title = ?, content = ?, url = ?, dated = ?, "
-                "revision = revision + 1, updated_at = ? "
+                "revision = revision + 1, updated_at = ?, changed_by = ? "
                 "WHERE id = ? AND org_id = ? AND user_id = ?",
-                (*values, now(), source_id, *owner(scope)),
+                (*values, now(), scope.person, source_id, *owner(scope)),
             )
             self._changed(conn, scope, campaign_id, ActivityKind.SOURCE_CHANGED, values[0])
             return _source(conn, scope, campaign_id, source_id)
@@ -140,7 +140,8 @@ def copy_sources(conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_
     for source in _sources(conn, scope, campaign_id):
         conn.execute(
             "INSERT INTO campaign_sources (id, org_id, user_id, campaign_id, title, content, url, "
-            "dated, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+            "dated, revision, created_at, updated_at, changed_by) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
             (
                 _new_id(),
                 *owner(scope),
@@ -151,6 +152,7 @@ def copy_sources(conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_
                 source.dated.isoformat() if source.dated else None,
                 moment,
                 moment,
+                scope.person,
             ),
         )
 
@@ -188,13 +190,15 @@ def _from_row(row: sqlite3.Row) -> CampaignSource:
         revision=row["revision"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        changed_by=row["changed_by"],
     )
 
 
 def _check_revision(source: CampaignSource, revision: int) -> None:
     if source.revision != revision:
+        by = f" by {source.changed_by}" if source.changed_by else ""
         raise ConflictError(
-            f"The source {source.title!r} was changed after you opened it. "
+            f"The source {source.title!r} was changed{by} after you opened it. "
             "Your change was not saved."
         )
 

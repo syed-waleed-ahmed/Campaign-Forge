@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `campaign-forge memory forget` deletes the members of a team with everything else on this computer, and says how many (`members` with `--json`).
 - The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v11-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
 - A post or an email that is in Buffer or Brevo already is still not sent a second time by accident. In a team, the message now names the member who sent it.
+- A change to a fact, a source or an audience is still refused if somebody else changed it first. In a team, the message now names that member.
 
 ### Fixed
 

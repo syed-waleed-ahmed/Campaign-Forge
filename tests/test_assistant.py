@@ -337,8 +337,13 @@ def test_a_new_value_that_is_not_valid_is_left_out(
     assert _now(platform, view) == before
 
 
+@pytest.mark.parametrize(
+    ("member", "changed"),
+    [(None, "Price was changed since."), ("Bea", "Price was changed by Bea since.")],
+    ids=["alone", "in a team"],
+)
 def test_a_new_value_for_a_fact_that_changed_is_refused(
-    platform: Platform, view: CampaignView
+    platform: Platform, view: CampaignView, member: str | None, changed: str
 ) -> None:
     price = _fact(platform, view)
     lid = _fact(platform, view, "Lid", value="4 EUR")
@@ -349,10 +354,11 @@ def test_a_new_value_for_a_fact_that_changed_is_refused(
     )
     proposals = _ask(platform, view).proposals
     draft = FactDraft(label="Price", kind=FactKind.PRICE, value="31 EUR")
-    platform.facts.update(ME, view.campaign.id, price.id, draft, revision=1)
-    platform.facts.remove(ME, view.campaign.id, lid.id, revision=1)
+    colleague = Scope(org_id=ME.org_id, user_id=ME.user_id, person=member)
+    platform.facts.update(colleague, view.campaign.id, price.id, draft, revision=1)
+    platform.facts.remove(colleague, view.campaign.id, lid.id, revision=1)
     assert [p.outdated for p in _last(platform, view).proposals] == [
-        "Price was changed since. It is '31 EUR' now.",
+        f"{changed} It is '31 EUR' now.",
         "This fact is not on the fact sheet any more.",
     ]
     for proposal in proposals:
