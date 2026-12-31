@@ -35,6 +35,7 @@ from . import (
 )
 from .assistant import add_assistant_routes
 from .connectors import add_connector_routes
+from .members import add_member_routes
 from .refine import add_refine_routes
 from .runs import add_run_routes
 from .settings import add_settings_routes
@@ -47,7 +48,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
     for code, description in {
         400: "Bad request",
         401: "Not signed in, or a missing or invalid API key",
-        403: "A change with the session cookie needs the X-CF-Client header",
+        403: "Your role may not do this, or the X-CF-Client header is missing",
         404: "Not found (including what belongs to someone else)",
         409: "Changed since you read it, or not possible in its state. Nothing was saved",
         413: "The request body is too large",
@@ -81,6 +82,7 @@ def create_router(platform: Platform, run_starts: SlidingWindowLimiter) -> APIRo
 
     detail = partial(campaigns.campaign_view, platform)
     browser_session.add_routes(router, platform, caller)
+    add_member_routes(router, platform, caller)
     campaigns.add_routes(router, platform, caller, run_starter)
     content.add_routes(router, platform, caller)
     brief.add_routes(router, caller)

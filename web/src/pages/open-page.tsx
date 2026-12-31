@@ -4,19 +4,11 @@ import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type RouteObject, RouterProvider, createMemoryRouter } from "react-router";
 import { vi } from "vitest";
-import type { Session } from "../api/client";
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
+import { SESSION } from "../test-content";
 
 export type Answers = Record<string, [status: number, body: unknown]>;
-
-const SESSION: Session = {
-  user: "api_key",
-  expires_at: null,
-  provider: "groq",
-  simulated: false,
-  version: "0",
-};
 
 export function refusal(type: string, message: string, details: string[] = []) {
   return { error: { type, message, details } };

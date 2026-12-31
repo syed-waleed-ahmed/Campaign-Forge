@@ -31,6 +31,7 @@ import {
 } from "../components/ui";
 import { FORMS } from "../lib/forms";
 import { type Problems, findProblems, readProblems } from "../lib/limits";
+import { useMay } from "../lib/may";
 import { type Fields, type Json, isFields, withValue, withoutEmptyLines } from "../lib/result";
 import { stepMark, took } from "../lib/runs";
 import { count, moment } from "../lib/text";
@@ -75,6 +76,7 @@ interface Draft {
 
 function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const mayApprove = useMay("approve");
   const { step, run_id } = detail;
   const { label, mark } = stepMark(step);
   const text = step.result?.text;
@@ -106,14 +108,19 @@ function Result({ detail, reload }: { detail: StepDetail; reload: () => void }) 
           there.
         </Notice>
       )}
-      {step.status === "waiting_for_approval" && !detail.can_decide && !draft && (
+      {step.status === "waiting_for_approval" && !mayApprove && (
+        <Notice kind="warning" title="This step waits for an approver">
+          You can read the result. An approver or an owner decides whether the run goes on with it.
+        </Notice>
+      )}
+      {step.status === "waiting_for_approval" && mayApprove && !detail.can_decide && !draft && (
         <Notice kind="warning" title="This step waits for your approval">
           You can decide when the steps that run beside it have finished.
         </Notice>
       )}
       <h2 className="hidden">Result</h2>
       {/* A draft stays, even if somebody else has decided meanwhile. */}
-      {detail.can_decide || draft ? (
+      {(mayApprove && detail.can_decide) || draft ? (
         <Decide detail={detail} draft={draft} setDraft={setDraft} reload={reload} />
       ) : (
         <div className="panel">
@@ -255,7 +262,7 @@ function Decide({
         decide.error && <Refusal error={decide.error} reload={reload} />
       ) : (
         <Notice kind="warning" title="This result does not wait any more">
-          It was decided in another window. Copy what you need from your changes.
+          It was decided in the meantime. Copy what you need from your changes.
         </Notice>
       )}
       <div className="savebar">

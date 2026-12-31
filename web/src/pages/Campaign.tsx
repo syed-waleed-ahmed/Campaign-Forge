@@ -9,6 +9,7 @@ import { useCampaign, useStoreCampaign } from "../api/queries";
 import { Assistant } from "../components/assistant/Assistant";
 import { CampaignStatus } from "../components/CampaignStatus";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 
 /** The id in the address of a campaign that is not saved yet. */
 const NEW = "new";
@@ -112,6 +113,7 @@ export function CampaignFrame() {
 
 function Archived({ campaign }: { campaign: Campaign }) {
   const store = useStoreCampaign();
+  const mayEdit = useMay("edit");
   const back = useMutation({
     mutationFn: () => manageApi.unarchive(campaign.id),
     onSuccess: store,
@@ -119,9 +121,11 @@ function Archived({ campaign }: { campaign: Campaign }) {
   return (
     <Notice
       actions={
-        <button type="button" disabled={back.isPending} onClick={() => back.mutate()}>
-          Bring it back
-        </button>
+        mayEdit && (
+          <button type="button" disabled={back.isPending} onClick={() => back.mutate()}>
+            Bring it back
+          </button>
+        )
       }
     >
       This campaign is in the archive, so the table of campaigns does not show it.{" "}

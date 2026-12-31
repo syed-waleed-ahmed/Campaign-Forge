@@ -49,6 +49,9 @@ export function Reasons({ notes }: { notes: string[] }) {
   );
 }
 
+/** Whom to ask about it, in a team. */
+const by = ({ sent_by }: Delivery) => sent_by && `${sent_by} sent it. `;
+
 /** What became of the same version before: a second one is easily made and hard to notice. */
 export function Before({
   past: { there, failure },
@@ -67,6 +70,7 @@ export function Before({
     <>
       {there?.status === "waiting" && (
         <Notice title={there.error ? `This ${what} waits` : `This ${what} is on its way to ${name}`}>
+          {by(there)}
           {there.error}
           {there.error && there.next_attempt_at && (
             <p>Next attempt: {moment(there.next_attempt_at)}</p>
@@ -75,6 +79,7 @@ export function Before({
       )}
       {there?.status === "delivered" && (
         <Notice title={`This ${what} is in ${name} already`} actions={look}>
+          {by(there)}
           {there.mode === "scheduled" && there.due_at
             ? `It was scheduled for ${moment(there.due_at)}. `
             : "It went there as a draft. "}
@@ -83,6 +88,7 @@ export function Before({
       )}
       {there?.status === "unknown" && (
         <Notice kind="warning" title={`Nobody knows if this ${what} arrived`} actions={look}>
+          {by(there)}
           {there.error} Send it again only if it is not there.
         </Notice>
       )}

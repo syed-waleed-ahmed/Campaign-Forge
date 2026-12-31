@@ -83,6 +83,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 070 | Approved posts go to Buffer and approved emails to Brevo, as drafts | Accepted | 2026-12-30 |
 | 071 | A campaign has sources of its own: text that its research reads as evidence | Accepted | 2026-12-30 |
 | 072 | A model suggests the type of a campaign, and a person chooses it | Accepted | 2026-12-30 |
+| 073 | A small team shares one workspace, with roles and a password for each person | Accepted | 2026-12-30 |
 | 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
 | 075 | Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074) | Accepted | 2026-12-30 |
 
@@ -1185,7 +1186,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The database notes that a request leaves before it does. If no answer comes, if the service answers with an error of its own, or if the process dies in between, the state is `unknown`, and a person looks there first.
   - An attempt holds a delivery for two minutes. One that takes longer has lost its turn to the next attempt: it may neither send nor note its result. Else, with two servers on one database, the late one could mark as failed what the other one is just making, and a person would send it a second time.
   - What was sent before has to be named to send it again (`after`). A double click and a second tab do not know it and get 409.
-  - The list of deliveries is what knows it, and it keeps 1,000 for each API key. When it is full, failed tries and rows that a later one replaced go before a row that says that something is there.
+  - The list of deliveries is what knows it, and it keeps 1,000 for each API key or team. When it is full, failed tries and rows that a later one replaced go before a row that says that something is there.
 - **Decision, one queue.** The table of the webhook got a destination, a part and what was made there (migration 9), and `services/deliveries.py` sends for all. Buffer and Brevo have a thread of their own, so that a slow receiver of the webhook does not hold them up. Restoring a backup turns what waited for them into `unknown`, because the old server may have sent it.
 - **Decision, small things with a reason.**
   - The calendar gives the day, and the person only the time, on the clock of the channel. Another day would make the calendar wrong. The browser computes the moment, because Python on Windows knows no time zones without another package.
@@ -1193,7 +1194,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - If Buffer answers that a post that was to be a draft is scheduled, sending or sent, the delivery is `unknown` with those words. A real account kept its draft as one, so this is a guard and not something that was seen.
   - Texts of the offline demo can only be drafts.
   - The hosts are fixed in the code. Tests hand the service other clients, so no setting can lead a key elsewhere.
-  - The words of a service are shown, but no log gets them, and the key is taken out. An IP address stays in only on a server with at most one API key, because Brevo names the address of the server.
+  - The words of a service are shown, but no log gets them, and the key is taken out. An IP address stays in only on a server with at most one API key, because Brevo names the address of the server. A team counts as a key does (ADR-073).
 - **Rejected.**
   - *Sending several posts at once.* Each goes to a public channel, and the free plan of Buffer takes 10 scheduled posts per channel. If some of them failed, that would need a page of its own.
   - *Uploading pictures.* The app makes none. Networks that need one get a draft.
@@ -1256,6 +1257,60 @@ This file is an append-only log of the significant decisions behind Campaign For
   - `campaign-forge plan` and `execute auto` do not propose a workflow any more that needs more than a brief, such as `content-repurpose`. It could not have started.
   - How often the suggestion is good was not measured. That needs briefs with a type that a person chose.
 
+## ADR-073 A small team shares one workspace, with roles and a password for each person
+
+- **Context.** Everything stored has two columns that say whose it is, `org_id` and `user_id`: `local`/`local` for the user of this computer, `api`/`key-...` for each API key. A team could only pass one key around, so nobody knew who approved a text, and everybody could send it.
+- **Decision, what a workspace is.** A workspace is the data of one scope, as it was. The columns keep their meaning, and no stored row, file or query changes. A person is something new beside it: the table `members` (migration 12) says which workspace somebody belongs to, and with which role.
+  - The first owner is made for the data that is there, so the owner sees all of it. The user of the computer, the command line and the API key go on working on the same data.
+  - `Scope` got a third field, `person`: the name of the member who acts. It says nothing about whose data it is, so it takes no part in a comparison and is not in a stored run. Everything that logs a change has a scope already, so an entry cannot forget the name.
+  - Shared: campaigns, texts, facts, sources, brands, audiences, results, runs, deliveries, custom workflows, and the conversation with the assistant, which belongs to the campaign. Personal: the password and the sessions.
+- **Decision, roles.** Each role can do what the one before it can.
+
+  | Role | Can also |
+  | --- | --- |
+  | Viewer | read everything, and download it |
+  | Editor | write, generate, import, ask the assistant, archive |
+  | Approver | approve a text or a waiting step, change the status of a campaign, send a text |
+  | Owner | delete a campaign for good, manage the members |
+
+  - The user of the computer can do everything: whoever starts the server can also read the file. An API key can do what it could before, which is everything except managing members. A person who leaves should not have been able to make a second account with the team's key.
+- **Decision, one place for permissions.** `api/permissions.py` has a table with every endpoint of `/api/v1` and `/api/v2` and what it needs. One dependency of the whole application reads it, by the route that really answers. An endpoint without a line is refused for everybody, and a test names it. The gate reads from the same table which endpoints are open to somebody who is not signed in.
+  - The role is read from the database with every request, so a change or a removal counts at once, also for a page that is open.
+  - `GET /session` says what the caller may do. The campaign app does not offer the rest, and says in the place where somebody would look for it who can. This is a help, not a check: when the server refuses something, the page asks again what its user may do.
+- **Decision, signing in.**
+  - `campaign-forge members add-owner NAME EMAIL` prints a link. The link opens a page where the person chooses a password. An owner makes the links for the others in the settings, and passes them on. The app sends no email.
+  - A forgotten password is the same link again. A link works once and for three days. Only its hash is stored, and a new link ends the one before. The token stands behind the `#`, so no server and no log gets it with the address.
+  - The password has at least 15 characters, and only a few repeated characters or the own address are refused: this is what OWASP and NIST say for a password without a second factor. It is stored with scrypt (N=2^15, r=8, p=3, 32 MiB), which OWASP lists as equal to its first choice of 128 MiB, and which a small server can afford. The parameters are in the hash. Two are computed at a time, outside of the event loop. Eight more wait, and the next one is told to come back (503), so a crowd fills neither the memory nor the threads.
+  - A wrong password and an unknown address get the same answer after the same work.
+  - Every sign-in opens a new session and ends the one that the browser had. A new password and a removal end all sessions of the person.
+  - The session is the one of ADR-043, with the same cookie, header and lifetime. Behind HTTPS the cookie is `Secure`; on `http://127.0.0.1` it is not, so that signing in works there too. It does not depend on an API key: a team goes on when its key is replaced.
+- **Decision, attempts.** At most 10 for one address of a person in 15 minutes, whether it exists or not, and 20 a minute from one address of a client. Whoever knows an address can use the first limit up, so it must not lock anybody out for good: the wait ends by itself, open sessions go on, and a new link works all the time. The only owner gets one from `campaign-forge members link`, or from whoever starts `campaign-forge serve`. The address of the client is the one that uvicorn found. It believes a proxy only if `FORWARDED_ALLOW_IPS` names it, so a made-up header changes nothing.
+- **Decision, people.**
+  - The last owner who can sign in cannot be removed or get another role. Who has the computer can always make another owner.
+  - An approval, the decision about a step that waits, an entry of the log, a version that somebody saved, a question to the assistant and a delivery to the webhook, Buffer or Brevo say who it was, by the name at that time. What the program does by itself has no name, nor has what a key or the user of the computer does.
+  - A removed person is deleted with the address, the password, the links and the sessions. The name stays where the log and the texts have it.
+  - Two people on one text are handled as two browsers were: a save names the version that it started from, and the second one gets a conflict that shows both. It now says who was first.
+  - Names go to no model and to no other service.
+- **Decision, a team is one user of the server,** as a key is, together with the key of the same campaigns.
+  - Its members share the limits that protect something of the whole server: the starts of work for a model, the requests to Google Analytics, Buffer and Brevo for results, the websites that are read at once, and the list of 1,000 deliveries. So a team does not get a larger share with every member. Only the requests in a minute are counted for each member: this limit stops a page or a program that asks too often, and it should not stop the colleagues.
+  - What one member asked for belongs to all of them: the numbers of a service that wait to be saved, a draft of a brand, and a suggested type.
+  - The keys of Buffer, Brevo and Google Analytics belong to the server. What such an account says about others is for the user of the computer: the names of other campaigns in the property of Google. A team on the same campaigns sees them too, as long as nobody else can use the server. Folders of the server are for the user of the computer only.
+  - A key or a team has the server alone if there is no other one. The user of the computer does not count as another one, because a single key or team is theirs. As in ADR-070 and ADR-075, it then sees the address of the server in an answer of Brevo, because somebody has to allow this address there, and it can use all requests that the server may send to Buffer in a day. A team usually begins on a server that runs already, so this is looked up every time (`Tenants` in `services/members.py`).
+- **Without members nothing changes.** There is no form for a password, no list of members on a server with a key and no name anywhere, until the first link was made. `campaign-forge serve` prints its link as before, also after that.
+- **Rejected.**
+  - *`org_id` for the workspace and `user_id` for the author.* It reads well, but `user_id` is part of the primary keys of brands and workflows, of the folders of the runs, and of every query. All released tables would have to be written again, and one query that still limits by the author would hide a colleague's work, or show a stranger's.
+  - *The id of the member in the log.* It needs the row of a person who left, or shows a number instead of a name.
+  - *A table of workspaces.* It would hold a name and nothing else.
+  - *One person in several workspaces.* The sign-in would have to ask which one. An address belongs to one member on a server.
+  - *A permission in the code of each endpoint.* A forgotten line would be an open door, and nobody could read the rules in one place.
+  - *A switch in the settings.* The first owner is the switch. A setting without an owner would lock everybody out.
+- **Consequences.**
+  - An owner of another workspace on the same server learns that an address is taken when inviting it.
+  - Somebody who knows a person's address can keep this person from signing in for as long as they go on. A new link is the way around it.
+  - Two people can have the same name one after the other, and the log does not tell them apart.
+  - A backup has the members, but no passwords and no links. After a restore, everybody needs a new link.
+  - A version before this one refuses the file, as with every migration. The copy from before the upgrade opens there.
+
 ## ADR-074 Results can come from a service, after a look at them; the first is Google Analytics
 
 - **Context.** Results came only from CSV files (ADR-056). Campaign Forge makes links whose tags name the campaign, the text and its version (ADR-057), and Google Analytics already counts who comes through them. To bring these counts back, a person had to build a report with the right columns, save it and import it, again and again. Such a report also says nothing about how sure its numbers are.
@@ -1271,7 +1326,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **The same numbers are refused only while they count.** ADR-056 refuses the same rows a second time. But if a newer import took the place of some of them, the page has other numbers than the ones that come back. So they are saved, and their older copy is deleted. This holds for files too. An answer with the same visits and other limits is not the same one: what was not final before can be final now.
   - A visit counts if its link has the name of this campaign in `utm_campaign` and a text of it in `utm_content`. All other visits with that name are counted in the preview, with the reason.
   - **A campaign that got a new name** has links with the old one. So a person can add names, and the import keeps them for the next time. A name is asked for in the form that links have, so `(not set)` is a name and not Google's word for a link without one.
-  - **Two campaigns whose names give the same `utm_campaign`** cannot be told apart. The preview names the other one if it belongs to the same tenant, also if only one of its imports was asked for with that name. It does not look at other tenants, because that would tell one what another works on. So with API keys, every preview says that links of somebody else can be in the numbers.
+  - **Two campaigns whose names give the same `utm_campaign`** cannot be told apart. The preview names the other one if it belongs to the same tenant, also if only one of its imports was asked for with that name. It does not look at other tenants, because that would tell one what another works on. So if others can use the server, every preview says that links of somebody else can be in the numbers.
   - What limits the numbers (a sample, thresholds, the row "(other)", missing days, days that are not final) is saved with them and stays on the page as long as they count. Except for a sample, such a limit means that the real number can be higher. So the counted one can reach a goal, but it does not decide that a goal was missed, as with a channel that does not report a number (ADR-056).
 - **Decision, Google Analytics.**
   - One report of the Data API: `date`, `sessionManualCampaignName` and `sessionManualAdContent`, with `sessions` and `keyEvents`. The names are from the documentation and not guessed. It filters by the campaign, so it takes a few tokens of the quota.
@@ -1279,7 +1334,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - **A service account with the role Viewer**, from the optional package `google-auth`. It signs, and nothing else: the two requests go through the app's own client to two fixed hosts, with the checks of ADR-064.
   - The settings have the number of the property and the path of the key file. The key is read when it is needed, and is in no table, answer, message or log.
   - **Numbers are taken from a whole answer only.** A long one comes in pages. If the number of rows differs between two of them, or a link is there twice for a day, the pages do not belong together and the answer is refused. If the time zone of the property is unknown, a day ends where it ends last (UTC-12), so that no day is called final too early.
-  - The property belongs to the server and not to one user. The names of other campaigns in it are shown to the local user only.
+  - The property belongs to the server and not to one user. The names of other campaigns in it are shown to the user of the computer, and to a team on the same campaigns if nobody else can use the server (ADR-073).
 - **Rejected.**
   - *The client library `google-analytics-data`.* It brings gRPC and Protocol Buffers for one request with a JSON body.
   - *Signing in with the Google account of the person.* It needs a registered app with a secret, a page that Google sends people back to, and a stored token that opens everything the person can see in Analytics.
@@ -1287,7 +1342,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - *Asking every night.* The program would act without a person, and a wrong setting would be noticed late.
 - **Consequences.**
   - **It was tested against a stand-in for Google** that filters, sorts and pages as the documentation describes, and not yet with a real property. Names, limits and messages are from the documentation as read on 2026-12-30.
-  - Everyone with an API key can ask for the visits of any campaign name in the property. The documentation says to set it up only if all of them may.
+  - Everyone with an API key, and everyone in a team who may edit, can ask for the visits of any campaign name in the property. The documentation says to set it up only if all of them may.
   - Google gets the period and the names in `utm_campaign`.
   - `google-auth` brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules`. It is an extra (`[google]`), in the Docker image, and in the audit of dependencies.
   - Migration 10 adds the table of visits, and three columns to the imports: where they are from, the limits, and the names that were asked for.
@@ -1319,7 +1374,7 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A total of the campaign needs the number of every row, as in ADR-056, and neither service reports conversions, spend or revenue. The preview says which totals will be empty. A goal can still be reached by the part that is known, and is not missed by it.
 - **Decision, limits.**
   - **Each service has limits of its own, and they count requests**, because one answer can take several. This changes one rule of ADR-074: its 30 and 100 questions an hour are now the limits of Google alone.
-  - Buffer: 10 an hour for a key, and 30 in 24 hours for the server. A counter in memory cannot hold for 30 days, but 30 days with 30 requests are 900. Where several keys share the server, one key also has only 15 in 24 hours, because with 10 an hour alone, three hours of one key would be the day of all. Brevo: 30 an hour for a key and 60 for the server, of the 100 that Brevo takes.
+  - Buffer: 10 an hour for a key, and 30 in 24 hours for the server. A counter in memory cannot hold for 30 days, but 30 days with 30 requests are 900. Where several keys share the server, one key also has only 15 in 24 hours, because with 10 an hour alone, three hours of one key would be the day of all. A team counts as a key does (ADR-073). Brevo: 30 an hour for a key and 60 for the server, of the 100 that Brevo takes.
   - One answer is about the newest 60 posts or 20 emails, and the preview says how many older ones there are.
   - After a failure that can pass, a request is made again, at most twice for one answer. Reading changes nothing at the service, so a repeat does no harm. No request leaves after a minute, because a person waits for the answer.
 - **Rejected.**

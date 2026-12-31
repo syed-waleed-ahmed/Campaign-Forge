@@ -119,8 +119,8 @@ campaign-forge serve                                  # with CF_PROVIDER=fake: s
 
 - The command prints a link. Open it to sign in; it works once, and the browser stays signed in for a week.
 - It listens on 127.0.0.1 only and uses the same campaigns, brands and runs as the command line.
-- To let other people in, run `python -m campaign_forge.api` with `CF_API_KEYS` behind a TLS proxy. It serves the app at `/`, and everyone signs in with a key.
-- The first start after an update from 2.1 adds tables to `CF_MEMORY_DB`. It first writes a copy next to the file, named `campaign_forge.db.v0-<time>.bak`.
+- To let other people in, see [A team](#a-team).
+- The first start after an update can add tables to `CF_MEMORY_DB`. It first writes a copy next to the file, named `campaign_forge.db.v<number>-<time>.bak`.
 
 Live benchmarks run with `campaign-forge bench ...`, or in the Evaluation Lab of the Streamlit app in local mode. The quota is then your own.
 
@@ -139,6 +139,33 @@ curl -H "X-API-Key: change-me-0123456789" http://127.0.0.1:8000/api/v1/system/st
 - Provider keys come from `.env` when it exists. With `CF_PROVIDER=fake`, texts are simulated and no provider key is needed. CI uses that mode for its smoke test.
 - Endpoints, errors and limits are in [API.md](API.md). The schema is in [openapi.json](openapi.json).
 
+## A team
+
+Several people can work on the same campaigns, each with a password and a role ([ADR-073](DECISIONS.md)).
+
+| Role | Can |
+| --- | --- |
+| Viewer | read everything and download it |
+| Editor | also write, generate, import and ask the assistant |
+| Approver | also approve texts, change the status of a campaign, and send texts to the webhook, Buffer and Brevo |
+| Owner | also delete campaigns for good, and manage the members |
+
+1. **Run the server** where everybody can reach it: `python -m campaign_forge.api`, or [Docker](#docker), behind a [proxy with a certificate](#behind-a-proxy). `campaign-forge serve` is for one person on one computer. The members need no API key. `CF_API_KEYS` is for programs, and Compose asks for one in any case: choose a long one.
+2. **Make the first owner** on that computer, with the address that people will open:
+
+   ```bash
+   campaign-forge members add-owner "Ada Rossi" ada@example.com --address https://campaigns.example.com
+   docker compose exec api campaign-forge members add-owner ...       # in Docker
+   ```
+
+   The command prints a link. Ada opens it and chooses a password. She sees the campaigns that were there before. `--key 1` gives her those of the first key in `CF_API_KEYS`, so that a program with this key works on the same ones; `--key 0` those of this computer. Without it, the command takes the ones that are there, and asks if there are several.
+3. **Invite the others** in **Settings**, **Members**. For each person the app shows a link that works once and for three days. The app sends no email: pass the link on yourself, to this person only.
+
+- **Somebody forgot the password, or cannot sign in after too many attempts:** an owner makes a new link in **Settings**, **Members**. If it is the only owner: `campaign-forge members link ada@example.com --address ...`.
+- **Somebody leaves:** remove the member. Every browser of this person is signed out at once, and the history keeps the name. If the person knew an API key, take it out of `CF_API_KEYS` too. The members keep their campaigns, but a program with a new key begins with none.
+- **Two teams on one server** have an owner each, on the campaigns of two different keys. They see nothing of each other. One email address belongs to one team. Both use the same webhook and the same accounts at Buffer, Brevo and Google Analytics, because these settings belong to the server.
+- `campaign-forge members list` shows everybody on this server.
+
 ## Back up and restore
 
 ```bash
@@ -148,7 +175,7 @@ campaign-forge restore FILE                           # stop the server first
 ```
 
 - **What is in it:** the database with campaigns, versions, brands, notes and history; the runs; and the briefs that `run` and `batch` saved. Your own files in `CF_OUTPUT_DIR` are not.
-- **What is not:** settings and keys. Keep `.env` in a safe place of its own. A configured key that somebody typed into a text is replaced with `[REDACTED]`. Nobody is signed in after a restore.
+- **What is not:** settings and keys. Keep `.env` in a safe place of its own. A configured key that somebody typed into a text is replaced with `[REDACTED]`. Nobody is signed in after a restore, and the members of a team have no password: make a link for an owner with `campaign-forge members link`, who then makes the others.
 - **Campaigns of an API key** can be opened only with the same key in `CF_API_KEYS`.
 - A backup can be made while the server runs. It shows the database at one moment, and it is read again before the command says that it is done.
 - A restore first checks every file against its hash, and the database as a whole. It refuses a damaged file, and one from a newer version.
@@ -204,7 +231,7 @@ location / {
 }
 ```
 
-If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
+If the log says that a proxy is not in `FORWARDED_ALLOW_IPS`, all its clients count as one: ten wrong keys, or twenty attempts to sign in, from one of them lock out everybody for a minute. The campaign app needs a host name of its own; it does not work below a path such as `/campaigns/`.
 
 ## Webhook
 

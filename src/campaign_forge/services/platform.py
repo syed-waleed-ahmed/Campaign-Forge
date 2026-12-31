@@ -41,6 +41,7 @@ from ..storage import (
     Database,
     DeliveryStore,
     LearningStore,
+    MemberStore,
     OptionStore,
     PerformanceStore,
     SessionStore,
@@ -65,6 +66,7 @@ from .launch import LaunchService
 from .learning import LearningService
 from .locks import RunLocks
 from .manage import CampaignManager
+from .members import MemberService, Tenants
 from .plans import customize, tighten
 from .publishing import PublishingService
 from .refine import RefineService
@@ -144,6 +146,8 @@ class Platform:
         self.engine = engine or build_engine(settings)
         # Before the memory store, so that a backup shows the file as the last version left it.
         self._database = Database(settings.memory_db, secrets=settings.secret_values())
+        self.sessions = SessionService(SessionStore(self._database))
+        self.members = MemberService(MemberStore(self._database), self.sessions)
         self._own_memory: SqliteMemoryStore | None = None
         if memory is None:
             self._own_memory = SqliteMemoryStore(
@@ -177,20 +181,24 @@ class Platform:
         performance = PerformanceStore(self._database)
         self.results = ResultsService(performance, store)
         self.publishing = PublishingService(self.campaigns, self.results)
-        clients = clients or Clients.configured(settings)
+        tenants = Tenants(settings.api_key_values, self.members)
+        clients = clients or Clients.configured(settings, alone=tenants.alone)
         self.connectors = ConnectorService(
             self._deliveries, clients, self._approved_text, self.publishing
         )
         ga4 = GoogleAnalyticsSource.configured(
-            settings, performance, store, self.results, google_analytics
+            settings,
+            performance,
+            store,
+            self.results,
+            google_analytics,
+            shared=tenants.shared,
         )
         sent = sent_sources(
             clients, self.connectors.channels, self._deliveries, performance, store, self.results
         )
-        # Like the words of the services (:meth:`Clients.configured`): with at most one key,
-        # one tenant has the server alone.
         self.result_sources = ResultSources(
-            [*([ga4] if ga4 else []), *sent], store, alone=len(settings.api_key_values) <= 1
+            [*([ga4] if ga4 else []), *sent], store, alone=tenants.alone
         )
         self.audiences = AudienceService(AudienceStore(self._database), self.campaigns)
         self.brands = BrandService(memory, store)
@@ -224,7 +232,6 @@ class Platform:
             store,
             simulated=lambda: self.simulated,
         )
-        self.sessions = SessionService(SessionStore(self._database))
         links = RunLinks(self._database)
         self.run_views = RunViews(self.runs, links)
         self.strategy = StrategyService(self.campaigns, self.runs, store)

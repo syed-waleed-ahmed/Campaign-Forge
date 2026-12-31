@@ -11,6 +11,7 @@ import { TaggedLinks } from "../components/TaggedLinks";
 import { Targets } from "../components/Targets";
 import { TestSizes, TextResults } from "../components/TextResults";
 import { Loading, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 import { CHANNEL_METRICS, SITE_METRICS, daysText, hasSome } from "../lib/metrics";
 import { aboutText, isTotal } from "../lib/sources";
 import { count, list } from "../lib/text";
@@ -44,11 +45,12 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
   const sources = useSources();
   const { texts, tests } = results;
   const hasData = results.imports.length > 0;
-  const files = (
+  const mayEdit = useMay("edit");
+  const files = (hasData || mayEdit) && (
     <Part title={hasData ? "Imports" : "Import a file"}>
       {hasData && <Imports campaign={campaign} results={results} onDeleted={changed} />}
-      <ImportForm campaign={campaign} onSaved={changed} />
-      {sources.error && (
+      {mayEdit && <ImportForm campaign={campaign} onSaved={changed} />}
+      {mayEdit && sources.error && (
         <Problem
           title="It is not known which services can give results"
           error={sources.error}
@@ -57,11 +59,13 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
       )}
     </Part>
   );
-  const services = sources.data?.map((source) => (
-    <Part key={source.id} title={source.name} about={aboutText(source)}>
-      <SourceForm campaign={campaign} source={source} onSaved={changed} />
-    </Part>
-  ));
+  const services =
+    mayEdit &&
+    sources.data?.map((source) => (
+      <Part key={source.id} title={source.name} about={aboutText(source)}>
+        <SourceForm campaign={campaign} source={source} onSaved={changed} />
+      </Part>
+    ));
   const links = (
     <Part
       title="Links for your texts"
@@ -79,7 +83,16 @@ function ResultsPage({ campaign, results }: { campaign: Campaign; results: Resul
         <p role="status" className={said ? "said" : "hidden"}>
           {said}
         </p>
-        {hasData ? <Channels results={results} /> : <WhatToImport />}
+        {hasData ? (
+          <Channels results={results} />
+        ) : mayEdit ? (
+          <WhatToImport />
+        ) : (
+          <p className="lead">
+            This page shows what your campaign did, from the reports of your ad, mail and analytics
+            tools. An editor can import them.
+          </p>
+        )}
       </section>
       {!hasData && services}
       {!hasData && files}

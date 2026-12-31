@@ -16,6 +16,10 @@
   font-size: var(--small);
   line-height: 1.6;
 }
+.history .person {
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
 .history blockquote {
   margin: 0.25rem 0 0;
   padding-inline-start: 0.75rem;

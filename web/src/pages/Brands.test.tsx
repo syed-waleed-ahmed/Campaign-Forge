@@ -125,7 +125,7 @@ it("does not overwrite a brand that was changed in another window", async () => 
   const theirs = { ...BRAND, version: "v2", profile: { ...BRAND.profile, voice: "Theirs." } };
   server.answers["GET /brands/ecosip"] = [200, theirs];
   await user.click(screen.getByRole("button", { name: "Save the brand" }));
-  expect(await screen.findByText("This brand was changed in another window")).toBeTruthy();
+  expect(await screen.findByText("This brand was changed after you opened it")).toBeTruthy();
   expect(screen.getByLabelText<HTMLTextAreaElement>("Voice").value).toBe("Plain and warm. Mine.");
   server.answers["PUT /brands/ecosip"] = [200, { ...theirs, version: "v3" }];
   await user.click(screen.getByRole("button", { name: "Save what is on this page" }));
@@ -142,7 +142,7 @@ it("says that another brand has the name", async () => {
   await user.type(await screen.findByLabelText("Name"), "2");
   await user.click(screen.getByRole("button", { name: "Save the brand" }));
   expect(await screen.findByText("Your change was not saved.")).toBeTruthy();
-  expect(screen.queryByText("This brand was changed in another window")).toBeNull();
+  expect(screen.queryByText("This brand was changed after you opened it")).toBeNull();
 });
 
 it("says who uses a brand before it deletes it", async () => {

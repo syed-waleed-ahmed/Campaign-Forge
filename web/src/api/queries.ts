@@ -6,7 +6,15 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, type Campaign, type Extent, type Run, api, isSignedOut } from "./client";
+import {
+  ApiError,
+  type Campaign,
+  type Extent,
+  type Run,
+  api,
+  isForbidden,
+  isSignedOut,
+} from "./client";
 
 /** How often a list asks for news while a run is executing. */
 export const POLL_MS = 3000;
@@ -15,9 +23,11 @@ const ANSWER_MS = 2000;
 
 export function createQueryClient(): QueryClient {
   // A session can end while a page is open. Whatever request finds out, the frame of the page
-  // then asks for the session again and says so.
+  // then asks for the session again and says so. An owner can also change what somebody may do.
   const checkSession = (error: unknown) => {
-    if (isSignedOut(error)) void client.invalidateQueries({ queryKey: keys.session });
+    if (isSignedOut(error) || isForbidden(error)) {
+      void client.invalidateQueries({ queryKey: keys.session });
+    }
   };
   const client = new QueryClient({
     queryCache: new QueryCache({

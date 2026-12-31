@@ -19,6 +19,7 @@ from ...domain.campaign import (
     Setting,
     VersionOrigin,
 )
+from ...domain.members import Permission, Role
 from ...domain.notes import NoteSource, RuleState
 from ...domain.refine import OptionRequest, TextChange
 from ...exports import artifact_markdown, is_simulated, markdown_to_html
@@ -119,7 +120,14 @@ class RestoreRequest(_Request):
 # Responses
 # --------------------------------------------------------------------------- #
 class SessionInfo(BaseModel):
-    user: Literal["local", "api_key"]
+    user: Literal["local", "api_key", "member"]
+    name: str | None = Field(description="Of a member.")
+    role: Role | None = Field(description="Of a member.")
+    permissions: list[Permission] = Field(
+        description="What you may do. `approve`: also release a waiting step and set a campaign "
+        "live. `delete`: a campaign for good. `members`: manage them."
+    )
+    has_members: bool = Field(description="The workspace has members, so names can be seen.")
     expires_at: datetime | None = Field(description="Empty for a request with an API key.")
     provider: str
     simulated: bool = Field(description="The offline demo answers, not a model.")
@@ -343,6 +351,9 @@ class VersionInfo(BaseModel):
     simulated: bool
     model: str | None = Field(description="The model that wrote it. Empty for an edit.")
     created_at: datetime
+    saved_by: str | None = Field(
+        description="The name of the member who saved it. Empty if a run made it."
+    )
 
 
 class ProblemInfo(BaseModel):
@@ -403,6 +414,7 @@ class ContentDetail(BaseModel):
     outdated_by: list[Setting] = Field(description="What has changed. Empty: not outdated.")
     review: ReviewStatus | None = Field(description="Of this version. Empty: needs no approval.")
     approved_at: datetime | None
+    approved_by: str | None = Field(description="The name of the member, if it was one.")
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
@@ -590,6 +602,7 @@ def version_info(version: ContentVersion) -> VersionInfo:
         simulated=version.simulated,
         model=version.artifact.produced_by.model,
         created_at=version.created_at,
+        saved_by=version.saved_by,
     )
 
 
@@ -605,6 +618,7 @@ def content_detail(content: Content) -> ContentDetail:
         outdated_by=list(content.outdated_by),
         review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
+        approved_by=content.approval.approved_by if content.approval else None,
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),

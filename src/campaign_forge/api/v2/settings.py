@@ -17,6 +17,7 @@ from ...services import Platform
 from ...services.installation import Installation, ProviderUse
 from ..browser import SESSION_COOKIE, V2_PREFIX, session_token
 from ..gate import REQUESTS_OF_A_PAGE
+from ..permissions import access_of
 
 
 class ProviderUseInfo(BaseModel):
@@ -98,10 +99,10 @@ def _provider(use: ProviderUse) -> ProviderUseInfo:
     return ProviderUseInfo.model_validate(use, from_attributes=True)
 
 
-def _settings(platform: Platform, found: Installation, scope: Scope) -> SettingsInfo:
+def _settings(platform: Platform, found: Installation, *, local: bool) -> SettingsInfo:
     settings, state = platform.settings, platform.status()
     location = None
-    if scope == Scope.local():  # others need not know the folders of this server
+    if local:  # others need not know the folders of this server
         location = LocationInfo(
             database=str(found.location.database),
             runs=str(found.location.runs),
@@ -145,20 +146,27 @@ def add_settings_routes(
     router: APIRouter, platform: Platform, caller: Callable[..., Scope]
 ) -> None:
     @router.get("/settings", response_model=SettingsInfo, tags=["settings"])
-    def get_settings(scope: Scope = Depends(caller)) -> SettingsInfo:
+    def get_settings(request: Request, scope: Scope = Depends(caller)) -> SettingsInfo:
         """How this server is set. To change a value, edit `.env` and start it again."""
-        return _settings(platform, platform.installation, scope)
+        local = access_of(request).user == "local"
+        return _settings(platform, platform.installation, local=local)
 
     @router.get("/sessions", response_model=list[OpenSession], tags=["session"])
     def list_sessions(request: Request, scope: Scope = Depends(caller)) -> list[OpenSession]:
-        """The browsers that are signed in with your key, or on this computer. Newest first."""
-        found = platform.sessions.open_sessions(scope, session_token(request.headers))
+        """The browsers that are signed in as you: with your password, with your key, or on this
+        computer. Newest first."""
+        member = access_of(request).member
+        found = platform.sessions.open_sessions(
+            scope, session_token(request.headers), member=member
+        )
         return [OpenSession.model_validate(session, from_attributes=True) for session in found]
 
     @router.delete("/sessions", status_code=status.HTTP_204_NO_CONTENT, tags=["session"])
-    def sign_out_everywhere(response: Response, scope: Scope = Depends(caller)) -> None:
+    def sign_out_everywhere(
+        request: Request, response: Response, scope: Scope = Depends(caller)
+    ) -> None:
         """End every session of yours, also the one of this request."""
-        platform.sessions.close_all(scope)
+        platform.sessions.close_all(scope, member=access_of(request).member)
         response.delete_cookie(
             SESSION_COOKIE, path=V2_PREFIX.rstrip("/"), httponly=True, samesite="strict"
         )

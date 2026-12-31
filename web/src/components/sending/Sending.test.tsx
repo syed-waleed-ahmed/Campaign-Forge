@@ -5,7 +5,7 @@ import type { Channel, EmailOffer, PostOffer } from "../../api/connectors";
 import type { Campaign, Content } from "../../api/client";
 import type { Delivery } from "../../api/webhook";
 import { type Answers, openPage, refusal } from "../../pages/open-page";
-import { VERSION, campaignWith, contentOf } from "../../test-content";
+import { SESSION, VERSION, campaignWith, contentOf } from "../../test-content";
 
 const ON = { connected: true, problem: null };
 const OFF = { connected: false, problem: null };
@@ -29,6 +29,7 @@ const DELIVERY: Delivery = {
   http_status: 200,
   error: "",
   created_at: "2026-07-01T10:00:00Z",
+  sent_by: null,
   last_attempt_at: "2026-07-01T10:00:01Z",
   next_attempt_at: null,
   destination: "buffer",
@@ -255,6 +256,15 @@ it.each([
   expect(sent[0]?.[1]).toEqual({ version: 1, channel_id: "ch-1", after: "msg_1" });
 });
 
+it("says who of a team has sent the post that is there", async () => {
+  const there: Delivery = { ...DELIVERY, sent_by: "Ada Kern" };
+  answers[SENT] = [200, [there]];
+  answers[`GET ${POST}?version=1`] = [200, { ...OFFER, channels: [{ ...CHANNEL, there }] }];
+  const { user } = openText();
+  const dialog = await dialogOf(user, "Draft in Buffer (post 2)");
+  await within(dialog).findByText(/^Ada Kern sent it\. It went there as a draft\./);
+});
+
 it("offers nothing to press while a post is on its way", async () => {
   const there: Delivery = { ...DELIVERY, status: "waiting", next_attempt_at: "2099-07-01T10:02:00Z" };
   answers[SENT] = [200, [there]];
@@ -364,4 +374,47 @@ it("says in the calendar which text has to be approved first", async () => {
   expect(within(hint).getByRole("link").getAttribute("href")).toBe(ITEM);
   await screen.findByText("Draft in Buffer, version 1");
   expect(screen.queryByRole("button", { name: /to Buffer/ })).toBeNull();
+});
+
+// ------------------------------------------------------------------ For who may not send
+
+const FAILED: Delivery = { ...DELIVERY, id: "msg_2", part: 1, status: "failed", error: "No." };
+const VIEWER = [200, { ...SESSION, permissions: ["read"] }] satisfies Answers[string];
+const EDITOR = [200, { ...SESSION, permissions: ["read", "edit"] }] satisfies Answers[string];
+
+it.each([
+  ["a viewer", VIEWER],
+  ["an editor", EDITOR],
+])("tells %s what is there and who can send, without a button", async (_, session) => {
+  answers["GET /session"] = session;
+  answers[SENT] = [200, [DELIVERY, FAILED]];
+  openText();
+  const panel = await screen.findByRole("complementary", { name: "Buffer" });
+  await within(panel).findByText("1 post of version 1 is there.");
+  within(panel).getByText("An approver can send the posts.");
+  expect(screen.queryByRole("button", { name: /Buffer/ })).toBeNull();
+});
+
+it("shows an editor beside each post what became of it", async () => {
+  answers["GET /session"] = EDITOR;
+  answers[SENT] = [200, [DELIVERY, FAILED]];
+  openText();
+  await screen.findByText("Draft in Buffer");
+  screen.getByText("Not sent to Buffer");
+});
+
+it("does not ask who may not approve for an approval", async () => {
+  answers = answersFor({ ...POSTS, review: "draft", approved_at: null });
+  answers["GET /session"] = EDITOR;
+  answers[CALENDAR] = [200, { start: null, entries: [ENTRY] }];
+  answers[SENT] = [200, [DELIVERY]];
+  const { unmount } = openText();
+  const panel = await screen.findByRole("complementary", { name: "Buffer" });
+  within(panel).getByText("An approver can send the posts.");
+  expect(within(panel).queryByText(/^Approve/)).toBeNull();
+  unmount();
+  openPage("/campaigns/cmp-1/calendar", answers);
+  await screen.findByText("Draft in Buffer");
+  expect(screen.queryByText(/^Before you can send them/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Buffer/ })).toBeNull();
 });

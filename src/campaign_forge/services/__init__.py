@@ -5,6 +5,7 @@
 * :class:`CampaignService` plans, generates and edits saved campaigns (ADR-041), and
   :class:`SessionService` signs a browser in (ADR-043). :class:`CampaignManager` copies,
   archives and deletes them, and finds what needs a person (ADR-054).
+* :class:`MemberService` invites the people of a workspace and signs them in (ADR-073).
 * :class:`FactService` keeps the fact sheet of a campaign and corrects old values (ADR-048);
   :class:`LaunchService` approves texts and takes a campaign live (ADR-049).
 * :class:`ResultsService` keeps imported results (ADR-056), and :class:`PublishingService`
@@ -25,6 +26,7 @@ from .launch import LaunchService
 from .learning import LearningService
 from .live import LiveLimits, LiveQuota
 from .manage import CampaignManager
+from .members import MemberLink, MemberService
 from .plans import customize, tighten
 from .platform import Execution, Platform, ProviderInfo, RunOptions
 from .publishing import PublishingService
@@ -45,6 +47,8 @@ __all__ = [
     "LiveLimits",
     "LiveQuota",
     "LoginLinks",
+    "MemberLink",
+    "MemberService",
     "Platform",
     "ProviderInfo",
     "PublishingService",

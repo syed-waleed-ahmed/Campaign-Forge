@@ -25,8 +25,9 @@ from ..tools.sources import load_source_url
 from .runs import RunService
 
 _STOPPED = "The server stopped before the draft was finished."
-#: Websites that are read for one tenant at the same time. Each one keeps a thread of the
-#: server waiting, for a minute if it is slow, and the other requests need threads too.
+#: Websites that are read for one tenant, such as a team, at the same time. Each one keeps a
+#: thread of the server waiting, for a minute if it is slow, and the other requests need
+#: threads too.
 MAX_READING = 2
 
 
@@ -80,8 +81,10 @@ class BrandDrafter:
     def _place(self, scope: Scope) -> Iterator[None]:
         with self._lock:
             if self._reading[scope] >= MAX_READING:
+                whom = "your team" if scope.person else "you"
                 raise CapacityError(
-                    f"{MAX_READING} websites are being read for you already. Try again in a minute."
+                    f"{MAX_READING} websites are being read for {whom} already. "
+                    "Try again in a minute."
                 )
             self._reading[scope] += 1
         try:

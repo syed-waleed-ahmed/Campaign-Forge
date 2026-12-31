@@ -334,6 +334,19 @@ def test_an_approval_for_an_older_brand_sends_nothing(world: World, receiver: Re
         world.send()
 
 
+def test_the_history_names_the_member_who_sent_it(world: World, receiver: Receiver) -> None:
+    ada, bea = (ME.model_copy(update={"person": name}) for name in ("Ada", "Bea"))
+    receiver.status = 400  # is not tried again
+    sent = world.service.send(ada, *world.ids, 1)
+    assert sent.sent_by == "Ada" and world.service.send_next()
+    receiver.status = 200
+    assert world.service.repeat(bea, sent.id).sent_by == "Bea" and world.service.send_next()
+    assert world.service.repeat(ME, sent.id).sent_by is None and world.service.send_next()
+    entries, _ = world.platform.reviews.activity(ME, world.ids[0], limit=3)
+    assert [entry.person for entry in entries] == [None, "Bea", "Ada"]
+    assert not any(name in body for _, body in receiver.got for name in (b"Ada", b"Bea"))
+
+
 def test_the_archive_stops_no_delivery(world: World, receiver: Receiver) -> None:
     """It only hides the campaign. To stop a delivery, a person takes the approval back."""
     world.send()

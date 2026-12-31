@@ -430,6 +430,7 @@ def test_cli_notes_listing_and_forget(offline_cli: dict[str, Path], capsys: Any)
         "memory_records": 4,
         "campaigns": 0,
         "workflows": 0,
+        "members": 0,
         "runs": 1,
     }
     assert cli.main(["memory", "list", "--json"]) == 0

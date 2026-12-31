@@ -102,13 +102,12 @@ class Clients:
     problems: tuple[tuple[Destination, str], ...] = ()
 
     @classmethod
-    def configured(cls, settings: Settings) -> Clients:
+    def configured(cls, settings: Settings, *, alone: Callable[[], bool]) -> Clients:
         """An empty key is none: its service is not connected, which is no problem.
 
         The words of a service can have the address of this server in them. Only somebody who
-        has the server to themselves sees it.
+        has the server to themselves (``alone``) sees it.
         """
-        alone = len(settings.api_key_values) <= 1
         buffer = brevo = None
         problems = []
         try:

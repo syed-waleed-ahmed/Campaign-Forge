@@ -12,7 +12,7 @@ import ipaddress
 import json
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
@@ -101,8 +101,9 @@ class Service:
     #: Refusals that have a better explanation: the status, a part of the message in small
     #: letters, and what to say.
     known: tuple[tuple[int, str, str], ...] = ()
-    #: Show an IP address in the words of the service, which can be the one of this server.
-    shows_addresses: bool = False
+    #: Whether to show an IP address in the words of the service, which can be the one of this
+    #: server.
+    shows_addresses: Callable[[], bool] = field(default=lambda: False, repr=False)
     private_hosts: frozenset[str] = frozenset()
     resolver: Resolver | None = None
     key: str = field(default="", repr=False)
@@ -253,7 +254,7 @@ class Service:
             return ""
         if self.key:
             text = text.replace(self.key, REDACTED)
-        words = shown_words(text, addresses=self.shows_addresses)
+        words = shown_words(text, addresses=self.shows_addresses())
         return f"{self.name} says: {words}" if words else ""
 
 

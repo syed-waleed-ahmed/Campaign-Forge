@@ -70,7 +70,7 @@ While a run waits, the execution lists what a person has to decide on in `awaiti
 
 ## Campaigns: `/api/v2`
 
-A campaign keeps its brief, its runs and every version of its texts. These endpoints take the same `X-API-Key`, or the cookie of a [browser session](#browser-sessions).
+A campaign keeps its brief, its runs and every version of its texts. These endpoints take the same `X-API-Key`, or the cookie of a [browser session](#browser-sessions). What a member of a team may use depends on the [role](#members-of-a-team).
 
 | Method and path, below `/api/v2` | What it does | Success |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ curl -X POST "http://localhost:8000/api/v2/campaigns/$ID/results/sources/ga4/pre
 - **`visits` and `key_events`** come from the website, and all other measures from the channels. They stand next to each other and are never added up. `key_events_per_visit` can be above 1.
 - **`left_out`** counts the visits that belong to no text of the campaign, with the `reason`. **`limits`** says what makes the numbers less sure: `sampled` (with the `share` that was read), `withheld`, `other_row`, `cut` and `unfinished` (with a `day`). A `share` or a `day` that the service did not say is `null`.
 - **`link_names`** are the values of `utm_campaign` to look for. A name is taken in the form that links have, so `Spring Launch!` is `spring-launch`; one without a letter or a digit gets 422. Without `link_names` it is the name of the campaign now, and the names of the last import from this service.
-- **Whose visits.** `namesakes` are your other campaigns with such a name in their links: they have it now, or an import of theirs was asked for with it. `shared` is true if the server has API keys: everyone who uses it reads the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
+- **Whose visits.** `namesakes` are your other campaigns with such a name in their links: they have it now, or an import of theirs was asked for with it. `shared` is true if others than you and your team can use the server: all of them read the same property, so links of somebody else with the same name count too. In both cases the visits cannot be told apart.
 - **The newest answer that covers a day** counts for the whole day. Earlier imports whose days are all covered are deleted when it is saved; `replaced` in the preview is the number of their rows.
 - **The same answer** is one with the same visits, `limits` and `link_names`, if no newer one is about its days.
 
@@ -233,7 +233,7 @@ For every service:
 
 - **400** `bad_request`: Buffer or Brevo was asked for days, or Google Analytics without them; the settings of the service cannot be used; or the answer to save has no number.
 - **409** when saving: the service says something else by now, or the same answer is saved already.
-- **429** `rate_limited`: the [limit](#limits) of the key or of the whole server is reached, and nothing more was asked.
+- **429** `rate_limited`: the [limit](#limits) of the key or the team, or of the whole server, is reached, and nothing more was asked.
 - **502** `source_failed`: the service gave no answer, or only a part of one.
 
 Nothing was saved in any of these cases.
@@ -294,21 +294,56 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 
 `campaign-forge serve` runs the API and the campaign app for you alone, on 127.0.0.1 and without a key. It prints a link that signs in one browser.
 
+### Members of a team
+
+Several people can work on the campaigns of one key or of one computer, each with a password and a role ([ADR-073](DECISIONS.md), [how to start](DEPLOYMENT.md#a-team)). A program goes on with its key.
+
+| Method and path, below `/api/v2` | What it does | Success |
+| --- | --- | --- |
+| `GET /sign-in` | Whether anybody can sign in here with a password, and how many characters a new one needs. Needs no sign-in, like the next three. | 200 |
+| `POST /sign-in` | Open a session with `email` and `password` | 200 |
+| `POST /sign-in/link` | Whom a link is for, by its `token`: what stands behind `#token=`. Does not use the link. | 200 |
+| `POST /sign-in/link/password` | Choose a `password` with the `token` of a link, and sign in. The link works once. | 200 |
+| `PUT /session/password` | Change your own password: `current` and `new`. Your other sessions end. | 200 |
+| `GET /members` | Everybody in the team, with role and state | 200 |
+| `POST /members` | Invite somebody: `name`, `email` and `role`. The answer has the `token` of the link, once. | 201 |
+| `PATCH /members/{id}`, `DELETE /members/{id}` | Change the `role`, or remove a member. 409 for the last owner who can sign in. | 200, 204 |
+| `POST /members/{id}/link` | A new link, for a forgotten password or an invitation that has expired. The one before ends. | 200 |
+
+- **Roles** are `viewer`, `editor`, `approver` and `owner`, and each can do what the one before it can. The session lists what its user may do in `permissions`:
+
+  | Permission | For | From |
+  | --- | --- | --- |
+  | `read` | Every other `GET`, and one's own sessions and password | `viewer` |
+  | `edit` | Every other `POST`, `PUT`, `PATCH` and `DELETE` | `editor` |
+  | `approve` | `POST` and `DELETE .../approval`, `POST .../status`, and the decision about a step that waits, also in `/api/v1` | `approver` |
+  | `send` | `POST .../deliveries`, `.../repeat`, `.../parts/{n}/buffer` and `.../parts/{n}/brevo` | `approver` |
+  | `delete` | `DELETE /campaigns/{id}` | `owner` |
+  | `members` | `/members` | `owner` |
+
+- **An API key** has all of them except `members`.
+- **403 `forbidden`** says who can do it instead. A new role counts from the next request on.
+- **Who it was** is in `person` of an entry of the history, `approved_by` of a review, `saved_by` of a version, `asked_by` of a question to the assistant and `sent_by` of a delivery. It is the name at that time, and `null` for a key, for the user of the computer and for what the program does by itself. The decision about a step that waited has the name in its `detail`, or in its `error` if it was rejected.
+
 ## Authentication and tenancy
 
 - **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint below `/api/` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
-- **Behind a proxy.** The limit on wrong keys counts by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
+- **Behind a proxy.** The limits on wrong keys and on signing in count by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
 - **Headers.** Every answer of the API, errors too, forbids caching (`no-store`), frames and use by other sites. Only the files of the campaign app may be cached. There is no CORS: a browser app on another address cannot use the API.
-- **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored.
+- **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored. The [members of a team](#members-of-a-team) share one scope.
 
 ## Limits
 
 | Limit | Setting | Default | When exceeded |
 | --- | --- | --- | --- |
 | Requests per minute, per key | `CF_API_RATE_LIMIT` | 120 | 429 with `Retry-After` |
-| Requests per minute of the web app, per user | five times `CF_API_RATE_LIMIT` | 600 | 429 with `Retry-After` |
+| Requests per minute of the web app, per user or member | five times `CF_API_RATE_LIMIT` | 600 | 429 with `Retry-After` |
 | Wrong API keys per minute, per client address | (fixed) | 10 | 429 with `Retry-After`, also for the right key |
+| Attempts to sign in for one email address, in 15 minutes | (fixed) | 10 | 429 with `Retry-After`, also for the right password |
+| Attempts to sign in, and uses of a link, per minute and client address | (fixed) | 20 | 429 with `Retry-After` |
+| Passwords that are compared at once | (fixed) | 2, and 8 that wait | 503 with `Retry-After` |
+| Members of a team | (fixed) | 50 | 503 |
 | Size of a request body, in bytes | `CF_API_MAX_BODY_BYTES` | 2,000,000 | 413 |
 | Starts of work for a model per minute, per key: a run, resuming or approving one, a change on request, options, a question to the assistant or its proposal, a brand check, a brand draft, a suggested type | `CF_API_RUN_LIMIT` | 10 | 429 with `Retry-After` |
 | Questions to Google Analytics per hour, per key and for the whole server | (fixed) | 30 and 100 | 429 with `Retry-After` |
@@ -325,6 +360,8 @@ Counted by code from the versions that are stored. No model is called ([ADR-067]
 | Rows in one import | (fixed) | 20,000, with the rows that cannot be read | 422 |
 | Different channels in one import | (fixed) | 1,000 | 422 |
 
+A team counts as one key, together with the key of the same campaigns. Only the requests of the web app are counted for each member.
+
 Limits live in process memory. They reset on restart and apply per process; the API is designed for a single node (ADR-009).
 
 ## Errors
@@ -339,7 +376,9 @@ Every error has the same shape:
 | --- | --- | --- |
 | 400 | `bad_request` | A step that cannot be skipped, an input the workflow does not take, a built-in workflow id reused |
 | 401 | `unauthorized` | Missing or invalid `X-API-Key`, no keys configured, or a session that has ended |
-| 403 | `missing_header` | A change with a session cookie but without `X-CF-Client` |
+| 403 | `missing_header` | A change with a session cookie, or a sign-in, but without `X-CF-Client` |
+| 403 | `forbidden` | The [role](#members-of-a-team) of the member does not allow it |
+| 403 | `wrong_password` | The address and the password do not belong together, or the current password is wrong |
 | 403 | `provider_not_allowed` | `FREE_ONLY` refused the configured provider |
 | 404 | `not_found` | Unknown agent, workflow or run, including one owned by another key |
 | 409 | `conflict` | An illegal state change, such as cancelling or resuming a completed run, resuming one that is still executing, or approving a step that is not waiting for approval. The run stays as it is. In `/api/v2`, also a change that started from an older revision or version |
@@ -348,9 +387,10 @@ Every error has the same shape:
 | 422 | `incomplete_brief` | The brief of a campaign has gaps (`details` names the fields) |
 | 422 | `unreadable_file` | An imported file that cannot be understood as a whole. The message says why |
 | 422 | `ambiguous_dates` | Dates that can be read in two ways (`details` has an example) |
+| 422 | `weak_password` | A new password that is too short or repeats a few characters. The message says what to change |
 | 422 | `invalid_address` | A landing page that is not an address people can open |
 | 422 | `invalid_request`, `invalid_workflow` | A malformed body, or a workflow definition that fails validation (`details` lists every problem). Resuming a run or approving a step checks the run's stored definition too; rejecting a step does not |
-| 429 | `rate_limited` | A limit of the key or of the whole server was hit, or the client sent too many wrong keys |
+| 429 | `rate_limited` | A limit of the key, the team or the whole server was hit, or the client sent too many wrong keys |
 | 502 | `service_error` | Buffer or Brevo refused a request or did not answer. The message says what to do |
 | 502 | `source_failed` | A service that was asked for results gave none. The message says why |
 | 503 | `at_capacity` | Too many runs executing at once, or one of the [limits](#limits) on what can be stored |

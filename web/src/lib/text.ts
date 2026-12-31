@@ -132,7 +132,12 @@ export function settingNames(settings: Setting[]): string {
   return capital(list(settings.map((setting) => `the ${setting}`)));
 }
 
+/** Where a version is from, and who saved it if the workspace has members. */
 export function originLabel(version: Version): string {
+  return version.saved_by ? `${origin(version)}, by ${version.saved_by}` : origin(version);
+}
+
+function origin(version: Version): string {
   switch (version.origin) {
     case "generated":
       return version.simulated

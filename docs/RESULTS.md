@@ -66,11 +66,11 @@ What is a key event is decided in Google Analytics, not here.
 | --- | --- |
 | The link names a text that is not in this campaign | Somebody changed `utm_content`, or the link is from another campaign with the same name |
 | The link names this campaign, but no text | It is a link that you made by hand. Use the links of the page. |
-| The link names another campaign | If this is an earlier name of the campaign, open **Name in the links** and add it after a comma. Only the user of this computer sees these names. |
+| The link names another campaign | If this is an earlier name of the campaign, open **Name in the links** and add it after a comma. Only the user of this computer sees these names, and a team on the same campaigns if nobody else can use the server. |
 
 - **You can get the same days again.** The newest answer that has a day counts for the whole day, and the rows of earlier ones are replaced. No visit counts twice.
 - **A new name for the campaign** changes its new links, but not those that are out. The names that you asked for are kept with the import and asked for again the next time. You can type a name as the campaign had it: `Spring Launch` is looked for as `spring-launch`.
-- **Two campaigns with the same name** cannot be told apart in Google Analytics, so each gets the visits of both. If the other one is yours, the preview names it, also if it has another name by now. If the server has API keys, it can be the campaign of somebody else who uses it. The preview then says only that this is possible. Give each campaign a name of its own before you publish its links.
+- **Two campaigns with the same name** cannot be told apart in Google Analytics, so each gets the visits of both. If the other one is yours, the preview names it, also if it has another name by now. If others than you and your team can use the server, it can be a campaign of theirs. The preview then says only that this is possible. Give each campaign a name of its own before you publish its links.
 
 ### What limits the numbers
 
@@ -99,7 +99,7 @@ These sentences stand next to the numbers, before and after you save them:
 | Google does not accept the key | It was deleted or the account is disabled: make a new one, step 4 |
 | The clock of the server is wrong | A sign-in is valid for a short time only: set the clock |
 | The free quota is used up | [It comes back](FREE_TIER_POLICY.md#google-analytics) within the hour or the day |
-| Google Analytics got 30 requests from you within an hour, or 100 from this server | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
+| Google Analytics got 30 requests from you or your team within an hour, or 100 from this server | Wait as long as the message says. The limit is there because all who use the server share the quota of the property. |
 | Google Analytics answered with something that cannot be read | Get the results again. On a busy website, visits can come in while a long answer is read, and then its parts do not fit together. |
 
 If the console does not let you make a key, the rule `iam.disableServiceAccountKeyCreation` is on. It is on by default in organizations that were made [since 3 May 2024](https://docs.cloud.google.com/iam/docs/keys-create-delete). Whoever runs the organization can turn it off for this project. A project without an organization does not have it.
@@ -108,7 +108,7 @@ If the console does not let you make a key, the rule `iam.disableServiceAccountK
 
 - Google gets the period, the names in `utm_campaign` and the form of the tags. It gets no text, no brief and no other number.
 - The key stays in its file. The server reads it when it signs in, and it is never in the database, in an answer of the API, in the log or in a backup.
-- The property belongs to the whole server. Everyone with an API key can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
+- The property belongs to the whole server. Everyone with an API key, and everyone in a team who may edit, can ask for the visits of every campaign name in it, also of a campaign that is not theirs. So set it up only if all of them may ([SECURITY.md](SECURITY.md)).
 - To end the access, remove the service account in **Property access management**. What was saved stays until you delete the import.
 
 ## Buffer and Brevo
@@ -120,6 +120,8 @@ A service that has its key can be asked. Nothing more is to set up.
 1. Open **Results** and look for the part **Buffer** or **Brevo**.
 2. Press **Get results**. You see each post or email with its numbers, each one that is left out and why, and what saving would change in the rest of the page.
 3. Press **Save**. Until then nothing has changed.
+
+In a [team](DEPLOYMENT.md#a-team), everybody who may edit can do this, whoever sent the posts.
 
 Only what the campaign sent from here is asked for. A post that you wrote in Buffer, or a copy that you made there, is not known here. One answer is about the newest 60 posts or the newest 20 emails, and the preview says how many older ones there are.
 
@@ -164,7 +166,7 @@ None of them becomes a 0. If one had a number before, that number stays, and the
 | --- | --- |
 | Buffer does not have 4 of these posts any more, and there can be more | Ask again. The server remembers for a day which posts are gone and leaves them out. |
 | Buffer does not show some of these posts to this key | Make a key with the four permissions |
-| Buffer got 10 requests from you within an hour or 15 within 24 hours, or this takes more requests than you have left | Wait as long as the message says. All who use the server share the [limits of the account](FREE_TIER_POLICY.md#requests-for-results). |
+| Buffer got 10 requests from you or your team within an hour or 15 within 24 hours, or this takes more requests than are left | Wait as long as the message says. All who use the server share the [limits of the account](FREE_TIER_POLICY.md#requests-for-results). |
 | Anything else | An answer is taken whole or not at all, so nothing is saved if one part of it failed. The message says what the service said. |
 
 ### What nobody has seen yet

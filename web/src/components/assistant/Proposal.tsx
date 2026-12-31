@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { type Campaign, type Proposal, api } from "../../api/client";
 import { keys, useStoreCampaign } from "../../api/queries";
 import { placeLabel } from "../../lib/forms";
+import { useMay } from "../../lib/may";
 import { BRIEF_LABELS, capital, count, list, words } from "../../lib/text";
 import { SAVE } from "../../pages/Brief";
 import { Problem, State } from "../ui";
@@ -12,6 +13,7 @@ import { Problem, State } from "../ui";
 export function ProposalCard({ campaign, proposal }: { campaign: Campaign; proposal: Proposal }) {
   const client = useQueryClient();
   const store = useStoreCampaign();
+  const mayEdit = useMay("edit");
   const heading = useId();
   const card = useRef<HTMLElement>(null);
   // What is being typed into the brief is saved first, or one of the two would be lost.
@@ -50,7 +52,9 @@ export function ProposalCard({ campaign, proposal }: { campaign: Campaign; propo
       {open && proposal.outdated && <p className="caution">Out of date. {proposal.outdated}</p>}
       {apply.error && <Problem title="It was not applied" error={apply.error} />}
       {dismiss.error && <Problem title="It was not dismissed" error={dismiss.error} />}
-      {open ? (
+      {open && !mayEdit ? (
+        <p className="sub">Not decided yet. An editor can apply it.</p>
+      ) : open ? (
         <div className="actions">
           {!proposal.outdated && (
             <button

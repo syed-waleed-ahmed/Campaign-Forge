@@ -2248,6 +2248,7 @@
     {
      "kind": "text_edited",
      "by": "person",
+     "person": null,
      "item_id": "itm-eacf5f7ea23b",
      "version": 4,
      "run_id": null,
@@ -2267,6 +2268,7 @@
     {
      "kind": "results_imported",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2286,6 +2288,7 @@
     {
      "kind": "status_changed",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2305,6 +2308,7 @@
     {
      "kind": "text_approved",
      "by": "person",
+     "person": null,
      "item_id": "itm-e6e78c2dffb0",
      "version": 3,
      "run_id": null,
@@ -2324,6 +2328,7 @@
     {
      "kind": "text_approved",
      "by": "person",
+     "person": null,
      "item_id": "itm-511d75cfcc2c",
      "version": 3,
      "run_id": null,
@@ -2343,6 +2348,7 @@
     {
      "kind": "text_approved",
      "by": "person",
+     "person": null,
      "item_id": "itm-eacf5f7ea23b",
      "version": 3,
      "run_id": null,
@@ -2362,6 +2368,7 @@
     {
      "kind": "text_approved",
      "by": "person",
+     "person": null,
      "item_id": "itm-ebf90a8baed2",
      "version": 2,
      "run_id": null,
@@ -2381,6 +2388,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
+     "person": null,
      "item_id": "itm-511d75cfcc2c",
      "version": 3,
      "run_id": null,
@@ -2400,6 +2408,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
+     "person": null,
      "item_id": "itm-e6e78c2dffb0",
      "version": 3,
      "run_id": null,
@@ -2419,6 +2428,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
+     "person": null,
      "item_id": "itm-eacf5f7ea23b",
      "version": 3,
      "run_id": null,
@@ -2438,6 +2448,7 @@
     {
      "kind": "text_corrected",
      "by": "person",
+     "person": null,
      "item_id": "itm-ebf90a8baed2",
      "version": 2,
      "run_id": null,
@@ -2457,6 +2468,7 @@
     {
      "kind": "fact_changed",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2476,6 +2488,7 @@
     {
      "kind": "run_stopped",
      "by": "program",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": "run-7b84c97781ad",
@@ -2495,6 +2508,7 @@
     {
      "kind": "run_started",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": "run-7b84c97781ad",
@@ -2514,6 +2528,7 @@
     {
      "kind": "brief_changed",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2535,6 +2550,7 @@
     {
      "kind": "text_edited",
      "by": "person",
+     "person": null,
      "item_id": "itm-511d75cfcc2c",
      "version": 2,
      "run_id": null,
@@ -2554,6 +2570,7 @@
     {
      "kind": "run_stopped",
      "by": "program",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": "run-5716b7cd014f",
@@ -2573,6 +2590,7 @@
     {
      "kind": "status_changed",
      "by": "program",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2592,6 +2610,7 @@
     {
      "kind": "run_started",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": "run-5716b7cd014f",
@@ -2611,6 +2630,7 @@
     {
      "kind": "brief_changed",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2632,6 +2652,7 @@
     {
      "kind": "source_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2651,6 +2672,7 @@
     {
      "kind": "fact_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2670,6 +2692,7 @@
     {
      "kind": "fact_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2689,6 +2712,7 @@
     {
      "kind": "fact_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2708,6 +2732,7 @@
     {
      "kind": "fact_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2727,6 +2752,7 @@
     {
      "kind": "fact_added",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -2746,6 +2772,7 @@
     {
      "kind": "created",
      "by": "person",
+     "person": null,
      "item_id": null,
      "version": null,
      "run_id": null,
@@ -3214,6 +3241,7 @@
    "last_change": {
     "kind": "status_changed",
     "by": "person",
+    "person": null,
     "item_id": null,
     "version": null,
     "run_id": null,
@@ -4585,6 +4613,7 @@
    ],
    "review": null,
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -4592,7 +4621,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "objectives": [
@@ -4836,6 +4866,7 @@
    "outdated_by": [],
    "review": null,
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -4843,7 +4874,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "data": {
     "objectives": [
@@ -5099,6 +5131,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -5106,7 +5139,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "tagline": "Cold till tomorrow.",
@@ -5220,6 +5254,7 @@
    "outdated_by": [],
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "corrected",
@@ -5227,7 +5262,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "data": {
     "tagline": "Cold till tomorrow.",
@@ -5335,6 +5371,7 @@
    ],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -5342,7 +5379,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "variants": [
@@ -5586,6 +5624,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -5593,7 +5632,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "data": {
     "variants": [
@@ -5867,6 +5907,7 @@
    "outdated_by": [],
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
+   "approved_by": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -5874,7 +5915,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "data": {
     "variants": [
@@ -6119,6 +6161,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 4,
     "origin": "edited",
@@ -6126,7 +6169,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "data": {
     "variants": [
@@ -6388,6 +6432,7 @@
    ],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -6395,7 +6440,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "weeks": 4,
@@ -6666,6 +6712,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -6673,7 +6720,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "data": {
     "weeks": 4,
@@ -6963,6 +7011,7 @@
    "outdated_by": [],
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
+   "approved_by": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -6970,7 +7019,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "data": {
     "weeks": 4,
@@ -7252,6 +7302,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -7259,7 +7310,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "name": "Three emails for the first week",
@@ -7419,6 +7471,7 @@
    "outdated_by": [],
    "review": "draft",
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "edited",
@@ -7426,7 +7479,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    "data": {
     "name": "Three emails for the first week",
@@ -7586,6 +7640,7 @@
    "outdated_by": [],
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
+   "approved_by": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -7593,7 +7648,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "data": {
     "name": "Three emails for the first week",
@@ -7740,6 +7796,7 @@
    ],
    "review": null,
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -7747,7 +7804,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "data": {
     "concepts": [
@@ -7888,6 +7946,7 @@
    "outdated_by": [],
    "review": null,
    "approved_at": null,
+   "approved_by": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -7895,7 +7954,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "data": {
     "concepts": [
@@ -13265,7 +13325,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -13274,7 +13335,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13416,7 +13478,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -13425,7 +13488,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13567,7 +13631,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -13576,7 +13641,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13612,7 +13678,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -13621,7 +13688,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13657,7 +13725,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -13666,7 +13735,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13780,7 +13850,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -13789,7 +13860,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -13947,7 +14019,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 4,
@@ -13956,7 +14029,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14114,7 +14188,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -14123,7 +14198,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14237,7 +14313,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -14246,7 +14323,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14348,7 +14426,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 4,
@@ -14357,7 +14436,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14467,7 +14547,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -14476,7 +14557,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14634,7 +14716,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -14643,7 +14726,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14745,7 +14829,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 4,
@@ -14754,7 +14839,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14798,7 +14884,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -14807,7 +14894,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -14965,7 +15053,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -14974,7 +15063,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15084,7 +15174,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -15093,7 +15184,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15137,7 +15229,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -15146,7 +15239,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15248,7 +15342,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -15257,7 +15352,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15359,7 +15455,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -15368,7 +15465,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15470,7 +15568,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -15479,7 +15578,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15511,7 +15611,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -15520,7 +15621,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15622,7 +15724,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -15631,7 +15734,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15663,7 +15767,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -15672,7 +15777,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15704,7 +15810,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -15713,7 +15820,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15789,7 +15897,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -15798,7 +15907,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15830,7 +15940,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 3,
@@ -15839,7 +15950,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15897,7 +16009,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -15906,7 +16019,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -15982,7 +16096,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -15991,7 +16106,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    "changes": [
     {
@@ -16049,7 +16165,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 2,
@@ -16058,7 +16175,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "changes": [],
    "same": 23
@@ -16071,7 +16189,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    "new": {
     "number": 1,
@@ -16080,7 +16199,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    },
    "changes": [],
    "same": 23
@@ -16231,7 +16351,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16240,7 +16361,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ],
   "/campaigns/cmp-97ad3899246a/content/itm-ebf90a8baed2/versions": [
@@ -16251,7 +16373,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16260,7 +16383,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ],
   "/campaigns/cmp-97ad3899246a/content/itm-eacf5f7ea23b/versions": [
@@ -16271,7 +16395,8 @@
     "note": "People ask where we deliver",
     "simulated": true,
     "model": null,
-    "created_at": "2026-12-22T16:20:00Z"
+    "created_at": "2026-12-22T16:20:00Z",
+    "saved_by": null
    },
    {
     "number": 3,
@@ -16280,7 +16405,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    {
     "number": 2,
@@ -16289,7 +16415,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16298,7 +16425,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ],
   "/campaigns/cmp-97ad3899246a/content/itm-e6e78c2dffb0/versions": [
@@ -16309,7 +16437,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    {
     "number": 2,
@@ -16318,7 +16447,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16327,7 +16457,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ],
   "/campaigns/cmp-97ad3899246a/content/itm-511d75cfcc2c/versions": [
@@ -16338,7 +16469,8 @@
     "note": "Price: 29 EUR is now 32 EUR",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-29T11:30:00Z"
+    "created_at": "2026-10-29T11:30:00Z",
+    "saved_by": null
    },
    {
     "number": 2,
@@ -16347,7 +16479,8 @@
     "note": "The subject only spoke about water",
     "simulated": true,
     "model": null,
-    "created_at": "2026-10-27T14:10:00Z"
+    "created_at": "2026-10-27T14:10:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16356,7 +16489,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ],
   "/campaigns/cmp-97ad3899246a/content/itm-ebe33a7e273a/versions": [
@@ -16367,7 +16501,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-28T09:05:00Z"
+    "created_at": "2026-10-28T09:05:00Z",
+    "saved_by": null
    },
    {
     "number": 1,
@@ -16376,7 +16511,8 @@
     "note": "",
     "simulated": true,
     "model": "fake-model",
-    "created_at": "2026-10-26T09:40:00Z"
+    "created_at": "2026-10-26T09:40:00Z",
+    "saved_by": null
    }
   ]
  },

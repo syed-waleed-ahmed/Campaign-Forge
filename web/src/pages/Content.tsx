@@ -18,6 +18,7 @@ import { Back, Loading, Notice, Problem, Tag, When } from "../components/ui";
 import { Versions } from "../components/Versions";
 import { useCheck } from "../lib/check";
 import { FORMS, placeLabel } from "../lib/forms";
+import { useMay } from "../lib/may";
 import { useNews } from "../lib/news";
 import { list, originLabel } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
@@ -63,7 +64,10 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
   });
 
   // The newest version is for editing. While a draft of an older one is open, it is for reading.
-  const reading = version !== null && (version !== newest || outrun);
+  // A draft stays in its form, also if the person gets a role that only reads.
+  const mayEdit = useMay("edit");
+  const older = version !== null && (version !== newest || outrun);
+  const reading = older || (!mayEdit && draft === null);
   const form = reading ? undefined : FORMS[item.kind];
   const label = (place: string) => placeLabel(item.kind, place);
   const [heard, hear] = useState("");
@@ -105,20 +109,24 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             title={`You are reading version ${version} of ${newest}`}
             actions={
               <>
-                <button
-                  type="button"
-                  disabled={restore.isPending || draft !== null}
-                  onClick={() => restore.mutate(version)}
-                >
-                  Restore this version
-                </button>
+                {mayEdit && (
+                  <button
+                    type="button"
+                    disabled={restore.isPending || draft !== null}
+                    onClick={() => restore.mutate(version)}
+                  >
+                    Restore this version
+                  </button>
+                )}
                 <Link to="?">Back to the newest</Link>
               </>
             }
           >
-            {draft
-              ? "You have changes that are not saved. Save or drop them before you restore."
-              : `Restoring makes a copy of it version ${newest + 1}. Nothing is lost.`}
+            {!mayEdit
+              ? null
+              : draft
+                ? "You have changes that are not saved. Save or drop them before you restore."
+                : `Restoring makes a copy of it version ${newest + 1}. Nothing is lost.`}
           </Notice>
         )}
         {outrun && version === newest && (
@@ -149,7 +157,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
             {item.simulated && <Tag>Simulated</Tag>}
           </h2>
-          {form && compared === null && content.data && (
+          {(form || !mayEdit) && compared === null && content.data && (
             <p className="sub">
               Version {content.data.version.number}. {originLabel(content.data.version)},{" "}
               <When at={content.data.version.created_at} />.
@@ -213,7 +221,7 @@ function Workspace({ campaign, item }: { campaign: Campaign; item: ContentSummar
             ) : (
               <Notes notes={content.data.notes} label={label} />
             ))}
-          {compared === null && !reading && <SendingState item={item} />}
+          {compared === null && !older && <SendingState item={item} />}
           {compared === null && content.data && content.data.review !== null && (
             <SendToWebhook
               campaign={campaign.id}

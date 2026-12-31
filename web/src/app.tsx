@@ -18,6 +18,7 @@ import { ContentList } from "./pages/ContentList";
 import { DeliveriesPage } from "./pages/Deliveries";
 import { Facts } from "./pages/Facts";
 import { History } from "./pages/History";
+import { Join } from "./pages/Join";
 import { Launch } from "./pages/Launch";
 import { Login } from "./pages/Login";
 import { Plan } from "./pages/Plan";
@@ -30,6 +31,7 @@ import { StrategyPage } from "./pages/Strategy";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
+  { path: "/join", element: <Join /> },
   {
     element: <Shell />,
     children: [

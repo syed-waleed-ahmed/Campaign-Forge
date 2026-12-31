@@ -607,7 +607,7 @@ def test_sessions_end_and_can_be_revoked(database: Database) -> None:
     start = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
     end = start + timedelta(hours=1)
     sessions.add("token-1", ME, created_at=start, expires_at=end)
-    assert sessions.find("token-1", at=start) == (ME, end)
+    assert sessions.find("token-1", at=start) == (ME, end, None)
     assert sessions.find("token-2", at=start) is None
     assert sessions.find("token-1", at=end) is None
     sessions.add("token-2", OTHER, created_at=end, expires_at=end + timedelta(hours=1))

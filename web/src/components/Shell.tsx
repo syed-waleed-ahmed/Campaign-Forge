@@ -9,8 +9,9 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router";
-import { api, isSignedOut } from "../api/client";
+import { type Session, api, isSignedOut } from "../api/client";
 import { keys, useSession } from "../api/queries";
+import { Permissions, roleName } from "../lib/may";
 import { Navigation } from "./Navigation";
 import { Loading, Notice, Problem } from "./ui";
 
@@ -48,59 +49,87 @@ export function Shell() {
       </main>
     );
   }
+  const { simulated, permissions } = session.data;
+  const readsOnly = !permissions.includes("edit");
   return (
-    <Frame
-      account={
-        <>
-          <span className="who">
-            {session.data.user === "local" ? "This computer" : "Signed in with an API key"}
-          </span>
-          <button
-            type="button"
-            className="quiet"
-            title="Sign out"
-            onClick={() => signOut.mutate()}
-            disabled={signOut.isPending}
-          >
-            <LogOut />
-            <span className="name">Sign out</span>
-          </button>
-        </>
-      }
-      banner={
-        session.data.simulated && (
+    <Permissions value={permissions}>
+      <Frame
+        account={
           <>
-            <strong>Simulated.</strong> The offline demo answers, not a model. Its texts show how
-            the app works and are not meant to be used.
+            <Who session={session.data} />
+            <button
+              type="button"
+              className="quiet"
+              title="Sign out"
+              onClick={() => signOut.mutate()}
+              disabled={signOut.isPending}
+            >
+              <LogOut />
+              <span className="name">Sign out</span>
+            </button>
           </>
-        )
-      }
-    >
-      {signedOut && (
-        // Not a redirect: it would throw away a text that is being edited.
-        <Notice
-          kind="error"
-          title="Your session has ended"
-          actions={
+        }
+        banner={
+          (simulated || readsOnly) && (
             <>
-              <a href="/login" target="_blank" rel="noreferrer">
-                Sign in in a new tab
-              </a>
-              <button
-                type="button"
-                onClick={() => void client.invalidateQueries({ queryKey: keys.session })}
-              >
-                I have signed in
-              </button>
+              {simulated && (
+                <p>
+                  <strong>Simulated.</strong> The offline demo answers, not a model. Its texts show
+                  how the app works and are not meant to be used.
+                </p>
+              )}
+              {readsOnly && (
+                <p className="reads-only">
+                  <strong>You can read everything here, but not change it.</strong> An owner can give
+                  you another role.
+                </p>
+              )}
             </>
-          }
-        >
-          What you typed is still on this page, but it cannot be saved until you sign in again.
-        </Notice>
-      )}
-      {signOut.error && <Problem title="You could not be signed out" error={signOut.error} />}
-      <Outlet />
-    </Frame>
+          )
+        }
+      >
+        {signedOut && (
+          // Not a redirect: it would throw away a text that is being edited.
+          <Notice
+            kind="error"
+            title="Your session has ended"
+            actions={
+              <>
+                <a href="/login" target="_blank" rel="noreferrer">
+                  Sign in in a new tab
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void client.invalidateQueries({ queryKey: keys.session })}
+                >
+                  I have signed in
+                </button>
+              </>
+            }
+          >
+            What you typed is still on this page, but it cannot be saved until you sign in again.
+          </Notice>
+        )}
+        {signOut.error && <Problem title="You could not be signed out" error={signOut.error} />}
+        <Outlet />
+      </Frame>
+    </Permissions>
+  );
+}
+
+function Who({ session: { user, name, role } }: { session: Session }) {
+  if (!name) {
+    return (
+      <span className="who">
+        {user === "local" ? "This computer" : "Signed in with an API key"}
+      </span>
+    );
+  }
+  return (
+    <span className="who">
+      <strong>{name}</strong>
+      {role && <span className="sub">{roleName(role)}</span>}
+    </span>
   );
 }
 

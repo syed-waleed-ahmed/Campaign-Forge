@@ -2,7 +2,7 @@
 
 It listens on 127.0.0.1 only and prints a link that signs in one browser. The session lasts a
 week, also over a restart, and works on the same campaigns, brands and runs as the command
-line. To serve other people, run ``python -m campaign_forge.api`` with ``CF_API_KEYS``.
+line. To serve a team, run ``python -m campaign_forge.api`` (docs/DEPLOYMENT.md).
 """
 
 from __future__ import annotations

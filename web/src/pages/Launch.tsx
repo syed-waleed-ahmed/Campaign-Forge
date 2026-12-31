@@ -16,6 +16,8 @@ import { STATUSES } from "../components/CampaignStatus";
 import { DatesForm } from "../components/DatesForm";
 import { Field, Loading, Notice, Problem, State, focusProblem } from "../components/ui";
 import { labelIn } from "../lib/forms";
+import { useMay } from "../lib/may";
+import { weekdayText } from "../lib/metrics";
 import { useNews } from "../lib/news";
 import { addressOf } from "../lib/places";
 import { type Mark, count, moment } from "../lib/text";
@@ -25,6 +27,7 @@ import "./launch.css";
 /** What is still open before a campaign goes live, and the change of its status. */
 export function Launch() {
   const campaign = useCurrentCampaign();
+  const mayEdit = useMay("edit");
   const query = useLaunchCheck(campaign.id);
   const { heading, news, tell } = useNews();
   const check = query.data;
@@ -53,12 +56,26 @@ export function Launch() {
         <div className="launch">
           <Rules campaign={campaign} check={check} />
           <div>
-            <DatesForm campaign={campaign} tell={tell} />
+            {mayEdit ? <DatesForm campaign={campaign} tell={tell} /> : <Dates campaign={campaign} />}
             <Status key={check.status} campaign={campaign.id} check={check} tell={tell} />
           </div>
         </div>
       )}
     </>
+  );
+}
+
+function Dates({ campaign: { dates } }: { campaign: Campaign }) {
+  return (
+    <section className="panel" aria-labelledby="dates">
+      <h2 id="dates">Campaign dates</h2>
+      <dl>
+        <dt>First day</dt>
+        <dd>{dates.start ? weekdayText(dates.start) : "Not decided"}</dd>
+        <dt>Last day</dt>
+        <dd>{dates.end ? weekdayText(dates.end) : "Not decided"}</dd>
+      </dl>
+    </section>
   );
 }
 
@@ -172,7 +189,8 @@ function Status({
   });
 
   const open = check.open_points;
-  const canGoLive = check.next.includes("active");
+  const mayApprove = useMay("approve");
+  const canGoLive = mayApprove && check.next.includes("active");
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (change.isPending) return;
@@ -184,6 +202,7 @@ function Status({
     <section className="signoff panel" aria-labelledby="status">
       <h2 id="status">{TITLES[check.status]}</h2>
       <LastChange check={check} />
+      {!mayApprove && <p className="hint">Only an approver can change this.</p>}
       {change.error && <Problem title="The status was not changed" error={change.error} />}
       {canGoLive && check.blocked && <Notice kind="warning">{check.blocked}</Notice>}
       {canGoLive && !check.blocked && (
@@ -208,7 +227,7 @@ function Status({
           </button>
         </form>
       )}
-      {check.status === "active" && (
+      {mayApprove && check.status === "active" && (
         <div className="actions">
           <button
             type="button"
@@ -240,6 +259,7 @@ function LastChange({ check }: { check: LaunchCheck }) {
     <div>
       <p>
         Since {moment(last.at)}
+        {last.person && `, set by ${last.person}`}
         {open > 0 && `, with ${count(open, "open point")}`}.
       </p>
       {last.note && (

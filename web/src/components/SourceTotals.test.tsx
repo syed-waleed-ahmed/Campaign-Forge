@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Import, Overlap, ResultMetrics, Results } from "../api/results";
 import type { Counted, NotCounted, Source, TotalsPreview } from "../api/resultSources";
 import { type Answers, openPage, refusal } from "../pages/open-page";
-import { EMAILS, campaignWith, contentOf } from "../test-content";
+import { EMAILS, SESSION, campaignWith, contentOf } from "../test-content";
 
 const BUFFER: Source = { id: "buffer", name: "Buffer", counts: "totals", problem: null };
 const BREVO: Source = { id: "brevo", name: "Brevo", counts: "totals", problem: null };
@@ -273,10 +273,25 @@ it("says on the page what the totals are, and where a file can have the same num
   expect(screen.getByText(/In a file, write 0 where there was none\./).textContent).toMatch(
     /Buffer does not report every number/,
   );
+  expect(screen.getByText(/same posts or emails, keep only one of the two\.$/)).toBeTruthy();
   // Buffer counts no visits, so no goal for them can be set.
   const numbers = within(screen.getByLabelText("Number")).getAllByRole("option");
   expect(numbers.map((option) => option.textContent)).not.toContain("Visits");
   // Two answers can be about the same days, so the time says which one it is.
   await user.click(screen.getByRole("button", { name: /^Delete Buffer, .*2026.*\d:\d\d/ }));
   expect(screen.getByRole("heading", { name: /^Delete Buffer, .*2026.*\d:\d\d.*\?$/ })).toBeTruthy();
+});
+
+it("shows a viewer the numbers, and who can do something about them", async () => {
+  openPage(PAGE, {
+    ...ANSWERS,
+    "GET /session": [200, { ...SESSION, permissions: ["read"] }],
+    "GET /campaigns/cmp-1/results": [200, SAVED],
+  });
+  expect(await screen.findByText(/from 1 imported file and Buffer\./)).toBeTruthy();
+  expect(
+    await screen.findByText(/same posts or emails, an editor can delete one of the two\.$/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^(Get results|Save|Delete)/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Buffer" })).toBeNull();
 });

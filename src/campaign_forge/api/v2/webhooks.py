@@ -42,6 +42,7 @@ class DeliveryInfo(BaseModel):
         description="Why the last attempt failed. Empty while the text is being sent."
     )
     created_at: datetime
+    sent_by: str | None = Field(description="The member who sent it.")
     last_attempt_at: datetime | None
     next_attempt_at: datetime | None = Field(description="Only while it is waiting.")
     destination: Destination

@@ -249,7 +249,7 @@ class RunService:
                 step_id,
                 scope=scope,
                 approved=approved,
-                comment=comment or None,
+                comment=_decision(scope, comment, approved=approved),
                 edited_data=edited_data,
                 limits=budget,
             ),
@@ -534,3 +534,11 @@ class RunService:
             remember_run(self.memory, record)
         except MemoryStoreError as exc:  # history is a convenience: it never fails a run
             _log.warning("run %s is not in the campaign history: %s", record.run_id, exc)
+
+
+def _decision(scope: Scope, comment: str, *, approved: bool) -> str | None:
+    """What the run keeps of a decision: the comment and, in a team, the name of who made it."""
+    if scope.person is None:
+        return comment or None
+    by = f"{'approved' if approved else 'rejected'} by {scope.person}"
+    return f"{by}: {comment}" if comment else by

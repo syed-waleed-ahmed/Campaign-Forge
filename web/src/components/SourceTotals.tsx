@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { Campaign } from "../api/client";
 import type { Overlap } from "../api/results";
 import type { NotCounted, Source, TotalsPreview } from "../api/resultSources";
+import { useMay } from "../lib/may";
 import { METRICS, dayText, metricText } from "../lib/metrics";
 import { partOf, whyText } from "../lib/sources";
 import { capital, count, list } from "../lib/text";
@@ -202,6 +203,7 @@ function Reason({
 /** Where a file and a service have numbers that can be about the same posts. Only a person knows
  * if they are. */
 export function Overlaps({ overlaps }: { overlaps: Overlap[] }) {
+  const mayEdit = useMay("edit");
   if (overlaps.length === 0) return null;
   return (
     <Notice kind="warning" title="Some numbers may count twice">
@@ -212,7 +214,8 @@ export function Overlaps({ overlaps }: { overlaps: Overlap[] }) {
           </li>
         ))}
       </ul>
-      All of them count. If they are about the same posts or emails, keep only one of the two.
+      All of them count. If they are about the same posts or emails,{" "}
+      {mayEdit ? "keep only one of the two." : "an editor can delete one of the two."}
     </Notice>
   );
 }

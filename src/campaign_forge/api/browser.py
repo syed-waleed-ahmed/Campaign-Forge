@@ -8,6 +8,7 @@
 * **Writes** also need the header ``X-CF-Client``. A page from another port of the same
   computer counts as the same site, but it cannot send this header without permission that
   the server never gives.
+* **A member** signs in with a password instead (ADR-073). The session is the same.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.requests import Request
 
+from ..domain.members import Access
 from ..domain.scope import Scope
 from ..exceptions import StorageError
 from ..logging_config import get_logger
@@ -74,11 +76,23 @@ def session_token(headers: Headers) -> str | None:
     return cookie.value if cookie else None
 
 
+def check_client(headers: Headers) -> None:
+    """
+    Raises:
+        ApiError: if a change could come from another site.
+    """
+    if not headers.get(CLIENT_HEADER):
+        raise ApiError(
+            403, "missing_header", f"A change from a browser needs the {CLIENT_HEADER} header."
+        )
+
+
 class BrowserAccess:
-    """Finds the tenant of a session.
+    """Finds out who a session belongs to.
 
     A session is worth no more than what opened it: it ends when its API key is removed from
-    the settings, and one of the local user works only on a server that has sign-in links.
+    the settings, one of the local user works only on a server that has sign-in links, and one
+    of a member ends with the member.
     """
 
     def __init__(
@@ -88,11 +102,12 @@ class BrowserAccess:
         self._tenants = {*tenants, *([Scope.local()] if links is not None else [])}
         self._links = links
 
-    def redeem(self, token: str) -> Scope | None:
-        """The tenant that a sign-in link opens, once."""
-        return self._links.redeem(token) if self._links is not None else None
+    def redeem(self, token: str) -> Access | None:
+        """What a sign-in link opens, once."""
+        scope = self._links.redeem(token) if self._links is not None else None
+        return None if scope is None else _without_member(scope)
 
-    async def session_tenant(self, method: str, headers: Headers) -> Scope:
+    async def session_access(self, method: str, headers: Headers) -> Access:
         token = session_token(headers)
         session = None
         if token:
@@ -101,10 +116,14 @@ class BrowserAccess:
                 session = await run_in_threadpool(self._sessions.find, token)
             except StorageError as exc:
                 raise ApiError(500, "storage_error", str(exc)) from exc
-        if session is None or session.scope not in self._tenants:
+        if session is None or not (session.member or session.scope in self._tenants):
             raise ApiError(401, "unauthorized", "Sign in first, or send an API key.")
-        if method not in _SAFE_METHODS and not headers.get(CLIENT_HEADER):
-            raise ApiError(
-                403, "missing_header", f"A change from a browser needs the {CLIENT_HEADER} header."
-            )
-        return session.scope
+        if method not in _SAFE_METHODS:
+            check_client(headers)
+        if session.member:
+            return Access.of_member(session.member)
+        return _without_member(session.scope)
+
+
+def _without_member(scope: Scope) -> Access:
+    return Access.of_local() if scope == Scope.local() else Access.of_key(scope)

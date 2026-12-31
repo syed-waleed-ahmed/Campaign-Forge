@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { Setting } from "../api/client";
 import { type TextRef, useDeliveries, useRepeatDelivery, useSendText, useWebhook } from "../api/webhook";
+import { useMay } from "../lib/may";
 import { list } from "../lib/text";
 import { DeliveryState } from "./Delivery";
 import { Problem } from "./ui";
@@ -18,6 +19,7 @@ export function SendToWebhook({ campaign, item, ...shown }: TextRef & Shown) {
   const { version } = shown;
   const ready = shown.approved && shown.outdated_by.length === 0;
   const text = { campaign, item };
+  const maySend = useMay("send");
   const webhook = useWebhook();
   const host = webhook.data?.host;
   const deliveries = useDeliveries(text, Boolean(host));
@@ -35,8 +37,9 @@ export function SendToWebhook({ campaign, item, ...shown }: TextRef & Shown) {
       <h2 id="webhook">Webhook</h2>
       <p className="sub">Approved texts go to {host}.</p>
       <div role="status">{last && <DeliveryState delivery={last} />}</div>
-      {!ready && <p className="hint">{missing(shown)}</p>}
-      {ready && last?.status !== "waiting" && (
+      {maySend && !ready && <p className="hint">{missing(shown)}</p>}
+      {!maySend && <p className="hint">An approver can send them.</p>}
+      {maySend && ready && last?.status !== "waiting" && (
         <button
           type="button"
           disabled={busy || deliveries.isPending}

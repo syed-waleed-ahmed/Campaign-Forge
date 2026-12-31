@@ -9,6 +9,7 @@ import {
   useSources,
 } from "../../api/sources";
 import { bytesOf, lengthOf } from "../../lib/limits";
+import { useMay } from "../../lib/may";
 import { dayText } from "../../lib/metrics";
 import { useNews } from "../../lib/news";
 import { useFormFocus } from "../../lib/opener";
@@ -80,6 +81,7 @@ function List({
   tell,
 }: Props & { campaign: Campaign; data: SourcesData; tell: (news: string) => void }) {
   const { sources, max_sources, read_by, read_limit, read_url_limit } = data;
+  const mayEdit = useMay("edit");
   const open = useFormFocus<SourceDraft>(draft, onDraft);
   const [removing, setRemoving] = useState<Source | null>(null);
   const edited = sources.find((source) => source.id === draft?.source?.id);
@@ -119,7 +121,7 @@ function List({
     <>
       <p className="hint">
         {sources.length === 0
-          ? "No sources yet. Add a customer interview, survey notes, a page of a competitor or a study, and the research uses it as evidence."
+          ? `No sources yet. ${mayEdit ? "Add" : "An editor can add"} a customer interview, survey notes, a page of a competitor or a study, and the research uses it as evidence.`
           : about(
               read_by,
               campaign.run !== null,
@@ -138,9 +140,16 @@ function List({
                   source={source}
                   unread={unread}
                   addressLimit={read_url_limit}
-                  locked={dirty || remove.isPending}
-                  onEdit={open(draftOf(source))}
-                  onRemove={() => setRemoving(source)}
+                  tools={
+                    mayEdit && (
+                      <Tools
+                        source={source}
+                        locked={dirty || remove.isPending}
+                        onEdit={open(draftOf(source))}
+                        onRemove={() => setRemoving(source)}
+                      />
+                    )
+                  }
                 />
               )}
             </li>
@@ -157,7 +166,8 @@ function List({
       )}
       {draft && !edited
         ? form
-        : !unread && (
+        : mayEdit &&
+          !unread && (
             <div className="actions">
               <button
                 type="button"
@@ -205,17 +215,14 @@ function Line({
   source,
   unread,
   addressLimit,
-  locked,
-  onEdit,
-  onRemove,
+  tools,
 }: {
   source: Source;
   unread: boolean;
   /** How many characters of an address a step reads. 0: none. */
   addressLimit: number;
-  locked: boolean;
-  onEdit: MouseEventHandler;
-  onRemove: () => void;
+  /** For who can change it. Everybody else opens the words here, and not in the form. */
+  tools: ReactNode;
 }) {
   const { title, url, dated, characters, read_characters } = source;
   const cut = !unread && read_characters < characters;
@@ -244,30 +251,54 @@ function Line({
               `. Only the first ${number(addressLimit)} characters of the address are read`}
           </p>
         )}
+        {!tools && (
+          <details>
+            <summary>
+              Read it<span className="hidden">: {title}</span>
+            </summary>
+            <p className="words">{source.text}</p>
+          </details>
+        )}
       </div>
-      <div className="actions">
-        <button
-          type="button"
-          className="icon quiet"
-          id={`edit-${source.id}`}
-          title={`Edit ${title}`}
-          disabled={locked}
-          onClick={onEdit}
-        >
-          <Pencil />
-          <span className="hidden">Edit {title}</span>
-        </button>
-        <button
-          type="button"
-          className="icon quiet"
-          title={`Remove ${title}`}
-          disabled={locked}
-          onClick={onRemove}
-        >
-          <Trash2 />
-          <span className="hidden">Remove {title}</span>
-        </button>
-      </div>
+      {tools}
     </>
+  );
+}
+
+function Tools({
+  source: { id, title },
+  locked,
+  onEdit,
+  onRemove,
+}: {
+  source: Source;
+  locked: boolean;
+  onEdit: MouseEventHandler;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="actions">
+      <button
+        type="button"
+        className="icon quiet"
+        id={`edit-${id}`}
+        title={`Edit ${title}`}
+        disabled={locked}
+        onClick={onEdit}
+      >
+        <Pencil />
+        <span className="hidden">Edit {title}</span>
+      </button>
+      <button
+        type="button"
+        className="icon quiet"
+        title={`Remove ${title}`}
+        disabled={locked}
+        onClick={onRemove}
+      >
+        <Trash2 />
+        <span className="hidden">Remove {title}</span>
+      </button>
+    </div>
   );
 }

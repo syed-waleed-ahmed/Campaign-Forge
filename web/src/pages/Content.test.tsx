@@ -167,5 +167,8 @@ it("keeps the focus near when a version is restored at once", async () => {
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Restore this version" })).toBeNull(),
   );
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Text/ }));
+  // In an effect, so a moment after the button is gone.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Text/ })),
+  );
 });

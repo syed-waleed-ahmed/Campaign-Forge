@@ -235,16 +235,17 @@ class DeliveryStore:
         return [_delivery(row) for row in rows]
 
     def requeue(self, scope: Scope, delivery_id: str, *, at: datetime) -> Delivery:
-        """Make a failed delivery due again. Another one stays as it is."""
+        """Make a failed delivery due again, for whoever asks now. Another one stays as it is."""
         with self._database.write() as conn:
             conn.execute(
                 "UPDATE webhook_deliveries SET status = ?, attempts = 0, queued_at = ?, "
-                "next_attempt_at = ?, http_status = NULL, error = '' "
+                "next_attempt_at = ?, http_status = NULL, error = '', sent_by = ? "
                 "WHERE id = ? AND status = ? AND org_id = ? AND user_id = ?",
                 (
                     DeliveryStatus.WAITING.value,
                     _text(at),
                     _text(at),
+                    scope.person,
                     delivery_id,
                     DeliveryStatus.FAILED.value,
                     scope.org_id,
@@ -370,6 +371,7 @@ class DeliveryStore:
                     entry = ActivityEntry(
                         kind=kind,
                         by="program",
+                        person=row["sent_by"],
                         item_id=row["item_id"],
                         version=row["number"],
                         note=row["error"] or row["target_name"],
@@ -466,6 +468,7 @@ def _insert(
         "user_id": scope.user_id,
         "status": DeliveryStatus.WAITING.value,
         "attempts": 0,
+        "sent_by": scope.person,
         "queued_at": _text(at),
         "next_attempt_at": _text(at),
         "created_at": _text(at),
@@ -506,6 +509,7 @@ def _delivery(row: sqlite3.Row) -> Delivery:
         error=row["error"],
         created_at=row["created_at"],
         queued_at=row["queued_at"],
+        sent_by=row["sent_by"],
         last_attempt_at=row["last_attempt_at"],
         next_attempt_at=row["next_attempt_at"],
         destination=row["destination"],

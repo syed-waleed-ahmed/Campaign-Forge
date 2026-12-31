@@ -4,6 +4,7 @@ import { ApiError, type Campaign } from "../api/client";
 import { type Fact, type OldValue, factsApi, useRefresh } from "../api/facts";
 import { useStoreCampaign } from "../api/queries";
 import { labelIn } from "../lib/forms";
+import { useMay } from "../lib/may";
 import { addressOf } from "../lib/places";
 import { BRIEF_LABELS, capital, count, list } from "../lib/text";
 import { Problem } from "./ui";
@@ -37,10 +38,11 @@ export function OldTexts({
   facts: Fact[];
   tell: (news: string) => void;
 }) {
+  const mayEdit = useMay("edit");
   return (
     <section className="oldtexts" aria-labelledby="old-texts">
       <h2 id="old-texts">Texts with an older value</h2>
-      {facts.some((fact) => fact.old_texts.length > 0) && (
+      {mayEdit && facts.some((fact) => fact.old_texts.length > 0) && (
         <p className="hint">
           Replacing makes a new version of the text, which you approve again. No model is called.
         </p>
@@ -109,6 +111,7 @@ function FactTexts({
 }) {
   const refresh = useRefresh(campaign.id);
   const all = useOld(campaign, fact);
+  const mayEdit = useMay("edit");
   const replace = useMutation({
     mutationFn: async (chosen: Old[]) => {
       const failures: Failure[] = [];
@@ -137,7 +140,7 @@ function FactTexts({
         <h3 id={`old-${fact.id}`}>
           {fact.label} is now {fact.value}
         </h3>
-        {replaceable.length > 1 && (
+        {mayEdit && replaceable.length > 1 && (
           <button
             type="button"
             className="primary"
@@ -188,7 +191,7 @@ function FactTexts({
                 ))}
               </ul>
             </div>
-            {canReplace(old) && (
+            {mayEdit && canReplace(old) && (
               <button
                 type="button"
                 disabled={replace.isPending}

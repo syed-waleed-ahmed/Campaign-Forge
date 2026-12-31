@@ -7,7 +7,7 @@ import type { Campaign, ContentSummary, Plan, PlanStep, Run } from "../api/clien
 import { createQueryClient } from "../api/queries";
 import { routes } from "../app";
 import { moment } from "../lib/text";
-import { NO_OPTIONS } from "../test-content";
+import { NO_OPTIONS, SESSION } from "../test-content";
 
 const NOW = "2026-07-01T10:00:00Z";
 const FIRST_RUN = { id: "run-1", started_at: "2026-06-30T08:00:00Z" };
@@ -121,10 +121,7 @@ const conflict = (message: string): Answer => [
 beforeEach(() => {
   asked = [];
   answers = {
-    "GET /session": [
-      200,
-      { user: "api_key", expires_at: null, provider: "groq", simulated: false, version: "0" },
-    ],
+    "GET /session": [200, SESSION],
     "GET /campaigns/cmp-1": [200, CAMPAIGN],
     "GET /campaigns/cmp-1/plan": [200, PLAN],
   };

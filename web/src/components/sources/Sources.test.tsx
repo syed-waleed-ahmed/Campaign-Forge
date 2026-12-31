@@ -4,7 +4,7 @@ import type { CampaignType } from "../../api/client";
 import type { Source, Sources } from "../../api/sources";
 import { openPage } from "../../pages/open-page";
 import { CAMPAIGN, open, refusal, serve } from "../../test-campaign";
-import type { Answer } from "../../test-content";
+import { type Answer, SESSION } from "../../test-content";
 
 const PAGE = "GET /campaigns/cmp-1/sources";
 const ADD = "POST /campaigns/cmp-1/sources";
@@ -217,7 +217,7 @@ it("does not hide that the campaign was changed somewhere else too", async () =>
   await user.click(screen.getByRole("button", { name: "Remove it" }));
   await part.findByText("Interview is removed.");
   await user.type(screen.getByLabelText("Goal"), "!");
-  await screen.findByText("This campaign was changed in another window", undefined, { timeout: 3000 });
+  await screen.findByText("This campaign was changed after you opened it", undefined, { timeout: 3000 });
   expect(server.sent[1]).toEqual(["PATCH /campaigns/cmp-1", expect.objectContaining({ revision: 4 })]);
 });
 
@@ -321,5 +321,40 @@ it("waits for a campaign that does not exist yet", async () => {
   });
   const part = within(await screen.findByRole("region", { name: "Sources" }));
   expect(part.getByText("Start with the brief. Then you can add sources here.")).toBeTruthy();
+  expect(part.queryByRole("button")).toBeNull();
+});
+
+// ------------------------------------------------------------------ For who only reads
+
+const READS = [200, { ...SESSION, permissions: ["read"] }] satisfies Answer;
+
+it("shows the words of each source to somebody who cannot change them", async () => {
+  const { part } = await openBrief(ONE, { "GET /session": READS });
+  expect(part.getByText("Read as evidence by: audience research and market research.")).toBeTruthy();
+  const words = part.getByText("The old one leaks.");
+  expect(words.closest("details")?.querySelector("summary")?.textContent).toBe("Read it: Interview");
+  expect(part.queryByRole("button")).toBeNull();
+});
+
+it("says who can add a source", async () => {
+  const { part } = await openBrief(NONE, { "GET /session": READS });
+  expect(part.getByText(/^No sources yet\. An editor can add a customer interview/)).toBeTruthy();
+  expect(part.queryByRole("button")).toBeNull();
+});
+
+it("keeps what was typed when the role only reads from now on", async () => {
+  const message = "A viewer can read everything, but not change it.";
+  const { server, user, part } = await openBrief(ONE, {
+    [ADD]: [403, refusal("forbidden", message)],
+  });
+  await user.click(part.getByRole("button", { name: "Add a source" }));
+  await user.type(part.getByLabelText("Title"), "Survey");
+  await user.type(textOf(part), "Cold water.");
+  server.answers["GET /session"] = READS;
+  await user.click(part.getByRole("button", { name: "Save" }));
+  await part.findByText(message);
+  await waitFor(() => expect(part.queryByRole("button", { name: /^(Edit|Remove)/ })).toBeNull());
+  expect(textOf(part).value).toBe("Cold water.");
+  await user.click(part.getByRole("button", { name: "Cancel" }));
   expect(part.queryByRole("button")).toBeNull();
 });

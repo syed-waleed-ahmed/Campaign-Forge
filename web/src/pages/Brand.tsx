@@ -3,9 +3,11 @@ import { BRANDS, type Brand, FOLLOW_BRANDS, brandsApi, useBrand } from "../api/b
 import { BrandFields } from "../components/brands/BrandFields";
 import { WebsiteDraft } from "../components/brands/WebsiteDraft";
 import { WordSuggestions } from "../components/learning/WordSuggestions";
+import { BrandDetails, OnlyEditors } from "../components/members/Details";
 import { ProfileEditor, ProfilePage, type ProfileType } from "../components/profiles/ProfileEditor";
 import { PageTitle } from "../components/ui";
 import { type BrandForm, brandForm, brandProblems, brandProfile, fitsBrand } from "../lib/brand";
+import { useMayWrite } from "../lib/may";
 import { count } from "../lib/text";
 import "../components/brands/brands.css";
 
@@ -48,6 +50,9 @@ export function BrandPage() {
 }
 
 function BrandEditor({ saved }: { saved: Brand | null }) {
+  if (!useMayWrite()) {
+    return saved ? <BrandDetails brand={saved.profile} /> : <OnlyEditors what="a brand" />;
+  }
   return (
     <ProfileEditor
       type={TYPE}

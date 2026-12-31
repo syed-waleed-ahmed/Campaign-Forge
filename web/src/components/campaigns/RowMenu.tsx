@@ -7,6 +7,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useId, useRef } from "react";
+import { useMay } from "../../lib/may";
 
 export type Action = "duplicate" | "archive" | "unarchive" | "delete";
 
@@ -23,10 +24,12 @@ export function RowMenu({
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const mayEdit = useMay("edit");
+  const mayDelete = useMay("delete");
   const actions: [Action, string, LucideIcon][] = [
     ["duplicate", "Duplicate...", Copy],
     archived ? ["unarchive", "Bring back", ArchiveRestore] : ["archive", "Archive", Archive],
-    ["delete", "Delete...", Trash2],
+    ...(mayDelete ? [["delete", "Delete...", Trash2] as [Action, string, LucideIcon]] : []),
   ];
   // The browser opens it above the page, at no place in particular: this puts it at the button.
   const place = () => {
@@ -40,6 +43,7 @@ export function RowMenu({
     // In a window of another size the button is somewhere else.
     window.addEventListener("resize", () => panel.hidePopover(), { once: true });
   };
+  if (!mayEdit) return null;
   return (
     <>
       <button ref={button} type="button" className="icon quiet" popoverTarget={id}>
@@ -59,6 +63,7 @@ export function RowMenu({
             {label}
           </button>
         ))}
+        {!mayDelete && <p className="sub">Only an owner can delete a campaign.</p>}
       </div>
     </>
   );

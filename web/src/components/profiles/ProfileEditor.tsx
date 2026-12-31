@@ -191,7 +191,7 @@ export function ProfileEditor<
         {newer ? (
           <Notice
             kind="error"
-            title={`This ${word} was changed in another window`}
+            title={`This ${word} was changed after you opened it`}
             actions={
               <>
                 <button type="button" onClick={() => take(newer)}>

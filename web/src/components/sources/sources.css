@@ -19,6 +19,11 @@
 .shelf > li:last-child {
   border-bottom: 1px solid var(--rule);
 }
+/* Nothing comes after it for somebody who only reads. */
+.shelf:last-child > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .shelf > li > div:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -26,6 +31,9 @@
 .shelf > li > .actions {
   flex: none;
   flex-wrap: nowrap;
+}
+.shelf .words {
+  white-space: pre-wrap;
 }
 .sourceform {
   display: grid;

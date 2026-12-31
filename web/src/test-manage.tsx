@@ -4,18 +4,10 @@ import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { vi } from "vitest";
-import type { Campaign, CampaignType, Session } from "./api/client";
+import type { Campaign, CampaignType } from "./api/client";
 import { createQueryClient } from "./api/queries";
 import { routes } from "./app";
-import { NO_OPTIONS } from "./test-content";
-
-const SESSION: Session = {
-  user: "api_key",
-  expires_at: null,
-  provider: "groq",
-  simulated: false,
-  version: "0",
-};
+import { NO_OPTIONS, SESSION } from "./test-content";
 
 const NOW = "2026-07-01T10:00:00Z";
 export const TYPE: CampaignType = {
