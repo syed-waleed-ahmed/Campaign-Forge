@@ -1,14 +1,11 @@
 """Starting, tracking and controlling runs: the one place background execution lives.
 
-Both the web app (local mode) and the API run workflows in background threads
-inside one process (ADR-009: threads, not asyncio). :class:`RunService` owns
-those threads, records errors that happen outside the engine's own record,
-caps how many runs execute at once, and adds completed runs to campaign
-history. Every call takes the caller's scope, so one tenant can never start,
-read or control another tenant's run.
-
-:class:`RunSlots` caps runs across several services: the public demo gives each
-browser session its own service, and one shared pool of slots (ADR-037).
+The API runs workflows in background threads inside one process (ADR-009:
+threads, not asyncio). :class:`RunService` owns those threads, records errors
+that happen outside the engine's own record, caps how many runs execute at
+once, and adds completed runs to campaign history. Every call takes the
+caller's scope, so one tenant can never start, read or control another
+tenant's run.
 """
 
 from __future__ import annotations
@@ -22,7 +19,6 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ..core.budget import BudgetLimits
 from ..core.context import CancellationToken
 from ..domain.artifacts import Artifact
 from ..domain.scope import Scope
@@ -50,55 +46,18 @@ _HANDOVER_SECONDS = 1.0
 #: How often a cancel looks for the first checkpoint of a run that was just accepted.
 _POLL_SECONDS = 0.01
 _ELSEWHERE = "Run {} is executing in another process on the same data. Wait, or cancel it there."
-#: Returns the budget for the next execution of a run (``None``: the run's own limits).
-LimitsSource = Callable[[], BudgetLimits | None]
 
 _log = get_logger("runs")
-
-
-class RunSlots:
-    """A cap on runs executing at once, shared by several :class:`RunService` objects."""
-
-    def __init__(self, limit: int) -> None:
-        if limit < 1:
-            raise ValueError("limit must be >= 1")
-        self.limit = limit
-        self._active = 0
-        self._lock = threading.Lock()
-
-    @property
-    def active(self) -> int:
-        with self._lock:
-            return self._active
-
-    def acquire(self) -> None:
-        """Take a slot.
-
-        Raises:
-            CapacityError: if every slot is taken.
-        """
-        with self._lock:
-            if self._active >= self.limit:
-                raise CapacityError(
-                    f"{self._active} live runs are already executing (the limit is "
-                    f"{self.limit}). Retry when one finishes."
-                )
-            self._active += 1
-
-    def release(self) -> None:
-        with self._lock:
-            self._active = max(self._active - 1, 0)
 
 
 class RunService:
     """Runs workflows synchronously or in background threads.
 
     Args:
-        background: run in a thread and return at once (the API, the app's local
-            mode), or finish before returning (the app's demo mode, which is instant).
+        background: run in a thread and return at once (the API), or finish before
+            returning (tests and evaluation scripts).
         history: remember completed runs as campaign documents in ``memory``.
         max_active: the most background runs executing at once (``None``: no cap).
-        slots: a pool shared with other services; every execution holds one slot.
         secrets: values to redact from recorded errors (key-shaped strings always are).
         locks: tell other processes on the same data which runs this one is executing.
     """
@@ -111,7 +70,6 @@ class RunService:
         background: bool,
         history: bool = True,
         max_active: int | None = None,
-        slots: RunSlots | None = None,
         secrets: Iterable[str] = (),
         locks: RunLocks | None = None,
     ) -> None:
@@ -120,7 +78,6 @@ class RunService:
         self.background = background
         self.history = history
         self.max_active = max_active
-        self.slots = slots
         self._secrets = tuple(secrets)
         self._locks = locks
         self._threads: dict[str, threading.Thread] = {}
@@ -163,14 +120,13 @@ class RunService:
 
         Raises:
             WorkflowValidationError: if the definition is invalid; no run is created.
-            CapacityError: if ``max_active`` background runs are already executing,
-                or every shared slot is taken.
+            CapacityError: if ``max_active`` background runs are already executing.
         """
         self.engine.validate(definition)
         run_id = run_id or new_run_id()
         token = CancellationToken()
 
-        def work(_: BudgetLimits | None) -> RunResult:
+        def work() -> RunResult:
             try:
                 return self.engine.start(
                     definition,
@@ -198,8 +154,8 @@ class RunService:
         with self._lock:
             self._start_tokens.pop(run_id, None)
 
-    def resume(self, run_id: str, *, scope: Scope, limits: LimitsSource | None = None) -> None:
-        """Continue a paused or failed run, within the budget that ``limits`` returns.
+    def resume(self, run_id: str, *, scope: Scope) -> None:
+        """Continue a paused or failed run.
 
         Raises:
             RunStateError: if the run is executing already, or its state forbids it. The
@@ -211,8 +167,7 @@ class RunService:
         self._dispatch(
             run_id,
             scope,
-            lambda budget: self.engine.resume(run_id, scope=scope, limits=budget),
-            limits,
+            lambda: self.engine.resume(run_id, scope=scope),
             check=lambda: self.engine.check_resume(run_id, scope=scope),
         )
 
@@ -225,7 +180,6 @@ class RunService:
         approved: bool,
         comment: str = "",
         edited_data: Mapping[str, Any] | None = None,
-        limits: LimitsSource | None = None,
     ) -> None:
         """Approve a step that waits for a human, or reject it, which cancels the run.
 
@@ -244,16 +198,14 @@ class RunService:
         self._dispatch(
             run_id,
             scope,
-            lambda budget: self.engine.approve(
+            lambda: self.engine.approve(
                 run_id,
                 step_id,
                 scope=scope,
                 approved=approved,
                 comment=comment or None,
                 edited_data=edited_data,
-                limits=budget,
             ),
-            limits,
             check=lambda: self.engine.check_approval(
                 run_id, step_id, scope=scope, approved=approved, edited_data=edited_data
             ),
@@ -405,34 +357,22 @@ class RunService:
         self,
         run_id: str,
         scope: Scope,
-        work: Callable[[BudgetLimits | None], RunResult],
-        limits: LimitsSource | None = None,
+        work: Callable[[], RunResult],
         check: Callable[[], object] | None = None,
     ) -> None:
-        """Do ``work`` for a run, with the budget ``limits`` returns once the run is still.
-
-        A run that has just stopped for an approval may be finishing other steps. What
-        is left of its budget is known only after that, so it is read here.
+        """Do ``work`` for a run.
 
         ``work`` in a thread can refuse the run only after the caller has its answer, so
         ``check`` raises first if the run's state does not allow it.
         """
-        budget: BudgetLimits | None = None
         lock: RunLock | None = None
         if not self.background:
-            budget = limits() if limits is not None else None
-            if self.slots is not None:
-                self.slots.acquire()
-            try:
-                self._executed(work(budget).record)
-            finally:
-                if self.slots is not None:
-                    self.slots.release()
+            self._executed(work().record)
             return
 
         def target() -> None:
             try:
-                self._executed(work(budget).record)
+                self._executed(work().record)
             except CampaignForgeError as exc:
                 if check is not None and isinstance(exc, RunStateError):
                     # The run changed after the check (a cancel came first). Its status
@@ -452,8 +392,6 @@ class RunService:
                 with self._lock:
                     self._errors[run_id] = redact(f"{kind}: {reason}", self._secrets)
             finally:
-                if self.slots is not None:
-                    self.slots.release()
                 if lock is not None:
                     lock.release()
 
@@ -476,10 +414,9 @@ class RunService:
                 if lock is None:
                     raise RunStateError(_ELSEWHERE.format(run_id))
             try:
-                # Both load the run, so not under the lock that every run shares.
+                # It loads the run, so not under the lock that every run shares.
                 if check is not None:
                     check()
-                budget = limits() if limits is not None else None
                 with self._lock:
                     self._launch(run_id, scope, thread)
             except BaseException:  # the thread was never started
@@ -499,15 +436,8 @@ class RunService:
                 f"{active} runs are already executing (the limit is {self.max_active}). "
                 "Retry when one finishes."
             )
-        if self.slots is not None:
-            self.slots.acquire()
-        try:
-            # Under the lock: a second request must never see a thread that is not started.
-            thread.start()
-        except RuntimeError:  # the system gives no more threads
-            if self.slots is not None:
-                self.slots.release()
-            raise
+        # Under the lock: a second request must never see a thread that is not started.
+        thread.start()
         self._errors.pop(run_id, None)
         self._threads[run_id] = thread
         self._owners[run_id] = scope
