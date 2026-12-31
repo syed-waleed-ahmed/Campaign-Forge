@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { RunDetail, RunListItem, RunStep, StepDetail } from "../api/runs";
-import { TEXTS } from "../test-content";
+import { SESSION, TEXTS } from "../test-content";
 import { type Answers, openPage, refusal } from "./open-page";
 
 const NOW = "2026-07-01T10:00:00Z";
@@ -59,6 +59,7 @@ const RUN: RunDetail = {
   can_pause: false,
   can_cancel: true,
   can_decide: true,
+  can_delete: false,
   simulated: false,
   campaign: null,
   created_at: NOW,
@@ -171,6 +172,68 @@ it("asks before it resumes a run that another program may execute", async () => 
   const dialog = screen.getByRole("dialog", { name: "Is another program working on this run?" });
   await user.click(within(dialog).getByRole("button", { name: "Leave it" }));
   expect(sent).toEqual([]);
+});
+
+/** A suggested type: it is over, and no campaign will ever take its record along. */
+const ADVICE: RunDetail = {
+  ...RUN,
+  workflow: "Suggest a campaign type",
+  status: "completed",
+  can_cancel: false,
+  can_decide: false,
+  can_delete: true,
+  steps: [],
+};
+
+it("deletes the record of a run that no campaign has, after a question", async () => {
+  const { user, sent, router, answers } = openPage("/runs/run-1", {
+    "GET /runs/run-1": [200, ADVICE],
+    "DELETE /runs/run-1": [204, null],
+  });
+  await user.click(await screen.findByRole("button", { name: "Delete the record..." }));
+  let dialog = within(screen.getByRole("dialog", { name: "Delete the record of this run?" }));
+  expect(dialog.getByText(/This cannot be undone\./)).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Keep it" }));
+  expect(sent).toEqual([]);
+
+  answers["GET /runs"] = [200, page([])];
+  await user.click(screen.getByRole("button", { name: "Delete the record..." }));
+  dialog = within(screen.getByRole("dialog", { name: "Delete the record of this run?" }));
+  await user.click(dialog.getByRole("button", { name: "Delete for good" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/runs"));
+  expect(sent).toEqual([["DELETE /runs/run-1", null]]);
+});
+
+it("keeps the page of a run whose record the server does not delete", async () => {
+  const refused = refusal("conflict", "Run run-1 is executing; wait or cancel it.");
+  const { user, router } = openPage("/runs/run-1", {
+    "GET /runs/run-1": [200, { ...ADVICE, status: "interrupted", can_resume: true }],
+    "DELETE /runs/run-1": [409, refused],
+  });
+  await user.click(await screen.findByRole("button", { name: "Delete the record..." }));
+  const dialog = within(screen.getByRole("dialog", { name: "Delete the record of this run?" }));
+  expect(dialog.getByText(/cannot be resumed after that/)).toBeTruthy();
+  expect(dialog.getByText(/still works on it, it saves the record again/)).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Delete for good" }));
+  await screen.findByText("The record was not deleted");
+  expect(screen.getByText(/is executing; wait or cancel it/)).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/runs/run-1");
+});
+
+it("offers the delete only to an owner, and never for the run of a campaign", async () => {
+  const mine = { ...ADVICE, campaign: { id: "cmp-1", name: "Summer" }, can_delete: false };
+  const first = openPage("/runs/run-1", { "GET /runs/run-1": [200, mine] });
+  await screen.findByText(/^Completed/);
+  expect(screen.queryByRole("button", { name: "Delete the record..." })).toBeNull();
+  first.unmount();
+
+  const approver = { ...SESSION, permissions: ["read", "edit", "approve", "send"] };
+  openPage("/runs/run-1", {
+    "GET /session": [200, approver],
+    "GET /runs/run-1": [200, { ...ADVICE, status: "paused", can_resume: true }],
+  });
+  await screen.findByRole("button", { name: "Resume" });
+  expect(screen.queryByRole("button", { name: "Delete the record..." })).toBeNull();
 });
 
 it("says which steps an earlier run did, and links to it", async () => {

@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AliasChoices,
@@ -132,6 +132,11 @@ class Settings(BaseSettings):
     strict_schema: bool = True
     #: Per-provider limit on requests in flight, e.g. {"groq": 4} on a paid tier.
     provider_concurrency: dict[str, int] = Field(default_factory=dict)
+    #: Per-provider limit on requests a minute to one model, e.g. {"gemini": 150} on a paid
+    #: tier, in place of what the profile knows of the free tier. 0: no limit.
+    provider_requests_per_minute: dict[str, Annotated[int, Field(ge=0, le=100_000)]] = Field(
+        default_factory=dict
+    )
 
     # --- Research tools -----------------------------------------------------
     research_tools: str = "wikipedia"

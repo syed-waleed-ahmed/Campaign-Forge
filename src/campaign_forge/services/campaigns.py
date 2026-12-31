@@ -9,6 +9,7 @@ finished texts while the rest of the run goes on.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -241,6 +242,21 @@ class RunState:
 
 
 @dataclass(frozen=True)
+class CriticNote:
+    """What the critic of a run said of a version. Advice of a model: it blocks nothing.
+
+    The score and the place of the review are missing if the record of the run no longer
+    says them.
+    """
+
+    passed: bool
+    score: float | None = None
+    threshold: float | None = None
+    run_id: str | None = None
+    step_id: str | None = None
+
+
+@dataclass(frozen=True)
 class Content:
     """A deliverable in one of its versions."""
 
@@ -254,6 +270,8 @@ class Content:
     #: The campaign's brief as it is now, for a text that is published.
     brief: BriefDraft | None = None
     review: Review = Review()
+    #: Only where one text is read: the list has :attr:`ContentVersion.critic_passed`.
+    critic: CriticNote | None = None
 
     @property
     def outdated(self) -> bool:
@@ -873,7 +891,39 @@ class CampaignService:
         brand = self._brand(scope, campaign)
         review = self._reviews.of(scope, campaign)
         briefs = self._store.briefs(scope, campaign_id)
-        return self._content(campaign, brand, item, version, newest.number, review, briefs)
+        content = self._content(campaign, brand, item, version, newest.number, review, briefs)
+        return replace(content, critic=self._critic(scope, item, version))
+
+    def _critic(
+        self, scope: Scope, item: ContentItem, version: ContentVersion
+    ) -> CriticNote | None:
+        """What the critic said of ``version``, with its score if the run still says it."""
+        if version.critic_passed is None:
+            return None
+        note = CriticNote(version.critic_passed)
+        record = None
+        if version.run_id is not None:
+            # The version knows the verdict. Only the score needs the record of the run.
+            with suppress(RunStoreError):
+                record = self._runs.record(version.run_id, scope=scope)
+        if record is None or item.name not in record.definition.outputs:
+            return note
+        step = record.output_step(item.name)
+        review = record.definition.step(step.step_id).review if step else None
+        if step is None or review is None or step.review_score is None:
+            return note
+        # The run may have written this text again since. The score of another text is not
+        # shown, and neither is a score that says something else than the verdict.
+        again = step.artifact_id != version.artifact.id
+        if again or (step.review_score >= review.threshold) is not version.critic_passed:
+            return note
+        return replace(
+            note,
+            score=step.review_score,
+            threshold=review.threshold,
+            run_id=record.run_id,
+            step_id=step.step_id,
+        )
 
     def versions(self, scope: Scope, campaign_id: str, item_id: str) -> list[ContentVersion]:
         """Every version of a text, newest first."""

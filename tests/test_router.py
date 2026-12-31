@@ -257,6 +257,27 @@ def test_default_factory_builds_openai_compatible_provider_once() -> None:
     assert router.provider("groq") is provider
 
 
+def test_the_requests_a_minute_of_the_settings_reach_the_provider() -> None:
+    settings = _settings(
+        provider="gemini",
+        gemini_api_key="k" * 24,
+        provider_requests_per_minute={"gemini": 150, "groq": 0},
+    )
+    router = ProviderRouter(settings)
+    gemini, groq = router.provider("gemini"), router.provider("groq")
+    assert isinstance(gemini, OpenAICompatibleProvider)
+    assert isinstance(groq, OpenAICompatibleProvider)
+    assert (gemini._per_minute, groq._per_minute) == (150, 0)
+    plain = ProviderRouter(_settings(provider="gemini", gemini_api_key="k" * 24))
+    built = plain.provider("gemini")
+    assert isinstance(built, OpenAICompatibleProvider) and built._per_minute is None
+
+
+def test_requests_a_minute_cannot_be_negative() -> None:
+    with pytest.raises(ValueError, match="provider_requests_per_minute"):
+        _settings(provider_requests_per_minute={"gemini": -1})
+
+
 def test_default_factory_requires_a_key() -> None:
     router = ProviderRouter(_settings(provider_models={"gemini": "g"}))
     with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):

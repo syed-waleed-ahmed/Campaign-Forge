@@ -166,3 +166,48 @@ it("notes a figure of a draft again when its mark is taken back", async () => {
   // The draft is still a draft, so there is nothing to approve yet.
   expect(screen.getByText(/^Save your changes first/)).toBeTruthy();
 });
+
+const DOUBTS = { passed: false, score: 0.6, threshold: 0.7, run_id: "run-9", step_id: "ads" };
+
+it("says where a text is approved that the critic of its run had doubts", async () => {
+  serve({ [LOAD]: [200, { ...TEXT, critic: DOUBTS }] });
+  open("content/itm-1");
+  const panel = within(await review());
+  const said = /The critic of the run gave this version 0\.60, below its limit of 0\.70\./;
+  expect(panel.getByText(said)).toBeTruthy();
+  const link = panel.getByRole("link", { name: "Read its review" });
+  expect(link.getAttribute("href")).toBe("/runs/run-9/steps/ads");
+  // It is advice of a model: the person can still approve.
+  expect(panel.getByRole("button", { name: "Approve version 2" })).toBeTruthy();
+});
+
+it("says it without a score and a link when the run no longer has them", async () => {
+  const bare = { passed: false, score: null, threshold: null, run_id: null, step_id: null };
+  serve({ [LOAD]: [200, { ...TEXT, critic: bare }] });
+  open("content/itm-1");
+  const panel = within(await review());
+  expect(panel.getByText(/gave this version a score below its limit\./)).toBeTruthy();
+  expect(panel.queryByRole("link", { name: "Read its review" })).toBeNull();
+});
+
+it("says nothing of a critic that agreed, or that did not read the version", async () => {
+  serve({ [LOAD]: [200, { ...TEXT, critic: { ...DOUBTS, passed: true, score: 0.9 } }] });
+  open("content/itm-1");
+  const panel = within(await review());
+  expect(panel.getByText("Version 2 is not approved")).toBeTruthy();
+  expect(panel.queryByText(/The critic of the run/)).toBeNull();
+});
+
+it("marks the text in the list that the critic had doubts about", async () => {
+  const lines = CAMPAIGN.content.map((line) => ({ ...line, critic_passed: false }));
+  serve({ "GET /campaigns/cmp-1": [200, { ...CAMPAIGN, content: lines }] });
+  open("content");
+  expect(await screen.findByText("Critic has doubts")).toBeTruthy();
+});
+
+it("has no mark in the list for a text that no critic had doubts about", async () => {
+  serve({});
+  open("content");
+  await screen.findByRole("link", { name: "Blog article" });
+  expect(screen.queryByText("Critic has doubts")).toBeNull();
+});

@@ -34,6 +34,7 @@ export const runs = {
   step: (id: string, name: string) => request<StepDetail>("GET", step(id, name)),
   change: (id: string, action: "pause" | "resume" | "cancel") =>
     request<RunDetail>("POST", `${run(id)}/${action}`),
+  remove: (id: string) => request<undefined>("DELETE", run(id)),
   decide: (id: string, name: string, { approve, ...body }: Decision) =>
     request<RunDetail>("POST", `${step(id, name)}/${approve ? "approve" : "reject"}`, { body }),
 };
@@ -75,6 +76,15 @@ export function useRunStep(id: string, name: string) {
         ? FOLLOW_MS
         : false,
   });
+}
+
+/** Forgets a run whose record was deleted, so that no page shows it again. */
+export function useForgetRun() {
+  const client = useQueryClient();
+  return (id: string) => {
+    client.removeQueries({ queryKey: runKeys.run(id) });
+    void client.invalidateQueries({ queryKey: runKeys.list });
+  };
 }
 
 /** Puts a run that a change returned where every page finds it. */

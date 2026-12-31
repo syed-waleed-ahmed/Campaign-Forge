@@ -32,6 +32,7 @@ const text = (name: string, title: string): ContentSummary => ({
   outdated_by: [],
   review: null,
   simulated: false,
+  critic_passed: null,
   updated_at: NOW,
 });
 const RUN: Run = {

@@ -144,7 +144,9 @@ class Desk {
     // A note stays true as long as its words are still there.
     const notes = this.allNotes(from).filter((found) => holds(found, from.data));
     const review = from.review && "draft";
-    this.write(address(text.path, number), { ...from, version, notes, review, approved_at: null });
+    // No critic has read what a person saved.
+    const saved = { ...from, version, notes, review, approved_at: null, critic: null };
+    this.write(address(text.path, number), saved);
     this.update<Version[]>(`${text.path}/versions`, (versions) => [version, ...versions]);
     this.each(text, (content) => ({ ...content, newest_version: number }));
     this.mark(text, newest.accepted);
@@ -215,6 +217,7 @@ class Desk {
               version: number,
               origin,
               simulated,
+              critic_passed: newest.critic?.passed ?? null,
               outdated: newest.outdated,
               outdated_by: newest.outdated_by,
               review: newest.review,

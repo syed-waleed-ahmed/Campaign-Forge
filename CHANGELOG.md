@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-31
+
+### Added
+
+- The record of a run that belongs to no campaign can be deleted: on the page of the run, after a question, and with `DELETE /api/v2/runs/{id}`. A suggested type is asked for before its campaign exists, so its run stayed in the list of runs for good, also after the campaign was deleted. The same holds for a drafted brand and for a run of the command line or of API v1. Only an owner, the user of the computer and an API key can delete one, and not while it executes. The record of a campaign's run still goes with the campaign ([ADR-080](docs/DECISIONS.md)).
+- A text says where it is approved that the critic of its run had doubts: the score, the limit, and a link to the review. The list of texts marks such a text. Before, only the page of the run had the score, so a person could approve ads that had scored 0.60 with a limit of 0.70 without ever seeing it. It is advice of a model and blocks nothing. In the API, a text has `critic`, and each text of a campaign has `critic_passed` ([ADR-081](docs/DECISIONS.md)).
+- `CF_PROVIDER_REQUESTS_PER_MINUTE`: the requests a minute to one model of a provider, for a paid tier. `0` switches the wait off.
+
+### Changed
+
+- A request to a Gemini model waits for its turn when the free tier has had its requests of the minute: 15 for a Flash-Lite model, 5 for a Flash model. Before, a full campaign could send a 16th request within a minute. Google refused it with HTTP 429, and the request used one of its tries and waited for the next one. A step can now wait up to about a minute for its turn, and the log says so ([ADR-079](docs/DECISIONS.md)).
+
 ## [3.1.0] - 2026-12-31
 
 ### Added
@@ -624,7 +636,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.1...HEAD
+[3.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.4.0...v2.5.0

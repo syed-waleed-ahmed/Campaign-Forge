@@ -78,6 +78,9 @@ class ProviderProfile(BaseModel):
     #: Requests in flight at once. On an output-token-capped free tier, parallel requests
     #: only displace each other (and burn retries), so they are serialised.
     max_concurrency: int | None = Field(default=None, ge=1, le=64)
+    #: Requests a minute that the free tier takes, by model-id prefix. One more waits for its
+    #: turn instead of being refused (ADR-079). Override: CF_PROVIDER_REQUESTS_PER_MINUTE.
+    requests_per_minute: Mapping[str, int] = Field(default_factory=dict)
     data_use_notice: str
     docs_url: str = ""
 
@@ -107,6 +110,10 @@ class ProviderProfile(BaseModel):
     def request_cap_for(self, model: str) -> int | None:
         """The most tokens of one request to ``model``, prompt and answer together, if any."""
         return _for_model(self.max_request_tokens, model)
+
+    def requests_per_minute_for(self, model: str) -> int | None:
+        """The requests a minute that the free tier takes for ``model``, if that is known."""
+        return _for_model(self.requests_per_minute, model)
 
     def model_for(self, model_class: ModelClass | None) -> str | None:
         """The model for a capability class, else the profile default."""
@@ -192,6 +199,15 @@ GEMINI = ProviderProfile(
     model_params={
         "gemini-3.6-flash": {"reasoning_effort": "minimal"},
         "gemini-3.8-flash": {"reasoning_effort": "low"},
+    },
+    # Read in the AI Studio console of a new free project on 2026-12-29. Google counts them
+    # per model and project, and answered the 16th request of a minute with HTTP 429 on
+    # 2026-12-31 (docs/FREE_TIER_POLICY.md).
+    requests_per_minute={
+        "gemini-3.1-flash-lite": 15,
+        "gemini-3.5-flash-lite": 15,
+        "gemini-3.6-flash": 5,
+        "gemini-3.8-flash": 5,
     },
     free_tier=True,
     data_use_notice=(

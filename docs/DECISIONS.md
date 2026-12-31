@@ -89,6 +89,9 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 076 | One app: the campaign app stays, the Streamlit app goes (changes one rule of ADR-044) | Accepted | 2026-12-30 |
 | 077 | A refusal names the member who was first, and stored words of a service have no address (changes one rule each of ADR-070 and ADR-073) | Accepted | 2026-12-31 |
 | 078 | One computer can open the app with Tailscale Funnel; the limits count an IPv6 network, and the server can say "HTTPS only" | Accepted | 2026-12-31 |
+| 079 | A request to a model waits for its turn in the minute of the provider | Accepted | 2026-12-31 |
+| 080 | An owner can delete the record of a run that no campaign has (adds a rule to ADR-073) | Accepted | 2026-12-31 |
+| 081 | The doubts of the critic are shown where a text is approved, and they block nothing | Accepted | 2026-12-31 |
 
 ---
 
@@ -1463,3 +1466,50 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The header binds other programs under the same host name too. This is why it stays off unless somebody sets it.
   - A client still chooses `Host` and `X-Real-IP` behind Funnel. The server reads neither.
   - `tests/test_api_gate.py` and `tests/test_api_members.py` cover the network, `tests/test_security_headers.py` covers the header.
+
+## ADR-079 A request to a model waits for its turn in the minute of the provider
+
+- **Context.**
+  - The free tier of Google takes 15 requests a minute for a Flash-Lite model and 5 for a Flash model, counted per model and project ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)). A full campaign makes 16 model calls or more in about two minutes, and each request that is repeated after an HTTP 503 counts too.
+  - On 2026-12-31 a live campaign got an HTTP 429 whose message named the limit of 15. The request was sent again after the 47 seconds that Google asked for, and the run finished. But the request had used one of its tries, and the wait was the same as if it had not been sent.
+  - The measuring scripts send 12 requests a minute at most (`evals/live.py`). The app sent as fast as the workflow allowed.
+- **Decision.**
+  - A provider profile names the requests a minute that the free tier takes, by model. A provider remembers when its last requests to each model started. One more than the limit within 65 seconds waits for its turn before it is sent. Every try is a request.
+  - A request takes its turn at the moment it is sent, with a slot of the provider in hand. One that took its turn first and then waited for a slot would start later than its turn says, and the requests of the next minute could follow it too closely. The slot is free while a request waits for its turn.
+  - It is 65 seconds and not 60: a request takes a moment to arrive, and the minute of the provider starts at another second than the one here.
+  - Only Gemini has numbers. They were read in its console and confirmed by the refusal. A provider without a number sends at once, as before. Groq keeps its limit of one request in flight, which is about output tokens and not about requests.
+  - `CF_PROVIDER_REQUESTS_PER_MINUTE` replaces the number for a provider, for a paid tier, and `0` switches the wait off. The router and the compatibility client `LLMClient` both read it. The measuring scripts switch it off, because their own gate is slower and also counts their requests.
+- **Consequences.**
+  - A step can wait up to about a minute for its turn, and longer if many requests wait at once. The wait is part of the step: it counts for the time limit of the run, and a cancel takes effect after it. The log says how long each request waits.
+  - The count is that of one server process. A second server or a script with the same key is not counted, so Google can still refuse a request. It is then tried again, as before.
+  - `tests/test_pace.py` covers the turns, `tests/test_providers.py` the provider, and `tests/test_router.py` the setting.
+
+## ADR-080 An owner can delete the record of a run that no campaign has (adds a rule to ADR-073)
+
+- **Context.**
+  - The record of a campaign's run is deleted with the campaign. A run without a campaign had no such moment: a suggested type, which is asked for before the campaign exists (ADR-072), a drafted brand, and a run of the command line or of API v1. Its record stayed in the list of runs for good, and nothing in the app could remove it.
+  - On 2026-12-31 a test campaign was deleted, and the run that had suggested its type was still listed.
+- **Decision.**
+  - `DELETE /api/v2/runs/{id}` deletes the record of a run and its entry in the history, if the run belongs to no campaign and is not executing. The page of the run offers it and asks first.
+  - It needs the permission `delete`, which an owner, the user of the computer and an API key have. The record says what a model was asked and what that cost, and it does not come back.
+  - The record of a campaign's run cannot be deleted alone (409). The texts of the campaign name the run that wrote them, and a text reads the score of its critic from that record (ADR-081).
+- **Consequences.**
+  - A suggestion or a drafted brand whose record is deleted answers 404 from then on. Both are read while their page is open, and not later.
+  - A run that the command line executes is not known to the server: only a server takes the lock of a run (ADR-052). Its record can be deleted meanwhile, and the command line saves it again with its next step. The question before the deletion says so.
+  - A run that failed before its first checkpoint has no record, only its error in the server. The deletion removes that too.
+  - There is no delete of many runs at once.
+  - `tests/test_run_views.py` covers these cases and the other tenant, `tests/test_permissions.py` the roles.
+
+## ADR-081 The doubts of the critic are shown where a text is approved, and they block nothing
+
+- **Context.**
+  - The critic gives the main texts a score (ADR-059). Below the limit of its step, the writer revises the text once, and the better version is kept. Each version keeps whether the score reached the limit (ADR-067). Only the report on what people kept used that. The score itself was on the page of the run.
+  - On 2026-12-31 the ads of a live campaign scored 0.60 with a limit of 0.70, also after the revision. The list of texts, the page of the text and the launch check did not say so. A person who approved the ads had to open the run to learn it.
+- **Decision.**
+  - The list of texts marks a text whose newest version the critic had doubts about. Where the version is approved, the page names the score and the limit and links to the review in the run. The API has `critic_passed` with each text of a campaign and `critic` with a text.
+  - It is not a rule of the launch check, and a text can be approved all the same. The critic is a model, and the report on what people kept counts how often its verdict was theirs. The person decides.
+  - A version that a person wrote has no verdict, because no critic read it.
+- **Consequences.**
+  - The verdict is stored with the version. The score and the link come from the record of the run: without a readable record, the page says only that the score was below the limit.
+  - The database does not change.
+  - `tests/test_critic_note.py` covers the server, `web/src/components/TextReview.test.tsx` the page and the list.

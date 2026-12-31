@@ -260,6 +260,9 @@ class RunService:
     def delete(self, run_id: str, *, scope: Scope) -> None:
         """Delete the record of a run and its entry in the history, if they are there.
 
+        What this server remembers of the run goes as well. A run that failed before its first
+        checkpoint has no record, and its error here is all there is of it.
+
         Raises:
             RunStateError: if the run is executing, here or in another process.
         """
@@ -270,6 +273,11 @@ class RunService:
                 with contextlib.suppress(RunNotFoundError):
                     self.engine.store.delete(run_id, scope)
                 self.memory.delete_reference(scope, HISTORY_KIND, run_id)
+            with self._lock:
+                if self._owners.get(run_id) == scope:
+                    del self._owners[run_id]
+                    self._errors.pop(run_id, None)
+                    self._threads.pop(run_id, None)  # it has ended, or the run would execute
 
     # ------------------------------------------------------------------ #
     # Queries

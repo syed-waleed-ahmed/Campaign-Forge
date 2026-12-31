@@ -260,3 +260,6 @@ class ContentVersion(BaseModel):
     #: The name of the member who edited, restored or picked it. Empty if a run made it, and
     #: for the user of the computer and an API key.
     saved_by: str | None = None
+    #: Whether the score of the critic of its run reached the limit of the step. ``None``: no
+    #: critic judged this version, for example because a person wrote it.
+    critic_passed: bool | None = None

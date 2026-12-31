@@ -3,7 +3,7 @@
   "info": {
     "title": "Campaign Forge API",
     "description": "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. Runs execute in the background: start one, then poll it. `/api/v1` starts and controls single runs. `/api/v2` keeps campaigns with the versions of their content, and also accepts the session cookie of the web app.",
-    "version": "3.1.0"
+    "version": "3.1.1"
   },
   "paths": {
     "/health": {
@@ -16070,6 +16070,128 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Delete",
+        "description": "Delete the record of a run for good, with its results and its numbers.\n\nOnly for a run that belongs to no campaign, such as a suggested type, a drafted brand\nor a run of the command line, and not while it is executing (409). The record of a\ncampaign's run goes when the campaign is deleted.",
+        "operationId": "delete_api_v2_runs__run_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or a missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role may not do this, or the X-CF-Client header is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (including what belongs to someone else)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed since you read it, or not possible in its state. Nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request, incomplete brief, invalid edit or unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/runs/{run_id}/steps/{step_id}": {
@@ -22445,6 +22567,17 @@
             "title": "Approved By",
             "description": "The name of the member, if it was one."
           },
+          "critic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriticNoteInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of this version. Advice of a model; it blocks nothing. Empty: no critic judged it, e.g. a person wrote it."
+          },
           "version": {
             "$ref": "#/components/schemas/VersionInfo"
           },
@@ -22519,6 +22652,7 @@
           "review",
           "approved_at",
           "approved_by",
+          "critic",
           "version",
           "data",
           "html",
@@ -22590,6 +22724,18 @@
             "type": "boolean",
             "title": "Simulated"
           },
+          "critic_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critic Passed",
+            "description": "Whether the critic of the run gave the newest version a score at or above the limit. Advice of a model. Empty: no critic judged it, e.g. a person wrote it."
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -22608,6 +22754,7 @@
           "outdated_by",
           "review",
           "simulated",
+          "critic_passed",
           "updated_at"
         ],
         "title": "ContentSummary"
@@ -22767,6 +22914,72 @@
           "often"
         ],
         "title": "CriticInfo"
+      },
+      "CriticNoteInfo": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed",
+            "description": "Its score reached the limit of the step."
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "description": "From 0 to 1. Empty if the run no longer says it."
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold",
+            "description": "The limit of the step."
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "With `step_id`: where the review is, /runs/{run_id}/steps/{step_id}."
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "score",
+          "threshold",
+          "run_id",
+          "step_id"
+        ],
+        "title": "CriticNoteInfo",
+        "description": "What the critic of the run said of a version before a person saw it."
       },
       "DayInfo": {
         "properties": {
@@ -27436,6 +27649,11 @@
             "title": "Can Decide",
             "description": "A step waits, and no other step is running."
           },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete",
+            "description": "It belongs to no campaign and is not executing. The record of a campaign's run goes when the campaign is deleted."
+          },
           "simulated": {
             "type": "boolean",
             "title": "Simulated"
@@ -27529,6 +27747,7 @@
           "can_pause",
           "can_cancel",
           "can_decide",
+          "can_delete",
           "simulated",
           "campaign",
           "created_at",

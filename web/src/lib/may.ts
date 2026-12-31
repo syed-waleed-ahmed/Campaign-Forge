@@ -35,7 +35,11 @@ export const ROLES: { role: Role; name: string; about: string }[] = [
     name: "Approver",
     about: "Also approves texts, sets campaigns live and sends texts to other programs.",
   },
-  { role: "owner", name: "Owner", about: "Also deletes campaigns and manages the members." },
+  {
+    role: "owner",
+    name: "Owner",
+    about: "Also deletes campaigns and records of runs, and manages the members.",
+  },
 ];
 
 export function roleName(role: Role): string {

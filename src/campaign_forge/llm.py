@@ -62,6 +62,7 @@ class LLMClient:
             max_tokens=settings.max_tokens,
             timeout=settings.request_timeout,
             max_retries=settings.max_retries,
+            requests_per_minute=settings.provider_requests_per_minute.get(profile.name),
             client=client,
         )
 

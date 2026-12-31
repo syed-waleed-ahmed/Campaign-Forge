@@ -522,3 +522,164 @@ def test_concurrency_limit_serialises_requests() -> None:
     for t in threads:
         t.join()
     assert active["peak"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# Requests a minute (ADR-079)
+# --------------------------------------------------------------------------- #
+GEMINI = BUILTIN_PROFILES["gemini"]
+_A_TURN = 65.0
+
+
+class _Time:
+    """A clock that sleeping moves on, so a test waits a minute in no time."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.slept: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> _Time:
+    fake = _Time()
+    monkeypatch.setattr(time, "sleep", fake.sleep)
+    monkeypatch.setattr(time, "monotonic", fake.monotonic)
+    return fake
+
+
+@pytest.fixture
+def waits(clock: _Time) -> list[float]:
+    """The seconds that the provider slept, without sleeping."""
+    return clock.slept
+
+
+def _paced(**options: Any) -> tuple[OpenAICompatibleProvider, _Client]:
+    client = _Client(lambda _: _completion("ok"))
+    provider = OpenAICompatibleProvider(
+        options.pop("profile", GEMINI),
+        model="gemini-3.5-flash-lite",
+        client=client,  # type: ignore[arg-type]
+        **options,
+    )
+    return provider, client
+
+
+def test_the_free_tier_of_gemini_has_its_requests_a_minute() -> None:
+    assert GEMINI.requests_per_minute_for("gemini-3.5-flash-lite") == 15
+    assert GEMINI.requests_per_minute_for("gemini-3.1-flash-lite") == 15
+    assert GEMINI.requests_per_minute_for("gemini-3.8-flash") == 5
+    assert GEMINI.requests_per_minute_for("a-model-of-next-year") is None
+    assert GROQ.requests_per_minute_for("openai/gpt-oss-120b") is None
+
+
+def test_the_request_over_the_limit_of_a_minute_waits_for_its_turn(waits: list[float]) -> None:
+    """Google answered the 16th request of a minute with HTTP 429 on 2026-12-31."""
+    provider, client = _paced()
+    for _ in range(15):
+        provider.complete(_request())
+    assert waits == []
+
+    provider.complete(_request())
+    assert len(client.calls) == 16
+    assert waits == [pytest.approx(_A_TURN, abs=2)]
+
+
+def test_each_model_has_its_own_minute(waits: list[float]) -> None:
+    provider, _ = _paced()
+    for _ in range(15):
+        provider.complete(_request())
+    provider.complete(_request(model="gemini-3.1-flash-lite"))
+    assert waits == []
+
+
+def test_a_try_again_is_a_request_too(clock: _Time) -> None:
+    answers = iter(
+        [
+            _status_error(openai.InternalServerError, 503, "overloaded"),
+            _status_error(openai.InternalServerError, 503, "overloaded"),
+            _completion("ok"),
+        ]
+    )
+    sent: list[float] = []
+
+    def responder(_: dict[str, Any]) -> Any:
+        sent.append(clock.now)
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    provider = OpenAICompatibleProvider(
+        GEMINI,
+        model="gemini-3.5-flash-lite",
+        client=_Client(responder),  # type: ignore[arg-type]
+        requests_per_minute=2,
+    )
+    assert provider.complete(_request()).text == "ok"
+    # Two a minute: the third try goes when the first is a minute and a margin old.
+    assert len(sent) == 3 and sent[2] - sent[0] == pytest.approx(_A_TURN)
+
+
+class _SlowSlots:
+    """The slots of a provider. Some of them are only free after a while."""
+
+    def __init__(self, clock: _Time, delays: list[float]) -> None:
+        self._clock = clock
+        self._delays = delays
+
+    def __enter__(self) -> None:
+        if self._delays:
+            self._clock.now += self._delays.pop(0)
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def test_a_request_that_waited_for_a_slot_takes_its_turn_when_it_is_sent(clock: _Time) -> None:
+    """A turn that was taken before the wait would let the next minute start too early."""
+    sent: list[float] = []
+
+    def responder(_: dict[str, Any]) -> Any:
+        sent.append(clock.now)
+        return _completion("ok")
+
+    provider = OpenAICompatibleProvider(
+        GEMINI,
+        model="gemini-3.5-flash-lite",
+        client=_Client(responder),  # type: ignore[arg-type]
+        requests_per_minute=2,
+    )
+    # The second request waits ten seconds for the slot that the first one holds.
+    provider._slots = _SlowSlots(clock, [0, 10])  # type: ignore[assignment]
+    for _ in range(4):
+        provider.complete(_request())
+
+    assert [at - sent[0] for at in sent] == pytest.approx([0, 10, _A_TURN, 10 + _A_TURN])
+    for first, third in zip(sent, sent[2:], strict=False):
+        assert third - first >= 60  # never three in a minute
+
+
+def test_a_number_from_the_settings_replaces_what_the_profile_knows(waits: list[float]) -> None:
+    unlimited, _ = _paced(requests_per_minute=0)
+    for _ in range(40):
+        unlimited.complete(_request())
+    assert waits == []
+
+    groq, _ = _paced(profile=GROQ, requests_per_minute=2)
+    for _ in range(3):
+        groq.complete(_request())
+    assert waits == [pytest.approx(_A_TURN, abs=2)]
+
+
+def test_a_provider_without_a_known_limit_sends_at_once(waits: list[float]) -> None:
+    provider, client = _paced(profile=GROQ)
+    for _ in range(40):
+        provider.complete(_request())
+    assert (len(client.calls), waits) == (40, [])

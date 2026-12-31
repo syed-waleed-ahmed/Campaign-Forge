@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import type { Content } from "../api/client";
 import { factsApi, useStoreText } from "../api/facts";
 import { launchApi } from "../api/launch";
@@ -73,6 +74,7 @@ export function TextReview({
           {mayApprove && " Approve it if it is still right."}
         </p>
       )}
+      {content.critic && !content.critic.passed && <CriticDoubts critic={content.critic} />}
       {mayApprove && newest && unsaved && !current && (
         <p className="sub">Save your changes first, then approve the new version.</p>
       )}
@@ -133,6 +135,26 @@ export function TextReview({
       )}
       {undo.error && <Problem title="The mark was not removed" error={undo.error} />}
     </section>
+  );
+}
+
+/**
+ * The critic of the run gave this version a score below its limit. It is a model, so this is
+ * advice and the person decides, but they have to know it where they decide.
+ */
+function CriticDoubts({ critic }: { critic: NonNullable<Content["critic"]> }) {
+  const { score, threshold, run_id: run, step_id: step } = critic;
+  return (
+    <p className="sub caution">
+      {score !== null && threshold !== null
+        ? `The critic of the run gave this version ${score.toFixed(2)}, below its limit of ${threshold.toFixed(2)}.`
+        : "The critic of the run gave this version a score below its limit."}{" "}
+      {run !== null && step !== null && (
+        <Link to={`/runs/${encodeURIComponent(run)}/steps/${encodeURIComponent(step)}`}>
+          Read its review
+        </Link>
+      )}
+    </p>
   );
 }
 

@@ -1995,7 +1995,15 @@ export interface paths {
         get: operations["get_run_api_v2_runs__run_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete
+         * @description Delete the record of a run for good, with its results and its numbers.
+         *
+         *     Only for a run that belongs to no campaign, such as a suggested type, a drafted brand
+         *     or a run of the command line, and not while it is executing (409). The record of a
+         *     campaign's run goes when the campaign is deleted.
+         */
+        delete: operations["delete_api_v2_runs__run_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3793,6 +3801,8 @@ export interface components {
              * @description The name of the member, if it was one.
              */
             approved_by: string | null;
+            /** @description Of this version. Advice of a model; it blocks nothing. Empty: no critic judged it, e.g. a person wrote it. */
+            critic: components["schemas"]["CriticNoteInfo"] | null;
             version: components["schemas"]["VersionInfo"];
             /** Data */
             data: {
@@ -3852,6 +3862,11 @@ export interface components {
             review: components["schemas"]["ReviewStatus"] | null;
             /** Simulated */
             simulated: boolean;
+            /**
+             * Critic Passed
+             * @description Whether the critic of the run gave the newest version a score at or above the limit. Advice of a model. Empty: no critic judged it, e.g. a person wrote it.
+             */
+            critic_passed: boolean | null;
             /**
              * Updated At
              * Format: date-time
@@ -3946,6 +3961,34 @@ export interface components {
              * @description Whether these are more than half. Empty with fewer than `needed` texts.
              */
             often: boolean | null;
+        };
+        /**
+         * CriticNoteInfo
+         * @description What the critic of the run said of a version before a person saw it.
+         */
+        CriticNoteInfo: {
+            /**
+             * Passed
+             * @description Its score reached the limit of the step.
+             */
+            passed: boolean;
+            /**
+             * Score
+             * @description From 0 to 1. Empty if the run no longer says it.
+             */
+            score: number | null;
+            /**
+             * Threshold
+             * @description The limit of the step.
+             */
+            threshold: number | null;
+            /**
+             * Run Id
+             * @description With `step_id`: where the review is, /runs/{run_id}/steps/{step_id}.
+             */
+            run_id: string | null;
+            /** Step Id */
+            step_id: string | null;
         };
         /** DayInfo */
         DayInfo: {
@@ -6050,6 +6093,11 @@ export interface components {
              * @description A step waits, and no other step is running.
              */
             can_decide: boolean;
+            /**
+             * Can Delete
+             * @description It belongs to no campaign and is not executing. The record of a campaign's run goes when the campaign is deleted.
+             */
+            can_delete: boolean;
             /** Simulated */
             simulated: boolean;
             campaign: components["schemas"]["CampaignRef"] | null;
@@ -19763,6 +19811,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or a missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role may not do this, or the X-CF-Client header is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (including what belongs to someone else) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Changed since you read it, or not possible in its state. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, incomplete brief, invalid edit or unreadable file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description At capacity */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_api_v2_runs__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
