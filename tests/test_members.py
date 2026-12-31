@@ -549,7 +549,7 @@ def test_who_changes_a_fact_second_hears_who_was_first(platform: Platform) -> No
 
     for change in late(ada):
         said = _refused(change)
-        assert "'Price' was changed by Bea after you opened it. It is now '31 EUR'." in said
+        assert "'Price' was changed by Bea after you opened it." in said
     for change in late(eve):
         _unknown(change)
     # The copy of a campaign has facts of its own, and they are the work of who made it.
@@ -559,7 +559,7 @@ def test_who_changes_a_fact_second_hears_who_was_first(platform: Platform) -> No
     facts.update(HERE, campaign, fact, _price("33 EUR"), revision=2)
     for change in late(ada):
         said = _refused(change)
-        assert "'Price' was changed after you opened it. It is now '33 EUR'." in said
+        assert "'Price' was changed after you opened it." in said
 
 
 def test_who_changes_a_source_second_hears_who_was_first(platform: Platform) -> None:

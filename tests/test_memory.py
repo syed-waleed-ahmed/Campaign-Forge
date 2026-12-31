@@ -373,10 +373,34 @@ def test_a_file_of_an_older_version_learns_who_changed_a_brand(old_file: Path) -
         memory.change_brand(bea, brand.id, _brand(), base=opened)
         with pytest.raises(ConflictError, match="The brand was changed by Bea after you opened"):
             memory.change_brand(ME, brand.id, _brand(voice="Dry."), base=opened)
-    assert _brand_columns(old_file) == [*before, "changed_by"]
+    assert _brand_columns(old_file) == [*before, "changed_by", "changed_at"]
     with SqliteMemoryStore(old_file) as again:  # nothing is left to do
         assert again.get_brand(ME, "EcoSip") == _brand()
-    assert _brand_columns(old_file) == [*before, "changed_by"]
+    assert _brand_columns(old_file) == [*before, "changed_by", "changed_at"]
+
+
+def test_a_change_by_an_older_version_of_the_program_is_nobodys(old_file: Path) -> None:
+    bea = Scope(org_id=ME.org_id, user_id=ME.user_id, person="Bea")
+    with SqliteMemoryStore(old_file) as memory:
+        (brand,) = memory.stored_brands(ME)
+        opened = brand.profile.fingerprint()
+        memory.change_brand(bea, brand.id, _brand(voice="Warm."), base=opened)
+        # An older version knows neither column: it replaces the profile and the time.
+        older = sqlite3.connect(old_file)
+        with older:
+            older.execute(
+                "UPDATE brands SET profile_json = ?, updated_at = ? WHERE slug = ?",
+                (
+                    _brand(voice="Plain.").model_dump_json(exclude_defaults=True),
+                    "2027-01-05T10:15:00+00:00",
+                    brand.id,
+                ),
+            )
+        older.close()
+        with pytest.raises(ConflictError) as error:
+            memory.change_brand(ME, brand.id, _brand(voice="Dry."), base=opened)
+    nameless = "The brand was changed after you opened it. Your change was not saved."
+    assert str(error.value) == nameless
 
 
 def test_programs_that_open_an_older_file_together_add_the_column_once(old_file: Path) -> None:
@@ -396,7 +420,8 @@ def test_programs_that_open_an_older_file_together_add_the_column_once(old_file:
     for thread in threads:
         thread.join()
     assert problems == []
-    assert _brand_columns(old_file).count("changed_by") == 1
+    columns = _brand_columns(old_file)
+    assert (columns.count("changed_by"), columns.count("changed_at")) == (1, 1)
 
 
 def test_an_older_file_with_a_newer_schema_is_refused_as_it_is(old_file: Path) -> None:

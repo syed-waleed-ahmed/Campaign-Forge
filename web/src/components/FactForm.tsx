@@ -83,6 +83,14 @@ export function FactForm({
   }, [attempts]);
 
   const refused = save.error instanceof ApiError ? save.error.details : [];
+  // The server says who was first. What the fact is now comes from the fact itself, because
+  // it can have changed again since the server said so.
+  const told = [
+    conflictWords(save.error),
+    current && `It is now ${current.label}: ${current.value}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const problem = (name: "label" | "value", missing: string) => {
     if (checked && !values[name].trim()) return missing;
     return refused.find((detail) => detail.startsWith(`${name}: `))?.slice(name.length + 2);
@@ -174,8 +182,7 @@ export function FactForm({
             </>
           }
         >
-          {conflictWords(save.error) ??
-            (current && `It is now ${current.label}: ${current.value}.`)}
+          {told || null}
         </Notice>
       )}
       {save.error && !outrun && !labelProblem && !valueProblem && (

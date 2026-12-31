@@ -77,8 +77,7 @@ it("does not overwrite a fact that was changed in another window", async () => {
   const newer = { ...FACT, value: "39 EUR", revision: 3 };
   // In a team, the server says who it was.
   const BY_ADA =
-    "The fact 'Price' was changed by Ada Kern after you opened it. It is now '39 EUR'. " +
-    "Your change was not saved.";
+    "The fact 'Price' was changed by Ada Kern after you opened it. Your change was not saved.";
   const server = serve({
     [`GET ${FACTS}`]: [
       [200, withFacts(FACT)],
@@ -95,7 +94,8 @@ it("does not overwrite a fact that was changed in another window", async () => {
   await user.clear(value);
   await user.type(value, "40 EUR");
   await user.click(button("Save"));
-  await screen.findByText(BY_ADA);
+  // The value is the one of the fact now, whatever it was when the server refused.
+  await screen.findByText(`${BY_ADA} It is now Price: 39 EUR.`);
   expect(value.value).toBe("40 EUR");
   await user.click(button("Go on with mine"));
   await user.click(button("Save"));

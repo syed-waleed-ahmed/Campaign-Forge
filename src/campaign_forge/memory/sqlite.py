@@ -74,6 +74,7 @@ _SCHEMA = (
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         changed_by TEXT,
+        changed_at TEXT,
         PRIMARY KEY (org_id, user_id, slug)
     )""",
     """CREATE TABLE IF NOT EXISTS documents (
@@ -227,19 +228,19 @@ class SqliteMemoryStore:
         self._add_changed_by()
 
     def _add_changed_by(self) -> None:
-        """Give the brands of a file from before the members the column that says who changed
+        """Give the brands of a file from before the members the columns that say who changed
         one. No numbered migration of the campaign tables can do it: the brands are a table of
         this store, and a file can have it without the campaign tables, or get it after them.
 
         The schema keeps its version, because an older version reads and writes these brands
-        as before.
+        as before. What it writes has no name: see :func:`_by`.
         """
         with self._read() as conn:
-            if _has_changed_by(conn):  # the usual case needs no write lock
+            if not _missing(conn):  # the usual case needs no write lock
                 return
         with self._tx(immediate=True) as conn:  # of two programs, the second one waits
-            if not _has_changed_by(conn):
-                conn.execute("ALTER TABLE brands ADD COLUMN changed_by TEXT")
+            for column in _missing(conn):
+                conn.execute(f"ALTER TABLE brands ADD COLUMN {column} TEXT")
 
     @property
     def full_text(self) -> bool:
@@ -321,10 +322,10 @@ class SqliteMemoryStore:
         now = _now()
         conn.execute(
             "INSERT INTO brands (org_id, user_id, slug, name, profile_json, created_at, "
-            "updated_at, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "updated_at, changed_by, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (org_id, user_id, slug) DO UPDATE SET name = excluded.name, "
             "profile_json = excluded.profile_json, updated_at = excluded.updated_at, "
-            "changed_by = excluded.changed_by",
+            "changed_by = excluded.changed_by, changed_at = excluded.changed_at",
             (
                 scope.org_id,
                 scope.user_id,
@@ -336,6 +337,7 @@ class SqliteMemoryStore:
                 now,
                 # The name of the member at this time. Empty if it is no member.
                 scope.person,
+                now,
             ),
         )
 
@@ -410,9 +412,9 @@ class SqliteMemoryStore:
             row = self._brand_row(conn, scope, brand_id)
             before = _stored_brand(row).profile
             if before.fingerprint() != base:
-                by = f" by {row['changed_by']}" if row["changed_by"] else ""
                 raise ConflictError(
-                    f"The brand was changed{by} after you opened it. Your change was not saved."
+                    f"The brand was changed{_by(row)} after you opened it. "
+                    "Your change was not saved."
                 )
             others = {k: n for k, n in self._brand_keys(conn, scope).items() if k != brand_id}
             if other := self._find_brand(others, clean.name):
@@ -449,7 +451,7 @@ class SqliteMemoryStore:
     @staticmethod
     def _brand_row(conn: sqlite3.Connection, scope: Scope, brand_id: str) -> sqlite3.Row:
         row: sqlite3.Row | None = conn.execute(
-            "SELECT slug, profile_json, updated_at, changed_by FROM brands "
+            "SELECT slug, profile_json, updated_at, changed_by, changed_at FROM brands "
             "WHERE org_id = ? AND user_id = ? AND slug = ?",
             (scope.org_id, scope.user_id, brand_id),
         ).fetchone()
@@ -753,9 +755,20 @@ class SqliteMemoryStore:
         )
 
 
-def _has_changed_by(conn: sqlite3.Connection) -> bool:
-    columns = conn.execute("PRAGMA table_info(brands)").fetchall()
-    return any(column["name"] == "changed_by" for column in columns)
+def _missing(conn: sqlite3.Connection) -> list[str]:
+    """The columns about who changed a brand that the file does not have yet."""
+    columns = {column["name"] for column in conn.execute("PRAGMA table_info(brands)")}
+    return [name for name in ("changed_by", "changed_at") if name not in columns]
+
+
+def _by(row: sqlite3.Row) -> str:
+    """Who changed the brand that is stored, for a sentence. Nothing if it was no member.
+
+    An older version of the program writes a brand without the two columns: the time of
+    the brand moves, and the name stays. So a name counts only with the time of its own
+    change."""
+    theirs = row["changed_by"] and row["changed_at"] == row["updated_at"]
+    return f" by {row['changed_by']}" if theirs else ""
 
 
 def _stored_brand(row: sqlite3.Row) -> StoredBrand:

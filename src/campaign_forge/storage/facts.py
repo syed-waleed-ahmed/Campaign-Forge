@@ -189,8 +189,8 @@ def _check_revision(fact: Fact, revision: int) -> None:
     if fact.revision != revision:
         by = f" by {fact.changed_by}" if fact.changed_by else ""
         raise ConflictError(
-            f"The fact {fact.label!r} was changed{by} after you opened it. It is now "
-            f"{fact.value!r}. Your change was not saved."
+            f"The fact {fact.label!r} was changed{by} after you opened it. "
+            "Your change was not saved."
         )
 
 
