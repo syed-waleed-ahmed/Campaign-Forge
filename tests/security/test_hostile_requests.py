@@ -33,8 +33,9 @@ from campaign_forge.providers import FakeProvider, ProviderRouter
 from campaign_forge.security.untrusted import strip_invisible
 from campaign_forge.services import Platform
 from campaign_forge.tools.google_analytics import GoogleAnalytics
-from campaign_forge.ui.views import EXAMPLE_BRIEF
 from tests.fake_google import PROPERTY, FakeGoogle, account
+
+from ..agent_helpers import EXAMPLE_BRIEF
 
 KEY, OTHER_KEY = "key-alpha-0123456789", "key-beta-0123456789"
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["instagram", "email"]}

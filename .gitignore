@@ -32,9 +32,6 @@ outputs/
 # Eval run reports (regenerated each run)
 evals/*_report.json
 
-# Streamlit secrets (owner keys for a deployed live mode) must never be committed
-.streamlit/secrets.toml
-
 # Keys and certificates
 *.pem
 *.key

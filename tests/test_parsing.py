@@ -4,7 +4,21 @@ from __future__ import annotations
 
 import pytest
 
-from campaign_forge.parsing import parse_json_object, parse_prompt_lines, strip_code_fences
+from campaign_forge.parsing import (
+    parse_json_object,
+    parse_prompt_lines,
+    strip_code_fences,
+    strip_reasoning,
+)
+
+
+def test_strip_reasoning_removes_inline_chain_of_thought() -> None:
+    assert strip_reasoning('<think>plan it\nstep 2</think>\n{"a": 1}') == '{"a": 1}'
+    assert strip_reasoning("<THINKING>x</THINKING>Answer <reasoning>y</reasoning>done") == (
+        "Answer done"
+    )
+    assert strip_reasoning("<think>cut off while reasoning") == ""  # nothing usable left
+    assert strip_reasoning("no reasoning here") == "no reasoning here"
 
 
 def test_strip_plain_text_unchanged() -> None:

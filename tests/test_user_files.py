@@ -23,31 +23,16 @@ from campaign_forge.agents.schemas import (
 from campaign_forge.cli_memory import load_brand
 from campaign_forge.config import Settings
 from campaign_forge.domain.brand import BrandProfile
-from campaign_forge.domain.sources import (
-    MAX_SOURCE_CHARS,
-    MAX_SOURCES,
-    SourceBundle,
-    SourceDocument,
-)
+from campaign_forge.domain.sources import MAX_SOURCE_CHARS, SourceBundle, SourceDocument
 from campaign_forge.domain.tables import read_table
-from campaign_forge.exceptions import (
-    CampaignForgeError,
-    ConfigurationError,
-    WorkflowValidationError,
-)
+from campaign_forge.exceptions import ConfigurationError, WorkflowValidationError
 from campaign_forge.loaders import load_briefs
 from campaign_forge.orchestration import get_template, load_definition
 from campaign_forge.orchestration.factory import simulated_engine
 from campaign_forge.services.lab import load_dataset
 from campaign_forge.tools.sources import load_source_file, source_document
-from campaign_forge.ui.views import (
-    EXAMPLE_BRIEF,
-    parse_brand_json,
-    parse_brief_json,
-    user_sources,
-)
 
-from .agent_helpers import BRIEF, artifact, run_context, sources_of
+from .agent_helpers import BRIEF, EXAMPLE_BRIEF, artifact, run_context, sources_of
 
 HEADER = "channel,impressions,clicks,conversions,spend,revenue\n"
 
@@ -546,54 +531,14 @@ def test_a_file_that_is_not_json_is_a_message_not_a_traceback(
     assert "odd-file" in "".join(captured.out.split())  # long lines are wrapped
 
 
-# --------------------------------------------------------------------------- #
-# The dashboard uses the same reader
-# --------------------------------------------------------------------------- #
-def test_dashboard_files_go_through_the_same_reader() -> None:
-    raw = ("\ufeff" + HEADER + 'Instagram,"10,000",250,10,12.50,\n').encode()
-    bundle, messages = user_sources("  Hiking clubs  ", [("ads.csv", raw)])
-    assert bundle is not None and messages == []
-    notes, table = bundle.documents
-    assert (notes.name, notes.content) == ("notes", "Hiking clubs")
-    assert parse_performance_csv(table.content)[0].impressions == 10_000
-
-
-def test_the_dashboard_says_what_it_cut_or_could_not_read() -> None:
-    bundle, messages = user_sources(
-        "", [("ads.csv", _long_csv(1000).encode()), ("bad.json", b"{"), ("empty.md", b"  ")]
-    )
-    assert bundle is not None and [d.name for d in bundle.documents] == ["ads.csv"]
-    assert len(messages) == 3
-    assert "ads.csv" in messages[0] and "of 1,000 rows" in messages[0]
-    assert "bad.json is not valid JSON" in messages[1]
-    assert "empty.md is empty" in messages[2]
-    assert user_sources("  ", []) == (None, [])
-
-
-def test_more_files_than_a_run_takes_are_named_not_a_crash() -> None:
-    files = [(f"n{i}.txt", b"text") for i in range(MAX_SOURCES + 2)]
-    bundle, messages = user_sources("", files)
-    assert bundle is not None and len(bundle.documents) == MAX_SOURCES
-    (message,) = messages
-    assert "n10.txt, n11.txt" in message
-
-
-def test_a_source_that_is_not_used_is_not_called_cut() -> None:
-    files = [(f"n{i}.txt", b"text") for i in range(MAX_SOURCES)]
-    _, messages = user_sources("", [*files, ("long.txt", b"x" * 25_000)])
-    assert messages == [f"A run takes {MAX_SOURCES} sources. Not used: long.txt."]
-
-
-@pytest.mark.parametrize("data", [b"[" * 100_000 + b"]" * 100_000, b"1" * 5_000])
+@pytest.mark.parametrize("data", [b"{", b"[" * 100_000 + b"]" * 100_000, b"1" * 5_000])
 def test_json_that_python_refuses_is_a_message_not_a_crash(data: bytes) -> None:
-    with pytest.raises(ConfigurationError, match="not valid JSON"):
+    with pytest.raises(ConfigurationError, match="data.json is not valid JSON"):
         source_document("data.json", data)
-    with pytest.raises(CampaignForgeError, match="Not valid JSON"):
-        parse_brief_json(data)
-    with pytest.raises(CampaignForgeError, match="Not valid JSON"):
-        parse_brand_json(data)
 
 
-def test_unsupported_types_are_still_refused() -> None:
+def test_unsupported_types_and_empty_files_are_refused() -> None:
     with pytest.raises(ConfigurationError, match="unsupported"):
         source_document("a.pdf", b"%PDF")
+    with pytest.raises(ConfigurationError, match="empty.md is empty"):
+        source_document("empty.md", b"  ")

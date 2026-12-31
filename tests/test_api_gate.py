@@ -25,7 +25,8 @@ from campaign_forge.exceptions import ConfigurationError, InvalidEditError
 from campaign_forge.orchestration import get_template
 from campaign_forge.orchestration.edits import edited_artifact
 from campaign_forge.services import Platform
-from campaign_forge.ui.views import EXAMPLE_BRIEF
+
+from .agent_helpers import EXAMPLE_BRIEF
 
 KEY = "key-alpha-0123456789"
 A = {"X-API-Key": KEY}

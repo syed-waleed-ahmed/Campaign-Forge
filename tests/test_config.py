@@ -11,6 +11,7 @@ from campaign_forge.config import (
     Settings,
     apply_overrides,
     get_settings,
+    isolated_settings,
     reload_settings,
 )
 from campaign_forge.exceptions import ConfigurationError
@@ -91,3 +92,19 @@ def test_apply_overrides_validates_and_preserves_explicit_fields(
     assert "max_workers" in updated.model_fields_set
     assert "model" not in updated.model_fields_set
     assert apply_overrides(settings, {}) is settings
+
+
+def test_isolated_settings_read_nothing_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-owner-openai-0123456789abcdef")
+    monkeypatch.setenv("CF_FALLBACK_PROVIDERS", "gemini")
+    monkeypatch.setenv("CF_AGENT_OVERRIDES", '{"copywriter": {"provider": "gemini"}}')
+    monkeypatch.setenv("CF_RESEARCH_TOOLS", "tavily")
+    key = "gsk_" + "k" * 30
+    settings = isolated_settings(provider="groq", groq_api_key=key)
+    assert settings.secret_values() == (key,)
+    assert settings.fallback_provider_names == () and settings.agent_overrides == {}
+    assert settings.research_tool_names == ("wikipedia",)
+    with pytest.raises(ConfigurationError, match="Invalid settings"):
+        isolated_settings(max_tokens=0)
