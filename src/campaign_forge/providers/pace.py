@@ -19,27 +19,30 @@ MARGIN = 5.0
 
 
 class Pace:
-    """At most ``per_minute`` requests start in any minute. One more gets a later turn."""
+    """At most ``per_minute`` requests start in any minute. One more waits for its turn."""
 
-    def __init__(self, per_minute: int, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, per_minute: int, *, clock: Callable[[], float] | None = None) -> None:
         if per_minute < 1:
             raise ValueError("A pace needs at least one request a minute.")
         self.per_minute = per_minute
-        self._clock = clock
-        #: When the last ``per_minute`` requests start, the earliest first.
+        self._clock = clock or time.monotonic
+        #: When the last ``per_minute`` requests started, the earliest first.
         self._starts: deque[float] = deque(maxlen=per_minute)
         self._lock = threading.Lock()
 
     def turn(self) -> float:
-        """Take the next turn. Returns the seconds to wait for it: 0 if it is now.
+        """Take a turn if there is one now. Returns 0 then, else the seconds until there is one.
 
-        The turn is taken with the call, so the caller has to wait and then send, or the
-        requests behind it wait for nothing.
+        The turn counts from this moment, so ask right before the request is sent, after every
+        other wait. A request that took its turn and then waited for something else would start
+        later than its turn says, and the requests of the next minute could follow it too
+        closely. While the answer is not 0 nothing is taken: wait and ask again.
         """
         with self._lock:
             now = self._clock()
-            start = now
             if len(self._starts) == self.per_minute:
-                start = max(now, self._starts[0] + MINUTE + MARGIN)
-            self._starts.append(start)
-        return start - now
+                wait = self._starts[0] + MINUTE + MARGIN - now
+                if wait > 0:
+                    return wait
+            self._starts.append(now)
+            return 0.0

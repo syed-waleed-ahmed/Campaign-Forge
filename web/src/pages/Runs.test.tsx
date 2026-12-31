@@ -213,7 +213,7 @@ it("keeps the page of a run whose record the server does not delete", async () =
   await user.click(await screen.findByRole("button", { name: "Delete the record..." }));
   const dialog = within(screen.getByRole("dialog", { name: "Delete the record of this run?" }));
   expect(dialog.getByText(/cannot be resumed after that/)).toBeTruthy();
-  expect(dialog.getByText(/If the command line still works on it, the record stays/)).toBeTruthy();
+  expect(dialog.getByText(/still works on it, it saves the record again/)).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Delete for good" }));
   await screen.findByText("The record was not deleted");
   expect(screen.getByText(/is executing; wait or cancel it/)).toBeTruthy();

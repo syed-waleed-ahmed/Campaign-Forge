@@ -912,8 +912,11 @@ class CampaignService:
         review = record.definition.step(step.step_id).review if step else None
         if step is None or review is None or step.review_score is None:
             return note
-        if (step.review_score >= review.threshold) is not version.critic_passed:
-            return note  # the run has written this text again since
+        # The run may have written this text again since. The score of another text is not
+        # shown, and neither is a score that says something else than the verdict.
+        again = step.artifact_id != version.artifact.id
+        if again or (step.review_score >= review.threshold) is not version.critic_passed:
+            return note
         return replace(
             note,
             score=step.review_score,

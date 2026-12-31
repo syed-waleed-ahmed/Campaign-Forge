@@ -135,3 +135,31 @@ def test_the_verdict_does_not_need_the_record_of_the_run(
         "run_id": None,
         "step_id": None,
     }
+
+
+def test_the_score_of_a_text_that_the_run_wrote_again_is_not_shown(
+    client: TestClient, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`runs resume --rerun` writes the text of a step again, and the critic reads that one."""
+    monkeypatch.setattr(critic, "review_score", lambda checklist: 0.6)
+    text, _ = _written(client, platform)
+    note = _get(client, text)["critic"]
+    assert note["score"] == 0.6
+
+    # The step now holds another text. It failed as well, with another score.
+    (path,) = platform.settings.runs_dir.rglob(f"{note['run_id']}.json")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    step = record["steps"][note["step_id"]]
+    first = step["artifact_id"]
+    again = first[:-1] + ("0" if first[-1] != "0" else "1")
+    record["artifacts"][again] = {**record["artifacts"][first], "id": again}
+    step["artifact_id"], step["review_score"] = again, 0.5
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+    assert _get(client, text)["critic"] == {
+        "passed": False,
+        "score": None,
+        "threshold": None,
+        "run_id": None,
+        "step_id": None,
+    }

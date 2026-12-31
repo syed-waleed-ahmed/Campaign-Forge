@@ -19,6 +19,7 @@ What a caller can rely on:
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
@@ -201,11 +202,7 @@ class OpenAICompatibleProvider(BaseProvider):
         def attempt() -> CompletionResponse:
             nonlocal attempts
             attempts += 1
-            self._wait_for_turn(model)  # each try is a request to the provider
-            if self._slots is None:
-                return self._create_once(kwargs)
-            with self._slots:
-                return self._create_once(kwargs)
+            return self._send_in_turn(model, kwargs)  # each try is a request to the provider
 
         start = time.perf_counter()
         try:
@@ -306,26 +303,47 @@ class OpenAICompatibleProvider(BaseProvider):
     # ------------------------------------------------------------------ #
     # Internals
     # ------------------------------------------------------------------ #
-    def _wait_for_turn(self, model: str) -> None:
-        """Wait until the provider takes one more request for ``model`` this minute."""
+    def _send_in_turn(self, model: str, kwargs: dict[str, Any]) -> CompletionResponse:
+        """Send one request when the provider takes one more for ``model`` this minute.
+
+        The turn is taken with a slot in hand, right before the request goes: a request that
+        took it first and then waited for a slot would start later than its turn says. The
+        slot is free again while the request waits for its turn, so it holds up no request to
+        another model.
+        """
+        pace = self._pace_of(model)
+        if pace is None:
+            with self._slot():
+                return self._create_once(kwargs)
+        while True:
+            with self._slot():
+                wait = pace.turn()
+                if wait <= 0:
+                    return self._create_once(kwargs)
+            self._log.info(
+                "%s takes %d requests a minute: this one waits %.0f seconds for its turn",
+                model,
+                pace.per_minute,
+                wait,
+            )
+            time.sleep(wait)
+
+    def _slot(self) -> contextlib.AbstractContextManager[object]:
+        """One of the requests that the provider takes at a time, if it limits them."""
+        return contextlib.nullcontext() if self._slots is None else self._slots
+
+    def _pace_of(self, model: str) -> Pace | None:
+        """The turns of the requests to ``model``, if the provider counts them by the minute."""
         limit = self._profile.requests_per_minute_for(model)
         if self._per_minute is not None:
             limit = self._per_minute
         if not limit:
-            return
+            return None
         with self._paces_lock:
             pace = self._paces.get(model)
             if pace is None:
                 pace = self._paces[model] = Pace(limit)
-        wait = pace.turn()
-        if wait > 0:
-            self._log.info(
-                "%s takes %d requests a minute: this one waits %.0f seconds for its turn",
-                model,
-                limit,
-                wait,
-            )
-            time.sleep(wait)
+            return pace
 
     def _make_retrying(self) -> Retrying:
         """A fresh controller per request, so concurrent calls never share retry state."""

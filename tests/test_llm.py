@@ -216,3 +216,18 @@ def test_provider_overrides_are_ignored_with_a_warning(
         logger.removeHandler(caplog.handler)
     assert view is not llm and view.model == settings.model
     assert "ignores provider overrides" in caplog.text
+
+
+def test_the_requests_a_minute_of_the_settings_reach_the_provider() -> None:
+    """`CF_PROVIDER_REQUESTS_PER_MINUTE` holds for this client as it does for the router."""
+    fake = FakeOpenAI(lambda _: _Response("x"))
+
+    def built(**overrides: object) -> int | None:
+        address = "https://generativelanguage.googleapis.com/v1beta/openai/"
+        llm = LLMClient(_settings(base_url=address, **overrides), client=fake)  # type: ignore[arg-type]
+        return llm.provider._per_minute
+
+    assert built() is None  # the provider then takes what its free tier takes
+    assert built(provider_requests_per_minute={"gemini": 150}) == 150
+    assert built(provider_requests_per_minute={"gemini": 0}) == 0
+    assert built(provider_requests_per_minute={"groq": 7}) is None

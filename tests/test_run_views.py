@@ -754,6 +754,26 @@ def test_a_run_that_could_not_start_shows_why(client: TestClient, platform: Plat
     assert run["error"] == "no quota for [REDACTED]" and not run["can_resume"]
 
 
+def test_a_run_that_could_not_start_is_gone_after_its_delete(
+    client: TestClient, platform: Platform
+) -> None:
+    """It has no record: its error in the server is all there is of it."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise QuotaExhaustedError("no quota")
+
+    platform.engine.start = refuse  # type: ignore[method-assign, assignment]
+    run_id = platform.runs.start(
+        get_template("ad-pack"), {"brief": EXAMPLE_BRIEF}, scope=MINE, run_id="run-1"
+    )
+    assert platform.runs.wait(30)
+    url = f"{RUNS}/{run_id}"
+    assert _get(client, url)["can_delete"]
+
+    assert client.delete(url, headers=A).status_code == 204
+    _error(client.get(url, headers=A), 404, "not_found")
+
+
 def test_kinds_have_a_name_for_people() -> None:
     assert (title_of(AUDIENCE_KIND), title_of(ADS_KIND)) == ("Audience research", "Ads")
     assert title_of("plugin.price_list@2") == "Plugin: price list"

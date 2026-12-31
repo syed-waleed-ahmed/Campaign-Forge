@@ -1475,9 +1475,10 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The measuring scripts send 12 requests a minute at most (`evals/live.py`). The app sent as fast as the workflow allowed.
 - **Decision.**
   - A provider profile names the requests a minute that the free tier takes, by model. A provider remembers when its last requests to each model started. One more than the limit within 65 seconds waits for its turn before it is sent. Every try is a request.
+  - A request takes its turn at the moment it is sent, with a slot of the provider in hand. One that took its turn first and then waited for a slot would start later than its turn says, and the requests of the next minute could follow it too closely. The slot is free while a request waits for its turn.
   - It is 65 seconds and not 60: a request takes a moment to arrive, and the minute of the provider starts at another second than the one here.
   - Only Gemini has numbers. They were read in its console and confirmed by the refusal. A provider without a number sends at once, as before. Groq keeps its limit of one request in flight, which is about output tokens and not about requests.
-  - `CF_PROVIDER_REQUESTS_PER_MINUTE` replaces the number for a provider, for a paid tier, and `0` switches the wait off. The measuring scripts switch it off, because their own gate is slower and also counts their requests.
+  - `CF_PROVIDER_REQUESTS_PER_MINUTE` replaces the number for a provider, for a paid tier, and `0` switches the wait off. The router and the compatibility client `LLMClient` both read it. The measuring scripts switch it off, because their own gate is slower and also counts their requests.
 - **Consequences.**
   - A step can wait up to about a minute for its turn, and longer if many requests wait at once. The wait is part of the step: it counts for the time limit of the run, and a cancel takes effect after it. The log says how long each request waits.
   - The count is that of one server process. A second server or a script with the same key is not counted, so Google can still refuse a request. It is then tried again, as before.
@@ -1494,9 +1495,10 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The record of a campaign's run cannot be deleted alone (409). The texts of the campaign name the run that wrote them, and a text reads the score of its critic from that record (ADR-081).
 - **Consequences.**
   - A suggestion or a drafted brand whose record is deleted answers 404 from then on. Both are read while their page is open, and not later.
-  - A run that the command line still executes holds its lock, so its record stays.
+  - A run that the command line executes is not known to the server: only a server takes the lock of a run (ADR-052). Its record can be deleted meanwhile, and the command line saves it again with its next step. The question before the deletion says so.
+  - A run that failed before its first checkpoint has no record, only its error in the server. The deletion removes that too.
   - There is no delete of many runs at once.
-  - `tests/test_run_views.py` covers the three cases and the other tenant, `tests/test_permissions.py` the roles.
+  - `tests/test_run_views.py` covers these cases and the other tenant, `tests/test_permissions.py` the roles.
 
 ## ADR-081 The doubts of the critic are shown where a text is approved, and they block nothing
 

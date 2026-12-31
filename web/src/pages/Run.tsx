@@ -159,7 +159,7 @@ function Overview({ run }: { run: RunDetail }) {
           Its results and its numbers go with it, and it leaves the list of runs. This cannot be
           undone.
           {run.can_resume && " The run cannot be resumed after that."}
-          {unsure && " If the command line still works on it, the record stays."}
+          {unsure && " If the command line still works on it, it saves the record again."}
         </Confirm>
       )}
       {asking === "cancel" && (
