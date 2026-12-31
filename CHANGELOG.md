@@ -10,6 +10,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
+- The history, an approval, a version, a question to the assistant and a delivery to the webhook, Buffer or Brevo say who it was, and so does the message when somebody else has changed a text or a brief first.
+- The campaign app offers only what the role allows, and says who can do the rest.
+- A team counts as one user for the limits on starts of runs and on requests to Google Analytics, Buffer and Brevo for results.
+- `GET /api/v2/session` has the name, the role and the `permissions` of its user.
+
+### Changed
+
+- If you work alone, nothing changes: `campaign-forge serve` signs in with its link, and an API key does what it did.
+- `campaign-forge memory forget` deletes the members of a team with everything else on this computer, and says how many (`members` with `--json`).
+- The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v11-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
+
+## [2.5.0] - 2026-12-30
+
+### Added
+
 - A model can suggest the type of a campaign: with a complete brief, "Suggest a type" gives a type, the steps that the brief does not need, and the reason. It usually costs one call, and a second one if the first answer cannot be read. It changes nothing until you press "Use this". The offline demo offers no suggestion, because it does not read the brief ([ADR-072](docs/DECISIONS.md)). In the API it is `POST /api/v2/campaign-types/suggestions`, and a new campaign takes `skip_steps`.
 - `evals/repeat_campaigns.py` writes the same campaigns several times with a real model and reports the median and the range of the scores, checks, calls, tokens and time. It goes on over several days within a free quota, and a changed model, prompt or program begins a new series ([evals/README.md](evals/README.md#repeating-whole-campaigns)).
 - A campaign in the campaign app can have its own sources: a customer interview, survey notes, a page of a competitor, a study. Paste the text or choose a `.txt` or `.md` file, below the brief. The research reads them as evidence, and the page Strategy shows which finding rests on which source, with the part of it that the research read. The page says beforehand how much of a long source is read: all sources of a campaign share 6,000 bytes of a request, with their titles and addresses, which is 6,000 characters of English and 2,000 of Japanese. After a change of a source, a new run repeats every step of today's campaign types, because each one reads the sources or is built on a step that does ([ADR-071](docs/DECISIONS.md)). In the API: `/api/v2/campaigns/{id}/sources`.

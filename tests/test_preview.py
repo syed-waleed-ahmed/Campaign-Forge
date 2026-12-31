@@ -21,6 +21,8 @@ AGAIN = "The preview needs a new recording: python scripts/record_preview.py"
 LEFT_OUT = {
     "/api/v2/session",
     "/api/v2/sessions",
+    "/api/v2/sign-in",
+    "/api/v2/members",
     "/api/v2/settings",
     "/api/v2/brands/drafts/{draft_id}",
     "/api/v2/campaign-types/suggestions/{suggestion_id}",

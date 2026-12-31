@@ -3,6 +3,7 @@ import { type BrandCheck, useBrandCheck, useStartBrandCheck } from "../api/brand
 import type { Campaign } from "../api/client";
 import { Back, Loading, Notice, Problem, State, Tag } from "../components/ui";
 import { placesByText } from "../lib/brand";
+import { useMay } from "../lib/may";
 import { type Mark, capital, count, list, moment } from "../lib/text";
 import "../components/brands/brands.css";
 import { useCurrentCampaign } from "./Campaign";
@@ -40,6 +41,7 @@ const RESULTS: Record<Rule["kind"], Record<Rule["status"], [label: string, mark:
 export function BrandCheckPage() {
   const campaign = useCurrentCampaign();
   const check = useBrandCheck(campaign);
+  const mayEdit = useMay("edit");
   if (check.error) {
     return (
       <Problem
@@ -56,9 +58,13 @@ export function BrandCheckPage() {
       <div className="empty">
         <h2>{brand ? "The brand of this campaign was deleted" : "This campaign has no brand"}</h2>
         <p>With a brand, this page shows which of its rules the texts keep.</p>
-        <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
-          Choose a brand in the brief
-        </Link>
+        {mayEdit ? (
+          <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
+            Choose a brand in the brief
+          </Link>
+        ) : (
+          <p>An editor can choose one in the brief.</p>
+        )}
       </div>
     );
   }
@@ -132,6 +138,7 @@ function CodeRules({ campaign, rules }: { campaign: string; rules: Rule[] }) {
 
 function Judged({ campaign, check }: { campaign: Campaign; check: BrandCheck }) {
   const start = useStartBrandCheck(campaign);
+  const mayEdit = useMay("edit");
   const { verdict, running, problem, can_check, expected_calls } = check;
   return (
     <section className="brand-check" aria-labelledby="judged">
@@ -152,15 +159,19 @@ function Judged({ campaign, check }: { campaign: Campaign; check: BrandCheck }) 
       )}
       {start.error && <Problem title="The check did not start" error={start.error} />}
       <div className="actions">
-        <button
-          type="button"
-          disabled={!can_check || running || start.isPending}
-          onClick={() => start.mutate()}
-        >
-          {running || start.isPending
-            ? "Checking..."
-            : `${verdict ? "Check again" : "Check now"} (${count(expected_calls, "model call")})`}
-        </button>
+        {mayEdit ? (
+          <button
+            type="button"
+            disabled={!can_check || running || start.isPending}
+            onClick={() => start.mutate()}
+          >
+            {running || start.isPending
+              ? "Checking..."
+              : `${verdict ? "Check again" : "Check now"} (${count(expected_calls, "model call")})`}
+          </button>
+        ) : (
+          <span className="hint">An editor can start this check.</span>
+        )}
         {!can_check && <span className="hint">There is no text to check yet.</span>}
         <span className="hidden" role="status">
           {running && "The check is running."}

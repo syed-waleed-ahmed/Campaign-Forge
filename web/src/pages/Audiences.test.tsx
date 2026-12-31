@@ -113,7 +113,7 @@ it("says who wrote a persona, also after a change", async () => {
   // Another window was faster: nothing is overwritten without a decision.
   server.answers["GET /audiences/aud-1"] = [200, NEWER];
   await user.click(screen.getByRole("button", { name: "Save the audience" }));
-  await screen.findByText("This audience was changed in another window");
+  await screen.findByText("This audience was changed after you opened it");
   server.answers["PUT /audiences/aud-1"] = [200, { ...NEWER, revision: 3 }];
   await user.click(screen.getByRole("button", { name: "Save what is on this page" }));
   expect(await screen.findByText("Saved.")).toBeTruthy();

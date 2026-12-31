@@ -11,12 +11,14 @@ import {
 } from "../api/client";
 import { keys, usePlan, useStoreCampaign } from "../api/queries";
 import { Loading, Notice, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 import { blocksNewRun, capital, count, list, moment, runLabel, words } from "../lib/text";
 import { useCurrentCampaign } from "./Campaign";
 import "./Plan.css";
 
 export function Plan() {
   const campaign = useCurrentCampaign();
+  const mayEdit = useMay("edit");
   const [params, setParams] = useSearchParams();
   const extent: Extent = { fresh: params.has("fresh"), only: params.get("only") };
 
@@ -29,7 +31,7 @@ export function Plan() {
           them.
         </p>
         <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
-          Complete the brief
+          {mayEdit ? "Complete the brief" : "See the brief"}
         </Link>
       </div>
     );
@@ -38,7 +40,7 @@ export function Plan() {
     return (
       <div className="empty">
         <h2>The brand of this campaign was deleted</h2>
-        <p>Choose another one, or none. Then the plan is made again.</p>
+        <p>The plan is made again when the brief has another one, or none.</p>
         <Link className="button primary" to={`/campaigns/${campaign.id}/brief`}>
           Open the brief
         </Link>
@@ -47,7 +49,7 @@ export function Plan() {
   }
   return (
     <>
-      {campaign.run && (
+      {mayEdit && campaign.run && (
         <Choice
           campaign={campaign}
           extent={extent}
@@ -101,6 +103,7 @@ function Proposal({ campaign, extent }: { campaign: Campaign; extent: Extent }) 
   const client = useQueryClient();
   const plan = usePlan(campaign.id, campaign.revision, extent, true);
   const navigate = useNavigate();
+  const mayEdit = useMay("edit");
   const store = useStoreCampaign();
   const skip = useMutation({
     mutationFn: (skip_steps: string[]) =>
@@ -178,7 +181,8 @@ function Proposal({ campaign, extent }: { campaign: Campaign; extent: Extent }) 
               <td>{step.description}</td>
               <td>
                 <Part step={step} dated={runs.size > 1} />
-                {canSkip(step) && (
+                {!mayEdit && step.status === "skipped" && "Left out"}
+                {mayEdit && canSkip(step) && (
                   <label className="choice">
                     <input
                       type="checkbox"
@@ -297,6 +301,7 @@ function Approval({
   onApprove: () => void;
 }) {
   const { expected_calls, all_calls, max_calls } = plan;
+  const mayEdit = useMay("edit");
   const replaced = plan.deliverables.filter((text) => text.change === "written" && text.edited);
   return (
     <section className="signoff panel" aria-labelledby="approve">
@@ -344,7 +349,9 @@ function Approval({
         )}
       </dl>
       {refused}
-      {blocksNewRun(campaign.run) && campaign.run ? (
+      {!mayEdit ? (
+        <p className="hint">An editor can approve the plan and start the run.</p>
+      ) : blocksNewRun(campaign.run) && campaign.run ? (
         <Notice title={`The last run is ${runLabel(campaign.run.status).toLowerCase()}`}>
           It has to finish, or you <Link to={`/campaigns/${campaign.id}/content`}>cancel it</Link>, before
           another one can start.

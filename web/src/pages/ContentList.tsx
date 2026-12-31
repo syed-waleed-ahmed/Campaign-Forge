@@ -7,6 +7,7 @@ import { useStoreCampaign } from "../api/queries";
 import { BrandLine } from "../components/brands/BrandLine";
 import { Exports } from "../components/Exports";
 import { Confirm, Notice, Problem, State, Tag, When } from "../components/ui";
+import { useMay } from "../lib/may";
 import {
   blocksNewRun,
   changedSettings,
@@ -37,12 +38,13 @@ export function ContentList() {
   const { run, content } = campaign;
   const outdated = content.filter((item) => item.outdated).length;
   const changed = changedSettings(content);
-  const canWrite = campaign.missing.length === 0 && !blocksNewRun(run);
+  const mayEdit = useMay("edit");
+  const canWrite = mayEdit && campaign.missing.length === 0 && !blocksNewRun(run);
   const old = outdated > 0 && !run?.running && (
     <Notice
       kind="warning"
       title={`${count(outdated, "text was", "texts were")} written for ${older(changed)}`}
-      actions={<Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
+      actions={mayEdit && <Link to={`/campaigns/${campaign.id}/plan`}>Plan a new run</Link>}
     >
       {settingNames(changed)} changed after that. Approve what still fits, or generate them again.
     </Notice>
@@ -164,6 +166,7 @@ function isOver(run: Run): boolean {
 
 export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
   const store = useStoreCampaign();
+  const mayEdit = useMay("edit");
   const [asking, setAsking] = useState(false);
   const resume = useMutation({ mutationFn: () => api.resume(campaign.id), onSuccess: store });
   const cancel = useMutation({ mutationFn: () => api.cancel(campaign.id), onSuccess: store });
@@ -216,7 +219,7 @@ export function RunPanel({ campaign, run }: { campaign: Campaign; run: Run }) {
       </details>
       {resume.error && <Problem title="The run was not resumed" error={resume.error} />}
       {cancel.error && <Problem title="The run was not cancelled" error={cancel.error} />}
-      {(run.can_resume || run.can_cancel) && (
+      {mayEdit && (run.can_resume || run.can_cancel) && (
         <div className="actions">
           {run.can_resume && (
             <button

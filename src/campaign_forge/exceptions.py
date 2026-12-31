@@ -14,6 +14,7 @@ provider error is also an :class:`LLMError`, so v1 code that catches
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -323,3 +324,27 @@ class MemoryStoreError(CampaignForgeError):
 
 class MemoryNotFoundError(MemoryStoreError, NotFoundError):
     """Raised when a brand or memory document is unknown in the given scope."""
+
+
+class WeakPasswordError(CampaignForgeError):
+    """Raised when a new password is too easy to guess. Nothing was saved."""
+
+
+class SignInError(CampaignForgeError):
+    """Raised when a person cannot be signed in. It never says whether the address, the
+    password or both were wrong."""
+
+
+class TooManyAttemptsError(CampaignForgeError):
+    """Raised instead of comparing one more password for an address.
+
+    Attributes:
+        retry_after: Seconds until the next attempt.
+    """
+
+    def __init__(self, retry_after: float) -> None:
+        self.retry_after = retry_after
+        super().__init__(
+            "Too many attempts with this address. Try again in "
+            f"{max(1, math.ceil(retry_after / 60))} minutes, or ask an owner for a new link."
+        )

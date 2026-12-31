@@ -1,11 +1,13 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { test as base, expect } from "@playwright/test";
 
 const SOURCE = resolve(import.meta.dirname, "../../src");
+const PYTHON = process.env["CF_PYTHON"] ?? "python";
 /** The same values as in server.py. */
 export const KEY = "browser-test-key-0123456789";
 export const WEBHOOK_KEY = "the secret of the browser tests!";
@@ -33,7 +35,7 @@ export class Server {
   async start(): Promise<void> {
     const settings = [this.port, this.folder, this.webhook ?? "", this.services].map(String);
     const child = spawn(
-      process.env["CF_PYTHON"] ?? "python",
+      PYTHON,
       [join(import.meta.dirname, "server.py"), ...settings],
       {
         stdio: "inherit",
@@ -63,6 +65,20 @@ export class Server {
     const ended = new Promise((done) => child.once("exit", done));
     child.kill("SIGKILL");
     await ended;
+  }
+
+  /** Makes the first owner of the data of `KEY` with the command line. Returns the link. */
+  async addOwner(name: string, email: string): Promise<string> {
+    const { stdout } = await promisify(execFile)(
+      PYTHON,
+      ["-m", "campaign_forge", "members", "add-owner", name, email]
+        .concat(["--key", "1", "--address", this.url, "--json"]),
+      {
+        cwd: this.folder,
+        env: { ...process.env, PYTHONPATH: SOURCE, CF_MEMORY_DB: "memory.db", CF_API_KEYS: KEY },
+      },
+    );
+    return (JSON.parse(stdout) as { link: string }).link;
   }
 
   /** The demo gives no answer until `release`. */

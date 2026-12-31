@@ -81,7 +81,7 @@ const PAGES: Record<string, Page> = {
 /** The routes of the app without the sign-in, each page with what the preview says about it. */
 export function previewRoutes(routes: RouteObject[], above = ""): RouteObject[] {
   return routes
-    .filter((route) => route.path !== "/login")
+    .filter((route) => route.path !== "/login" && route.path !== "/join")
     .map((route) => {
       const path = route.path?.startsWith("/") ? route.path : join(above, route.path);
       if (route.children) {

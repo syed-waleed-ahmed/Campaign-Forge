@@ -87,11 +87,12 @@ class GoogleAnalyticsSource:
         campaigns: CampaignStore,
         results: ResultsService,
         *,
-        shared: bool,
+        shared: Callable[[], bool],
         problem: str = "",
         clock: Callable[[], float] = time.time,
     ) -> None:
-        """``shared``: if more people than the user of this computer can use the server."""
+        """``shared``: whether others than the user of this computer, and the team of that user,
+        can use the server."""
         self._client = client
         self._store = store
         self._campaigns = campaigns
@@ -108,6 +109,8 @@ class GoogleAnalyticsSource:
         campaigns: CampaignStore,
         results: ResultsService,
         client: GoogleAnalytics | None = None,
+        *,
+        shared: Callable[[], bool],
     ) -> GoogleAnalyticsSource | None:
         """The source, or ``None`` if neither of its settings is there. Tests give a client."""
         problem = ""
@@ -118,7 +121,6 @@ class GoogleAnalyticsSource:
                 client = GoogleAnalytics.configured(settings.ga4_property_id, settings.ga4_key_file)
             except ConfigurationError as exc:
                 problem = str(exc)
-        shared = bool(settings.api_key_values)
         return cls(client, store, campaigns, results, shared=shared, problem=problem)
 
     def _ready(self) -> GoogleAnalytics:
@@ -164,9 +166,7 @@ class GoogleAnalyticsSource:
         return next((entry.link_names for entry in imports if entry.source == self.id), ())
 
     def _find(self, scope: Scope, campaign: Campaign, asked: Asked) -> Found:
-        # The property is of the whole server. Only the user of this computer hears of other
-        # names in it: for anybody else they can be the campaigns of another person.
-        others = TAG_PATTERN if scope == Scope.local() else None
+        others = TAG_PATTERN if self._hears_of_others(scope) else None
         report = self._ready().visits(asked.first, asked.last, asked.link_names, content=others)
         own = {name.casefold() for name in asked.link_names}
         here = [row for row in report.rows if row.campaign.casefold() in own]
@@ -200,6 +200,12 @@ class GoogleAnalyticsSource:
             time_zone=report.time_zone,
         )
 
+    def _hears_of_others(self, scope: Scope) -> bool:
+        """The property is of the whole server, so another name in it can be a campaign of
+        somebody else. The user of this computer may hear of it, and the team of that user if
+        nobody else is here."""
+        return scope == Scope.local() and (scope.person is None or not self._shared())
+
     # ------------------------------------------------------------------ #
     # Look and save
     # ------------------------------------------------------------------ #
@@ -215,7 +221,7 @@ class GoogleAnalyticsSource:
             total=total,
             texts=self._results.texts_of_visits(scope, campaign_id, answer.rows),
             namesakes=self._namesakes(scope, campaign_id, names),
-            shared=self._shared,
+            shared=self._shared(),
         )
 
     def save(self, scope: Scope, campaign_id: str, answer: Found) -> PerformanceImport:

@@ -722,18 +722,21 @@ def test_an_answer_without_a_number_is_not_saved(page: Page) -> None:
 # --------------------------------------------------------------------------- #
 # Whose posts, and how many
 # --------------------------------------------------------------------------- #
-def test_another_tenant_finds_nothing(page: Page, fake: FakeServices) -> None:
+@pytest.mark.parametrize("person", [None, "Eve"])
+def test_another_tenant_finds_nothing(page: Page, fake: FakeServices, person: str | None) -> None:
+    """Neither with a key nor as a member of another team."""
+    other = OTHER.model_copy(update={"person": person})
     (post,) = page.sends((1, "li"))
     fake.post_is_out(post, _day(3), **SEEN)
     seen = page.look()
     page.asks()
     with pytest.raises(NotFoundError, match="Campaign"):
-        page.look(scope=OTHER)
+        page.look(scope=other)
     with pytest.raises(NotFoundError, match="Campaign"):
-        page.sources.save(OTHER, page.world.campaign, "buffer", None, seen.fingerprint)
+        page.sources.save(other, page.world.campaign, "buffer", None, seen.fingerprint)
     # The same texts under the same names, but nothing of them was sent.
-    theirs = campaign_data.campaign(page.world.platform, scope=OTHER, social=_calendar())
-    empty = page.sources.look(OTHER, theirs, "buffer")
+    theirs = campaign_data.campaign(page.world.platform, scope=other, social=_calendar())
+    empty = page.sources.look(other, theirs, "buffer")
     assert isinstance(empty, TotalsPreview)
     assert (empty.found.parts, empty.found.more) == ((), 0)
     assert page.asks() == []  # nobody has to be asked for that
@@ -795,7 +798,7 @@ def test_on_a_shared_server_one_key_cannot_use_up_the_day_of_buffer(page: Page) 
     quota = page.sources._sources["buffer"].quota
     assert quota.tenant_long is not None and quota.tenant_long * 2 <= quota.server
     clock = Clock()
-    questions = Questions("Buffer", quota, alone=False, clock=clock)
+    questions = Questions("Buffer", quota, alone=lambda: False, clock=clock)
     for _ in range(10):
         questions.count(ME)
     clock.now += 3600
@@ -810,7 +813,7 @@ def test_on_a_shared_server_one_key_cannot_use_up_the_day_of_buffer(page: Page) 
     for _ in range(10):
         questions.count(OTHER)  # the other half of the day is left for the others
     # Whoever uses a computer alone has the whole day.
-    alone = Questions("Buffer", quota, alone=True, clock=clock)
+    alone = Questions("Buffer", quota, clock=clock)
     for _ in range(3):
         for _ in range(10):
             alone.count(ME)

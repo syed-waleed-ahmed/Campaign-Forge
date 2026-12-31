@@ -33,6 +33,7 @@ from . import __version__
 from .cli_backup import add_backup_commands
 from .cli_bench import add_bench_command
 from .cli_claims import add_claims_command
+from .cli_members import add_members_commands
 from .cli_memory import add_memory_commands
 from .cli_runs import add_engine_commands
 from .cli_serve import add_serve_command
@@ -59,6 +60,7 @@ _KNOWN_COMMANDS = {
     "execute",
     "runs",
     "memory",
+    "members",
     "bench",
     "claims",
     "serve",
@@ -127,6 +129,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_bench_command(subparsers, _add_common_arguments)
     add_claims_command(subparsers, _add_common_arguments)
     add_serve_command(subparsers)
+    add_members_commands(subparsers)
     add_backup_commands(subparsers)
     return parser
 

@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from campaign_forge.api import create_app
 from campaign_forge.api.browser import _warn_of_proxy
+from campaign_forge.api.permissions import ENDPOINTS, READ
 from campaign_forge.config import Settings
 from campaign_forge.services import Platform
 
@@ -61,7 +62,11 @@ def _is_private(response: Any) -> None:
     assert response.headers["content-security-policy"].startswith("default-src 'none'; base-uri")
 
 
-def test_every_answer_has_the_headers_errors_too(app: FastAPI, client: TestClient) -> None:
+def test_every_answer_has_the_headers_errors_too(
+    app: FastAPI, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(ENDPOINTS, "GET /api/v2/broken", READ)
+
     @app.get("/api/v2/broken")
     def broken() -> None:
         raise RuntimeError("a defect")

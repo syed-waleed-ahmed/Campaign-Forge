@@ -8,9 +8,11 @@ import {
   useAudienceDraft,
 } from "../api/audiences";
 import { AudienceFields } from "../components/audiences/AudienceFields";
+import { AudienceDetails, OnlyEditors } from "../components/members/Details";
 import { ProfileEditor, ProfilePage, type ProfileType } from "../components/profiles/ProfileEditor";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
 import { type AudienceForm, audienceForm, audienceText, fitsAudience } from "../lib/audience";
+import { useMayWrite } from "../lib/may";
 import { count } from "../lib/text";
 import "../components/profiles/profiles.css";
 
@@ -94,6 +96,13 @@ function AudienceEditor({
   /** Where the draft is from. */
   campaign: string | null;
 }) {
+  if (!useMayWrite()) {
+    return saved ? (
+      <AudienceDetails audience={saved.profile} />
+    ) : (
+      <OnlyEditors what="an audience" />
+    );
+  }
   return (
     <ProfileEditor
       type={TYPE}

@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { BriefDraft, CampaignType } from "../../api/client";
 import { useSession } from "../../api/queries";
 import { type TypeSuggestion as Suggestion, suggestType } from "../../api/type-advice";
+import { useMay } from "../../lib/may";
 import { duration, list } from "../../lib/text";
 import { Notice, Problem } from "../ui";
 import "./type-suggestion.css";
@@ -31,9 +32,10 @@ export function TypeSuggestion({
   onUse: (choice: Choice) => void;
 }) {
   const session = useSession();
+  const mayEdit = useMay("edit");
   const ask = useMutation({ mutationFn: suggestType });
   // The offline demo does not read the brief, so it has nothing to say about it.
-  if (!session.data || session.data.simulated) return null;
+  if (!mayEdit || !session.data || session.data.simulated) return null;
   // What was said about an earlier brief is no advice about this one.
   const current = JSON.stringify(ask.variables) === JSON.stringify(brief);
   const old = ask.variables !== undefined && !ask.isPending && !current;

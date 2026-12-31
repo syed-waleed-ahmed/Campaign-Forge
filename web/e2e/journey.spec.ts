@@ -98,7 +98,7 @@ test("two windows cannot overwrite each other's brief", async ({ page, context }
   await expect(other.getByText("All changes are saved.")).toBeVisible();
 
   await page.getByLabel("Goal", { exact: true }).fill("Newsletter sign-ups");
-  await expect(page.getByText("This campaign was changed in another window")).toBeVisible();
+  await expect(page.getByText("This campaign was changed after you opened it")).toBeVisible();
   await check(page);
   await page.getByRole("button", { name: "Use the saved one" }).click();
   await expect(page.getByLabel("Tone", { exact: true })).toHaveValue("Serious");

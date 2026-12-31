@@ -24,9 +24,14 @@ export const VERSION: Version = {
   simulated: false,
   model: "some-model",
   created_at: NOW,
+  saved_by: null,
 };
 export const SESSION: Session = {
   user: "api_key",
+  name: null,
+  role: null,
+  permissions: ["read", "edit", "approve", "send", "delete"],
+  has_members: false,
   expires_at: null,
   provider: "groq",
   simulated: false,
@@ -56,6 +61,7 @@ export function contentOf(kind: string, changes: Partial<Content> = {}): Content
     outdated_by: [],
     review: "draft",
     approved_at: null,
+    approved_by: null,
     version: VERSION,
     html: "<p>Text</p>",
     notes: [],

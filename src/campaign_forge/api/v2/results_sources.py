@@ -128,9 +128,9 @@ class VisitsPreviewInfo(BaseModel):
         "cannot be told apart from those of this one."
     )
     shared: bool = Field(
-        description="If this server has API keys. Everyone who uses it reads the same property, "
-        "so visits through links of somebody else with the same campaign name are in the numbers "
-        "too, and cannot be told apart."
+        description="If others than you and your team can use this server. All of them read the "
+        "same property, so visits through links of somebody else with the same campaign name are "
+        "in the numbers too, and cannot be told apart."
     )
     fingerprint: str = Field(description="Send it back to save exactly these numbers.")
 
@@ -327,7 +327,7 @@ def add_routes(router: APIRouter, platform: Platform, caller: Callable[..., Scop
     ) -> VisitsPreviewInfo | TotalsPreviewInfo:
         """Ask a service for the results of this campaign. Saves nothing.
 
-        429 if the service got too many requests from this key, or from the whole server.
+        429 if the service got too many requests from this key or team, or from the whole server.
         """
         return _info(sources.look(scope, campaign_id, source, body.asked()))
 

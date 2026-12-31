@@ -14,12 +14,12 @@ cover answers 401 instead of being open.
 
 Below ``/api/v2/`` a browser can use its session instead of a key
 (:class:`~campaign_forge.api.browser.BrowserAccess`). A key that is sent there is checked
-and limited like everywhere else, also to sign in.
+and limited like everywhere else, also to sign in. The few endpoints that sign a member in are
+open (:mod:`~campaign_forge.api.permissions`): they have no tenant, and a limit for each client.
 """
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 from collections.abc import Callable, Iterable, Mapping
 
@@ -28,18 +28,21 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Send
 from starlette.types import Scope as Connection
 
+from ..domain.members import Access
 from ..domain.scope import Scope
 from ..exceptions import ConfigurationError
 from ..logging_config import get_logger
 from ..security.limits import SlidingWindowLimiter
-from .browser import LOGIN_TOKEN_HEADER, V2_PREFIX, BrowserAccess, signs_in
+from .browser import LOGIN_TOKEN_HEADER, V2_PREFIX, BrowserAccess, check_client, signs_in
 from .errors import ApiError, enforce, rate_limited
+from .permissions import PROTECTED, asked_path, is_open
 
 API_KEY_HEADER = "X-API-Key"
-#: Everything below this path needs a key.
-PROTECTED = "/api/"
 #: Wrong keys one client address may send per minute.
 WRONG_KEYS_PER_MINUTE = 10
+#: How often one client address may use a password or the link of a member per minute. There is
+#: another limit for each account (:mod:`~campaign_forge.services.members`).
+SIGN_INS_PER_MINUTE = 20
 #: The web app sends about this many requests for one page. So a person can open as many pages
 #: in a minute as a program can send requests with a key.
 REQUESTS_OF_A_PAGE = 5
@@ -54,8 +57,7 @@ _log = get_logger("api")
 
 def scope_for(key: str) -> Scope:
     """A stable, non-reversible tenant id for an API key."""
-    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-    return Scope(org_id="api", user_id=f"key-{digest}")
+    return Scope.of_key(key)
 
 
 def check_keys(keys: Iterable[str]) -> None:
@@ -95,52 +97,65 @@ class RequestGate:
         browser: BrowserAccess | None = None,
     ) -> None:
         self._app = app
-        self._tenants = [(key.encode("utf-8"), scope) for key, scope in tenants.items()]
+        self._keys = [(key.encode("utf-8"), Access.of_key(s)) for key, s in tenants.items()]
         self._requests = requests
         self._browser_requests = SlidingWindowLimiter(requests.limit * REQUESTS_OF_A_PAGE)
         self._max_body = max_body_bytes
         self._render = render
         self._wrong_keys = wrong_keys or SlidingWindowLimiter(WRONG_KEYS_PER_MINUTE)
+        self._sign_ins = SlidingWindowLimiter(SIGN_INS_PER_MINUTE)
         self._browser = browser
 
     async def __call__(self, connection: Connection, receive: Receive, send: Send) -> None:
-        path = connection.get("path", "").removeprefix(connection.get("root_path", ""))
+        path = asked_path(connection)
         if connection["type"] != "http" or not path.startswith(PROTECTED):
             await self._app(connection, receive, send)
             return
+        state = connection.setdefault("state", {})
         try:
-            tenant = await self._tenant(connection, path)
-            by_browser = self._by_browser(connection, path)
-            limiter = self._browser_requests if by_browser else self._requests
-            enforce(limiter, tenant.user_id, "requests")
+            if is_open(connection["method"], path):
+                self._let_in(connection)
+            else:
+                access = await self._access(connection, path)
+                by_browser = self._by_browser(connection, path)
+                limiter = self._browser_requests if by_browser else self._requests
+                enforce(limiter, access.limited_as, "requests")
+                state["access"], state["tenant"] = access, access.scope
             receive = await self._limited(connection, receive)
         except ApiError as exc:
             await self._render(exc)(connection, receive, send)
             return
-        connection.setdefault("state", {})["tenant"] = tenant
         await self._app(connection, receive, send)
+
+    def _let_in(self, connection: Connection) -> None:
+        """Count a request of somebody who is not signed in, before its body is read."""
+        if connection["method"] == "GET":
+            enforce(self._browser_requests, _address(connection), "requests")
+            return
+        check_client(Headers(scope=connection))
+        enforce(self._sign_ins, _address(connection), "sign-ins from one address")
 
     def _by_browser(self, connection: Connection, path: str) -> bool:
         """Whether a request comes from the web app: it has a session instead of a key."""
         has_key = API_KEY_HEADER in Headers(scope=connection)
         return self._browser is not None and path.startswith(V2_PREFIX) and not has_key
 
-    async def _tenant(self, connection: Connection, path: str) -> Scope:
+    async def _access(self, connection: Connection, path: str) -> Access:
         if self._browser is None or not self._by_browser(connection, path):
-            return self._key_tenant(connection)
+            return self._key_access(connection)
         headers = Headers(scope=connection)
         if signs_in(connection["method"], path) and LOGIN_TOKEN_HEADER in headers:
             client = self._client(connection)
-            tenant = self._browser.redeem(headers[LOGIN_TOKEN_HEADER])
-            if tenant is None:
+            access = self._browser.redeem(headers[LOGIN_TOKEN_HEADER])
+            if access is None:
                 self._count_wrong(client)
                 raise ApiError(401, "unauthorized", "This sign-in link was used or has expired.")
-            return tenant
-        return await self._browser.session_tenant(connection["method"], headers)
+            return access
+        return await self._browser.session_access(connection["method"], headers)
 
     def _client(self, connection: Connection) -> str:
         """The address of the client, unless it has sent too many wrong keys."""
-        client = str((connection.get("client") or ("unknown",))[0])
+        client = _address(connection)
         retry = self._wrong_keys.blocked_for(client)
         if retry is not None:
             raise rate_limited(self._wrong_keys, retry, "wrong API keys")
@@ -151,13 +166,13 @@ class RequestGate:
         if self._wrong_keys.blocked_for(client) is not None:
             _log.warning("%s sent %d wrong API keys.", client, self._wrong_keys.limit)
 
-    def _key_tenant(self, connection: Connection) -> Scope:
-        """The tenant of the request's key.
+    def _key_access(self, connection: Connection) -> Access:
+        """The access that the request's key gives.
 
         A client that is over the limit is refused with the right key too. Otherwise it
         could go on guessing and would see the difference.
         """
-        if not self._tenants:
+        if not self._keys:
             raise ApiError(
                 401, "unauthorized", "API keys are not configured on this server (CF_API_KEYS)."
             )
@@ -166,10 +181,10 @@ class RequestGate:
             (v for k, v in connection["headers"] if k.lower() == API_KEY_HEADER.lower().encode()),
             None,
         )
-        matched: Scope | None = None
-        for known, scope in self._tenants:  # compare against every key: constant time
+        matched: Access | None = None
+        for known, access in self._keys:  # compare against every key: constant time
             if given is not None and hmac.compare_digest(given, known):
-                matched = scope
+                matched = access
         if matched is not None:
             return matched
         if given:
@@ -215,3 +230,9 @@ class RequestGate:
             f"The request body is over the limit of {self._max_body:,} bytes "
             "(CF_API_MAX_BODY_BYTES).",
         )
+
+
+def _address(connection: Connection) -> str:
+    """Where a request comes from. Behind a proxy it is the address that the proxy names, if
+    the server believes it (``FORWARDED_ALLOW_IPS``); uvicorn has put it here then."""
+    return str((connection.get("client") or ("unknown",))[0])

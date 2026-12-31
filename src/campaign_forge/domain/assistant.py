@@ -195,6 +195,8 @@ class AssistantTurn(BaseModel):
     number: int = Field(ge=1)
     run_id: str
     question: str
+    #: The name of the member who asked. The conversation belongs to the campaign.
+    asked_by: str | None = None
     #: The text that was open when the user asked.
     about: str | None = None
     state: TurnState

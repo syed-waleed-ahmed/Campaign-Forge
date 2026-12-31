@@ -204,14 +204,19 @@ def test_a_newer_answer_needs_no_room_beside_the_one_it_replaces(
     assert _shown(results, campaign) == {"LinkedIn": (18_501, 190)}
 
 
-def test_another_tenant_sees_and_saves_nothing(results: ResultsService, campaign: str) -> None:
+@pytest.mark.parametrize("person", [None, "Eve"])
+def test_another_tenant_sees_and_saves_nothing(
+    results: ResultsService, campaign: str, person: str | None
+) -> None:
+    """Neither with a key nor as a member of another team."""
+    other = OTHER.model_copy(update={"person": person})
     store = results._store
     _save(results, campaign, POST)
     for call in (
-        lambda: store.add_totals(OTHER, campaign, source="buffer", name="B", rows=_rows(POST)),
-        lambda: store.same_totals(OTHER, campaign, totals_digest("buffer", _rows(POST))),
-        lambda: store.service_rows(OTHER, campaign),
-        lambda: store.file_sums(OTHER, campaign),
+        lambda: store.add_totals(other, campaign, source="buffer", name="B", rows=_rows(POST)),
+        lambda: store.same_totals(other, campaign, totals_digest("buffer", _rows(POST))),
+        lambda: store.service_rows(other, campaign),
+        lambda: store.file_sums(other, campaign),
     ):
         with pytest.raises(NotFoundError, match="Campaign"):
             call()

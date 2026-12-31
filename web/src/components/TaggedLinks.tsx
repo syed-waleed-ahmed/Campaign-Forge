@@ -2,6 +2,7 @@ import { type SubmitEvent, useRef, useState } from "react";
 import { Link as PageLink } from "react-router";
 import type { Campaign } from "../api/client";
 import { type Link, type Links, useLinks, useSetLandingPage } from "../api/results";
+import { useMay } from "../lib/may";
 import { capital, count } from "../lib/text";
 import { Field, Loading, Problem } from "./ui";
 
@@ -24,26 +25,31 @@ export function TaggedLinks({ campaign }: { campaign: Campaign }) {
 function LinkList({ campaign, links }: { campaign: Campaign; links: Links }) {
   const [url, setUrl] = useState(links.landing_url);
   const set = useSetLandingPage(campaign.id);
+  const mayEdit = useMay("edit");
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     set.mutate(url);
   };
   return (
     <>
-      <form className="line-form" onSubmit={submit} noValidate>
-        <Field
-          label="Landing page"
-          hint="The page of your site that people should reach."
-          type="url"
-          placeholder="https://"
-          value={url}
-          onText={setUrl}
-          error={set.error?.message}
-        />
-        <button type="submit" disabled={set.isPending || url.trim() === links.landing_url}>
-          {links.landing_url ? "Change" : "Make the links"}
-        </button>
-      </form>
+      {mayEdit ? (
+        <form className="line-form" onSubmit={submit} noValidate>
+          <Field
+            label="Landing page"
+            hint="The page of your site that people should reach."
+            type="url"
+            placeholder="https://"
+            value={url}
+            onText={setUrl}
+            error={set.error?.message}
+          />
+          <button type="submit" disabled={set.isPending || url.trim() === links.landing_url}>
+            {links.landing_url ? "Change" : "Make the links"}
+          </button>
+        </form>
+      ) : (
+        !links.landing_url && <p>They need a landing page. An editor can enter it.</p>
+      )}
       {links.landing_url &&
         (links.links.length > 0 ? (
           <details open={links.links.length < 6}>

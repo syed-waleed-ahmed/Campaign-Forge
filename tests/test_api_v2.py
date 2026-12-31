@@ -21,11 +21,14 @@ from fastapi.testclient import TestClient
 from campaign_forge.api import create_app
 from campaign_forge.api import web as web_module
 from campaign_forge.api.__main__ import serve_local
+from campaign_forge.api.gate import scope_for
+from campaign_forge.api.permissions import ENDPOINTS, OPEN
 from campaign_forge.cli import main as cli_main
 from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.exceptions import StorageError
 from campaign_forge.services import LoginLinks, Platform, SessionService
+from tests.member_helpers import as_member, join, quick
 
 from .agent_helpers import EXAMPLE_BRIEF
 
@@ -57,7 +60,8 @@ def _settings(tmp_path: Path, **overrides: Any) -> Settings:
 def platform(tmp_path: Path) -> Iterator[Platform]:
     # Google Analytics is set up without its key file: whoever gets as far as asking it is told
     # so with 400, and nobody is asked.
-    built = Platform(_settings(tmp_path, ga4_property_id="1", ga4_key_file="no-such-key.json"))
+    google = {"ga4_property_id": "1", "ga4_key_file": "no-such-key.json"}
+    built = Platform(_settings(tmp_path, **google, api_run_limit=100))
     yield built
     built.close()
 
@@ -310,6 +314,8 @@ def test_every_endpoint_needs_credentials(client: TestClient) -> None:
     operations = _operations(client)
     assert len(operations) >= 18
     for method, path in operations:
+        if ENDPOINTS[f"{method} {path}"] is OPEN:
+            continue
         url = re.sub(r"\{\w+\}", "1", path)
         _error(client.request(method, url, headers=WEB), 401, "unauthorized")
 
@@ -388,6 +394,8 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
     ids["source_id"] = given["sources"][0]["id"]
     ids |= {"import_id": "p", "metric": "ctr", "file": "ads.csv", "source": "ga4"}
     campaign = client.get(url, headers=A).json()
+    # The key of another tenant, and the owner of a team on the data of that key.
+    owner = as_member(join(quick(platform), "Eve", scope=scope_for(BETA))[1])
     checked = 0
     for method, path in _operations(client):
         if "{campaign_id}" not in path:
@@ -396,8 +404,9 @@ def test_another_tenant_finds_nothing(client: TestClient, platform: Platform) ->
         params = {"old": 1, "new": 1, "first": "ads-1-v1", "second": "ads-2-v1"}
         params |= {"revision": 1, "version": 1}
         body = bodies.get(f"{method} {path}")
-        answer = client.request(method, url, params=params, json=body, headers=B)
-        _error(answer, 404, "not_found")
+        for headers in (B, owner):
+            answer = client.request(method, url, params=params, json=body, headers=headers)
+            _error(answer, 404, "not_found")
         checked += 1
     assert checked >= 24
     assert client.get("/api/v2/campaigns", headers=B).json()["campaigns"] == []
@@ -575,6 +584,7 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         for path in (
             "/",
             "/login",
+            "/join",
             "/campaigns/new",
             "/campaigns/cmp-1/content/itm-1",
             "/brands",
@@ -597,6 +607,16 @@ def test_the_app_is_served_beside_the_api(platform: Platform, built: Path) -> No
         _error(client.get("/nothing"), 404, "not_found")
         assert client.get("/health").json()["status"] == "ok"
         assert "/login" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_every_page_of_the_app_opens_by_its_address(platform: Platform, built: Path) -> None:
+    """A page that only works after a click is missing for everybody who has its link."""
+    app = Path(__file__).resolve().parents[1] / "web" / "src" / "app.tsx"
+    pages = re.findall(r'path: "(/[^"]*)"', app.read_text(encoding="utf-8"))
+    assert len(pages) > 10
+    with _client(platform, web_root=built) as client:
+        for page in pages:
+            assert client.get(re.sub(r":\w+", "x", page)).status_code == 200, page
 
 
 def test_the_files_of_the_app_are_compressed_and_the_data_is_not(

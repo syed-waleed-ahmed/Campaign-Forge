@@ -58,9 +58,14 @@ class ReviewStore:
         with self._database.write() as conn:
             newest = newest_number(conn, scope, campaign_id, item_id)
             if newest != version:
+                (name,) = conn.execute(
+                    "SELECT saved_by FROM content_versions "
+                    "WHERE item_id = ? AND number = ? AND org_id = ? AND user_id = ?",
+                    (item_id, newest, *owner(scope)),
+                ).fetchone()
                 raise ConflictError(
-                    f"Version {newest} was saved after you opened version {version}. "
-                    "Read it before you approve it."
+                    f"Version {newest} was saved{f' by {name}' if name else ''} after you opened "
+                    f"version {version}. Read it before you approve it."
                 )
             known = conn.execute(
                 "SELECT brief_digest FROM approvals "
@@ -72,7 +77,7 @@ class ReviewStore:
             conn.execute(
                 "INSERT OR REPLACE INTO approvals "
                 "(item_id, number, org_id, user_id, campaign_id, brief_digest, brief_json, "
-                "approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "approved_at, approved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     item_id,
                     version,
@@ -81,6 +86,7 @@ class ReviewStore:
                     settings,
                     json.dumps(self._database.clean(brief.model_dump(mode="json"))),
                     now(),
+                    scope.person,
                 ),
             )
             self._log(conn, scope, campaign_id, ActivityKind.TEXT_APPROVED, item_id, version)
@@ -174,6 +180,7 @@ def _approval(row: sqlite3.Row) -> Approval:
         version=row["number"],
         brief_digest=row["brief_digest"],
         approved_at=row["approved_at"],
+        approved_by=row["approved_by"],
     )
 
 

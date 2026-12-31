@@ -63,6 +63,8 @@ SOURCE = {
 LEFT_OUT = {
     "/session",
     "/sessions",
+    "/sign-in",
+    "/members",
     "/settings",
     "/brands/drafts/{draft_id}",
     "/campaign-types/suggestions/{suggestion_id}",

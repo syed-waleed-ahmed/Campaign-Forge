@@ -10,12 +10,14 @@ import {
 import { DeliveryState } from "../components/Delivery";
 import { Outside } from "../components/sending/parts";
 import { Loading, Notice, PageTitle, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 import { list, moment } from "../lib/text";
 
 /** Where approved texts, posts and emails can go, and what became of each. */
 export function DeliveriesPage() {
   const webhook = useWebhook();
   const connectors = useConnectors();
+  const maySend = useMay("send");
   const failed = webhook.error ? webhook : connectors.error ? connectors : null;
   return (
     <>
@@ -35,7 +37,9 @@ export function DeliveriesPage() {
       )}
       {webhook.data && connectors.data && (
         <p className="lead">
-          {[receiver(webhook.data), services(connectors.data)].filter(Boolean).join(" ") || (
+          {[receiver(webhook.data, maySend), services(connectors.data, maySend)]
+            .filter(Boolean)
+            .join(" ") || (
             <>
               This server sends nothing to other programs. The{" "}
               <Link to="/settings#webhook">settings</Link> say how to connect one.
@@ -48,19 +52,20 @@ export function DeliveriesPage() {
   );
 }
 
-function receiver({ host, on_approval }: Webhook): string {
+function receiver({ host, on_approval }: Webhook, maySend: boolean): string {
   if (!host) return "";
   return on_approval
     ? `Every text goes to ${host} when it is approved.`
-    : `Approved texts go to ${host} when you send them from their page.`;
+    : `Approved texts go to ${host} when ${maySend ? "you send" : "an approver sends"} them from their page.`;
 }
 
-function services({ buffer, brevo }: Connectors): string {
+function services({ buffer, brevo }: Connectors, maySend: boolean): string {
   const all = [buffer.connected && "posts to Buffer", brevo.connected && "emails to Brevo"].filter(
     (one) => one !== false,
   );
   if (all.length === 0) return "";
-  return `You can send approved ${list(all)} from the calendar and from their text.`;
+  const who = maySend ? "You" : "An approver";
+  return `${who} can send approved ${list(all)} from the calendar and from their text.`;
 }
 
 function Deliveries() {
@@ -127,7 +132,8 @@ function Line({
   onRepeat: () => void;
 }) {
   const { campaign_id, content_id, campaign_name, version, created_at, destination } = delivery;
-  const { part, target_name } = delivery;
+  const { part, target_name, sent_by } = delivery;
+  const maySend = useMay("send");
   const what = destination === "buffer" ? "post" : "email";
   const name = part === null ? delivery.title : `${delivery.title}, ${what} ${part}`;
   const place = part === null ? "" : `#${what}s.${part - 1}`;
@@ -143,10 +149,14 @@ function Line({
       <td>
         <DeliveryState delivery={delivery} />
       </td>
-      <td>{moment(created_at)}</td>
+      <td>
+        {moment(created_at)}
+        {sent_by && <span className="sub">{sent_by}</span>}
+      </td>
       <td>
         {destination === "webhook"
-          ? delivery.status !== "waiting" && (
+          ? maySend &&
+            delivery.status !== "waiting" && (
               <button type="button" disabled={busy} onClick={onRepeat}>
                 Send again<span className="hidden">: {`${name}, version ${version}`}</span>
               </button>

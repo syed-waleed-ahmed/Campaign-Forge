@@ -430,7 +430,7 @@ fieldset {
   border-color: var(--link);
 }
 dialog {
-  max-width: 28rem;
+  max-width: min(28rem, 100% - 2rem);
   padding: 1.25rem;
   color: var(--ink);
   background: var(--paper);

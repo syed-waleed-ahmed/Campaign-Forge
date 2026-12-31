@@ -32,7 +32,10 @@ export function History() {
         <ol className="history panel" aria-label="History, newest first">
           {entries.map((entry) => (
             <li key={entry.id}>
-              <time dateTime={entry.at}>{moment(entry.at)}</time>
+              <div>
+                <time dateTime={entry.at}>{moment(entry.at)}</time>
+                {entry.person && <p className="person">{entry.person}</p>}
+              </div>
               <div>
                 <p>
                   <What entry={entry} campaign={campaign} />

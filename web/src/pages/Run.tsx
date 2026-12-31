@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import { type RunDetail, type RunStep, runs, useRun, useStoreRun } from "../api/runs";
 import { RunLink } from "../components/RunLink";
 import { Back, Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
+import { useMay } from "../lib/may";
 import { progress, runState, stepMark, tokens, took, usage } from "../lib/runs";
 import { count, moment, runMark } from "../lib/text";
 import "./Runs.css";
@@ -69,6 +70,7 @@ function NoRun() {
 /** How far the run is, what it used, and what can be done with it. */
 function Overview({ run }: { run: RunDetail }) {
   const store = useStoreRun();
+  const mayEdit = useMay("edit");
   const [asking, setAsking] = useState<"cancel" | "resume" | null>(null);
   const change = useMutation({
     mutationFn: (action: "pause" | "resume" | "cancel") => runs.change(run.id, action),
@@ -94,7 +96,7 @@ function Overview({ run }: { run: RunDetail }) {
       <Figures run={run} />
       <Situation run={run} unsure={unsure} />
       {change.error && <Problem title="The run was not changed" error={change.error} />}
-      {(run.can_pause || run.can_resume || run.can_cancel) && (
+      {mayEdit && (run.can_pause || run.can_resume || run.can_cancel) && (
         <div className="actions">
           {run.can_resume && (
             <button
@@ -187,6 +189,7 @@ function Figures({ run }: { run: RunDetail }) {
 
 /** Why the run is not going on, and what helps. */
 function Situation({ run, unsure }: { run: RunDetail; unsure: boolean }) {
+  const mayApprove = useMay("approve");
   if (run.elsewhere) {
     return <p className="hint">Another server executes this run. Pause or cancel it there.</p>;
   }
@@ -197,10 +200,10 @@ function Situation({ run, unsure }: { run: RunDetail; unsure: boolean }) {
       <Notice
         key={step.id}
         kind="warning"
-        title={`${step.name} waits for your approval`}
+        title={`${step.name} waits for ${mayApprove ? "your approval" : "an approver"}`}
         actions={
           <Link className="button primary" to={`/runs/${run.id}/steps/${step.id}`}>
-            Read and decide
+            {mayApprove ? "Read and decide" : "Read it"}
           </Link>
         }
       >

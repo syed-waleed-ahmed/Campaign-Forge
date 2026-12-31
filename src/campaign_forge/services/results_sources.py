@@ -83,20 +83,23 @@ class Quota:
 
 
 class Questions:
-    """Counts the requests to one service, so that one tenant cannot use up the limit of all."""
+    """Counts the requests to one service, so that one tenant cannot use up the limit of all.
+    A team is one tenant: its members share what it may ask.
+    """
 
     def __init__(
         self,
         service: str,
         quota: Quota,
         *,
-        alone: bool = True,
+        alone: Callable[[], bool] = lambda: True,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """``alone``: one tenant has the server to itself, and so all that the server may ask."""
+        """``alone``: whether one tenant has the server to itself, and so all that it may ask."""
         self._service = service
+        self._alone = alone
         own = [SlidingWindowLimiter(quota.tenant, _HOUR_S, clock=clock)]
-        if not alone and quota.tenant_long is not None:
+        if quota.tenant_long is not None:
             own.append(SlidingWindowLimiter(quota.tenant_long, quota.server_s, clock=clock))
         self._tenant = tuple(own)
         self._server = SlidingWindowLimiter(quota.server, quota.server_s, clock=clock)
@@ -109,14 +112,17 @@ class Questions:
             TooManyQuestionsError: with how long to wait for all of them.
         """
         tenant = _key(scope)
-        limits = [*((limiter, tenant) for limiter in self._tenant), (self._server, "")]
+        own = self._tenant[:1] if self._alone() else self._tenant
+        limits = [*((limiter, tenant) for limiter in own), (self._server, "")]
         waits = [limiter.blocked_for(key, requests) or 0 for limiter, key in limits]
         if wait := max(waits):
             # The longest wait says why. Of two that are as long, the tenant's own comes first.
             limiter, key = limits[waits.index(wait)]
-            of_all = limiter is self._server
+            who = "your team" if scope.person else "you"
+            if limiter is self._server:
+                who = "this server"
             raise TooManyQuestionsError(
-                f"{self._why(limiter, limiter.left(key), requests, of_all)} "
+                f"{self._why(limiter, limiter.left(key), requests, who)} "
                 f"Ask again in {duration(wait)}.",
                 wait,
             )
@@ -133,12 +139,12 @@ class Questions:
                 limiter.check(_key(scope))
             self._server.check("")
 
-    def _why(self, limiter: SlidingWindowLimiter, left: int, requests: int, of_all: bool) -> str:
+    def _why(self, limiter: SlidingWindowLimiter, left: int, requests: int, who: str) -> str:
         hours = round(limiter.window_s / _HOUR_S)
         within = "an hour" if hours == 1 else f"{hours} hours"
-        who, all_ = ("this server", " for all who use it") if of_all else ("you", "")
+        all_ = " for all who use it" if limiter is self._server else ""
         if left:
-            has = "has" if of_all else "have"
+            has = "have" if who == "you" else "has"
             return (
                 f"This takes {requests} requests to {self._service}, and {who} {has} {left} left "
                 f"within {within}{all_}."
@@ -238,10 +244,10 @@ class ResultSources:
         sources: Sequence[ResultSource[Any]],
         campaigns: CampaignStore,
         *,
-        alone: bool = True,
+        alone: Callable[[], bool] = lambda: True,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        """``alone``: one tenant has the server to itself, see :class:`Questions`."""
+        """``alone``: whether one tenant has the server to itself, see :class:`Questions`."""
         self._sources: dict[str, ResultSource[Any]] = {source.id: source for source in sources}
         #: Of each source.
         self._questions = {

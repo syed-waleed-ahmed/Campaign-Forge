@@ -11,6 +11,7 @@ import { Filters } from "../components/campaigns/Filters";
 import { type Action, RowMenu } from "../components/campaigns/RowMenu";
 import { Delete, Duplicate } from "../components/campaigns/questions";
 import { Loading, Notice, PageTitle, Problem, State, When } from "../components/ui";
+import { useMay } from "../lib/may";
 import { count, runLabel, runMark } from "../lib/text";
 import "../components/campaigns/campaigns.css";
 
@@ -24,7 +25,8 @@ export function Campaigns() {
   const empty = table.data && !table.isPlaceholderData && rows.length === 0 && !filtered;
   const typeName = (id: string) => types.data?.find((type) => type.id === id)?.name ?? id;
   const { message, asked, choose, close, open, deleted } = useActions();
-  const create = (
+  const mayEdit = useMay("edit");
+  const create = mayEdit && (
     <Link className="button primary" to="/campaigns/new/brief">
       <Plus />
       New campaign
@@ -55,6 +57,7 @@ export function Campaigns() {
             A campaign starts with a brief: the product, who it is for and what you want to reach.
             You then see the plan and approve it before anything is generated.
           </p>
+          {!mayEdit && <p>An editor has to start the first one.</p>}
           {create}
           <Link to="/?status=archived">See archived campaigns</Link>
         </div>

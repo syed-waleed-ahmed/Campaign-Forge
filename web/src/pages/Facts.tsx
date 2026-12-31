@@ -16,6 +16,7 @@ import { type Draft, FactForm, KINDS, sameValues, valuesOf } from "../components
 import { LeaveGuard } from "../components/LeaveGuard";
 import { OldTexts, holding } from "../components/OldTexts";
 import { Confirm, Loading, Problem } from "../components/ui";
+import { useMay } from "../lib/may";
 import { useNews } from "../lib/news";
 import { useFormFocus } from "../lib/opener";
 import { BRIEF_LABELS } from "../lib/text";
@@ -49,6 +50,7 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
   const dirty = draft !== null && !sameValues(draft);
   const old = sheet.facts.filter((fact) => fact.old_texts.length > 0 || fact.old_brief);
   const nothing = sheet.facts.length === 0;
+  const mayEdit = useMay("edit");
 
   const remove = useMutation({
     mutationFn: (fact: Fact) => factsApi.remove(campaign.id, fact),
@@ -135,7 +137,9 @@ function Sheet({ campaign, sheet }: { campaign: Campaign; sheet: FactSheet }) {
           </tbody>
         </table>
       )}
-      {draft && !edited ? (
+      {!mayEdit ? (
+        nothing && <p>Nobody has added a fact yet. An editor can do it.</p>
+      ) : draft && !edited ? (
         <div className="panel">{form}</div>
       ) : (
         <button
@@ -199,6 +203,7 @@ function Row({
   onRemove: () => void;
 }) {
   const kind = KINDS[fact.kind].name;
+  const mayEdit = useMay("edit");
   return (
     <tr>
       <th scope="row">
@@ -213,27 +218,31 @@ function Row({
       </td>
       <td>{fact.source}</td>
       <td className="actions">
-        <button
-          type="button"
-          className="icon quiet"
-          id={`edit-${fact.id}`}
-          title={`Edit ${fact.label}`}
-          disabled={locked}
-          onClick={onEdit}
-        >
-          <Pencil />
-          <span className="hidden">Edit {fact.label}</span>
-        </button>
-        <button
-          type="button"
-          className="icon quiet"
-          title={`Remove ${fact.label}`}
-          disabled={locked}
-          onClick={onRemove}
-        >
-          <Trash2 />
-          <span className="hidden">Remove {fact.label}</span>
-        </button>
+        {mayEdit && (
+          <>
+            <button
+              type="button"
+              className="icon quiet"
+              id={`edit-${fact.id}`}
+              title={`Edit ${fact.label}`}
+              disabled={locked}
+              onClick={onEdit}
+            >
+              <Pencil />
+              <span className="hidden">Edit {fact.label}</span>
+            </button>
+            <button
+              type="button"
+              className="icon quiet"
+              title={`Remove ${fact.label}`}
+              disabled={locked}
+              onClick={onRemove}
+            >
+              <Trash2 />
+              <span className="hidden">Remove {fact.label}</span>
+            </button>
+          </>
+        )}
       </td>
     </tr>
   );
@@ -255,6 +264,7 @@ function GivenFigures({
   locked: boolean;
   onReplace: (given: Given) => MouseEventHandler;
 }) {
+  const mayEdit = useMay("edit");
   const newer = (given: Given) => sheet.facts.find((fact) => fact.id === given.replaced_by);
   return (
     <section className="given" aria-labelledby="given">
@@ -294,7 +304,7 @@ function GivenFigures({
                   )}
                 </td>
                 <td className="actions">
-                  {given.source === "brief" && !fact && (
+                  {mayEdit && given.source === "brief" && !fact && (
                     <button
                       type="button"
                       id={`newer-${given.field}-${given.value}`}

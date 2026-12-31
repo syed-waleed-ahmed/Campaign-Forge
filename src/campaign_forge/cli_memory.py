@@ -30,7 +30,7 @@ from .loaders import json_text
 from .memory.base import MEMORY_KINDS
 from .memory.sqlite import SqliteMemoryStore
 from .orchestration.factory import build_engine
-from .storage import CampaignStore, Database, WorkflowStore
+from .storage import CampaignStore, Database, MemberStore, WorkflowStore
 
 _SCOPE = Scope.local()
 
@@ -242,6 +242,9 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
             "saved campaigns": campaigns.count(_SCOPE),
             "custom workflows": workflows.count(_SCOPE),
         }
+        members = len(MemberStore(database).all(_SCOPE))
+        if members:
+            counts["members of the team"] = members
         engine = build_engine(settings) if args.runs else None
         runs: list[str] = []
         if engine is not None:
@@ -271,13 +274,15 @@ def cmd_forget(args: argparse.Namespace, console: Console, settings: Settings) -
                     "memory_records": removed,
                     "campaigns": removed_campaigns,
                     "workflows": removed_workflows,
+                    "members": members,
                     "runs": len(runs),
                 }
             )
         )
     else:
+        team = f", {members} member(s) of the team" if members else ""
         console.print(
             f"[green]Deleted[/green] {removed} memory record(s), {removed_campaigns} saved "
-            f"campaign(s), {removed_workflows} custom workflow(s) and {len(runs)} run(s)."
+            f"campaign(s), {removed_workflows} custom workflow(s){team} and {len(runs)} run(s)."
         )
     return 0

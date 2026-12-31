@@ -443,7 +443,7 @@ def test_an_address_that_brevo_does_not_know_is_not_the_fault_of_the_key(
 ) -> None:
     fake.asked_trouble += [Trouble(401, NEW_ADDRESS)] * 2 + [Trouble(403, NEW_ADDRESS)]
     with pytest.raises(RefusedError) as raised:
-        fake.brevo(shows_addresses=True).senders()
+        fake.brevo(shows_addresses=lambda: True).senders()
     assert raised.value.message.startswith("Brevo does not know the address of this server yet.")
     assert "https://app.brevo.com/security/authorised_ips" in raised.value.message
     assert "expired" not in str(raised.value) and "192.0.2.17" in raised.value.said
