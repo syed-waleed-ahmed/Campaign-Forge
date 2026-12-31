@@ -94,6 +94,8 @@ def live_router(
             client=client,
             temperature=settings.temperature,
             max_retries=retries,
+            # The gate lets fewer through than the provider takes, and counts them too.
+            requests_per_minute=0,
             strict=settings.strict_schema,
         )
 

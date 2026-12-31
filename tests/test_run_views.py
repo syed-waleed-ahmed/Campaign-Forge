@@ -445,6 +445,58 @@ def test_a_run_is_cancelled_over_http(slow: tuple[TestClient, Platform, _Gate]) 
 
 
 # --------------------------------------------------------------------------- #
+# Deleting the record of a run
+# --------------------------------------------------------------------------- #
+def test_a_suggested_type_leaves_no_record_that_cannot_be_deleted(
+    client: TestClient, platform: Platform
+) -> None:
+    """A type is suggested before there is a campaign, so no campaign takes its run along."""
+    asked = client.post("/api/v2/campaign-types/suggestions", json={"brief": BRIEF}, headers=A)
+    assert asked.status_code == 202, asked.text
+    assert platform.runs.wait(30)
+    url = f"{RUNS}/{asked.json()['id']}"
+    run = _get(client, url)
+    assert (run["workflow"], run["campaign"]) == ("Suggest a campaign type", None)
+    assert run["can_delete"]
+
+    assert client.delete(url, headers=A).status_code == 204
+    _error(client.get(url, headers=A), 404, "not_found")
+    _error(client.delete(url, headers=A), 404, "not_found")
+    assert _get(client, RUNS)["total"] == 0
+    assert list((platform.settings.runs_dir).rglob("run-*.json")) == []
+
+
+def test_the_record_of_a_run_of_a_campaign_goes_only_with_the_campaign(
+    client: TestClient, platform: Platform
+) -> None:
+    body = {"name": "Summer", "workflow": "email-sequence", "brief": BRIEF}
+    campaign = client.post("/api/v2/campaigns", json=body, headers=A).json()
+    url = f"/api/v2/campaigns/{campaign['id']}"
+    client.post(f"{url}/generate", json={"revision": 1}, headers=A)
+    assert platform.runs.wait(30)
+    run = f"{RUNS}/{_get(client, url)['run']['id']}"
+    assert not _get(client, run)["can_delete"]
+
+    error = _error(client.delete(run, headers=A), 409, "conflict")
+    assert "'Summer'" in error["message"] and "campaign is deleted" in error["message"]
+    assert _get(client, run)["status"] == "completed"
+    email = next(c for c in _get(client, url)["content"] if c["name"] == "email")
+    assert _get(client, f"{url}/content/{email['id']}")["version"]["number"] == 1
+
+
+def test_a_run_that_executes_keeps_its_record(slow: tuple[TestClient, Platform, _Gate]) -> None:
+    client, platform, gate = slow
+    assert not _get(client, f"{RUNS}/run-1")["can_delete"]
+    _error(client.delete(f"{RUNS}/run-1", headers=A), 409, "conflict")
+    gate.open.set()
+    assert platform.runs.wait(30)
+    done = _get(client, f"{RUNS}/run-1")
+    assert (done["status"], done["can_delete"]) == ("completed", True)
+    assert client.delete(f"{RUNS}/run-1", headers=A).status_code == 204
+    assert _get(client, RUNS)["total"] == 0
+
+
+# --------------------------------------------------------------------------- #
 # Tenants
 # --------------------------------------------------------------------------- #
 def test_another_tenant_finds_no_run(client: TestClient, platform: Platform) -> None:
@@ -460,7 +512,7 @@ def test_another_tenant_finds_no_run(client: TestClient, platform: Platform) -> 
             body = {} if path.endswith(("approve", "reject")) else None
             _error(client.request(method, target, json=body, headers=B), 404, "not_found")
             checked += 1
-    assert checked == 7
+    assert checked == 8
     assert _get(client, url) == before
     assert client.get(RUNS, headers=B).json()["total"] == 0
 

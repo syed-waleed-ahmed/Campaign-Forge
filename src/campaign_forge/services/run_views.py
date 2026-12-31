@@ -163,6 +163,11 @@ class RunReport:
         """Whether a step that waits can be approved or rejected now."""
         return not self.running and any(step.waiting for step in self.steps)
 
+    @property
+    def can_delete(self) -> bool:
+        """Whether its record can be deleted alone. That of a campaign's run goes with it."""
+        return self.campaign is None and not self.running
+
 
 @dataclass(frozen=True)
 class StepDetail:

@@ -1,8 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
-import { type RunDetail, type RunStep, runs, useRun, useStoreRun } from "../api/runs";
+import {
+  type RunDetail,
+  type RunStep,
+  runs,
+  useForgetRun,
+  useRun,
+  useStoreRun,
+} from "../api/runs";
 import { RunLink } from "../components/RunLink";
 import { Back, Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { useMay } from "../lib/may";
@@ -70,12 +77,24 @@ function NoRun() {
 /** How far the run is, what it used, and what can be done with it. */
 function Overview({ run }: { run: RunDetail }) {
   const store = useStoreRun();
+  const forget = useForgetRun();
+  const navigate = useNavigate();
   const mayEdit = useMay("edit");
-  const [asking, setAsking] = useState<"cancel" | "resume" | null>(null);
+  // The record of a campaign's run goes with the campaign, so there is nothing to offer for it.
+  const canDelete = useMay("delete") && run.can_delete;
+  const [asking, setAsking] = useState<"cancel" | "resume" | "delete" | null>(null);
   const change = useMutation({
     mutationFn: (action: "pause" | "resume" | "cancel") => runs.change(run.id, action),
     onSuccess: store,
   });
+  const remove = useMutation({
+    mutationFn: () => runs.remove(run.id),
+    onSuccess: () => {
+      forget(run.id);
+      void navigate("/runs");
+    },
+  });
+  const busy = change.isPending || remove.isPending;
   // No campaign started it, so the command line may be at work on it.
   const unsure = run.status === "interrupted" && !run.campaign;
   const confirmed = (action: "resume" | "cancel") => {
@@ -96,29 +115,52 @@ function Overview({ run }: { run: RunDetail }) {
       <Figures run={run} />
       <Situation run={run} unsure={unsure} />
       {change.error && <Problem title="The run was not changed" error={change.error} />}
-      {mayEdit && (run.can_pause || run.can_resume || run.can_cancel) && (
+      {remove.error && <Problem title="The record was not deleted" error={remove.error} />}
+      {((mayEdit && (run.can_pause || run.can_resume || run.can_cancel)) || canDelete) && (
         <div className="actions">
-          {run.can_resume && (
+          {mayEdit && run.can_resume && (
             <button
               type="button"
               className="primary"
-              disabled={change.isPending}
+              disabled={busy}
               onClick={() => (unsure ? setAsking("resume") : change.mutate("resume"))}
             >
               Resume
             </button>
           )}
-          {run.can_pause && (
-            <button type="button" disabled={change.isPending} onClick={() => change.mutate("pause")}>
+          {mayEdit && run.can_pause && (
+            <button type="button" disabled={busy} onClick={() => change.mutate("pause")}>
               Pause
             </button>
           )}
-          {run.can_cancel && (
-            <button type="button" disabled={change.isPending} onClick={() => setAsking("cancel")}>
+          {mayEdit && run.can_cancel && (
+            <button type="button" disabled={busy} onClick={() => setAsking("cancel")}>
               Cancel the run
             </button>
           )}
+          {canDelete && (
+            <button type="button" disabled={busy} onClick={() => setAsking("delete")}>
+              Delete the record...
+            </button>
+          )}
         </div>
+      )}
+      {asking === "delete" && (
+        <Confirm
+          title="Delete the record of this run?"
+          confirm="Delete for good"
+          cancel="Keep it"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            remove.mutate();
+          }}
+        >
+          Its results and its numbers go with it, and it leaves the list of runs. This cannot be
+          undone.
+          {run.can_resume && " The run cannot be resumed after that."}
+          {unsure && " If the command line still works on it, the record stays."}
+        </Confirm>
       )}
       {asking === "cancel" && (
         <Confirm

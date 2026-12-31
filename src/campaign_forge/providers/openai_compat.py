@@ -73,6 +73,7 @@ from .base import (
     HealthStatus,
     ModelInfo,
 )
+from .pace import Pace
 from .profiles import ProviderProfile
 from .retry import retry_after_seconds
 from .strict_schema import strict_schema
@@ -105,6 +106,7 @@ class OpenAICompatibleProvider(BaseProvider):
         max_backoff: float = DEFAULT_MAX_BACKOFF_SECONDS,
         client: OpenAI | None = None,
         max_concurrency: int | None = None,
+        requests_per_minute: int | None = None,
         strict: bool = True,
     ) -> None:
         """Create a provider.
@@ -115,6 +117,8 @@ class OpenAICompatibleProvider(BaseProvider):
             api_key: Required unless ``client`` is injected.
             base_url: Overrides the profile's endpoint (e.g. a resolved Cloudflare URL).
             client: A pre-built OpenAI-compatible client. Tests inject a fake here.
+            requests_per_minute: The requests a minute to send to a model at most, instead
+                of what the profile says of the model. 0: as many as there are.
             strict: Let the provider enforce the schema of a contract, where the profile
                 says that the model can.
         """
@@ -137,6 +141,10 @@ class OpenAICompatibleProvider(BaseProvider):
         limit = max_concurrency or profile.max_concurrency
         # Bounds requests in flight (each attempt), never the backoff sleeps between them.
         self._slots = threading.BoundedSemaphore(limit) if limit else None
+        self._per_minute = requests_per_minute
+        #: The turns of the requests to each model. The provider counts them per model.
+        self._paces: dict[str, Pace] = {}
+        self._paces_lock = threading.Lock()
         # The SDK ships its own retry logic; disable it so this class is the
         # single source of truth for backoff and logging.
         self._client = client or OpenAI(
@@ -193,6 +201,7 @@ class OpenAICompatibleProvider(BaseProvider):
         def attempt() -> CompletionResponse:
             nonlocal attempts
             attempts += 1
+            self._wait_for_turn(model)  # each try is a request to the provider
             if self._slots is None:
                 return self._create_once(kwargs)
             with self._slots:
@@ -297,6 +306,27 @@ class OpenAICompatibleProvider(BaseProvider):
     # ------------------------------------------------------------------ #
     # Internals
     # ------------------------------------------------------------------ #
+    def _wait_for_turn(self, model: str) -> None:
+        """Wait until the provider takes one more request for ``model`` this minute."""
+        limit = self._profile.requests_per_minute_for(model)
+        if self._per_minute is not None:
+            limit = self._per_minute
+        if not limit:
+            return
+        with self._paces_lock:
+            pace = self._paces.get(model)
+            if pace is None:
+                pace = self._paces[model] = Pace(limit)
+        wait = pace.turn()
+        if wait > 0:
+            self._log.info(
+                "%s takes %d requests a minute: this one waits %.0f seconds for its turn",
+                model,
+                limit,
+                wait,
+            )
+            time.sleep(wait)
+
     def _make_retrying(self) -> Retrying:
         """A fresh controller per request, so concurrent calls never share retry state."""
         return Retrying(

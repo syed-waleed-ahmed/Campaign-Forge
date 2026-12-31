@@ -1346,6 +1346,7 @@
      "outdated_by": [],
      "review": null,
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-10-28T09:05:00Z"
     },
     {
@@ -1359,6 +1360,7 @@
      "outdated_by": [],
      "review": "approved",
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
@@ -1372,6 +1374,7 @@
      "outdated_by": [],
      "review": "draft",
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-12-22T16:20:00Z"
     },
     {
@@ -1385,6 +1388,7 @@
      "outdated_by": [],
      "review": "approved",
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
@@ -1398,6 +1402,7 @@
      "outdated_by": [],
      "review": "approved",
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-10-29T11:30:00Z"
     },
     {
@@ -1411,6 +1416,7 @@
      "outdated_by": [],
      "review": null,
      "simulated": true,
+     "critic_passed": null,
      "updated_at": "2026-10-28T09:05:00Z"
     }
    ],
@@ -1433,6 +1439,7 @@
    "can_pause": false,
    "can_cancel": false,
    "can_decide": false,
+   "can_delete": false,
    "simulated": true,
    "campaign": {
     "id": "cmp-97ad3899246a",
@@ -1840,6 +1847,7 @@
    "can_pause": false,
    "can_cancel": false,
    "can_decide": false,
+   "can_delete": false,
    "simulated": true,
    "campaign": {
     "id": "cmp-97ad3899246a",
@@ -4614,6 +4622,7 @@
    "review": null,
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -4867,6 +4876,7 @@
    "review": null,
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -5132,6 +5142,13 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": {
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.7,
+    "run_id": "run-5716b7cd014f",
+    "step_id": "copy"
+   },
    "version": {
     "number": 1,
     "origin": "generated",
@@ -5255,6 +5272,7 @@
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 2,
     "origin": "corrected",
@@ -5372,6 +5390,13 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": {
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.7,
+    "run_id": "run-5716b7cd014f",
+    "step_id": "ads"
+   },
    "version": {
     "number": 1,
     "origin": "generated",
@@ -5625,6 +5650,13 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": {
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.7,
+    "run_id": "run-7b84c97781ad",
+    "step_id": "ads"
+   },
    "version": {
     "number": 2,
     "origin": "generated",
@@ -5908,6 +5940,7 @@
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -6162,6 +6195,7 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 4,
     "origin": "edited",
@@ -6433,6 +6467,7 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -6713,6 +6748,7 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 2,
     "origin": "generated",
@@ -7012,6 +7048,7 @@
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -7303,6 +7340,7 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -7472,6 +7510,7 @@
    "review": "draft",
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 2,
     "origin": "edited",
@@ -7641,6 +7680,7 @@
    "review": "approved",
    "approved_at": "2026-10-29T11:45:00Z",
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 3,
     "origin": "corrected",
@@ -7797,6 +7837,7 @@
    "review": null,
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 1,
     "origin": "generated",
@@ -7947,6 +7988,7 @@
    "review": null,
    "approved_at": null,
    "approved_by": null,
+   "critic": null,
    "version": {
     "number": 2,
     "origin": "generated",

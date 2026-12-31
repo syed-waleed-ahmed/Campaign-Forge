@@ -159,6 +159,7 @@ ENDPOINTS: dict[str, Permission | None] = {
     "POST /api/v2/runs/{run_id}/resume": EDIT,
     "POST /api/v2/runs/{run_id}/pause": EDIT,
     "POST /api/v2/runs/{run_id}/cancel": EDIT,
+    "DELETE /api/v2/runs/{run_id}": DELETE,
     # API v1: programs, with a key
     "GET /api/v1/agents": READ,
     "GET /api/v1/agents/{agent_id}": READ,
@@ -183,7 +184,8 @@ _REFUSED = {
     EDIT: "A viewer can read everything, but not change it.",
     APPROVE: "Only an approver or an owner can decide this.",
     SEND: "Only an approver or an owner can send a text.",
-    DELETE: "Only an owner can delete a campaign for good. You can move it to the archive.",
+    DELETE: "Only an owner can delete a campaign or the record of a run for good. "
+    "A campaign can be moved to the archive.",
     MEMBERS: "Only an owner who is signed in with a password can manage the members.",
 }
 

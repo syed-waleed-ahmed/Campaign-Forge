@@ -149,6 +149,10 @@ class RunDetail(BaseModel):
     can_pause: bool
     can_cancel: bool
     can_decide: bool = Field(description="A step waits, and no other step is running.")
+    can_delete: bool = Field(
+        description="It belongs to no campaign and is not executing. The record of a "
+        "campaign's run goes when the campaign is deleted."
+    )
     simulated: bool
     campaign: CampaignRef | None
     created_at: datetime | None
@@ -297,6 +301,7 @@ def _run(report: RunReport) -> RunDetail:
             "can_pause": report.can_pause,
             "can_cancel": report.can_cancel,
             "can_decide": report.can_decide,
+            "can_delete": report.can_delete,
             "simulated": report.simulated,
             "campaign": _campaign(report),
             "created_at": record.created_at if record else None,
@@ -471,3 +476,13 @@ def add_run_routes(
         """End a run for good at its next safe point. Its finished results stay."""
         platform.cancel(scope, run_id)
         return detail(scope, run_id)
+
+    @router.delete(run_path, status_code=status.HTTP_204_NO_CONTENT, tags=["runs"])
+    def delete(run_id: str, scope: Scope = Depends(caller)) -> None:
+        """Delete the record of a run for good, with its results and its numbers.
+
+        Only for a run that belongs to no campaign, such as a suggested type, a drafted brand
+        or a run of the command line, and not while it is executing (409). The record of a
+        campaign's run goes when the campaign is deleted.
+        """
+        platform.delete_run(scope, run_id)

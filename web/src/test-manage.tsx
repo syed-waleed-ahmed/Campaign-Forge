@@ -53,6 +53,7 @@ export const CAMPAIGN: Campaign = {
       outdated_by: [],
       review: "draft",
       simulated: false,
+      critic_passed: null,
       updated_at: NOW,
     },
   ],

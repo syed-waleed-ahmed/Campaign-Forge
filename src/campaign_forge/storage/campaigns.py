@@ -1016,4 +1016,5 @@ def _version(row: sqlite3.Row) -> ContentVersion:
         note=row["note"],
         created_at=row["created_at"],
         saved_by=row["saved_by"],
+        critic_passed=None if row["critic_passed"] is None else bool(row["critic_passed"]),
     )

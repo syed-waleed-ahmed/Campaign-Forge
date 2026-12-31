@@ -229,6 +229,10 @@ class ContentSummary(BaseModel):
         description="Of the newest version. Empty: nobody publishes this, so it needs no approval."
     )
     simulated: bool
+    critic_passed: bool | None = Field(
+        description="Whether the critic of the run gave the newest version a score at or above "
+        "the limit. Advice of a model. Empty: no critic judged it, e.g. a person wrote it."
+    )
     updated_at: datetime
 
 
@@ -404,6 +408,18 @@ class KeyMessageInfo(BaseModel):
     )
 
 
+class CriticNoteInfo(BaseModel):
+    """What the critic of the run said of a version before a person saw it."""
+
+    passed: bool = Field(description="Its score reached the limit of the step.")
+    score: float | None = Field(description="From 0 to 1. Empty if the run no longer says it.")
+    threshold: float | None = Field(description="The limit of the step.")
+    run_id: str | None = Field(
+        description="With `step_id`: where the review is, /runs/{run_id}/steps/{step_id}."
+    )
+    step_id: str | None
+
+
 class ContentDetail(BaseModel):
     id: str
     name: str
@@ -415,6 +431,10 @@ class ContentDetail(BaseModel):
     review: ReviewStatus | None = Field(description="Of this version. Empty: needs no approval.")
     approved_at: datetime | None
     approved_by: str | None = Field(description="The name of the member, if it was one.")
+    critic: CriticNoteInfo | None = Field(
+        description="Of this version. Advice of a model; it blocks nothing. Empty: no critic "
+        "judged it, e.g. a person wrote it."
+    )
     version: VersionInfo
     data: dict[str, Any]
     html: str = Field(description="The text for reading. Markup in it was written by the server.")
@@ -562,6 +582,7 @@ def campaign_detail(view: CampaignView) -> CampaignDetail:
                 outdated_by=list(c.outdated_by),
                 review=c.review_status,
                 simulated=c.version.simulated,
+                critic_passed=c.version.critic_passed,
                 updated_at=c.version.created_at,
             )
             for c in view.content
@@ -619,6 +640,11 @@ def content_detail(content: Content) -> ContentDetail:
         review=content.review_status,
         approved_at=content.approval.approved_at if content.approval else None,
         approved_by=content.approval.approved_by if content.approval else None,
+        critic=(
+            CriticNoteInfo.model_validate(content.critic, from_attributes=True)
+            if content.critic
+            else None
+        ),
         version=version_info(content.version),
         data=artifact.data,
         html=markdown_to_html(artifact_markdown(artifact)),

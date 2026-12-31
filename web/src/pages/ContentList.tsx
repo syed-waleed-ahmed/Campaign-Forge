@@ -122,6 +122,7 @@ function TextRow({
           {item.title}
         </Link>{" "}
         {item.outdated && <Tag kind="warning">Older {list(item.outdated_by)}</Tag>}{" "}
+        {item.critic_passed === false && <Tag kind="warning">Critic has doubts</Tag>}{" "}
         {item.simulated && <Tag>Simulated</Tag>}
         <span className="sub narrow">
           Version {item.version}, {ORIGINS[item.origin].toLowerCase()},{" "}

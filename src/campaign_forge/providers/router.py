@@ -420,5 +420,6 @@ class ProviderRouter:
             timeout=settings.request_timeout,
             max_retries=settings.max_retries,
             max_concurrency=settings.provider_concurrency.get(profile.name),
+            requests_per_minute=settings.provider_requests_per_minute.get(profile.name),
             strict=settings.strict_schema,
         )

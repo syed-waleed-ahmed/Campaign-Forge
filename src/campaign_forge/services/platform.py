@@ -20,6 +20,7 @@ from ..evaluation.offline import OfflinePages
 from ..exceptions import (
     CampaignForgeError,
     ConfigurationError,
+    ConflictError,
     NotFoundError,
     RegistryError,
     RunNotFoundError,
@@ -361,6 +362,25 @@ class Platform:
 
     def cancel(self, scope: Scope, run_id: str) -> RunRecord:
         return self.runs.cancel(run_id, scope=scope)
+
+    def delete_run(self, scope: Scope, run_id: str) -> None:
+        """Delete the record of a run that belongs to no campaign, for good.
+
+        The texts of a campaign say which run wrote them, so the record of such a run goes
+        when the campaign is deleted, and not before.
+
+        Raises:
+            RunNotFoundError: unknown in this scope.
+            ConflictError: if the run belongs to a campaign.
+            RunStateError: while the run is executing, here or in another process.
+        """
+        report = self.run_views.report(scope, run_id)
+        if report.campaign is not None:
+            raise ConflictError(
+                f"This run belongs to the campaign {report.campaign.name!r}. Its record goes "
+                "when the campaign is deleted."
+            )
+        self.runs.delete(run_id, scope=scope)
 
     def approve(
         self,
