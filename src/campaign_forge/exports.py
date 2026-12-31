@@ -1,17 +1,16 @@
-"""Run exports: Markdown, JSON and HTML downloads.
+"""Exports: a campaign as Markdown, JSON or HTML, and one artifact as Markdown.
 
-* **Markdown:** the run's final report when it has one, otherwise every output
-  rendered in turn, followed by the run's metadata.
-* **JSON:** the complete run record (definition, inputs, steps, artifacts with
-  their claims and evidence, usage). A run record never contains secrets: keys
-  live only in settings.
+* **Markdown:** the brief and the newest version of every text, each with who
+  wrote it.
+* **JSON:** the data of every text, with its claims, its evidence and who wrote
+  it.
 * **HTML:** the Markdown rendered by ``markdown-it-py`` with **raw HTML
   disabled**, so model-written text cannot inject markup or scripts. Link
   targets are validated by markdown-it, which refuses ``javascript:`` and
   similar schemes. An image becomes a link, so opening the page loads nothing
   from other sites.
 
-Simulated runs (the offline demo responder) are labeled SIMULATED in every format. What a
+Texts of the offline demo responder are labeled SIMULATED in every format. What a
 model wrote says so: in words, and in HTML and JSON also in a form for machines (ADR-057).
 """
 
@@ -30,18 +29,13 @@ from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 
 from .agents.fields import prose
-from .agents.schemas import MODELS_BY_KIND, REPORT_KIND
+from .agents.schemas import MODELS_BY_KIND
 from .domain.artifacts import Artifact
 from .domain.brief import OPTION_LABELS, option_text
 from .domain.campaign import BriefDraft, ContentVersion, ReviewStatus
 from .domain.origin import BY_A_MODEL, BY_BOTH, source_type, written_by
 from .domain.refine import OPTIONS_KIND, TextOptions
 from .orchestration.state import RunRecord
-
-SIMULATED_NOTICE = (
-    "SIMULATED: this run used the offline demo responder, not a real model. The content is "
-    "illustrative only."
-)
 
 _STYLE = (
     "body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:52rem;"
@@ -101,50 +95,6 @@ def _options_markdown(found: TextOptions) -> str:
     return "\n\n".join(parts)
 
 
-def _title(record: RunRecord) -> str:
-    return f"{record.definition.name} - run {record.run_id}"
-
-
-def _metadata(record: RunRecord) -> str:
-    usage = record.usage
-    tokens = f"{usage.total_tokens}" + ("" if usage.complete else " (partly unreported)")
-    return (
-        f"Workflow: {record.definition.id}@{record.definition.version} | Run: {record.run_id} | "
-        f"Status: {record.status.value} | Model calls: {record.llm_calls} | Tokens: {tokens} | "
-        f"Created: {record.created_at:%Y-%m-%d %H:%M} UTC"
-    )
-
-
-def run_markdown(record: RunRecord) -> str:
-    """The run as one Markdown document."""
-    outputs = record.outputs()
-    report = next((a for a in outputs.values() if a.kind == REPORT_KIND), None)
-    parts: list[str] = []
-    if is_simulated(record):
-        parts.append(f"> {SIMULATED_NOTICE}")
-    if report is not None:
-        parts.append(artifact_markdown(report).strip())
-    else:
-        final = outputs.get("final_brief")
-        if final is not None:
-            parts.append(artifact_markdown(final).strip())
-        else:
-            parts.append(f"# {_title(record)}")
-            for name, artifact in outputs.items():
-                title = name.replace("_", " ").title()
-                parts.append(f"## {title}\n\n{artifact_markdown(artifact)}")
-            if not outputs:
-                parts.append("_This run produced no outputs._")
-    parts.append(f"---\n\n{_metadata(record)}")
-    return "\n\n".join(parts) + "\n"
-
-
-def run_json(record: RunRecord) -> str:
-    """The complete run record as JSON, with a top-level ``simulated`` flag."""
-    payload = {"simulated": is_simulated(record), "run": record.model_dump(mode="json")}
-    return json.dumps(payload, indent=2, ensure_ascii=True)
-
-
 def markdown_to_html(markdown: str) -> str:
     """Render Markdown to an HTML fragment with raw HTML disabled (safe for model text)."""
     renderer = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
@@ -165,18 +115,6 @@ def _image_as_link(
         return html.escape(text)
     source = str(tokens[index].attrGet("src") or "")
     return f'<a href="{html.escape(source)}">{html.escape(text or source)}</a>'
-
-
-def run_html(record: RunRecord) -> str:
-    """The run as a standalone HTML page (no scripts, no external resources)."""
-    markdown = run_markdown(record)
-    if is_simulated(record):
-        # The notice gets its own styled box; drop the Markdown quote that carries it.
-        markdown = markdown.replace(f"> {SIMULATED_NOTICE}\n\n", "", 1)
-        notice = f'<p class="notice">{html.escape(SIMULATED_NOTICE)}</p>\n'
-    else:
-        notice = ""
-    return _page(_title(record), notice, markdown_to_html(markdown), "" if notice else BY_A_MODEL)
 
 
 def _page(title: str, notice: str, body: str, origin: str) -> str:
@@ -317,13 +255,9 @@ def _line(text: str) -> str:
 
 __all__ = [
     "SIMULATED_CONTENT",
-    "SIMULATED_NOTICE",
     "CampaignExport",
     "ExportedText",
     "artifact_markdown",
     "is_simulated",
     "markdown_to_html",
-    "run_html",
-    "run_json",
-    "run_markdown",
 ]

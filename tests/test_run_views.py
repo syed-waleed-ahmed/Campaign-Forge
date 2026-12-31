@@ -31,8 +31,8 @@ from campaign_forge.services import Platform
 from campaign_forge.services.findings import title_of
 from campaign_forge.services.locks import RunLocks
 from campaign_forge.storage import CampaignStore
-from campaign_forge.ui.views import EXAMPLE_BRIEF
 
+from .agent_helpers import EXAMPLE_BRIEF
 from .orchestration_helpers import TEXT_KIND, make_agent, make_engine, step, topic, workflow
 
 ALPHA = "key-alpha-0123456789"

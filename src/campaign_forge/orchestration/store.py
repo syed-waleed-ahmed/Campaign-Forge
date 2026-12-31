@@ -3,8 +3,8 @@
 Every operation takes a :class:`~campaign_forge.domain.scope.Scope`, so one
 tenant can never read another tenant's runs.
 
-* :class:`InMemoryRunStore`: tests, the v1 facade, and the public demo, which
-  stores no visitor data on the server (ADR-008).
+* :class:`InMemoryRunStore`: tests, the v1 facade, and engines whose runs nobody
+  reads later (offline benchmarks, the count of the calls of a plan).
 * :class:`JsonFileRunStore`: zero-dependency local persistence for the CLI.
   Writes are atomic (write to a temporary file, then ``os.replace``), and path
   components are encoded so ids cannot escape the root directory.

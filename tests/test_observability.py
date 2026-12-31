@@ -28,7 +28,8 @@ from campaign_forge.orchestration.factory import build_engine
 from campaign_forge.orchestration.run_log import model_call_fields
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import Platform
-from campaign_forge.ui.views import EXAMPLE_BRIEF
+
+from .agent_helpers import EXAMPLE_BRIEF
 
 KEY = "key-alpha-0123456789"
 A = {"X-API-Key": KEY}

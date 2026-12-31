@@ -7,7 +7,6 @@ WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web ./
-COPY app/static/fonts /build/app/static/fonts
 # It writes to /build/src/campaign_forge/web_dist.
 RUN npm run build
 

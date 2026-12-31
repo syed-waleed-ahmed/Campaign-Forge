@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -44,7 +45,6 @@ LAYERS: dict[str, int] = {
     "campaign_forge.services": 5,
     "campaign_forge.exports": 5,
     "campaign_forge.cli": 6,
-    "campaign_forge.ui": 6,
     "campaign_forge.api": 6,
     "campaign_forge.__main__": 6,
     "campaign_forge": 6,
@@ -152,7 +152,7 @@ def test_no_code_execution_or_process_spawning(path: Path) -> None:
 
 def test_python_files_are_ascii_only() -> None:
     files = [REPO_ROOT / "main.py"]
-    for folder in ("app", "evals", "examples", "scripts", "src", "tests"):
+    for folder in ("evals", "examples", "scripts", "src", "tests"):
         files += (REPO_ROOT / folder).rglob("*.py")
     assert len(files) > 100
     assert [str(path) for path in files if not path.read_bytes().isascii()] == []
@@ -161,15 +161,15 @@ def test_python_files_are_ascii_only() -> None:
 #: Optional-extra libraries and the only module or package allowed to import each, so the
 #: core (library and CLI) works without the extra installed.
 EXTRA_IMPORTS: dict[str, str] = {
-    "streamlit": "campaign_forge.ui.pages",
     "fastapi": "campaign_forge.api",
     "starlette": "campaign_forge.api",
     "uvicorn": "campaign_forge.api.__main__",
 }
 
 
-def test_optional_extras_stay_out_of_the_core() -> None:
-    importers: dict[str, set[str]] = {extra: set() for extra in EXTRA_IMPORTS}
+def _importers(libraries: Iterable[str]) -> dict[str, set[str]]:
+    """The modules of the package that import each of ``libraries``."""
+    importers: dict[str, set[str]] = {library: set() for library in libraries}
     for path in _sources():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -181,9 +181,19 @@ def test_optional_extras_stay_out_of_the_core() -> None:
             for name in names:
                 if name in importers:
                     importers[name].add(_module_name(path))
+    return importers
+
+
+def test_optional_extras_stay_out_of_the_core() -> None:
+    importers = _importers(EXTRA_IMPORTS)
     for extra, home in EXTRA_IMPORTS.items():
         assert importers[extra], f"nothing imports {extra}"
         assert all(m == home or m.startswith(f"{home}.") for m in importers[extra]), extra
+
+
+def test_nothing_imports_streamlit() -> None:
+    """The package has one app, and FastAPI serves it (ADR-076)."""
+    assert _importers(["streamlit"]) == {"streamlit": set()}
 
 
 #: What the API layer may import: the service layer and plain types, never the engine,

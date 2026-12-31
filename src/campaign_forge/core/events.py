@@ -3,7 +3,6 @@
 Events feed:
 
 * the CLI progress display;
-* the Streamlit run inspector;
 * the API status endpoint;
 * the run history.
 

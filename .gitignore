@@ -32,9 +32,6 @@ outputs/
 # Eval run reports (regenerated each run)
 evals/*_report.json
 
-# Streamlit secrets (owner keys for a deployed live mode) must never be committed
-.streamlit/secrets.toml
-
 # Keys and certificates
 *.pem
 *.key
@@ -42,6 +39,9 @@ evals/*_report.json
 *.pfx
 id_rsa*
 id_ed25519*
+# The secrets file of the Streamlit app that this repository had before 3.0.0. A copy that is
+# still on a disk holds a key, so git never offers it for a commit.
+.streamlit/secrets.toml
 
 # Operating system, editor and log files
 .DS_Store

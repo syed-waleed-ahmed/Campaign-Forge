@@ -12492,7 +12492,7 @@
           "brands"
         ],
         "summary": "List Brands",
-        "description": "Your brand profiles, by name. The command line and the Streamlit app use the same.",
+        "description": "Your brand profiles, by name. The command line uses the same.",
         "operationId": "list_brands_api_v2_brands_get",
         "responses": {
           "200": {
@@ -27773,7 +27773,7 @@
               "interrupted"
             ],
             "title": "Status",
-            "description": "`interrupted`: no server executes it. The command line or the Streamlit app may, for a run without a campaign."
+            "description": "`interrupted`: no server executes it. The command line may, for a run without a campaign."
           },
           "reason": {
             "anyOf": [

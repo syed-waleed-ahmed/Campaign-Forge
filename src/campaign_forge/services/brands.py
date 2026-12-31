@@ -1,6 +1,6 @@
 """The stored brand profiles, for people and for the campaigns that use them (ADR-055).
 
-They stay in the memory store, where the command line and the Streamlit app keep them too.
+They stay in the memory store, where the command line keeps them too.
 """
 
 from __future__ import annotations

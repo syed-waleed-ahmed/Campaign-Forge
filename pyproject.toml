@@ -41,9 +41,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = [
-    "streamlit>=1.65,<2",  # the Streamlit app in app/; 1.65 for its theme keys and graph alt text
-]
 api = [
     "fastapi>=0.115,<1",  # the HTTP API in campaign_forge.api
     "uvicorn>=0.31,<1",  # 0.31 for networks in FORWARDED_ALLOW_IPS
@@ -65,7 +62,7 @@ Repository = "https://github.com/syed-waleed-ahmed/Campaign-Forge"
 Issues = "https://github.com/syed-waleed-ahmed/Campaign-Forge/issues"
 Changelog = "https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/syed-waleed-ahmed/Campaign-Forge/tree/main/docs"
-Demo = "https://campaign-forge.streamlit.app/"
+Demo = "https://syed-waleed-ahmed.github.io/Campaign-Forge/"
 
 [project.scripts]
 campaign-forge = "campaign_forge.cli:main"
@@ -125,14 +122,6 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 no_implicit_optional = true
 plugins = ["pydantic.mypy"]
-
-# Streamlit's annotations import numpy, pandas and pyarrow. New numpy stubs use the
-# Python 3.12 `type` statement, which mypy rejects when checking for 3.11, so these
-# third-party trees are not followed (they type as Any). Nothing here imports them.
-[[tool.mypy.overrides]]
-module = ["numpy", "numpy.*", "pandas", "pandas.*", "pyarrow", "pyarrow.*"]
-follow_imports = "skip"
-follow_imports_for_stubs = true
 
 # An optional extra: the check gives the same result with it and without it.
 [[tool.mypy.overrides]]

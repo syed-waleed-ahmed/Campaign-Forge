@@ -1,4 +1,4 @@
-"""The Evaluation Lab: datasets, scoring, regressions, the bench CLI and the app page."""
+"""The Evaluation Lab: datasets, scoring, regressions and the bench CLI."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRo
 from campaign_forge.services.lab import (
     BUNDLED_DATASETS,
     LabCase,
-    bundled_baseline,
     compare,
     load_dataset,
     load_report,
@@ -171,10 +170,9 @@ def test_regressions_against_a_baseline() -> None:
         compare(other, baseline)
 
 
-def test_bundled_baselines_load_and_match_a_fresh_run(tmp_path: Path) -> None:
-    baseline = bundled_baseline("full-campaign", "corpus")
-    assert baseline is not None and baseline.summary.cases == 10
-    assert bundled_baseline("full-campaign", "nope") is None
+def test_the_stored_baseline_loads_and_matches_a_fresh_run(tmp_path: Path) -> None:
+    baseline = load_report(BASELINES / "full-campaign.corpus.json")
+    assert baseline.summary.cases == 10
     _, cases = load_dataset("corpus")
     fresh = run_benchmark(
         simulated_engine(), get_template("full-campaign"), cases, dataset="corpus", version="t"

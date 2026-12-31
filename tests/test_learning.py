@@ -659,7 +659,7 @@ def test_a_deleted_brand_takes_its_answers_with_it(tmp_path: Path, by_name: bool
                 memory.create_brand(scope, BRAND.model_copy(update={"name": name})).id == brand_id
             )
             store.answer(scope, brand_id, ["clever"])
-        if by_name:  # the command line and the Streamlit app
+        if by_name:  # the command line
             memory.delete_brand(ME, "EcoSip")
         else:
             memory.remove_brand(ME, "ecosip")

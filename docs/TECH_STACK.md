@@ -11,7 +11,7 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | Language | Python 3.11 or newer (ADR-065); CI tests 3.11 to 3.13 | - |
 | Models and validation | `pydantic`, `pydantic-settings` | core |
 | Model providers | One client on the `openai` SDK, with profiles for Groq, Gemini, Mistral, Cloudflare Workers AI, and OpenAI (paid, so refused by default) (ADR-003) | core |
-| Tests and demo mode | `FakeProvider` with a deterministic offline responder (own code) | core |
+| Tests and the offline demo | `FakeProvider` with a deterministic offline responder (own code) | core |
 | Retries | `tenacity` | core |
 | Orchestration | Own engine: a declarative DAG, a thread pool, budgets | core |
 | Workflow definitions | JSON, and templates in Python (ADR-015) | core |
@@ -19,7 +19,6 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | Persistence and search | SQLite with FTS5 through the standard library; JSON files for checkpoints (ADR-031) | core |
 | Terminal output | `rich` | core |
 | HTML export | `markdown-it-py`, with raw HTML disabled | core |
-| Public demo, Run Inspector, Evaluation Lab | Streamlit, with workflow graphs drawn by `st.graphviz_chart` in the browser | `[ui]` |
 | HTTP API | FastAPI and Uvicorn; Docker for self-hosting | `[api]` |
 | Results from Google Analytics | `google-auth` signs in; the requests are the app's own (ADR-074) | `[google]` |
 | Campaign app | React and TypeScript, with React Router and TanStack Query; plain CSS, icons of Lucide (ADR-044, ADR-069) | `npm ci` in `web/` |
@@ -30,17 +29,14 @@ The policy is ADR-007: the core package stays light, and everything heavy sits b
 | Preview without a server | The campaign app built as static files, with recorded answers (ADR-068) | `npm ci` in `web/` |
 | CI | GitHub Actions, with `pip-audit` and `npm audit` for known vulnerabilities | - |
 
-The version ranges are in [`pyproject.toml`](../pyproject.toml). Streamlit is `>=1.65,<2`, because the theme in `.streamlit/config.toml` and the text alternative of the graph need 1.65. CI tests the newest release.
+The version ranges are in [`pyproject.toml`](../pyproject.toml).
 
 ```bash
 pip install -e .                 # core: library and CLI
-pip install -e ".[ui]"           # + the Streamlit app
 pip install -e ".[api]"          # + the HTTP API and `campaign-forge serve`
 pip install -e ".[google]"       # + results from Google Analytics
-pip install -e ".[dev,ui,api,google]"   # everything, for contributors
+pip install -e ".[dev,api,google]"   # everything, for contributors
 ```
-
-Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies plus Streamlit. The package itself is not installed there, because the app imports it from `src/`.
 
 ## Why these dependencies
 
@@ -52,7 +48,6 @@ Streamlit Community Cloud installs `app/requirements.txt`: the core dependencies
 | `rich` | Progress, tables and Markdown in the terminal | MIT | No |
 | `httpx` | Bounded fetching for research tools | BSD-3-Clause | It comes with `openai` 2.x; declaring it makes the contract explicit |
 | `markdown-it-py` | Safe HTML export | MIT | It comes with `rich`; declared for the same reason |
-| `streamlit` | A public web app with little front-end code and free hosting | Apache-2.0 | No |
 | `fastapi`, `uvicorn` | A typed API that reuses the Pydantic models | MIT, BSD-3-Clause | The standard library's `http.server` is not meant for production |
 | `google-auth` | Signs the request for a token with the RSA key of a service account. It brings `cryptography`, `cffi`, `pycparser`, `pyasn1` and `pyasn1-modules` | Apache-2.0 | The standard library has no RSA |
 
@@ -76,7 +71,7 @@ The campaign app ships five packages to the browser, under the MIT and the ISC l
 | A Postgres or Supabase store | Deferred until it can be tested against a real database (ADR-031) |
 | A component library, Tailwind, a state library for the campaign app | The app has forms, tables, menus and dialogs, and the browser has all of these (ADR-069). |
 | Next.js or another server for the campaign app | FastAPI already serves it, and nothing is rendered on a server |
-| `asyncio` | The work waits on the network, the synchronous client is thread-safe, and Streamlit is synchronous. Threads keep the code simpler (ADR-009). |
-| OpenTelemetry | Logs and events cover the current needs (ADR-037) |
-| Hugging Face Spaces, Cloudflare Workers for hosting | Not free for Docker or Streamlit (Hugging Face), or a limit of 10 ms CPU per request (Cloudflare). See [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting). |
+| `asyncio` | The work waits on the network, and the synchronous client is thread-safe. Threads keep the code simpler (ADR-009). |
+| OpenTelemetry | Logs and events cover the current needs (ADR-063) |
+| Hugging Face Spaces, Cloudflare Workers for hosting | Not free for Docker (Hugging Face), or a limit of 10 ms CPU per request (Cloudflare). See [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting). |
 | Brave Search, Google Custom Search, Bing, scraping DuckDuckGo | They need a card, are closed to new customers, are retired, or have unclear terms ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#research-sources)) |

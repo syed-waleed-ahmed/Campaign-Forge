@@ -183,7 +183,7 @@ class SqliteMemoryStore:
 
     Args:
         path: A database file, or ``":memory:"`` for a store that lives only as
-            long as this object (tests and the public demo).
+            long as this object (tests).
         secrets: Configured secret values to redact, in addition to key-shaped strings.
         use_fts: ``False`` forces the LIKE fallback (for tests); ``None`` detects FTS5.
     """
@@ -410,7 +410,7 @@ class SqliteMemoryStore:
 
         The next brand with this name gets the same key, and it must not inherit the answers.
         The campaign app keeps them in the same file. The file has no such table if only the
-        command line or the Streamlit app has used it.
+        command line has used it.
         """
         owned = (scope.org_id, scope.user_id, key)
         conn.execute("DELETE FROM brands WHERE org_id = ? AND user_id = ? AND slug = ?", owned)

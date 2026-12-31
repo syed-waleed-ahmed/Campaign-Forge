@@ -20,7 +20,7 @@ Both examples come from the same `full-campaign` workflow (11 steps). This is th
 | Example | Written by | What it shows |
 | --- | --- | --- |
 | [Live campaign brief](examples/full-campaign-live.md) | **Gemini's free tier**: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the critic. Run on 2026-12-29: 18 model calls, 30,053 tokens, 129 s. | The report of the campaign "Summer commute", which the screenshots below show too: audience and market research with cited Wikipedia evidence, positioning, a channel plan with shares and a budget computed by code, reviewed copy and ads, a social calendar, four emails, image prompts, the brand check, and what still has to be verified. |
-| [Simulated campaign brief](examples/full-campaign-simulated.md) | The deterministic offline responder (the public demo's default) | The same structure with illustrative text, for a brief without a brand. This is what a visitor sees without a key. |
+| [Simulated campaign brief](examples/full-campaign-simulated.md) | The deterministic offline responder (`CF_PROVIDER=fake`) | The same structure with illustrative text, for a brief without a brand. This is what a run without a key writes. |
 
 **What the live example also shows.** The texts are usable and plain, and they are a draft. The three emails after the first say little that is new, and nothing in the brief supports "sustainable" or "premium" in the positioning. The report lists the statements that came from the model's own knowledge. In the campaign app, notes at each text name what repeats and which words nobody gave.
 
@@ -34,7 +34,7 @@ CF_PROVIDER=fake campaign-forge execute full-campaign --brief brief.json   # sim
 campaign-forge execute auto --brief brief.json                # the planner chooses the workflow
 ```
 
-The Run Inspector of the Streamlit app downloads any run as Markdown, JSON or HTML. The campaign app downloads a campaign, with its brief and the newest version of every text, in the same formats, and the ads, posts and emails as files for other tools.
+The campaign app downloads a campaign, with its brief and the newest version of every text, as Markdown, JSON or HTML, and the ads, posts and emails as files for other tools.
 
 ## The planner choosing a workflow (live)
 
@@ -80,43 +80,3 @@ Taken on 2026-12-30 with a campaign that `gemini-3.5-flash-lite` had written the
 **The texts of the campaign**, with their approval, and at the side the last run, the brand check and the downloads.
 
 ![The texts](images/app-campaign.jpg)
-
-### The Streamlit demo
-
-These are of the Streamlit app in demo mode, taken on 2026-12-29. The public demo is at https://campaign-forge.streamlit.app/.
-
-#### Dashboard
-
-The workflows, this session's runs, and a link to live mode.
-
-![Dashboard](images/dashboard.jpg)
-
-#### New Run: the plan before approval
-
-The workflow graph, the steps (optional ones can be skipped), and the budget. Nothing runs until "Approve and run".
-
-![New Run plan](images/new-run-plan.jpg)
-
-#### Run Inspector
-
-The run's status, steps, calls and tokens, with the workflow graph drawn by step status. The SIMULATED notice appears because this run used the offline responder.
-
-![Run Inspector](images/run-inspector.jpg)
-
-#### Deliverables
-
-Each artifact in its own tab: the report, plan, copy, ads, social calendar, emails and visuals. Each tab has its provenance; the downloads are below.
-
-![Run report](images/run-report.jpg)
-
-#### Evaluation Lab
-
-The corpus run through `full-campaign` and scored with the critic's deterministic checks, then compared with the bundled baseline. Below it, the page measures the word rules for claims. This one is a simulated benchmark; measured live results are in [BENCHMARKS.md](BENCHMARKS.md).
-
-![Evaluation Lab](images/evaluation-lab.jpg)
-
-#### Live mode
-
-A visitor's own Groq key: masked, held in the session only, with the caps and the data-use notice shown.
-
-![Live mode](images/live-mode.jpg)

@@ -27,12 +27,11 @@ in an issue.
    source .venv/bin/activate          # Windows: .venv\Scripts\activate
    ```
 
-3. Install the package with development dependencies (`ui`, `api` and `google`
-   are for the Streamlit app, the campaign app, the HTTP API, Google Analytics
-   and their tests):
+3. Install the package with development dependencies (`api` and `google`
+   are for the campaign app, the HTTP API, Google Analytics and their tests):
 
    ```bash
-   pip install -e ".[dev,ui,api,google]"
+   pip install -e ".[dev,api,google]"
    ```
 
 4. (Optional but recommended) install the pre-commit hooks:
@@ -51,7 +50,7 @@ opening a pull request, make sure every quality gate passes locally:
 ruff check .            # lint
 ruff format .           # format
 mypy src                # strict type-check
-pytest --cov=campaign_forge --cov-fail-under=90   # tests, with the Streamlit pages
+pytest --cov=campaign_forge --cov-fail-under=90   # tests
 python evals/run_eval.py --offline   # end-to-end eval smoke (no API key)
 campaign-forge bench full-campaign --offline --dataset injection \
   --baseline src/campaign_forge/evaluation/baselines/full-campaign.injection.json
@@ -109,9 +108,11 @@ refused, and `tests/test_permissions.py` fails. A new control in the app that ch
 
 Its look is plain CSS ([ADR-069](docs/DECISIONS.md)). The colours, sizes and shared parts, such as
 `.panel` for a sheet and `.open` for the link of a row, are in `web/src/styles.css`; a page adds
-only what is its own. Icons come from `lucide-react`, and an icon without a word beside it needs a
-hidden one. Look at a change at 360 and 1280 px, in light and in dark: the browser tests measure
-contrast and width, but not whether it reads well.
+only what is its own. The font, Archivo, is in `web/src/fonts/` with its licence. Icons come from
+`lucide-react`, and an icon without a word beside it needs a hidden one. Look at a change at 360
+and 1280 px, in light and in dark: the browser tests measure contrast and width, but not whether
+it reads well. Keep text at 4.5:1 and control borders at 3:1 in both themes
+([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)).
 
 **The preview** is the campaign app without a server, for a static host. In `web/preview/`, a
 recorded campaign answers in the place of the API ([ADR-068](docs/DECISIONS.md)):
@@ -132,14 +133,6 @@ line in `queries`. A new page needs nothing here: visitors can read it, but its 
 fields do not work. One line for it in `web/preview/pages.tsx` lets it work or leaves it out. A new
 control on a page that works there, such as the page of a text, is visible: hide it in
 `web/preview/preview.css` if it needs the server.
-
-**The Streamlit app.** `streamlit run app/streamlit_app.py` starts it in demo mode with no
-key. Pages are tested headlessly with Streamlit's `AppTest` (`tests/test_app.py`).
-CI installs the newest Streamlit, so type-check UI changes with that one. The look lives in `.streamlit/config.toml` (colours,
-type, and the Archivo font the app serves from `app/static/fonts/`), in `app/style.css`
-(the one rule the theme cannot express) and, for the workflow graph, in
-`src/campaign_forge/ui/views.py`. Keep text at 4.5:1 and control borders at 3:1 in both
-themes ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)).
 
 The `pytest` suite uses fake providers; the eval harness in `evals/` runs whole
 workflows on unusual and adversarial briefs (see [`evals/README.md`](evals/README.md)).

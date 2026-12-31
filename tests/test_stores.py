@@ -28,7 +28,6 @@ from campaign_forge.orchestration import (
 from campaign_forge.orchestration import store as store_module
 from campaign_forge.orchestration.store import SUMMARY_CACHE
 from campaign_forge.services.runs import RunService
-from campaign_forge.ui.views import unreadable_notice
 
 from .orchestration_helpers import INPUT_KIND, make_agent, make_engine, step, topic, workflow
 
@@ -103,9 +102,8 @@ def test_one_damaged_run_does_not_hide_the_others(
     assert {r.run_id for r in store.list_runs(LOCAL)} == {"good", "fine"}
     with pytest.raises(RunStoreError, match="cannot be read"):
         store.load(f"bad-{kind}", LOCAL)
-    assert f"bad-{kind}" in str(unreadable_notice(page))
     store.delete(f"bad-{kind}", LOCAL)
-    assert unreadable_notice(store.list_summaries(LOCAL)) is None
+    assert store.list_summaries(LOCAL).unreadable == ()
 
 
 @pytest.mark.parametrize("kind", ["file", "sqlite"])

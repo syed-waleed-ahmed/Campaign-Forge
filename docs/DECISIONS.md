@@ -17,7 +17,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 003 | One OpenAI-compatible provider implementation plus vendor profiles | Accepted | 2026-11-10 |
 | 004 | Agents communicate only through typed, versioned artifacts with claim-level provenance | Accepted | 2026-11-10 |
 | 005 | Engine-driven "plan, retrieve, synthesise" research instead of native tool calling | Accepted | 2026-11-10 |
-| 006 | Streamlit calls the core in-process; FastAPI is a separate optional service | Accepted | 2026-11-10 |
+| 006 | Streamlit calls the core in-process; FastAPI is a separate optional service | Superseded by 076 | 2026-11-10 |
 | 007 | Light core; heavy dependencies behind optional extras | Accepted | 2026-11-10 |
 | 008 | The public demo stores no visitor data on the server | Accepted | 2026-11-10 |
 | 009 | Threads, not asyncio | Accepted | 2026-11-10 |
@@ -29,7 +29,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 015 | Workflow definitions in JSON plus Python templates; no YAML dependency | Accepted | 2026-11-10 |
 | 016 | Python floor stays at 3.10 | Superseded by 065 | 2026-11-10 |
 | 017 | Live LLM calls are never part of mandatory CI | Accepted | 2026-11-10 |
-| 018 | UI studios are workflow templates over shared views | Accepted | 2026-11-10 |
+| 018 | UI studios are workflow templates over shared views | Superseded by 076 | 2026-11-10 |
 | 019 | Groq, not Gemini, is the default provider for the public live mode | Accepted | 2026-11-10 |
 | 020 | The v1 `LLMClient` facade is outside `FREE_ONLY` until the Session 2 migration | Superseded by 023 | 2026-11-10 |
 | 021 | Pin `openai<3` until a deliberate migration to the 3.x SDK | Accepted | 2026-11-10 |
@@ -44,12 +44,12 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 030 | The free-tier operating envelope: output caps, truncation recovery, generous step timeouts | Accepted | 2026-11-10 |
 | 031 | Memory on stdlib SQLite; Postgres deferred until it can be tested | Accepted | 2026-11-10 |
 | 032 | Free-tier throughput: serialised requests, rate-limit auto-resume, long outputs on the strong model | Accepted | 2026-11-10 |
-| 033 | The Streamlit app: tested view models in the package, thin page files, demo mode in session memory | Accepted | 2026-11-10 |
+| 033 | The Streamlit app: tested view models in the package, thin page files, demo mode in session memory | Superseded by 076 | 2026-11-10 |
 | 034 | The API: a service layer, one tenant per key, closed by default, in-process background runs | Accepted | 2026-11-11 |
 | 035 | Cap-aware routing: long answers go to the provider's strong model instead of being truncated | Accepted | 2026-11-11 |
 | 036 | Wave 2 and the Evaluation Lab: code-computed numbers, no invented data, dated benchmarks with baselines | Accepted | 2026-11-11 |
-| 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Accepted | 2026-11-11 |
-| 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Accepted | 2026-12-23 |
+| 037 | Public live mode: isolated settings, caps tuned to measured runs, keys in session memory only | Superseded by 076 | 2026-11-11 |
+| 038 | Four owner-key live runs per day (changes one cap of ADR-037) | Superseded by 076 | 2026-12-23 |
 | 039 | Items over a hard limit are left out when the repair fails (extends ADR-027) | Accepted | 2026-12-24 |
 | 040 | A revision starts from its draft, and the best version wins | Accepted | 2026-12-29 |
 | 041 | Campaigns are stored beside the runs, with append-only content versions | Accepted | 2026-12-29 |
@@ -86,6 +86,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 073 | A small team shares one workspace, with roles and a password for each person | Accepted | 2026-12-30 |
 | 074 | Results can come from a service, after a look at them; the first is Google Analytics | Accepted | 2026-12-30 |
 | 075 | Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074) | Accepted | 2026-12-30 |
+| 076 | One app: the campaign app stays, the Streamlit app goes (changes one rule of ADR-044) | Accepted | 2026-12-30 |
 
 ---
 
@@ -1391,3 +1392,31 @@ This file is an append-only log of the significant decisions behind Campaign For
   - Posts that Buffer has but does not show to the key are not remembered. With more than three of them there is no answer, and the message names the permissions of the key.
   - A restart forgets which posts are gone, and what was counted for the limits.
   - What is not in the list of deliveries cannot be asked for: a copy that somebody made in Buffer or Brevo, and what left the list because it was full (ADR-070).
+
+## ADR-076 One app: the campaign app stays, the Streamlit app goes (changes one rule of ADR-044)
+
+- **Context.**
+  - The project had two apps. The Streamlit app was the first: it called the core in its own process (ADR-006), had the 16 pages of the project brief (ADR-018, ADR-033), and was the public demo, with model calls on the owner's key or on a visitor's (ADR-037, ADR-038). The campaign app in React came later, because an editor with versions works against a script that runs again on every interaction (ADR-044).
+  - ADR-044 kept the Streamlit app for three things: the public demo, the Run Inspector and the Evaluation Lab. Two of them are in the campaign app now. Its page Runs shows every run in detail and takes the decision about a step that waits (ADR-063). Its preview shows the app to anybody, without a server and without a key (ADR-068).
+  - The hosted demo held the owner's Groq key in an app that anybody could open. Its caps were counted in the memory of one process, and a restart forgot them (ADR-037). After every release somebody had to reboot it by hand.
+  - Streamlit brought Pillow, and the audit in CI accepted an advisory against it that has no fixed release (`GHSA-rr9w-vmjp-9cg9`). It also brought numpy, pandas and pyarrow, which nothing else here needs.
+  - Features for runs existed in both apps, each with its own pages, tests and documents.
+- **Decision.**
+  - There is one app: the campaign app, served by FastAPI (`campaign-forge serve`, or the Docker image). The command line and the API stay as they are.
+  - The Streamlit app goes, with everything that was there only for it: `app/`, `.streamlit/`, the module `campaign_forge.ui`, the extra `ui`, the live mode with its caps (`services/live.py`, `RunSlots`, `LiveQuotaError`), and the settings `CF_UI_MODE` and `CF_LIVE_*`.
+  - The only public demo is the preview. No public instance holds a key.
+  - **What goes with it:**
+    - A page where a visitor runs a workflow without installing anything. The preview shows a recorded campaign and generates nothing.
+    - The graphical workflow builder. A custom workflow is a JSON file: `campaign-forge workflows validate` checks it, `campaign-forge execute` runs it, and the API stores it.
+    - The page of the Evaluation Lab. `campaign-forge bench` runs the same service.
+    - The download of a single run as Markdown, JSON or HTML. `campaign-forge runs show --json` and the API give its record, and a campaign downloads as before.
+    - The page with the notes and the history of the memory. The command line has all of it: `campaign-forge memory note`, `list` and `search`, and `memory delete` for one note or one entry, which was a button on that page.
+  - **What stays of the decisions about the Streamlit app.** Reasoning blocks are removed from a provider's answer before it is parsed or stored, and model text becomes HTML without raw HTML (ADR-033). Every recorded message is redacted, and `isolated_settings` builds settings that read nothing from the environment (ADR-037). The public demo stores nothing of a visitor on a server, because the preview has none (ADR-008). Groq stays the default provider (ADR-019).
+- **Deviation.** The project brief lists the pages of the Streamlit app (ADR-018). **Accepted by the owner on 2026-12-30** (instruction to keep one app if two are not needed, and to choose the one that is).
+- **Consequences.**
+  - A breaking change, released as 3.0.0. An environment that still sets `CF_UI_MODE` or a `CF_LIVE_*` setting starts as before, because settings that the program does not know are ignored.
+  - ADR-006, ADR-018, ADR-033, ADR-037 and ADR-038 are superseded. Of ADR-044 one rule changes: the Streamlit app does not stay.
+  - The audit in CI accepts no advisory.
+  - A test fails when anything in the package imports `streamlit`.
+  - A release has no step for a demo. The preview changes when somebody starts its workflow.
+  - The fonts of the campaign app were in the folder of the Streamlit app. They are in `web/src/fonts/`.

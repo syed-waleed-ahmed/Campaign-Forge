@@ -6,7 +6,7 @@ Importing this module has **no side effects**: nothing is validated until a
 key is actually needed. This keeps the package safe to import in tests and
 tooling that never talks to a model provider.
 
-Long-lived processes (a web UI or API server) should build a fresh
+Long-lived processes (an API server) should build a fresh
 :class:`Settings` per session or request. The cached :func:`get_settings` exists
 for one-shot CLI use and backwards compatibility; see :func:`reload_settings`.
 """
@@ -158,11 +158,6 @@ class Settings(BaseSettings):
     #: Remember completed CLI runs as searchable campaign history.
     memory_history: bool = True
 
-    # --- Streamlit app ------------------------------------------------------
-    #: ``demo``: simulated output, nothing stored on the server (the public default,
-    #: ADR-008). ``local``: your configured provider, run store and memory.
-    ui_mode: Literal["demo", "local"] = "demo"
-
     # --- API (ADR-034) ------------------------------------------------------
     #: Comma-separated API keys. Each key is its own tenant. Without keys, every
     #: protected endpoint answers 401: the API is closed by default.
@@ -198,24 +193,6 @@ class Settings(BaseSettings):
     ga4_property_id: str = ""
     #: The path of the service account's JSON key. The key itself is in no setting.
     ga4_key_file: str = ""
-
-    # --- Public demo: live mode (ADR-037) -----------------------------------
-    #: Offer live runs on the deployment's own Groq key (the owner's). Off by
-    #: default: the owner opts in, and every cap below applies.
-    live_owner_key: bool = False
-    #: Offer live runs on a visitor's own Groq key, held in their session only.
-    live_visitor_keys: bool = True
-    #: Owner-key live runs one browser session may start.
-    live_session_runs: int = Field(default=3, ge=0, le=100)
-    #: Owner-key live runs per UTC day in one app process (4 x 25 calls is Groq's free
-    #: 100 requests per day, ADR-038; 4 x 30,000 tokens stays under its 200,000).
-    live_daily_runs: int = Field(default=4, ge=0, le=1_000)
-    #: Live runs executing at once in one app process, whichever key they use.
-    live_concurrent_runs: int = Field(default=2, ge=1, le=16)
-    #: Per-run ceilings for every live run (the plan's own budget applies if lower).
-    live_run_calls: int = Field(default=25, ge=1, le=1_000)
-    live_run_tokens: int = Field(default=30_000, ge=1, le=1_000_000)
-    live_run_seconds: float = Field(default=1_200.0, gt=0.0, le=86_400.0)
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -304,8 +281,8 @@ class _IsolatedSettings(Settings):
 def isolated_settings(**values: Any) -> Settings:
     """Settings built only from ``values`` and the defaults, never from the environment.
 
-    The public demo's live sessions use this, so a visitor's run can never reach
-    the deployment's other keys, fallback providers or routing overrides (ADR-037).
+    The simulated engine uses this, so that no key, fallback provider or routing
+    override of the environment can reach a simulated run.
 
     Raises:
         ConfigurationError: if a value is invalid.

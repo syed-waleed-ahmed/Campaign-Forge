@@ -17,7 +17,8 @@ from campaign_forge.api import create_app
 from campaign_forge.config import Settings
 from campaign_forge.domain.assistant import MAX_QUESTION
 from campaign_forge.services import Platform
-from campaign_forge.ui.views import EXAMPLE_BRIEF
+
+from .agent_helpers import EXAMPLE_BRIEF
 
 A = {"X-API-Key": "key-alpha-0123456789"}
 BRIEF = {**json.loads(EXAMPLE_BRIEF.model_dump_json()), "channels": ["email"]}

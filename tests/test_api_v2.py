@@ -28,8 +28,9 @@ from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.exceptions import StorageError
 from campaign_forge.services import LoginLinks, Platform, SessionService
-from campaign_forge.ui.views import EXAMPLE_BRIEF
 from tests.member_helpers import as_member, join, quick
+
+from .agent_helpers import EXAMPLE_BRIEF
 
 ALPHA = "key-alpha-0123456789"
 BETA = "key-beta-0123456789"

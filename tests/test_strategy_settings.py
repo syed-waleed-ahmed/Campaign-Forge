@@ -20,7 +20,8 @@ from campaign_forge.config import Settings
 from campaign_forge.domain import Scope
 from campaign_forge.services import LoginLinks, Platform, SessionService
 from campaign_forge.storage import Database, SessionStore
-from campaign_forge.ui.views import EXAMPLE_BRIEF
+
+from .agent_helpers import EXAMPLE_BRIEF
 
 ALPHA = "key-alpha-0123456789"
 BETA = "key-beta-0123456789"
