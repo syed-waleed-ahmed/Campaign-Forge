@@ -722,3 +722,22 @@ def test_a_start_says_that_research_asks_outside_of_the_limit(
     monkeypatch.setattr(script, "Settings", lambda: Settings(_env_file=None))  # type: ignore[call-arg]
     assert words in start("--provider", "gemini", live=False)[1]
     assert "also ask" not in start(live=False)[1]  # the demo searches nowhere
+
+
+def test_the_saved_series_has_the_numbers_of_the_benchmarks(scripts: Any) -> None:
+    """``docs/BENCHMARKS.md`` quotes this report, and the report is what the saved state gives."""
+    folder = Path(__file__).parents[1] / "docs/benchmarks"
+    name = "2026-12-30-repeat-campaigns-gemini-live"
+    state = scripts("repeat_state")
+    written = datetime(2026, 12, 30, 22, 7, tzinfo=timezone.utc)
+    text = state.report([state.read(folder / f"{name}.json")], written)
+    assert text == (folder / f"{name}.md").read_text(encoding="utf-8")
+    for row in (
+        "- Campaigns: 9, of which 9 passed and 0 failed. The plan is 3 briefs x 3 repetitions.",
+        "| Review score of the critic, 0 to 1 | 9 | 1.00 | 0.80 - 1.00 |",
+        "| Checks that passed | 9 | 97% | 86% - 100% |",
+        "| Calls | 9 | 15 | 14 - 17 |",
+        "| Tokens | 9 | 19,641 | 17,759 - 28,220 |",
+        "| Time in seconds | 9 | 93.4 | 80.9 - 105 |",
+    ):
+        assert row in text

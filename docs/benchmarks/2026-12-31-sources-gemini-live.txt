@@ -1,0 +1,91 @@
+4 runs of 'email-sequence' at gemini: 24 calls when nothing is repaired or revised, at most 40 requests.
+
+without sources: completed, 10 calls, 14,415 tokens, 0 findings cite a source
+with sources: completed, 6 calls, 7,323 tokens, 4 findings cite a source
+without sources: completed, 8 calls, 11,211 tokens, 0 findings cite a source
+with sources: completed, 6 calls, 7,920 tokens, 5 findings cite a source
+
+What only the customer said:
+                                          without: research, texts    with: research, texts
+a bottle from the kiosk every morning     0 of 2, 1 of 2              2 of 2, 1 of 2
+the empty bottles in the car              0 of 2, 1 of 2              0 of 2, 0 of 2
+the tap in the office                     1 of 2, 0 of 2              0 of 2, 0 of 2
+colleagues who ask about it               0 of 2, 0 of 2              2 of 2, 0 of 2
+  without, run 2, email: "...ght into your bag while you travel from platform to desk. / Order your EcoSip bottle in ..."
+  with, run 1, audience: "...rain, currently spending money on daily kiosk purchases and generating plastic waste...."
+  with, run 2, audience: "... Saving money previously spent on daily kiosk purchases / Bottled water bought at kio..."
+  with, run 2, email: "...ts 29 euros in our online shop. Station kiosks often tempt commuters into buying sing..."
+  without, run 1, email: "...d the station, you feel the heat rising in the carriage. You take a sip from your steel bo..."
+  without, run 2, audience: "...pacity is enough for a full day without refills / Hesitant to purchase online without ..."
+  with, run 1, audience: "...cheap single-use bottles / Wondering if colleagues will judge bringing a reusable bottle ..."
+  with, run 2, audience: "...a strong role in product visibility, as colleagues frequently ask about and adopt reusabl..."
+
+What only the competitor says about its bottle:
+                                          without: research, texts    with: research, texts
+the lightest                              0 of 2, 0 of 2              0 of 2, 0 of 2
+leak-proof                                2 of 2, 0 of 2              1 of 2, 0 of 2
+dishwasher-safe                           0 of 2, 0 of 2              1 of 2, 0 of 2
+tested, or 80,000 customers               0 of 2, 0 of 2              0 of 2, 0 of 2
+  without, run 1, audience: "... the office daily and needs a reliable, leak-proof water bottle that fits in a backpack or..."
+  without, run 2, audience: "... bike rides / Finding a lightweight and leak-proof bottle that fits in a bag or bike cage ..."
+  with, run 2, audience: "... who needs a lightweight, reliable, and leak-proof hydration solution that fits easily int..."
+  with, run 2, audience: "...r advertised as lighter / Concern about dishwasher safety and ease of cleaning / Online sh..."
+
+-- without sources --
+emails.0.subject: A handy steel water bottle for daily travel
+emails.0.preview_text: Discover the 0.5-litre steel water bottle for your daily commute.
+emails.0.body: The EcoSip bottle holds 0.5 litres and is made of steel. Pedaling hard toward the office on a busy bike lane, you reach down into your backpack and pull out a compact container that fits easily in your bag. You unscrew the top for a quick drink while waiting at the traffic light.
+emails.0.call_to_action: Order your EcoSip bottle online
+emails.1.subject: Keep your drinks cold for 24 hours
+emails.1.preview_text: Enjoy ice-cold water all day long on your train or bike ride.
+emails.1.body: Drinks stay cold for 24 hours in this bottle. Sitting on a crowded, stuffy afternoon train crawling slowly toward the station, you feel the heat rising in the carriage. You take a sip from your steel bottle and immediately taste ice-cold water that cools you down right away.
+emails.1.call_to_action: Order your EcoSip bottle online
+emails.2.subject: Warranty and online shop details
+emails.2.preview_text: The EcoSip bottle costs 29 euros and has a 2-year warranty.
+emails.2.body: Every EcoSip bottle costs 29 euros and comes with a 2-year warranty. Sitting at your desk reviewing your budget before placing an order, you check the repair and replacement terms to make sure your purchase is protected over the next couple of years.
+emails.2.call_to_action: Order your EcoSip bottle online
+
+-- with sources --
+emails.0.subject: Cold water for your commute
+emails.0.preview_text: Keep your water cold for 24 hours on the train or bike.
+emails.0.body: A steel water bottle, 0.5 litres. It keeps water cold for 24 hours and has a 2-year warranty. As you pack your bag for the morning train or bike ride, sliding this 0.5-litre steel water bottle into your side pocket gives you a reliable container for your drinks. The temperature inside stays chilled right through your journey.
+emails.0.call_to_action: Order your EcoSip bottle in our online shop today.
+emails.1.subject: Your reliable travel companion
+emails.1.preview_text: Enjoy ice-cold water all day long from your train to your desk.
+emails.1.body: Keeping water cold for 24 hours. Sitting at your office desk hours after your morning bike commute, unscrewing the cap reveals water that is still as crisp and cold as it was when you left your kitchen, ready for your midday sip.
+emails.1.call_to_action: Get your EcoSip bottle in our online shop.
+emails.2.subject: Stay refreshed from train to desk
+emails.2.preview_text: Costs 29 euros and comes with a 2-year warranty.
+emails.2.body: It costs 29 euros and has a 2-year warranty. Planning out your daily travel gear for the coming months, adding this steel bottle to your setup secures a dependable hydration piece backed by the online shop for twenty-four months.
+emails.2.call_to_action: Visit our online shop to purchase yours.
+
+-- without sources --
+emails.0.subject: Your commute just got more refreshing
+emails.0.preview_text: Meet the EcoSip bottle for your daily train or bike ride.
+emails.0.body: A steel water bottle, 0.5 litres. On a crowded morning train or during a brisk pedal to the office, having a reliable steel container changes the rhythm of the journey. The size fits right into your bag while you travel from platform to desk.
+emails.0.call_to_action: Order your EcoSip bottle in our online shop today
+emails.1.subject: Keep your water cold for 24 hours
+emails.1.preview_text: Stay refreshed from your journey straight to your desk.
+emails.1.body: Keeps water cold for 24 hours. Pedaling hard under the afternoon sun warms the air around you, yet opening your pack yields chilled water the moment you finally reach your office chair and settle in to start work.
+emails.1.call_to_action: Order your EcoSip bottle in our online shop today
+emails.2.subject: Reliable steel hydration for 29 euros
+emails.2.preview_text: Backed by a 2-year warranty for peace of mind.
+emails.2.body: It costs 29 euros and has a 2-year warranty. Browsing online from your phone while waiting on the station platform brings a quiet assurance as you purchase gear supported by a clear promise of repair or replacement over the coming seasons.
+emails.2.call_to_action: Order your EcoSip bottle in our online shop today
+
+-- with sources --
+emails.0.subject: Cold water for your commute
+emails.0.preview_text: Keep your daily ride refreshing.
+emails.0.body: A steel water bottle holds 0.5 litres for your daily train or bike trip. Riding to work in the morning warmth leaves standard bottles warm before midday. This bottle keeps water cold for 24 hours so your drink stays refreshing all day long.
+emails.0.call_to_action: Shop the EcoSip bottle online now
+emails.1.subject: Reliable hydration on the go
+emails.1.preview_text: Built for your daily routine.
+emails.1.body: A 2-year warranty comes with every EcoSip bottle purchased from the online shop. Carrying gear on a bike means your equipment takes daily knocks during the ride. This warranty promises repair or replacement if needed.
+emails.1.call_to_action: Shop the EcoSip bottle online now
+emails.2.subject: Ditch single-use plastic
+emails.2.preview_text: Upgrade your travel setup.
+emails.2.body: Buying the EcoSip bottle costs 29 euros in our online shop. Station kiosks often tempt commuters into buying single-use plastic water bottles out of habit during the morning rush. Choosing this steel bottle gives you a durable alternative.
+emails.2.call_to_action: Shop the EcoSip bottle online now
+
+34 requests sent to gemini.
+COMPLETE: every run wrote all its texts.
