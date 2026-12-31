@@ -34,15 +34,15 @@ Every run used a free tier, with no billing attached.
 - **Groq**, for the runs of November 2026 under [Results](#results). `qwen/qwen3.8-27b` is the default for the small and standard classes; it allows 1,000 output tokens per request and per minute, and 200,000 tokens per day. `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
 - **Gemini**, for the run of 2026-12-29. `gemini-3.5-flash-lite` writes and `gemini-3.1-flash-lite` is the critic.
 
-Durations include waits for free-tier rate limits, so at Groq they measure the provider's limits as much as the workflow. Runs in the public app were read from its Run Inspector. Its runs are not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
+Durations include waits for free-tier rate limits, so at Groq they measure the provider's limits as much as the workflow. Two runs of 2026-11-11 were made in the Streamlit app that was hosted then, and read from its screen. They were not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
 
 ## Results
 
 | Date (UTC) | Workflow | Dataset and cases | Result | Calls | Tokens | Duration | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-29 12:01 | `full-campaign` | a campaign of the app (EcoSip, with a brand and a budget) | **Completed**, 11/11 steps | 18 | 30,053 | 129 s | On Gemini, in the campaign app; not scored with a dataset. [Output](examples/full-campaign-live.md) |
-| 2026-11-11 about 17:44 | `email-sequence` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 10 | 11,868 | about 190 s (steps: 66, 47.6, 34.8 and 39.2 s) | On the public app, in live mode with the owner's key (Streamlit Community Cloud). Reviews: copy 0.75, emails 0.69. |
-| 2026-11-11 about 16:53 | `ad-pack` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 11 | 16,196 | not recorded | On the public app, in live mode with the owner's key: the first live run on the deployed app. |
+| 2026-11-11 about 17:44 | `email-sequence` | the example brief (EcoSip) | **Completed**, 4/4 steps | 10 | 11,868 | about 190 s (steps: 66, 47.6, 34.8 and 39.2 s) | In the Streamlit app that was hosted then, on the owner's key. Reviews: copy 0.75, emails 0.69. |
+| 2026-11-11 about 16:53 | `ad-pack` | the example brief (EcoSip) | **Completed**, 4/4 steps | 11 | 16,196 | not recorded | In the Streamlit app that was hosted then, on the owner's key: the first live run on a hosted app. |
 | 2026-11-11 15:42 | `full-campaign` | the gallery brief (EcoSip, four channels) | **Pass** (all critical checks), 1 warning | 18 | 28,592 | 233.7 s | Run with `campaign-forge execute`; critic review 0.75. Warning: the optional ads step failed, because a Google Ads headline was 37 characters (limit 30) after one repair. [Output](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.7/docs/examples/full-campaign-live.md) |
 | 2026-11-11 14:19 | `seo-content-pack` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 11 | 11,792 | 226.5 s | Keywords, plan, article (outline and sections), audit, safety review. [Report](benchmarks/2026-11-11-seo-content-pack-live.json) |
 | 2026-11-11 14:14 | `landing-page` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 12 | 13,577 | 273.5 s | Critic review score 0.78; 1 retry. [Report](benchmarks/2026-11-11-landing-page-live.json) |

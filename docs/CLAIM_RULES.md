@@ -26,7 +26,7 @@ The rules are lists of phrases by language, in `src/campaign_forge/agents/claims
 
 ## How well they work
 
-`campaign-forge claims` and the Evaluation Lab measure every list on labelled sentences (`evaluation/datasets/claims.json`), whether it is switched on or not. *Precision* is the share of the findings that are right. *Recall* is the share of the risky sentences that are found.
+`campaign-forge claims` measures every list on labelled sentences (`evaluation/datasets/claims.json`), whether it is switched on or not. *Precision* is the share of the findings that are right. *Recall* is the share of the risky sentences that are found.
 
 | On 2026-12-29 | Risky | Found | Recall | Ordinary | False alarms | Precision |
 | --- | --- | --- | --- | --- | --- | --- |

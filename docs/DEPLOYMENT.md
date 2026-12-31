@@ -1,11 +1,10 @@
 # Deployment
 
-Campaign Forge runs in three places, each on free tiers only. A preview of the campaign app, which needs no server, is on [GitHub Pages](#the-preview-on-a-static-host).
+Campaign Forge runs in two places, each on free tiers only. A preview of the campaign app, which needs no server, is on [GitHub Pages](#the-preview-on-a-static-host).
 
 | Target | What runs | How it is checked |
 | --- | --- | --- |
-| **Streamlit Community Cloud** | The Streamlit app: demo mode, plus live mode on a visitor's or the owner's Groq key | Live at https://campaign-forge.streamlit.app/, checked in a browser after each release ([below](#after-a-code-push)) |
-| **Your machine** | The CLI, the campaign app, the Streamlit app (demo, live or local mode), the evaluation harness | CI runs the tests on Python 3.11-3.13, and the campaign app in a browser |
+| **Your machine** | The CLI, the campaign app, the evaluation harness | CI runs the tests on Python 3.11-3.13, and the campaign app in a browser |
 | **Docker** | The campaign app and the HTTP API, with SQLite on a volume | CI builds the image, starts it, and calls the app and the API on every push |
 
 The hosting choices and their limits were checked against each provider's own documentation ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting)). The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md#deployment).
@@ -13,85 +12,10 @@ The hosting choices and their limits were checked against each provider's own do
 ```mermaid
 flowchart LR
     GH["GitHub repository<br/>branch main"] --> CI["GitHub Actions<br/>lint, types, tests, evals,<br/>the campaign app in a browser,<br/>Docker smoke test, audits"]
-    GH -->|"cloned at a reboot,<br/>after each release"| SCC["Streamlit Community Cloud<br/>app/streamlit_app.py"]
-    SCC --> DEMO["Demo mode<br/>offline responder, no key"]
-    SCC --> LIVE["Live mode<br/>visitor key (session only)<br/>or owner key (secrets)"]
-    LIVE --> GROQ[("Groq free tier")]
     CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
-    DEV["Your machine"] --> CLI["CLI, campaign app,<br/>Streamlit app"]
+    DEV["Your machine"] --> CLI["CLI and<br/>campaign app"]
     DEV --> DOCKER["Docker: campaign app,<br/>FastAPI and SQLite<br/>127.0.0.1:8000"]
 ```
-
-## Streamlit Community Cloud
-
-### First deployment
-
-1. Fork the repository on GitHub, or use your own copy.
-2. Sign in at [share.streamlit.io](https://share.streamlit.io/) with GitHub, and choose **Create app**, then **Deploy a public app from GitHub**.
-3. Enter:
-   - **Repository:** your fork;
-   - **Branch:** `main`;
-   - **Main file path:** `app/streamlit_app.py`;
-   - **App URL:** the subdomain you want.
-4. In **Advanced settings**, pick a Python version. The public demo uses 3.13; any of 3.11-3.13 works. Leave **Secrets** empty for a demo-only app.
-5. Choose **Deploy**.
-   - Streamlit installs `app/requirements.txt`, which sits next to the entry point and lists the core dependencies plus Streamlit.
-   - The app imports `campaign_forge` from `src/`, so the package itself is not installed.
-
-**No secret is needed.** The app starts in demo mode:
-- every agent is answered by the deterministic offline responder;
-- every output is labeled SIMULATED;
-- nothing a visitor enters is stored on the server.
-
-Visitors can switch to live mode with their own Groq key.
-
-### Offering live runs on your own key (optional)
-
-In the app's **Settings**, open **Secrets** and add:
-
-```toml
-GROQ_API_KEY = "gsk_..."
-CF_LIVE_OWNER_KEY = "true"
-```
-
-Then reboot the app (see below).
-
-- **Write the values as strings.** At startup Streamlit copies root-level secrets into environment variables, which is where the app's settings are read. It copies only strings, integers and floats, so a TOML `true` (a boolean) would be ignored.
-- **Caps** ([SECURITY.md](SECURITY.md#public-demo-and-live-mode)): every live run is capped at 25 model calls, 30,000 tokens and 20 minutes, and at most 2 run at once. Your key also allows 3 runs per visit and 4 per UTC day. Change them with the `CF_LIVE_*` settings, written as strings (for example `CF_LIVE_DAILY_RUNS = "3"`).
-- **Isolation.** Live sessions never read your other secrets. A visitor's run cannot reach another provider key, a fallback provider or a routing override.
-- **No bill is possible.** Use a free Groq key with no card on file: the worst case is then a used-up daily quota.
-
-To turn visitor keys off, add `CF_LIVE_VISITOR_KEYS = "false"`.
-
-### After a code push
-
-**The public demo needs a reboot after each release.** It is deployed under the repository's former name, so pushes do not reach it ([below](#renaming-the-repository-or-moving-the-entry-point)); a reboot clones the repository again.
-
-An app deployed under the repository's current name pulls a push to `main` within a minute or so. Streamlit forgets modules it imported from `src/` only while a session is open to notice the change, so `campaign_forge/ui/reload.py` compares versions when a page loads and reads the current code after a release.
-
-Between releases the version stays the same, so reboot such an app too if a change in `src/` must show at once. To reboot: open the app, choose **Manage app** (bottom right), then the menu, then **Reboot app**. Do the same after changing secrets.
-
-Then check, in a browser:
-1. The dashboard loads.
-2. A simulated run completes in New Run, with a SIMULATED notice, the run graph and downloads.
-3. Settings and Health shows the expected mode, and the Live mode section matches your secrets.
-
-### Renaming the repository or moving the entry point
-
-Community Cloud identifies an app by its GitHub coordinates: owner, repository, branch and entry-point path. If one of them changes, the app can become view-only, which means no reboot, settings or delete, only analytics. Streamlit's fix is to delete the app, make the change, then deploy it again with the same subdomain ([Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/rename-your-app)). Copy the app's secrets first: deleting the app deletes them.
-
-The public demo is deployed from `Multi-Agent-Workflow`, the former name of this repository. It works: it loads its code through GitHub's redirect and offers Reboot, Settings and Delete. But a push to `main` does not reach it, so it runs the code of its last reboot. Until it is deployed again from `syed-waleed-ahmed/Campaign-Forge`, reboot it after each release.
-
-### Free-plan limitations
-
-| Limitation | Effect on Campaign Forge | Mitigation |
-| --- | --- | --- |
-| Public apps only | The app and its source are public | Demo mode stores nothing; live data stays in the visitor's session |
-| The app sleeps after about 12 hours without traffic | The first visit after that waits for a cold start | None needed |
-| Small, shared CPU and memory | Live runs wait on Groq's rate limits anyway; at most 2 execute at once | `CF_LIVE_CONCURRENT_RUNS` |
-| No durable filesystem; runtime files are lost on restart | Runs and brands live in session memory (ADR-008). Live-mode counters reset on restart. | The daily cap and Groq's own free quota bound the owner's spending |
-| A reboot or sleep stops background threads | A live run in progress during a reboot is lost | Reboot when no one is mid-run; runs are capped at 20 minutes |
-| One process, no second server | The HTTP API cannot run beside the app | Run the API locally or in Docker |
 
 ## Your machine
 
@@ -99,14 +23,12 @@ The public demo is deployed from `Multi-Agent-Workflow`, the former name of this
 git clone https://github.com/syed-waleed-ahmed/Campaign-Forge.git
 cd Campaign-Forge
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -e ".[ui,api]"
+pip install -e ".[api]"
 cp .env.example .env                                  # add a provider's key for live runs
 ```
 
 | Command | What you get |
 | --- | --- |
-| `streamlit run app/streamlit_app.py` | The public demo's behaviour: demo mode, and live mode with a key |
-| `CF_UI_MODE=local streamlit run app/streamlit_app.py` | Your configured provider, with runs and memory stored like the CLI's (`CF_RUNS_DIR`, `CF_MEMORY_DB`) |
 | `campaign-forge execute full-campaign --brief brief.json` | One workflow from the CLI, checkpointed and resumable |
 | `CF_PROVIDER=fake campaign-forge execute full-campaign --brief brief.json` | The same with no key: simulated output, labeled as such |
 
@@ -122,7 +44,7 @@ campaign-forge serve                                  # with CF_PROVIDER=fake: s
 - To let other people in, see [A team](#a-team).
 - The first start after an update can add tables to `CF_MEMORY_DB`. It first writes a copy next to the file, named `campaign_forge.db.v<number>-<time>.bak`.
 
-Live benchmarks run with `campaign-forge bench ...`, or in the Evaluation Lab of the Streamlit app in local mode. The quota is then your own.
+Live benchmarks run with `campaign-forge bench ...`. The quota is then your own.
 
 ## Docker
 
@@ -291,7 +213,7 @@ One process with SQLite is meant for a person or a small team. On a desktop comp
 
 ## Secrets checklist
 
-- [ ] `.env` and `.streamlit/secrets.toml` are git-ignored. Never commit either.
+- [ ] `.env` is git-ignored. Never commit it.
 - [ ] Use a free-tier key with no card attached. `CF_FREE_ONLY` (on by default) refuses providers that are not free-tier eligible.
-- [ ] Keys appear only as "set" or "not set": in the settings of the campaign app, on Settings and Health in the Streamlit app, and in `/api/v1/providers`.
+- [ ] Keys appear only as "set" or "not set": in the settings of the campaign app and in `/api/v1/providers`.
 - [ ] Rotate a key that was ever pasted into an issue, a log or a screenshot.

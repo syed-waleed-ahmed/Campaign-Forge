@@ -108,10 +108,11 @@ refused, and `tests/test_permissions.py` fails. A new control in the app that ch
 
 Its look is plain CSS ([ADR-069](docs/DECISIONS.md)). The colours, sizes and shared parts, such as
 `.panel` for a sheet and `.open` for the link of a row, are in `web/src/styles.css`; a page adds
-only what is its own. Icons come from `lucide-react`, and an icon without a word beside it needs a
-hidden one. Look at a change at 360 and 1280 px, in light and in dark: the browser tests measure
-contrast and width, but not whether it reads well. Keep text at 4.5:1 and control borders at 3:1
-in both themes ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)).
+only what is its own. The font, Archivo, is in `web/src/fonts/` with its licence. Icons come from
+`lucide-react`, and an icon without a word beside it needs a hidden one. Look at a change at 360
+and 1280 px, in light and in dark: the browser tests measure contrast and width, but not whether
+it reads well. Keep text at 4.5:1 and control borders at 3:1 in both themes
+([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md)).
 
 **The preview** is the campaign app without a server, for a static host. In `web/preview/`, a
 recorded campaign answers in the place of the API ([ADR-068](docs/DECISIONS.md)):

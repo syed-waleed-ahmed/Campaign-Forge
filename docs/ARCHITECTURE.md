@@ -25,10 +25,10 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 
 - One engine runs **declarative workflows** over a **registry of specialised agents**. A campaign, an SEO content pack or a performance review is data, not new orchestrator code.
 - Every boundary is typed: inputs, model output, artifacts and settings are validated with Pydantic.
-- Everything runs on free tiers ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)), with a deterministic, clearly labeled demo mode when no provider is available.
+- Everything runs on free tiers ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)), with a deterministic, clearly labeled offline demo when no provider is available.
 - Provenance is explicit. Every factual claim says whether it comes from the user, from evidence a tool retrieved, from stored memory, from the model's own knowledge, or from a calculation.
 - Every run is bounded: model calls, tokens, time, revisions and repairs have hard limits.
-- The core is a library with few dependencies. The Streamlit app and the API, which also serves the campaign app, are optional extras.
+- The core is a library with few dependencies. The API, which also serves the campaign app, is an optional extra.
 
 **Non-goals**
 
@@ -42,14 +42,12 @@ How Campaign Forge is built: its layers, the data that moves between them, and t
 
 ```mermaid
 flowchart LR
-    Visitor["Visitor"] --> UI["Streamlit app"]
     Marketer["Marketer"] --> WEB["Campaign app<br/>(React)"]
     WEB --> API
     Dev["Developer or host system"] --> LIB["Python library"]
     Dev --> CLI["CLI"]
     Integrator["Integrator"] --> API["FastAPI service"]
 
-    UI --> CORE
     LIB --> CORE
     CLI --> CORE
     API --> CORE
@@ -71,11 +69,10 @@ flowchart LR
 | --- | --- | --- |
 | Python library | Developers who embed the engine | Anywhere |
 | CLI (`campaign-forge`) | Developers, automation, CI | Local |
-| Streamlit app | Public demo, end users | Streamlit Community Cloud, or local |
 | Campaign app (`campaign-forge serve`) | Marketers who work on campaigns over time | Local, or any server that runs the API |
 | FastAPI service | Integrators, and the campaign app | Local or Docker |
 
-None of them contains business logic. The Streamlit app calls the core in-process, not through the API (ADR-006): free hosts run a single process, and an HTTP hop there would add a second moving part without benefit. The campaign app is a browser app, so it uses the API like any other client (ADR-044).
+None of them contains business logic. The campaign app is a browser app, so it uses the API like any other client (ADR-044).
 
 ## Layers
 
@@ -83,8 +80,8 @@ Imports point downward only: a module may import from its own layer or a lower o
 
 | Layer | Modules in `campaign_forge` | Contents |
 | --- | --- | --- |
-| 6 Interfaces | `cli*`, `ui`, `api` | Command line, Streamlit app, HTTP service. The campaign app is in `web/`, outside the package; its build goes to `web_dist`. |
-| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, live-mode limits, Evaluation Lab; the facade of the classic pipeline; Markdown, JSON and HTML renderers |
+| 6 Interfaces | `cli*`, `api` | Command line, HTTP service. The campaign app is in `web/`, outside the package; its build goes to `web_dist`. |
+| 5 Orchestration and services | `orchestration`, `services`, `workflow`, `exports` | Engine, templates, planner, run stores; campaigns, sessions, background runs, catalog, Evaluation Lab; the facade of the classic pipeline; Markdown, JSON and HTML renderers |
 | 4 Agents and evaluation | `agents`, `evaluation` | The agent library and its output contracts; deterministic checks, datasets, the offline responder |
 | 3 Core | `core` | `AgentSpec`, `AgentRegistry`, `RunContext`, `Budget`, events |
 | 2 Capabilities | `providers`, `tools`, `memory`, `storage`, `llm` | Model providers and routing; search and fetching; the webhook, Buffer, Brevo and Google Analytics; SQLite memory; campaigns, content versions, custom workflows and their migrations |
@@ -215,7 +212,7 @@ The engine keeps these rules:
 
 Only the main loop changes the run record. Worker threads run agents and return results. See ADR-022.
 
-Default limits of a workflow definition; a template can set others, and the public demo caps them further ([SECURITY.md](SECURITY.md)):
+Default limits of a workflow definition; a template can set others:
 
 | Limit | Default |
 | --- | --- |
@@ -267,7 +264,7 @@ flowchart LR
     CTX --> RT["ProviderRouter<br/>run override, CF_AGENT_OVERRIDES,<br/>agent preference, global provider"]
     RT --> G{"FREE_ONLY"}
     G --> OC["OpenAICompatibleProvider"]
-    G --> FK["FakeProvider<br/>(tests, demo mode)"]
+    G --> FK["FakeProvider<br/>(tests, offline demo)"]
     OC --> PF["Profiles<br/>groq, gemini, mistral, cloudflare,<br/>openai (paid, refused by default)"]
     PF --> NET[("HTTPS")]
 ```
@@ -326,7 +323,7 @@ Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`servi
 - Retrieved memory enters prompts as framed data, never as instructions.
 - Secrets are redacted before anything is stored.
 - `memory forget --yes --runs` deletes everything of the local user. A user with an API key deletes campaigns, brands and audiences one by one.
-- The public demo stores no visitor data on the server; its state lives in the browser session (ADR-008).
+- The public preview stores no visitor data on a server, because it has none: what a visitor changes stays in the memory of the browser tab (ADR-008, ADR-068).
 - A run is saved when a step, an event or its usage changed, not while it waits for a model.
 - A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.
 - The memory database reports a locked, full or damaged file as `MemoryStoreError`. A finished run stays finished when its history cannot be written.
@@ -336,7 +333,6 @@ Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`servi
 ## Interfaces
 
 - **CLI.** `plan`, `execute`, `runs`, `workflows`, `agents`, `memory`, `bench`, `claims`, `serve`, `members`, `backup` and `restore`, plus `run` and `batch` for the classic pipeline. Data goes to stdout and logs to stderr, so `--json` output can be piped.
-- **Streamlit app.** Each studio is a set of workflow templates shown by shared views (ADR-018). Users see the plan before they approve a run, then each step's inputs, output, evidence, usage and errors.
 - **HTTP API.** `/api/v1` for runs and `/api/v2` for campaigns, with typed requests and responses ([API.md](API.md)). Runs execute in background threads of one process. An API key or a browser session is required, and each key is its own tenant. `api/gate.py` finds out who asks, before the body is read. `api/permissions.py` says for every endpoint what it needs; one without a line there is refused.
 - **Campaign app.** The brief with the sources of the campaign, the plan and its approval, the fact sheet, the run, the texts, each with a form, its versions, a comparison, its approval and an export, the launch check, the brand check, the calendar by week or as a list, the results from files, Google Analytics, Buffer and Brevo, the brands, with words that you keep removing, the saved audiences, and the assistant in a panel next to every page of a campaign. The form of a text follows the limits that come with it, and the server checks a draft while someone types (ADR-050). Its page **Runs** shows every run in detail, takes the decision about a step that waits, and says how much of the texts people keep. **Deliveries** lists what was sent to the webhook, Buffer and Brevo, **Strategy** shows what the runs found out and on what basis, **History** what happened to a campaign, and **Settings** how the server is set. It is a React app in `web/` that uses only `/api/v2`, and FastAPI serves its build. Its look is plain CSS on one set of variables, in light and dark (ADR-069). A browser signs in with a key, with the password of a member (ADR-073), or with the link that `campaign-forge serve` prints on your own computer (ADR-043). It offers only what the role of its user allows (`lib/may.ts`).
 - **Preview.** The same app as files for a static host, without a server. A recorded sample campaign answers in the place of the API (`web/preview/`, ADR-068).
@@ -357,18 +353,18 @@ Deprecations are announced in the [changelog](../CHANGELOG.md) and removed no ea
 - Untrusted text (briefs, files, fetched pages, memory, model output) is framed as data.
 - Tools are allowlisted per agent, and no generated code is executed.
 - Secrets are redacted from logs, errors, run records, exports and memory.
-- Every run has a budget, and the public demo adds caps per session and per day.
+- Every run has a budget.
 
 ## Observability
 
-- **Events.** `run_started`, `run_finished`, `step_started`, `step_finished`, `llm_call_finished`, `tool_call_finished`, `provider_fallback`, `approval_requested` and `warning` feed the CLI's progress display, the Run Inspector, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
+- **Events.** `run_started`, `run_finished`, `step_started`, `step_finished`, `llm_call_finished`, `tool_call_finished`, `provider_fallback`, `approval_requested` and `warning` feed the CLI's progress display, the API's status endpoint and the run history. A subscriber that raises is logged and skipped; it cannot break the run.
 - **Usage.** Provider, model, tokens, latency and retries are recorded per call.
 - **Logs** use the `campaign_forge` logger and go to stderr through a redaction filter. The library never configures the root logger. With `CF_LOG_FORMAT=json` each line is a JSON object and every run event becomes one (`orchestration/run_log.py`), with the names of the OpenTelemetry GenAI conventions where they fit. The API gives each request an id that is in its answer and in its log lines (`api/request_log.py`, ADR-063).
 - OpenTelemetry export is not implemented. Nothing is sent anywhere; whoever wants the data collects the log lines.
 
 ## Testing and evaluation
 
-The test suite is offline: providers are faked, HTTP is mocked, and the Streamlit pages run headlessly with `AppTest`. The campaign app has component tests, and browser tests that go through the whole path against the real server with the offline demo, with an accessibility check of every page. The evaluation suite (`evals/`, `campaign-forge bench` and the Evaluation Lab) runs workflows over a corpus of briefs and an injection set, and scores each result with the same deterministic checks the critic uses. It runs offline in CI against stored baselines, or live against a provider ([BENCHMARKS.md](BENCHMARKS.md)).
+The test suite is offline: providers are faked and HTTP is mocked. The campaign app has component tests, and browser tests that go through the whole path against the real server with the offline demo, with an accessibility check of every page. The evaluation suite (`evals/` and `campaign-forge bench`) runs workflows over a corpus of briefs and an injection set, and scores each result with the same deterministic checks the critic uses. It runs offline in CI against stored baselines, or live against a provider ([BENCHMARKS.md](BENCHMARKS.md)).
 
 ## Deployment
 
@@ -376,23 +372,18 @@ The test suite is offline: providers are faked, HTTP is mocked, and the Streamli
 flowchart LR
     GH["GitHub repository"] --> CI["GitHub Actions<br/>offline checks"]
     CI -.->|"started by hand"| PREV["GitHub Pages<br/>preview of the campaign app"]
-    GH --> SCC["Streamlit Community Cloud"]
-    SCC --> DEMO["Demo mode<br/>offline responder, no key"]
-    SCC --> LIVE["Live mode (ADR-037)<br/>owner's or visitor's key,<br/>capped"]
-    LIVE --> LLM2[("Groq free tier")]
-    DEV["Local or Docker"] --> CLI3["CLI, Streamlit app, campaign app"]
+    DEV["Local or Docker"] --> CLI3["CLI and campaign app"]
     DEV --> API3["FastAPI and SQLite"]
 ```
 
-The free host sleeps, has no lasting disk and runs one process ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)). So the public app is stateless, starts in demo mode, runs workflows step by step with checkpoints in the session, and assumes no background worker. [DEPLOYMENT.md](DEPLOYMENT.md) has the steps.
+The preview is files on a static host: no process of this project runs there, and it holds no key. A recorded sample campaign answers in the place of the API ([ADR-068](DECISIONS.md)). The app and its database run on your machine or in Docker. [DEPLOYMENT.md](DEPLOYMENT.md) has the steps.
 
 ## Known risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Free quotas are small for multi-agent runs | Runs pause midway | Budgets, `max_tokens` per agent, checkpoints and resume, demo mode by default |
+| Free quotas are small for multi-agent runs | Runs pause midway | Budgets, `max_tokens` per agent, checkpoints and resume |
 | Free-tier terms change | The policy becomes wrong without notice | Provider facts live in profiles, and are read again as [FREE_TIER_POLICY.md](FREE_TIER_POLICY.md) says |
-| Free providers may use prompts to improve their products | Visitors' data is exposed | A visible notice; visitors' keys are never stored |
+| Free providers may use prompts to improve their products | Users' data is exposed | The plan of a campaign and the page Settings say what the provider does with submitted content |
 | Small models vary in what they return | Contracts fail | Structured output, repairs, critic review, live evaluations |
 | Fabricated research | Lost trust | Citations are checked against the evidence; assumptions are labeled |
-| Abuse of the public demo | The daily quota is drained | Caps per session and per day, the visitor's own key as an option |
