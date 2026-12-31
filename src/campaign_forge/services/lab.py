@@ -441,15 +441,6 @@ def compare(report: BenchmarkReport, baseline: BenchmarkReport) -> list[str]:
     return problems
 
 
-def bundled_baseline(workflow_id: str, dataset: str) -> BenchmarkReport | None:
-    """The offline baseline shipped with the package for this workflow and dataset, if any."""
-    package = resources.files("campaign_forge.evaluation").joinpath("baselines")
-    candidate = package.joinpath(f"{workflow_id}.{dataset}.json")
-    if not candidate.is_file():
-        return None
-    return BenchmarkReport.model_validate_json(candidate.read_text(encoding="utf-8"))
-
-
 def load_report(path: str | Path) -> BenchmarkReport:
     try:
         return BenchmarkReport.model_validate_json(Path(path).read_text(encoding="utf-8"))
