@@ -22,7 +22,8 @@ jobs:
   test:
     name: Lint, type-check & test (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests take 7 to 15 minutes, by the runner and by the coverage of the 3.12 job.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

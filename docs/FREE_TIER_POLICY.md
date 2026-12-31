@@ -2,7 +2,7 @@
 
 Campaign Forge must be fully usable without paid subscriptions, paid APIs or a credit card. This document has [the rules](#rules), which are stable, and the facts behind them, which change. Each fact carries its date and source.
 
-- **Last verified:** Gemini on 2026-12-29, Groq's limits on 2026-12-22, the other facts on 2026-11-10 unless they carry a date of their own.
+- **Last verified:** Tailscale on 2026-12-31, Gemini on 2026-12-29, Groq's limits on 2026-12-22, the other facts on 2026-11-10 unless they carry a date of their own.
 - **Method:** official documentation, pricing and terms pages. Facts that could only be found in third-party sources, or that the official pages contradict, are marked **UNVERIFIED** and are never used as hard-coded limits.
 
 ## Rules
@@ -74,10 +74,12 @@ Sources:
 | **Supabase** | Free plan | 500 MB database per project, 1 GB file storage, 5 GB egress, **pauses after 1 week of inactivity**, 2 free projects. Card requirement **UNVERIFIED**. | Optional persistence for self-hosters only; never required |
 | **GitHub Pages** | Free for public repositories | Files only, no server and no headers of our own | The preview of the campaign app (ADR-068) |
 | **GitHub Actions** | Free for public repositories | Standard runner limits | CI, offline gates only |
+| **Tailscale Funnel** (beta) | In every plan. The free Personal plan has up to 6 users and is for non-commercial use only | A public HTTPS address for a program on your own computer, which has to be on. Ports 443, 8443 and 10000. A bandwidth limit without a stated number. The name of the device goes to a public certificate log | A way to open the app of one computer to a small team ([DEPLOYMENT.md](DEPLOYMENT.md#online-from-your-computer)); never required |
 
 Sources:
 - Supabase: [pricing](https://supabase.com/pricing), [billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
 - Hugging Face: [Spaces overview](https://huggingface.co/docs/hub/spaces-overview), [hardware](https://huggingface.co/docs/hub/spaces-gpus)
+- Tailscale: [Funnel](https://tailscale.com/kb/1223/funnel), [the `funnel` command](https://tailscale.com/kb/1311/tailscale-funnel), [HTTPS certificates](https://tailscale.com/kb/1153/enabling-https), [pricing](https://tailscale.com/pricing)
 - Cloudflare: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Python Workers GA](https://blog.cloudflare.com/python-workers-ga/)
 
 ## Research sources

@@ -329,8 +329,8 @@ Several people can work on the campaigns of one key or of one computer, each wit
 
 - **API keys.** Keys come from `CF_API_KEYS`, and comparisons run in constant time. With no keys configured, every endpoint below `/api/` answers 401, so the API is closed by default. The server does not start with a key under 8 characters, and warns about one under 16.
 - **Before the body.** The key is checked before the body is read or parsed. A wrong key answers 401, whatever the body holds.
-- **Behind a proxy.** The limits on wrong keys and on signing in count by client address. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
-- **Headers.** Every answer of the API, errors too, forbids caching (`no-store`), frames and use by other sites. Only the files of the campaign app may be cached. There is no CORS: a browser app on another address cannot use the API.
+- **Behind a proxy.** The limits on wrong keys and on signing in count by client address, and an IPv6 address by its /64 network. Set `FORWARDED_ALLOW_IPS` to the address of your proxy, or all clients count as one ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)).
+- **Headers.** Every answer of the API, errors too, forbids caching (`no-store`), frames and use by other sites. Only the files of the campaign app may be cached. With `CF_API_HSTS_SECONDS`, answers to requests over HTTPS have `Strict-Transport-Security`. There is no CORS: a browser app on another address cannot use the API.
 - **Tenancy.** Each key is its own tenant scope: a key never sees another key's runs, custom workflows or memory. The scope id is derived from a hash of the key, so the key itself is never stored. The [members of a team](#members-of-a-team) share one scope.
 
 ## Limits

@@ -88,6 +88,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 075 | Buffer and Brevo give the totals of what was sent there (changes one rule of ADR-074) | Accepted | 2026-12-30 |
 | 076 | One app: the campaign app stays, the Streamlit app goes (changes one rule of ADR-044) | Accepted | 2026-12-30 |
 | 077 | A refusal names the member who was first, and stored words of a service have no address (changes one rule each of ADR-070 and ADR-073) | Accepted | 2026-12-31 |
+| 078 | One computer can open the app with Tailscale Funnel; the limits count an IPv6 network, and the server can say "HTTPS only" | Accepted | 2026-12-31 |
 
 ---
 
@@ -1442,3 +1443,23 @@ This file is an append-only log of the significant decisions behind Campaign For
   - A row that an earlier version wrote has no name before its next change, and the refusal names nobody until then. Words of a service that an earlier version stored keep an address that they have.
   - Other refusals still name nobody: a request to the model for a change to a text that got a newer version in the meantime, and a fact or a source that was removed in the meantime (404).
   - `tests/test_members.py` and `tests/test_memory.py` cover the names, `tests/test_team_services.py` covers the stored words, and the component tests of the four forms cover the notice.
+
+## ADR-078 One computer can open the app with Tailscale Funnel; the limits count an IPv6 network, and the server can say "HTTPS only"
+
+- **Context.**
+  - A team needs the server where everybody can reach it (ADR-073). That meant a server, a domain and a proxy with a certificate. The free hosts that could run the server ask for a card, pause it, or delete its disk ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#hosting)).
+  - Tailscale Funnel gives a program on a computer a public HTTPS address, in the free plan and without a domain. A test on 2026-12-31 with version 3.0.0 measured what Funnel does and what it leaves to the server ([DEPLOYMENT.md](DEPLOYMENT.md#online-from-your-computer)). It sets the address of the client and replaces what a client sends in its place, and it answers plain HTTP with a redirect. Two things were open:
+    - Funnel sends no `Strict-Transport-Security` and cannot add a header. The server left this header to the proxy on purpose, because it binds the whole host name.
+    - Funnel passes on the IPv6 address of a client. The limits on wrong API keys and on attempts to sign in counted a whole address. A client has at least a /64 network and chooses the other half of its address itself: 30 attempts from 30 addresses of one network were all let through, where the limit is 20 a minute.
+- **Decision.**
+  - Funnel is a documented way to run a team from one computer. Nothing in the program knows Tailscale, and nothing depends on it.
+  - A limit by client address counts an IPv6 address by its /64 network, and an IPv4 address that is written as IPv6 as that IPv4 address. An IPv4 address counts as before.
+  - `CF_API_HSTS_SECONDS` is 0 by default: the header stays the duty of the proxy. With a number, of at most two years, the server adds `Strict-Transport-Security: max-age=<number>` to answers to requests that came over HTTPS, as a proxy that is believed says. It names no subdomains and asks for no preload list.
+  - Postgres is not built now. It was planned only for a host in the cloud that has no disk, and it comes back if a team outgrows one computer.
+- **Consequences.**
+  - The address answers only while the computer is on. A request took 0.5 to 1.1 seconds in the test. Funnel is in beta, its bandwidth limit has no stated number, and the free plan is for non-commercial use. A team that needs more takes a server and a proxy, as before.
+  - The name of the device is in a public certificate log for good, and scanners came within minutes of the certificate. The document says so before the first step.
+  - People in one IPv6 network share the limit of a minute, as people behind one IPv4 address did before. Somebody with a larger network than a /64 still has many of them: the limit of attempts for one account and the cap on passwords that are compared at once do not depend on the address (ADR-073).
+  - The header binds other programs under the same host name too. This is why it stays off unless somebody sets it.
+  - A client still chooses `Host` and `X-Real-IP` behind Funnel. The server reads neither.
+  - `tests/test_api_gate.py` and `tests/test_api_members.py` cover the network, `tests/test_security_headers.py` covers the header.

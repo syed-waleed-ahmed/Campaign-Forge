@@ -448,6 +448,21 @@ def test_behind_a_proxy_that_is_trusted_each_client_has_its_own_limit(
         assert "403" in _attempt(port, 7, "X-Forwarded-For: 198.51.100.8")
 
 
+def test_another_address_of_the_same_ipv6_network_is_the_same_client(
+    strict: None, app: FastAPI
+) -> None:
+    """A proxy such as Tailscale Funnel names the client's IPv6 address, and one connection
+    has a whole /64 network of them: a new one for every attempt must not help."""
+    with _served(app, forwarded_allow_ips="127.0.0.1") as port:
+        answers = [
+            _attempt(port, n, f"X-Forwarded-For: 2001:db8:aa:bb::{n + 1:x}") for n in range(7)
+        ]
+        assert ["403" in answer for answer in answers] == [True] * 5 + [False] * 2
+        assert all("429" in answer for answer in answers[5:])
+        # The network beside it is another client.
+        assert "403" in _attempt(port, 8, "X-Forwarded-For: 2001:db8:aa:bc::1")
+
+
 @pytest.mark.parametrize("trusted", ["127.0.0.1", "192.0.2.1"])
 def test_the_cookie_is_secure_behind_https_and_works_without_it(
     app: FastAPI, platform: Platform, trusted: str

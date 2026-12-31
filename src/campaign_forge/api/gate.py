@@ -21,6 +21,7 @@ open (:mod:`~campaign_forge.api.permissions`): they have no tenant, and a limit 
 from __future__ import annotations
 
 import hmac
+import ipaddress
 from collections.abc import Callable, Iterable, Mapping
 
 from fastapi.responses import JSONResponse
@@ -38,11 +39,14 @@ from .errors import ApiError, enforce, rate_limited
 from .permissions import PROTECTED, asked_path, is_open
 
 API_KEY_HEADER = "X-API-Key"
-#: Wrong keys one client address may send per minute.
+#: Wrong keys one client address may send per minute. An address: see :func:`counted_as`.
 WRONG_KEYS_PER_MINUTE = 10
 #: How often one client address may use a password or the link of a member per minute. There is
 #: another limit for each account (:mod:`~campaign_forge.services.members`).
 SIGN_INS_PER_MINUTE = 20
+#: The last bits of an IPv6 address name the interface, and the client chooses them itself
+#: (RFC 4291): a connection has at least one /64 network.
+_HOST_BITS = 64
 #: The web app sends about this many requests for one page. So a person can open as many pages
 #: in a minute as a program can send requests with a key.
 REQUESTS_OF_A_PAGE = 5
@@ -233,6 +237,25 @@ class RequestGate:
 
 
 def _address(connection: Connection) -> str:
-    """Where a request comes from. Behind a proxy it is the address that the proxy names, if
-    the server believes it (``FORWARDED_ALLOW_IPS``); uvicorn has put it here then."""
-    return str((connection.get("client") or ("unknown",))[0])
+    """Where a request comes from, as the limits count it. Behind a proxy it is the address
+    that the proxy names, if the server believes it (``FORWARDED_ALLOW_IPS``); uvicorn has put
+    it here then."""
+    return counted_as(str((connection.get("client") or ("unknown",))[0]))
+
+
+def counted_as(address: str) -> str:
+    """The name under which the limits count a client address.
+
+    An IPv6 address counts as its /64 network. One connection has all the addresses of such a
+    network, so a limit for each address would stop nobody who changes it with every request.
+    An IPv4 address that is written as IPv6 (``::ffff:203.0.113.5``) counts as that IPv4 address.
+    """
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv4Address):
+        return str(ip)
+    if ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.IPv6Network((int(ip) >> _HOST_BITS << _HOST_BITS, 128 - _HOST_BITS)))
