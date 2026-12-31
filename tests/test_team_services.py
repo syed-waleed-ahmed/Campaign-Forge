@@ -149,6 +149,43 @@ def test_every_delivery_says_who_sent_it(
     assert "Ada" not in made and "Bea" not in made  # the names stay here
 
 
+@pytest.mark.parametrize(("service", "what"), [("buffer", "Post"), ("brevo", "Email")])
+def test_who_sends_it_a_second_time_hears_who_sent_the_first(
+    platform: Platform, client: TestClient, fake: FakeServices, service: str, what: str
+) -> None:
+    """The name is in the row of the delivery, which only its own workspace reads."""
+    ours, theirs = Texts(platform, client), Texts(platform, client, scope_for(BETA))
+    ada, bea = (as_member(join(platform, *who)[1]) for who in (("Ada",), ("Bea", Role.APPROVER)))
+    eve = as_member(join(platform, "Eve", scope=scope_for(BETA))[1])
+    here, key = as_member(platform.sessions.open(HERE)[0]), {"X-API-Key": BETA}
+    end = "Nothing was sent a second time."
+
+    def refused(texts: Texts, headers: dict[str, str], part: int = 1) -> str:
+        message: str = _error(texts.send(service, headers, part), 409, "conflict")["message"]
+        return message
+
+    assert ours.send(service, ada).status_code == 202
+    on_its_way = f"{what} 1 of version 1 is on its way there. Ada sent it. {end}"
+    assert refused(ours, bea) == on_its_way
+    assert platform.connectors.send_next()
+    there = f"{what} 1 of version 1 is there already. Ada sent it. {end}"
+    assert [refused(ours, who) for who in (bea, ada, here)] == [there] * 3
+    fake.trouble.append(Trouble(cut=True))
+    ours.send(service, bea, part=2)
+    assert platform.connectors.send_next()
+    in_doubt = f"{what} 2 of version 1 may be there already. Bea sent it. {end}"
+    assert refused(ours, ada, part=2) == in_doubt
+    # Who has the computer, and a program with a key, are no members: there is no name.
+    assert ours.send(service, here, part=3).status_code == 202
+    assert refused(ours, ada, part=3) == f"{what} 3 of version 1 is on its way there. {end}"
+    assert theirs.send(service, key).status_code == 202
+    assert refused(theirs, eve) == f"{what} 1 of version 1 is on its way there. {end}"
+    # Somebody of another workspace does not get as far as the delivery.
+    for stranger in (eve, key):
+        answer = ours.send(service, stranger)
+        assert answer.status_code == 404 and "Ada" not in answer.text
+
+
 def test_who_only_writes_or_reads_sends_nothing(
     platform: Platform, client: TestClient, fake: FakeServices
 ) -> None:
