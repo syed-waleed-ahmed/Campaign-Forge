@@ -42,13 +42,17 @@ def _settings(tmp_path: Path, **overrides: Any) -> Settings:
 
 @pytest.fixture
 def app(tmp_path: Path) -> Iterator[FastAPI]:
+    platform = Platform(_settings(tmp_path, api_max_body_bytes=2_000, api_rate_limit=20))
+    yield create_app(platform.settings, platform=platform, web_root=_web_root(tmp_path))
+    platform.close()
+
+
+def _web_root(tmp_path: Path) -> Path:
     root = tmp_path / "web_dist"
     (root / "assets").mkdir(parents=True)
     (root / "index.html").write_text("<!doctype html><title>App</title>", encoding="utf-8")
     (root / "assets" / "app-1a2b.js").write_text("1", encoding="utf-8")
-    platform = Platform(_settings(tmp_path, api_max_body_bytes=2_000, api_rate_limit=20))
-    yield create_app(platform.settings, platform=platform, web_root=root)
-    platform.close()
+    return root
 
 
 @pytest.fixture
@@ -105,7 +109,8 @@ def test_every_answer_has_the_headers_errors_too(
         assert answer.headers["x-content-type-options"] == "nosniff"
         assert answer.headers["referrer-policy"] == "no-referrer"
         assert answer.headers["cross-origin-resource-policy"] == "same-origin"
-        # Whether other sites under this name are on HTTPS too, only the proxy knows.
+        # Whether other sites under this name are on HTTPS too, only the proxy knows: the
+        # server sends this one only if CF_API_HSTS_SECONDS asks for it.
         assert "strict-transport-security" not in answer.headers
 
 
@@ -215,3 +220,37 @@ def test_without_that_setting_the_clients_of_a_proxy_are_one(
             _sign_in(port, f"198.51.100.{n}", key=f"wrong-{n}-0123456789")
         # Every client has the address of the proxy, so all of them have to wait.
         assert _sign_in(port, "198.51.100.99").startswith("HTTP/1.1 429")
+
+
+def _get(port: int, path: str, *headers: str) -> str:
+    lines = [f"GET {path} HTTP/1.1", "Host: x", "Connection: close", *headers]
+    return _raw(port, "\n".join(lines) + "\n\n").lower()
+
+
+def test_the_server_says_https_only_if_asked_and_only_over_https(tmp_path: Path) -> None:
+    """docs/DEPLOYMENT.md: for a proxy that cannot send the header, such as Tailscale Funnel."""
+    year = 31_536_000
+    platform = Platform(_settings(tmp_path, api_hsts_seconds=year))
+    app = create_app(platform.settings, platform=platform, web_root=_web_root(tmp_path))
+    https = "X-Forwarded-Proto: https"
+    everything = ("/", "/assets/app-1a2b.js", "/api/v2/session", "/health", "/docs", "/nothing")
+    try:
+        with _served(app, forwarded_allow_ips="127.0.0.1") as port:
+            for path in everything:  # pages, files, the API, and its errors
+                assert f"\r\nstrict-transport-security: max-age={year}\r\n" in _get(
+                    port, path, https
+                )
+                # Over HTTP a browser ignores the header, so there it would say nothing.
+                assert "strict-transport-security" not in _get(port, path)
+        # A proxy that the server does not believe cannot say that the request came over HTTPS.
+        with _served(app, forwarded_allow_ips="192.0.2.1") as port:
+            assert "strict-transport-security" not in _get(port, "/", https)
+    finally:
+        platform.close()
+
+
+def test_the_time_for_https_only_has_a_limit(tmp_path: Path) -> None:
+    assert _settings(tmp_path).api_hsts_seconds == 0
+    for wrong in (-1, 63_072_001):
+        with pytest.raises(ValueError, match="api_hsts_seconds"):
+            _settings(tmp_path, api_hsts_seconds=wrong)

@@ -169,6 +169,11 @@ class Settings(BaseSettings):
     api_max_body_bytes: int = Field(default=2_000_000, ge=1_000, le=100_000_000)
     #: Background runs executing at once in one API process.
     api_max_active_runs: int = Field(default=4, ge=1, le=64)
+    #: For how many seconds a browser that came over HTTPS uses nothing else for this host
+    #: name (``Strict-Transport-Security``). 0: the server does not send the header, because
+    #: the proxy with the certificate does. For a proxy that cannot, such as Tailscale Funnel
+    #: (docs/DEPLOYMENT.md). At most two years.
+    api_hsts_seconds: int = Field(default=0, ge=0, le=63_072_000)
 
     # --- Webhook for approved texts (ADR-064) -------------------------------
     #: Where approved texts are sent. Unset: nowhere. It is a secret, because many services

@@ -108,7 +108,7 @@ def create_app(
         render=render,
         browser=BrowserAccess(platform.sessions, tenants=scopes.values(), links=links),
     )
-    app.add_middleware(SecurityHeaders)
+    app.add_middleware(SecurityHeaders, hsts_seconds=settings.api_hsts_seconds)
     # The last one added is the outermost, so the answers of the gate have an id too.
     app.add_middleware(RequestIds, log_requests=settings.log_format == "json")
 

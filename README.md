@@ -399,6 +399,7 @@ Every setting is optional and has a safe default. Keys keep their conventional n
 | `CF_API_KEYS` | (unset: the API answers 401) | API keys, comma-separated, at least 8 characters each; each key is its own tenant |
 | `CF_API_RATE_LIMIT`, `CF_API_RUN_LIMIT`, `CF_API_MAX_ACTIVE_RUNS` | `120`, `10`, `4` | API requests and run starts per minute per key, and concurrent runs. The campaign app may send five times as many requests |
 | `CF_API_MAX_BODY_BYTES` | `2000000` | Largest request body the API reads |
+| `CF_API_HSTS_SECONDS` | `0` | Seconds of `Strict-Transport-Security` on answers over HTTPS. `0`: the header is left to the proxy ([Deployment](docs/DEPLOYMENT.md#behind-a-proxy)) |
 | `CF_WEBHOOK_URL`, `CF_WEBHOOK_SECRET` | (unset: off) | Where approved texts are sent, signed. `CF_WEBHOOK_ON_APPROVAL` and `CF_WEBHOOK_PRIVATE_HOSTS` are explained in [`docs/WEBHOOK.md`](docs/WEBHOOK.md) |
 | `CF_BUFFER_API_KEY`, `CF_BREVO_API_KEY` | (unset: not connected) | Connect Buffer for posts and Brevo for emails ([`docs/CONNECTORS.md`](docs/CONNECTORS.md)) |
 | `CF_GA4_PROPERTY_ID`, `CF_GA4_KEY_FILE` | (unset: off) | Read the visits of your links from Google Analytics, with the `[google]` extra ([`docs/RESULTS.md`](docs/RESULTS.md#google-analytics)) |
@@ -575,7 +576,7 @@ Ideas, not commitments:
 | [Buffer and Brevo](docs/CONNECTORS.md) | Handing approved posts and emails over as drafts |
 | [Results](docs/RESULTS.md) | Importing reports, and getting numbers from Google Analytics, Buffer and Brevo |
 | [Webhook](docs/WEBHOOK.md) | Handing approved texts to a CMS, n8n or a script |
-| [Deployment](docs/DEPLOYMENT.md) | Your machine, Docker, a team, backups, a proxy, secrets |
+| [Deployment](docs/DEPLOYMENT.md) | Your machine, Docker, a team, backups, a proxy, a public address from your computer, secrets |
 | [Security](docs/SECURITY.md) | Threat model and controls |
 | [Free tiers](docs/FREE_TIER_POLICY.md) | What each provider gives for free, and how it was checked |
 | [Benchmarks](docs/BENCHMARKS.md) | Dated results of live runs |
