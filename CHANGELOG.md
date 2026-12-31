@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A team counts as one user for the limits on starts of runs and on requests to Google Analytics, Buffer and Brevo for results.
 - `GET /api/v2/session` has the name, the role and the `permissions` of its user.
 - `docs/BENCHMARKS.md` has the first series of repeated live campaigns: nine campaigns of `full-campaign` on Gemini, three briefs three times each, with the median and the range of the scores, calls, tokens and time. It also has a measurement of what the sources of a campaign change in the research and the emails.
+- `campaign-forge memory delete <id>` deletes one note or one entry of the history from the memory, by the id that `memory list` shows.
 
 ### Changed
 
@@ -28,12 +29,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - `campaign-forge execute` to run any workflow, and `campaign-forge runs` to show, resume, approve or cancel a run;
   - `campaign-forge workflows` to list, show and validate workflows, also your own as a JSON file;
   - `campaign-forge bench` for what the Evaluation Lab did, and `campaign-forge agents list` for the list of agents;
+  - `campaign-forge memory delete` to delete one note, which was a button there;
   - the [preview](https://syed-waleed-ahmed.github.io/Campaign-Forge/) to see the app without installing it. It shows a recorded campaign and calls no model.
 - The settings `CF_UI_MODE`, `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS`, `CF_LIVE_SESSION_RUNS`, `CF_LIVE_DAILY_RUNS`, `CF_LIVE_CONCURRENT_RUNS`, `CF_LIVE_RUN_CALLS`, `CF_LIVE_RUN_TOKENS` and `CF_LIVE_RUN_SECONDS`. An environment that still sets them starts as before: they are ignored.
 - For code that imports the package: `campaign_forge.services.live` with `LiveLimits` and `LiveQuota`, `RunSlots`, `LiveQuotaError`, the argument `slots` of `RunService` and the argument `limits` of its `resume` and `approve`, `run_markdown`, `run_json`, `run_html` and `SIMULATED_NOTICE` in `campaign_forge.exports`, and `bundled_baseline` in `campaign_forge.services.lab`. The `resume` and `approve` of the engine keep `limits`.
 - The download of a single run as Markdown, JSON or HTML. `campaign-forge runs show <id> --json` prints its record, and a campaign downloads as before.
-- The button that deleted one note from the memory. `campaign-forge memory forget` deletes all of it.
-- `.gitignore` no longer names `.streamlit/secrets.toml`. If your copy of the repository has this file, delete it: it holds a key, and git would now offer to commit it.
 - The audit of the Python packages in CI accepts no advisory any more. Its one exception was for Pillow, which only Streamlit installed.
 
 ## [2.5.0] - 2026-12-30

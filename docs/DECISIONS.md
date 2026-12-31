@@ -1410,7 +1410,7 @@ This file is an append-only log of the significant decisions behind Campaign For
     - The graphical workflow builder. A custom workflow is a JSON file: `campaign-forge workflows validate` checks it, `campaign-forge execute` runs it, and the API stores it.
     - The page of the Evaluation Lab. `campaign-forge bench` runs the same service.
     - The download of a single run as Markdown, JSON or HTML. `campaign-forge runs show --json` and the API give its record, and a campaign downloads as before.
-    - The button that deletes one note from the memory. `campaign-forge memory forget` deletes all of it.
+    - The page with the notes and the history of the memory. The command line has all of it: `campaign-forge memory note`, `list` and `search`, and `memory delete` for one note or one entry, which was a button on that page.
   - **What stays of the decisions about the Streamlit app.** Reasoning blocks are removed from a provider's answer before it is parsed or stored, and model text becomes HTML without raw HTML (ADR-033). Every recorded message is redacted, and `isolated_settings` builds settings that read nothing from the environment (ADR-037). The public demo stores nothing of a visitor on a server, because the preview has none (ADR-008). Groq stays the default provider (ADR-019).
 - **Deviation.** The project brief lists the pages of the Streamlit app (ADR-018). **Accepted by the owner on 2026-12-30** (instruction to keep one app if two are not needed, and to choose the one that is).
 - **Consequences.**

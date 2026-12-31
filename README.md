@@ -437,7 +437,7 @@ campaign-forge plan --brief brief.json                     # which workflow, and
 campaign-forge execute auto --brief brief.json             # let the planner choose, then run
 campaign-forge execute full-campaign --brief brief.json --brand "EcoSip" --sources notes.md
 campaign-forge runs list                                   # also: runs show, resume, approve, cancel
-campaign-forge memory search "summer launch"               # also: memory brand list, memory note
+campaign-forge memory search "summer launch"               # also: memory brand list, note, list, delete
 campaign-forge workflows validate my_flow.json             # also: workflows list, agents list
 campaign-forge run --product-name "EcoSip" ...             # the classic pipeline
 campaign-forge batch examples/batch_campaigns.json --workers 8
