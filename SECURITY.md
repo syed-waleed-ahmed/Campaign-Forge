@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 3.0.x | Yes |
-| Older versions | No: upgrade to 3.0.x |
+| 3.1.x | Yes |
+| Older versions | No: upgrade to 3.1.x |
 
 ## Reporting a vulnerability
 
