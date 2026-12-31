@@ -374,8 +374,8 @@ def lone_server(tmp_path: Path, fake: FakeServices) -> Iterator[Platform]:
     here: list[Platform] = []
 
     def alone() -> bool:
-        (platform,) = here
-        return Tenants(platform.settings.api_key_values, platform.members).alone()
+        (platform,) = here  # it has no key, so its teams are all who can have it
+        return Tenants((), platform.members).alone()
 
     clients = Clients(fake.buffer(shows_addresses=alone), fake.brevo(shows_addresses=alone))
     here.append(quick(Platform(_settings(tmp_path, api_keys=""), clients=clients)))
