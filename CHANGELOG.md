@@ -10,7 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The first start with an existing database adds a column to five tables, for the name of the member who changed a campaign, a fact, a source, an audience or a brand last. Before that, it writes a copy next to the file, such as `campaign_forge.db.v12-20270105T101500.bak`. An older version cannot open the file afterwards, only the copy.
 - A post or an email that is in Buffer or Brevo already is still not sent a second time by accident. In a team, the message now names the member who sent it.
-- A change to a fact, a source, an audience or a brand is still refused if somebody else changed it first. In a team, the message now names that member.
+- A change to a fact, a source, an audience or a brand is still refused if somebody else changed it first. In a team, the message now names that member, and the app shows it. The message for a fact no longer repeats the value: the fact sheet has it.
 
 ### Fixed
 
