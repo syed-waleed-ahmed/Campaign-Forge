@@ -26,7 +26,7 @@ body:
     attributes:
       label: Version
       description: "`campaign-forge --version`, or the commit you are on."
-      placeholder: 2.5.0
+      placeholder: 3.0.0
     validations:
       required: true
   - type: dropdown
