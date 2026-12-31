@@ -260,7 +260,7 @@ def test_a_fact_that_changed_meanwhile_is_not_overwritten(
     fact = facts.add(ME, campaign.id, PRICE)
     newer = PRICE.model_copy(update={"value": "35 EUR"})
     facts.update(ME, campaign.id, fact.id, newer, revision=1)
-    with pytest.raises(ConflictError, match="now '35 EUR'.*was not saved"):
+    with pytest.raises(ConflictError, match="'Price' was changed.*was not saved"):
         facts.update(ME, campaign.id, fact.id, PRICE, revision=1)
     with pytest.raises(ConflictError):
         facts.remove(ME, campaign.id, fact.id, revision=1)
