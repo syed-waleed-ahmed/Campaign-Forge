@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from campaign_forge.agents.schemas import MARKET_KIND
 from campaign_forge.api import create_app
 from campaign_forge.api.__main__ import main as api_main
-from campaign_forge.api.gate import scope_for
+from campaign_forge.api.gate import counted_as, scope_for
 from campaign_forge.config import Settings
 from campaign_forge.domain import Artifact, ProducedBy
 from campaign_forge.exceptions import ConfigurationError, InvalidEditError
@@ -140,6 +140,45 @@ def test_ten_wrong_keys_a_minute_and_the_client_has_to_wait(
     app = client.app
     with TestClient(app, client=("198.51.100.7", 4000)) as other:  # type: ignore[arg-type]
         assert other.get("/api/v1/agents", headers=A).status_code == 200
+
+
+def test_a_new_ipv6_address_for_every_guess_is_still_one_client(client: TestClient) -> None:
+    """One connection has a whole /64 network of addresses, and a proxy names each of them."""
+
+    def ask(address: str, key: str) -> Any:
+        one = TestClient(client.app, client=(address, 4000))  # type: ignore[arg-type]
+        return one.get("/api/v1/agents", headers={"X-API-Key": key})
+
+    for n in range(10):
+        _error(ask(f"2001:db8:aa:bb::{n + 1:x}", f"guess-{n}-0123456789"), 401, "unauthorized")
+    # The eleventh address of that network has to wait, with the right key too.
+    blocked = _error(ask("2001:db8:aa:bb:ffff:ffff:ffff:ffff", KEY), 429, "rate_limited")
+    assert "10 per minute" in blocked["message"]
+    # The network beside it is another client.
+    assert ask("2001:db8:aa:bc::1", KEY).status_code == 200
+    # An IPv4 address that is written as IPv6 is that IPv4 client.
+    for n in range(10):
+        _error(ask("::ffff:198.51.100.9", f"guess-{n}-0123456789"), 401, "unauthorized")
+    _error(ask("198.51.100.9", KEY), 429, "rate_limited")
+    assert ask("198.51.100.10", KEY).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("address", "counted"),
+    [
+        ("203.0.113.9", "203.0.113.9"),
+        ("2001:db8:aa:bb::1", "2001:db8:aa:bb::/64"),
+        ("2001:db8:aa:bb:ffff:ffff:ffff:ffff", "2001:db8:aa:bb::/64"),
+        ("2001:DB8:AA:BB:0:0:0:7", "2001:db8:aa:bb::/64"),
+        ("2001:db8:aa:bc::1", "2001:db8:aa:bc::/64"),
+        ("::ffff:203.0.113.9", "203.0.113.9"),
+        ("fe80::1%eth0", "fe80::/64"),
+        ("unknown", "unknown"),  # no address at all: a socket of the system, or a test
+        ("testclient", "testclient"),
+    ],
+)
+def test_what_the_limits_count_an_address_as(address: str, counted: str) -> None:
+    assert counted_as(address) == counted
 
 
 def test_short_keys_are_refused_and_weak_ones_named(
