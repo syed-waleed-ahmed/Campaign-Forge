@@ -104,6 +104,10 @@ class BrevoClient:
         self._service = service.with_key(key)
         self._headers = {"api-key": self._service.key}
 
+    def hiding_addresses(self) -> BrevoClient:
+        """This client for answers that are stored: see :meth:`Service.hiding_addresses`."""
+        return BrevoClient(self._service.key, self._service.hiding_addresses())
+
     def senders(self) -> tuple[BrevoSender, ...]:
         """
         Raises:

@@ -119,6 +119,11 @@ class Service:
             raise ConfigurationError(f"{self.setting} has a character that no key has.")
         return replace(self, key=key)
 
+    def hiding_addresses(self) -> Service:
+        """The same service for an answer that is stored. Nobody knows who reads it later, so
+        its words have no IP address in them, whoever uses the server at this moment."""
+        return replace(self, shows_addresses=lambda: False)
+
     def request(
         self,
         method: str,

@@ -34,7 +34,7 @@ from ..domain.campaign import (
 from ..domain.listing import CampaignQuery, Position
 from ..domain.scope import Scope
 from ..exceptions import CapacityError, ConfigurationError, ConflictError, NotFoundError
-from .activity import forget_run, last_editor, log
+from .activity import forget_run, log
 from .audiences import check_audience
 from .database import Database, now
 from .facts import copy_facts
@@ -138,7 +138,7 @@ class CampaignStore:
             conn.execute(
                 "INSERT INTO campaigns (id, org_id, user_id, name, workflow, status, brief_json, "
                 "skip_steps_json, brand_id, audience_id, audience_revision, revision, created_at, "
-                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                "updated_at, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
                 (
                     campaign_id,
                     *_owner(scope),
@@ -152,6 +152,7 @@ class CampaignStore:
                     audience.revision if audience else None,
                     moment,
                     moment,
+                    scope.person,
                 ),
             )
             self._log(conn, scope, campaign_id, ActivityEntry(kind=ActivityKind.CREATED))
@@ -198,15 +199,15 @@ class CampaignStore:
             values["audience_revision"] = audience.revision if audience else None
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
-            _check_revision(conn, scope, row, revision)
+            _check_revision(row, revision)
             if isinstance(audience, AudienceUse):
                 check_audience(conn, scope, audience, known=_campaign(row).audience)
             if any(row[column] != value for column, value in values.items()):
                 conn.execute(
                     f"UPDATE campaigns SET {', '.join(f'{column} = ?' for column in values)}, "
-                    "revision = revision + 1, updated_at = ? "
+                    "revision = revision + 1, updated_at = ?, changed_by = ? "
                     "WHERE id = ? AND org_id = ? AND user_id = ?",
-                    (*values.values(), now(), campaign_id, *_owner(scope)),
+                    (*values.values(), now(), scope.person, campaign_id, *_owner(scope)),
                 )
                 before, row = _campaign(row), self._campaign_row(conn, scope, campaign_id)
                 changed = _changed_fields(before, _campaign(row))
@@ -295,6 +296,7 @@ class CampaignStore:
                 "revision": 1,
                 "created_at": moment,
                 "updated_at": moment,
+                "changed_by": scope.person,
                 "archived_at": None,
                 "starts_on": None,
                 "ends_on": None,
@@ -469,7 +471,7 @@ class CampaignStore:
         """
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
-            _check_revision(conn, scope, row, revision)
+            _check_revision(row, revision)
             last = self._latest_runs(conn, scope, [campaign_id]).get(campaign_id)
             if last is not None and not last.settled:
                 raise ConflictError("This campaign has a run that is not over yet.")
@@ -514,7 +516,8 @@ class CampaignStore:
         revision: int | None = None,
         entry: ActivityEntry | None = None,
     ) -> None:
-        """Change the status. A person's change gives the ``revision`` it was decided on.
+        """Change the status. A person's change gives the ``revision`` it was decided on, and
+        the campaign gets the next one. What the program does by itself gives none.
 
         Raises:
             ConflictError: if ``revision`` is not the current one.
@@ -523,11 +526,19 @@ class CampaignStore:
         with self._database.write() as conn:
             row = self._campaign_row(conn, scope, campaign_id)
             if revision is not None:
-                _check_revision(conn, scope, row, revision)
+                _check_revision(row, revision)
+            decided = revision is not None
             conn.execute(
-                "UPDATE campaigns SET status = ?, revision = revision + ?, updated_at = ? "
-                "WHERE id = ? AND org_id = ? AND user_id = ?",
-                (status.value, int(revision is not None), now(), campaign_id, *_owner(scope)),
+                "UPDATE campaigns SET status = ?, revision = revision + ?, updated_at = ?, "
+                "changed_by = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                (
+                    status.value,
+                    int(decided),
+                    now(),
+                    scope.person if decided else row["changed_by"],
+                    campaign_id,
+                    *_owner(scope),
+                ),
             )
             entry = entry.model_copy(update={"status": status.value})
             self._log(conn, scope, campaign_id, entry)
@@ -930,13 +941,11 @@ def _marks(values: Sequence[str]) -> str:
     return ", ".join("?" for _ in values)
 
 
-def _check_revision(
-    conn: sqlite3.Connection, scope: Scope, row: sqlite3.Row, revision: int
-) -> None:
+def _check_revision(row: sqlite3.Row, revision: int) -> None:
     if row["revision"] != revision:
-        editor = last_editor(conn, scope, row["id"])
+        by = f" by {row['changed_by']}" if row["changed_by"] else ""
         raise ConflictError(
-            f"The campaign was changed{f' by {editor}' if editor else ''} after you opened it "
+            f"The campaign was changed{by} after you opened it "
             f"(revision {row['revision']}, yours is {revision}). Your change was not saved."
         )
 

@@ -6,7 +6,7 @@ import contextlib
 import json
 import shutil
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -16,9 +16,17 @@ import pytest
 from campaign_forge.cli import main as cli_main
 from campaign_forge.config import Settings, get_settings
 from campaign_forge.domain import Role, Scope
-from campaign_forge.domain.activity import ActivityKind
-from campaign_forge.domain.campaign import BriefDraft
-from campaign_forge.domain.campaign_sources import SourceDraft
+from campaign_forge.domain.activity import ActivityEntry, ActivityKind
+from campaign_forge.domain.audience import AudienceText
+from campaign_forge.domain.brand import BrandProfile
+from campaign_forge.domain.campaign import AudienceUse, BriefDraft, CampaignStatus
+from campaign_forge.domain.campaign_sources import (
+    CampaignSource,
+    SourceDraft,
+    bundle_of,
+    digest_of,
+)
+from campaign_forge.domain.facts import FactDraft, FactKind
 from campaign_forge.exceptions import (
     CapacityError,
     ConfigurationError,
@@ -31,8 +39,9 @@ from campaign_forge.exceptions import (
 from campaign_forge.services import MemberService, Platform
 from campaign_forge.services import members as members_module
 from campaign_forge.services.backup import create_backup, restore_backup
-from campaign_forge.storage import Database, SourceStore
+from campaign_forge.storage import Database
 from campaign_forge.storage import members as store_module
+from campaign_forge.storage.activity import log
 from campaign_forge.storage.migrations import MIGRATIONS
 from tests.member_helpers import PASSWORD, join, quick
 
@@ -425,6 +434,208 @@ def test_the_person_is_in_no_run_and_in_no_comparison() -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Who was first
+# --------------------------------------------------------------------------- #
+def _team(platform: Platform) -> tuple[Scope, Scope, Scope]:
+    """Ada and Bea in the workspace of this computer, and Eve in another one."""
+    ada, _ = join(platform, "Ada")
+    bea, _ = join(platform, "Bea", Role.EDITOR)
+    eve, _ = join(platform, "Eve", scope=Scope(org_id="api", user_id="key-1"))
+    return ada.scope, bea.scope, eve.scope
+
+
+def _summer(platform: Platform, scope: Scope) -> str:
+    brief = BriefDraft()
+    return platform.campaigns.create(scope, name="Summer", workflow="ad-pack", brief=brief).id
+
+
+def _refused(change: Callable[[], object]) -> str:
+    """What somebody hears whose change comes second."""
+    with pytest.raises(ConflictError) as error:
+        change()
+    return str(error.value)
+
+
+def _unknown(change: Callable[[], object]) -> None:
+    """Another workspace has no such thing, and hears no name."""
+    with pytest.raises(NotFoundError) as error:
+        change()
+    assert "Bea" not in str(error.value)
+
+
+def _price(value: str) -> FactDraft:
+    return FactDraft(label="Price", kind=FactKind.PRICE, value=value)
+
+
+def _survey(text: str) -> SourceDraft:
+    return SourceDraft(title="Survey", text=text)
+
+
+def _commuters(by: str) -> AudienceText:
+    return AudienceText(name="Commuters", description=f"By {by}")
+
+
+def _voice(words: str) -> BrandProfile:
+    return BrandProfile(name="EcoSip", voice=words)
+
+
+def test_who_changes_a_campaign_second_hears_who_was_first(
+    platform: Platform, tmp_path: Path
+) -> None:
+    """The brief, the audience, the status and the sources give a campaign a new revision. What
+    the program does by itself gives none, so it is never the one that was first."""
+    ada, bea, eve = _team(platform)
+    campaigns = platform.campaigns
+    brief = BriefDraft(
+        product_name="EcoSip",
+        product_description="A steel bottle.",
+        target_audience="Commuters",
+        goal="Sell",
+        tone="plain",
+        channels=["Facebook"],
+    )
+    campaign = campaigns.create(ada, name="Summer", workflow="ad-pack", brief=brief).id
+
+    def late(revision: int, scope: Scope = ada) -> str:
+        mine = brief.model_copy(update={"goal": "Sell more"})
+        return _refused(lambda: campaigns.update(scope, campaign, revision=revision, brief=mine))
+
+    campaigns.update(bea, campaign, revision=1, brief=brief.model_copy(update={"tone": "warm"}))
+    campaigns.generate(bea, campaign, revision=2)  # the program notes that it is planned now
+    assert platform.runs.wait(30)
+    assert "was changed by Bea after you opened it (revision 2, yours is 1)." in late(1)
+    _unknown(lambda: campaigns.update(eve, campaign, revision=1, brief=brief))
+
+    campaigns.update(ada, campaign, revision=2, brief=brief)
+    platform.sources.add(bea, campaign, _survey("Cold water."))
+    assert "was changed by Bea after you opened it (revision 4, yours is 3)." in late(3)
+    (line,) = platform.sources.view(HERE, campaign).lines
+    platform.sources.remove(HERE, campaign, line.source.id, revision=1)
+    assert "was changed after you opened it (revision 5, yours is 4)." in late(4)
+
+    campaigns.update(ada, campaign, revision=5, brief=brief.model_copy(update={"tone": "dry"}))
+    saved = platform.audiences.create(bea, _commuters("train")).audience
+    # The same text for the audience that is saved now: the history has no entry for it.
+    use = AudienceUse(id=saved.id, revision=saved.revision)
+    campaigns.update(bea, campaign, revision=6, audience=use)
+    assert "was changed by Bea after you opened it (revision 7, yours is 6)." in late(6)
+
+    check = platform.launch.view(ada, campaign).check
+    assert check is not None
+    platform.launch.change(
+        ada, campaign, CampaignStatus.ACTIVE, revision=7, seen=check.digest(), reason="It is time."
+    )
+    assert "was changed by Ada after you opened it (revision 8, yours is 7)." in late(7, bea)
+    # A copy is the work of who made it.
+    copy = platform.manager.duplicate(bea, campaign).id
+    with contextlib.closing(sqlite3.connect(tmp_path / "memory.db")) as conn:
+        rows = conn.execute("SELECT id, revision, changed_by FROM campaigns ORDER BY rowid")
+        assert rows.fetchall() == [(campaign, 8, "Ada"), (copy, 1, "Bea")]
+
+
+def test_who_changes_a_fact_second_hears_who_was_first(platform: Platform) -> None:
+    ada, bea, eve = _team(platform)
+    facts, campaign = platform.facts, _summer(platform, ada)
+    fact = facts.add(ada, campaign, _price("29 EUR")).id
+    facts.update(bea, campaign, fact, _price("31 EUR"), revision=1)
+
+    def late(scope: Scope) -> list[Callable[[], object]]:
+        """Three ways to go on from the fact as it was at first."""
+        return [
+            lambda: facts.update(scope, campaign, fact, _price("27 EUR"), revision=1),
+            lambda: facts.remove(scope, campaign, fact, revision=1),
+            lambda: facts.replace_in_brief(scope, campaign, fact, revision=1, campaign_revision=1),
+        ]
+
+    for change in late(ada):
+        said = _refused(change)
+        assert "'Price' was changed by Bea after you opened it." in said
+    for change in late(eve):
+        _unknown(change)
+    # The copy of a campaign has facts of its own, and they are the work of who made it.
+    (copied,) = facts.view(ada, platform.manager.duplicate(ada, campaign).id).lines
+    assert (copied.fact.revision, copied.fact.changed_by) == (1, "Ada")
+    # Who has the computer has no name, and Bea is not the last one any more.
+    facts.update(HERE, campaign, fact, _price("33 EUR"), revision=2)
+    for change in late(ada):
+        said = _refused(change)
+        assert "'Price' was changed after you opened it." in said
+
+
+def test_who_changes_a_source_second_hears_who_was_first(platform: Platform) -> None:
+    ada, bea, eve = _team(platform)
+    sources, campaign = platform.sources, _summer(platform, ada)
+    sources.add(ada, campaign, _survey("Cold water."))
+    (line,) = sources.view(ada, campaign).lines
+    source = line.source.id
+    sources.update(bea, campaign, source, _survey("Cold water all day."), revision=1)
+
+    def late(scope: Scope) -> list[Callable[[], object]]:
+        return [
+            lambda: sources.update(scope, campaign, source, _survey("Warm water."), revision=1),
+            lambda: sources.remove(scope, campaign, source, revision=1),
+        ]
+
+    for change in late(ada):
+        assert "'Survey' was changed by Bea after you opened it." in _refused(change)
+    for change in late(eve):
+        _unknown(change)
+    # A run reads the same, whoever changed it.
+    (named,) = (line.source for line in sources.view(ada, campaign).lines)
+    nameless = named.model_copy(update={"changed_by": None})
+    assert named.changed_by == "Bea"
+    assert digest_of([named]) == digest_of([nameless])
+    assert bundle_of([named]) == bundle_of([nameless])
+    # The copy of a campaign has sources of its own, and they are the work of who made it.
+    (copied,) = sources.view(ada, platform.manager.duplicate(ada, campaign).id).lines
+    assert (copied.source.revision, copied.source.changed_by) == (1, "Ada")
+
+    sources.update(HERE, campaign, source, _survey("Water."), revision=2)
+    for change in late(ada):
+        assert "'Survey' was changed after you opened it." in _refused(change)
+
+
+def test_who_changes_an_audience_second_hears_who_was_first(platform: Platform) -> None:
+    ada, bea, eve = _team(platform)
+    audiences = platform.audiences
+    audience = audiences.create(ada, _commuters("train")).audience.id
+    audiences.change(bea, audience, _commuters("bus"), revision=1)
+
+    def late(scope: Scope) -> object:
+        return audiences.change(scope, audience, _commuters("bike"), revision=1)
+
+    said = _refused(lambda: late(ada))
+    assert "was changed by Bea after you opened it (revision 2, yours is 1)." in said
+    _unknown(lambda: late(eve))
+    audiences.change(HERE, audience, _commuters("ferry"), revision=2)
+    said = _refused(lambda: late(ada))
+    assert "was changed after you opened it (revision 3, yours is 1)." in said
+
+
+def test_who_changes_a_brand_second_hears_who_was_first(platform: Platform) -> None:
+    ada, bea, eve = _team(platform)
+    brands = platform.brands
+    brand = brands.create(ada, _voice("plain")).brand
+    opened = brand.profile.fingerprint()
+    newer = brands.change(bea, brand.id, _voice("plain and warm"), base=opened).brand
+
+    def late(scope: Scope) -> object:
+        return brands.change(scope, brand.id, _voice("dry"), base=opened)
+
+    not_saved = "after you opened it. Your change was not saved."
+    assert _refused(lambda: late(ada)) == f"The brand was changed by Bea {not_saved}"
+    _unknown(lambda: late(eve))
+    brands.change(HERE, brand.id, _voice("warm"), base=newer.profile.fingerprint())
+    assert _refused(lambda: late(ada)) == f"The brand was changed {not_saved}"
+    # One banned word more is a change too, and so is a new brand in the place of a deleted one.
+    brands.ban_term(bea, brand.id, "cheap")
+    assert _refused(lambda: late(ada)) == f"The brand was changed by Bea {not_saved}"
+    brands.delete(HERE, brand.id)
+    assert brands.create(ada, _voice("another one")).brand.id == brand.id
+    assert _refused(lambda: late(bea)) == f"The brand was changed by Ada {not_saved}"
+
+
+# --------------------------------------------------------------------------- #
 # A database from before
 # --------------------------------------------------------------------------- #
 def _people_see(platform: Platform, scope: Scope, name: str, *, services: bool) -> None:
@@ -486,17 +697,45 @@ def test_a_file_of_an_older_version_shows_everything_before_and_after_the_first_
     assert list(tmp_path.glob(f"*.v{number}-*.bak")) and path.exists()
 
 
+def _interview_of_2_5_0(database: Database) -> str:
+    """Give the campaign of the user of the computer a source, as the released version 2.5.0
+    stored one, and return the id of the campaign.
+
+    In plain SQL: the store of today knows a column that this database does not have.
+    """
+    moment = "2026-12-30T10:00:00.000000+00:00"
+    with database.write() as conn:
+        (campaign,) = conn.execute(
+            "SELECT id FROM campaigns WHERE user_id = ?", (HERE.user_id,)
+        ).fetchone()
+        source = CampaignSource(
+            id="src-0123456789ab",
+            campaign_id=campaign,
+            title="Interview",
+            text="The old one leaks.",
+            created_at=moment,
+            updated_at=moment,
+        )
+        conn.execute(
+            "INSERT INTO campaign_sources (id, org_id, user_id, campaign_id, title, content, url, "
+            "dated, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '', NULL, 1, ?, ?)",
+            (source.id, "local", "local", campaign, source.title, source.text, moment, moment),
+        )
+        conn.execute(
+            "UPDATE campaigns SET sources_digest = ?, revision = revision + 1 WHERE id = ?",
+            (digest_of([source]), campaign),
+        )
+        entry = ActivityEntry(kind=ActivityKind.SOURCE_ADDED, note=source.title)
+        log(conn, database, HERE, campaign, entry)
+    return str(campaign)
+
+
 def test_a_file_that_has_the_sources_of_a_campaign_gets_the_members(tmp_path: Path) -> None:
     """They came one migration before the members."""
     path = Path(shutil.copy(FILE_2_4_0, tmp_path / "memory.db"))
     earlier = tuple(migration for migration in MIGRATIONS if migration.number < 12)
-    interview = SourceDraft(title="Interview", text="The old one leaks.")
     with contextlib.closing(Database(path, migrations=earlier)) as database:
-        with database.read() as conn:
-            (campaign,) = conn.execute(
-                "SELECT id FROM campaigns WHERE user_id = ?", (HERE.user_id,)
-            ).fetchone()
-        SourceStore(database).add(HERE, campaign, interview)
+        campaign = _interview_of_2_5_0(database)
     platform = quick(Platform(_settings(tmp_path)))
     try:
         before = platform.sources.view(HERE, campaign)
@@ -513,6 +752,46 @@ def test_a_file_that_has_the_sources_of_a_campaign_gets_the_members(tmp_path: Pa
     finally:
         platform.close()
     assert list(tmp_path.glob("*.v11-*.bak"))
+
+
+def test_what_was_stored_before_names_nobody_until_a_member_changes_it(tmp_path: Path) -> None:
+    """A campaign, a fact, an audience and a brand of 2.4.0 and a source of 2.5.0, in a file as
+    3.0.0 leaves it: it has the members, and migration 12 is its last one."""
+    path = Path(shutil.copy(FILE_2_4_0, tmp_path / "memory.db"))
+    earlier = tuple(migration for migration in MIGRATIONS if migration.number < 13)
+    with contextlib.closing(Database(path, migrations=earlier)) as database:
+        campaign = _interview_of_2_5_0(database)
+    platform = quick(Platform(_settings(tmp_path)))
+    try:
+        ada, bea = (join(platform, *who)[0].scope for who in (("Ada",), ("Bea", Role.EDITOR)))
+        (fact,) = (line.fact.id for line in platform.facts.view(HERE, campaign).lines)
+        (source,) = (line.source.id for line in platform.sources.view(HERE, campaign).lines)
+        (audience,) = (entry.audience.id for entry in platform.audiences.all(HERE))
+        (brand,) = (entry.brand for entry in platform.brands.all(HERE))
+        opened = brand.profile.fingerprint()
+
+        def late(revision: int, base: str) -> list[Callable[[], object]]:
+            """What Ada sends, who has read something else than is there."""
+            draft, survey, people = _price("27 EUR"), _survey("Warm water."), _commuters("bike")
+            return [
+                lambda: platform.campaigns.update(ada, campaign, revision=99, brief=BriefDraft()),
+                lambda: platform.facts.update(ada, campaign, fact, draft, revision=revision),
+                lambda: platform.sources.update(ada, campaign, source, survey, revision=revision),
+                lambda: platform.audiences.change(ada, audience, people, revision=revision),
+                lambda: platform.brands.change(ada, brand.id, _voice("dry"), base=base),
+            ]
+
+        for change in late(2, "another one"):
+            assert " was changed after you opened it" in _refused(change)
+        platform.facts.update(bea, campaign, fact, _price("31 EUR"), revision=1)
+        platform.sources.update(bea, campaign, source, _survey("Cold water."), revision=1)
+        platform.audiences.change(bea, audience, _commuters("bus"), revision=1)
+        platform.brands.change(bea, brand.id, _voice("plain and warm"), base=opened)
+        for change in late(1, opened):
+            assert " was changed by Bea after you opened it" in _refused(change)
+    finally:
+        platform.close()
+    assert list(tmp_path.glob("*.v12-*.bak")) and path.exists()
 
 
 # --------------------------------------------------------------------------- #

@@ -1,5 +1,5 @@
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
-import { ApiError, type Campaign, isGone } from "../../api/client";
+import { ApiError, type Campaign, conflictWords, isGone } from "../../api/client";
 import { SOURCE_LIMITS } from "../../api/limits";
 import { type Source, type SourceValues, sourcesApi, useChangeSources } from "../../api/sources";
 import { bytesOf, lengthOf, overLimit } from "../../lib/limits";
@@ -164,7 +164,7 @@ export function SourceForm({
             </>
           }
         >
-          What you see here is on this page only.
+          {conflictWords(save.error)} What you see here is on this page only.
         </Notice>
       )}
       {save.error && !outrun && !badAddress && !isGone(save.error) && (

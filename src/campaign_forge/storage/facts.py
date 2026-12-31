@@ -56,8 +56,8 @@ class FactStore:
                 raise CapacityError(f"This campaign already has {count} facts, which is the limit.")
             conn.execute(
                 "INSERT INTO facts (id, org_id, user_id, campaign_id, label, kind, value, source, "
-                "former_json, revision, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                "former_json, revision, created_at, updated_at, changed_by) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
                 (
                     fact_id,
                     *owner(scope),
@@ -69,6 +69,7 @@ class FactStore:
                     json.dumps(former),
                     moment,
                     moment,
+                    scope.person,
                 ),
             )
             self._log(
@@ -103,7 +104,7 @@ class FactStore:
                 former = (old.value, *(v for v in former if v not in (old.value, draft.value)))
             conn.execute(
                 "UPDATE facts SET label = ?, kind = ?, value = ?, source = ?, former_json = ?, "
-                "revision = revision + 1, updated_at = ? "
+                "revision = revision + 1, updated_at = ?, changed_by = ? "
                 "WHERE id = ? AND org_id = ? AND user_id = ?",
                 (
                     draft.label,
@@ -112,6 +113,7 @@ class FactStore:
                     draft.source,
                     json.dumps(former[:MAX_FORMER_VALUES]),
                     now(),
+                    scope.person,
                     fact_id,
                     *owner(scope),
                 ),
@@ -185,8 +187,9 @@ class FactStore:
 
 def _check_revision(fact: Fact, revision: int) -> None:
     if fact.revision != revision:
+        by = f" by {fact.changed_by}" if fact.changed_by else ""
         raise ConflictError(
-            f"The fact {fact.label!r} was changed after you opened it. It is now {fact.value!r}. "
+            f"The fact {fact.label!r} was changed{by} after you opened it. "
             "Your change was not saved."
         )
 
@@ -203,6 +206,7 @@ def _fact(row: sqlite3.Row) -> Fact:
         revision=row["revision"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        changed_by=row["changed_by"],
     )
 
 
@@ -220,6 +224,7 @@ def copy_facts(conn: sqlite3.Connection, scope: Scope, campaign_id: str, copy_id
             "revision": 1,
             "created_at": moment,
             "updated_at": moment,
+            "changed_by": scope.person,
         }
         values = {**dict(row), **fresh}
         conn.execute(

@@ -51,7 +51,7 @@ class AudienceStore:
             moment = now()
             conn.execute(
                 "INSERT INTO audiences (id, org_id, user_id, name, profile_json, revision, "
-                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
+                "created_at, updated_at, changed_by) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)",
                 (
                     audience_id,
                     *_owner(scope),
@@ -59,6 +59,7 @@ class AudienceStore:
                     json.dumps(content),
                     moment,
                     moment,
+                    scope.person,
                 ),
             )
             return _audience(_row(conn, scope, audience_id))
@@ -76,16 +77,24 @@ class AudienceStore:
         with self._database.write() as conn:
             row = _row(conn, scope, audience_id)
             if row["revision"] != revision:
+                by = f" by {row['changed_by']}" if row["changed_by"] else ""
                 raise ConflictError(
-                    f"The audience was changed after you opened it (revision {row['revision']}, "
-                    f"yours is {revision}). Your change was not saved."
+                    f"The audience was changed{by} after you opened it (revision "
+                    f"{row['revision']}, yours is {revision}). Your change was not saved."
                 )
             _check_name(conn, scope, content["name"], but=audience_id)
             if json.loads(row["profile_json"]) != content:
                 conn.execute(
                     "UPDATE audiences SET name = ?, profile_json = ?, revision = revision + 1, "
-                    "updated_at = ? WHERE id = ? AND org_id = ? AND user_id = ?",
-                    (content["name"], json.dumps(content), now(), audience_id, *_owner(scope)),
+                    "updated_at = ?, changed_by = ? WHERE id = ? AND org_id = ? AND user_id = ?",
+                    (
+                        content["name"],
+                        json.dumps(content),
+                        now(),
+                        scope.person,
+                        audience_id,
+                        *_owner(scope),
+                    ),
                 )
             return _audience(_row(conn, scope, audience_id))
 

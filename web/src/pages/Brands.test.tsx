@@ -24,10 +24,10 @@ const BRAND: Brand = {
   campaigns: 2,
   updated_at: "2026-07-01T10:00:00Z",
 };
-const CONFLICT: [number, unknown] = [
-  409,
-  { error: { type: "conflict", message: "Your change was not saved." } },
-];
+const refusal = (message: string) => ({ error: { type: "conflict", message } });
+const CONFLICT: [number, unknown] = [409, refusal("Your change was not saved.")];
+const BY_ADA =
+  "The brand was changed by Ada Kern after you opened it. Your change was not saved.";
 
 it("uses the limits that the server enforces", () => {
   interface Schema {
@@ -124,8 +124,11 @@ it("does not overwrite a brand that was changed in another window", async () => 
   await user.type(await screen.findByLabelText("Voice"), " Mine.");
   const theirs = { ...BRAND, version: "v2", profile: { ...BRAND.profile, voice: "Theirs." } };
   server.answers["GET /brands/ecosip"] = [200, theirs];
+  // In a team, the server says who it was.
+  server.answers["PUT /brands/ecosip"] = [409, refusal(BY_ADA)];
   await user.click(screen.getByRole("button", { name: "Save the brand" }));
   expect(await screen.findByText("This brand was changed after you opened it")).toBeTruthy();
+  expect(screen.getByText(`${BY_ADA} Your changes are on this page only.`)).toBeTruthy();
   expect(screen.getByLabelText<HTMLTextAreaElement>("Voice").value).toBe("Plain and warm. Mine.");
   server.answers["PUT /brands/ecosip"] = [200, { ...theirs, version: "v3" }];
   await user.click(screen.getByRole("button", { name: "Save what is on this page" }));

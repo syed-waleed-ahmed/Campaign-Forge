@@ -97,7 +97,8 @@ class MemoryStore(Protocol):
         """Replace the brand with this key, also under a new name.
 
         ``ConflictError`` if ``base`` is not the fingerprint of what is stored, or another
-        brand has the new name.
+        brand has the new name. For the first, it names the member who changed the brand, if
+        it was one: the ``person`` of the scope that made the last change.
         """
         ...
 

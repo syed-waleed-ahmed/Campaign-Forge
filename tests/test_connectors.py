@@ -750,23 +750,25 @@ def test_what_waited_for_a_day_is_not_sent(world: World, fake: FakeServices) -> 
     assert "more than a day" in world.sent().error and fake.posts == []
 
 
-def test_an_answer_that_cannot_be_read_out_is_in_doubt_and_not_repeated(
-    world: World, fake: FakeServices
-) -> None:
-    """For the words of a service, the database says who else uses the server. It can be locked
-    just then, and the request has left."""
+def test_the_sender_does_not_ask_who_else_uses_the_server(world: World, fake: FakeServices) -> None:
+    """For the words of a service in an answer to a person, the database says who else uses the
+    server. It can be locked just then. The sender stores the words without an address in any
+    case, so a request that has left does not end in doubt because of that."""
 
     def locked() -> bool:
         raise StorageError("The database is locked.")
 
     world.service = world.restarted(Clients(fake.buffer(shows_addresses=locked)))
     world.post()
-    fake.trouble.append(Trouble(429, {"message": "Too many requests."}))
-    with pytest.raises(StorageError):
-        world.service.send_next()
-    world.now += timedelta(minutes=3)  # the turn of this attempt is over
-    assert not world.service.send_next()
-    assert (world.last().status, fake.posts) == (UNKNOWN, [])
+    fake.trouble.append(Trouble(429, {"message": "Too many requests from 192.0.2.17."}))
+    waiting = world.sent()
+    assert (waiting.status, fake.posts) == (WAITING, [])
+    assert waiting.error.endswith("Buffer says: Too many requests from [address].")
+    world.now += timedelta(minutes=3)
+    fake.asked_trouble.append(Trouble(429, {"message": "Too many requests."}))
+    with pytest.raises(StorageError):  # who asks in person is told
+        world.choices()
+    assert world.sent().status is DELIVERED and len(fake.posts) == 1
 
 
 def test_the_log_has_no_key_and_no_words_of_a_service(
@@ -787,7 +789,7 @@ def test_the_log_has_no_key_and_no_words_of_a_service(
         world.mail()
     world.mail()
     fake.trouble.append(Trouble(401, NEW_ADDRESS))
-    assert "192.0.2.17" in world.sent().error
+    assert "unrecognised IP address [address]. If you" in world.sent().error
     assert "Brevo does not know the address" in caplog.text and "192.0.2.17" not in caplog.text
 
 
@@ -863,6 +865,36 @@ def test_only_who_has_a_server_alone_sees_its_address() -> None:
             assert client is not None
             said = client._service.says({"message": "192.0.2.17 is new here."})
             assert ("192.0.2.17" in said) is alone[0]
+
+
+def test_what_is_stored_of_the_words_of_a_service_never_has_an_address(
+    world: World, fake: FakeServices
+) -> None:
+    """An answer is for who asks now. The list of deliveries and the history are read later, when
+    somebody else may use the server too."""
+    alone = {"shows_addresses": lambda: True}
+    world.service = world.restarted(Clients(fake.buffer(**alone), fake.brevo(**alone)))
+    refusal = Trouble(403, {"message": "192.0.2.17 and 2001:db8::17 are new here."})
+    fake.asked_trouble.append(refusal)
+    with pytest.raises(ServiceError, match=r"says: 192\.0\.2\.17 and 2001:db8::17 are new here"):
+        world.choices()
+
+    def stored() -> list[str]:
+        """What one attempt leaves of them in the list of deliveries and in the history."""
+        error = world.sent().error
+        entries, _ = world.platform.reviews.activity(ME, world.campaign, limit=1)
+        return [text.split(" says: ")[1] for text in (error, str(entries[0].note))]
+
+    for send in (world.post, world.mail):  # the request that makes something is refused
+        send()
+        fake.trouble.append(refusal)
+        assert stored() == ["[address] and [address] are new here."] * 2
+        world.now += timedelta(minutes=1)
+    world.post()
+    world.now += timedelta(minutes=3)  # the sender has to ask for the channels again
+    fake.asked_trouble.append(refusal)
+    assert stored() == ["[address] and [address] are new here."] * 2
+    assert world.last().status is FAILED and fake.posts == fake.emails == []
 
 
 def test_a_key_that_cannot_be_one_turns_it_off(world: World, caplog: Any) -> None:

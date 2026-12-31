@@ -258,8 +258,10 @@ def test_the_client_for_brevo_reads_and_makes_drafts_and_nothing_else(fake: Fake
     client.senders()
     client.campaign(11)
     assert fake.asked == ["POST /emailCampaigns", "GET /senders", "GET /emailCampaigns/11"]
+    assert type(client.hiding_addresses()) is BrevoClient and len(fake.asked) == 3  # no request
     able = {name for name in vars(BrevoClient) if not name.startswith("_")}
-    assert able == {"create_draft", "senders", "campaign"}  # a new one belongs into this test
+    # A new one belongs into this test.
+    assert able == {"create_draft", "senders", "campaign", "hiding_addresses"}
 
 
 def _asked_email(fake: FakeServices) -> dict[str, Any]:
@@ -454,6 +456,20 @@ def test_an_address_that_brevo_does_not_know_is_not_the_fault_of_the_key(
     assert "unrecognised IP address [address]. If you" in raised.value.said
     with pytest.raises(RefusedError, match="does not allow this"):  # only what was seen
         fake.brevo().senders()
+
+
+def test_a_client_for_what_is_stored_shows_no_address_whoever_asks(fake: FakeServices) -> None:
+    """What is stored is read later, and nobody knows by whom."""
+    alone = {"shows_addresses": lambda: True}
+    asking = ((fake.buffer(**alone), "channels"), (fake.brevo(**alone), "senders"))
+    for client, question in asking:
+        for asked, shown in ((client, "192.0.2.17"), (client.hiding_addresses(), "[address]")):
+            fake.asked_trouble.append(Trouble(403, {"message": "192.0.2.17 is new here."}))
+            with pytest.raises(RefusedError) as raised:
+                getattr(asked, question)()
+            assert raised.value.said.endswith(f"says: {shown} is new here.")
+        # It is the same account at the same place.
+        assert getattr(client.hiding_addresses(), question)() == getattr(client, question)()
 
 
 @pytest.mark.parametrize(

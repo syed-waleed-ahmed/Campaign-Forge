@@ -328,6 +328,7 @@ Threads of the server send what is due: one to the [webhook](WEBHOOK.md) (`servi
 - A list of runs reads a small summary of each, which the stores keep beside the records. A record that cannot be read is left out, counted and named; it never hides the others.
 - The memory database reports a locked, full or damaged file as `MemoryStoreError`. A finished run stays finished when its history cannot be written.
 - The campaign tables come with numbered migrations. They run in one transaction, after a copy of the file was written next to it (ADR-042).
+- The brands are a table of the memory store, and the summaries of runs are a column of the SQLite run store. Each of the two stores adds a column that came later to an older file by itself, when it opens the file.
 - A Postgres store is deferred until it can be tested against a real database (ADR-031).
 
 ## Interfaces
