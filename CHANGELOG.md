@@ -21,6 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v11-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
 - A post or an email that is in Buffer or Brevo already is still not sent a second time by accident. In a team, the message now names the member who sent it.
 
+### Fixed
+
+- What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
+
 ## [2.5.0] - 2026-12-30
 
 ### Added

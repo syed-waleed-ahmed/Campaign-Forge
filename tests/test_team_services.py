@@ -22,6 +22,8 @@ from campaign_forge.domain import Role, Scope
 from campaign_forge.exceptions import CapacityError, ToolError, TooManyQuestionsError
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services.brand_draft import MAX_READING
+from campaign_forge.services.connectors import Clients
+from campaign_forge.services.members import Tenants
 from campaign_forge.services.results_sources import Questions, Quota
 from campaign_forge.tools.google_analytics import GoogleAnalytics
 from tests import campaign_data
@@ -363,6 +365,57 @@ def test_one_rule_says_who_has_a_server_alone(
         "brevo": alone,
     }
     platform.close()
+
+
+@pytest.fixture
+def lone_server(tmp_path: Path, fake: FakeServices) -> Iterator[Platform]:
+    """A server without a key. Its services ask the rule above who has it alone, as they do with
+    real keys."""
+    here: list[Platform] = []
+
+    def alone() -> bool:
+        (platform,) = here
+        return Tenants(platform.settings.api_key_values, platform.members).alone()
+
+    clients = Clients(fake.buffer(shows_addresses=alone), fake.brevo(shows_addresses=alone))
+    here.append(quick(Platform(_settings(tmp_path, api_keys=""), clients=clients)))
+    yield here[0]
+    here[0].close()
+
+
+@pytest.mark.parametrize(("service", "other"), [("buffer", "brevo"), ("brevo", "buffer")])
+def test_what_is_stored_of_the_words_of_a_service_has_no_address_for_later(
+    lone_server: Platform, fake: FakeServices, service: str, other: str
+) -> None:
+    """A team that has the server alone reads its address in an answer of a service. What the
+    sender in the background hears is stored and read later, when another team may be here."""
+    platform = lone_server
+    client = TestClient(create_app(platform.settings, platform=platform, links=LoginLinks()))
+    texts, ada = Texts(platform, client), as_member(join(platform, "Ada")[1])
+    refusal = Trouble(403, {"message": "192.0.2.17 is new here."})
+
+    def asked(headers: dict[str, str]) -> str:
+        """The words for somebody who asks now. An answer that failed is not kept."""
+        fake.asked_trouble.append(refusal)
+        answer = client.get(texts.address(other), params={"version": 1}, headers=headers)
+        message: str = _error(answer, 502, "service_error")["message"]
+        return message
+
+    assert asked(ada).endswith("says: 192.0.2.17 is new here.")
+    assert texts.send(service, ada).status_code == 202
+    fake.trouble.append(refusal)
+    assert platform.connectors.send_next()
+
+    join(platform, "Eve", scope=scope_for(BETA))  # another team begins on this server
+    bea = as_member(join(platform, "Bea", Role.VIEWER)[1])
+    assert asked(bea).endswith("says: [address] is new here.")
+    (failed,) = client.get("/api/v2/deliveries", headers=bea).json()["items"]
+    assert failed["status"] == "failed"
+    assert failed["error"].endswith("says: [address] is new here.")
+    offer = client.get(texts.address(service), params={"version": 1}, headers=bea).json()
+    stand = client.get(f"{texts.url}/deliveries", headers=bea).json()
+    read = json.dumps([failed, offer, stand, texts.entries(bea)])
+    assert "192.0.2.17" not in read and read.count("says: [address] is new here.") == 4
 
 
 def test_what_was_asked_before_the_others_came_counts_too() -> None:
