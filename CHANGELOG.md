@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The first start with an existing database adds a column to five tables, for the name of the member who changed a campaign, a fact, a source, an audience or a brand last. Before that, it writes a copy next to the file, such as `campaign_forge.db.v12-20270105T101500.bak`. An older version cannot open the file afterwards, only the copy.
+- A post or an email that is in Buffer or Brevo already is still not sent a second time by accident. In a team, the message now names the member who sent it.
+- A change to a fact, a source, an audience or a brand is still refused if somebody else changed it first. In a team, the message now names that member.
+
+### Fixed
+
+- A change to a campaign that is refused because somebody else was first could name the wrong member, or nobody: after a change to a source or to the saved audience alone, and when the first run of a draft was started after the change. The message now names the member who changed the campaign last.
+- What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
+
 ### Added
 
 - A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
@@ -19,13 +30,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - If you work alone, nothing changes: `campaign-forge serve` signs in with its link, and an API key does what it did.
 - `campaign-forge memory forget` deletes the members of a team with everything else on this computer, and says how many (`members` with `--json`).
 - The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v11-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
-- A post or an email that is in Buffer or Brevo already is still not sent a second time by accident. In a team, the message now names the member who sent it.
-- A change to a fact, a source, an audience or a brand is still refused if somebody else changed it first. In a team, the message now names that member.
-
-### Fixed
-
-- A change to a campaign that is refused because somebody else was first could name the wrong member, or nobody: after a change to a source or to the saved audience alone, and when the first run of a draft was started after the change. The message now names the member who changed the campaign last.
-- What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
 
 ## [2.5.0] - 2026-12-30
 
