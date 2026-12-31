@@ -62,7 +62,7 @@ def test_a_renamed_brand_keeps_its_key(memory: SqliteMemoryStore) -> None:
     renamed = BRAND.model_copy(update={"name": "Nordlys"})
     changed = memory.change_brand(ME, first.id, renamed, base=BRAND.fingerprint())
     assert (changed.id, changed.profile.name) == ("ecosip", "Nordlys")
-    # The command line and the Streamlit app find it by its new name.
+    # The command line finds it by its new name.
     assert memory.get_brand(ME, "nordlys") == renamed
     # A new brand with the old name gets a key of its own.
     again = memory.create_brand(ME, BRAND)

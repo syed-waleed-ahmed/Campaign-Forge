@@ -3,7 +3,7 @@
   "info": {
     "title": "Campaign Forge API",
     "description": "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. Runs execute in the background: start one, then poll it. `/api/v1` starts and controls single runs. `/api/v2` keeps campaigns with the versions of their content, and also accepts the session cookie of the web app.",
-    "version": "2.5.0"
+    "version": "3.0.0"
   },
   "paths": {
     "/health": {
@@ -12492,7 +12492,7 @@
           "brands"
         ],
         "summary": "List Brands",
-        "description": "Your brand profiles, by name. The command line and the Streamlit app use the same.",
+        "description": "Your brand profiles, by name. The command line uses the same.",
         "operationId": "list_brands_api_v2_brands_get",
         "responses": {
           "200": {
@@ -27773,7 +27773,7 @@
               "interrupted"
             ],
             "title": "Status",
-            "description": "`interrupted`: no server executes it. The command line or the Streamlit app may, for a run without a campaign."
+            "description": "`interrupted`: no server executes it. The command line may, for a run without a campaign."
           },
           "reason": {
             "anyOf": [

@@ -76,7 +76,7 @@ function Overview({ run }: { run: RunDetail }) {
     mutationFn: (action: "pause" | "resume" | "cancel") => runs.change(run.id, action),
     onSuccess: store,
   });
-  // No campaign started it, so the command line or the Streamlit app may be at work on it.
+  // No campaign started it, so the command line may be at work on it.
   const unsure = run.status === "interrupted" && !run.campaign;
   const confirmed = (action: "resume" | "cancel") => {
     setAsking(null);
@@ -139,8 +139,8 @@ function Overview({ run }: { run: RunDetail }) {
           onCancel={() => setAsking(null)}
           onConfirm={() => confirmed("resume")}
         >
-          No server executes it, but the command line or the Streamlit app may. If two programs
-          work on one run, they repeat its steps and overwrite each other.
+          No server executes it, but the command line may. If two programs work on one run, they
+          repeat its steps and overwrite each other.
         </Confirm>
       )}
     </section>

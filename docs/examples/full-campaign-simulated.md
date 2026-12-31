@@ -1,4 +1,4 @@
-> **SIMULATED output.** The same brief through the same `full-campaign` workflow, answered by the deterministic offline responder that powers the public demo's default mode. It shows the structure every run produces; the text is illustrative, and the numbers are fixtures, not results.
+> **SIMULATED output.** The same brief through the same `full-campaign` workflow, answered by the deterministic offline responder (`CF_PROVIDER=fake`). It shows the structure every run produces; the text is illustrative, and the numbers are fixtures, not results.
 
 > SIMULATED: this run used the offline demo responder, not a real model. The content is illustrative only.
 

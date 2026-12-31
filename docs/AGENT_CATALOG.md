@@ -151,8 +151,6 @@ An arrow is the order, `||` means that the steps do not depend on each other, an
 | `ecommerce-campaign` | `audience_research` -> `positioning` -> `copywriter`* -> `product_description`*, `ad_copy`, `social_media`, `email_marketing` -> `safety_reviewer` |
 | `b2b-campaign` | (`audience_research` \|\| `market_research`) -> `positioning` -> `marketing_strategist`, `copywriter`* -> `landing_page`*, `email_marketing`, `funnel_strategist` -> `safety_reviewer` |
 
-The studios of the Streamlit app (Research, Strategy, Content, SEO, Creative, Social, Analytics) are entry points that pre-select these templates (ADR-018).
-
 ## Agent names of the project brief
 
 The brief this project started from named more agents than the library has. Names that would return the same artifact became one agent (ADR-012). Names not listed here map directly, for example `AdCopyAgent` to `ad_copy`.

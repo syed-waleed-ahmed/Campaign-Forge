@@ -60,7 +60,7 @@ def add_routes(
 
     @router.get("/brands", response_model=list[BrandInfo], tags=["brands"])
     def list_brands(scope: Scope = Depends(caller)) -> list[BrandInfo]:
-        """Your brand profiles, by name. The command line and the Streamlit app use the same."""
+        """Your brand profiles, by name. The command line uses the same."""
         return [brand_info(entry) for entry in brands.all(scope)]
 
     @router.post(

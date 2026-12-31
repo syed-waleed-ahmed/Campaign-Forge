@@ -12,7 +12,7 @@ OFFLINE_COMPETITOR = "RivalCo"
 OFFLINE_SEARCH_SPEC = ToolSpec(
     id="offline_search",
     name="Offline search (simulated)",
-    description="Deterministic simulated search results for tests, evals and demo mode.",
+    description="Deterministic simulated search results for tests, evals and the offline demo.",
     network=False,
 )
 

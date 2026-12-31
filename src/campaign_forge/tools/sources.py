@@ -1,8 +1,8 @@
 """Loading user-supplied sources (files and URLs) and turning them into evidence.
 
-The command line and the dashboard read files with the same function,
-:func:`source_document`. A document longer than the limit is shortened, and its
-``cut`` field says how much was used, so nobody takes a part for the whole.
+The command line reads files with :func:`source_document`. A document longer
+than the limit is shortened, and its ``cut`` field says how much was used, so
+nobody takes a part for the whole.
 """
 
 from __future__ import annotations

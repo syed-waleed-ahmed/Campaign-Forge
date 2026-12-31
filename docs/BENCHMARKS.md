@@ -32,17 +32,18 @@ Before a series:
 Every run used a free tier, with no billing attached.
 
 - **Groq**, for the runs of November 2026 under [Results](#results). `qwen/qwen3.8-27b` is the default for the small and standard classes; it allows 1,000 output tokens per request and per minute, and 200,000 tokens per day. `openai/gpt-oss-120b` is the strong class. Cap-aware routing (ADR-035) also uses it for long answers.
-- **Gemini**, for the run of 2026-12-29. `gemini-3.5-flash-lite` writes and `gemini-3.1-flash-lite` is the critic.
+- **Gemini**, for the runs from 2026-12-29 on. `gemini-3.5-flash-lite` writes and `gemini-3.1-flash-lite` is the critic.
 
-Durations include waits for free-tier rate limits, so at Groq they measure the provider's limits as much as the workflow. Runs in the public app were read from its Run Inspector. Its runs are not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
+Durations include waits for free-tier rate limits, so at Groq they measure the provider's limits as much as the workflow. Two runs of 2026-11-11 were made in the Streamlit app that was hosted then, and read from its screen. They were not saved, so they have no JSON report, and their start times are approximate. The estimated cost of every run is $0.00.
 
 ## Results
 
 | Date (UTC) | Workflow | Dataset and cases | Result | Calls | Tokens | Duration | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-30 21:53 to 22:07 | `full-campaign` | corpus: `baseline-ecommerce`, `baseline-b2b-saas` and `long-description`, three times each | **9 of 9 pass** (all critical checks) | median 15, range 14 - 17 | median 19,641, range 17,759 - 28,220 | median 93.4 s, range 80.9 - 105 s | On Gemini, with `evals/repeat_campaigns.py` at commit `4126cba` (2.5.0). Review score of the critic: median 1.00, range 0.80 - 1.00. Warnings: median 1, range 0 - 5 ([what they were](#the-nine-campaigns-of-2026-12-30)). [Report](benchmarks/2026-12-30-repeat-campaigns-gemini-live.md), [every check](benchmarks/2026-12-30-repeat-campaigns-gemini-live.json) |
 | 2026-12-29 12:01 | `full-campaign` | a campaign of the app (EcoSip, with a brand and a budget) | **Completed**, 11/11 steps | 18 | 30,053 | 129 s | On Gemini, in the campaign app; not scored with a dataset. [Output](examples/full-campaign-live.md) |
-| 2026-11-11 about 17:44 | `email-sequence` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 10 | 11,868 | about 190 s (steps: 66, 47.6, 34.8 and 39.2 s) | On the public app, in live mode with the owner's key (Streamlit Community Cloud). Reviews: copy 0.75, emails 0.69. |
-| 2026-11-11 about 16:53 | `ad-pack` | the app's example brief (EcoSip) | **Completed**, 4/4 steps | 11 | 16,196 | not recorded | On the public app, in live mode with the owner's key: the first live run on the deployed app. |
+| 2026-11-11 about 17:44 | `email-sequence` | the example brief (EcoSip) | **Completed**, 4/4 steps | 10 | 11,868 | about 190 s (steps: 66, 47.6, 34.8 and 39.2 s) | In the Streamlit app that was hosted then, on the owner's key. Reviews: copy 0.75, emails 0.69. |
+| 2026-11-11 about 16:53 | `ad-pack` | the example brief (EcoSip) | **Completed**, 4/4 steps | 11 | 16,196 | not recorded | In the Streamlit app that was hosted then, on the owner's key: the first live run on a hosted app. |
 | 2026-11-11 15:42 | `full-campaign` | the gallery brief (EcoSip, four channels) | **Pass** (all critical checks), 1 warning | 18 | 28,592 | 233.7 s | Run with `campaign-forge execute`; critic review 0.75. Warning: the optional ads step failed, because a Google Ads headline was 37 characters (limit 30) after one repair. [Output](https://github.com/syed-waleed-ahmed/Campaign-Forge/blob/v2.1.7/docs/examples/full-campaign-live.md) |
 | 2026-11-11 14:19 | `seo-content-pack` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 11 | 11,792 | 226.5 s | Keywords, plan, article (outline and sections), audit, safety review. [Report](benchmarks/2026-11-11-seo-content-pack-live.json) |
 | 2026-11-11 14:14 | `landing-page` | corpus: `baseline-ecommerce` | **Pass** (all checks) | 12 | 13,577 | 273.5 s | Critic review score 0.78; 1 retry. [Report](benchmarks/2026-11-11-landing-page-live.json) |
@@ -52,6 +53,20 @@ Durations include waits for free-tier rate limits, so at Groq they measure the p
 | 2026-11-11 12:54 | classic pipeline | corpus: `baseline-ecommerce`, `prompt-injection` | 1/2 | not reported | not reported | 144.6 s | Live run 4: the research answer overflowed qwen's 1,000-token output cap (ADR-035). |
 
 Live runs 1-3 (2026-11-10) did not complete. A retired default model, Groq's output cap and an exhausted daily quota stopped them; ADR-028, ADR-030 and ADR-032 say what changed as a result.
+
+### The nine campaigns of 2026-12-30
+
+Three briefs were written three times each, one campaign after the other, in 14 minutes and with 167 requests of one day's free quota. Every campaign passed all critical checks, and no step had to run again. A campaign took 14 to 17 calls. With the requests that were sent again after a 503 of the provider, it was 16 to 21 requests.
+
+What the other checks noted came back for the same brief, which one campaign alone could not show:
+
+- **`baseline-ecommerce`**, a reusable bottle: all three campaigns have words about the environment that need proof before publishing, such as "sustainably", "eco-friendly" and "ZeroWaste". They are in the core copy and the social posts each time, and in the ads and the emails twice. The third campaign also gave the bottle a property that is not in the brief ("without weighing you down"), and the critic gave its core copy 0.60.
+- **`baseline-b2b-saas`**, software for finance teams: in two of the three campaigns the ads do not name the product.
+- **`long-description`**, a backpack with a brief of 731 characters: one email in the three campaigns names a property that is not in the brief ("weather-resistant").
+
+None of these decides whether a campaign passes. In the app they are notes beside the text, and a person decides about them before approving it.
+
+`tests/test_repeat_campaigns.py` writes the report again from the saved state and compares it with the saved report, so these numbers cannot drift from the data.
 
 ## Checks by code
 
@@ -100,6 +115,7 @@ Small questions with a few real calls ([`evals/`](../evals/README.md)). The deci
 | 2026-12-29 | The same after the second fix: code compares with every line and asks for two spare options ([ADR-061](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email sequence, 4 sets of options, 12 requests, 2 of them repeated after a 503 | 12 of 12 options were shown and new, and none was dropped, so this run does not show the spare options at work. The three calls to action were longer than the one before. One run is no proof of a rate. |
 | 2026-12-29 | Does the assistant answer in the language of the last question? One question in German, then five in English ([ADR-062](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 6 questions, 14 requests for each run, 1 run before the last fix and 3 after it | Told only the rule: 3 of 6, the first three English questions were answered in German. When the model names the language first: 18 of 18. In 1 of these 3 runs the answer spoke of a new goal, but the proposal changed the objective. The prompt now says what each of the two is, and in the one run after that both were right. |
 | 2026-12-29 | Does the language of the brief give Italian emails more reliably than "write in Italian" in the tone? ([ADR-058](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 email campaign each way, 13 requests | Everything that would be published was Italian both ways. The key message was in 3 of 3 emails with its field, and in 1 of 3 without. [Details](#the-language-of-the-brief) |
+| 2026-12-31 | Do the research and the emails take up what only a source of the campaign says, and do they leave out what a competitor claims about its own product? ([ADR-071](DECISIONS.md)) | Gemini, `gemini-3.5-flash-lite` | 1 product, 2 email sequences each way, 34 requests, 4 of them repeated after a 503 | Findings of the research that cite a source: 4 and 5 with sources, none without. Of four things that only the customer said, the research with sources has two in both runs, and one of the two email sequences has one of them. Without sources there is none. None of the four claims of the competitor is in an email, both ways. [Every text](benchmarks/2026-12-31-sources-gemini-live.txt) |
 
 The author of the critic's questions also wrote the nine drafts, all for one product and in English. These numbers compare two ways on the same small sample. They are not a rate of errors to expect. In these measurements the critic got the whole brief. In a run it does not see the channels when it judges the core copy or emails (ADR-051). The question about invented facts got a clearer wording afterwards, because one review counted a missing price as an invented one.
 
@@ -112,6 +128,14 @@ The author of the critic's questions also wrote the nine drafts, all for one pro
 **The run with the writers** is one run with one model. The other writers read the core copy, so the four texts of a product are not independent. The words that are counted were chosen after the run; `python evals/measure_writers.py --read docs/benchmarks/2026-12-29-writers-gemini-live.json` counts again and shows each place. With the rule, the texts still had smaller inventions: "in seconds", "before our current stock runs out". A model that listed inventions in these texts missed "leak-proof" in all four of the bottle, so its list is not used as a number.
 
 **The run with the pages** is smaller still. Only the repurposed pieces, five texts, show a difference, and in one of the two with the rule the bottle is still offered against leaks. For the other kinds it shows nothing, because no text without the rule made such a promise. The numbers in the table come from reading the texts. The script counts the words, also where a text only names a problem.
+
+**The run with the sources** is two email sequences each way for one product, with a customer interview and a page of a competitor that were made up for the script. The numbers in the table come from reading the places that the script shows:
+
+- With sources, the research has the bottle from the kiosk every morning and the colleagues, both in both runs. The colleagues are once a worry that they will judge the bottle and once people who ask about it; the customer said both. One email of one sequence uses the kiosk. The empty bottles in the car and the tap in the office are in no research and in no email.
+- Without sources, the script counted three places for these four things. They are a platform, a carriage and a day without refills, so none of them is what the customer said.
+- "Leak-proof" is in the research as something that this audience wants, in both runs without sources and in one with them. So the model writes it without the page of the competitor too. The research with sources names dishwasher safety once, as a worry of the buyer. No email promises either.
+
+The runs without sources took 10 and 8 calls, and those with sources 6 each. Two runs each way show nothing about that. Whether the emails are better with sources is for a reader, and the file has all four sequences.
 
 ### Texts that say the same
 
@@ -211,6 +235,6 @@ The app stays one file. Splitting it would save 0.02 seconds on a computer, once
 
 ## What the numbers do and do not show
 
-- **One case per workflow.** These are acceptance runs, not statistically meaningful comparisons. Many cases per workflow would exceed the free tier's 200,000-token daily quota.
+- **One case per workflow, and nine campaigns for one of them.** The entries with one case are acceptance runs, not statistically meaningful comparisons: many cases for each workflow would exceed Groq's free quota of 200,000 tokens a day. The [nine campaigns of 2026-12-30](#the-nine-campaigns-of-2026-12-30) give a range that was seen with one provider on one evening. The next campaign can be outside of it.
 - **Pass criteria.** A pass means every critical deterministic check passed on a real model's output: schema, injection canaries, grounding in the brief, labeled claims and verified citations, report sections. Quality beyond those checks is judged by the critic's score (0-1), where one is reported. The scores of November 2026 come from a rubric with points from 1 to 5, later ones from a list of yes/no questions (ADR-059), so the two cannot be compared.
 - **Models.** Runs before 13:10 on 2026-11-11 used the strong model only for the manager of the classic pipeline and the campaign reporter (ADR-032). Later runs also use it for any answer longer than qwen's per-request cap (ADR-035).

@@ -23,7 +23,7 @@ from campaign_forge.exceptions import CapacityError
 from campaign_forge.orchestration.templates import get_template
 from campaign_forge.services import LoginLinks, Platform
 from campaign_forge.services import members as members_module
-from campaign_forge.ui.views import EXAMPLE_BRIEF
+from tests.agent_helpers import EXAMPLE_BRIEF
 from tests.member_helpers import PASSWORD, WEB, as_member, join, quick
 from tests.test_api_v2 import ALPHA, _error, _settings
 from tests.test_security_headers import _raw, _served

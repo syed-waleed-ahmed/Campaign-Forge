@@ -13,8 +13,7 @@ body:
       label: Where did it happen?
       options:
         - Campaign app (campaign-forge serve)
-        - Public demo (campaign-forge.streamlit.app)
-        - Streamlit app, run locally
+        - Public preview (syed-waleed-ahmed.github.io/Campaign-Forge)
         - CLI
         - HTTP API
         - Python library
@@ -27,7 +26,7 @@ body:
     attributes:
       label: Version
       description: "`campaign-forge --version`, or the commit you are on."
-      placeholder: 2.5.0
+      placeholder: 3.0.0
     validations:
       required: true
   - type: dropdown
@@ -35,7 +34,7 @@ body:
     attributes:
       label: Provider or mode
       options:
-        - Demo or simulated (CF_PROVIDER=fake)
+        - Simulated (CF_PROVIDER=fake, or the public preview)
         - Gemini
         - Groq
         - Mistral

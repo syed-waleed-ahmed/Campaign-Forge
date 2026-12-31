@@ -1,11 +1,10 @@
-# The image needs pyproject.toml, README.md, src/, web/ and the fonts in app/static/.
+# The image needs pyproject.toml, README.md, src/ and web/.
 .git
 .github
 .venv
 .env
 .env.*
 !.env.example
-.streamlit
 **/__pycache__
 **/*.py[cod]
 .mypy_cache
@@ -20,8 +19,6 @@ outputs
 tests
 evals
 docs
-app/*
-!app/static
 # The app is built in the image, not copied from this computer.
 src/campaign_forge/web_dist
 web/node_modules

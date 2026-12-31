@@ -1,4 +1,4 @@
-"""A deterministic, offline provider for tests and the public demo mode.
+"""A deterministic, offline provider for tests and the offline demo (``CF_PROVIDER=fake``).
 
 Responses come from a responder, which can be one of:
 

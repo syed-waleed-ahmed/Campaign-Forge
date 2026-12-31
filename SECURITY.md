@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 2.2.x | Yes |
-| Older versions | No: upgrade to 2.2.x |
+| 3.0.x | Yes |
+| Older versions | No: upgrade to 3.0.x |
 
 ## Reporting a vulnerability
 
@@ -30,21 +30,19 @@ Fixes are released as a patch version and noted in [`CHANGELOG.md`](CHANGELOG.md
 ## Scope
 
 In scope:
-- the `campaign_forge` package, the CLI, the campaign app, the Streamlit app and the HTTP API in this repository;
-- the public demo at https://campaign-forge.streamlit.app/.
+- the `campaign_forge` package, the CLI, the campaign app and the HTTP API in this repository;
+- the public preview at https://syed-waleed-ahmed.github.io/Campaign-Forge/.
 
 Out of scope:
-- vulnerabilities in model providers (Groq, Gemini, Mistral, Cloudflare), in Streamlit Community Cloud, or in third-party dependencies. Report those to their maintainers. `pip-audit` runs in CI against the runtime dependencies of every extra, on every push and once a week.
+- vulnerabilities in model providers (Groq, Gemini, Mistral, Cloudflare), in GitHub Pages, or in third-party dependencies. Report those to their maintainers. `pip-audit` runs in CI against the runtime dependencies of every extra, on every push and once a week.
 - prompt injection that only changes the wording of generated marketing text. No defence makes a model immune, and the design limits what a successful injection can do (see below).
-- denial of service against the free-tier demo. It is capped by design.
+- denial of service against the public preview. It is files on a static host, without a server of this project.
 
 ## How the project is secured
 
 The threat model, its controls and their status are in [`docs/SECURITY.md`](docs/SECURITY.md). In short:
 
-- **Keys.**
-  - Keys are held as secrets, are never logged, and are redacted from errors, run records, exports and memory.
-  - A visitor's key in the public demo lives only in their browser session's memory.
+- **Keys.** They are held as secrets, are never logged, and are redacted from errors, run records, exports and memory.
 - **Agents cannot act in the world.** They have no tools that publish, send, pay or delete. Generated code is never executed.
 - **Untrusted text is data.** Briefs, uploads, fetched pages and stored memory are framed as data. Outputs are schema-validated. A 14-case injection dataset runs in CI.
 - **Outbound requests.** User-supplied URLs are checked against private and metadata address ranges on every redirect.

@@ -1,6 +1,6 @@
 # A question goes into a blank issue. GitHub adds the entry for private security reports itself.
 blank_issues_enabled: true
 contact_links:
-  - name: Live demo
-    url: https://campaign-forge.streamlit.app/
-    about: Simulated by default, no key needed.
+  - name: Live preview
+    url: https://syed-waleed-ahmed.github.io/Campaign-Forge/
+    about: The campaign app with one recorded sample campaign, marked as simulated. No key needed.

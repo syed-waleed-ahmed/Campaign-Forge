@@ -441,6 +441,36 @@ def test_cli_notes_listing_and_forget(offline_cli: dict[str, Path], capsys: Any)
     assert "Deleted" in _out(capsys)
 
 
+def test_cli_deletes_one_document_and_leaves_the_rest(
+    offline_cli: dict[str, Path], capsys: Any
+) -> None:
+    assert cli.main(["memory", "note", "Launch in June with the hiking clubs", "--json"]) == 0
+    kept = json.loads(_out(capsys))["id"]
+    assert cli.main(["memory", "note", "The price is 19 euros", "--title", "Wrong", "--json"]) == 0
+    wrong = json.loads(_out(capsys))["id"]
+    assert cli.main(["execute", "classic-campaign", "--brief", str(offline_cli["brief"])]) == 0
+    _out(capsys)
+
+    assert cli.main(["memory", "delete", wrong]) == 0
+    assert f"Deleted note {wrong}: Wrong" in _out(capsys)
+    assert cli.main(["memory", "list", "--json"]) == 0
+    left = json.loads(_out(capsys))
+    assert [d["kind"] for d in left] == ["campaign", "note"] and left[1]["id"] == kept
+    assert cli.main(["memory", "search", "euros"]) == 0
+    assert "No matches" in _out(capsys)  # the search does not find it any more either
+
+    assert cli.main(["memory", "delete", wrong]) == 1  # it is gone, and the command says so
+    assert "not found" in _out(capsys)
+    assert cli.main(["memory", "delete", "../memory.db"]) == 1
+    assert "not found" in _out(capsys)
+
+    # A history entry goes the same way, and its run stays where runs are kept.
+    assert cli.main(["memory", "delete", left[0]["id"], "--json"]) == 0
+    assert json.loads(_out(capsys)) == {"deleted": left[0]["id"], "kind": "campaign"}
+    assert cli.main(["runs", "list", "--json"]) == 0
+    assert len(json.loads(_out(capsys))) == 1
+
+
 def test_history_can_be_turned_off_and_runs_can_live_in_sqlite(
     offline_cli: dict[str, Path], monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:

@@ -476,6 +476,20 @@ def test_rejection_cancels_the_run() -> None:
     assert rejected.record.steps["publish"].status is StepStatus.CANCELLED
 
 
+def test_an_approval_can_set_the_budget_of_the_execution_it_starts() -> None:
+    engine, _ = make_engine(make_agent("a"), make_agent("b"), make_agent("c"))
+    definition = workflow(
+        step("a", "a", approval=True), step("b", "b", after=("a",)), step("c", "c", after=("b",))
+    )
+    waiting = engine.start(definition, topic())
+    assert waiting.status is RunStatus.WAITING_FOR_APPROVAL
+    paused = engine.approve(waiting.record.run_id, "a", limits=BudgetLimits(max_llm_calls=1))
+    assert paused.status is RunStatus.PAUSED
+    assert paused.record.status_reason == "budget exceeded: llm_calls"
+    assert paused.record.limits.max_llm_calls == 1
+    assert paused.record.steps["b"].status is StepStatus.SUCCEEDED
+
+
 def test_a_step_is_only_approved_if_the_rest_can_still_run() -> None:
     engine, _, definition = _approval_flow()  # type: ignore[misc]
     run_id = engine.start(definition, topic()).record.run_id

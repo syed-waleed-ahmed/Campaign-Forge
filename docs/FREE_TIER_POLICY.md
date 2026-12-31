@@ -14,7 +14,7 @@ Campaign Forge must be fully usable without paid subscriptions, paid APIs or a c
 5. **Bounded retries only.** The system honours `Retry-After`, uses bounded exponential backoff, and never retries indefinitely.
 6. **When a quota is exhausted, the run pauses and keeps its state.** It does not fail away its completed work. The user gets a clear quota message and can resume later.
 7. **Free quotas are not assumed to be stable.** Limits live in provider profiles (configuration), not in code. The engine's own budgets protect the user whatever the provider allows.
-8. **Private data stays out of the public demo.** Some free tiers allow the provider to use prompts to improve its products ([below](#llm-providers)). The demo says so visibly and discourages confidential input.
+8. **Private data stays out of the public preview.** It sends nothing: what a visitor types stays in the browser tab. Where a model is called, some free tiers allow the provider to use prompts to improve its products ([below](#llm-providers)). The plan of a campaign and the page Settings say so.
 9. **Live LLM calls are never part of mandatory CI.**
 
 ## What `FREE_ONLY` guarantees, and what it cannot
@@ -47,8 +47,8 @@ Sources:
 
 ### What follows for the design
 
-- **Groq is the default provider for the public live mode** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. Two of Google's own terms make Gemini unsuitable for an open public demo:
-  - data of visitors outside the EEA, Switzerland and the UK could be used to improve Google products and read by human reviewers;
+- **Groq is the default provider** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. Two of Google's own terms speak against Gemini as the default:
+  - data of users outside the EEA, Switzerland and the UK could be used to improve Google products and read by human reviewers;
   - an app offered to users in the EEA, Switzerland or the UK may use only paid services.
 
   Gemini stays a first-class, configurable provider for local use and for your own server.
@@ -69,17 +69,13 @@ Sources:
 
 | Option | Free? | Key limits | Verdict |
 | --- | --- | --- | --- |
-| **Streamlit Community Cloud** | Yes, public apps only | About 0.078-2 CPU cores, 690 MB-2.7 GB RAM, up to 50 GB storage (Streamlit's figures as of Feb 2024). Sleeps after **12 h** without traffic and wakes when a visitor clicks. Secrets entered as TOML in settings, read with `st.secrets`. Default Python 3.12. Personal-data apps limited to personal, non-commercial use. | **Primary public demo host** |
-| Streamlit Cloud filesystem persistence | No | Runtime files, including SQLite, are lost on restart (forum answer, **UNVERIFIED** in official docs) | Treat local storage as a throwaway cache |
-| Streamlit Cloud second server (FastAPI) | No | Not supported, per a forum answer (**UNVERIFIED**) | FastAPI stays local or Docker (ADR-006) |
-| **Hugging Face Spaces** | Static Spaces only | A new Gradio or Docker Space needs a paid plan, and Streamlit would need Docker | Excluded as a free host |
+| **Hugging Face Spaces** | Static Spaces only | A new Gradio or Docker Space needs a paid plan | Excluded as a free host |
 | **Cloudflare Workers** (Python, GA since 2026-09-21) | Yes | Free plan: **10 ms CPU per request**, 128 MB memory, 50 subrequests per invocation, 100,000 requests per day | Unsuitable for orchestration; at most a thin proxy. Not planned. |
 | **Supabase** | Free plan | 500 MB database per project, 1 GB file storage, 5 GB egress, **pauses after 1 week of inactivity**, 2 free projects. Card requirement **UNVERIFIED**. | Optional persistence for self-hosters only; never required |
 | **GitHub Pages** | Free for public repositories | Files only, no server and no headers of our own | The preview of the campaign app (ADR-068) |
 | **GitHub Actions** | Free for public repositories | Standard runner limits | CI, offline gates only |
 
 Sources:
-- Streamlit: [Cloud](https://streamlit.io/cloud), [manage your app (resources, sleep)](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app), [secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management), [deploy](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), [terms](https://streamlit.io/deployment-terms-of-use)
 - Supabase: [pricing](https://supabase.com/pricing), [billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
 - Hugging Face: [Spaces overview](https://huggingface.co/docs/hub/spaces-overview), [hardware](https://huggingface.co/docs/hub/spaces-gpus)
 - Cloudflare: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Python Workers GA](https://blog.cloudflare.com/python-workers-ga/)
@@ -112,9 +108,7 @@ Sources:
 
 **What is implemented (ADR-029):** Wikipedia is the default search tool (`CF_RESEARCH_TOOLS=wikipedia`), Tavily is opt-in with `TAVILY_API_KEY`, and user files and URLs are supplied with `--sources`. Jina Reader and SearXNG are not implemented.
 
-**Default research configuration:**
-- **Public demo:** user-supplied sources plus Wikipedia.
-- **Local:** the same, plus Tavily if the user sets `TAVILY_API_KEY`.
+**Default research configuration:** user-supplied sources plus Wikipedia, and Tavily if the user sets `TAVILY_API_KEY`.
 
 When no source is available, agents run in labeled **assumptions mode** ([ARCHITECTURE.md](ARCHITECTURE.md#evidence-backed-research)).
 
@@ -166,14 +160,6 @@ The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#
 - **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. The pages of the API name no price and ask for none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
 
 Source: [quotas of the Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas).
-
-## Modes of the public demo
-
-| Mode | Provider | Key | Labeling | Limits |
-| --- | --- | --- | --- | --- |
-| **Demo** (default) | `FakeProvider` with the deterministic offline responder | None | Every output is marked **SIMULATED** | None needed |
-| **Live, owner key** (opt-in: `CF_LIVE_OWNER_KEY`) | Groq (owner's free key from Streamlit secrets) | Owner's | Live-mode badge; Groq data-use notice | Per run, per session (3), per day (4) and concurrency (2); see [SECURITY.md](SECURITY.md#public-demo-and-live-mode) |
-| **Live, visitor key** | Groq only (ADR-019, ADR-037) | Visitor's, kept only in session memory | Live-mode badge; Groq data-use notice | Per run and concurrency; key never logged or stored |
 
 ## Checking the facts again
 

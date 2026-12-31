@@ -106,6 +106,11 @@ def add_memory_commands(subparsers: Any, common: Any) -> None:
     common(listing)
     listing.set_defaults(func=cmd_list, needs_settings=True)
 
+    delete = sub.add_parser("delete", help="Delete one stored document: a note or a history entry")
+    delete.add_argument("id", help="The id that 'memory list' shows")
+    common(delete)
+    delete.set_defaults(func=cmd_delete, needs_settings=True)
+
     forget = sub.add_parser("forget", help="Delete everything stored in memory")
     forget.add_argument("--yes", action="store_true", help="Confirm the deletion")
     forget.add_argument("--runs", action="store_true", help="Also delete stored runs")
@@ -228,6 +233,18 @@ def cmd_list(args: argparse.Namespace, console: Console, settings: Settings) -> 
             doc.id, doc.kind, escape(doc.title), doc.created_at.strftime("%Y-%m-%d %H:%M")
         )
     console.print(table)
+    return 0
+
+
+def cmd_delete(args: argparse.Namespace, console: Console, settings: Settings) -> int:
+    """Delete one document. The run of a history entry stays: ``runs`` and the app have it."""
+    with build_memory(settings) as memory:
+        document = memory.get_document(_SCOPE, args.id)
+        memory.delete_document(_SCOPE, document.id)
+    if args.json:
+        print(json.dumps({"deleted": document.id, "kind": document.kind}))
+    else:
+        console.print(f"Deleted {document.kind} {document.id}: {escape(document.title)}")
     return 0
 
 

@@ -21,6 +21,18 @@ BRIEF = CampaignBrief(
     tone="fresh",
     channels=["instagram", "email"],
 )
+#: The brief of docs/EXAMPLES.md: four channels, one of them with paid ads.
+EXAMPLE_BRIEF = CampaignBrief(
+    product_name="EcoSip Reusable Bottle",
+    product_description=(
+        "An insulated stainless-steel bottle that keeps drinks cold for 24 hours and hot for "
+        "12. Leak-proof lid, lifetime warranty."
+    ),
+    target_audience="eco-conscious young professionals who hike at weekends",
+    goal="drive summer sales",
+    tone="fresh, energetic, practical",
+    channels=["instagram", "tiktok", "email", "google ads"],
+)
 #: An advertising export with the columns the performance analyst reads.
 PERFORMANCE_CSV = (
     "channel,impressions,clicks,conversions,spend,revenue\n"

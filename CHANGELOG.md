@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A change to a campaign that is refused because somebody else was first could name the wrong member, or nobody: after a change to a source or to the saved audience alone, and when the first run of a draft was started after the change. The message now names the member who changed the campaign last.
 - What is stored of the words of Buffer or Brevo, with a failed delivery and in the history, has no IP address in it any more. Before, it kept one for whoever had the server alone at that moment, and it could still be read there after another API key or team was added. Who has the server alone still sees the address in an answer, such as when the dialog opens. What an earlier version stored stays as it is.
 
+## [3.0.0] - 2026-12-31
+
 ### Added
 
 - A small team can work on the same campaigns. Everybody signs in with a password and has a role: a viewer reads, an editor writes and generates, an approver also approves and sends, and an owner also deletes campaigns and manages the members. `campaign-forge members add-owner` makes the first owner, who invites the others in the settings with a link. The app sends no email ([how to start](docs/DEPLOYMENT.md#a-team), [ADR-073](docs/DECISIONS.md)).
@@ -24,12 +26,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The campaign app offers only what the role allows, and says who can do the rest.
 - A team counts as one user for the limits on starts of runs and on requests to Google Analytics, Buffer and Brevo for results.
 - `GET /api/v2/session` has the name, the role and the `permissions` of its user.
+- `docs/BENCHMARKS.md` has the first series of repeated live campaigns: nine campaigns of `full-campaign` on Gemini, three briefs three times each, with the median and the range of the scores, calls, tokens and time. It also has a measurement of what the sources of a campaign change in the research and the emails.
+- `campaign-forge memory delete <id>` deletes one note or one entry of the history from the memory, by the id that `memory list` shows.
 
 ### Changed
 
 - If you work alone, nothing changes: `campaign-forge serve` signs in with its link, and an API key does what it did.
 - `campaign-forge memory forget` deletes the members of a team with everything else on this computer, and says how many (`members` with `--json`).
 - The first start with an existing database adds a table and some columns. Before that, it writes a copy next to the file, such as `campaign_forge.db.v11-20270102T101500.bak`. An older version cannot open the file afterwards, only the copy.
+
+### Removed
+
+- **Breaking: the Streamlit app.** There is one app now: the campaign app, which `campaign-forge serve` and the Docker image serve ([ADR-076](docs/DECISIONS.md)). Gone are `app/`, `.streamlit/`, the extra `ui`, the Python module `campaign_forge.ui`, and the public demo on Streamlit Community Cloud. Use these instead:
+  - the campaign app for campaigns, and its page Runs for every run;
+  - `campaign-forge execute` to run any workflow, and `campaign-forge runs` to show, resume, approve or cancel a run;
+  - `campaign-forge workflows` to list, show and validate workflows, also your own as a JSON file;
+  - `campaign-forge bench` for what the Evaluation Lab did, and `campaign-forge agents list` for the list of agents;
+  - `campaign-forge memory delete` to delete one note, which was a button there;
+  - the [preview](https://syed-waleed-ahmed.github.io/Campaign-Forge/) to see the app without installing it. It shows a recorded campaign and calls no model.
+- The settings `CF_UI_MODE`, `CF_LIVE_OWNER_KEY`, `CF_LIVE_VISITOR_KEYS`, `CF_LIVE_SESSION_RUNS`, `CF_LIVE_DAILY_RUNS`, `CF_LIVE_CONCURRENT_RUNS`, `CF_LIVE_RUN_CALLS`, `CF_LIVE_RUN_TOKENS` and `CF_LIVE_RUN_SECONDS`. An environment that still sets them starts as before: they are ignored.
+- For code that imports the package: `campaign_forge.services.live` with `LiveLimits` and `LiveQuota`, `RunSlots`, `LiveQuotaError`, the argument `slots` of `RunService` and the argument `limits` of its `resume` and `approve`, `run_markdown`, `run_json`, `run_html` and `SIMULATED_NOTICE` in `campaign_forge.exports`, and `bundled_baseline` in `campaign_forge.services.lab`. The `resume` and `approve` of the engine keep `limits`.
+- The download of a single run as Markdown, JSON or HTML. `campaign-forge runs show <id> --json` prints its record, and a campaign downloads as before.
+- The audit of the Python packages in CI accepts no advisory any more. Its one exception was for Pillow, which only Streamlit installed.
 
 ## [2.5.0] - 2026-12-30
 
@@ -595,7 +613,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.2.1...v2.3.0
