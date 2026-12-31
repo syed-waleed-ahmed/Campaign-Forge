@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The campaign app offers only what the role allows, and says who can do the rest.
 - A team counts as one user for the limits on starts of runs and on requests to Google Analytics, Buffer and Brevo for results.
 - `GET /api/v2/session` has the name, the role and the `permissions` of its user.
+- `docs/BENCHMARKS.md` has the first series of repeated live campaigns: nine campaigns of `full-campaign` on Gemini, three briefs three times each, with the median and the range of the scores, calls, tokens and time. It also has a measurement of what the sources of a campaign change in the research and the emails.
 
 ### Changed
 
