@@ -1,5 +1,5 @@
 import type { RunStatus } from "../api/client";
-import type { Claim, RunDetail, RunListItem, RunStep } from "../api/runs";
+import type { Claim, RunDetail, RunStep } from "../api/runs";
 import { type Mark, count, runLabel, stepState } from "./text";
 
 /** The states a run can stay in, in the order of the filter. */
@@ -16,14 +16,6 @@ export const FILTERS = [
 /** A run by itself does not always generate a campaign. */
 export function runName(status: RunStatus): string {
   return status === "running" ? "Running" : runLabel(status);
-}
-
-/**
- * The state of one run. The servers know of each other. A run that no campaign started can also
- * be going on in the command line, which does not say so.
- */
-export function runState({ status, campaign }: Pick<RunListItem, "status" | "campaign">): string {
-  return status === "interrupted" && !campaign ? "Interrupted, or runs elsewhere" : runName(status);
 }
 
 export function stepMark({ status, taken_from }: Pick<RunStep, "status" | "taken_from">): {

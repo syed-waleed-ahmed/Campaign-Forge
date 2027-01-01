@@ -132,7 +132,8 @@ class RunReport:
     error: str | None
     campaign: CampaignLink | None
     steps: tuple[StepReport, ...] = ()
-    #: Another server on the same data executes it. Only that one can pause or cancel it.
+    #: Another program on the same data executes it: a second server or the command line.
+    #: Only there can it be stopped.
     elsewhere: bool = False
     #: The record had no room for the first events, so the numbers of early steps are low.
     events_cut: bool = False

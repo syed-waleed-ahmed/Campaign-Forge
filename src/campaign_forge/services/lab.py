@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 from collections.abc import Callable, Sequence
@@ -36,7 +37,7 @@ from ..exceptions import CampaignForgeError, ConfigurationError
 from ..loaders import json_text
 from ..models import CampaignBrief
 from ..orchestration.definition import WorkflowDefinition
-from ..orchestration.engine import WorkflowEngine
+from ..orchestration.engine import WorkflowEngine, new_run_id
 from ..orchestration.state import RunRecord, StepStatus
 from ..providers.base import ModelClass
 from ..security.redaction import redact
@@ -48,6 +49,7 @@ from .lab_revisions import (
     revision_problems,
     revision_workflow,
 )
+from .locks import RunLocks
 
 #: Price per 1,000 tokens by provider. Every supported provider is used on its free
 #: tier, so the estimate is $0.00; a paid tier would need its own price here.
@@ -307,7 +309,9 @@ def run_case(
     *,
     max_resumes: int = 3,
     clock: Callable[[], float] = time.perf_counter,
+    locks: RunLocks | None = None,
 ) -> CaseResult:
+    """Run one case and score it. ``locks``: where a server looks for who executes a run."""
     start = clock()
     try:
         extra: dict[str, Artifact] = {}
@@ -316,8 +320,11 @@ def run_case(
             extra = revision_inputs(case.revision, engine.registry)
         if definition is None:
             raise ConfigurationError("this case needs a workflow")
-        result = engine.start(definition, {**case_inputs(definition, case), **extra})
-        result = engine.run_until_settled(result, max_resumes=max_resumes)
+        inputs = {**case_inputs(definition, case), **extra}
+        run_id = new_run_id()
+        with locks.hold(run_id) if locks is not None else contextlib.nullcontext():
+            result = engine.start(definition, inputs, run_id=run_id)
+            result = engine.run_until_settled(result, max_resumes=max_resumes)
         scored = score_run(case, result.record, result.ok, clock() - start)
         # The simulated answers are always the same, so they cannot follow an instruction.
         if case.revision is not None and not engine.router.simulated:
@@ -383,6 +390,7 @@ def run_benchmark(
     version: str,
     max_resumes: int = 3,
     on_case: Callable[[CaseResult], None] | None = None,
+    locks: RunLocks | None = None,
 ) -> BenchmarkReport:
     """Run every case and record the result with its date, mode, provider and models.
 
@@ -392,7 +400,7 @@ def run_benchmark(
     started = datetime.now(timezone.utc)
     results = []
     for case in cases:
-        result = run_case(engine, definition, case, max_resumes=max_resumes)
+        result = run_case(engine, definition, case, max_resumes=max_resumes, locks=locks)
         results.append(result)
         if on_case is not None:
             on_case(result)

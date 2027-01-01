@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { RunStep } from "../api/runs";
-import { claimCount, progress, runState, stepMark, took, usage, verdictLabel } from "./runs";
+import { claimCount, progress, runName, stepMark, took, usage, verdictLabel } from "./runs";
 
 const STEP: RunStep = {
   id: "plan",
@@ -49,11 +49,9 @@ it("sums up the calls of a step", () => {
   expect(usage({ ...STEP, calls: 0 })).toBe("");
 });
 
-it("does not call a run interrupted that another program may execute", () => {
-  const campaign = { id: "cmp-1", name: "Summer" };
-  expect(runState({ status: "interrupted", campaign })).toBe("Interrupted");
-  expect(runState({ status: "interrupted", campaign: null })).toBe("Interrupted, or runs elsewhere");
-  expect(runState({ status: "running", campaign: null })).toBe("Running");
+it("names the state of a run and of a step that stopped with it", () => {
+  expect(runName("interrupted")).toBe("Interrupted");
+  expect(runName("running")).toBe("Running");
   const stopped = { ...STEP, status: "interrupted" };
   expect(stepMark(stopped)).toEqual({ label: "interrupted", mark: "waiting" });
 });

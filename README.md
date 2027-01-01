@@ -447,7 +447,7 @@ campaign-forge backup                                      # everything in one f
 campaign-forge members add-owner "Ada" ada@example.com     # let a team in; also: members link, list
 ```
 
-`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to `execute` to wait out free-tier rate limits automatically.
+`execute`, `runs resume` and `runs approve` exit with `0` for completed, `1` for failed or cancelled, and `3` when the run needs action (paused, or waiting for approval). Add `--auto-resume N` to `execute` to wait out free-tier rate limits automatically. While a command works on a run, the app shows the run as running and leaves it alone.
 
 ### HTTP API
 

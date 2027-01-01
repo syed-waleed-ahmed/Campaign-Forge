@@ -261,8 +261,8 @@ Every run of yours, also those of `/api/v1`, and for the local user those of the
 | `POST /runs/{id}/resume`, `/cancel` | Continue a run, or end it for good | 202, 200 |
 | `DELETE /runs/{id}` | Delete the record of a run for good, with its results and its numbers. Only for a run that belongs to no campaign, and not while it executes (409): `can_delete` says whether it can. The record of a campaign's run goes when the campaign is deleted. | 204 |
 
-- **`interrupted`** means that the record says "running", but no server executes the run. Usually the process that did has stopped. The command line does not say that it works on a run: if it still does, do not resume it here, because both would write the same record.
-- **`elsewhere`** means that another server on the same data executes the run. Only that one can pause or cancel it ([ADR-052](DECISIONS.md)).
+- **`interrupted`** means that the record says "running", but the program that executed the run has stopped. The run can be resumed. Only a Python program that calls `WorkflowEngine` itself does not say that it works on a run.
+- **`elsewhere`** means that another program on the same data executes the run: a second server or the command line. Only there can it be stopped ([ADR-052](DECISIONS.md), [ADR-082](DECISIONS.md)).
 - **A step with `taken_from`** was done by that earlier run, so it has no attempts, no time and no calls of its own ([ADR-051](DECISIONS.md)).
 - **`limits`** of a step that waits says what an edit may write, as for a text of a campaign.
 - A run without a step left to start ignores a pause and ends as usual. One that waits for an approval by then keeps waiting.
