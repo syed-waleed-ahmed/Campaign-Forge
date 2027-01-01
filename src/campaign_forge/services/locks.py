@@ -87,25 +87,36 @@ class RunLocks:
         return cls(database.with_name(f"{database.name}.running"))
 
     def acquire(self, run_id: str) -> RunLock | None:
-        """The lock of a run, or ``None`` if another process is executing it."""
+        """The lock of a run, or ``None`` if another process is executing it.
+
+        Raises:
+            OSError: if the lock cannot be made, for example without the right to its folder.
+        """
         self._folder.mkdir(parents=True, exist_ok=True)
         path = self._folder / f"{run_id}.lock"
+        refused: PermissionError | None = None
         for attempt in range(_ATTEMPTS):
             if attempt:
                 time.sleep(_PAUSE_SECONDS)
-            with contextlib.suppress(PermissionError):  # Windows is still deleting the old one
+            try:
                 file = path.open("ab")
+            except PermissionError as exc:  # or Windows is still deleting the old one
+                refused = exc
+                continue
+            refused = None
+            with contextlib.suppress(PermissionError):  # the same, for the look at the path
                 if _lock(file) and _is_at(file, path):
                     return RunLock(path, file)
-                file.close()
+            file.close()
+        if refused is not None:
+            raise refused
         return None
 
     @contextlib.contextmanager
     def hold(self, run_id: str) -> Iterator[None]:
         """Execute a run in the command line, so that a server on the same data sees it.
 
-        Without a folder for the lock the run goes on, with a warning: no server can work on
-        this data either.
+        If the lock cannot be made, the run goes on with a warning: it is then not protected.
 
         Raises:
             RunStateError: if another process is executing the run.

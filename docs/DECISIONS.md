@@ -1526,9 +1526,9 @@ This file is an append-only log of the significant decisions behind Campaign For
   - `execute`, `runs resume`, `runs approve`, `runs cancel` and a live `bench` hold the lock of a run as long as they work on it, also while `--auto-resume` waits for the provider. If another program holds it, the command changes nothing and exits with `1`.
   - A command looks for the run before it takes the lock, because what somebody typed is no name for a file.
   - "Interrupted" now has one meaning: the program that executed the run has stopped. The name "Interrupted, or runs elsewhere" and the question before a resume are gone, because the answer is known.
-  - If the folder for the lock cannot be made, the command goes on and logs a warning. No server can work on that data either, and a problem with the memory database never failed a run of the command line.
+  - If the lock cannot be made, for example without the right to its folder, the command goes on and logs a warning. That run is not protected: a server that can write there still sees it as interrupted. A problem with the memory database never failed a run of the command line, and this keeps it so.
 - **Consequences.**
-  - The app shows a run of the command line as running, with the steps that are done, and can neither resume, cancel nor delete it until the command ends. It is stopped where it was started.
+  - The app shows a run of the command line as running, also while it waits for the provider, with the steps that are done, and can neither resume, cancel nor delete it until the command ends. It is stopped where it was started.
   - `restore` refuses while a command executes a run, as it did for a server.
   - A Python program that calls `WorkflowEngine` itself takes no lock, and neither does a command of an earlier version.
   - The commands `run` and `batch` and an offline `bench` keep their runs in memory, so they need none.

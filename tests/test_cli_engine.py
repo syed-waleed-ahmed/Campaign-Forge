@@ -341,6 +341,25 @@ def test_a_resume_and_a_wait_for_the_provider_hold_the_run_too(
     assert held == [True, True]
 
 
+def test_a_run_that_waits_for_the_provider_is_listed_as_running(
+    env: dict[str, Any], server: Platform
+) -> None:
+    """`--auto-resume` holds a paused run until it goes on. The list and the page agree."""
+    env["quota"] = True
+    assert cli.main(["execute", "classic-campaign", "--brief", str(env["brief"])]) == 3
+    run_id = _run_id(server)
+
+    def listed() -> tuple[str, int]:
+        (line,) = server.run_views.page(ME, limit=10).lines
+        return line.status, server.run_views.page(ME, limit=10, status="paused").total
+
+    assert listed() == ("paused", 1)
+    with _locks(server).hold(run_id):
+        assert listed() == ("running", 0)
+        assert server.run_views.report(ME, run_id).status == "running"
+    assert listed() == ("paused", 1)
+
+
 def test_an_unknown_run_gets_no_lock(
     env: dict[str, Any], server: Platform, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

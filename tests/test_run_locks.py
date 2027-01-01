@@ -75,10 +75,20 @@ def test_a_command_holds_a_run_until_it_ends_also_with_an_error(tmp_path: Path) 
     assert not theirs.held("run-1")
 
 
+@pytest.mark.parametrize("why", ["no folder", "no right"])
 def test_a_run_goes_on_where_no_lock_can_be_kept(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, why: str
 ) -> None:
-    (tmp_path / "file").write_text("not a folder", encoding="utf-8")
+    """Without the right to the file it is not "executing in another process"."""
+    if why == "no folder":
+        (tmp_path / "file").write_text("not a folder", encoding="utf-8")
+    else:
+
+        def refuse(*args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(locks, "_PAUSE_SECONDS", 0)
+        monkeypatch.setattr(Path, "open", refuse)
     logger = locks._log
     logger.addHandler(caplog.handler)
     done = False
