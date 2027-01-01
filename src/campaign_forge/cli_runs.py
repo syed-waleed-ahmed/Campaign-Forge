@@ -6,6 +6,10 @@ when ``CF_RUN_STORE=sqlite``. They can be inspected, resumed after a pause,
 approved, or cancelled from later CLI invocations. Completed runs are remembered
 as campaign history (``CF_MEMORY_HISTORY``, on by default; see ``memory search``).
 
+A command that executes or changes a run holds its lock meanwhile (ADR-082). A server on the
+same data then shows the run as running and leaves it alone, and a command refuses a run that
+a server executes.
+
 Exit codes for ``execute``, ``runs resume`` and ``runs approve``:
 
 * ``0``: the run completed;
@@ -18,8 +22,10 @@ Exit codes for ``execute``, ``runs resume`` and ``runs approve``:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -36,12 +42,13 @@ from .exports import is_simulated
 from .loaders import load_briefs
 from .models import CampaignBrief
 from .orchestration.definition import WorkflowDefinition, load_definition, validate_definition
-from .orchestration.engine import RunResult
+from .orchestration.engine import RunResult, WorkflowEngine, new_run_id
 from .orchestration.factory import build_engine
 from .orchestration.history import remember_run
 from .orchestration.planner import ExecutionPlan, LLMPlanner, RuleBasedPlanner
 from .orchestration.state import RunRecord, RunStatus
 from .orchestration.templates import BUILTIN_TEMPLATES, default_registry, get_template
+from .services.locks import RunLocks
 from .tools import load_sources
 
 EXIT_NEEDS_ACTION = 3
@@ -285,10 +292,26 @@ def cmd_execute(args: argparse.Namespace, console: Console, settings: Settings) 
         if definition.input_kind("brand") is None:
             raise ConfigurationError(f"Workflow {definition.id!r} does not accept --brand.")
         inputs["brand"] = load_brand(args.brand, settings)
-    result = engine.start(definition, inputs)
-    if args.auto_resume > 0:
-        result = engine.run_until_settled(result, max_resumes=args.auto_resume)
-    return _report(console, result, args.json, settings)
+    run_id = new_run_id()
+    with RunLocks.beside(settings.memory_db).hold(run_id):
+        result = engine.start(definition, inputs, run_id=run_id)
+        if args.auto_resume > 0:
+            result = engine.run_until_settled(result, max_resumes=args.auto_resume)
+        return _report(console, result, args.json, settings)
+
+
+@contextlib.contextmanager
+def _stored_run(run_id: str, settings: Settings) -> Iterator[WorkflowEngine]:
+    """The engine for a run that no other program works on meanwhile.
+
+    Raises:
+        RunNotFoundError: if there is no such run.
+        RunStateError: if another program is executing it.
+    """
+    engine = build_engine(settings)
+    engine.get(run_id)  # first: what was typed is no name for a file until a run has it
+    with RunLocks.beside(settings.memory_db).hold(run_id):
+        yield engine
 
 
 def cmd_runs_list(args: argparse.Namespace, console: Console, settings: Settings) -> int:
@@ -325,19 +348,22 @@ def cmd_runs_show(args: argparse.Namespace, console: Console, settings: Settings
 
 
 def cmd_runs_resume(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    result = build_engine(settings).resume(args.run_id, rerun=args.rerun)
-    return _report(console, result, args.json, settings)
+    with _stored_run(args.run_id, settings) as engine:
+        result = engine.resume(args.run_id, rerun=args.rerun)
+        return _report(console, result, args.json, settings)
 
 
 def cmd_runs_approve(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    result = build_engine(settings).approve(
-        args.run_id, args.step_id, approved=not args.reject, comment=args.comment
-    )
-    return _report(console, result, args.json, settings)
+    with _stored_run(args.run_id, settings) as engine:
+        result = engine.approve(
+            args.run_id, args.step_id, approved=not args.reject, comment=args.comment
+        )
+        return _report(console, result, args.json, settings)
 
 
 def cmd_runs_cancel(args: argparse.Namespace, console: Console, settings: Settings) -> int:
-    record = build_engine(settings).cancel(args.run_id)
+    with _stored_run(args.run_id, settings) as engine:
+        record = engine.cancel(args.run_id)
     _render(console, record, args.json)
     return 0
 

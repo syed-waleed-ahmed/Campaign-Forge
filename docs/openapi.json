@@ -3,7 +3,7 @@
   "info": {
     "title": "Campaign Forge API",
     "description": "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. Runs execute in the background: start one, then poll it. `/api/v1` starts and controls single runs. `/api/v2` keeps campaigns with the versions of their content, and also accepts the session cookie of the web app.",
-    "version": "3.1.1"
+    "version": "3.1.2"
   },
   "paths": {
     "/health": {
@@ -27591,7 +27591,7 @@
           "elsewhere": {
             "type": "boolean",
             "title": "Elsewhere",
-            "description": "Another server on the same data executes it: pause or cancel it there."
+            "description": "Another program on the same data executes it, a second server or the command line: stop it there."
           },
           "pausing": {
             "type": "boolean",
@@ -27992,7 +27992,7 @@
               "interrupted"
             ],
             "title": "Status",
-            "description": "`interrupted`: no server executes it. The command line may, for a run without a campaign."
+            "description": "`interrupted`: the program that executed it has stopped. It can be resumed."
           },
           "reason": {
             "anyOf": [

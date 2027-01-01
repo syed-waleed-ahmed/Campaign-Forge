@@ -132,7 +132,8 @@ class RunReport:
     error: str | None
     campaign: CampaignLink | None
     steps: tuple[StepReport, ...] = ()
-    #: Another server on the same data executes it. Only that one can pause or cancel it.
+    #: Another program on the same data executes it: a second server or the command line.
+    #: Only there can it be stopped.
     elsewhere: bool = False
     #: The record had no room for the first events, so the numbers of early steps are low.
     events_cut: bool = False
@@ -210,15 +211,16 @@ class RunViews:
         )
 
     def _status(self, run: RunSummary | RunRecord, scope: Scope) -> str:
-        """The status, or "interrupted" if no server executes the run.
+        """The status, or "interrupted" if the program that executed the run has stopped.
 
-        The command line can: it does not say so (ADR-063).
+        A paused run can be in work too: the command line resumes it when the provider allows
+        (``--auto-resume``), and holds it until then.
         """
-        if run.status in _EXECUTING:
+        if run.status in _EXECUTING or run.status is RunStatus.PAUSED:
             running = self._runs.is_running(run.run_id, scope=scope)
-            running = running or self._runs.runs_elsewhere(run.run_id)
-            return RunStatus.RUNNING.value if running else INTERRUPTED
-        return run.status.value
+            if running or self._runs.runs_elsewhere(run.run_id):
+                return RunStatus.RUNNING.value
+        return INTERRUPTED if run.status in _EXECUTING else run.status.value
 
     def report(self, scope: Scope, run_id: str) -> RunReport:
         """A run with the numbers of its steps.

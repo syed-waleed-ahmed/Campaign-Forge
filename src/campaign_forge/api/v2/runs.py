@@ -58,8 +58,7 @@ class RunListItem(BaseModel):
     id: str
     workflow: str
     status: RunStatusName = Field(
-        description="`interrupted`: no server executes it. The command line may, for a run "
-        "without a campaign."
+        description="`interrupted`: the program that executed it has stopped. It can be resumed."
     )
     reason: str | None
     campaign: CampaignRef | None
@@ -139,7 +138,8 @@ class RunDetail(BaseModel):
     status: RunStatusName
     running: bool
     elsewhere: bool = Field(
-        description="Another server on the same data executes it: pause or cancel it there."
+        description="Another program on the same data executes it, a second server or the "
+        "command line: stop it there."
     )
     pausing: bool = Field(description="It stops after the steps that are running.")
     reason: str | None

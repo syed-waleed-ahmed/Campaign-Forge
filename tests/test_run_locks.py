@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from campaign_forge.exceptions import RunStateError
 from campaign_forge.services import locks
 from campaign_forge.services.locks import RunLocks
 
@@ -60,3 +61,40 @@ def test_a_file_that_was_deleted_meanwhile_is_not_a_lock(
     with (tmp_path / "gone").open("wb") as file:
         monkeypatch.undo()
         assert not locks._is_at(file, tmp_path / "elsewhere")
+
+
+def test_a_command_holds_a_run_until_it_ends_also_with_an_error(tmp_path: Path) -> None:
+    mine, theirs = RunLocks(tmp_path / "running"), RunLocks(tmp_path / "running")
+    with pytest.raises(KeyboardInterrupt), mine.hold("run-1"):
+        assert theirs.held("run-1")
+        refused = pytest.raises(RunStateError, match="run-1 is executing in another process")
+        with refused, theirs.hold("run-1"):
+            pytest.fail("two programs execute one run")
+        assert theirs.held("run-1")  # the refusal has not released it
+        raise KeyboardInterrupt
+    assert not theirs.held("run-1")
+
+
+@pytest.mark.parametrize("why", ["no folder", "no right"])
+def test_a_run_goes_on_where_no_lock_can_be_kept(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    """Without the right to the file it is not "executing in another process"."""
+    if why == "no folder":
+        (tmp_path / "file").write_text("not a folder", encoding="utf-8")
+    else:
+
+        def refuse(*args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(locks, "_PAUSE_SECONDS", 0)
+        monkeypatch.setattr(Path, "open", refuse)
+    logger = locks._log
+    logger.addHandler(caplog.handler)
+    done = False
+    try:
+        with RunLocks(tmp_path / "file" / "running").hold("run-1"):
+            done = True
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert done and "cannot see that run run-1 is executing" in caplog.text

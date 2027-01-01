@@ -92,6 +92,7 @@ This file is an append-only log of the significant decisions behind Campaign For
 | 079 | A request to a model waits for its turn in the minute of the provider | Accepted | 2026-12-31 |
 | 080 | An owner can delete the record of a run that no campaign has (adds a rule to ADR-073) | Accepted | 2026-12-31 |
 | 081 | The doubts of the critic are shown where a text is approved, and they block nothing | Accepted | 2026-12-31 |
+| 082 | The command line takes the lock of a run too (changes one rule each of ADR-063 and ADR-080) | Accepted | 2027-01-01 |
 
 ---
 
@@ -1513,3 +1514,22 @@ This file is an append-only log of the significant decisions behind Campaign For
   - The verdict is stored with the version. The score and the link come from the record of the run: without a readable record, the page says only that the score was below the limit.
   - The database does not change.
   - `tests/test_critic_note.py` covers the server, `web/src/components/TextReview.test.tsx` the page and the list.
+
+## ADR-082 The command line takes the lock of a run too (changes one rule each of ADR-063 and ADR-080)
+
+- **Context.**
+  - A server holds a lock on a file while it executes a run, so every other server sees that the run is going on (ADR-052). The command line held none. A server could not tell a run that a command worked on from one whose program had died.
+  - The app therefore called such a run "Interrupted, or runs elsewhere" and asked the person before it resumed one (ADR-063). Since ADR-080 its record could be deleted as well.
+  - Measured with a scripted provider, while `execute` worked on a run of 4 model calls: a resume in the app was accepted and the run took 7 calls. A cancel was accepted, and the run completed all the same. A deletion was accepted, and the command wrote the record again with its next step.
+  - It also went wrong the other way round: `runs resume`, `runs approve` and `runs cancel` changed the record of a run that a server was executing.
+- **Decision.**
+  - `execute`, `runs resume`, `runs approve`, `runs cancel` and a live `bench` hold the lock of a run as long as they work on it, also while `--auto-resume` waits for the provider. If another program holds it, the command changes nothing and exits with `1`.
+  - A command looks for the run before it takes the lock, because what somebody typed is no name for a file.
+  - "Interrupted" now has one meaning: the program that executed the run has stopped. The name "Interrupted, or runs elsewhere" and the question before a resume are gone, because the answer is known.
+  - If the lock cannot be made, for example without the right to its folder, the command goes on and logs a warning. That run is not protected: a server that can write there still sees it as interrupted. A problem with the memory database never failed a run of the command line, and this keeps it so.
+- **Consequences.**
+  - The app shows a run of the command line as running, also while it waits for the provider, with the steps that are done, and can neither resume, cancel nor delete it until the command ends. It is stopped where it was started.
+  - `restore` refuses while a command executes a run, as it did for a server.
+  - A Python program that calls `WorkflowEngine` itself takes no lock, and neither does a command of an earlier version.
+  - The commands `run` and `batch` and an offline `bench` keep their runs in memory, so they need none.
+  - `tests/test_cli_engine.py` covers both directions and the benchmark, `tests/test_run_locks.py` the lock.

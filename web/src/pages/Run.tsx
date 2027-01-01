@@ -13,7 +13,7 @@ import {
 import { RunLink } from "../components/RunLink";
 import { Back, Confirm, Loading, Notice, PageTitle, Problem, State, Tag } from "../components/ui";
 import { useMay } from "../lib/may";
-import { progress, runState, stepMark, tokens, took, usage } from "../lib/runs";
+import { progress, runName, stepMark, tokens, took, usage } from "../lib/runs";
 import { count, moment, runMark } from "../lib/text";
 import "./Runs.css";
 
@@ -82,7 +82,7 @@ function Overview({ run }: { run: RunDetail }) {
   const mayEdit = useMay("edit");
   // The record of a campaign's run goes with the campaign, so there is nothing to offer for it.
   const canDelete = useMay("delete") && run.can_delete;
-  const [asking, setAsking] = useState<"cancel" | "resume" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"cancel" | "delete" | null>(null);
   const change = useMutation({
     mutationFn: (action: "pause" | "resume" | "cancel") => runs.change(run.id, action),
     onSuccess: store,
@@ -95,25 +95,19 @@ function Overview({ run }: { run: RunDetail }) {
     },
   });
   const busy = change.isPending || remove.isPending;
-  // No campaign started it, so the command line may be at work on it.
-  const unsure = run.status === "interrupted" && !run.campaign;
-  const confirmed = (action: "resume" | "cancel") => {
-    setAsking(null);
-    change.mutate(action);
-  };
 
   return (
     <section className="run panel" aria-labelledby="run">
       <h2 id="run">
         <span role="status">
           <State mark={runMark(run.status)}>
-            {run.pausing ? "Pausing" : runState(run)}
+            {run.pausing ? "Pausing" : runName(run.status)}
             {run.steps.length > 0 && `: ${progress(run)}`}
           </State>
         </span>
       </h2>
       <Figures run={run} />
-      <Situation run={run} unsure={unsure} />
+      <Situation run={run} />
       {change.error && <Problem title="The run was not changed" error={change.error} />}
       {remove.error && <Problem title="The record was not deleted" error={remove.error} />}
       {((mayEdit && (run.can_pause || run.can_resume || run.can_cancel)) || canDelete) && (
@@ -123,7 +117,7 @@ function Overview({ run }: { run: RunDetail }) {
               type="button"
               className="primary"
               disabled={busy}
-              onClick={() => (unsure ? setAsking("resume") : change.mutate("resume"))}
+              onClick={() => change.mutate("resume")}
             >
               Resume
             </button>
@@ -159,7 +153,6 @@ function Overview({ run }: { run: RunDetail }) {
           Its results and its numbers go with it, and it leaves the list of runs. This cannot be
           undone.
           {run.can_resume && " The run cannot be resumed after that."}
-          {unsure && " If the command line still works on it, it saves the record again."}
         </Confirm>
       )}
       {asking === "cancel" && (
@@ -168,21 +161,12 @@ function Overview({ run }: { run: RunDetail }) {
           confirm="Cancel the run"
           cancel="Let it go on"
           onCancel={() => setAsking(null)}
-          onConfirm={() => confirmed("cancel")}
+          onConfirm={() => {
+            setAsking(null);
+            change.mutate("cancel");
+          }}
         >
           It cannot be resumed after that. The results of finished steps stay.
-        </Confirm>
-      )}
-      {asking === "resume" && (
-        <Confirm
-          title="Is another program working on this run?"
-          confirm="No, resume it here"
-          cancel="Leave it"
-          onCancel={() => setAsking(null)}
-          onConfirm={() => confirmed("resume")}
-        >
-          No server executes it, but the command line may. If two programs work on one run, they
-          repeat its steps and overwrite each other.
         </Confirm>
       )}
     </section>
@@ -230,10 +214,15 @@ function Figures({ run }: { run: RunDetail }) {
 }
 
 /** Why the run is not going on, and what helps. */
-function Situation({ run, unsure }: { run: RunDetail; unsure: boolean }) {
+function Situation({ run }: { run: RunDetail }) {
   const mayApprove = useMay("approve");
   if (run.elsewhere) {
-    return <p className="hint">Another server executes this run. Pause or cancel it there.</p>;
+    return (
+      <p className="hint">
+        Another program executes this run: a second server or the command line. Only there can it be
+        stopped.
+      </p>
+    );
   }
   if (run.pausing) return <p className="hint">It pauses when the steps that are running end.</p>;
   const waiting = run.steps.filter((step) => step.status === "waiting_for_approval");
@@ -261,8 +250,7 @@ function Situation({ run, unsure }: { run: RunDetail; unsure: boolean }) {
     <Notice kind={run.status === "failed" ? "error" : "warning"}>
       {text && <LongText text={text} />}
       <p>
-        {unsure && "No server executes this run. Another program may, or it has ended."}
-        {run.status === "interrupted" && !unsure && "The server stopped during this run."}
+        {run.status === "interrupted" && "The program that executed this run has stopped."}
         {run.resume_after !== null &&
           ` The provider asks to wait ${took(Math.ceil(run.resume_after))}.`}
         {run.can_resume && " Resuming goes on after the last finished step."}

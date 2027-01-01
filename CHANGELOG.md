@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.1.2] - 2027-01-01
+
+### Fixed
+
+- A run that the command line executes is now safe from the app. `execute`, `runs resume`, `runs approve`, `runs cancel` and a live `bench` did not tell a server on the same data that they work on a run. The app called such a run "Interrupted, or runs elsewhere", and let a person resume it, which paid for steps twice, cancel it, which did not stop it, or delete its record, which the command then wrote again. The app now shows it as running and leaves it alone until the command ends ([ADR-082](docs/DECISIONS.md)).
+- The commands `runs resume`, `runs approve` and `runs cancel` refuse a run that a server executes. Before, both programs wrote the same record.
+
+### Changed
+
+- "Interrupted" now always means that the program that executed the run has stopped. The app no longer asks whether another program works on the run before it resumes one.
+
 ## [3.1.1] - 2026-12-31
 
 ### Added
@@ -636,7 +647,8 @@ non-English input, and add a measurement layer for it.
   which all slugify to the same fallback): the previous `save()` overwrote the
   earlier file. Output files are now guaranteed distinct.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.1...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.2...HEAD
+[3.1.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v2.5.0...v3.0.0

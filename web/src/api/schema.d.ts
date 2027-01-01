@@ -6065,7 +6065,7 @@ export interface components {
             running: boolean;
             /**
              * Elsewhere
-             * @description Another server on the same data executes it: pause or cancel it there.
+             * @description Another program on the same data executes it, a second server or the command line: stop it there.
              */
             elsewhere: boolean;
             /**
@@ -6210,7 +6210,7 @@ export interface components {
             workflow: string;
             /**
              * Status
-             * @description `interrupted`: no server executes it. The command line may, for a run without a campaign.
+             * @description `interrupted`: the program that executed it has stopped. It can be resumed.
              * @enum {string}
              */
             status: "starting" | "pending" | "planning" | "running" | "waiting_for_approval" | "paused" | "failed" | "completed" | "cancelled" | "interrupted";

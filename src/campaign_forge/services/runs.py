@@ -38,14 +38,13 @@ from ..orchestration.reuse import Reuse
 from ..orchestration.state import RunRecord
 from ..orchestration.store import RunPage
 from ..security.redaction import redact
-from .locks import RunLock, RunLocks
+from .locks import ELSEWHERE, RunLock, RunLocks
 
 #: A run shows its final status a moment before its thread ends (it is still being added
 #: to the history), so resuming or approving it waits this long for the thread.
 _HANDOVER_SECONDS = 1.0
 #: How often a cancel looks for the first checkpoint of a run that was just accepted.
 _POLL_SECONDS = 0.01
-_ELSEWHERE = "Run {} is executing in another process on the same data. Wait, or cancel it there."
 
 _log = get_logger("runs")
 
@@ -230,7 +229,7 @@ class RunService:
         record = self.record(run_id, scope=scope)
         # A lock has no scope: whose run it is has to be known before.
         if record is not None and self.runs_elsewhere(run_id):
-            raise RunStateError(_ELSEWHERE.format(run_id))
+            raise RunStateError(ELSEWHERE.format(run_id))
         if self.is_running(run_id, scope=scope) and record is None:
             record = self._cancel_start(run_id, scope)
             if record is not None:
@@ -354,7 +353,7 @@ class RunService:
         """Keep other processes from executing the run. The file of a dead one goes too."""
         lock = self._locks.acquire(run_id) if self._locks is not None else None
         if self._locks is not None and lock is None:
-            raise RunStateError(_ELSEWHERE.format(run_id))
+            raise RunStateError(ELSEWHERE.format(run_id))
         try:
             yield
         finally:
@@ -420,7 +419,7 @@ class RunService:
             if self._locks is not None:
                 lock = self._locks.acquire(run_id)
                 if lock is None:
-                    raise RunStateError(_ELSEWHERE.format(run_id))
+                    raise RunStateError(ELSEWHERE.format(run_id))
             try:
                 # It loads the run, so not under the lock that every run shares.
                 if check is not None:

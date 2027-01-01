@@ -165,13 +165,18 @@ it("shows long errors, waiting times and what a run can do", async () => {
   expect(sent).toEqual([["POST /runs/run-1/resume", null]]);
 });
 
-it("asks before it resumes a run that another program may execute", async () => {
-  const unknown: RunDetail = { ...RUN, status: "interrupted", can_resume: true, steps: [] };
-  const { user, sent } = openPage("/runs/run-1", { "GET /runs/run-1": [200, unknown] });
-  await user.click(await screen.findByRole("button", { name: "Resume" }));
-  const dialog = screen.getByRole("dialog", { name: "Is another program working on this run?" });
-  await user.click(within(dialog).getByRole("button", { name: "Leave it" }));
-  expect(sent).toEqual([]);
+it("resumes an interrupted run of no campaign at once: nothing works on it any more", async () => {
+  const stopped: RunDetail = { ...RUN, status: "interrupted", can_resume: true, steps: [] };
+  const { user, sent } = openPage("/runs/run-1", {
+    "GET /runs/run-1": [200, stopped],
+    "POST /runs/run-1/resume": [202, { ...stopped, status: "running", running: true }],
+  });
+  await screen.findByText(/^The program that executed this run has stopped\./);
+  expect(screen.getByText("Interrupted")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Resume" }));
+  await screen.findByText(/^Running/);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent).toEqual([["POST /runs/run-1/resume", null]]);
 });
 
 /** A suggested type: it is over, and no campaign will ever take its record along. */
@@ -213,7 +218,6 @@ it("keeps the page of a run whose record the server does not delete", async () =
   await user.click(await screen.findByRole("button", { name: "Delete the record..." }));
   const dialog = within(screen.getByRole("dialog", { name: "Delete the record of this run?" }));
   expect(dialog.getByText(/cannot be resumed after that/)).toBeTruthy();
-  expect(dialog.getByText(/still works on it, it saves the record again/)).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Delete for good" }));
   await screen.findByText("The record was not deleted");
   expect(screen.getByText(/is executing; wait or cancel it/)).toBeTruthy();
@@ -271,11 +275,11 @@ it("says which steps an earlier run did, and links to it", async () => {
   expect(screen.getByRole("link", { name: "run run-0" })).toBeTruthy();
 });
 
-it("leaves a run to the server that executes it", async () => {
+it("leaves a run to the program that executes it", async () => {
   const other = { ...RUN, status: "running", running: true, elsewhere: true, can_cancel: false };
   openPage("/runs/run-1", { "GET /runs/run-1": [200, other] });
-  await screen.findByText("Another server executes this run. Pause or cancel it there.");
-  expect(screen.queryByRole("button", { name: /Pause|Cancel|Resume/ })).toBeNull();
+  await screen.findByText(/^Another program executes this run: a second server or the command line/);
+  expect(screen.queryByRole("button", { name: /Pause|Cancel|Resume|Delete/ })).toBeNull();
 });
 
 const STEP_URL = "/runs/run-1/steps/positioning";

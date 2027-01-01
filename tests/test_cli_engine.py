@@ -5,21 +5,26 @@ from __future__ import annotations
 import io
 import json
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from campaign_forge import cli, cli_runs
+from campaign_forge import cli, cli_bench, cli_runs
 from campaign_forge.config import Settings
-from campaign_forge.exceptions import QuotaExhaustedError
+from campaign_forge.domain.scope import Scope
+from campaign_forge.exceptions import QuotaExhaustedError, RunStateError
 from campaign_forge.orchestration import (
     JsonFileRunStore,
     WorkflowEngine,
     classic_campaign,
     default_registry,
 )
+from campaign_forge.orchestration.factory import simulated_engine
 from campaign_forge.providers import CompletionRequest, FakeProvider, ProviderRouter
+from campaign_forge.services import Platform
+from campaign_forge.services.locks import RunLocks
 
 from .conftest import ART_PAYLOAD, COPY_PAYLOAD, MANAGER_TEXT, RESEARCH_TEXT
 
@@ -46,6 +51,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     def responder(request: CompletionRequest) -> str:
         agent = request.metadata["agent"]
+        if agent == "legacy.copywriter" and "meanwhile" in state:
+            state["meanwhile"]()
         if state["quota"] and agent == "legacy.copywriter":
             raise QuotaExhaustedError("tokens per day", resume_after=60.0)
         return SCRIPT[agent]
@@ -228,3 +235,153 @@ def test_the_planner_chooses_the_workflow(
     assert "Plan (llm): full-campaign" in out and "Status: completed" in out
     assert cli.main(["execute", "auto", "--brief", str(brief), "--json"]) == 0
     assert _json(capsys)["status"] == "completed"
+
+
+# --------------------------------------------------------------------------- #
+# One program for a run (ADR-082)
+# --------------------------------------------------------------------------- #
+ME = Scope.local()
+
+
+@pytest.fixture
+def server(env: dict[str, Any], tmp_path: Path) -> Iterator[Platform]:
+    """A server on the data of the command line."""
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        provider="fake",
+        memory_db=tmp_path / "memory" / "campaign_forge.db",
+        runs_dir=env["store"],
+    )
+    platform = Platform(settings)
+    yield platform
+    platform.close()
+
+
+def _locks(server: Platform) -> RunLocks:
+    return RunLocks.beside(server.settings.memory_db)
+
+
+def _run_id(server: Platform) -> str:
+    (run,) = server.engine.list_summaries(scope=ME).runs
+    return run.run_id
+
+
+def _refusal(action: Callable[[], object]) -> str:
+    try:
+        action()
+    except RunStateError as exc:
+        return str(exc)
+    return "not refused"
+
+
+def test_a_server_leaves_a_run_to_the_command_line_that_executes_it(
+    env: dict[str, Any], server: Platform, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Before, its record could be deleted or resumed in the app while the command line worked."""
+    seen: list[Any] = []
+
+    def look() -> None:
+        run_id = _run_id(server)
+        report = server.run_views.report(ME, run_id)
+        seen.append((report.status, report.running, report.elsewhere, report.can_delete))
+        seen.append(_refusal(lambda: server.delete_run(ME, run_id)))
+        seen.append(_refusal(lambda: server.resume(ME, run_id)))
+        seen.append(_refusal(lambda: server.cancel(ME, run_id)))
+
+    env["meanwhile"] = look
+    assert cli.main(["execute", "classic-campaign", "--brief", str(env["brief"])]) == 0
+    refused = f"Run {_run_id(server)} is executing in another process on the same data."
+    assert seen[0] == ("running", True, True, False)
+    assert [text.startswith(refused) for text in seen[1:]] == [True] * 3, seen
+
+    report = server.run_views.report(ME, _run_id(server))
+    assert (report.status, report.running, report.elsewhere) == ("completed", False, False)
+    server.delete_run(ME, report.run_id)
+    assert server.engine.list_summaries(scope=ME).runs == []
+    assert list(_folder(server).iterdir()) == []  # no lock stays behind
+
+
+def _folder(server: Platform) -> Path:
+    path = server.settings.memory_db
+    return path.with_name(f"{path.name}.running")
+
+
+@pytest.mark.parametrize("command", ["resume", "approve", "cancel"])
+def test_the_command_line_leaves_a_run_to_the_server_that_executes_it(
+    env: dict[str, Any], server: Platform, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    env["quota"] = True
+    assert cli.main(["execute", "classic-campaign", "--brief", str(env["brief"])]) == 3
+    run_id = _run_id(server)
+    (record,) = Path(env["store"]).rglob(f"{run_id}.json")
+    before = record.read_bytes()
+    capsys.readouterr()
+
+    args = ["runs", command, run_id, *(["copy"] if command == "approve" else [])]
+    with _locks(server).hold(run_id):  # as the server does while it executes the run
+        assert cli.main(args) == 1
+    assert "is executing in another process" in " ".join(capsys.readouterr().out.split())
+    assert record.read_bytes() == before
+
+    env["quota"] = False
+    if command != "approve":  # no step of this run waits for an approval
+        assert cli.main(args) == 0
+
+
+def test_a_resume_and_a_wait_for_the_provider_hold_the_run_too(
+    env: dict[str, Any], server: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held: list[bool] = []
+    env["meanwhile"] = lambda: held.append(_locks(server).held(_run_id(server)))
+    env["quota"] = True
+    assert cli.main(["execute", "classic-campaign", "--brief", str(env["brief"])]) == 3
+    assert not _locks(server).held(_run_id(server))  # a run that waits belongs to nobody
+    env["quota"] = False
+    assert cli.main(["runs", "resume", _run_id(server)]) == 0
+    assert held == [True, True]
+
+
+def test_a_run_that_waits_for_the_provider_is_listed_as_running(
+    env: dict[str, Any], server: Platform
+) -> None:
+    """`--auto-resume` holds a paused run until it goes on. The list and the page agree."""
+    env["quota"] = True
+    assert cli.main(["execute", "classic-campaign", "--brief", str(env["brief"])]) == 3
+    run_id = _run_id(server)
+
+    def listed() -> tuple[str, int]:
+        (line,) = server.run_views.page(ME, limit=10).lines
+        return line.status, server.run_views.page(ME, limit=10, status="paused").total
+
+    assert listed() == ("paused", 1)
+    with _locks(server).hold(run_id):
+        assert listed() == ("running", 0)
+        assert server.run_views.report(ME, run_id).status == "running"
+    assert listed() == ("paused", 1)
+
+
+def test_an_unknown_run_gets_no_lock(
+    env: dict[str, Any], server: Platform, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for typed in ("run-missing", "../../outside"):
+        for command in ("resume", "cancel"):
+            assert cli.main(["runs", command, typed]) != 0
+    assert list(tmp_path.rglob("*.lock")) == [] and not _folder(server).exists()
+
+
+def test_a_live_benchmark_holds_its_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its runs are in the same store, so a server lists them as well."""
+    memory_db = tmp_path / "memory" / "campaign_forge.db"
+    locks = RunLocks.beside(memory_db)
+    held: set[bool] = set()
+
+    def factory(settings: Settings) -> WorkflowEngine:
+        engine = simulated_engine()
+        engine.events.subscribe(lambda event: held.add(locks.held(event.run_id)))
+        return engine
+
+    monkeypatch.setattr(cli_bench, "build_engine", factory)
+    assert cli.main(["bench", "ad-pack", "--only", "baseline-ecommerce"]) == 0
+    assert held == {True} and not locks.any_held()

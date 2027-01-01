@@ -38,6 +38,7 @@ from .services.lab import (
     run_benchmark,
 )
 from .services.lab_revisions import REVISION_DATASET
+from .services.locks import RunLocks
 
 
 def add_bench_command(subparsers: Any, common: Any) -> None:
@@ -76,6 +77,8 @@ def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) ->
             raise ConfigurationError(f"No case in {name!r} matches --only {' '.join(args.only)}.")
     baseline = load_report(args.baseline) if args.baseline else None
     engine = simulated_engine() if args.offline else build_engine(settings)
+    # Offline runs stay in memory. Live ones are stored where a server sees them.
+    locks = None if args.offline else RunLocks.beside(settings.memory_db)
 
     def progress(result: CaseResult) -> None:
         if not args.json:
@@ -87,7 +90,13 @@ def cmd_bench(args: argparse.Namespace, console: Console, settings: Settings) ->
         what = definition.id if definition else "one agent for each case"
         console.print(f"Benchmark: {what} on {name} ({len(cases)} cases, {mode})")
     report = run_benchmark(
-        engine, definition, cases, dataset=name, version=__version__, on_case=progress
+        engine,
+        definition,
+        cases,
+        dataset=name,
+        version=__version__,
+        on_case=progress,
+        locks=locks,
     )
     regressions = compare(report, baseline) if baseline else []
     for target, text in (

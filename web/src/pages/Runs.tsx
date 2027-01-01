@@ -3,7 +3,7 @@ import type { RunStatus } from "../api/client";
 import { type RunListItem, useRuns } from "../api/runs";
 import { EditReport } from "../components/learning/EditReport";
 import { Loading, Notice, PageTitle, Problem, State, When } from "../components/ui";
-import { FILTERS, rest, runName, runState } from "../lib/runs";
+import { FILTERS, rest, runName } from "../lib/runs";
 import { count, runMark } from "../lib/text";
 import "./Runs.css";
 
@@ -140,7 +140,7 @@ function Row({ run }: { run: RunListItem }) {
         <span className="sub narrow">{run.created_at && <When at={run.created_at} />}</span>
       </td>
       <td>
-        <State mark={runMark(run.status)}>{runState(run)}</State>
+        <State mark={runMark(run.status)}>{runName(run.status)}</State>
       </td>
       <td>
         {run.steps_done} of {run.steps_total}
