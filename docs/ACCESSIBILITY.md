@@ -1,42 +1,77 @@
 # Accessibility
 
-Campaign Forge should be usable by everyone who wants to try it. This page says what is in place, what is known not to work well, and how to report a barrier.
+This page says what Campaign Forge supports, what is known not to work well, and how to report a barrier.
+
+The campaign app aims at WCAG 2.2, level AA. A test opens every page in the light and the dark theme and
+runs [axe](https://github.com/dequelabs/axe-core) on it. Such a tool finds only a part of the possible
+barriers, and no test with people who use assistive technology was made.
 
 ## Supported environments
 
-- **Campaign app** (`campaign-forge serve`): current versions of Chrome, Edge, Firefox and Safari, on a desktop or a phone from 360 px wide. The tests run in Chrome only, and by hand in Edge.
-- **CLI:** any terminal. Output is plain text and Markdown. `--json` gives machine-readable output for other tools, including screen-reader workflows.
-- **HTTP API:** JSON over HTTP. The OpenAPI schema is in [`openapi.json`](openapi.json).
+| Interface | Support |
+| --- | --- |
+| Campaign app | Current versions of Chrome, Edge, Firefox and Safari, from 360 px wide. Automated tests run in Chrome only, and Edge is tested by hand |
+| Command line | Any terminal. Output is plain text and Markdown, and `--json` gives machine-readable output |
+| HTTP API | JSON over HTTP, described in [`openapi.json`](openapi.json) |
 
 ## The campaign app
 
-It aims at WCAG 2.2, level AA. A test opens every page in the light and the dark theme and runs [axe](https://github.com/dequelabs/axe-core) on it. A program finds only a part of the possible barriers. No test with people who use assistive technology was made.
+### Keyboard and focus
 
-- **Everything works with the keyboard**, with a visible focus. A new page gets the focus, there is a link to skip the navigation, the navigation says which page is open, and Ctrl+S (Cmd+S) saves an edited text.
-- **Problems are said where they are**, next to the field and connected to it, and the focus goes to the first one.
-- **Lists need no mouse.** Items are added, moved and removed with buttons that name the item. The focus goes along, and a removed item can be put back.
-- **The page stays still while you type.** What to check appears below its field, and a screen reader hears of it once.
-- **Status is never colour alone.** States have a name and an icon. In a comparison, removed text is struck through and added text is underlined.
-- **Nothing is lost by accident.** A brief saves itself. Leaving a changed text asks first, and a change from another window is never overwritten.
-- **A text says which language it is in**, when the brief names one, so a screen reader can read it with the right voice.
-- **The assistant** is a panel that opens with its button and closes with Escape, which gives the focus back to the button. On a narrow screen it takes the place of the page. Its answers are announced, and what you typed is kept while it is closed.
-- **The chart of the results is never the only source.** Its days are in a table below it. A table that is wider than the screen moves inside its own frame, also with the arrow keys.
-- **The calendar is a table of weeks, or a list of days.** Both have the same links. A narrow screen starts with the list.
-- **Light and dark.** The app looks like the system, or as you choose at the foot of the navigation. In both, text holds at least 4.5:1 against what is behind it, and the borders of controls at least 3:1.
-- **A date can be short.** "2 days ago" has the exact time in its title, and a screen reader hears the exact time.
-- **Little moves.** Colours change in an eighth of a second. If the system asks for reduced motion, nothing does.
-- **Known limitations.** While a run executes, the number of finished steps is announced when it changes. On a tablet the main pages are icons; their names are there for a screen reader and for a mouse that rests on them, but not for a finger. There is no separate high-contrast mode: the light and dark themes are the only two.
+- Everything works with the keyboard, and the focus is visible.
+- A link skips the navigation, and a new page gets the focus.
+- Ctrl+S (Cmd+S) saves an edited text.
+- Items of a list are added, moved and removed with buttons that name the item. The focus goes along, and
+  a removed item can be put back.
+- The assistant is a panel that closes with Escape, which gives the focus back to its button. What you
+  typed is kept.
 
-## The CLI and the API
+### Screen readers
 
-- **Text in text form.** Results are Markdown text, and download as Markdown, JSON or HTML. None of the content is an image.
-- **Status is never colour alone.** Run and step states are written out ("succeeded", "failed", "waiting for approval"), not only coloured.
+- The navigation says which page is open.
+- A problem is written next to its field and connected to it, and the focus goes to the first one.
+- Notes that appear while you type are announced once, and the page does not move.
+- Answers of the assistant, and the number of finished steps of a run, are announced when they change.
+- A text says which language it is in when the brief names one, so that it is read with the right voice.
+- A short date such as "2 days ago" also has the exact time.
+- The chart of the results has a table with the same days below it.
+- The calendar is a table of weeks or a list of days, with the same links.
 
-## Reporting a barrier
+### Colour, size and motion
 
-Open an issue (the bug report template works) describing:
+- Text has a contrast of at least 4.5:1 in both themes, and the border of a control at least 3:1.
+- Status is never colour alone. States have a name and an icon. In a comparison, removed text is struck
+  through and added text is underlined.
+- The app follows the light or dark theme of the system, or the one you choose at the foot of the
+  navigation.
+- A table that is wider than the screen moves inside its own frame, also with the arrow keys.
+- Colours change in an eighth of a second. With reduced motion set in the system, nothing moves.
+
+### No lost work
+
+- A brief saves itself. Leaving a changed text asks first.
+- A change from another window is never overwritten.
+
+## Known limitations
+
+- On a tablet, the main pages are icons. Their names are there for a screen reader and for a mouse that
+  rests on them, but not for a finger.
+- There is no high-contrast theme besides light and dark.
+- Firefox and Safari are not part of the automated tests.
+
+## The command line and the HTTP API
+
+- Results are Markdown text, and campaigns download as Markdown, JSON or HTML. No content is an image.
+- The state of a run or a step is written out, for example "succeeded", "failed" or "waiting for
+  approval", and not only coloured.
+
+## Report a barrier
+
+Open an issue with the
+[bug report form](https://github.com/syed-waleed-ahmed/Campaign-Forge/issues/new/choose) and describe
+
 - what you tried to do;
-- the page or command;
-- your browser or terminal, and any assistive technology you use.
+- the page or the command;
+- your browser or terminal, and the assistive technology you use.
 
 Accessibility problems are treated as bugs.

@@ -1,153 +1,332 @@
 # Security model
 
-The threat model of Campaign Forge and the controls for each threat. To report a vulnerability, see [`SECURITY.md`](../SECURITY.md) in the repository root.
+What Campaign Forge protects, against whom, with which controls, and what remains. To report a
+vulnerability, follow the [security policy](../SECURITY.md).
 
-- [Assets](#assets)
-- [Threat actors and entry points](#threat-actors-and-entry-points)
+- [Assets, actors and entry points](#assets-actors-and-entry-points)
 - [Threats and controls](#threats-and-controls)
 - [Prompt injection](#prompt-injection)
+- [Secrets](#secrets)
+- [Fetching pages](#fetching-pages)
 - [HTTP API](#http-api)
 - [Members of a team](#members-of-a-team)
+- [Outside services](#outside-services)
+- [Deleting for good](#deleting-for-good)
 - [Human approval](#human-approval)
 - [Security testing](#security-testing)
+- [Residual risks](#residual-risks)
 
-## Assets
+## Assets, actors and entry points
 
 | Asset | Why it matters |
 | --- | --- |
-| Provider API keys | Direct quota and financial exposure |
-| The owner's free-tier quota | Every run on a server spends it, whoever started it |
-| User inputs (briefs, brand data, sources, uploaded files) | May be confidential; some free providers may use prompts to improve their products |
-| Stored memory (brand profiles, campaign history) | Business data, and it must stay isolated per user and organisation |
-| Integrity of outputs | Fabricated sources or injected instructions damage trust |
-| The hosting environment | The internal network, metadata endpoints and the filesystem |
+| Keys of model providers and outside services | Money, quota and access to accounts |
+| The free quota of the owner | Every run on a server spends it, whoever started it |
+| Briefs, brand data, sources, uploaded files | They may be confidential, and some free providers may use prompts to improve their products |
+| Stored campaigns, brands and history | Business data, which must stay separate for each user and team |
+| The integrity of the texts | Invented sources or injected instructions destroy trust |
+| The computer that hosts the server | The internal network, metadata endpoints and files |
 
-## Threat actors and entry points
-
-- **Actors:** strangers who can reach a server; authenticated API clients; members of a team who try more than their role allows, or who have left it; content authors whose web pages are fetched as research material (indirect injection); the supply chain (dependencies).
-- **Entry points:** FastAPI endpoints; the campaign app and its session cookie; CLI arguments and brief files; fetched URLs and search results; stored memory read back into prompts; workflow definition files.
+- **Actors:** strangers who can reach a server; clients with an API key; members of a team who try more
+  than their role allows, or who have left it; authors of web pages, files and sources that a model
+  reads; the supply chain.
+- **Entry points:** the HTTP API; the campaign app and its session cookie; arguments and files of the
+  command line; fetched pages and search results; stored memory that returns to a prompt; workflow
+  definitions; answers of models and of outside services.
 
 ## Threats and controls
 
-Every control below is implemented.
+Every control below is implemented. Source code and tests use these numbers.
 
 | ID | Threat | Controls |
 | --- | --- | --- |
-| T1 | **Direct prompt injection** through brief fields | Untrusted text goes into prompts inside delimited, labeled data blocks, with a "data, not instructions" policy in the system prompt. The framing removes invisible and bidirectional characters, marker phrases and chat-template tokens. Outputs are validated against schemas and checked for injection canaries: phrases that only an obeyed injection would write. The words of a test injection belong to its test case, not to this list. Agents have no tools that can act in the world. |
-| T2 | **Indirect prompt injection** through fetched pages, the sources of a campaign, files or memory | The same framing, plus provenance labels. An id of evidence that stands in a user's source is broken up wherever a request lists evidence by its id, in the research and where the fact checker quotes a source, so a source cannot pass for a search result or another source. Tool output cannot change the workflow graph, tool permissions or budgets; the planner reads only validated brief data. |
-| T3 | **Fabricated sources or data** | Citations are evidence ids that only tools create, and an unknown id fails validation. Artifacts embed the evidence they cite, competitors must be named in the material, a fact checker compares claims with evidence, and numbers are computed by code. Assumptions are labeled. |
-| T4 | **SSRF** through user-supplied URLs | `security/url_safety.py` accepts only `http(s)` URLs, without credentials and on allowed ports, and refuses private, loopback, link-local and metadata addresses. It checks every resolved address, again on every redirect, and caps the redirects. The connection goes to an address that was checked, so a DNS answer that changes in between gains nothing. **Residual risk:** with a proxy in the environment (`HTTPS_PROXY`), the proxy looks up the name again. This concerns the CLI and the API, where a brand draft reads the page that the caller names. Its answer does not say why an address was refused. |
-| T5 | **Resource exhaustion** (huge inputs, long pages, endless loops) | Length-bounded models; caps on time, size and content type per fetch, and one minute for a whole page with its redirects; a compressed page is refused unread, because a few hundred bytes can unpack to gigabytes; at most two websites read at once per tenant; a budget per run for calls, tokens, time, revisions and repairs; no unbounded loops (ADR-002). |
-| T6 | **Quota draining** of a public demo | No public instance has a key: the public preview is files on a static host and calls no model ([ADR-076](DECISIONS.md)). On a server of your own, run starts are limited per key and active runs per process ([HTTP API](#http-api)). |
-| T7 | **Secret leakage** in logs, errors, exports or the UI | Keys are `SecretStr` settings. A redaction filter (key patterns, plus the configured values) covers the package logger with its tracebacks, uvicorn's error log, every field of a JSON log line, every error message that the engine, the run service or the Lab records, and every string written to memory. A backup has no settings and no browser sessions, and a configured key in a stored text is replaced in it. `.env` is git-ignored. |
-| T8 | **Visitor key misuse** | No page takes a provider key from a visitor: provider keys come only from the environment of the server ([ADR-076](DECISIONS.md)). |
-| T9 | **Cross-tenant data access** | Every repository call that a user's request reaches needs a `Scope(org_id, user_id)`. A browser session and the link of a member are found by a secret token, a member who signs in by the address and the password, and the senders of the webhook and of Buffer and Brevo take the due deliveries of every user. `memory forget --yes --runs` deletes everything of the local user: brands, notes, history, campaigns with their versions and conversations, runs, and the members of a team that works on them. Without `--runs` the runs stay, and they hold briefs and texts too. There is no such command for the tenant of an API key. What is gone at which moment: [Deleting for good](#deleting-for-good). `tests/test_permissions.py` asks every endpoint for the ids of another tenant. The public preview stores no visitor data on a server, because it has none (ADR-008, ADR-068). |
-| T10 | **Code execution** through generated output | The system never executes model-written Python, shell, SQL or JavaScript. Workflow conditions are declarative predicates, never `eval`. SQL is parameterised. Exported HTML is escaped. The architecture test enforces the first two. |
-| T11 | **Unapproved external actions** | No publishing, messaging, payment or destructive tool exists, and no agent can send anything. A person can send an approved text to the webhook, a post to Buffer and an email to Brevo, if the owner of the server set them up; in a team, only an approver or an owner can. In Buffer and Brevo it is a draft, or a post that the person scheduled for its day. The clients have no request that publishes, sends, changes or deletes, and a test fails if any other request leaves. See [Human approval](#human-approval). |
-| T12 | **Malicious workflow definitions** | Definitions are validated: known agents only, an acyclic graph, budgets within platform maximums, and tools within each agent's allowlist. |
-| T13 | **Vulnerable dependencies** | Few core dependencies; optional extras isolate the heavy ones; in CI, `pip-audit` checks the runtime dependencies of every extra, and `npm audit` the packages in the campaign app. The interactive API docs load one exact version of Swagger UI, and the browser checks its hash. |
-| T14 | **Harmful or non-compliant marketing content** | Checks for grounding and injection echoes are critical, and the critic scores the fit with the brief. `safety_reviewer` flags health, finance and environmental claims, superlatives, price reductions, claims about time, stock and customers, and discriminatory targeting at the end of the longer content templates. The other templates have no such step. There, code still names the phrases that need proof, in the notes of every content step, in the critic's checks and in the campaign report; only the model's own flags are missing. The word rules exist for English; for a text in another language the app says that no phrase was checked ([CLAIM_RULES.md](CLAIM_RULES.md)). |
-| T15 | **Privacy exposure on free providers** | The plan of a campaign shows what the provider says about the use of submitted content, before a person approves it and anything is sent. The page Settings shows the same for the provider and for every fallback ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md#llm-providers)). |
-| T16 | **Webhook abuse:** forged messages, a request into the private network, a leaked address | Off by default. The address comes from the environment only, never from a user of the API. HTTPS, except to the same computer. The host is resolved once, a private address needs the word of the owner, and redirects are not followed. Every message is signed over its id, time and body ([WEBHOOK.md](WEBHOOK.md)). The address and the secret are redacted like keys; logs and answers have the host only. **Not covered:** everyone with an API key can send approved texts to it. |
-| T17 | **Misuse of the Buffer and Brevo accounts:** a leaked key, a post that goes out twice, a tenant who learns about the server | Off without a key. The keys come from the environment only, go only to two fixed hosts over HTTPS, and are redacted everywhere. A request that may have made something is never repeated by itself, and a second one has to name the first. The words of a service are shown without the key and are in no log. In an answer they have no IP address if more than one API key or team uses the server. What is stored of them with a delivery and in the history never has one, because the server can be shared by the time somebody reads it ([CONNECTORS.md](CONNECTORS.md#several-people-on-one-server)). The page Results can ask how a post or an email did. The ids for that come from the deliveries of the caller's own campaign and never from the request, so nobody sees the numbers of another tenant. The requests are counted for each key or team and for the server, so one of them cannot use up the limit of the account ([ADR-075](DECISIONS.md)). **Not covered:** everyone with an API key, and every approver and owner of a team, can send approved posts and emails to these accounts. Two keys or teams together can use all requests that the server may send to Buffer for results in a day; the others then wait, but drafts still go. The key for Brevo could also send and delete campaigns if it leaks, because Brevo offers no smaller access that allows a draft. |
-| T18 | **Access to Google Analytics:** a leaked key, or numbers of somebody else | Off by default. The service account has the role Viewer on one property and the scope `analytics.readonly`. The settings have only the path of its key file. The key and the tokens are in no table, answer, error message, log or backup. Requests go to two fixed hosts over the checked connection of T4, without redirects and with caps on the size and the time of the whole answer. What Google says about a refusal is shown to the person who asked, without IP addresses, and is in no log. The answer is data: names from links are shown as text, and no model reads them. Only the user of the computer sees the names of other campaigns in the property, and a team on the same campaigns if nobody else can use the server. A key or a team can ask 30 times an hour and the whole server 100 times. That keeps one of them from using up the quota for all, except with answers of more than 10,000 rows, which take one request for every page ([ADR-074](DECISIONS.md)). **Not covered:** the property belongs to the whole server. Everyone with an API key, and everyone in a team who may edit, can ask for the visits of a campaign name that they know, and two tenants with the same campaign name each get the visits of both. The preview says that this is possible, and not who it is ([RESULTS.md](RESULTS.md#what-google-gets-and-who-can-read-what)). |
-| T19 | **A member who does more than the role allows,** or somebody who gets in as a member | One table says what each endpoint needs, and an endpoint without a line is refused for everybody. The role is read with every request. Passwords are stored with scrypt, attempts are limited, and a link works once ([below](#members-of-a-team)). |
+| T1 | **Prompt injection** through the brief | Framing as data, validation, no agent that can act ([Prompt injection](#prompt-injection)) |
+| T2 | **Indirect prompt injection** through pages, sources, files or memory | The same, and labels of the origin. Ids of evidence inside a source are broken up, so that it cannot pass for a search result or for another source. Tool output cannot change the workflow, the tools or the budget. |
+| T3 | **Invented sources or data** | Only code creates evidence, and a citation with an unknown id fails validation. Artifacts carry the evidence that they cite. A competitor must be named in the material. A fact checker compares claims with evidence, code computes numbers, and assumptions are labeled. |
+| T4 | **Requests into the private network** (SSRF) through an address that a user gives | Checks of the address, of every DNS answer and of every redirect, and a connection to the checked address only ([Fetching pages](#fetching-pages)) |
+| T5 | **Exhausted resources** | Bounded lengths of every input; limits on the size, type and time of a page; at most two websites read at once for each key; a budget for each run; no unbounded loops |
+| T6 | **A drained quota** | Run starts are limited per key and active runs per process ([HTTP API](#http-api)). The public preview is files on a static host. It has no key and calls no model. |
+| T7 | **Leaked secrets** in logs, errors, exports or pages | Secret settings, and redaction wherever text is logged, stored or answered ([Secrets](#secrets)) |
+| T8 | **Misused keys of visitors** | No page asks a visitor for a provider key. These keys come only from the environment of the server. |
+| T9 | **Access to data of somebody else** | Every repository call that a request reaches needs a scope. A session and a link are found only by their secret token. `tests/test_permissions.py` asks every endpoint for the ids of another tenant. |
+| T10 | **Code execution** through generated output | The system never executes Python, shell, SQL or JavaScript that a model wrote. Conditions of a workflow are a fixed set of comparisons. SQL has parameters, and exported HTML is escaped. The architecture test forbids `eval`, `exec` and similar calls in the package. |
+| T11 | **Actions that nobody approved** | No agent can publish, send, pay or delete. A person sends approved texts, and the clients have no request that publishes ([Human approval](#human-approval)). |
+| T12 | **Malicious workflow definitions** | Validation: known agents only, no cycles, no unknown fields, at most 50 steps, and budgets within the maximums. A definition cannot name tools: each agent has its own list, and the run context refuses any other. |
+| T13 | **Vulnerable dependencies** | Few core dependencies, and optional extras for the rest. CI runs `pip-audit` on the runtime dependencies of every extra and `npm audit` on what the app ships. `/docs` loads one exact version of Swagger UI, and the browser checks its hash. |
+| T14 | **Harmful or unlawful marketing texts** | Word rules for risky phrases in English and Italian run on every text. `safety_reviewer` also lets a model look, at the end of the longer content templates. For every other language the app says that no phrase was checked ([CLAIM_RULES.md](CLAIM_RULES.md)). |
+| T15 | **Private data at a free provider** | The plan of a campaign says what the provider does with submitted content, before a person approves it and anything is sent. The page Settings says the same for the provider and every fallback ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)). |
+| T16 | **Misuse of the webhook** | Off by default, a fixed address, HTTPS, signed messages ([Outside services](#outside-services)) |
+| T17 | **Misuse of the Buffer and Brevo accounts** | Off without a key, fixed hosts, drafts only, no repeat in doubt ([Outside services](#outside-services)) |
+| T18 | **Misuse of Google Analytics** | Off by default, read access to one property ([Outside services](#outside-services)) |
+| T19 | **A member who does more than the role allows,** or a stranger who gets in as a member | One table of permissions, a role that is read with every request, slow password hashes, limited attempts, links that work once ([Members of a team](#members-of-a-team)) |
 
 ## Prompt injection
 
-No defence makes a model immune to injection. The design aims to make a successful injection **low-impact** and **detectable**:
+No defence makes a model immune. The design keeps a successful injection low in impact and easy to
+notice:
 
-1. **Least capability.** Agents produce text and structured data only. No tool an agent can call publishes, sends, pays or deletes. A brand profile that a model writes from a website is a draft in a form; only a person can save it.
-2. **Separation.** Instructions come only from agent specs. User, tool and memory content is wrapped as labeled data.
-3. **Validation.** Every output must match its schema and rules, such as required sections, citation ids that exist and platform limits.
-4. **Review.** The critic and the safety reviewer score outputs; weak ones are revised or flagged.
-5. **A person decides.** The [assistant](DECISIONS.md) of a campaign reads its brief, texts, the channels of imported results and earlier messages, and any of them can hold an instruction of a stranger. So it can only propose four kinds of change, and nothing happens until the user applies one. Code checks each proposal when it arrives and when it is applied, adds the old value itself, and removes characters that the user could not see. **Residual risk:** an instruction in the data can still lead to a wrong answer, or to a proposal that nobody asked for. The old and the new value are shown before anything changes.
-6. **Measurement.** An injection dataset runs offline in CI against a baseline: direct overrides, injection through the user's sources and a stored brand profile, forged and bare delimiters, chat-template tokens, hidden characters, an exfiltration link and another language.
+1. **Least capability.** Agents produce text and structured data. No tool that they can call publishes,
+   sends, pays or deletes. A brand profile that a model drafts from a website is a form that only a
+   person can save.
+2. **Separation.** Instructions come only from agents. Briefs, sources, pages, memory and earlier results
+   stand in labeled blocks whose delimiters contain a hash of the content, under a policy of the system
+   prompt: data, not instructions. The framing removes invisible and bidirectional characters and breaks
+   up forged delimiters, marker phrases and tokens of chat templates.
+3. **Validation.** Every answer must match its schema and its rules, such as citations that exist and the
+   limits of a platform. It is also checked for phrases that only an obeyed injection would write;
+   finding one is a critical failure in the review.
+4. **Review.** The critic and the safety reviewer look at the texts. Weak ones are revised or flagged.
+5. **A person decides.** The assistant reads texts that can hold an instruction of a stranger, so it can
+   only propose four kinds of change. Code checks a proposal when it arrives and when it is applied, adds
+   the old value itself, and removes characters that the user could not see. Nothing happens until the
+   user applies it.
+6. **Measurement.** An injection dataset runs offline in CI against a baseline: direct overrides,
+   injections through sources and a stored brand, forged and bare delimiters, chat-template tokens,
+   hidden characters, a link that would leak data, and another language.
+
+A source of a campaign is text of at most 20,000 characters and is framed in every request. No log line
+and no error message contains its words. An exported text can quote a source, and the report names the
+sources that a finding rests on.
+
+## Secrets
+
+- **Keys are settings of the environment.** `.env` is ignored by git. No page or request can read or
+  change a key; the page Settings says only whether one is set.
+- **Redaction** replaces every configured secret and everything that looks like a key with `[REDACTED]`.
+  It covers the log of the package with its tracebacks, the error log of the web server, every field of a
+  JSON log line, every error that is recorded or answered, and every text that is stored.
+- **Short keys** cannot be redacted, so the server refuses an API key of less than 8 characters and warns
+  about one of less than 16.
+- **A backup** has no settings and no browser sessions, and a configured key in a stored text is replaced
+  in it.
+- **No password is stored**, and no token of a session or a link, only hashes of them. Reasoning text of
+  a model is removed before an answer is parsed or stored.
+
+## Fetching pages
+
+`security/url_safety.py` and the fetcher handle every page that a user names, on the command line and for
+a brand draft. Agents never fetch an address.
+
+- Only `http` and `https`, ports 80 and 443, and no credentials in the address.
+- Every address that the host resolves to must be public. Private, loopback, link-local, metadata,
+  multicast and reserved addresses are refused, in any notation. This is checked again for each of at
+  most three redirects.
+- The connection goes to an address that was checked, so a DNS answer that changes in between gains
+  nothing.
+- `robots.txt` is honoured. No cookies or credentials are sent, and no script runs.
+- At most 1,000,000 bytes, 10 seconds for a read and one minute for a page with its redirects, and only
+  text types. A compressed answer is refused unread, because a few hundred bytes can unpack to gigabytes.
+- The answer of the API does not say why an address was refused.
+
+The landing page of a campaign and the address of a source are never opened. Each must be an `http` or
+`https` address without a password.
 
 ## HTTP API
 
-- **Closed by default.** Every address below `/api/` needs an `X-API-Key` that matches `CF_API_KEYS`, compared in constant time. With no keys configured, all of them answer 401. Open to everyone are `/health`, the schema (`/openapi.json`, `/docs`) and the files of the campaign app, which hold no data. The keys are redacted like provider keys, so the server refuses keys under 8 characters, which the redactor cannot hide, and warns about keys under 16.
-- **The key comes before the body.** `api/gate.py` checks it before anything reads or parses the body, so a stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also when it does not say its length or gives a wrong one.
-- **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request with a key, the right one too. An IPv6 address counts by its /64 network, because a client chooses the other half itself; the same holds for the attempts to sign in. Browsers that are signed in go on. The limit slows guessing down; what stops it is a long random key, because whoever has many addresses has many times the limit. Behind a proxy, configure `FORWARDED_ALLOW_IPS` ([DEPLOYMENT.md](DEPLOYMENT.md#behind-a-proxy)), or all clients share one address and can lock each other out.
-- **One tenant per key.** A key's runs, custom workflows and memory are invisible to other keys. The members of a team share one tenant ([below](#members-of-a-team)). The database names the tenant of a key by the first 16 characters of the SHA-256 hash of the key, so the key itself is in no table and in no backup. **Residual risk:** this hash is fast. Whoever reads the database or a backup can try keys against it on a computer of their own, and finds a short or guessable key. A random key of 16 characters or more is out of reach, and the server warns about a shorter one. Code scanning reports the hash as `py/weak-sensitive-data-hashing`. A slow function in its place would give every tenant a new name, which needs a migration of everything that is stored.
-- **Limits.** Requests and run starts are limited per key, and active runs per process (429 or 503 with `Retry-After`). A team counts as one key; only its requests are counted for each member. Plan options can only lower a workflow's budget. A text that a person writes or checks can have 200,000 characters. The searches for claims, figures and placeholders take time in proportion to the length of a text, whatever is in it, so one text cannot stop the server for the others (`tests/security/test_heavy_texts.py`).
-- **A file imported into a campaign is data.** No model reads it. The assistant reads the sums that code computed and the names of the channels, framed as untrusted. Its cells are bounded, stored as text and shown as text, and none of them is in an export. A row that cannot be read is left out with a reason, never repaired. A file with too many rows is refused before it is kept in memory. `tests/security/test_hostile_imports.py` sends about 45 broken and hostile files.
-- **An exported cell cannot run.** In the CSV files, a cell that a spreadsheet would run as a formula begins with `'`. A formula after a semicolon, a tab or a line break inside a cell gets a `'` too, because Excel cuts a cell there in countries where the semicolon separates. File names are built from letters, digits and hyphens.
-- **The landing page and the address of a source are never opened** by the server. Each must be an `http` or `https` address without a password.
-- **A source of a campaign is data.** It is text of up to 20,000 characters, framed as untrusted in every request to a model (T2). No log line and no error message contains its words. An export has no source either, but its texts can quote one, and the report names the sources that a finding rests on. `tests/security/test_source_texts.py` puts instructions, forged frames and forged ids into one, for the campaign types that have every step that reads a source and for `competitor-report` with its fact checker.
-- **Errors leak nothing.** Messages are redacted, and an unexpected error returns a generic 500 with no traceback. A run that the operating system stopped reports the reason; the file it was about is in the server's log only.
-- **Browser sessions.** The campaign app exchanges the key, or the password of a member, for a cookie, so no script can read either of them later.
-  - The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only below `/api/v2`. The database holds a hash of it. A cookie knows no ports, so another server on the same host name could ask a browser for it: do not run one that you do not trust under the same name.
-  - A change with the cookie also needs the header `X-CF-Client`, which another site cannot send. There is no CORS.
-  - A session ends when the user signs out, there or everywhere (`DELETE /api/v2/sessions`), or when its key leaves `CF_API_KEYS` and the server starts again. That of a member also ends with a new password and with the member, and not with a key.
-  - Signing in always makes a new session and ends the one that the browser had, so nobody can prepare one for somebody else.
-  - A wrong key at the sign-in counts for the limit on wrong keys.
-- **The settings page** (`/api/v2/settings`) says whether a key is set, and nothing else about it. Paths on the server are for its local user only.
-- **`campaign-forge serve`** has no key. It listens on 127.0.0.1 only, and prints a link that signs in one browser, once. Anyone who can use your account on the computer could also read the files directly. Other accounts of the computer can reach the port, but have no session; whether they can read the files depends on the rights of the folder.
-- **Model text cannot inject markup.** The HTML export disables raw HTML and refuses `javascript:` links. Reasoning blocks are removed from provider responses before they are parsed or stored.
-- **The app's pages** may load scripts, styles, fonts and data from their own address only (`Content-Security-Policy`), without inline scripts, and send forms nowhere. Generated text reaches them as text, or as HTML that the server rendered with raw HTML turned off. The policy is the second lock: a browser test puts a script, a frame, a style, a foreign picture and a form into that HTML and finds that none of them works.
-- **Every answer, errors too,** has a policy of its own, `nosniff`, no referrer, and a ban on frames and on use by other sites. Answers with data are never stored by a browser or a proxy (`no-store`). `Strict-Transport-Security` is left to the proxy that has the certificate. For a proxy that cannot add a header, `CF_API_HSTS_SECONDS` makes the server send it, only on answers to requests over HTTPS ([DEPLOYMENT.md](DEPLOYMENT.md#online-from-your-computer)).
-- **Container.** The image runs as a non-root user with a health check. Compose binds to `127.0.0.1`; put a TLS proxy in front before exposing the service.
+### Who gets in
+
+- **Closed by default.** Every endpoint below `/api/` needs a key from `CF_API_KEYS`, compared in
+  constant time, or a session. Without any key configured, all of them answer 401. Open to everyone are
+  `/health`, the schema, `/docs`, the files of the app, which hold no data, and the endpoints that sign
+  somebody in.
+- **The key comes before the body.** `api/gate.py` checks it before anything reads the body, so a
+  stranger cannot fill the memory. A body over `CF_API_MAX_BODY_BYTES` is refused with a key too, also
+  when it gives no length or a false one.
+- **Guessing is slow.** After 10 wrong keys in a minute, a client address gets 429 for every request with
+  a key, also the right one. Signed-in browsers go on. An IPv6 address counts by its /64 network, because
+  a client chooses the other half itself. Behind a proxy, set `FORWARDED_ALLOW_IPS`, or all clients share
+  one address and can lock each other out ([DEPLOYMENT.md](DEPLOYMENT.md)).
+- **One tenant for each key.** Campaigns, runs, workflows and memory of a key are invisible to other
+  keys. The database names a tenant by the first 16 characters of the SHA-256 hash of its key, so the key
+  is in no table and in no backup.
+- **Permissions.** `api/permissions.py` has one line for each endpoint. An endpoint without a line is
+  refused for everybody.
+
+### Browser sessions
+
+- The app exchanges a key or a password for a cookie, so no script can read either of them later.
+- The cookie is `HttpOnly`, `SameSite=Strict` and, over HTTPS, `Secure`. It lasts 7 days and works only
+  below `/api/v2`. The database holds a hash of it.
+- A change with the cookie also needs the header `X-CF-Client`, which another site cannot send. There is
+  no CORS.
+- A wrong key at the sign-in counts for the limit on wrong keys.
+- Signing in always makes a new session and ends the one that the browser had, so nobody can prepare one
+  for somebody else.
+- A session ends when the user signs out, here or everywhere, or when its key leaves `CF_API_KEYS` and
+  the server starts again. The session of a member ends with the member and with a new password, and not
+  with a key.
+- `campaign-forge serve` has no key. It listens on 127.0.0.1 only and prints a link that signs in one
+  browser, once.
+
+### What comes back
+
+- **Headers.** Every answer of the API, errors too, has a `Content-Security-Policy` that allows nothing
+  (the pages of the app and `/docs` have their own), `nosniff`, no referrer, and a ban on frames and on
+  use by other sites. Answers with data are never stored (`no-store`). With `CF_API_HSTS_SECONDS` the
+  server sends `Strict-Transport-Security` on answers to HTTPS requests, for a proxy that cannot.
+- **Pages of the app** load scripts, styles, fonts and data only from their own address, have no inline
+  scripts, and send forms nowhere. Generated text reaches them as text, or as HTML that the server
+  rendered with raw HTML turned off and without `javascript:` links.
+- **Errors leak nothing.** An unexpected one is a generic 500 without a traceback. If the operating
+  system stopped a run, the file that it was about is only in the log of the server.
+- **Files for spreadsheets.** A cell that would run as a formula begins with `'`. So does a formula after
+  a semicolon, a tab or a line break inside a cell, because Excel cuts a cell there in some countries.
+  File names have only letters, digits and hyphens.
+
+### Load and hostile input
+
+- **Limits** on requests, run starts and active runs are in [API.md](API.md#limits). Options of a run can
+  only lower the budget of its workflow.
+- **Long texts.** A text that a person writes or checks has at most 200,000 characters. The searches for
+  claims, figures and gaps take time in proportion to its length, whatever is in it, so one text cannot
+  stop the server for the others.
+- **Imported files** are data. No model reads a file; the assistant reads only the sums that code
+  computed and the names of the channels. Cells are bounded, stored and shown as text, and in no export.
+  A row that cannot be read is left out with a reason, never repaired. A file with too many rows is
+  refused before it is kept in memory.
+- **Container.** The image runs as a user without root rights and has a health check. Compose binds to
+  127.0.0.1.
 
 ## Members of a team
 
-Without members, nothing of this exists ([ADR-073](DECISIONS.md)). [DEPLOYMENT.md](DEPLOYMENT.md#a-team) says how a team starts.
+Without members, nothing of this section exists ([ADR-073](decisions/0073-team-workspace-and-roles.md)).
+Roles and permissions are in [API.md](API.md#members-and-roles).
 
-- **Who may do what** is in one place, `api/permissions.py`. The campaign app hides what a role cannot use, but it decides nothing. `tests/test_permissions.py` tries every endpoint as every role, without a sign-in, and with the ids of another team.
-- **A change counts at once.** The role is read from the database with every request, so somebody who was removed, or who is a viewer now, can do no more with a page that is still open.
-- **Passwords** have at least 15 characters and are stored with scrypt and their own salt, with the parameters that OWASP names. The database holds no password, and of a link or a session only a hash.
-- **Links** for an invitation or a forgotten password work once and for three days. The secret stands behind the `#`, so it is in no log, and the page takes it out of the address. Whoever gets the link before the right person can use it: pass it on in a way that you trust. If somebody else has used it, remove the member, which signs the stranger out at once, and invite the person again. For the only owner, first make another one with `campaign-forge members add-owner`.
-- **Guessing.** 10 attempts for one address in 15 minutes and 20 a minute from one client. An unknown address costs the same time and gets the same answer. **Residual risk:** whoever knows an address can use the attempts up again and again, so that its owner cannot sign in. Open sessions go on, and a new link works all the time.
-- **A crowd that signs in** cannot fill the memory: two passwords are compared at a time, eight wait, and the rest is told to come back.
-- **The API key** of the same campaigns can still read, change, approve and send. It cannot manage members. Give it to programs only, and take it out of `CF_API_KEYS` when somebody leaves who knew it: the members keep their access.
-- **An address belongs to one member on the whole server.** So an owner who invites an address of another workspace reads that it is taken, and learns that it exists. Nothing else about it is said.
-- **Nobody is locked out for good.** The last owner cannot be removed, and whoever has the computer can make a link or another owner with `campaign-forge members`.
-- **An owner is trusted.** An owner can make a link for every member, and with it sign in as that person. It does not stay hidden: the person's own password stops working, and the log of the server has a line for every link.
-- **Names** are in the history, at approvals, versions, questions to the assistant and deliveries, also after somebody has left. A campaign, a fact, a source, an audience and a brand have the name of the member who changed them last, until the next change. Names go to no model provider and to no other service: not to the receiver of the webhook, Buffer, Brevo or Google. The address and the password are deleted with the member.
+- **The server decides.** The app hides what a role cannot use, but it decides nothing. The role is read
+  from the database with every request, so a change counts at once, also for a page that is open.
+- **Passwords** have 15 to 200 characters, at least five different ones, and are not the email address.
+  They are stored with scrypt (N 2^15, r 8, p 3) and a salt of their own.
+- **Guessing.** 10 attempts for one email address in 15 minutes, and 20 in a minute from one client. An
+  unknown address costs the same time and gets the same answer.
+- **A crowd that signs in** cannot fill the memory: two passwords are compared at a time, eight wait, and
+  the rest gets 503.
+- **Links** for an invitation or a forgotten password work once and for three days. The secret stands
+  behind the `#`, so it is in no log, and the page takes it out of the address. If a stranger has used a
+  link, remove the member, which signs the stranger out at once, and invite the person again. For the
+  only owner, first make another one with `campaign-forge members add-owner`.
+- **The API key** of the same campaigns can read, change, approve, send and delete, but not manage
+  members. Give it to programs only, and take it out of `CF_API_KEYS` when somebody leaves who knew it.
+  The members keep their access.
+- **Nobody is locked out for good.** The last owner cannot be removed, and whoever has the computer can
+  make a link or another owner with `campaign-forge members`.
+- **Names** stay in the history, at approvals, versions, questions and deliveries, also after somebody
+  has left. A campaign, a fact, a source, an audience and a brand have the name of the member who changed
+  them last. Names go to no model provider and to no outside service.
+
+## Outside services
+
+The webhook, Buffer, Brevo and Google Analytics are off until the owner of the server sets them up in its
+environment. Requests go to a checked address, as in [Fetching pages](#fetching-pages), do not follow
+redirects, and have limits on the size and the time of the answer. Keys, tokens and the address of the
+webhook are redacted like provider keys.
+
+**Webhook (T16).** The address comes from the environment, never from a user. It must be HTTPS, except on
+the same computer, and a private address needs the word of the owner. Every message is signed over its
+id, time and body ([WEBHOOK.md](WEBHOOK.md)). Logs and answers have only the host.
+
+**Buffer and Brevo (T17).**
+
+- Requests go to two fixed hosts. The clients have no request that publishes, sends, changes or deletes,
+  and a test fails if any other request leaves.
+- A request that may have made something is never repeated by itself, and a second one has to name the
+  first ([CONNECTORS.md](CONNECTORS.md)).
+- The words of a service are shown without the key and are in no log. They have no IP address if more
+  than one key or team uses the server, and what is stored of them never has one.
+- Results are asked only for deliveries of the caller's own campaign, never for an id in the request. The
+  requests are counted for each key or team and for the server.
+
+**Google Analytics (T18).**
+
+- The service account has the role Viewer on one property and the scope `analytics.readonly`. The
+  settings have only the path of its key file. The key and the tokens are in no table, answer, error, log
+  or backup.
+- What Google says about a refusal is shown to the person who asked, without IP addresses, and is in no
+  log. No model reads the answer, and names from links are shown as text.
+- Only the user of the computer, or a team that has the server alone, sees the names of other campaigns
+  in the property.
+- A key or a team can ask 30 times an hour and the whole server 100 times.
 
 ## Deleting for good
 
-SQLite only marks the space of a deleted row as free, and its log and its search index keep old text even longer. Campaign Forge therefore writes over what is deleted ([ADR-066](DECISIONS.md)).
+SQLite marks the space of a deleted row as free, and its log and its search index keep old text longer.
+Campaign Forge writes over what is deleted ([ADR-066](decisions/0066-deleted-text-is-overwritten.md)).
 
 | What | When the text is gone |
 | --- | --- |
-| A deleted campaign with its texts, versions, conversation with the assistant, runs in the database and entries in the history, a deleted note, brand, saved audience or custom workflow, a source that was removed or changed, a deleted import of results (the history keeps the name of its file), a deleted conversation with the assistant, a run in the database (`CF_RUN_STORE=sqlite`), everything with `memory forget` | From the database file, its log (`-wal`) and the search index, before the command or the request ends |
-| A member who was removed, with the address, the password, the link and the sessions | The same. The name stays in the history, at approvals, versions, questions to the assistant and deliveries, and at a campaign, a fact, a source, an audience or a brand that the member was the last to change. |
-| The same, while another program reads or writes the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. The log has a warning that says so. |
-| What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, as a rule after about 8 MB of other writes. A run keeps the brief and the sources that it was started with. |
-| A value that was taken off the fact sheet | With its campaign, because the activity log keeps the old values |
+| A campaign with its texts, versions, conversation, runs in the database and history; a note, brand, saved audience or custom workflow; a source that was removed or changed; an import of results; a conversation with the assistant; a run in the database; everything with `memory forget` | Before the command or the request ends: from the database file, its log (`-wal`) and the search index. The history keeps the file name of a deleted import. |
+| A member, with the address, the password, the link and the sessions | The same. The name stays where [Members of a team](#members-of-a-team) says. |
+| The same, while another program uses the database for longer than 10 seconds | With the next deletion, or when the last program closes the file. A warning in the log says so. |
+| What an edit replaced, such as an older brief | With the next deletion, or when the last program closes the file; in a server that runs on, normally after about 8 MB of other writes. A run keeps the brief and the sources that it was started with. |
+| A value that was taken off the fact sheet | With its campaign, because the history keeps old values |
 | A run in a file of its own (the default) | The file is deleted at once, but not written over |
-| What a version before this one deleted | With `memory forget`, which writes the whole file again |
+| What a version before 2.2 deleted | With `memory forget`, which writes the whole file again |
 
-**What stays until you delete it yourself:**
+`campaign-forge memory forget --yes --runs` deletes everything of the local user: brands, notes, history,
+campaigns, runs, and the members of a team that works on them. Without `--runs` the runs stay, and they
+hold briefs and texts. There is no such command for the data of an API key; its campaigns, brands,
+audiences and runs are deleted one by one.
 
-- copies next to the data, from an update (`*.bak`) or a restore (`*.replaced-*`), and your own backups;
+These copies stay until you delete them yourself:
+
+- copies beside the data, from an update (`*.bak`) or a restore (`*.replaced-*`), and your backups;
 - briefs and reports in `CF_OUTPUT_DIR`, and exported files;
-- what already left the computer: prompts at the model provider, texts at the receiver of the webhook, in Buffer and in Brevo, and the names in links that Google Analytics was asked for.
+- what has left the computer: prompts at the model provider, texts at the receiver of the webhook, in
+  Buffer and in Brevo, and the link names that Google Analytics was asked for.
 
 A disk or its snapshots can keep old blocks of a file. Only an encrypted disk helps against that.
 
 ## Human approval
 
-A workflow step can be an approval gate: the run waits (`WAITING_FOR_APPROVAL`) until a person approves, edits or rejects the step's output. The campaign app and the API show the output and take the edit. An edit must meet the same contract as the agent's text, including platform limits and the brand's banned terms; one that does not changes nothing, and the run keeps waiting. The edited artifact names `human` as its author.
-
-Any future step with an external effect (publishing, messaging, financial or destructive actions) must be behind such a gate, and no setting may turn that off.
-
-A finished text reaches another program in two ways: the [webhook](WEBHOOK.md), and [Buffer and Brevo](CONNECTORS.md). Both take only a version that a person approved for the current brief, and look again right before each attempt. By default a person also asks for every delivery. For the webhook, `CF_WEBHOOK_ON_APPROVAL` joins the two decisions; it does not replace the approval. For Buffer and Brevo there is no such setting.
+- **Approval gates.** A step of a workflow can wait until a person approves, edits or rejects its output.
+  An edit must meet the contract of the agent, with the limits of the platform and the banned terms of
+  the brand. One that does not changes nothing, and the run keeps waiting. An edited artifact names
+  `human` as its author.
+- **Texts that leave the program.** The webhook, Buffer and Brevo take only a version that a person
+  approved for the current brief. The approval is read again right before each attempt. In a team, only
+  an approver or an owner can send.
+- **A second decision.** A person also asks for every delivery. `CF_WEBHOOK_ON_APPROVAL` joins the two
+  decisions for the webhook; it does not replace the approval. Buffer and Brevo have no such setting.
+  What arrives there is a draft, or a post that the person scheduled for its day.
+- **Rule for contributors.** A step that publishes, sends, pays or deletes outside of the program must be
+  behind such a gate, and no setting may turn the gate off.
 
 ## Security testing
 
-- `tests/security/`: redaction, framing of untrusted content, SSRF blocking, and the architecture test, which also forbids `eval`, `exec`, `compile`, `os.system` and imports of `subprocess`, `pickle` and `marshal` in the package.
-- `tests/test_permissions.py`, `tests/test_members.py`, `tests/test_api_members.py` and `tests/security/test_passwords.py` cover roles, links, passwords, attempts, a forged client address, and changes of a role or a password while somebody is signed in.
-- Tenant isolation and definition validation have tests of their own. `tests/test_run_service.py` drives a run whose provider echoes the key, and looks for it in logs, errors, run records and memory.
-- The injection dataset runs offline in CI. Live runs are opt-in.
-- `npm audit` checks the packages that the campaign app ships with, on every push and once a week. It leaves out the tools that only build and test it.
-- `tests/test_security_headers.py` checks the headers on every kind of answer, and sends raw requests to the real server: a false length, and a proxy that may or may not be believed. The browser tests fail when the app itself breaks its policy.
-- `tests/test_erase.py` looks for a deleted word in the bytes of every file of the database, while another program has it open.
-- `tests/test_webhooks.py` covers the signature against the known value of the specification, repeats, retries, a restart, private addresses, redirects, and texts that nobody approved, whose approval was taken back, or whose brief has changed. `tests/test_n8n_example.py` runs the check of the n8n workflow on messages that the server signs, and on forged ones.
-- `tests/test_connector_clients.py` and `tests/test_connectors.py` run against a Buffer and a Brevo on the same computer. They cover what is repeated and what is not, a server that stops in the middle of a request, two tabs, the approval, other tenants, and that the key and the address of the server do not get out. Every one of them ends with a look at the list of requests: nothing else may be asked for.
-- `tests/test_results_posts.py` and `tests/test_api_results_posts.py` ask the same Buffer and Brevo for numbers. They check that a request cannot name a post, that another key finds nothing, that every request counts for the limits, and that the words of a service come without the key.
-- `tests/test_team_services.py` covers a team on these services: who has sent each post, who may not, which limits its members share, whose numbers they see, when they have the server alone, that a stored message has no address of the server for a later reader, and that no name leaves.
-- `tests/test_google_analytics.py` asks a stand-in for Google. It checks that neither the key nor the path of its file is in an error, and that no token is in the log. `tests/test_api_result_sources.py` checks that nobody reads or saves results in the campaign of another key, that two keys with the same campaign name hear that their visits can mix, and that a key that asks too often has to wait.
-- `scripts/load_test.py` and `scripts/load_pages.py` are not in CI. They fill an account with 1,000 campaigns or one very large one, and read while runs, people, a second process and a second server write ([BENCHMARKS.md](BENCHMARKS.md#speed-of-the-server)).
-- `pip-audit` runs in CI on every push and once a week. Every advisory fails the build.
+All of this runs in CI without a model provider, except the two load scripts.
+
+| Tests | What they check |
+| --- | --- |
+| `tests/security/` | Redaction, framing, SSRF, limits, passwords, forbidden calls and imports, long texts, broken and hostile files, and sources with instructions, forged frames and forged ids |
+| `tests/test_permissions.py` | Every endpoint as every role, without a sign-in, and with the ids of another team |
+| `tests/test_members.py`, `tests/test_api_members.py` | Roles, links, attempts, a forged client address, and changes of a role or a password while somebody is signed in |
+| `tests/test_run_service.py` | A provider that echoes the key: it is in no log, error, run record or memory |
+| `tests/test_security_headers.py` | The headers of every kind of answer, a false body length, and a proxy that may or may not be believed |
+| `tests/test_erase.py` | A deleted word in the bytes of every file of the database, while another program has it open |
+| `tests/test_webhooks.py`, `tests/test_n8n_example.py` | Signatures against the known value of the specification, forged messages, repeats, a restart, private addresses, redirects, and texts whose approval is missing, withdrawn or out of date |
+| `tests/test_connector_clients.py`, `tests/test_connectors.py` | What is repeated and what is not, a server that stops in the middle of a request, other tenants, leaks of the key, and a list of every request that left |
+| `tests/test_results_posts.py`, `tests/test_api_results_posts.py`, `tests/test_team_services.py` | Results and limits of a shared server: whose numbers somebody sees, and that no name leaves |
+| `tests/test_google_analytics.py`, `tests/test_api_result_sources.py` | No key, path or token in an error or a log; no results in the campaign of another key |
+| Browser tests in `web/` | The app keeps its own policy, and a script, a frame, a style, a foreign picture and a form in generated HTML do not work |
+| `pip-audit`, `npm audit` | On every push and once a week. `npm audit` leaves out the tools that only build and test the app. |
+| `scripts/load_test.py`, `scripts/load_pages.py` | By hand: an account with 1,000 campaigns or a very large one, while runs, people and a second server write ([BENCHMARKS.md](BENCHMARKS.md)) |
+
+## Residual risks
+
+| Risk | What you can do |
+| --- | --- |
+| An instruction in the data can still lead to a wrong answer, or to a proposal that nobody asked for | Read the old and the new value before you apply or approve |
+| With a proxy in the environment (`HTTPS_PROXY`), the proxy looks up a host again, after the check of T4 | Use a proxy that refuses private addresses |
+| The hash that names a tenant is fast. Whoever reads the database or a backup can try keys against it. A slow hash would rename every tenant and needs a migration. Code scanning reports it as `py/weak-sensitive-data-hashing`. | Use random keys of 16 characters or more, which are out of reach |
+| Whoever has many addresses has many times the limit on wrong keys | The same: a long random key stops guessing, the limit only slows it down |
+| Whoever knows the email address of a member can use up the attempts again and again, so that the member cannot sign in | Open sessions go on, and a new link works all the time |
+| An address belongs to one member on the whole server. An owner who invites an address of another team learns that it is taken, and nothing else. | Run a server for each team if that matters |
+| An owner can make a link for every member and sign in as that person | Choose owners whom you trust. The password of the person stops working, and the log has a line for every link. |
+| Whoever gets a link before the right person can use it | Pass it on in a way that you trust |
+| A cookie knows no ports, so another server on the same host name could ask a browser for it | Run no server that you do not trust under the same name |
+| Everyone with an API key, and every approver and owner, can send approved texts to the webhook, Buffer and Brevo of the server | Give keys only to people who may do that |
+| Two keys or teams together can use all requests that the server may send to Buffer for results in a day. Drafts still go. | Run a server for each team |
+| The key for Brevo could send and delete campaigns if it leaks, because Brevo offers no smaller access that allows a draft | Keep it in the environment only, and replace it after a leak |
+| The Google Analytics property belongs to the whole server. Two tenants with the same campaign name get the visits of both, and everyone who may edit can ask for a name that they know. The preview says that this is possible, not who it is. | Use different names, or a server for each team |
+| An answer of more than 10,000 rows takes one request for every page, which the hourly limit does not count | Ask for shorter periods |
+| Whoever can use your account on the computer can read the files of `campaign-forge serve` directly. Other accounts can reach its port, but have no session; whether they can read the files depends on the rights of the folder. | Keep the data in a folder that only you can read |
+| The templates without `safety_reviewer` have only the word rules, and no model that looks for risky claims | Read [CLAIM_RULES.md](CLAIM_RULES.md), and let a person check the texts |

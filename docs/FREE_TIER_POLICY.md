@@ -1,153 +1,221 @@
 # Free-tier policy
 
-Campaign Forge must be fully usable without paid subscriptions, paid APIs or a credit card. This document has [the rules](#rules), which are stable, and the facts behind them, which change. Each fact carries its date and source.
+Campaign Forge works without a paid subscription, a paid API or a credit card. This page has the rules for that, and
+the limits of the free services behind it. The rules are stable. The limits change, so each has its date and source.
 
-- **Last verified:** Tailscale on 2026-12-31, Gemini on 2026-12-29, Groq's limits on 2026-12-22, the other facts on 2026-11-10 unless they carry a date of their own.
-- **Method:** official documentation, pricing and terms pages. Facts that could only be found in third-party sources, or that the official pages contradict, are marked **UNVERIFIED** and are never used as hard-coded limits.
+Contents:
+
+- [Rules](#rules)
+- [What `FREE_ONLY` guarantees, and what it cannot](#what-free_only-guarantees-and-what-it-cannot)
+- [LLM providers](#llm-providers)
+- [Hosting](#hosting)
+- [Research sources](#research-sources)
+- [Buffer and Brevo](#buffer-and-brevo)
+- [Google Analytics](#google-analytics)
+- [Check the facts again](#check-the-facts-again)
+
+**How the facts were read.** They come from official documentation, pricing and terms pages, and from the consoles of
+free accounts. Each section or row names its date. Where there is none, it is 2026-11-10. A fact that only other
+sources have, or that the official pages contradict, is marked **UNVERIFIED**, and no limit in the code depends on it.
 
 ## Rules
 
-1. **No paid dependency is ever mandatory.** This covers LLMs, search, vector databases, image generation, monitoring, hosting and agent frameworks.
-2. **No credit card is needed for the core deployment.** Services that need a card to activate (for example Brave Search API) are excluded from defaults, and documented as optional at most.
-3. **No automatic paid usage.** The code never enables billing, never targets paid-only models in `FREE_ONLY` mode, and never upgrades a plan.
-4. **No silent model or provider switching.** A fallback provider is used only if the operator lists it explicitly, and every artifact records the provider and model that actually ran (ADR-010).
-5. **Bounded retries only.** The system honours `Retry-After`, uses bounded exponential backoff, and never retries indefinitely.
-6. **When a quota is exhausted, the run pauses and keeps its state.** It does not fail away its completed work. The user gets a clear quota message and can resume later.
-7. **Free quotas are not assumed to be stable.** Limits live in provider profiles (configuration), not in code. The engine's own budgets protect the user whatever the provider allows.
-8. **Private data stays out of the public preview.** It sends nothing: what a visitor types stays in the browser tab. Where a model is called, some free tiers allow the provider to use prompts to improve its products ([below](#llm-providers)). The plan of a campaign and the page Settings say so.
-9. **Live LLM calls are never part of mandatory CI.**
+1. **No paid service is ever required.** This covers models, search, databases, image generation, monitoring, hosting
+   and frameworks.
+2. **No credit card is needed.** A service that needs one to activate is not a default, and is documented as optional
+   at most.
+3. **Nothing costs money by itself.** The code never turns on billing, never upgrades a plan, and refuses providers
+   without a free tier while `FREE_ONLY` is on.
+4. **No provider or model is replaced silently.** A fallback is used only if the operator lists it, and every text
+   records the provider and the model that wrote it
+   ([ADR-010](decisions/0010-free-only-and-no-silent-substitution.md)).
+5. **Retries have an end.** The program honours `Retry-After` and waits longer after each failure, up to a limit.
+6. **A used-up quota pauses a run.** The finished steps stay, the user gets a clear message, and the run can go on later.
+7. **Free quotas can change.** Limits are in the profiles of the providers
+   (`src/campaign_forge/providers/profiles.py`). The budgets of the engine protect the user whatever a provider allows.
+8. **The public preview sends nothing.** What a visitor types stays in the browser tab. Where a model is called, the
+   provider may use the text ([data use](#data-use)); the page Settings and the plan of a campaign say so.
+9. **CI makes no real model calls** ([ADR-017](decisions/0017-no-live-model-calls-in-ci.md)).
 
 ## What `FREE_ONLY` guarantees, and what it cannot
 
-`FREE_ONLY=true` is the default. In this mode Campaign Forge:
+`CF_FREE_ONLY` is `true` by default. Campaign Forge then calls only providers whose profile is marked as free, and
+refuses every other one before the first request, with the reason. OpenAI and an unknown address in `CF_BASE_URL`
+count as not free. This covers the app, the API and every command. Only Python code that builds an `LLMClient` itself
+is outside of it.
 
-- only calls provider profiles marked `free_tier: true` in configuration;
-- refuses any other provider before the first request, and explains why.
+It cannot see two things:
 
-It does not know which models of a free provider cost money. Without billing on the account, the provider refuses those itself.
-
-`FREE_ONLY` covers every entry point, including `campaign-forge run` and `batch` (ADR-023). Only code that constructs an `LLMClient` directly bypasses the router.
-
-What it **cannot** do is see your provider account's billing status. If billing is enabled on the account behind your API key, the provider may bill usage above the free allowance. To stay strictly free, use keys from accounts **with no billing method attached**, or with a provider-side spend limit of zero where one exists. The secrets checklist in [DEPLOYMENT.md](DEPLOYMENT.md) repeats this advice.
+- **Whether billing is on** for the account behind your key. If it is, the provider may charge for use above the free
+  allowance. Use a key from an account **without a billing method**, or with a spend limit of zero.
+- **Which models of a free provider cost money.** Without billing on the account, the provider refuses those itself.
 
 ## LLM providers
 
-| Provider | Free tier, no card | Free models | Free limits | Data use on the free tier | OpenAI-compatible endpoint |
-| --- | --- | --- | --- | --- | --- |
-| **Groq** | Yes (free plan) | **Verified live 2026-11-10:** `qwen/qwen3.8-27b` (default), `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `allam-2-7b`. | **Read in the console and Groq's rate-limit docs, 2026-12-22**, per model: 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day. `qwen/qwen3.8-27b` also has a cap on output tokens ([below](#what-follows-for-the-design)). | **UNVERIFIED** | Yes, `https://api.groq.com/openai/v1`; JSON mode and `usage` verified live. Strict JSON Schema is documented for the three Qwen and gpt-oss models; used live on 2026-12-29 with `openai/gpt-oss-120b` ([ADR-060](DECISIONS.md)) |
-| **Google Gemini** (AI Studio) | Yes; the free tier needs no linked billing account | **Verified live 2026-12-29:** `gemini-3.5-flash-lite` (default) and `gemini-3.1-flash-lite` (critic), with JSON mode. The pricing page also lists `gemini-3.8-flash` and `gemini-3.6-flash` as free of charge, but both were overloaded that day (HTTP 503 or no answer in 45 seconds). | **Read in the AI Studio console of a new free project, 2026-12-29**, per model: Flash-Lite 3.5 and 3.1 have 15 requests per minute, 250,000 input tokens per minute and 500 requests per day; Flash 3.8 and 3.6 have 5 requests per minute and 20 per day. Per project, not per key; the daily count resets at midnight Pacific time. | Free-tier data **is used to improve Google products and may be read by human reviewers.** For users in the EEA, Switzerland and the UK the data terms of the paid services apply instead, but an app offered to users there may use **only paid services**. | Yes, `https://generativelanguage.googleapis.com/v1beta/openai/`; `json_object` and `usage` verified live. JSON Schema verified live on 2026-12-29 with the default model ([ADR-060](DECISIONS.md)); for the other Flash models it is documented only |
-| **Mistral** | Yes, the "Experiment" free plan. The pricing page separately mentions monthly free API credits (the two pages conflict). | Many API models; some (e.g. Devstral 2) are paid | Per organisation: requests per second, tokens per minute and tokens per month; the free mode has the lowest limits | **Conflicting.** The help centre says data is used for training by default unless you opt out (Admin > Privacy). The API documentation says API data is not used for training. Treat it as "may be used" and opt out. | Yes (OpenAI-style chat completions) |
-| **Cloudflare Workers AI** | Yes, on the Workers Free plan | Many models; some are paid-only, and on the free plan those return HTTP 403 (internal error 5035) | **10,000 Neurons per day**, reset at 00:00 UTC. When exhausted: HTTP 429, "Account limited" (internal error 3036). | **UNVERIFIED** | Yes, `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` (`/chat/completions`, `/embeddings`) with a Cloudflare API token |
+| Provider | Free without a card | Free limits | Read |
+| --- | --- | --- | --- |
+| **Groq** | Yes, the free plan | For each model: 10 requests a minute, 100 requests a day, 8,000 tokens a minute, 200,000 tokens a day. `qwen/qwen3.8-27b` may also write only 1,000 tokens a minute | In the console and the documentation, 2026-12-22 |
+| **Google Gemini** (AI Studio) | Yes, without a billing account | For each model and project. Flash-Lite 3.5 and 3.1: 15 requests a minute, 250,000 input tokens a minute, 500 requests a day. Flash 3.8 and 3.6: 5 requests a minute, 20 a day. The day begins at midnight Pacific time | In the console of a new free project, 2026-12-29 |
+| **Mistral** | Yes, the "Experiment" plan. The pricing page names monthly free credits instead | Requests a second, tokens a minute and tokens a month for each organization. The free plan has the lowest; the pages give no numbers that agree | 2026-11-10 |
+| **Cloudflare Workers AI** | Yes, on the Workers Free plan | 10,000 Neurons a day, from 0:00 UTC. A Neuron is Cloudflare's unit for computing, and a request takes more or fewer of them depending on the model | 2026-11-10 |
 
-Sources:
-- Groq: [rate limits](https://console.groq.com/docs/rate-limits), [billing FAQs](https://console.groq.com/docs/billing-faqs), [structured outputs](https://console.groq.com/docs/structured-outputs)
-- Gemini: [pricing](https://ai.google.dev/gemini-api/docs/pricing), [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), [billing](https://aistudio.google.com/docs/billing), [terms](https://aistudio.google.com/docs/terms), [OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [structured output](https://aistudio.google.com/docs/structured-output)
-- Mistral: [pricing](https://mistral.ai/pricing/), [rate limits](https://help.mistral.ai/en/articles/698531-why-am-i-hitting-api-rate-limits-and-how-do-i-increase-them), [training opt-out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training), [Vibe 2.0 note on the Experiment plan](https://mistral.ai/news/mistral-vibe-2-0/)
-- Cloudflare: [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [errors](https://developers.cloudflare.com/workers-ai/platform/errors/), [OpenAI compatibility](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
+| Provider | Models | Interface |
+| --- | --- | --- |
+| **Groq** | Defaults: `qwen/qwen3.8-27b`, and `openai/gpt-oss-120b` as the strong model. Also free: `openai/gpt-oss-20b`, `allam-2-7b` | `https://api.groq.com/openai/v1`. JSON mode verified live on 2026-11-10, strict JSON Schema on 2026-12-29 with `openai/gpt-oss-120b` |
+| **Google Gemini** | Defaults: `gemini-3.5-flash-lite` writes, `gemini-3.1-flash-lite` is the critic. Also free: `gemini-3.8-flash` and `gemini-3.6-flash`, which were overloaded on 2026-12-29 | `https://generativelanguage.googleapis.com/v1beta/openai/`. JSON mode and JSON Schema verified live on 2026-12-29 with the defaults |
+| **Mistral** | No default. Some models are paid, such as Devstral 2 | `https://api.mistral.ai/v1` |
+| **Cloudflare Workers AI** | No default. On the free plan, a paid model answers with HTTP 403 (internal error 5035) | `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` |
 
-### What follows for the design
+For a provider without a default, [name a model](CONFIGURATION.md#provider-and-model). Lists of free models change
+often, so look at the page of the provider first.
 
-- **Groq is the default provider** (ADR-019). It is already integrated and tested, it is fast, it needs no card, and no regional restriction was found. Two of Google's own terms speak against Gemini as the default:
-  - data of users outside the EEA, Switzerland and the UK could be used to improve Google products and read by human reviewers;
-  - an app offered to users in the EEA, Switzerland or the UK may use only paid services.
+### Data use
 
-  Gemini stays a first-class, configurable provider for local use and for your own server.
-- **Model IDs are not hard-coded from this table.** Free model lists change often. Only the profiles of Groq and Gemini have default models, checked with live requests; for the other providers the user names a model in `CF_PROVIDER_MODELS`.
-- **Gemini thinks before it answers.** Thinking cannot be switched off on Gemini 3 and counts as output, so a model that thinks a lot can use up an agent's 600 to 2,000 tokens before it writes. The defaults are the Flash-Lite models, which think least; for 3.8 and 3.6 Flash the profile asks for the lowest level each accepts (ADR-046).
-- **Gemini requests a minute (measured live 2026-12-31).** A full campaign made 16 model calls in about two minutes and repeated five requests after HTTP 503. Google answered one request with HTTP 429, and its message named the limit of 15 requests a minute for `gemini-3.5-flash-lite`. A request over the limit of its model now waits for its turn instead: at most 15 requests to a Flash-Lite model and 5 to a Flash model start in 65 seconds ([ADR-079](DECISIONS.md)). `CF_PROVIDER_REQUESTS_PER_MINUTE` replaces the number on a paid tier.
-- **Groq output-token cap (verified live 2026-11-10).** `qwen/qwen3.8-27b` has an output-token limit of 1,000 per minute, enforced against each request's `max_tokens` before any output is produced. A larger request is rejected with "Request too large", so requests are clamped to 1,000 (ADR-030). In practice this allows about one call per minute to this model. The recorded `full-campaign` runs took 4 to 10 minutes. This limit does not appear in the `x-ratelimit-*` headers.
-- **Groq daily quota and the strong model (verified live 2026-11-10, ADR-032).**
-  - **Daily quota.** The daily quota of 200,000 tokens is a rolling one. Together with 100 requests per day and model, a free-tier day supports only a handful of live full campaigns.
-  - **Strong model.** `openai/gpt-oss-120b` returned 2,500 output tokens in one request (11 reasoning tokens at `reasoning_effort: low`), so it does not share qwen's 1,000-token output cap. Every agent whose answer can be longer than 1,000 tokens uses it (ADR-035), and the critic for texts that `qwen` wrote (ADR-059). It also has its own daily quota.
-  - **Concurrency.** Groq requests are serialised (`max_concurrency` 1), because parallel requests under the output cap only displace each other.
-- **A `QuotaExhausted` error is not the same as a `RateLimited` error.**
-  - `RateLimited` (per minute): wait for `Retry-After` and retry, within bounds.
-  - `QuotaExhausted` (per day or month, e.g. Cloudflare 3036, Groq TPD or RPD, Gemini RPD): do not retry; pause the run.
+| Provider | What the provider may do with your text on the free tier |
+| --- | --- |
+| Groq | **UNVERIFIED.** Avoid confidential input |
+| Google Gemini | It is used to improve Google products, and human reviewers may read it. For users in the EEA, Switzerland and the UK the terms of the paid services apply to their data. An app that is offered to users there may use only paid services |
+| Mistral | **Conflicting.** The help centre says that data is used for training unless you opt out (Admin > Privacy). The documentation of the API says that it is not. Opt out |
+| Cloudflare | **UNVERIFIED.** Avoid confidential input |
 
-  Provider profiles carry the message patterns used to classify a response.
+### How the program stays inside the limits
+
+- **Groq is the default provider** ([ADR-019](decisions/0019-groq-as-the-live-default.md)). It needs no card, and no
+  regional restriction was found. The terms of Google speak against Gemini as a default for everybody. Gemini is a good
+  choice on your own computer or server.
+- **Short and long answers go to different models at Groq.** It refuses a request to `qwen/qwen3.8-27b` that may write
+  more than 1,000 tokens, so longer answers go to `openai/gpt-oss-120b`
+  ([ADR-035](decisions/0035-cap-aware-routing.md)). Requests go out one at a time, because two at once exhaust this
+  limit. A full campaign took 4 to 10 minutes there, and the quota of a day is enough for a handful. That quota counts
+  the last 24 hours.
+- **Requests to Gemini wait for their turn.** At most 15 requests to a Flash-Lite model and 5 to a Flash model start in
+  65 seconds ([ADR-079](decisions/0079-waiting-for-the-provider-minute.md)). `CF_PROVIDER_REQUESTS_PER_MINUTE` replaces
+  the number, for example on a paid tier. On 2026-12-31, a campaign made 16 calls in about two minutes and repeated five
+  requests after HTTP 503.
+- **Gemini thinks before it answers,** and this counts as output. The defaults are the models that think least; for
+  Flash 3.8 and 3.6 the program asks for the lowest level that each accepts
+  ([ADR-046](decisions/0046-gemini-default-models.md)).
+- **A limit of a minute and a used-up quota are different errors.** After the first, the program waits as long as the
+  provider says and asks again, within bounds. After the second, such as a daily limit of Groq or Gemini, or HTTP 429
+  with the error 3036 at Cloudflare, it does not ask again and the run pauses.
+
+### Sources for the providers
+
+- Groq: [rate limits](https://console.groq.com/docs/rate-limits),
+  [billing FAQs](https://console.groq.com/docs/billing-faqs),
+  [structured outputs](https://console.groq.com/docs/structured-outputs)
+- Gemini: [pricing](https://ai.google.dev/gemini-api/docs/pricing),
+  [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits),
+  [billing](https://aistudio.google.com/docs/billing), [terms](https://aistudio.google.com/docs/terms),
+  [OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai),
+  [structured output](https://aistudio.google.com/docs/structured-output)
+- Mistral: [pricing](https://mistral.ai/pricing/),
+  [rate limits](https://help.mistral.ai/en/articles/698531-why-am-i-hitting-api-rate-limits-and-how-do-i-increase-them),
+  [training opt-out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training),
+  [note on the Experiment plan](https://mistral.ai/news/mistral-vibe-2-0/)
+- Cloudflare: [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/),
+  [errors](https://developers.cloudflare.com/workers-ai/platform/errors/),
+  [OpenAI compatibility](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
 
 ## Hosting
 
-| Option | Free? | Key limits | Verdict |
+| Option | Free | Limits | Use here |
 | --- | --- | --- | --- |
-| **Hugging Face Spaces** | Static Spaces only | A new Gradio or Docker Space needs a paid plan | Excluded as a free host |
-| **Cloudflare Workers** (Python, GA since 2026-09-21) | Yes | Free plan: **10 ms CPU per request**, 128 MB memory, 50 subrequests per invocation, 100,000 requests per day | Unsuitable for orchestration; at most a thin proxy. Not planned. |
-| **Supabase** | Free plan | 500 MB database per project, 1 GB file storage, 5 GB egress, **pauses after 1 week of inactivity**, 2 free projects. Card requirement **UNVERIFIED**. | Optional persistence for self-hosters only; never required |
-| **GitHub Pages** | Free for public repositories | Files only, no server and no headers of our own | The preview of the campaign app (ADR-068) |
-| **GitHub Actions** | Free for public repositories | Standard runner limits | CI, offline gates only |
-| **Tailscale Funnel** (beta) | In every plan. The free Personal plan has up to 6 users and is for non-commercial use only | A public HTTPS address for a program on your own computer, which has to be on. Ports 443, 8443 and 10000. A bandwidth limit without a stated number. The name of the device goes to a public certificate log | A way to open the app of one computer to a small team ([DEPLOYMENT.md](DEPLOYMENT.md#online-from-your-computer)); never required |
+| **Your own computer with Tailscale Funnel** (beta) | In every plan. The Personal plan has up to 6 users and is for non-commercial use only | The computer has to be on. Ports 443, 8443 and 10000. A bandwidth limit without a stated number. The name of the device goes into a public certificate log. Read on 2026-12-31 | [Opens the app to a small team](DEPLOYMENT.md#online-from-your-computer) |
+| **GitHub Pages** | For public repositories | Files only, no server and no headers of our own | The [preview](DEPLOYMENT.md#the-preview-on-a-static-host) of the campaign app |
+| **GitHub Actions** | For public repositories | Standard runner limits | CI, offline checks only |
+| **Cloudflare Workers** (Python) | Yes | 10 ms of computing for each request, 128 MB memory, 50 further requests for each, 100,000 requests a day | Not used: too little for a run |
+| **Hugging Face Spaces** | Static Spaces only | A new Gradio or Docker Space needs a paid plan | Not used |
+| **Supabase** | Free plan | 500 MB database, 1 GB files, 5 GB traffic, 2 projects. **Pauses after a week without use.** Whether it needs a card is **UNVERIFIED** | Not used |
 
 Sources:
-- Supabase: [pricing](https://supabase.com/pricing), [billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
-- Hugging Face: [Spaces overview](https://huggingface.co/docs/hub/spaces-overview), [hardware](https://huggingface.co/docs/hub/spaces-gpus)
-- Tailscale: [Funnel](https://tailscale.com/kb/1223/funnel), [the `funnel` command](https://tailscale.com/kb/1311/tailscale-funnel), [HTTPS certificates](https://tailscale.com/kb/1153/enabling-https), [pricing](https://tailscale.com/pricing)
-- Cloudflare: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Python Workers GA](https://blog.cloudflare.com/python-workers-ga/)
+
+- Tailscale: [Funnel](https://tailscale.com/kb/1223/funnel),
+  [the `funnel` command](https://tailscale.com/kb/1311/tailscale-funnel),
+  [HTTPS certificates](https://tailscale.com/kb/1153/enabling-https), [pricing](https://tailscale.com/pricing)
+- Cloudflare: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+  [Python Workers](https://blog.cloudflare.com/python-workers-ga/)
+- Hugging Face: [Spaces overview](https://huggingface.co/docs/hub/spaces-overview),
+  [hardware](https://huggingface.co/docs/hub/spaces-gpus)
+- Supabase: [pricing](https://supabase.com/pricing),
+  [billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
 
 ## Research sources
 
-| Source | Free allowance | Card | Notable terms | Role |
+The agents use your own sources, Wikipedia, and Tavily if you set its key
+([ADR-029](decisions/0029-research-tools.md)). Without any source they write labelled assumptions.
+
+| Source | Free allowance | Card | Terms that matter | Use here |
 | --- | --- | --- | --- | --- |
-| **User-supplied sources** (pasted text, files, URLs) | Unlimited | No | The user is responsible for rights to the content | **Always available; the baseline** |
-| **Direct URL fetch** (own code, `httpx`) | Unlimited | No | Honour `robots.txt`; no bypassing access controls | Default for user-supplied URLs |
-| **Wikimedia / Wikipedia API** | 10 requests/min for requests identified only by IP; 200 requests/min for bots with a compliant User-Agent; at most 3 concurrent requests | No | A descriptive User-Agent with contact details is required; generic ones get 403 | Keyless background research |
-| **Tavily** | 1,000 credits/month (basic search = 1 credit) | **No** | No reselling; no training competing models; no "automated decisions without human oversight" | **Optional search adapter (user's own key)** |
-| **Jina Reader** | 20 requests/min without a key, more with a free key (its page's figures conflict) | No | Does not bypass anti-bot systems; you stay responsible for the fetched sites' terms | Optional extraction fallback (sends URLs to a third party, so off by default) |
-| SearXNG (self-hosted) | Free, open source | No | JSON output must be enabled; upstream engines may block it | Optional adapter for self-hosters |
-| Brave Search API | Monthly credits, but **needs a card to activate** | **Yes** | Storing results needs a plan with storage rights | **Excluded** (rule 2) |
-| Google Custom Search JSON API | **Closed to new customers** (existing ones until 2027-01-01) | - | - | **Excluded** |
-| Bing Search API | **Retired 2025-08-11** | - | - | **Excluded** |
-| DuckDuckGo | No official full web-search API found | - | Stance on automated querying unclear | **Excluded** (no scraping) |
-| Gemini Grounding with Google Search | Free only on older Flash models with daily caps; paid-only on newer models | No | Search Suggestions must be displayed; no caching; free-tier data use applies | **Excluded** (terms incompatible with the evidence store, and models are being retired) |
+| **Your sources** (text, files, web addresses) | No limit | No | You are responsible for the rights to the content | Always available |
+| **Wikipedia** | 200 requests a minute with a User-Agent that names a contact, 10 without one; at most 3 at once | No | A generic User-Agent gets HTTP 403 | On by default (`CF_RESEARCH_TOOLS=wikipedia`) |
+| **Tavily** | 1,000 credits a month; a basic search takes 1 | No | No reselling, no training of competing models, no "automated decisions without human oversight" | Off until you set `TAVILY_API_KEY` |
+
+These are not used:
+
+| Service | Why |
+| --- | --- |
+| Brave Search API | Needs a card to activate |
+| Google Custom Search JSON API | Closed to new customers |
+| Bing Search API | Retired on 2025-08-11 |
+| DuckDuckGo | No official API for web search was found |
+| Grounding with Google Search in Gemini | Paid on newer models, and its terms forbid to keep the results |
+| Jina Reader | Would send the addresses to a third party. 20 requests a minute without a key |
+| SearXNG on your own server | Not implemented. Search engines may block it |
 
 Sources:
-- Tavily: [pricing](https://www.tavily.com/pricing), [credits](https://docs.tavily.com/documentation/api-credits), [terms](https://www.tavily.com/terms)
-- Brave: [Search API](https://brave.com/search/api/), [quickstart](https://api-dashboard.search.brave.com/documentation/quickstart)
-- Google: [Custom Search overview](https://developers.google.com/custom-search/v1/overview)
+
+- Wikimedia: [rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits),
+  [User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)
+- Tavily: [pricing](https://www.tavily.com/pricing),
+  [credits](https://docs.tavily.com/documentation/api-credits), [terms](https://www.tavily.com/terms)
+- Brave: [Search API](https://brave.com/search/api/),
+  [quickstart](https://api-dashboard.search.brave.com/documentation/quickstart)
+- Google: [Custom Search overview](https://developers.google.com/custom-search/v1/overview),
+  [Gemini pricing](https://aistudio.google.com/docs/pricing), [Gemini terms](https://aistudio.google.com/docs/terms)
 - Microsoft: [Bing Search API retirement](https://learn.microsoft.com/en-us/lifecycle/announcements/bing-search-api-retirement)
-- Wikimedia: [rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits), [User-Agent policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)
 - Jina: [Reader](https://jina.ai/reader/)
 - SearXNG: [search API](https://docs.searxng.org/dev/search_api.html)
-- Gemini: [pricing](https://aistudio.google.com/docs/pricing), [terms](https://aistudio.google.com/docs/terms)
 
-**What is implemented (ADR-029):** Wikipedia is the default search tool (`CF_RESEARCH_TOOLS=wikipedia`), Tavily is opt-in with `TAVILY_API_KEY`, and user files and URLs are supplied with `--sources`. Jina Reader and SearXNG are not implemented.
+## Buffer and Brevo
 
-**Default research configuration:** user-supplied sources plus Wikipedia, and Tavily if the user sets `TAVILY_API_KEY`.
+Both are [optional](CONNECTORS.md). Read in the documents for developers on 2026-12-30.
 
-When no source is available, agents run in labeled **assumptions mode** ([ARCHITECTURE.md](ARCHITECTURE.md#evidence-backed-research)).
+| Service | Free allowance |
+| --- | --- |
+| **Buffer** | 1 API key, 3 channels, 10 scheduled posts for each channel. Requests: 150 in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 |
+| **Brevo** | 100 requests an hour for campaigns and senders |
 
-## Where approved texts can go
-
-Both are optional ([CONNECTORS.md](CONNECTORS.md)). Read in the documents for developers on 2026-12-30.
-
-| Service | Free allowance | Role |
-| --- | --- | --- |
-| **Buffer** | 1 API key, 3 channels, 10 scheduled posts per channel; 150 requests in 15 minutes, 600 in 24 hours, and in 30 days 1,000 for each channel, at most 3,000 | Gets approved posts as drafts, or scheduled for their day, and says how they did |
-| **Brevo** | 100 requests per hour for campaigns and senders | Gets approved emails as drafts, and says how they did |
-
-If a service refuses a draft because of its limit (HTTP 429), the draft goes again after the pause that the service names. The app never changes a plan and buys nothing.
-
-Sources: [Buffer](https://developers.buffer.com), [Brevo](https://developers.brevo.com)
+If a service refuses a draft because of its limit (HTTP 429), the draft goes again after the pause that the service
+names. Sources: [Buffer](https://developers.buffer.com), [Brevo](https://developers.brevo.com).
 
 ### Requests for results
 
-The page Results can ask both for the numbers of what was sent there ([RESULTS.md](RESULTS.md#buffer-and-brevo)). Drafts and results share the limits of the account, and so do all who use the server. So the app counts its requests for results, and has limits of its own:
+The page Results can [ask both for numbers](RESULTS.md#buffer-and-brevo). Drafts and results share the limits of the
+account, and so do all who use the server. So the app has limits of its own for results:
 
 | | Buffer | Brevo |
 | --- | --- | --- |
 | One answer takes | 1 request for up to 30 posts, 2 for up to 60 | 1 request for each email, at most 20 |
-| From one API key or team | 10 requests an hour, and 15 in 24 hours where several of them share the server | 30 requests an hour |
+| From one API key or team | 10 requests an hour, and 15 in 24 hours if several of them share the server | 30 requests an hour |
 | From the whole server | 30 requests in 24 hours | 60 requests an hour |
 
-- **Why 30 a day.** With one channel, Buffer takes 1,000 requests in 30 days, and a counter in memory does not hold for so long. 30 days with 30 requests are 900. That leaves 100 for drafts, and more with more channels. A draft takes one request, and at least two more for the list of channels if that is older than two minutes. Opening the dialog asks for the same list.
-- **Posts that are gone take more requests.** One of them empties the answer about all the others, so the app asks again without it, at most three times. It also looks at the channels once, which takes one request for the organizations and one for each of them. The worst case with one organization is 7 requests for up to 30 posts, and 8 for up to 60. The posts that were found gone are left out for a day after that.
-- **After a failure that can pass**, such as a connection that broke, the app asks again, at most twice for one answer. These requests count too.
-- **Over a limit of the app**, the service is not asked, and the page says how long to wait. If the service itself refuses a question, the page says that, and nothing is asked again by itself. Where several keys or teams share a server, one of them has half of the 30 requests of a day: with 10 an hour alone, three hours of one would be the day of all. Two can still use up the day together. The others then wait for results of Buffer, but drafts still go. Who has a server alone has all 30. A team and the key of the same campaigns count as one.
-- **A restart forgets the count.** After it, the app can go over its own limits, and then those of the service hold.
-- **UNVERIFIED:** whether a free account of Buffer gets the numbers of a post that is older than 31 days. The documents set this limit for sums over a period, and say nothing about single posts. They also do not say which network reports which number.
+- **Why 30 a day.** With one channel, Buffer takes 1,000 requests in 30 days. 30 days with 30 requests are 900, which
+  leaves 100 for drafts. A draft takes one request, and at least two more for the list of channels if that is older than
+  two minutes.
+- **Posts that are gone take more requests.** One of them empties the answer about all the others, so the app asks again
+  without it, at most three times, and looks at the channels once. The worst case with one organization is 7 requests
+  for up to 30 posts, and 8 for up to 60. Posts that are gone are left out for a day after that.
+- **After a failure that can pass,** such as a broken connection, the app asks again, at most twice for one answer. These
+  requests count too.
+- **Over a limit of the app,** the service is not asked, and the page says how long to wait. Drafts still go.
+- **A team and the key of the same campaigns** count as one. Who has a server alone has all 30 requests of a day.
+- **A restart forgets the count.** After it, only the limits of the service hold until the count is full again.
 
 ## Google Analytics
 
-The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#google-analytics)). It is optional, and off until somebody sets it up. Read on 2026-12-30:
+The page Results can [ask the Google Analytics Data API](RESULTS.md#google-analytics). It is optional. Read on
+2026-12-30 in the [quotas of the Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas):
 
 | What | Limit of a standard property |
 | --- | --- |
@@ -157,15 +225,18 @@ The page Results can ask the Google Analytics Data API ([RESULTS.md](RESULTS.md#
 | Server errors | 10 an hour for each project and property |
 | Requests whose answer can fall under thresholds | 120 an hour |
 
-- Google writes that most requests take 10 tokens or fewer. **Get results** sends one, and one more for every further page of a long answer.
-- An API key or a team can get results 30 times an hour, and all who use the server 100 times together, so that nobody uses up the quota for the others. Over that, Google is not asked, and the page says how long to wait. The further pages of a long answer are not counted, so answers of more than 10,000 rows can still use it up.
-- After a server error the program asks at most twice more. When a quota is used up it does not ask again, and the page says so.
-- **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. The pages of the API name no price and ask for none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
+- **What one answer takes.** Google writes that most requests take 10 tokens or fewer. **Get results** sends one, and
+  one more for every further 10,000 rows.
+- **Limits of the app.** An API key or a team can get results 30 times an hour, and the whole server 100 times. Over
+  that, Google is not asked, and the page says how long to wait. The further pages of a long answer are not counted.
+- **After a server error** the program asks at most twice more. When a quota is used up, it does not ask again.
+- **UNVERIFIED:** that a Google Cloud project needs no billing account for this API. Its pages name no price and ask for
+  none, but it was not tried with a real project. Use a project without billing: then there can be no bill.
 
-Source: [quotas of the Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas).
+## Check the facts again
 
-## Checking the facts again
-
-- **When:** before a release that changes providers, limits or hosting, and when a live run meets a limit that this page does not list.
-- **How:** update the tables above with the new date and sources, and record every change that affects behaviour in [DECISIONS.md](DECISIONS.md).
-- **If a default service stops being free:** change its profile to `free_tier: false`. `FREE_ONLY` then refuses it.
+- **When:** before a release that changes providers, limits or hosting, and when a real run meets a limit that this page
+  does not list.
+- **How:** change the tables with the date and the source. Record a change that affects behaviour as a
+  [decision](decisions/README.md).
+- **If a default service stops being free:** set `free_tier` to `False` in its profile. `FREE_ONLY` then refuses it.

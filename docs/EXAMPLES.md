@@ -1,10 +1,34 @@
-# Example gallery
+# Examples
 
-What Campaign Forge produces, from real runs. Each example says whether a real model or the simulated responder wrote it. Nothing here is edited for effect.
+What Campaign Forge writes, and what the campaign app looks like. Each example says whether a model or
+the simulated responder wrote it. The outputs are not edited.
 
-## Example outputs
+- [Campaign reports](#campaign-reports)
+- [The planner chooses a workflow](#the-planner-chooses-a-workflow)
+- [Screenshots](#screenshots)
 
-Both examples come from the same `full-campaign` workflow (11 steps). This is the brief of the simulated one:
+## Campaign reports
+
+Both reports come from the workflow `full-campaign` with its 11 steps.
+
+| Example | Written by | What it shows |
+| --- | --- | --- |
+| [Live campaign report](examples/full-campaign-live.md) | Gemini's free tier: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the critic. Run on 2026-12-29 with 18 model calls, 30,053 tokens and 129 s | The campaign "Summer commute", which the screenshots show too: research with cited evidence from Wikipedia, positioning, a channel plan with a budget that code divided, copy, ads, a social calendar, four emails, image prompts, a brand check, and what a person still has to verify |
+| [Simulated campaign report](examples/full-campaign-simulated.md) | The offline responder (`CF_PROVIDER=fake`) | The same structure with illustrative text, for a brief without a brand. A run without a key writes this |
+
+**The live texts are a draft.** They are plain and usable, but the three emails after the first say
+little that is new, and nothing in the brief supports "sustainable" or "premium" in the positioning. The
+report lists the statements that come from the model's own knowledge. In the campaign app, notes at each
+text name what repeats and which words nobody gave.
+
+**A text over a hard limit is left out.** Code refuses an ad that is longer than its platform allows,
+such as 30 characters for a Google Ads headline, and asks for it once more. If it is still too long, the
+ads that fit are kept and the report names the missing one with the reason. If too few fit, the report
+names the whole step under "Not produced in this run".
+
+### Make your own
+
+This is the brief of the simulated example. Save it as `brief.json`:
 
 ```json
 {
@@ -17,66 +41,76 @@ Both examples come from the same `full-campaign` workflow (11 steps). This is th
 }
 ```
 
-| Example | Written by | What it shows |
-| --- | --- | --- |
-| [Live campaign brief](examples/full-campaign-live.md) | **Gemini's free tier**: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the critic. Run on 2026-12-29: 18 model calls, 30,053 tokens, 129 s. | The report of the campaign "Summer commute", which the screenshots below show too: audience and market research with cited Wikipedia evidence, positioning, a channel plan with shares and a budget computed by code, reviewed copy and ads, a social calendar, four emails, image prompts, the brand check, and what still has to be verified. |
-| [Simulated campaign brief](examples/full-campaign-simulated.md) | The deterministic offline responder (`CF_PROVIDER=fake`) | The same structure with illustrative text, for a brief without a brand. This is what a run without a key writes. |
-
-**What the live example also shows.** The texts are usable and plain, and they are a draft. The three emails after the first say little that is new, and nothing in the brief supports "sustainable" or "premium" in the positioning. The report lists the statements that came from the model's own knowledge. In the campaign app, notes at each text name what repeats and which words nobody gave.
-
-**When a model misses a limit**, such as the 30 characters of a Google Ads headline, code refuses the ad and asks for it once more. If it is still too long, the ads that fit are kept, and the report lists the one that was left out with the reason (ADR-039). If too few fit, the report names the whole step under "Not produced in this run".
-
-To produce your own:
-
 ```bash
-campaign-forge execute full-campaign --brief brief.json      # live, with the key of a provider
+campaign-forge execute full-campaign --brief brief.json                    # live, with a provider's key
 CF_PROVIDER=fake campaign-forge execute full-campaign --brief brief.json   # simulated
-campaign-forge execute auto --brief brief.json                # the planner chooses the workflow
+campaign-forge execute auto --brief brief.json                             # the planner chooses the workflow
 ```
 
-The campaign app downloads a campaign, with its brief and the newest version of every text, as Markdown, JSON or HTML, and the ads, posts and emails as files for other tools.
+The campaign app downloads a campaign, with its brief and the newest version of every text, as Markdown,
+JSON or HTML. It also has files of the ads, posts and emails for other tools.
 
-## The planner choosing a workflow (live)
+## The planner chooses a workflow
 
-`campaign-forge plan --brief ... --json` on Groq's free tier, 2026-11-11, one call each:
+`campaign-forge plan --brief brief.json --json` on Groq's free tier on 2026-11-11, with one model call
+for each brief:
 
 | Brief | Plan |
 | --- | --- |
-| The EcoSip brief above: four channels, "drive summer sales" | `full-campaign`, all 11 steps: "The brief requires a comprehensive multi-channel strategy ... fully supported by the full-campaign template" |
-| Hiking socks, email only, "win back lapsed customers with a short welcome-back email series" | `email-sequence`, 4 steps: "The brief explicitly requests a short welcome-back email series ..." |
+| The EcoSip brief above: four channels, "drive summer sales" | `full-campaign` with all 11 steps: "The brief requires a comprehensive multi-channel strategy ... fully supported by the full-campaign template" |
+| Hiking socks, email only, "win back lapsed customers with a short welcome-back email series" | `email-sequence` with 4 steps: "The brief explicitly requests a short welcome-back email series ..." |
 
-The planner can only choose a registered template and switch off optional steps. It never invents steps or agents (ADR-002). On any problem it falls back to deterministic rules, and the plan records the fallback.
+The planner can only choose a registered workflow and leave out optional steps. It never invents steps or
+agents ([ADR-002](decisions/0002-deterministic-workflow-graph.md)). When its answer is not usable, fixed
+rules choose, and the plan records that.
 
 ## Screenshots
 
-### The campaign app
+The campaign app on 2026-12-30, with the campaign of the live report above. The second email was edited
+by hand. Nothing else was changed.
 
-Taken on 2026-12-30 with a campaign that `gemini-3.5-flash-lite` had written the day before on the free tier (18 model calls, 30,053 tokens, 129 s). The second email was edited by hand. Nothing else was changed.
+### Assistant
 
-**The assistant.** Code noted that post 5 says nearly the same as post 3. The assistant proposes a change, and nothing happens until someone presses Apply.
+Code noted that post 5 says nearly the same as post 3. The assistant proposes a change, and nothing
+happens until someone presses Apply.
 
-![The assistant](images/app-assistant.jpg)
+![The social calendar of a campaign with a note at post 5, and the assistant with a proposal to give that post a point of its own](images/app-assistant.jpg)
 
-**A text.** Every ad has a form with the limits of its platform and a preview. On the right: where the key message stands, what to check, the approval and the versions.
+### Text
 
-![A text](images/app-text.jpg)
+Every ad has a form with the limits of its platform and a preview. On the right are the key message, what
+to check, the approval and the versions.
 
-**A comparison.** The model had written that the bottle "fits right into your work bag", which the brief does not say.
+![The ads of a campaign in their form, with character counts, a preview, and the notes, approval and versions beside them](images/app-text.jpg)
 
-![A comparison](images/app-compare.jpg)
+### Comparison
 
-**The launch check.** What code finds in the newest version of the texts.
+The model had written that the bottle "fits right into your work bag", which the brief does not say. A
+person changed it.
 
-![The launch check](images/app-launch.jpg)
+![Version 1 and version 2 of an email in one text: removed words are red and struck through, added words are green and underlined](images/app-compare.jpg)
 
-**The calendar.** The campaign has a first day, so the weeks have dates. The same as a list is one click away.
+### Launch check
 
-![The calendar](images/app-calendar.jpg)
+What code finds in the newest version of the texts.
 
-**The strategy.** Each claim of the research has a source or is called an assumption.
+![The launch check of a campaign: two texts are not approved, eight checks passed and one was not made](images/app-launch.jpg)
 
-![The strategy](images/app-strategy.jpg)
+### Calendar
 
-**The texts of the campaign**, with their approval, and at the side the last run, the brand check and the downloads.
+The campaign has a first day, so the weeks have dates. The same posts and emails are also available as a
+list.
 
-![The texts](images/app-campaign.jpg)
+![The calendar of a campaign: posts and emails by week](images/app-calendar.jpg)
+
+### Strategy
+
+Each claim of the research has a source or is called an assumption.
+
+![The strategy page: findings of the research with their sources and assumptions](images/app-strategy.jpg)
+
+### Texts of a campaign
+
+All texts with their approval. At the side are the last run, the brand check and the downloads.
+
+![The list of texts of a campaign with their approval, and the last run, the brand check and the downloads beside it](images/app-campaign.jpg)
