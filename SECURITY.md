@@ -2,48 +2,46 @@
 
 ## Supported versions
 
-| Version | Supported |
+| Version | Security fixes |
 | --- | --- |
 | 3.1.x | Yes |
-| Older versions | No: upgrade to 3.1.x |
+| Older versions | No. Upgrade to 3.1.x |
 
 ## Reporting a vulnerability
 
-Please report security problems privately. Do not open a public issue with details.
+**Please don't report a vulnerability in a public issue.** Use GitHub's private reporting instead: open
+the **Security** tab of this repository and choose **Report a vulnerability**. If that option is missing,
+open an issue titled "Security contact request" without any details, and the maintainer will reply with a
+private channel.
 
-1. On GitHub, open the repository's **Security** tab and choose **Report a vulnerability**.
-2. If that option is not shown, open an issue titled "Security contact request", with no details. The maintainer will reply with a private channel.
+A good report says
 
-Please include:
-- the affected version or commit;
-- the steps to reproduce;
-- what an attacker could do.
+- what is affected, with the version or commit;
+- how to reproduce it;
+- what an attacker could do with it.
 
-Never include a real API key, even an expired one.
+Never include a real API key, not even an expired one.
 
-What to expect:
-- an acknowledgement within 7 days;
-- an assessment, and a plan or fix, as soon as the issue is understood.
-
-Fixes are released as a patch version and noted in [`CHANGELOG.md`](CHANGELOG.md). With your agreement, the report is credited.
+You can expect an acknowledgement within 7 days, and an assessment with a plan or a fix as soon as the
+problem is understood. Fixes are released as a patch version and noted in the [changelog](CHANGELOG.md).
+The report is credited if you agree.
 
 ## Scope
 
-In scope:
-- the `campaign_forge` package, the CLI, the campaign app and the HTTP API in this repository;
+**In scope:**
+
+- the `campaign_forge` package, the command line, the HTTP API and the campaign app in this repository;
 - the public preview at https://syed-waleed-ahmed.github.io/Campaign-Forge/.
 
-Out of scope:
-- vulnerabilities in model providers (Groq, Gemini, Mistral, Cloudflare), in GitHub Pages, or in third-party dependencies. Report those to their maintainers. `pip-audit` runs in CI against the runtime dependencies of every extra, on every push and once a week.
-- prompt injection that only changes the wording of generated marketing text. No defence makes a model immune, and the design limits what a successful injection can do (see below).
-- denial of service against the public preview. It is files on a static host, without a server of this project.
+**Out of scope:**
 
-## How the project is secured
+- vulnerabilities in model providers, in GitHub Pages or in third-party packages. Please report those to
+  their maintainers. CI audits the packages on every pull request and once a week.
+- prompt injection that only changes the wording of generated texts. No defence makes a model immune, and
+  the design limits what a successful injection can do.
+- denial of service against the public preview. It is static files without a server of this project.
 
-The threat model, its controls and their status are in [`docs/SECURITY.md`](docs/SECURITY.md). In short:
+## How Campaign Forge is protected
 
-- **Keys.** They are held as secrets, are never logged, and are redacted from errors, run records, exports and memory.
-- **Agents cannot act in the world.** They have no tools that publish, send, pay or delete. Generated code is never executed.
-- **Untrusted text is data.** Briefs, uploads, fetched pages and stored memory are framed as data. Outputs are schema-validated. A 14-case injection dataset runs in CI.
-- **Outbound requests.** User-supplied URLs are checked against private and metadata address ranges on every redirect.
-- **The API is closed by default.** It requires API keys, gives each key its own tenant, and enforces rate limits.
+- The [security model](docs/SECURITY.md) lists the threats, the control for each, and what remains.
+- [Deployment](docs/DEPLOYMENT.md) explains how to protect your own server and its secrets.
