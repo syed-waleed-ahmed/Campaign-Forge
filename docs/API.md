@@ -524,7 +524,7 @@ Paths below `/api/v2`:
 | Buffer, requests for results: per key in an hour, per key in 24 hours if several keys share the server, per server in 24 hours | - | 10, 15, 30 | 429 |
 | Brevo, requests for results per hour: per key, per server | - | 30, 60 | 429 |
 | Posts of Buffer and emails of Brevo in one answer | - | 60, 20 | `more` counts the others |
-| Websites read at once for brand drafts | - | 2 | 503 |
+| Websites read at once for brand drafts, per key | - | 2 | 503 |
 | Campaigns, saved audiences, custom workflows per key | - | 1,000, 200, 50 | 503 |
 | Brands per key | - | 100 | 400 `error` |
 | Members of a team | - | 50 | 503 |

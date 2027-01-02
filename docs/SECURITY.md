@@ -56,7 +56,7 @@ Every control below is implemented. Source code and tests use these numbers.
 | T14 | **Harmful or unlawful marketing texts** | Word rules for risky phrases in English and Italian run on every text. `safety_reviewer` also lets a model look, at the end of the longer content templates. For every other language the app says that no phrase was checked ([CLAIM_RULES.md](CLAIM_RULES.md)). |
 | T15 | **Private data at a free provider** | The plan of a campaign says what the provider does with submitted content, before a person approves it and anything is sent. The page Settings says the same for the provider and every fallback ([FREE_TIER_POLICY.md](FREE_TIER_POLICY.md)). |
 | T16 | **Misuse of the webhook** | Off by default, a fixed address, HTTPS, signed messages ([Outside services](#outside-services)) |
-| T17 | **Misuse of the Buffer and Brevo accounts** | Off without a key, fixed hosts, drafts only, no repeat in doubt ([Outside services](#outside-services)) |
+| T17 | **Misuse of the Buffer and Brevo accounts** | Off without a key, fixed hosts, only drafts and posts at a time that a person sets, no repeat in doubt ([Outside services](#outside-services)) |
 | T18 | **Misuse of Google Analytics** | Off by default, read access to one property ([Outside services](#outside-services)) |
 | T19 | **A member who does more than the role allows,** or a stranger who gets in as a member | One table of permissions, a role that is read with every request, slow password hashes, limited attempts, links that work once ([Members of a team](#members-of-a-team)) |
 
@@ -226,8 +226,8 @@ id, time and body ([WEBHOOK.md](WEBHOOK.md)). Logs and answers have only the hos
 
 **Buffer and Brevo (T17).**
 
-- Requests go to two fixed hosts. The clients have no request that publishes, sends, changes or deletes,
-  and a test fails if any other request leaves.
+- Requests go to two fixed hosts. The clients have no request that publishes at once, sends, changes or
+  deletes, and a test fails if any other request leaves.
 - A request that may have made something is never repeated by itself, and a second one has to name the
   first ([CONNECTORS.md](CONNECTORS.md)).
 - The words of a service are shown without the key and are in no log. They have no IP address if more
@@ -307,7 +307,7 @@ All of this runs in CI without a model provider, except the two load scripts.
 | `tests/test_results_posts.py`, `tests/test_api_results_posts.py`, `tests/test_team_services.py` | Results and limits of a shared server: whose numbers somebody sees, and that no name leaves |
 | `tests/test_google_analytics.py`, `tests/test_api_result_sources.py` | No key, path or token in an error or a log; no results in the campaign of another key |
 | Browser tests in `web/` | The app keeps its own policy, and a script, a frame, a style, a foreign picture and a form in generated HTML do not work |
-| `pip-audit`, `npm audit` | On every push and once a week. `npm audit` leaves out the tools that only build and test the app. |
+| `pip-audit`, `npm audit` | On every pull request, on every push to `main` and once a week. `npm audit` leaves out the tools that only build and test the app. |
 | `scripts/load_test.py`, `scripts/load_pages.py` | By hand: an account with 1,000 campaigns or a very large one, while runs, people and a second server write ([BENCHMARKS.md](BENCHMARKS.md)) |
 
 ## Residual risks

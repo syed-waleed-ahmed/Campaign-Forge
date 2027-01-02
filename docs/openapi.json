@@ -3,7 +3,7 @@
   "info": {
     "title": "Campaign Forge API",
     "description": "Multi-agent marketing workflows over HTTP. Send `X-API-Key` with every request. Runs execute in the background: start one, then poll it. `/api/v1` starts and controls single runs. `/api/v2` keeps campaigns with the versions of their content, and also accepts the session cookie of the web app.",
-    "version": "3.1.2"
+    "version": "3.1.3"
   },
   "paths": {
     "/health": {

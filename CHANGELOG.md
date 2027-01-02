@@ -6,6 +6,8 @@ This file lists the notable changes of each version. It follows
 
 ## [Unreleased]
 
+## [3.1.3] - 2027-01-02
+
 ### Changed
 
 - The documentation is rewritten. The README is an overview with a quickstart, details have pages of
@@ -518,7 +520,8 @@ in 2.0.0b1.
 
 - A missing key is reported when a model is called, not on import.
 
-[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.2...HEAD
+[Unreleased]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.3...HEAD
+[3.1.3]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.2...v3.1.3
 [3.1.2]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/syed-waleed-ahmed/Campaign-Forge/compare/v3.0.0...v3.1.0
