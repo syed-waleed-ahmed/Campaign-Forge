@@ -173,7 +173,7 @@ def cmd_agents_list(args: argparse.Namespace, console: Console, settings: Settin
         table.add_row(
             spec.id,
             spec.category.value,
-            ", ".join(i.name if i.required else f"[{i.name}]" for i in spec.inputs) or "-",
+            escape(", ".join(i.name if i.required else f"[{i.name}]" for i in spec.inputs)) or "-",
             spec.output_kind,
             "yes" if registry.is_enabled(spec.id) else "no",
         )
