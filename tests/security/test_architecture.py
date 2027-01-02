@@ -7,7 +7,7 @@
    of ``subprocess``, ``pickle`` or ``marshal`` (docs/SECURITY.md, T10).
 3. Python files are ASCII only (CONTRIBUTING.md), so an invisible or look-alike
    character cannot hide in them.
-4. Every decision in docs/DECISIONS.md is in the index at its top, and the other way round.
+4. Every decision in docs/decisions is in the index of its README.md, and the other way round.
 """
 
 from __future__ import annotations
@@ -238,7 +238,15 @@ def test_the_api_holds_no_business_logic() -> None:
 
 def test_every_decision_is_in_the_index() -> None:
     """A merge of two branches that each add a decision can lose a row without a conflict."""
-    text = (REPO_ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
-    index = re.findall(r"^\| (\d{3}) \|", text, re.MULTILINE)
-    decisions = re.findall(r"^## ADR-(\d{3}) ", text, re.MULTILINE)
-    assert index == decisions == sorted(set(decisions))
+    folder = REPO_ROOT / "docs" / "decisions"
+    row = re.compile(r"^\| \[ADR-(\d{3})\]\((0[\w-]+\.md)\) \| (.+?) \| .+ \|$", re.MULTILINE)
+    index = row.findall((folder / "README.md").read_text(encoding="utf-8"))
+    decisions: list[tuple[str, str, str]] = []
+    for path in sorted(folder.glob("0*.md")):
+        first_line = path.read_text(encoding="utf-8").split("\n", 1)[0]
+        heading = re.fullmatch(r"# ADR-(\d{3}): (.+)", first_line)
+        assert heading, f"{path.name} starts with {first_line!r}"
+        decisions.append((heading[1], path.name, heading[2]))
+    assert index == decisions
+    numbers = [number for number, _, _ in decisions]
+    assert numbers == sorted(set(numbers)) == [name[1:4] for _, name, _ in decisions]

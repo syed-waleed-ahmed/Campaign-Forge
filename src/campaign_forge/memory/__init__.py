@@ -6,7 +6,7 @@
   string before it is written.
 
 A Postgres (Supabase) store is deferred until it can be tested against a real
-database (docs/DECISIONS.md, ADR-031).
+database (docs/decisions/0031-memory-on-sqlite.md).
 """
 
 from __future__ import annotations
