@@ -16,4 +16,5 @@ The client of version 1 kept its behaviour until the engine ran its workflow.
 ## Consequences
 
 [ADR-023](0023-v1-workflow-on-the-engine.md) moved that workflow to the engine and the router, so the
-policy applies to every way into the program.
+policy applies to the app, the API and every command. Only Python code that builds an `LLMClient` itself is
+outside it ([free tier policy](../FREE_TIER_POLICY.md)).

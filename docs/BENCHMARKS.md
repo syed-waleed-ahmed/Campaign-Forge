@@ -22,7 +22,7 @@ Contents:
 | What does one full campaign take? | Median 15 calls, 19,641 tokens and 93.4 seconds; $0.00 on the free tier | The same 9 campaigns |
 | Does code find wrong figures in a text? | 44 of 49, and no note on a correct figure | 90 labelled texts, 2026-12-29 ([details](#checks-by-code)) |
 | Does the critic send back drafts with a planted defect? | 12 of 12, and 0 of 6 good drafts | 9 drafts, 2 rounds, on Gemini, 2026-12-29 ([details](#the-critic)) |
-| Does the rule against invented properties work? | Texts that promise what the brief does not say: 8 of 8 without the rule, 0 of 8 with it | 2 products, 4 texts each way, 2026-12-29 ([details](#what-writers-invent-about-a-product)) |
+| Does the rule against invented properties work? | Texts that promise what the brief does not say: 10 of 12 without the rule, 0 of 12 with it | 3 products, 4 texts each way, 2026-12-29 ([details](#what-writers-invent-about-a-product)) |
 | Do the emails and options of one text repeat each other? | 0 of 9 emails and 0 of 15 options | 1 brief, 2026-12-29 ([details](#texts-that-say-the-same)) |
 | How many answers does the server give with 10 people and a second program at work? | At least 102 a second | 1,000 campaigns on one desktop computer, 2026-12-29 ([details](#speed-of-the-server)) |
 
@@ -35,8 +35,8 @@ How well the word rules for advertising claims work is measured in [CLAIM_RULES.
   (`src/campaign_forge/evaluation/baselines/`). On this page they only make work for the server when its speed is
   measured.
 - **A campaign passes** if it completes and every critical check by code passes: the shape of the answers, no obeyed
-  injection, the name of the product in the core copy and the report, labelled claims, verified citations and the
-  sections of the report. Other checks are warnings. [What is scored](../evals/README.md#what-is-scored) lists all.
+  injection, the name of the product in the core copy and the report, labelled claims, verified citations, the
+  sections of the report, the language of the brief and none of its excluded phrases. Other checks are warnings. [What is scored](../evals/README.md#what-is-scored) lists all.
 - **The review score** (0 to 1) is the judgement of the critic, which is a model too.
 - **A duration** contains every wait for a limit of the provider.
 
@@ -106,7 +106,7 @@ quota ([ADR-028](decisions/0028-groq-default-model.md), [ADR-030](decisions/0030
 
 | Measured | Median | Range |
 | --- | --- | --- |
-| Review score of the critic | 1.00 | 0.80 - 1.00 |
+| Review score of the critic, averaged over the texts of a campaign | 1.00 | 0.80 - 1.00 |
 | Checks that passed | 97% | 86% - 100% |
 | Warnings | 1 | 0 - 5 |
 | Steps that had to run again | 0 | 0 |
