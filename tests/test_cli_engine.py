@@ -89,6 +89,17 @@ def test_agents_and_workflows_listing(capsys: pytest.CaptureFixture[str]) -> Non
     assert _json(capsys)["steps"][0]["id"] == "research"
 
 
+def test_agents_list_shows_optional_inputs_in_brackets(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("COLUMNS", "400")  # wide enough to keep each agent on one line
+    assert cli.main(["agents", "list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    for spec in default_registry().specs():
+        inputs = ", ".join(i.name if i.required else f"[{i.name}]" for i in spec.inputs)
+        assert any(spec.id in line and inputs in line for line in lines), spec.id
+
+
 def test_workflow_validation_from_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     good = tmp_path / "good.json"
     good.write_text(classic_campaign().model_dump_json(), encoding="utf-8")

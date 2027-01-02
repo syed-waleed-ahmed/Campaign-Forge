@@ -14,6 +14,10 @@ This file lists the notable changes of each version. It follows
   of `docs/DECISIONS.md`.
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) lists every setting with its default.
 
+### Fixed
+
+- `campaign-forge agents list` left out the names of optional inputs. It shows them in brackets.
+
 ## [3.1.2] - 2027-01-01
 
 ### Changed
